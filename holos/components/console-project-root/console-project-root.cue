@@ -33,6 +33,13 @@ let Named = {
 	out: strings.Replace(in, "%s", Name, -1)
 }
 
+// Unreleased is the CEL of a root that is not released: a released root
+// renders neither the owners' RoleBinding nor the writes impersonator's
+// identity grant of the project, which the platform broker deletes itself
+// at the release (HolosBroker.release), and renders them again once a claim
+// before deleteAt clears releasedAt.
+let Unreleased = "${schema.spec.?\(R.release.releasedAt).orValue('') == ''}"
+
 // NS is the CEL of the namespace the root made, by its child's id, so that
 // KRO makes each namespaced child after the Namespace.
 let NS = "${projectNamespace.metadata.name}"
@@ -181,8 +188,10 @@ _Resources: #Resources & {
 				},
 				{
 					// The owners' access to the namespace, and to no other:
-					// the owner group bound to admin, as a ProjectClaim's.
+					// the owner group bound to admin, as a ProjectClaim's,
+					// while the root is not released.
 					id: "ownerBinding"
+					includeWhen: [Unreleased]
 					template: {
 						apiVersion: "rbac.authorization.k8s.io/v1"
 						kind:       "RoleBinding"
@@ -343,7 +352,9 @@ _Resources: #Resources & {
 					// label aggregates it into the writes account's identity
 					// role (DelegatedWrites.roles.writesIdentity), which is
 					// bound to that account, so KRO needs no bind on it.
+					// Not while the root is released.
 					id: "writesIdentity"
+					includeWhen: [Unreleased]
 					template: {
 						apiVersion: "rbac.authorization.k8s.io/v1"
 						kind:       "ClusterRole"

@@ -45,7 +45,7 @@ spec:
                       value: "true"
                     - name: HOLOS_BROKER_EMERGENCY_UPDATE
                       value: enabled
-                  image: ghcr.io/holos-run/holos-broker@sha256:a864681ab042668ecd3bce70ab3391291349c1ccc7cb96667a53b44a64d48b9f
+                  image: ghcr.io/holos-run/holos-broker@sha256:7b96b5d12efe338f7a7a254be92db189629cd4d800a1456d010f3fd23e559a78
                   name: broker
                   resources:
                     limits:

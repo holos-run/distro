@@ -146,6 +146,14 @@ HolosBroker: {
 	// prefix (ProjectRoot.reserved, ProjectRoot.prefixes), a namespace Argo
 	// CD tracks (argocdTracking), one a KRO instance owns (KRO.applysetLabel)
 	// or a root's (ProjectRoot.namespaceLabel).
+	// release is the admission policy that holds the broker's deletes at a
+	// project's release (Platform_Broker_Agent, release-and-the-hold) to
+	// what gives people access to a released root's namespace: the owners'
+	// RoleBinding there and the writes impersonator's identity grant of the
+	// project (ProjectRoot.names). Its other delete, of the project agent,
+	// the seeding role holds by name.
+	release: "holos-broker-release-deletes"
+
 	adoptLabel:     "console.holos.run/adopt"
 	namespaceLabel: "holos-broker-namespace-label"
 	argocdTracking: "argocd.argoproj.io/tracking-id"

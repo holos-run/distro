@@ -112,23 +112,24 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
 	}
 
-	// Across the cluster the broker reads the namespace kube-system, whose
-	// UID it reports to the console as the cluster's identity, and patches
+	// Across the cluster the broker reads Namespaces: kube-system, whose
+	// UID it reports to the console as the cluster's identity, and a
+	// released root's, to report DELETED once it is gone. It patches
 	// Namespaces, which namespaceLabel, below, holds to the one label key
-	// that marks a namespace for adoption.
+	// that marks a namespace for adoption, and deletes ClusterRoles, which
+	// release, below, holds to a released project's writes identity grant.
 	ClusterRole: (B.role): {
 		metadata: labels: B.labels
 		rules: [
 			{
 				apiGroups: [""]
 				resources: ["namespaces"]
-				resourceNames: ["kube-system"]
-				verbs: ["get"]
+				verbs: ["get", "patch"]
 			},
 			{
-				apiGroups: [""]
-				resources: ["namespaces"]
-				verbs: ["patch"]
+				apiGroups: ["rbac.authorization.k8s.io"]
+				resources: ["clusterroles"]
+				verbs: ["delete"]
 			},
 		]
 	}
@@ -143,10 +144,12 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	}
 
 	// The project agent's provisioning Secret, by server-side apply, and a
-	// read of the agent's status ConfigMap, on those names alone, which
-	// binds nobody here: each root binds it to the broker in its own
-	// namespace (ProjectRoot.names.seedBinding), so the broker holds no
-	// Secret or ConfigMap right on the whole cluster.
+	// read of the agent's status ConfigMap, on those names alone; at a
+	// release, the delete of the project agent, by its name, and of
+	// RoleBindings, which release, below, holds to the owners'. It binds
+	// nobody here: each root binds it to the broker in its own namespace
+	// (ProjectRoot.names.seedBinding), so the broker holds no Secret,
+	// ConfigMap or RoleBinding right on the whole cluster.
 	ClusterRole: (B.seed.role): {
 		metadata: labels: B.labels
 		rules: [{
@@ -159,7 +162,64 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			resources: ["configmaps"]
 			resourceNames: [B.seed.status]
 			verbs: ["get"]
+		}, {
+			apiGroups: [HolosAgent.group]
+			resources: [HolosAgent.plural]
+			resourceNames: [HolosAgent.names.agent]
+			verbs: ["delete"]
+		}, {
+			apiGroups: ["rbac.authorization.k8s.io"]
+			resources: ["rolebindings"]
+			verbs: ["delete"]
 		}]
+	}
+
+	// release holds the broker's deletes of RoleBindings and ClusterRoles
+	// to what a released root's namespace gives people access by: the
+	// owners' RoleBinding of a root's namespace, and a root's writes
+	// identity grant, by their names (ProjectRoot.names) and the marks KRO
+	// and the root definition put on them. The broker deletes nothing else
+	// of either kind.
+	ValidatingAdmissionPolicy: (B.release): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: ["rbac.authorization.k8s.io"]
+				apiVersions: ["*"]
+				operations: ["DELETE"]
+				resources: ["rolebindings", "clusterroles"]
+			}]
+			matchConditions: [{name: "broker", expression: "request.userInfo.username == '\(B.username)'"}]
+			let Binding = strings.Replace(PR.names.roleBinding, "%s", "' + request.namespace + '", -1)
+			let Identity = strings.Split(PR.names.identityRole, "%s")
+			validations: [
+				{
+					expression: "request.resource.resource != 'rolebindings' || (" + strings.Join([
+						"request.name == '\(Binding)'",
+						"namespaceObject.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == request.namespace",
+					], " && ") + ")"
+					messageExpression: "'The platform broker may delete only the owners\\' RoleBinding of a project root\\'s namespace at its release, and not RoleBinding ' + request.name + ' in namespace ' + request.namespace"
+					reason:            "Forbidden"
+				},
+				{
+					expression: "request.resource.resource != 'clusterroles' || (" + strings.Join([
+						"request.name.startsWith('\(Identity[0])')",
+						"request.name.endsWith('\(Identity[1])')",
+						"oldObject.metadata.?labels[?'\(DelegatedWrites.identityLabel)'].orValue('') == 'true'",
+					], " && ") + ")"
+					messageExpression: "'The platform broker may delete only a project root\\'s writes identity grant at its release, and not ClusterRole ' + request.name"
+					reason:            "Forbidden"
+				},
+			]
+		}
+	}
+	ValidatingAdmissionPolicyBinding: (B.release): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			policyName: B.release
+			validationActions: ["Deny"]
+		}
 	}
 
 	// namespaceLabel holds the broker's patch of a Namespace to the one
