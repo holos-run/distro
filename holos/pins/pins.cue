@@ -134,6 +134,13 @@ import (
 	// one that names it without this pin (clusters.cue).
 	holosAgent?: version: #Version
 
+	// holosBroker is the release of holos-run/agent, without its v, whose
+	// broker image the holos-broker component runs (components/holos-broker.cue),
+	// and that image's digest, as the release's holos-broker.yaml and its notes
+	// give it. Optional, as only a cluster that names the component pins it,
+	// and cue vet refuses one that names it without this pin (clusters.cue).
+	holosBroker?: #Image
+
 	// holosAuthenticator and holosController are the releases the platform
 	// authenticator and the platform controller run, and whose CRDs their
 	// components vendor: holosController holos-run/controller's, at tag

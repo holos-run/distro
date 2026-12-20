@@ -1,0 +1,285 @@
+package rendertest
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// The platform broker's account (HolosBroker, components/holos-broker.cue).
+const (
+	brokerNamespace = "holos-broker"
+	brokerAccount   = "holos-broker"
+	adoptLabel      = "console.holos.run/adopt"
+)
+
+// brokerGroups are the groups the API server puts the broker's account in:
+// a binding to any of them is a right of the broker's.
+var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" + brokerNamespace, "system:authenticated"}
+
+// brokerRightsGolden is every right the broker's account holds in marina's
+// render, one line a rule, as brokerRights writes them: where, the API group
+// and resource, the names the rule is held to, and the verbs. A right added
+// to the broker, in any component, changes this list, and so shows in
+// review (Platform_Broker_Agent, the-broker-distro-package). It is the
+// overview's section 8: read its ClaimPolicy; read, patch and delete roots
+// (create only where the cluster has no constrained impersonation, which
+// marina has); patch Namespaces, which the policy holos-broker-namespace-label
+// holds to one label key; the one Secret holos-agent-provisioning in each
+// root's namespace; its own Secret and status ConfigMap; and kube-system,
+// read. The last line is every authenticated account's, from private-ca:
+// approver-policy's deny-all policy, which approves nothing. Kubernetes' own
+// bindings to system:authenticated and system:serviceaccounts, such as
+// discovery, are not in the render and not here.
+var brokerRightsGolden = []string{
+	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
+	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
+	"cluster: namespaces [kube-system] get",
+	"cluster: namespaces patch",
+	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
+	"holos-broker: configmaps [holos-broker-status] get,patch",
+	"holos-broker: console.holos.run/claimpolicies get,list,watch",
+	"holos-broker: secrets [holos-broker-provisioning] delete,get",
+}
+
+// TestHolosBrokerRBAC renders nothing itself: it reads marina's committed
+// render, which CI's Render job holds to the CUE, and collects every right
+// the broker's account holds there, from every component, the root's
+// definition's child bindings included, and compares them with
+// brokerRightsGolden.
+func TestHolosBrokerRBAC(t *testing.T) {
+	got := brokerRights(t, "marina")
+	if !slices.Equal(got, brokerRightsGolden) {
+		t.Errorf("the platform broker's rights on marina are\n\t%s\nwant\n\t%s\n(a change of the broker's rights changes brokerRightsGolden too)",
+			strings.Join(got, "\n\t"), strings.Join(brokerRightsGolden, "\n\t"))
+	}
+
+	// A cluster that does not name holos-broker binds nothing to it.
+	for _, cluster := range []string{"treasury", "shipyard"} {
+		for _, line := range brokerRights(t, cluster) {
+			if !strings.Contains(line, "certificaterequestpolicies [deny-all]") {
+				t.Errorf("%s names no holos-broker, and grants the broker's account %s", cluster, line)
+			}
+		}
+	}
+}
+
+// brokerRights are the broker's rights in cluster's committed render, sorted.
+func brokerRights(t *testing.T, cluster string) []string {
+	t.Helper()
+	objs := decodeAll(t, "../deploy/clusters/"+cluster+"/components")
+
+	// Bindings: the render's own, and the children of each
+	// ResourceGraphDefinition, which KRO writes for each instance.
+	bindings := ofKind(objs, "ClusterRoleBinding")
+	bindings = append(bindings, ofKind(objs, "RoleBinding")...)
+	for _, def := range ofKind(objs, "ResourceGraphDefinition") {
+		resources, _ := field(def, "spec", "resources").([]any)
+		for _, r := range resources {
+			tmpl, _ := r.(map[string]any)["template"].(map[string]any)
+			if k := tmpl["kind"]; k == "RoleBinding" || k == "ClusterRoleBinding" {
+				bindings = append(bindings, tmpl)
+			}
+		}
+	}
+
+	var lines []string
+	for _, b := range bindings {
+		if !bindsBroker(b) {
+			continue
+		}
+		where := "cluster"
+		if b["kind"] == "RoleBinding" {
+			where = fmt.Sprint(meta(b)["namespace"])
+			if strings.Contains(where, "${") {
+				where = "<each root's namespace>"
+			}
+		}
+		ref := b["roleRef"].(map[string]any)
+		role := roleIn(objs, fmt.Sprint(ref["kind"]), fmt.Sprint(ref["name"]), fmt.Sprint(meta(b)["namespace"]))
+		if role == nil {
+			lines = append(lines, fmt.Sprintf("%s: %s %s, not in the render", where, ref["kind"], ref["name"]))
+			continue
+		}
+		if role["aggregationRule"] != nil {
+			lines = append(lines, fmt.Sprintf("%s: %s %s aggregates other roles", where, ref["kind"], ref["name"]))
+		}
+		rules, _ := role["rules"].([]any)
+		for _, r := range rules {
+			rule := r.(map[string]any)
+			verbs := strs(rule["verbs"])
+			sort.Strings(verbs)
+			names := ""
+			if n := strs(rule["resourceNames"]); len(n) > 0 {
+				names = " [" + strings.Join(n, ",") + "]"
+			}
+			for _, g := range strs(rule["apiGroups"]) {
+				for _, res := range strs(rule["resources"]) {
+					if g != "" {
+						res = g + "/" + res
+					}
+					lines = append(lines, fmt.Sprintf("%s: %s%s %s", where, res, names, strings.Join(verbs, ",")))
+				}
+			}
+			for _, u := range strs(rule["nonResourceURLs"]) {
+				lines = append(lines, fmt.Sprintf("%s: %s %s", where, u, strings.Join(verbs, ",")))
+			}
+		}
+	}
+	sort.Strings(lines)
+	return slices.Compact(lines)
+}
+
+// bindsBroker is whether binding b names the broker's account, by its
+// ServiceAccount, its username or one of its groups.
+func bindsBroker(b map[string]any) bool {
+	subjects, _ := b["subjects"].([]any)
+	for _, s := range subjects {
+		sub := s.(map[string]any)
+		switch sub["kind"] {
+		case "ServiceAccount":
+			if sub["name"] == brokerAccount && sub["namespace"] == brokerNamespace {
+				return true
+			}
+		case "User":
+			if sub["name"] == brokerUser {
+				return true
+			}
+		case "Group":
+			if slices.Contains(brokerGroups, fmt.Sprint(sub["name"])) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// roleIn is the role a binding's roleRef names: a ClusterRole by name, or a
+// Role by name in the binding's namespace.
+func roleIn(objs []map[string]any, kind, name, namespace string) map[string]any {
+	for _, o := range objs {
+		if o["kind"] != kind || meta(o)["name"] != name {
+			continue
+		}
+		if kind == "Role" && meta(o)["namespace"] != namespace {
+			continue
+		}
+		return o
+	}
+	return nil
+}
+
+// TestHolosBrokerRights checks the broker's rights and the policy that
+// holds its patch of a Namespace in a real kube-apiserver, as
+// TestDelegatedWritesGrants does: marina's render of the holos-broker
+// component's RBAC and policy, and a root acme's child binding of the
+// seeding role, from the root's definition. The broker writes the one
+// Secret holos-agent-provisioning in a root's namespace by server-side
+// apply, and no other Secret anywhere; it marks a namespace made by hand
+// with the one label key, set to the namespace's name, and changes nothing
+// else of it; and it marks no namespace the platform keeps.
+//
+// It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
+func TestHolosBrokerRights(t *testing.T) {
+	assets := envtestAssets()
+	if assets == "" {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1 and no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)", envtestVar)
+		}
+		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
+	}
+	s := startAPIServer(t, assets)
+
+	namespace := func(name string, labels, annotations map[string]any) map[string]any {
+		md := map[string]any{"name": name}
+		if labels != nil {
+			md["labels"] = labels
+		}
+		if annotations != nil {
+			md["annotations"] = annotations
+		}
+		return map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": md}
+	}
+	s.create(namespace(brokerNamespace, nil, nil))
+	s.create(namespace("acme", map[string]any{projectRootLabel: "acme"}, nil))
+	s.create(namespace("by-hand", nil, nil))
+	s.create(namespace("tracked", nil, map[string]any{"argocd.argoproj.io/tracking-id": "x:/Namespace:/tracked"}))
+	s.create(namespace("kro-owned", map[string]any{"applyset.kubernetes.io/part-of": "applyset-x-v1"}, nil))
+	s.create(namespace("keycloak", nil, nil))
+	s.create(namespace("kube-x", nil, nil))
+	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": brokerAccount, "namespace": brokerNamespace}})
+
+	for _, o := range committed(t, "holos-broker") {
+		switch o["kind"] {
+		case "ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
+			s.create(o)
+		}
+	}
+	var definition map[string]any
+	for _, o := range committed(t, "console-project-root") {
+		switch o["kind"] {
+		case "ClusterRole", "ClusterRoleBinding":
+			if strings.Contains(fmt.Sprint(meta(o)["name"]), "broker") {
+				s.create(o)
+			}
+		case "ResourceGraphDefinition":
+			definition = o
+		}
+	}
+	if definition == nil {
+		t.Fatal("marina renders no ResourceGraphDefinition project-root")
+	}
+	s.create(rootChild(t, definition, "seedBinding", "acme", "ann@example.com"))
+
+	tok := tokenIn(t, s, brokerNamespace, brokerAccount)
+	expect := func(name string, want int, method, path string, body any, contentType, msg string) {
+		t.Helper()
+		code, got := impersonate(t, s, tok, method, path, body, nil, contentType)
+		if code != want || (msg != "" && !strings.Contains(got, msg)) {
+			t.Errorf("%s: %d %s; want %d %s", name, code, got, want, msg)
+		}
+	}
+	const merge = "application/merge-patch+json"
+	const apply = "application/apply-patch+yaml"
+	secret := func(ns, name string) map[string]any {
+		return map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": name, "namespace": ns}, "stringData": map[string]any{"token": "x"}}
+	}
+	secrets := func(ns string) string { return "/api/v1/namespaces/" + ns + "/secrets" }
+
+	// The policy holds before the requests below.
+	waitFor(t, "holos-broker-namespace-label to hold", func() bool {
+		code, _ := impersonate(t, s, tok, "PATCH", "/api/v1/namespaces/by-hand?dryRun=All", map[string]any{"metadata": map[string]any{"labels": map[string]any{"example.com/x": "y"}}}, nil, merge)
+		return code == 403
+	})
+
+	// The seeding Secret, in a root's namespace alone.
+	expect("the broker applies holos-agent-provisioning in a root's namespace", 201, "PATCH", secrets("acme")+"/holos-agent-provisioning?fieldManager=holos-broker", secret("acme", "holos-agent-provisioning"), apply, "")
+	expect("the broker applies it again", 200, "PATCH", secrets("acme")+"/holos-agent-provisioning?fieldManager=holos-broker", secret("acme", "holos-agent-provisioning"), apply, "")
+	expect("the broker reads it", 403, "GET", secrets("acme")+"/holos-agent-provisioning", nil, "", "")
+	expect("the broker applies another Secret there", 403, "PATCH", secrets("acme")+"/other?fieldManager=holos-broker", secret("acme", "other"), apply, "")
+	expect("the broker applies holos-agent-provisioning in a namespace with no root", 403, "PATCH", secrets("by-hand")+"/holos-agent-provisioning?fieldManager=holos-broker", secret("by-hand", "holos-agent-provisioning"), apply, "")
+	expect("the broker lists Secrets", 403, "GET", "/api/v1/secrets", nil, "", "")
+
+	// The mark, and nothing else of a Namespace.
+	label := func(v any) map[string]any {
+		return map[string]any{"metadata": map[string]any{"labels": map[string]any{adoptLabel: v}}}
+	}
+	ns := func(name string) string { return "/api/v1/namespaces/" + name }
+	expect("the broker marks a namespace made by hand", 200, "PATCH", ns("by-hand"), label("by-hand"), merge, "")
+	expect("the broker takes the mark away", 200, "PATCH", ns("by-hand"), label(nil), merge, "")
+	expect("the broker marks it with another name", 422, "PATCH", ns("by-hand"), label("acme"), merge, "the namespace's own name")
+	expect("the broker sets another label", 403, "PATCH", ns("by-hand"), map[string]any{"metadata": map[string]any{"labels": map[string]any{"example.com/x": "y"}}}, merge, "and nothing else")
+	expect("the broker sets an annotation", 403, "PATCH", ns("by-hand"), map[string]any{"metadata": map[string]any{"annotations": map[string]any{"example.com/x": "y"}}}, merge, "and nothing else")
+	expect("the broker marks a reserved name", 403, "PATCH", ns("keycloak"), label("keycloak"), merge, "may not mark")
+	expect("the broker marks a reserved prefix", 403, "PATCH", ns("kube-x"), label("kube-x"), merge, "may not mark")
+	expect("the broker marks a namespace Argo CD tracks", 403, "PATCH", ns("tracked"), label("tracked"), merge, "may not mark")
+	expect("the broker marks a namespace a KRO instance owns", 403, "PATCH", ns("kro-owned"), label("kro-owned"), merge, "may not mark")
+	expect("the broker marks a root's namespace", 403, "PATCH", ns("acme"), label("acme"), merge, "may not mark")
+	expect("the broker creates a Namespace", 403, "POST", "/api/v1/namespaces", namespace("new", nil, nil), "", "")
+	expect("the broker deletes a Namespace", 403, "DELETE", ns("by-hand"), nil, "", "")
+	expect("the broker reads kube-system", 200, "GET", ns("kube-system"), nil, "", "")
+	expect("the broker reads another namespace", 403, "GET", ns("by-hand"), nil, "", "")
+}

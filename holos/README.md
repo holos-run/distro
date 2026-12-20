@@ -1214,6 +1214,7 @@ entries have no hand step.
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `console-project-root` | On a cluster that names it with `kro` (marina), the `ResourceGraphDefinition` `project-root` of the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of a console project, and its three admission policies; KRO's role for the kind and the guard of its children are the `kro` component's (KRO, The ProjectRoot definition, below) |
+| `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `app-definition`, `delegatedWrites.enabled` and its pin (marina), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -7455,9 +7456,12 @@ the providers break a rule of `apps.#Check`.
   fallback, which the audit log records as the broker's); only the platform broker change its
   owners, with a higher `ownersRevision`; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
-  holds `get`, `list`, `watch`, `update` and `patch` on roots
+  holds `get`, `list`, `watch`, `patch` and `delete` on roots
   (`project-root-broker-owners`), to apply the console's owner-change
-  records, the root's `ownersRevision` being the record's generation; `project-root-names` refuses a name a claim may not take;
+  records, the root's `ownersRevision` being the record's generation, to
+  release a root and to delete it once its hold ended; on a cluster that
+  names `holos-broker`, each root also binds the broker's seeding role
+  `holos-broker-seed` in its namespace (`<name>-holos-broker-seed`); `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
   `project` in a namespace labelled as a root's. `project-root-pairing` lets a
   person, a name with the `oidc:` prefix, write a contract kind in a

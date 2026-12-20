@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker
+    namespace: holos-broker
+spec:
+    persistentVolumeClaimRetentionPolicy:
+        whenDeleted: Delete
+        whenScaled: Retain
+    podManagementPolicy: Parallel
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: holos-broker
+    serviceName: holos-broker
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: holos-broker
+                app.kubernetes.io/part-of: holos
+        spec:
+            automountServiceAccountToken: true
+            containers:
+                - env:
+                    - name: HOLOS_BROKER_CONFIG_DIR
+                      value: /var/lib/holos-broker
+                    - name: HOLOS_BROKER_NAMESPACE
+                      valueFrom:
+                        fieldRef:
+                            fieldPath: metadata.namespace
+                    - name: SSL_CERT_DIR
+                      value: /etc/ssl/certs:/etc/holos-broker/ca
+                    - name: HOLOS_BROKER_CLUSTER
+                      value: organizations/acme/clusters/marina
+                    - name: HOLOS_BROKER_CONSOLE_ISSUER
+                      value: https://console.holos.build
+                    - name: HOLOS_BROKER_EMERGENCY_UPDATE
+                      value: enabled
+                  image: ghcr.io/holos-run/holos-broker@sha256:639d1568b270c81372a59ab4b391102264b2eaa99402b2e0023359e8247f2c32
+                  name: broker
+                  resources:
+                    limits:
+                        memory: 512Mi
+                    requests:
+                        cpu: 10m
+                        memory: 64Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /var/lib/holos-broker
+                      name: state
+                      subPath: config
+                    - mountPath: /var/lib/choria/machine-room
+                      name: state
+                      subPath: data
+                    - mountPath: /tmp
+                      name: tmp
+                    - mountPath: /etc/holos-broker/ca
+                      name: ca
+                      readOnly: true
+            securityContext:
+                fsGroup: 65532
+                fsGroupChangePolicy: OnRootMismatch
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: holos-broker
+            volumes:
+                - emptyDir: {}
+                  name: tmp
+                - configMap:
+                    items:
+                        - key: ca.crt
+                          path: marina.crt
+                    name: private-ca
+                  name: ca
+    volumeClaimTemplates:
+        - metadata:
+            labels:
+                app.kubernetes.io/name: holos-broker
+                app.kubernetes.io/part-of: holos
+            name: state
+          spec:
+            accessModes:
+                - ReadWriteOnce
+            resources:
+                requests:
+                    storage: 1Gi

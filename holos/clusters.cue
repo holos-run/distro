@@ -386,6 +386,60 @@ import (
 	}
 	let HAV = strings.Split(pins.holosAuthenticator.version, ".")
 
+	// broker are the cluster's settings of the platform broker, the platform
+	// team's agent on the cluster (HolosBroker, components/holos-broker.cue;
+	// the Platform_Broker_Agent planning project). The console issues the
+	// cluster's identifier and is the issuer the broker trusts: those are
+	// delegatedWrites.audience and delegatedWrites.issuer, which the broker
+	// shares with the authenticator's Backends.
+	//
+	//   - endpoints are the Holos hosts the broker reaches on 443 beside
+	//     the console's: where it enrolls and the uplink it replicates to.
+	//     Its egress policy allows these and no other host.
+	//   - emergencyUpdate is whether the broker takes Holos's signed
+	//     emergency update of its own image, outside GitOps (Platform_Broker_Agent
+	//     interview Q10, Q15 and Q16). On unless the platform turns it off.
+	//   - claimPolicy is who may claim a project on the cluster, and how
+	//     many (interview Q3, Q9 and Q12), which the platform team sets here
+	//     and the broker enforces: the email domains and addresses that may
+	//     claim, in lower case, the most projects one person and the whole
+	//     cluster may hold, 0 for no cap, and how long a released project's
+	//     namespace is kept before the broker deletes it, a Go duration of at
+	//     least 1h, 30 days unless the platform sets another. The default
+	//     names no domain and no address, so nobody may claim until the
+	//     platform team says who.
+	broker: {
+		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
+		emergencyUpdate: bool | *true
+		claimPolicy: {
+			allowedDomains: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *[]
+			allowedEmails: [...=~"^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"] | *[]
+			maxProjectsPerPerson: int & >=0 | *0
+			maxProjects:          int & >=0 | *0
+			hold:                 =~"^([0-9]+h)?([0-9]+m)?([0-9]+s)?$" | *"720h"
+		}
+	}
+
+	// A cluster that names holos-broker, the platform broker
+	// (components/holos-broker.cue), sets its pin, pins.holosBroker, and
+	// names what the broker needs before it can do anything: kro and the
+	// root's definition, console-project-root, which make a claim's
+	// namespace; the authenticator's Backends of delegated writes, through
+	// which it writes as the person who claimed; and app-definition. Keycloak,
+	// holos-controller and Argo CD are beneath standard, so every cluster
+	// takes them, and they sync before the broker, which comes last of the
+	// platform's definitions in the registry (registry.cue).
+	_holosBroker: "names holos-broker with its pin and what it needs"
+	if list.Contains(components, "holos-broker") && pins.holosBroker == _|_ {
+		_holosBroker: "\(name) names holos-broker but sets no pins.holosBroker (pins/\(name).cue)"
+	}
+	if list.Contains(components, "holos-broker") for C in ["kro", "console-project-root", "app-definition"] if !list.Contains(components, C) {
+		_holosBroker: "\(name) names holos-broker but not \(C), which the broker needs (components/holos-broker.cue)"
+	}
+	if list.Contains(components, "holos-broker") && !delegatedWrites.enabled {
+		_holosBroker: "\(name) names holos-broker but does not set delegatedWrites.enabled: the broker writes as the person through the authenticator's Backends of delegated writes (components/holos-broker.cue)"
+	}
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1272,6 +1326,9 @@ clusters: marina: {
 		// (components/console-project-root.cue).
 		"console-project-root",
 		"app-definition",
+		// The platform broker, on marina alone until its milestones are
+		// shown there (components/holos-broker.cue).
+		"holos-broker",
 		"kyverno",
 		"kargo",
 		// Coder, whose workspaces run on the workspace pool
@@ -1292,6 +1349,14 @@ clusters: marina: {
 	delegatedWrites: {
 		enabled:  true
 		audience: "organizations/acme/clusters/marina"
+	}
+	// Who may claim a project on marina, and how many, the example of a
+	// claim policy: people of holos.run, three projects each and twenty in
+	// all, each kept 30 days after its release, the default hold.
+	broker: claimPolicy: {
+		allowedDomains: ["holos.run"]
+		maxProjectsPerPerson: 3
+		maxProjects:          20
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"

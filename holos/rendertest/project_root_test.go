@@ -61,6 +61,9 @@ func TestProjectRootRender(t *testing.T) {
 		"limitRange":        "LimitRange",
 		"kubectlGroupGrant": "GroupGrant",
 		"kubectlIdentity":   "ClusterRole",
+		// marina names holos-broker: each root binds the broker's seeding
+		// role in its namespace.
+		"seedBinding": "RoleBinding",
 	}
 	resources := field(rgd, "spec", "resources").([]any)
 	if len(resources) != len(want) {
@@ -518,6 +521,16 @@ func TestProjectRootPolicies(t *testing.T) {
 			"subjects": []any{map[string]any{"kind": "ServiceAccount", "name": account, "namespace": "seabank-authenticator"}},
 		}
 	}
+	// seedBinding is a RoleBinding of role to the ServiceAccount account of
+	// the broker's namespace, in acme.
+	seedBinding := func(name, role, account string) map[string]any {
+		return map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+			"metadata": map[string]any{"name": name, "namespace": "acme"},
+			"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": role},
+			"subjects": []any{map[string]any{"kind": "ServiceAccount", "name": account, "namespace": "holos-broker"}},
+		}
+	}
 	groupGrant := func(name, backend string, groups ...any) map[string]any {
 		return map[string]any{
 			"apiVersion": "authenticator.holos.run/v1alpha1", "kind": "GroupGrant",
@@ -590,6 +603,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"LimitRange", core("LimitRange", "platform-default")},
 		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
+		{"RoleBinding of the broker's seeding role", seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -622,6 +636,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the action role to another account", children, writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-first-write")},
 		{"RoleBinding of admin to the writes impersonator", children, writesBinding("acme-delegated-writes", "admin", "delegated-writes")},
 		{"RoleBinding of the action role of another name", children, writesBinding("acme-writes", "delegated-writes-contracts", "delegated-writes")},
+		{"RoleBinding of the seeding role to another account", children, seedBinding("acme-holos-broker-seed", "holos-broker-seed", "default")},
+		{"RoleBinding of admin to the broker", children, seedBinding("acme-holos-broker-seed", "admin", "holos-broker")},
+		{"RoleBinding of the seeding role of another name", children, seedBinding("acme-seed", "holos-broker-seed", "holos-broker")},
 		{"GroupGrant of another group", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/editor")},
 		{"GroupGrant of two groups", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
 		{"GroupGrant for kubectl's Backend", children, groupGrant("acme.delegated-writes", "kubernetes", "oidc:/projects/acme/roles/owner")},
@@ -656,6 +673,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	rb := child(writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes"), "HolosAgent", "acme")
 	setLabel(rb, "kro.run/instance-namespace", "acme")
 	do("KRO binds the action role for another instance", "POST", rb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	sb := child(seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker"), "HolosAgent", "acme")
+	setLabel(sb, "kro.run/instance-namespace", "acme")
+	do("KRO binds the seeding role for another instance", "POST", sb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)

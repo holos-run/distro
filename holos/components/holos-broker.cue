@@ -1,0 +1,151 @@
+package holos
+
+import "strings"
+
+// HolosBroker is the platform broker, the platform team's agent on a cluster
+// (the Platform_Broker_Agent planning project, sections 2 and 8): the second
+// binary of holos-run/agent, holos-broker, a Machine Room site of its own,
+// which reads the claims the Holos console writes for the cluster, checks
+// them against the platform's claim policy, makes the project's root as the
+// person who claimed, seeds the project agent, and handles release and
+// adoption. The platform team installs it from the distro through GitOps,
+// as everything else (Platform_Broker interview Q2), on a cluster that names
+// holos-broker; the cluster's check holds it to the components it needs
+// (clusters.cue).
+//
+// The holos-broker component (components/holos-broker) renders its
+// namespace, ServiceAccount, StatefulSet, status ConfigMap, the empty
+// Secret its enrollment token is applied to by hand (interview Q19), its
+// egress policy, the ClaimPolicy kind and the cluster's claim policy, and
+// its rights. Two of its rights are the root's, since they are on roots or
+// in a root's namespace: the console-project-root component renders the
+// broker's role on roots (DelegatedWrites.roles.brokerOwners), and each
+// root binds the seeding role (seed) in its own namespace
+// (ProjectRoot.names.seedBinding).
+//
+// The broker never impersonates (Delegated_Writes interview Q7): a write
+// as a person goes through the authenticator's Backends of delegated
+// writes, with a record the console signs. What it holds itself is the
+// rights of section 8, and no more, which rendertest's
+// TestHolosBrokerRBAC holds to a golden list:
+//
+//   - its ClaimPolicy, read;
+//   - on project roots, read, patch of the owners and the release fields
+//     (project-root-writers holds the fields), and delete; and create,
+//     where the cluster has no constrained impersonation alone
+//     (ProjectRoot.fallback);
+//   - on Namespaces, patch, which namespaceLabel holds to the one label key
+//     adoptLabel, and refuses on the namespaces the platform keeps;
+//   - the one Secret holos-agent-provisioning in each root's namespace,
+//     written by server-side apply, through seed, which each root binds
+//     there; no Secret right on the whole cluster;
+//   - in its own namespace, its provisioning Secret, read and deleted once
+//     it enrolled, and its status ConfigMap, read and patched; and the
+//     Namespace kube-system, read, whose UID names the cluster to the
+//     console.
+//
+// Not yet: the owners' bindings and the seeded agent of a released
+// namespace (release-and-the-hold), and its own StatefulSet's image, for the
+// emergency update (the-emergency-update-path). Each item adds its right
+// here, and its line to the golden list.
+HolosBroker: {
+	enabled: Takes["holos-broker"]
+
+	// namespace, name and labels are the ones the authenticator's Backends
+	// and the root's policies name the broker by (DelegatedWrites.broker,
+	// components/console-project-root.cue): its namespace, its
+	// ServiceAccount, and the labels of its pods, which the Backends'
+	// NetworkPolicies admit alone.
+	namespace: DelegatedWrites.broker.namespace
+	name:      DelegatedWrites.broker.name
+	username:  DelegatedWrites.broker.username
+	labels: DelegatedWrites.broker.labels & {"app.kubernetes.io/part-of": "holos"}
+
+	// version is the holos-run/agent release, and image the broker's image
+	// that release built, by digest (pins.holosBroker).
+	version: Cluster.pins.holosBroker.version
+	image:   "ghcr.io/holos-run/holos-broker@\(Cluster.pins.holosBroker.digest)"
+
+	// secret is the Secret the broker enrolls from, which a Cluster Admin
+	// applies with the one kubectl command the console's Cluster page
+	// shows, and which the broker deletes once it enrolled; status is the
+	// ConfigMap it writes its conditions to. Both names are the binary's.
+	secret: "holos-broker-provisioning"
+	status: "holos-broker-status"
+
+	// configDir is Machine Room's configuration directory, and dataDir its
+	// data directory, which Machine Room fixes: both on the one volume, which
+	// holds the site's identity.
+	configDir: "/var/lib/holos-broker"
+	dataDir:   "/var/lib/choria/machine-room"
+
+	// ca is where the pod reads the cluster's private root, which signs the
+	// certificates of the authenticator's Backends, beside the system's
+	// roots.
+	ca: "/etc/holos-broker/ca"
+
+	// site are the cluster's values the broker reads from its environment:
+	// the identifier the console issued for the cluster and the console's
+	// URL, the issuer of the records it presents and the host it calls, as
+	// the authenticator's Backends take them (Cluster.delegatedWrites); and
+	// whether it takes the emergency update (Cluster.broker.emergencyUpdate).
+	// v0.6.0 reads none of them yet: the items that act on them do.
+	site: {
+		HOLOS_BROKER_CLUSTER:        Cluster.delegatedWrites.audience
+		HOLOS_BROKER_CONSOLE_ISSUER: Cluster.delegatedWrites.issuer
+		HOLOS_BROKER_EMERGENCY_UPDATE: [if Cluster.broker.emergencyUpdate {"enabled"}, "disabled"][0]
+	}
+
+	// consoleHost is the console's host, from its issuer.
+	consoleHost: strings.TrimPrefix(Cluster.delegatedWrites.issuer, "https://")
+
+	// role names the broker's ClusterRole and its binding, of the rights
+	// on the whole cluster it holds itself; ownRole its Role in its own
+	// namespace.
+	role:    name
+	ownRole: name
+
+	// seed is the ClusterRole of the one Secret the broker writes in a
+	// root's namespace, the project agent's provisioning Secret
+	// (Platform_Broker_Agent interview Q6), by server-side apply: create and
+	// patch, on that name alone. It binds nobody here: each root binds it
+	// to the broker in its own namespace (ProjectRoot.names.seedBinding),
+	// and KRO holds bind on it by name (KRO.bindable). A ClusterRole, not a
+	// Role of the root's, since a RoleBinding KRO writes binds one of
+	// KRO.bindable alone (kro-child-guard).
+	seed: {
+		role:   "holos-broker-seed"
+		secret: "holos-agent-provisioning"
+	}
+
+	// adoptLabel is the one label key the broker may set, change or remove
+	// on a Namespace, to mark a namespace made by hand for adoption
+	// (Platform_Broker_Agent, adopting-a-namespace-made-by-hand), and
+	// namespaceLabel the admission policy that holds it to that key, and
+	// refuses the mark on a namespace the platform keeps: a reserved name or
+	// prefix (ProjectRoot.reserved, ProjectRoot.prefixes), a namespace Argo
+	// CD tracks (argocdTracking), one a KRO instance owns (KRO.applysetLabel)
+	// or a root's (ProjectRoot.namespaceLabel).
+	adoptLabel:     "console.holos.run/adopt"
+	namespaceLabel: "holos-broker-namespace-label"
+	argocdTracking: "argocd.argoproj.io/tracking-id"
+
+	// claimPolicy is the ClaimPolicy kind, the platform's rule of who may
+	// claim a project on the cluster and how many (Platform_Broker_Agent
+	// interview Q3, Q9 and Q12), which the broker reads, enforces and
+	// reports to the console, and the console shows read-only. One per
+	// cluster: the one named name, in the broker's namespace, which the
+	// CRD refuses any other name for. Namespaced, as every new kind of the
+	// platform's is (library practices/custom-resources.md).
+	claimPolicy: {
+		group:      "console.holos.run"
+		version:    "v1alpha1"
+		kind:       "ClaimPolicy"
+		plural:     "claimpolicies"
+		singular:   "claimpolicy"
+		crd:        "\(plural).\(group)"
+		apiVersion: "\(group)/\(version)"
+		name:       "default"
+		spec:       Cluster.broker.claimPolicy
+	}
+}

@@ -34,6 +34,10 @@ import "list"
 //   - the GroupGrant <name>.delegated-writes in the authenticator's
 //     namespace, which lets the delegated writes' Backend forward the
 //     owner group, the one group a record for the project carries;
+//   - on a cluster that names holos-broker, the RoleBinding of the
+//     broker's seeding role (HolosBroker.seed) to the broker in the
+//     namespace (names.seedBinding): the one Secret it writes there,
+//     the project agent's provisioning Secret;
 //   - the writes impersonator's identity grant for the project, a
 //     ClusterRole (identityRole) that aggregates into the writes account's
 //     identity role, and the RoleBinding of that account's action role in
@@ -115,7 +119,11 @@ ProjectRoot: {
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
-		groupGrant:     "%s.\(PlatformAuthenticator.delegatedWrites.writes.backend)"
+		// The RoleBinding of the platform broker's seeding role
+		// (HolosBroker.seed) to the broker, on a cluster that names
+		// holos-broker.
+		seedBinding: "%s-holos-broker-seed"
+		groupGrant:  "%s.\(PlatformAuthenticator.delegatedWrites.writes.backend)"
 		// The kubectl Backend's GroupGrant, named as a ProjectClaim's, the
 		// one name app-groupgrants admits for that Backend; and the kubectl
 		// impersonator's identity role. A root and a claim of one name
@@ -351,11 +359,13 @@ DelegatedWrites: {
 		writesContracts: "delegated-writes-contracts"
 		firstWrite:      "delegated-first-write"
 		claimer:         "project-root-claimer"
-		// brokerOwners lets the platform broker read every root and change
+		// brokerOwners lets the platform broker read every root, change
 		// its owners, as itself, when it applies an owner-change record
-		// (owners-kept-in-step-by-signed-changes). RBAC cannot grant one
-		// field: project-root-writers lets the broker change the owners
-		// and ownersRevision alone, and only upward.
+		// (owners-kept-in-step-by-signed-changes), and its release fields,
+		// and delete it once its hold ended (release-and-the-hold). RBAC
+		// cannot grant one field: project-root-writers lets the broker
+		// change the owners and ownersRevision alone, and only upward, and
+		// the release fields.
 		brokerOwners: "project-root-broker-owners"
 	}
 

@@ -556,6 +556,29 @@ registry: [
 	// group.
 	// Not project-root: project-<name> is a ProjectClaim's component.
 	{name: "console-project-root", priority: "optional"},
+	// holos-broker is the platform broker, the platform team's agent on the
+	// cluster (components/holos-broker): its namespace, StatefulSet,
+	// ServiceAccount, its rights, its egress policy, the ClaimPolicy kind and
+	// the cluster's claim policy, and the empty Secret its enrollment token
+	// is applied to by hand. Argo CD owns that Secret and ignores its data,
+	// so the token a Cluster Admin applies is neither shown as a difference
+	// nor emptied by a sync (Platform_Broker_Agent interview Q19). It needs
+	// kro, the root's definition, console-project-root, whose roots it
+	// changes and whose children bind its seeding role, the authenticator's
+	// Backends of delegated writes and app-definition, which the cluster's
+	// check holds it to (clusters.cue), so it comes after them.
+	{
+		name:     "holos-broker"
+		priority: "optional"
+		ignoreDifferences: [{
+			group:     ""
+			kind:      "Secret"
+			name:      "holos-broker-provisioning"
+			namespace: "holos-broker"
+			jsonPointers: ["/data", "/stringData"]
+		}]
+		syncOptions: ["RespectIgnoreDifferences=true"]
+	},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
