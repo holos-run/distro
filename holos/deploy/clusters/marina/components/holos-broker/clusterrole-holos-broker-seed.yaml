@@ -15,3 +15,11 @@ rules:
       verbs:
         - create
         - patch
+    - apiGroups:
+        - ""
+      resourceNames:
+        - holos-agent-status
+      resources:
+        - configmaps
+      verbs:
+        - get
