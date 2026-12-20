@@ -46,7 +46,11 @@ import "list"
 //
 // The root's spec carries the release fields (release), which the platform
 // broker writes when the project is released (Platform_Broker_Agent,
-// release-and-the-hold): nothing in the definition reads them yet.
+// release-and-the-hold). While releasedAt is set the definition renders
+// neither the owners' RoleBinding nor the writes impersonator's identity
+// grant; the broker deletes both itself at the release, with the project
+// agent, and KRO renders them again once a claim before deleteAt clears
+// the release.
 //
 // Left out on purpose, so a console project has owners only for now:
 //

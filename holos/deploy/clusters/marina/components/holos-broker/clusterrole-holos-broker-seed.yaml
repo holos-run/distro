@@ -23,3 +23,17 @@ rules:
         - configmaps
       verbs:
         - get
+    - apiGroups:
+        - console.holos.run
+      resourceNames:
+        - holos-agent
+      resources:
+        - holosagents
+      verbs:
+        - delete
+    - apiGroups:
+        - rbac.authorization.k8s.io
+      resources:
+        - rolebindings
+      verbs:
+        - delete

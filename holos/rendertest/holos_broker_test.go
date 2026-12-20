@@ -27,21 +27,26 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // review (Platform_Broker_Agent, the-broker-distro-package). It is the
 // overview's section 8: read its ClaimPolicy; read, patch and delete roots
 // (create only where the cluster has no constrained impersonation, which
-// marina has); patch Namespaces, which the policy holos-broker-namespace-label
-// holds to one label key; the one Secret holos-agent-provisioning in each
-// root's namespace, and a read of its ConfigMap holos-agent-status there; its own Secret, its status ConfigMap and the ConfigMap
-// of its placements; and kube-system,
-// read. The last line is every authenticated account's, from private-ca:
+// marina has); read Namespaces, and patch them, which the policy
+// holos-broker-namespace-label holds to one label key; the one Secret
+// holos-agent-provisioning in each root's namespace, and a read of its
+// ConfigMap holos-agent-status there; at a release, the delete of the
+// project agent and of RoleBindings in each root's namespace, and of
+// ClusterRoles, which the policy holos-broker-release-deletes holds to the
+// owners' RoleBinding and the writes identity grant; and its own Secret,
+// its status ConfigMap and the ConfigMap of its placements. The last line is every authenticated account's, from private-ca:
 // approver-policy's deny-all policy, which approves nothing. Kubernetes' own
 // bindings to system:authenticated and system:serviceaccounts, such as
 // discovery, are not in the render and not here.
 var brokerRightsGolden = []string{
 	"<each root's namespace>: configmaps [holos-agent-status] get",
+	"<each root's namespace>: console.holos.run/holosagents [holos-agent] delete",
+	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
-	"cluster: namespaces [kube-system] get",
-	"cluster: namespaces patch",
+	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
+	"cluster: rbac.authorization.k8s.io/clusterroles delete",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
 	"holos-broker: console.holos.run/claimpolicies get,list,watch",
 	"holos-broker: secrets [holos-broker-provisioning] delete,get",
@@ -289,5 +294,52 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker creates a Namespace", 403, "POST", "/api/v1/namespaces", namespace("new", nil, nil), "", "")
 	expect("the broker deletes a Namespace", 403, "DELETE", ns("by-hand"), nil, "", "")
 	expect("the broker reads kube-system", 200, "GET", ns("kube-system"), nil, "", "")
-	expect("the broker reads another namespace", 403, "GET", ns("by-hand"), nil, "", "")
+	// A released root's namespace, to report DELETED once it is gone. The
+	// patch of a Namespace returned it already.
+	expect("the broker reads another namespace", 200, "GET", ns("by-hand"), nil, "", "")
+
+	// At a release, the owners' RoleBinding of a root's namespace, the
+	// writes identity grant of a root, and the project agent, and nothing
+	// else of those kinds.
+	binding := func(nsName, name string) map[string]any {
+		return map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+			"metadata": map[string]any{"name": name, "namespace": nsName},
+			"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "view"},
+			"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "x"}},
+		}
+	}
+	role := func(name string, labels map[string]any) map[string]any {
+		md := map[string]any{"name": name}
+		if labels != nil {
+			md["labels"] = labels
+		}
+		return map[string]any{"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRole", "metadata": md}
+	}
+	const identity = "console.holos.run/aggregate-to-delegated-writes-identity"
+	s.create(binding("acme", "acme-owners"))
+	s.create(binding("acme", "acme-delegated-writes"))
+	s.create(binding("by-hand", "by-hand-owners"))
+	s.create(role("project-root-acme-writes-identity", map[string]any{identity: "true"}))
+	s.create(role("project-root-other-writes-identity", nil))
+	s.create(role("someone-elses", map[string]any{identity: "true"}))
+	rbs := func(nsName string) string {
+		return "/apis/rbac.authorization.k8s.io/v1/namespaces/" + nsName + "/rolebindings/"
+	}
+	crs := "/apis/rbac.authorization.k8s.io/v1/clusterroles/"
+	waitFor(t, "holos-broker-release-deletes to hold", func() bool {
+		code, _ := impersonate(t, s, tok, "DELETE", rbs("acme")+"acme-delegated-writes?dryRun=All", nil, nil, "")
+		return code == 403
+	})
+	expect("the broker deletes another RoleBinding of a root's namespace", 403, "DELETE", rbs("acme")+"acme-delegated-writes", nil, "", "owners")
+	expect("the broker deletes the owners' RoleBinding of a namespace with no root", 403, "DELETE", rbs("by-hand")+"by-hand-owners", nil, "", "")
+	expect("the broker deletes the owners' RoleBinding of a root's namespace", 200, "DELETE", rbs("acme")+"acme-owners", nil, "", "")
+	expect("the broker deletes a ClusterRole that is no identity grant", 403, "DELETE", crs+"someone-elses", nil, "", "writes identity grant")
+	expect("the broker deletes an identity grant's name without its label", 403, "DELETE", crs+"project-root-other-writes-identity", nil, "", "writes identity grant")
+	expect("the broker deletes a root's writes identity grant", 200, "DELETE", crs+"project-root-acme-writes-identity", nil, "", "")
+	agents := func(nsName string) string {
+		return "/apis/console.holos.run/v1alpha1/namespaces/" + nsName + "/holosagents/"
+	}
+	expect("the broker deletes the project agent of a root's namespace", 404, "DELETE", agents("acme")+"holos-agent", nil, "", "")
+	expect("the broker deletes another HolosAgent there", 403, "DELETE", agents("acme")+"other", nil, "", "")
 }
