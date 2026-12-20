@@ -9,7 +9,7 @@ import (
 // console-project-root is the ResourceGraphDefinition of the ProjectRoot kind, the
 // root of a console project (ProjectRoot, components/console-project-root.cue), from
 // which KRO generates the kind's CRD and expands each root into the project's
-// Namespace and what the delegated writes need in it, and the admission
+// Namespace and what a ProjectClaim's namespace gets, owners only, and the admission
 // policies of who writes a root, which names it may take, and who writes the
 // ConfigMap project of the namespace it made.
 //
@@ -74,6 +74,11 @@ _Resources: #Resources & {
 				spec: {
 					owners:         #"[]string | required=true minItems=1 maxItems=\#(R.maxOwners) description="The project's owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them.""#
 					ownersRevision: #"integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one.""#
+					// The release fields (ProjectRoot.release), which only
+					// the platform broker writes, and none on create.
+					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
+					(R.release.releasedBy): #"string | pattern="\#(R.emailPattern)" description="Who released the project, by email: set by the platform broker alone, with releasedAt.""#
+					(R.release.deleteAt):   #"string | pattern="\#(R.release.timePattern)" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets.""#
 				}
 				status: namespace: NS
 				additionalPrinterColumns: [
@@ -94,7 +99,13 @@ _Resources: #Resources & {
 						kind:       "Namespace"
 						metadata: {
 							name: Name
-							labels: (R.namespaceLabel): Name
+							// In the mesh, as a ProjectClaim's namespace is,
+							// and labelled with the project's name, as a
+							// ProjectClaim's.
+							labels: Istio.ambient & {
+								(R.namespaceLabel):  Name
+								"holos.run/project": Name
+							}
 						}
 					}
 				},
@@ -212,6 +223,111 @@ _Resources: #Resources & {
 					}
 				},
 				{
+					// The namespace's quota, of the cluster's default figures
+					// for a claim (ProjectRoot.quota), each written as the
+					// API server writes it back. The owners hold admin, which
+					// reads it and does not change it.
+					id: "resourceQuota"
+					template: {
+						apiVersion: "v1"
+						kind:       "ResourceQuota"
+						metadata: {
+							name:      R.names.quota
+							namespace: NS
+							annotations: {
+								"holos.run/description": "The platform's default quota for project \(Name) on cluster \(Cluster.name) (claimQuota.default, clusters.cue)."
+								"holos.run/ask":         "For other figures, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
+								// After the LimitRange, so no pod is admitted
+								// under the quota without its defaults.
+								"\(R.orderAnnotation)limitRange": "${limitRange.metadata.name}"
+							}
+						}
+						spec: hard: {
+							for F, V in R.quota.figures {
+								(F): (#QuotaQuantity & {figure: F, in: V}).canonical
+							}
+						}
+					}
+				},
+				{
+					// The container defaults that let a pod with no requests
+					// in under the quota, as a ProjectClaim's, made before
+					// the quota.
+					id: "limitRange"
+					template: {
+						apiVersion: "v1"
+						kind:       "LimitRange"
+						metadata: {
+							name:      R.names.limitRange
+							namespace: NS
+							annotations: {
+								"holos.run/description": "The platform's defaults for a container in project \(Name) that states no requests or no memory limit (claimQuota.containerDefaults, clusters.cue)."
+							}
+						}
+						spec: limits: [{
+							type: "Container"
+							defaultRequest: {
+								cpu: (#QuotaQuantity & {figure: "requests.cpu", in: R.quota.containerDefaults.request.cpu}).canonical
+								memory: (#QuotaQuantity & {figure: "requests.memory", in: R.quota.containerDefaults.request.memory}).canonical
+							}
+							default: memory: (#QuotaQuantity & {figure: "limits.memory", in: R.quota.containerDefaults.limit.memory}).canonical
+						}]
+					}
+				},
+				{
+					// The owner group, as the kubectl Backend forwards it: a
+					// ProjectClaim's GroupGrant, of the owner group alone,
+					// since a root has owners alone. It is in the
+					// authenticator's namespace, where the Backend is.
+					id: "kubectlGroupGrant"
+					template: {
+						apiVersion: "authenticator.holos.run/v1alpha1"
+						kind:       "GroupGrant"
+						metadata: {
+							name: (Named & {in: R.names.kubectlGroupGrant}).out
+							namespace: PA.namespace
+							// After the Namespace, and removed before it.
+							annotations: "\(R.orderAnnotation)projectNamespace": NS
+						}
+						spec: {
+							backendRef: name: PA.backend
+							groups: [OwnerSubject]
+						}
+					}
+				},
+				{
+					// The kubectl impersonator's identity grant for this
+					// project, as a ProjectClaim's impersonator ClusterRole:
+					// the classic verb, which the kubectl Backend uses, on
+					// each owner and on the owner group, by name. It binds
+					// nothing itself: its label aggregates it into
+					// ProjectRoot.kubectl.role, which is bound to that
+					// impersonator, so KRO needs no bind on it.
+					id: "kubectlIdentity"
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "ClusterRole"
+						metadata: {
+							name: (Named & {in: R.names.kubectlIdentity}).out
+							labels: (R.kubectl.label): "true"
+						}
+						rules: [
+							{
+								apiGroups: [""]
+								resources: ["users"]
+								verbs: ["impersonate"]
+								resourceNames: "${schema.spec.owners.map(e, '\(PA.usernamePrefix)' + e)}"
+							},
+							{
+								apiGroups: [""]
+								resources: ["groups"]
+								verbs: ["impersonate"]
+								resourceNames: [OwnerSubject]
+							},
+						]
+					}
+				},
+				{
 					// The writes impersonator's identity grant for this
 					// project (Delegated_Writes, section 5): it may name each
 					// owner, the project's owner group and the extras the
@@ -312,6 +428,27 @@ _Resources: #Resources & {
 	// name any person beside the per-project grants could act as anyone in
 	// every project.
 	//
+	// The kubectl impersonator's grant on every root's owners and owner
+	// group: each root's kubectl identity role, by aggregation
+	// (ProjectRoot.kubectl), bound to the impersonator. With no root it
+	// grants nothing.
+	ClusterRole: (R.kubectl.role): {
+		aggregationRule: clusterRoleSelectors: [{matchLabels: (R.kubectl.label): "true"}]
+		rules: []
+	}
+	ClusterRoleBinding: (R.kubectl.role): {
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     R.kubectl.role
+		}
+		subjects: [{
+			kind:      "ServiceAccount"
+			name:      PA.impersonator
+			namespace: PA.namespace
+		}]
+	}
+
 	// The writes account's identity: every root's identity role, by
 	// aggregation.
 	ClusterRole: (D.roles.writesIdentity): {
@@ -432,15 +569,19 @@ _Resources: #Resources & {
 	//     first-write Backend, creates one, and names themselves its first
 	//     owner;
 	//   - only the platform broker, as itself, changes its owners and
-	//     ownersRevision, and nothing else of it; ownersRevision never goes
-	//     down, and goes up with every change of owners;
+	//     ownersRevision, and its release fields (ProjectRoot.release), and
+	//     nothing else of it; ownersRevision never goes down, and goes up
+	//     with every change of owners; releasedAt and deleteAt are set
+	//     together, deleteAt after releasedAt, and releasedBy only with
+	//     them;
 	//   - KRO changes its own keys and finalizers and writes its status, and
 	//     the garbage collector its finalizers;
 	//   - only the broker and the site's owners delete one, which deletes its
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
-	//   - a root is created at ownersRevision 0, with no finalizer, no owner
-	//     reference and none of KRO's labels or annotations.
+	//   - a root is created at ownersRevision 0, with no release field, no
+	//     finalizer, no owner reference and none of KRO's labels or
+	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
 		failurePolicy: "Fail"
 		matchConstraints: resourceRules: [{
@@ -453,6 +594,10 @@ _Resources: #Resources & {
 		let OldOwners = "oldObject.spec.?owners.orValue([])"
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
+		let RA = R.release.releasedAt
+		let RB = R.release.releasedBy
+		let DA = R.release.deleteAt
+		let Release = [RA, RB, DA]
 		variables: list.Concat([[
 			{name: "user", expression: "request.userInfo.username"},
 			{name: "groups", expression: "request.userInfo.?groups.orValue([])"},
@@ -520,6 +665,18 @@ _Resources: #Resources & {
 				reason:            "Invalid"
 			},
 			{
+				expression:        "request.operation != 'CREATE' || variables.status || \(json.Marshal(Release)).all(f, !(f in object.spec))"
+				message:           "A \(R.kind) is created unreleased, with none of \(strings.Join(Release, ", "))."
+				messageExpression: "variables.what + ' is created with ' + \(json.Marshal(Release)).filter(f, f in object.spec).join(', ') + ', and a root is created unreleased: only the platform broker releases it.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!variables.write || (('\(RA)' in object.spec) == ('\(DA)' in object.spec) && (!('\(RB)' in object.spec) || '\(RA)' in object.spec) && (!('\(RA)' in object.spec) || timestamp(object.spec.\(DA)) > timestamp(object.spec.\(RA))))"
+				message:           "A \(R.kind)'s \(RA) and \(DA) are set together, \(DA) after \(RA), and \(RB) only with them."
+				messageExpression: "variables.what + ' is released with ' + \(json.Marshal(Release)).filter(f, f in object.spec).join(', ') + ': \(RA) and \(DA) are set together, \(DA) after \(RA), and \(RB) only with them.'"
+				reason:            "Invalid"
+			},
+			{
 				expression:        "request.operation != 'CREATE' || variables.status || variables.createMetadata"
 				message:           "A \(R.kind) is created with no finalizer, no owner reference and no label or annotation but \(strings.Join(R.createMetadata.annotations, ", "))."
 				messageExpression: "variables.what + ' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but \(strings.Join(R.createMetadata.annotations, ", ")).'"
@@ -534,7 +691,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners and ownersRevision of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, ownersRevision and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{

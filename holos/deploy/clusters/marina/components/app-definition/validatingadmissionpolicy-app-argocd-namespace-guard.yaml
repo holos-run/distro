@@ -27,6 +27,10 @@ spec:
           message: The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it.
           messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' is in Namespace '' + request.namespace + '', which belongs to App '' + variables.nsLabels[?''kro.run/instance-name''].orValue('''') + '' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not '' + variables.op + '' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\''s name and an App\''s).'''
           reason: Forbidden
+        - expression: '!(variables.nsLabels[?''kro.run/instance-kind''].orValue('''') == ''ProjectRoot'' && variables.nsLabels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') && !(variables.nsLabels[?''console.holos.run/project-root''].hasValue())'
+          message: The object is in the Namespace of a console project, a ProjectRoot, which KRO manages; a CUE claim of the same name cannot write in it.
+          messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' is in Namespace '' + request.namespace + '', which belongs to ProjectRoot '' + request.namespace + '', a console project, and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not '' + variables.op + '' it. Rename the claim, or have the project released first.'''
+          reason: Forbidden
     variables:
         - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
           name: nsLabels

@@ -72,6 +72,19 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - resourcequotas
+  - limitranges
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
   - pods
   - persistentvolumeclaims
   - serviceaccounts

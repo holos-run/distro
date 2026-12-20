@@ -7424,9 +7424,27 @@ the providers break a rule of `apps.#Check`.
   `<name>-delegated-writes` of `delegated-writes-contracts` to the writes
   impersonator (Delegated writes, above); and the `GroupGrant`
   `<name>.delegated-writes` in `seabank-authenticator`, which lets the
-  delegated writes' `Backend` forward the owner group. It has no
-  `Claim` child and needs neither machines-api nor Substrate. It is
-  cluster-scoped because it makes a Namespace of its own name.
+  delegated writes' `Backend` forward the owner group. It completes the
+  namespace to what a claim's gets, owners only (the Platform_Broker_Agent
+  planning project, the-project-root-composition-in-full): the Namespace is
+  in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
+  `holos.run/project`; the `ResourceQuota` `platform-quota-ask-site-owners`
+  and the `LimitRange` `platform-default` carry the cluster's
+  `claimQuota.default` and `containerDefaults`, the LimitRange first; the
+  `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
+  group; and the ClusterRole `project-root-<name>-kubectl-identity` lets the
+  kubectl impersonator impersonate the owners and the owner group, by name,
+  labelled to aggregate into `project-root-kubectl-identity`, which the
+  component binds to that impersonator, so KRO writes no binding. Left out
+  on purpose, and listed in the definition's comment: the editor and viewer
+  groups, the atespace and everything else Substrate adds (the
+  `AuthorizationPolicy` of a claim is the atespace's, on the shim's
+  Gateway), everything machines-api adds, and holos-api. The spec also
+  carries the release fields `releasedAt`, `releasedBy` and `deleteAt`,
+  which only the platform broker writes, together, `deleteAt` after
+  `releasedAt`, and which no root is created with; nothing reads them yet.
+  It has no `Claim` child and needs neither machines-api nor Substrate. It
+  is cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
   root, as its first owner, at `ownersRevision` 0 and with no finalizer,
   owner reference or label of KRO's; a root that carries
@@ -7460,10 +7478,14 @@ the providers break a rule of `apps.#Check`.
   hold on its children in `kro-child-guard`, which pins their names and
   the fields that give access and refuses KRO adopting or deleting
   anything of the root's name that was not the root's, and lets only a
-  root's own identity `ClusterRole` carry the label that aggregates it and
-  only a root's own `RoleBinding` bind `delegated-writes-contracts`, are
+  root's own identity `ClusterRoles` carry the labels that aggregate them,
+  only a root's own `RoleBinding` bind `delegated-writes-contracts`, and
+  only a root write its two `GroupGrants`, are
   the `kro` component's, where KRO holds `bind` on that role by name;
-  `TestProjectRootPolicies` runs them all in a real kube-apiserver.
+  `app-argocd-namespace-guard` refuses Argo CD's write in a root's
+  namespace, as in an App's, so a claim of the same name added later cannot
+  write there. `TestProjectRootPolicies` runs them all in a real
+  kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
   allows on every CRD, to the ones it labels `kro.run/owned`, and

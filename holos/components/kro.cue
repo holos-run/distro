@@ -83,11 +83,15 @@ KRO: {
 		{group: "rbac.authorization.k8s.io", resources: ["roles", "rolebindings", "clusterroles"]},
 		{group: "keycloak.holos.run", resources: ["groups"]},
 		{group: "security.holos.run", resources: ["referencegrants"]},
-		// A ProjectRoot's GroupGrant for the delegated writes' Backend, in
-		// the authenticator's namespace, on a cluster that names
-		// console-project-root; kro-child-guard refuses one of any other
-		// instance, or of any other name.
+		// A ProjectRoot's GroupGrants for the delegated writes' Backend and
+		// for kubectl's, in the authenticator's namespace, on a cluster that
+		// names console-project-root; kro-child-guard refuses one of any
+		// other instance, or of any other name.
 		if ProjectRoot.enabled {group: "authenticator.holos.run", resources: ["groupgrants"]},
+		// A ProjectRoot's ResourceQuota and LimitRange, in its own
+		// namespace, on a cluster that names console-project-root;
+		// kro-child-guard refuses one of a root of any other name.
+		if ProjectRoot.enabled {group: "", resources: ["resourcequotas", "limitranges"]},
 	]
 
 	// ownedGroups are the resources of ownedChildren by API group, each
@@ -189,8 +193,9 @@ KRO: {
 			(P.namespace): app.guard[N].platformResources
 		}
 		(Keycloak.namespace): ["referencegrants"]
-		// A ProjectRoot's GroupGrant <name>.delegated-writes lets the
-		// delegated writes' Backend forward the root's owner group.
+		// A ProjectRoot's GroupGrants, <name>.delegated-writes and
+		// project-<name>, let the delegated writes' Backend and kubectl's
+		// forward the root's owner group.
 		if ProjectRoot.enabled {(PlatformAuthenticator.namespace): ["groupgrants"]}
 	}
 

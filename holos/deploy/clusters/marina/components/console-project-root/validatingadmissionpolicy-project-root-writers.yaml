@@ -32,6 +32,14 @@ spec:
           message: A ProjectRoot is created with ownersRevision 0.
           messageExpression: 'variables.what + '' is created with ownersRevision '' + string(object.spec.?ownersRevision.orValue(0)) + '', and a root starts at 0: only the platform broker raises it, with each change of owners.'''
           reason: Invalid
+        - expression: request.operation != 'CREATE' || variables.status || ["releasedAt","releasedBy","deleteAt"].all(f, !(f in object.spec))
+          message: A ProjectRoot is created unreleased, with none of releasedAt, releasedBy, deleteAt.
+          messageExpression: 'variables.what + '' is created with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '', and a root is created unreleased: only the platform broker releases it.'''
+          reason: Forbidden
+        - expression: '!variables.write || ((''releasedAt'' in object.spec) == (''deleteAt'' in object.spec) && (!(''releasedBy'' in object.spec) || ''releasedAt'' in object.spec) && (!(''releasedAt'' in object.spec) || timestamp(object.spec.deleteAt) > timestamp(object.spec.releasedAt)))'
+          message: A ProjectRoot's releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.
+          messageExpression: 'variables.what + '' is released with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '': releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.'''
+          reason: Invalid
         - expression: request.operation != 'CREATE' || variables.status || variables.createMetadata
           message: A ProjectRoot is created with no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration, console.holos.run/created-for.
           messageExpression: 'variables.what + '' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration, console.holos.run/created-for.'''
@@ -42,7 +50,7 @@ spec:
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
           message: Only the platform broker may change the owners of a ProjectRoot.
-          messageExpression: 'variables.broker ? ''The platform broker may change only the owners and ownersRevision of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
+          messageExpression: 'variables.broker ? ''The platform broker may change only the owners, ownersRevision and release fields of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || variables.status || (object.spec.?ownersRevision.orValue(0) >= oldObject.spec.?ownersRevision.orValue(0) && (object.spec.?owners.orValue([]) == oldObject.spec.?owners.orValue([]) || object.spec.?ownersRevision.orValue(0) > oldObject.spec.?ownersRevision.orValue(0)))
           message: A ProjectRoot's ownersRevision never goes down, and goes up with every change of its owners.

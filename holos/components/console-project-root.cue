@@ -6,12 +6,15 @@ import "list"
 // planning project, the-project-root-kind-in-its-smallest-form; Platform_Broker
 // interview Q19, Platform_Broker_Agent interview Q8 and Q20): one ProjectRoot,
 // named for the project, which KRO expands into the project's Namespace of
-// the same name and the least the delegated writes need in it. It is a
+// the same name and what a ProjectClaim's namespace gets, owners only
+// (Platform_Broker_Agent, the-project-root-composition-in-full). It is a
 // composition of its own, with no Claim child, so it needs neither
 // machines-api nor Substrate:
 //
 //   - the Namespace, labelled with namespaceLabel, which admission policies
-//     select the namespaces that carry a root by;
+//     select the namespaces that carry a root by, in the mesh as a
+//     ProjectClaim's (Istio.ambient), and labelled holos.run/project with
+//     the root's name;
 //   - the owner group, its Keycloak Group, and the RoleBinding of that group
 //     to the ClusterRole admin in the namespace;
 //   - one GroupMembership that makes each owner a member of the owner group
@@ -21,6 +24,13 @@ import "list"
 //     GroupMembership name the realm's Instance;
 //   - the ConfigMap project, with the owners key, as a ProjectClaim's has,
 //     which only KRO may write (configMapGuard);
+//   - the owners' kubectl: the GroupGrant project-<name> of the owner group
+//     for the kubectl Backend, as a ProjectClaim's, and the kubectl
+//     impersonator's identity role for the project (names.kubectlIdentity),
+//     which lets that impersonator impersonate the owners and the owner
+//     group, by name, and aggregates into kubectl.role, bound to it;
+//   - the ResourceQuota and the LimitRange a ProjectClaim's namespace gets,
+//     of the cluster's default figures (Cluster.claimQuota);
 //   - the GroupGrant <name>.delegated-writes in the authenticator's
 //     namespace, which lets the delegated writes' Backend forward the
 //     owner group, the one group a record for the project carries;
@@ -30,16 +40,31 @@ import "list"
 //     the namespace (writesBinding): the constrained grants of
 //     DelegatedWrites.roles.
 //
+// The root's spec carries the release fields (release), which the platform
+// broker writes when the project is released (Platform_Broker_Agent,
+// release-and-the-hold): nothing in the definition reads them yet.
+//
+// Left out on purpose, so a console project has owners only for now:
+//
+//   - the editor and viewer groups, their Keycloak Groups and their
+//     RoleBindings, and the editors in the GroupGrant and the impersonator's
+//     role;
+//   - everything Substrate adds: the atespace, its ListenerSet, HTTPRoute,
+//     wildcard Certificate and CertificateRequestPolicy, the ate-client
+//     ServiceAccount, and the AuthorizationPolicy on the shim's Gateway,
+//     which admits the atespace's hosts alone, so it has nothing to admit
+//     without one;
+//   - everything machines-api adds: the App, the MachinesAPI composition,
+//     its sign-in, client, route and ConfigMap keys;
+//   - the holos-api opt-in and its objects.
+//
 // The ResourceGraphDefinition, and the policies of who writes a root and
 // which names it may take, are the console-project-root component's
 // (components/console-project-root); KRO's access to the kind, kro-crd-guard's
 // admission of its CRD and kro-child-guard's hold on its children are the
-// kro component's (components/kro), where the cluster names console-project-root.
-//
-// The Platform_Broker_Agent planning project's
-// the-project-root-composition-in-full adds the rest of what a ProjectClaim
-// renders: the GroupGrant for the kubectl Backend, the mesh, the quotas and
-// the AuthorizationPolicy.
+// kro component's (components/kro), where the cluster names
+// console-project-root. app-argocd-namespace-guard refuses Argo CD's write
+// in a root's namespace (components/project/app_admission.cue).
 //
 // Cluster-scoped, against the practice of namespaced kinds
 // (library practices/custom-resources.md), under its exceptions 1 and 2: a
@@ -91,6 +116,56 @@ ProjectRoot: {
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
 		groupGrant:     "%s.\(PlatformAuthenticator.delegatedWrites.writes.backend)"
+		// The kubectl Backend's GroupGrant, named as a ProjectClaim's, the
+		// one name app-groupgrants admits for that Backend; and the kubectl
+		// impersonator's identity role. A root and a claim of one name
+		// never both exist: the root's name is no claim's
+		// (project-root-names), and KRO adopts no object of the name that
+		// another made (kro-child-guard).
+		kubectlGroupGrant: "project-%s"
+		kubectlIdentity:   "project-root-%s-kubectl-identity"
+		// The namespace's quota and its container defaults, named as a
+		// ProjectClaim's: Kubernetes' message for a pod over the quota
+		// names the quota, which says whom to ask.
+		quota:      "platform-quota-ask-site-owners"
+		limitRange: "platform-default"
+	}
+
+	// kubectl is how the root's owners reach their namespace with kubectl,
+	// as a ProjectClaim's do: the kubectl Backend forwards the owner group
+	// by the root's GroupGrant, and its impersonator, which impersonates
+	// each person with the classic verb, may impersonate the root's owners
+	// and owner group by each root's identity role
+	// (names.kubectlIdentity), which aggregates by label into role, bound
+	// to that impersonator. A root's role binds nothing itself, so KRO
+	// writes no ClusterRoleBinding and needs no bind on it, and an owner
+	// the root drops leaves the role with the next apply.
+	kubectl: {
+		role:  "project-root-kubectl-identity"
+		label: "console.holos.run/aggregate-to-kubectl-identity"
+	}
+
+	// quota is the root's namespace's ResourceQuota and LimitRange figures:
+	// the cluster's default for a ProjectClaim that asks for none
+	// (Cluster.claimQuota). A root asks for no figures of its own; the
+	// site's owners set them for every claim and root on the cluster.
+	quota: {
+		figures:           Cluster.claimQuota.default
+		containerDefaults: Cluster.claimQuota.containerDefaults
+	}
+
+	// release are the spec fields the platform broker writes when the
+	// project is released (Platform_Broker_Agent, release-and-the-hold),
+	// and clears when it is claimed again before deleteAt: when, by whom,
+	// and when the root is to be deleted. A root is created with none of
+	// them, and only the broker writes them (project-root-writers).
+	release: {
+		releasedAt: "releasedAt"
+		releasedBy: "releasedBy"
+		deleteAt:   "deleteAt"
+		// timePattern is an RFC 3339 time in UTC, to the second, as the
+		// broker writes it.
+		timePattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
 	}
 
 	// maxOwners is the most owners a root lists: the identity ClusterRole
