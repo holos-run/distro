@@ -84,11 +84,12 @@ pins: marina: {
 	// v0.5.0 (components/holos-agent.cue).
 	holosAgent: version: "0.5.0"
 
-	// The platform broker's image, from holos-run/agent's v0.7.0, the first
-	// that acts on claims and owner changes (components/holos-broker.cue).
+	// The platform broker's image, from holos-run/agent's v0.7.1, which acts
+	// on claims and owner changes and starts again on a volume it already
+	// ran on (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.7.0"
-		digest:  "sha256:8e10ba97673f150e2f73c36bc0a07e15f3f1d15cc0a97901bfda762fa6e32be0"
+		version: "0.7.1"
+		digest:  "sha256:fa28c63a9ab52afd39974e963e2d059aab8734c7325558254e4991b828e65d6b"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
