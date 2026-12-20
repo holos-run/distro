@@ -1,0 +1,461 @@
+package holos
+
+import (
+	"encoding/json"
+	"list"
+	"strings"
+)
+
+// holos-broker is the platform broker (HolosBroker,
+// components/holos-broker.cue), as the platform team installs it through
+// GitOps: the namespace holos-broker, the broker's ServiceAccount,
+// StatefulSet of one replica and status ConfigMap, the empty Secret its
+// enrollment token is applied to, its egress policy, the ClaimPolicy kind
+// and the cluster's claim policy, and the broker's rights but the two that
+// are a root's (DelegatedWrites.roles.brokerOwners, ProjectRoot.names.seedBinding).
+//
+// It follows holos-run/agent's deploy/holos-broker.yaml of the release the
+// cluster pins, with three differences: the egress policy allows the Holos
+// hosts by name, the Kubernetes API and the two Backends of delegated
+// writes, where the release's allows any address on 443 and 6443; the pod
+// trusts the cluster's private root, which signs the Backends'
+// certificates; and the rights are section 8's, not the release's alone.
+let B = HolosBroker
+let NS = B.namespace
+let PA = PlatformAuthenticator
+let PR = ProjectRoot
+let CP = B.claimPolicy
+
+holos: spec: tasks: (#ResourcesTasks & {resources: {
+	// Restricted, outside the mesh: the broker serves nothing, and reaches
+	// the Holos hosts at their public names, the Kubernetes API, and the
+	// Backends through the authenticator's Gateway. Argo CD neither prunes
+	// nor deletes it: the volume in it holds the site's identity, and the
+	// Secret the token a Cluster Admin applied, neither of them in git.
+	Namespace: (NS): metadata: {
+		labels: B.labels & {"pod-security.kubernetes.io/enforce": "restricted"}
+		annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+	}
+
+	ServiceAccount: (B.name): metadata: {
+		namespace: NS
+		labels:    B.labels
+	}
+
+	// The Secret the broker enrolls from: empty here, and Argo CD ignores
+	// its data (registry.cue), so the token a Cluster Admin applies with the
+	// console's one kubectl command is neither shown as a difference nor
+	// emptied by a sync, and never enters git (Platform_Broker_Agent
+	// interview Q19). Once the broker enrolled it deletes the Secret, and
+	// Argo CD makes it again, empty.
+	Secret: (B.secret): {
+		apiVersion: "v1"
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+	}
+
+	// The broker writes its conditions here, as JSON under status.json. It
+	// is made with no data, so a sync leaves what the broker wrote.
+	ConfigMap: (B.status): metadata: {
+		namespace: NS
+		labels:    B.labels
+	}
+
+	// In its own namespace the broker reads and deletes its provisioning
+	// Secret, reads and patches its status, and reads its claim policy.
+	Role: (B.ownRole): {
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+		rules: [
+			{
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: [B.secret]
+				verbs: ["get", "delete"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				resourceNames: [B.status]
+				verbs: ["get", "patch"]
+			},
+			{
+				apiGroups: [CP.group]
+				resources: [CP.plural]
+				verbs: ["get", "list", "watch"]
+			},
+		]
+	}
+	RoleBinding: (B.ownRole): {
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "Role"
+			name:     B.ownRole
+		}
+		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+	}
+
+	// Across the cluster the broker reads the namespace kube-system, whose
+	// UID it reports to the console as the cluster's identity, and patches
+	// Namespaces, which namespaceLabel, below, holds to the one label key
+	// that marks a namespace for adoption.
+	ClusterRole: (B.role): {
+		metadata: labels: B.labels
+		rules: [
+			{
+				apiGroups: [""]
+				resources: ["namespaces"]
+				resourceNames: ["kube-system"]
+				verbs: ["get"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["namespaces"]
+				verbs: ["patch"]
+			},
+		]
+	}
+	ClusterRoleBinding: (B.role): {
+		metadata: labels: B.labels
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     B.role
+		}
+		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+	}
+
+	// The project agent's provisioning Secret, by server-side apply, on
+	// that name alone, which binds nobody here: each root binds it to the
+	// broker in its own namespace (ProjectRoot.names.seedBinding), so the
+	// broker holds no Secret right on the whole cluster.
+	ClusterRole: (B.seed.role): {
+		metadata: labels: B.labels
+		rules: [{
+			apiGroups: [""]
+			resources: ["secrets"]
+			resourceNames: [B.seed.secret]
+			verbs: ["create", "patch"]
+		}]
+	}
+
+	// namespaceLabel holds the broker's patch of a Namespace to the one
+	// label key adoptLabel, set to the namespace's own name or taken away,
+	// and refuses any change of it on a namespace the platform keeps: a
+	// reserved name or prefix, one Argo CD tracks, one a KRO instance owns,
+	// or a root's. A namespace made by hand carries none of those. The
+	// adoption itself, and the guards that let KRO take such a namespace
+	// over, are adopting-a-namespace-made-by-hand's.
+	ValidatingAdmissionPolicy: (B.namespaceLabel): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [""]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["namespaces", "namespaces/status", "namespaces/finalize"]
+			}]
+			matchConditions: [{name: "broker", expression: "request.userInfo.username == '\(B.username)'"}]
+			let L = "object.metadata.?labels.orValue({})"
+			let OL = "oldObject.metadata.?labels.orValue({})"
+			let A = B.adoptLabel
+
+			// changed is whether the request sets, changes or takes away
+			// the label.
+			variables: [{name: "changed", expression: "('\(A)' in \(L)) != ('\(A)' in \(OL)) || \(L)[?'\(A)'].orValue('') != \(OL)[?'\(A)'].orValue('')"}]
+			validations: [
+				{
+					expression:        "request.operation == 'UPDATE' && request.?subResource.orValue('') == ''"
+					messageExpression: "'The platform broker may not ' + request.operation.lowerAscii() + ' Namespace ' + request.name + (request.?subResource.orValue('') != '' ? '/' + request.subResource : '') + ': it changes one label of a Namespace, and nothing else'"
+					reason:            "Forbidden"
+				},
+				{
+					expression: strings.Join([
+						"object.spec == oldObject.spec",
+						for F in ["annotations"] {
+							"object.metadata.?\(F).orValue({}) == oldObject.metadata.?\(F).orValue({})"
+						},
+						for F in ["finalizers", "ownerReferences"] {
+							"object.metadata.?\(F).orValue([]) == oldObject.metadata.?\(F).orValue([])"
+						},
+						"\(L).all(k, k == '\(A)' || (k in \(OL) && \(OL)[k] == \(L)[k]))",
+						"\(OL).all(k, k == '\(A)' || k in \(L))",
+					], " && ")
+					messageExpression: "'The platform broker may change only the label \(A) of Namespace ' + request.name + ', and nothing else of it'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "!('\(A)' in \(L)) || \(L)['\(A)'] == request.name"
+					messageExpression: "'The platform broker may set the label \(A) of Namespace ' + request.name + ' to ' + request.name + ' alone, the namespace\\'s own name'"
+					reason:            "Invalid"
+				},
+				{
+					expression: "!variables.changed || !(" + strings.Join([
+						"request.name in \(json.Marshal(PR.reserved))",
+						"\(json.Marshal(PR.prefixes)).exists(p, request.name.startsWith(p))",
+						"oldObject.metadata.?annotations[?'\(B.argocdTracking)'].hasValue()",
+						"\(OL)[?'\(KRO.applysetLabel)'].hasValue()",
+						"\(OL)[?'\(PR.namespaceLabel)'].hasValue()",
+					], " || ") + ")"
+					messageExpression: "'The platform broker may not mark Namespace ' + request.name + ' with \(A): it is the platform\\'s, a reserved name or prefix, tracked by Argo CD, owned by a KRO instance, or a project root\\'s'"
+					reason:            "Forbidden"
+				},
+			]
+		}
+	}
+	ValidatingAdmissionPolicyBinding: (B.namespaceLabel): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			policyName: B.namespaceLabel
+			validationActions: ["Deny"]
+		}
+	}
+
+	// The ClaimPolicy kind (HolosBroker.claimPolicy): one, named
+	// CP.name, in the broker's namespace. Argo CD neither prunes nor
+	// deletes the CRD, which would delete the policy with it.
+	CustomResourceDefinition: (CP.crd): {
+		metadata: annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+		spec: {
+			group: CP.group
+			scope: "Namespaced"
+			names: {
+				kind:     CP.kind
+				listKind: "\(CP.kind)List"
+				plural:   CP.plural
+				singular: CP.singular
+			}
+			versions: [{
+				name:    CP.version
+				served:  true
+				storage: true
+				additionalPrinterColumns: [
+					{name: "Domains", type: "string", jsonPath: ".spec.allowedDomains"},
+					{name: "Per person", type: "integer", jsonPath: ".spec.maxProjectsPerPerson"},
+					{name: "Projects", type: "integer", jsonPath: ".spec.maxProjects"},
+					{name: "Hold", type: "string", jsonPath: ".spec.hold"},
+				]
+				schema: openAPIV3Schema: {
+					type:        "object"
+					description: "Who may claim a project on the cluster, and how many: the platform's claim policy, which the Holos platform broker enforces and reports to the console. One per cluster, named \(CP.name), in the broker's namespace."
+					required: ["spec"]
+					"x-kubernetes-validations": [{
+						rule:    "self.metadata.name == '\(CP.name)'"
+						message: "A cluster has one ClaimPolicy, named \(CP.name)."
+					}]
+					properties: {
+						apiVersion: type: "string"
+						kind: type:       "string"
+						metadata: type:   "object"
+						spec: {
+							type: "object"
+							properties: {
+								allowedDomains: {
+									type:        "array"
+									description: "The email domains whose addresses may claim, in lower case. A domain matches only itself, not its subdomains."
+									maxItems:    256
+									items: {
+										type:      "string"
+										maxLength: 253
+										pattern:   "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"
+									}
+									"x-kubernetes-list-type": "set"
+								}
+								allowedEmails: {
+									type:        "array"
+									description: "The email addresses that may claim, in lower case, whatever their domain."
+									maxItems:    1024
+									items: {
+										type:      "string"
+										maxLength: 254
+										pattern:   PR.emailPattern
+									}
+									"x-kubernetes-list-type": "set"
+								}
+								maxProjectsPerPerson: {
+									type:        "integer"
+									description: "The most projects one person may hold on the cluster, counted by the person who claimed each. 0 means no cap."
+									minimum:     0
+									default:     0
+								}
+								maxProjects: {
+									type:        "integer"
+									description: "The most projects the cluster may hold. 0 means no cap."
+									minimum:     0
+									default:     0
+								}
+								hold: {
+									type:        "string"
+									description: "How long a released project's namespace is kept before the broker deletes it, as a Go duration of hours, minutes and seconds, such as 720h. At least 1h."
+									default:     "720h"
+									maxLength:   32
+									pattern:     "^([0-9]+h)?([0-9]+m)?([0-9]+s)?$"
+									"x-kubernetes-validations": [{
+										rule:    "duration(self) >= duration('1h')"
+										message: "The hold is at least 1h, longer than a delegation record's lifetime and clock skew."
+									}]
+								}
+							}
+						}
+					}
+				}
+			}]
+		}
+	}
+
+	// The cluster's claim policy (Cluster.broker.claimPolicy), which the
+	// platform team sets in git. The CRD is in the same sync, and Argo CD
+	// applies a CRD before the other kinds.
+	ClaimPolicy: (CP.name): {
+		apiVersion: CP.apiVersion
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+			annotations: "argocd.argoproj.io/sync-options": "SkipDryRunOnMissingResource=true"
+		}
+		spec: CP.spec
+	}
+
+	// Nothing reaches the broker's pods.
+	NetworkPolicy: "default-deny-ingress": {
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+		spec: {
+			podSelector: {}
+			policyTypes: ["Ingress"]
+		}
+	}
+
+	// Out, the broker reaches DNS through Cilium's proxy, so each name below
+	// resolves to what it may reach; the console, where it enrolls and the
+	// uplink, by name, on 443; the Kubernetes API; and the two Backends of
+	// delegated writes on the authenticator's Gateway, each on its own port.
+	// Nothing else.
+	CiliumNetworkPolicy: "\(B.name)-egress": {
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+		spec: {
+			endpointSelector: matchLabels: DelegatedWrites.broker.labels
+			egress: [
+				{
+					toEndpoints: [{matchLabels: {
+						"k8s:io.kubernetes.pod.namespace": "kube-system"
+						"k8s-app":                         "kube-dns"
+					}}]
+					toPorts: [{
+						ports: [{port: "53", protocol: "UDP"}, {port: "53", protocol: "TCP"}]
+						rules: dns: [{matchPattern: "*"}]
+					}]
+				},
+				{
+					toFQDNs: [for N in list.Concat([[B.consoleHost], Cluster.broker.endpoints]) {matchName: N}]
+					toPorts: [{ports: [{port: "443", protocol: "TCP"}]}]
+				},
+				{toEntities: ["kube-apiserver"]},
+				{
+					toEndpoints: [{matchLabels: {
+						"k8s:io.kubernetes.pod.namespace":        PA.namespace
+						"gateway.networking.k8s.io/gateway-name": PA.gateway.name
+					}}]
+					toPorts: [{ports: [for W in [PA.delegatedWrites.writes, PA.delegatedWrites.firstWrite] {port: "\(W.port)", protocol: "TCP"}]}]
+				},
+			]
+		}
+	}
+
+	StatefulSet: (B.name): {
+		metadata: {
+			namespace: NS
+			labels:    B.labels
+		}
+		spec: {
+			// One broker per cluster: the cluster is one Machine Room site,
+			// and its identity is on the one volume.
+			replicas: 1
+			// The broker serves nothing, so no Service of this name exists.
+			serviceName:         B.name
+			podManagementPolicy: "Parallel"
+			selector: matchLabels: DelegatedWrites.broker.labels
+			// The volume holds the site's identity. It goes when the broker
+			// goes.
+			persistentVolumeClaimRetentionPolicy: {
+				whenDeleted: "Delete"
+				whenScaled:  "Retain"
+			}
+			template: {
+				metadata: labels: B.labels
+				spec: {
+					serviceAccountName:           B.name
+					automountServiceAccountToken: true
+					securityContext: {
+						runAsNonRoot: true
+						runAsUser:    65532
+						runAsGroup:   65532
+						// The volume is owned by this group, so the broker
+						// can write it.
+						fsGroup:             65532
+						fsGroupChangePolicy: "OnRootMismatch"
+						seccompProfile: type: "RuntimeDefault"
+					}
+					containers: [{
+						name:  "broker"
+						image: B.image
+						env: [
+							{name: "HOLOS_BROKER_CONFIG_DIR", value: B.configDir},
+							{name: "HOLOS_BROKER_NAMESPACE", valueFrom: fieldRef: fieldPath: "metadata.namespace"},
+							{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(B.ca)"},
+							for K, V in B.site {name: K, value: V},
+						]
+						resources: {
+							requests: {cpu: "10m", memory: "64Mi"}
+							limits: memory: "512Mi"
+						}
+						securityContext: {
+							allowPrivilegeEscalation: false
+							readOnlyRootFilesystem:   true
+							capabilities: drop: ["ALL"]
+						}
+						// One volume, mounted twice: Machine Room's
+						// configuration directory, and its data directory.
+						volumeMounts: [
+							{name: "state", mountPath: B.configDir, subPath: "config"},
+							{name: "state", mountPath: B.dataDir, subPath: "data"},
+							{name: "tmp", mountPath: "/tmp"},
+							{name: "ca", mountPath: B.ca, readOnly: true},
+						]
+					}]
+					volumes: [
+						{name: "tmp", emptyDir: {}},
+						{name: "ca", configMap: {
+							name: PrivateCA.bundle
+							items: [{key: PrivateCA.bundleKey, path: "\(Cluster.name).crt"}]
+						}},
+					]
+				}
+			}
+			volumeClaimTemplates: [{
+				metadata: {
+					name:   "state"
+					labels: B.labels
+				}
+				spec: {
+					accessModes: ["ReadWriteOnce"]
+					resources: requests: storage: "1Gi"
+				}
+			}]
+		}
+	}
+}}).tasks

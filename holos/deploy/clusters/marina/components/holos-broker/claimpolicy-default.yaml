@@ -1,0 +1,17 @@
+apiVersion: console.holos.run/v1alpha1
+kind: ClaimPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: default
+    namespace: holos-broker
+spec:
+    allowedDomains:
+        - holos.run
+    allowedEmails: []
+    hold: 720h
+    maxProjects: 20
+    maxProjectsPerPerson: 3

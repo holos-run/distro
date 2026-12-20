@@ -170,10 +170,13 @@ KRO: {
 	// holds bind on by name: admin, which a namespace's owners get, and,
 	// on a cluster that names console-project-root, the writes
 	// impersonator's action role, which a ProjectRoot binds in its own
-	// namespace to that account alone (kro-child-guard). A RoleBinding to
+	// namespace to that account alone (kro-child-guard), and, where the
+	// cluster names holos-broker too, the broker's seeding role
+	// (HolosBroker.seed), which a ProjectRoot binds in its own namespace to
+	// the broker alone. A RoleBinding to
 	// any other role is refused unless KRO already holds every permission
 	// the role grants.
-	bindable: ["admin", if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}]
+	bindable: ["admin", if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}]
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be

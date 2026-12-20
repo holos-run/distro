@@ -84,6 +84,13 @@ pins: marina: {
 	// v0.5.0 (components/holos-agent.cue).
 	holosAgent: version: "0.5.0"
 
+	// The platform broker's image, from holos-run/agent's v0.6.0
+	// (components/holos-broker.cue).
+	holosBroker: {
+		version: "0.6.0"
+		digest:  "sha256:639d1568b270c81372a59ab4b391102264b2eaa99402b2e0023359e8247f2c32"
+	}
+
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
 	// ClusterRole and Atespace were verified Ready here on 2026-11-30, so the
 	// shared lists drop the claims' entries and the claims drop the atespace

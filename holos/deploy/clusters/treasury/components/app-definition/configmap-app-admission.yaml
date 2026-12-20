@@ -40,7 +40,7 @@ data:
     hello-two: a project claim of the platform has it
     holos-agent: a component of the platform has it
     holos-api: a component of the platform has it
-    holos-broker: the platform uses it for a namespace or another name of its own
+    holos-broker: a component of the platform has it
     holos-run: a project claim of the platform has it
     ingress-gateway: a component of the platform has it
     istio-base: a component of the platform has it

@@ -1,0 +1,46 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-egress
+    namespace: holos-broker
+spec:
+    egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: UDP
+                - port: "53"
+                  protocol: TCP
+              rules:
+                dns:
+                    - matchPattern: '*'
+        - toFQDNs:
+            - matchName: console.holos.build
+            - matchName: enroll.holos.build
+            - matchName: uplink.holos.build
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+        - toEntities:
+            - kube-apiserver
+        - toEndpoints:
+            - matchLabels:
+                gateway.networking.k8s.io/gateway-name: k8s
+                k8s:io.kubernetes.pod.namespace: seabank-authenticator
+          toPorts:
+            - ports:
+                - port: "8444"
+                  protocol: TCP
+                - port: "8445"
+                  protocol: TCP
+    endpointSelector:
+        matchLabels:
+            app.kubernetes.io/name: holos-broker

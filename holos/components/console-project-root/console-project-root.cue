@@ -421,6 +421,33 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				// On a cluster that names holos-broker, the RoleBinding of the
+				// broker's seeding role to the broker, in the namespace
+				// alone: the project agent's provisioning Secret, which the
+				// broker writes by server-side apply when it seeds the
+				// project (Platform_Broker_Agent interview Q6). KRO holds bind
+				// on the role by name (KRO.bindable).
+				if HolosBroker.enabled {
+					id: "seedBinding"
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: R.names.seedBinding}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     HolosBroker.seed.role
+						}
+						subjects: [{
+							kind:      "ServiceAccount"
+							name:      HolosBroker.name
+							namespace: HolosBroker.namespace
+						}]
+					}
+				},
 			]
 		}
 	}
@@ -545,16 +572,19 @@ _Resources: #Resources & {
 	}
 
 	// The platform broker applies an owner-change record to a root as
-	// itself: it reads the root, and writes its owners and ownersRevision,
+	// itself: it reads the root, and patches its owners and ownersRevision,
 	// the record's generation, which project-root-writers lets it raise and
-	// nothing else.
-	// Where the cluster has no constrained impersonation, the broker also
-	// creates a root as itself, for the person it records on it
-	// (ProjectRoot.fallback).
+	// nothing else. It patches the release fields when the project is
+	// released, and deletes the root once the hold ended. Where the cluster
+	// has no constrained impersonation, the broker also creates a root as
+	// itself, for the person it records on it (ProjectRoot.fallback). These
+	// are the broker's rights on roots (HolosBroker,
+	// components/holos-broker.cue), which rendertest's TestHolosBrokerRBAC
+	// holds to its golden list.
 	ClusterRole: (D.roles.brokerOwners): rules: [{
 		apiGroups: [R.group]
 		resources: [R.plural]
-		verbs: ["get", "list", "watch", "update", "patch", if R.fallback {"create"}]
+		verbs: ["get", "list", "watch", "patch", "delete", if R.fallback {"create"}]
 	}]
 	ClusterRoleBinding: (D.roles.brokerOwners): {
 		roleRef: {
