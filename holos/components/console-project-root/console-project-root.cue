@@ -465,10 +465,12 @@ _Resources: #Resources & {
 	// The kubectl impersonator's grant on every root's owners and owner
 	// group: each root's kubectl identity role, by aggregation
 	// (ProjectRoot.kubectl), bound to the impersonator. With no root it
-	// grants nothing.
+	// grants nothing. Neither aggregated role renders rules: the
+	// aggregation controller writes them, and a rendered empty list is a
+	// difference Argo CD sees once the first root exists, which leaves the
+	// Application out of sync and holds back every promotion behind it.
 	ClusterRole: (R.kubectl.role): {
 		aggregationRule: clusterRoleSelectors: [{matchLabels: (R.kubectl.label): "true"}]
-		rules: []
 	}
 	ClusterRoleBinding: (R.kubectl.role): {
 		roleRef: {
@@ -487,7 +489,6 @@ _Resources: #Resources & {
 	// aggregation.
 	ClusterRole: (D.roles.writesIdentity): {
 		aggregationRule: clusterRoleSelectors: [{matchLabels: (D.identityLabel): "true"}]
-		rules: []
 	}
 	ClusterRoleBinding: (D.roles.writesIdentity): {
 		roleRef: {
