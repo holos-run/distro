@@ -132,6 +132,7 @@ spec:
             kind: GroupGrant
             metadata:
                 annotations:
+                    console.holos.run/after-kubectlIdentity: ${kubectlIdentity.metadata.name}
                     console.holos.run/after-projectNamespace: ${projectNamespace.metadata.name}
                 name: project-${schema.metadata.name}
                 namespace: seabank-authenticator

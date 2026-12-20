@@ -480,6 +480,19 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only a \#(PR.kind)\'s identity ClusterRole may carry the label \#(D.identityLabel), only its kubectl identity ClusterRole the label \#(PR.kubectl.label), only a \#(PR.kind)\'s RoleBinding of its own name may bind \#(D.roles.writesContracts), and only a \#(PR.kind) may write a GroupGrant, its own'"#
 				reason:            "Forbidden"
 			},
+			// A ResourceQuota or a LimitRange is a ProjectRoot's alone, of
+			// the kinds the kro component holds: the App's compositions'
+			// are their own guard's, which this guard does not match.
+			if ProjectRoot.enabled {
+				let PR = ProjectRoot
+				let L = "variables.obj.metadata.?labels"
+				expression: strings.Join([
+					"!(request.resource.group == '' && request.resource.resource in ['resourcequotas', 'limitranges'])",
+					"(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)')",
+				], " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only a \#(PR.kind) or an App\'s composition may write a ResourceQuota or a LimitRange'"#
+				reason:            "Forbidden"
+			},
 			// A child ClusterRole aggregates into no other role and
 			// aggregates none: with escalate, one labelled to aggregate
 			// into KRO's own would give KRO any permission, and one into

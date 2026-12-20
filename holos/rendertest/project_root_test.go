@@ -99,6 +99,9 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the ResourceQuota does not come after the LimitRange: %v", got)
 			}
 		case "kubectlGroupGrant":
+			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
+				t.Errorf("the kubectl GroupGrant does not come after the kubectl identity role: %v", got)
+			}
 			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
 				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner group alone for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
 			}
@@ -656,6 +659,12 @@ func TestProjectRootPolicies(t *testing.T) {
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)
+	widgetQuota := child(core("ResourceQuota", "platform-quota-ask-site-owners"), "Widget", "acme")
+	setLabel(widgetQuota, "kro.run/instance-namespace", "acme")
+	do("KRO writes a ResourceQuota for another instance", "POST", widgetQuota, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)
+	widgetLimits := child(core("LimitRange", "platform-default"), "Widget", "acme")
+	setLabel(widgetLimits, "kro.run/instance-namespace", "acme")
+	do("KRO writes a LimitRange for another instance", "POST", widgetLimits, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)
 	do("KRO writes a kubectl GroupGrant for another instance", "POST", child(groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner"), "Widget", "acme"), false, asKRO, grantsOnly, false)
 
 	// KRO adopts nothing of a root's name: an update of a Namespace, or of

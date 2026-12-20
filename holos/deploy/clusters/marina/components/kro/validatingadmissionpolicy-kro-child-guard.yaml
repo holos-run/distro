@@ -411,6 +411,15 @@ spec:
       only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts,
       and only a ProjectRoot may write a GroupGrant, its own'''
     reason: Forbidden
+  - expression: '!(request.resource.group == '''' && request.resource.resource in
+      [''resourcequotas'', ''limitranges'']) || (variables.obj.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && variables.obj.metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only a ProjectRoot or an App\''s composition
+      may write a ResourceQuota or a LimitRange'''
+    reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'clusterroles'
       || (!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k,
       k.startsWith('rbac.authorization.k8s.io/aggregate-to-') || k.startsWith('rbac.kro.run/'))))

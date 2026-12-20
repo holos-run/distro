@@ -286,8 +286,15 @@ _Resources: #Resources & {
 						metadata: {
 							name: (Named & {in: R.names.kubectlGroupGrant}).out
 							namespace: PA.namespace
-							// After the Namespace, and removed before it.
-							annotations: "\(R.orderAnnotation)projectNamespace": NS
+							// After the Namespace and the impersonator's
+							// identity role, and removed before them: the API
+							// server refuses every request of a person whose
+							// forwarded group the impersonator may not
+							// impersonate.
+							annotations: {
+								"\(R.orderAnnotation)projectNamespace": NS
+								"\(R.orderAnnotation)kubectlIdentity":  "${kubectlIdentity.metadata.name}"
+							}
 						}
 						spec: {
 							backendRef: name: PA.backend
