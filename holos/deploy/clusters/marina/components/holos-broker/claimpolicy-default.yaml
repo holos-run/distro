@@ -14,4 +14,4 @@ spec:
     allowedEmails: []
     hold: 720h
     maxProjects: 20
-    maxProjectsPerPerson: 3
+    maxProjectsPerPerson: 2
