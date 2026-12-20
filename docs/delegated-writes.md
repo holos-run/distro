@@ -1,0 +1,131 @@
+# Delegated writes: the rule, the report and the runbook
+
+This page is for a platform team whose cluster takes delegated writes from
+the Holos Console. It covers the one rule the team must follow for the
+limits to hold, how to answer "who made this", and which side owns each way
+delegated writes can stop.
+
+A delegated write goes like this:
+
+1. A person asks the console for one object.
+2. The console signs a delegation record that names the person and the
+   object.
+3. The platform broker presents the record to the cluster's authenticator.
+4. The authenticator verifies the record and impersonates the person.
+5. The API server checks the write as that person, and its audit log names
+   both the authenticator's account and the person.
+
+`holos/README.md`, section "Delegated writes", is the reference for the
+parts.
+
+## The rule: bind roles to groups
+
+Bind every role to a group, never to a user or an email. Holos does not
+support a RoleBinding or a ClusterRoleBinding whose subject is a person,
+such as `User oidc:jane@example.com`.
+
+The reason: an impersonated request carries the person's name as well as
+the one group the record allows. RBAC adds up every role bound to either.
+So a role bound directly to the person applies to every delegated write
+made as them, in every project, and escapes the limit the group puts on
+the write. The admission policies still pair the person with the project
+and bind the record to one object. The role, though, reaches whatever else
+it grants.
+
+The broker reports such bindings. holos-authenticator's Go package
+`go.holos.run/authenticator/delegated` has `ListUserBindings`, which lists
+every binding with a `User` subject named `oidc:<email>`. To check by hand:
+
+```bash
+kubectl get clusterrolebindings,rolebindings -A -o json \
+  | jq -r '.items[] | select(any(.subjects[]?; .kind == "User" and (.name | startswith("oidc:")))) | "\(.kind) \(.metadata.namespace // "") \(.metadata.name)"'
+```
+
+An empty result is what the rule asks for.
+
+## Who made this
+
+Every object a delegated write applies carries the annotation
+`delegated.holos.run/request-id`, the id of the request the person made in
+the console.
+
+1. Read the annotation:
+
+   ```bash
+   kubectl -n <project> get <kind> <name> -o jsonpath='{.metadata.annotations.delegated\.holos\.run/request-id}{"\n"}'
+   ```
+
+2. Find the API server's audit events with that id. On Talos the audit log
+   is `/var/log/audit/kube/` on each control plane node, read with
+   `talosctl read`. In each event:
+   - `user` is one of the two impersonator accounts:
+     `system:serviceaccount:seabank-authenticator:delegated-writes` for a
+     contract write or delete, or `delegated-first-write` for the claim of a
+     project;
+   - `impersonatedUser.username` is the person, `oidc:<email>`;
+   - `impersonatedUser.extra` holds the record's project, kind, name and
+     request id.
+3. Ask the console's staff for the request by its id. The console keeps
+   every request, the person who made it, and the cluster's answer. The
+   console's runbook, section 13, shows the query.
+
+Talos keeps about 1 GiB of rotated audit files on each control plane node.
+On a busy cluster that is days, not weeks. If "who made this" must be
+answerable weeks later, ship the audit logs off the cluster.
+
+## When delegated writes stop
+
+Two sides run delegated writes, and neither can see the other's. Each
+symptom below names the side that owns it.
+
+**The platform team's**
+
+| Symptom | Cause | What to do |
+| --- | --- | --- |
+| A Backend shows `Programmed=False`, reason `DiscoveryFailed`, and every record is refused at its host | The authenticator's pods cannot reach the console's host on 443 | Allow egress from the authenticator's namespace to the console's host on 443 |
+| Every record is refused, and the authenticator logs `wrong_audience` | The cluster's `delegatedWrites.audience` is not the identifier the console issued for the cluster | Set it to the identifier the console's Cluster page shows, `organizations/<organization>/clusters/<cluster>` |
+| kubectl and the Secrets Manager stop too | The authenticator is down, and every Backend with it | Bring the authenticator back. Its Deployment is in `seabank-authenticator` |
+| Records are refused as `token_expired` or not yet valid, though fresh | A node's clock is off by minutes | Fix the node's time sync. A record lives 10 minutes, with a minute of skew |
+
+The authenticator logs each refusal at its default level as
+`denying request: token refused`, with the host and a `reason`. It logs
+one line per host every 5 seconds, and the next line counts any it left out
+as `suppressed`:
+
+```bash
+kubectl -n seabank-authenticator logs deploy/seabank-authenticator | grep 'token refused'
+```
+
+**Holos's**
+
+| Symptom | Cause | Who acts |
+| --- | --- | --- |
+| New requests are refused with a message that the cluster is full | The broker's bucket on the hub is full of pending requests | Holos: the broker answers, or staff cancel requests |
+| Records signed by a new key are refused for up to a minute | The console's signing key rotated, and the authenticator has not fetched the new key set yet | No one: it fetches again within a minute of the first record that names the new key |
+| Every outstanding request stops at once, and resumes when the console is back | The console was down for longer than a record's 10 minutes, so every record expired | Holos: bring the console back. It signs every pending record again |
+
+## Testing a Backend
+
+To test the cluster's Backends without waiting for a real request, ask
+Holos staff for a test record. They sign one for a named test project, for
+the cluster's identifier, with the console's staff command
+`console delegation sign`. The record is a bearer token for that one object
+for 10 minutes, so treat it as a secret until it expires.
+
+Present it from a pod in the broker's namespace, `holos-broker`, labelled
+`app.kubernetes.io/name: holos-broker`. The Backends' NetworkPolicies
+admit no other pod. Use holos-authenticator's `present-record`:
+
+```bash
+present-record --issuer https://console.holos.build \
+  --audience organizations/<organization>/clusters/<cluster> \
+  --writes https://k8s-delegated-writes.seabank-authenticator.svc \
+  --first-write https://k8s-delegated-first-write.seabank-authenticator.svc \
+  --ca /etc/private-ca/ca.crt \
+  --kind console.holos.run/v1alpha1/ProjectRoot/projectroots/cluster \
+  --record record.jwt --instance root.json
+```
+
+It prints the answer, `APPLIED` or a refusal with its reason. A first-write
+record for the test project creates its root. Delete the root afterwards,
+which deletes its namespace.
