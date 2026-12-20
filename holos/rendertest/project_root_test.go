@@ -678,6 +678,21 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("an owner deletes a contract object in their root's namespace", "DELETE", agent("acme", "holos-agent"), true, annOwner, "", false)
 	do("another person deletes a contract object in a root's namespace", "DELETE", agent("acme", "holos-agent"), true, bob, "pairing:", false)
 	do("an owner deletes it for real", "DELETE", agent("acme", "holos-agent"), true, annOwner, "", true)
+	// KRO takes its finalizer off an instance whose namespace has lost its
+	// ConfigMap project, as the namespace is deleted.
+	do("KRO writes goingaway's Namespace", "POST", child(namespace("goingaway", "goingaway"), projectRootKind, "goingaway"), false, asKRO, "", true)
+	if code, msg := s.call("POST", objectPath(child(configMap("goingaway", "project"), projectRootKind, "goingaway"), false), child(configMap("goingaway", "project"), projectRootKind, "goingaway"), &asKRO, false); code != 201 {
+		t.Fatalf("KRO writes the ConfigMap project of goingaway: %d %s", code, msg)
+	}
+	s.create(agent("goingaway", "holos-agent"))
+	if code, msg := s.call("DELETE", objectPath(configMap("goingaway", "project"), true), nil, &asKRO, false); code != 200 {
+		t.Fatalf("KRO deletes the ConfigMap project of goingaway: %d %s", code, msg)
+	}
+	unfinalized := s.get(agent("goingaway", "holos-agent"))
+	setLabel(unfinalized, "example.com/x", "y")
+	do("KRO updates an instance whose namespace lost its ConfigMap project", "PUT", unfinalized, true, asKRO, "", false)
+	do("a person updates an instance whose namespace lost its ConfigMap project", "PUT", unfinalized, true, annOwner, "", false)
+	do("a person creates an instance where the ConfigMap project is missing", "POST", agent("goingaway", "other"), false, annOwner, "project-root-pairing", false)
 	if code, msg := s.call("DELETE", "/apis/"+projectRootGroup+"/v1alpha1/namespaces/noproject/holosagents", nil, &nsController, true); code != 200 {
 		t.Errorf("the namespace controller deletes every contract object where the ConfigMap project is missing: %d %s", code, msg)
 	}

@@ -16,6 +16,7 @@ spec:
               apiVersions:
                 - '*'
               operations:
+                - UPDATE
                 - DELETE
               resources:
                 - holosagents

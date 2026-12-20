@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "9eea2c05090585ff087ac42f593701c8552ed8157a134ecccfff481e7ffd82e8",
+  "tree": "15df6d3c7a6f47d69d8e2713b7e51eeab099f65b9a49546ebf707452ca28d09a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9334,7 +9334,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing-delete.yaml",
       "digest": {
-        "sha256": "1db4635ccdd72417a305da26062006bd297a657a4dec6cca3fb1eeaf576d781a"
+        "sha256": "413033bffc2bdb83db334680826181ddd6221b844afbb54673fb09b06376a02a"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9342,7 +9342,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing.yaml",
       "digest": {
-        "sha256": "8555ef92e51251df8be8f3863e8046b56c875f9bfe2d3abb4914aca65100e5d6"
+        "sha256": "135fb41465c64e1355243a7f2ec123ef1053470e70f43a65880777e1b96f3741"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
