@@ -269,7 +269,7 @@ kubectl -n holos-broker set image statefulset/holos-broker "broker=$(kubectl -n 
 | When | What happens |
 |---|---|
 | At once | The broker deletes the owners' RoleBinding `<project>-owners`, the grant that lets the console write as them, and the project's `HolosAgent`. |
-| During the hold | Workloads keep running. A new claim of the same project restores the owners' access. |
+| During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives the owners their access back. |
 | When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. |
 
 **Not cut at a release:** the ServiceAccounts of the workloads, and each
@@ -304,7 +304,8 @@ broker still deletes a project whose hold ends, even after step 2. After the
 uninstall, a released project stays locked: nothing gives its owners their
 access back.
 
-- **To keep one**, claim it again in the console and wait until it is ready.
+- **To keep one**, an owner chooses **Restore** on the project's page. Wait
+  until its state is **Ready**.
 - **To let one go**, wait for its hold, or delete its root after the
   uninstall (step 6).
 
@@ -455,20 +456,23 @@ What the cluster's page says when the console refused the broker:
 
 ### A claim or a release does not finish
 
-The project's page in the console shows the reason of each placement:
+The project's page in the console says why under **Clusters**. The first
+column is the name of the reason in the API and in the broker's reports:
 
-| Reason | What to check |
-|---|---|
-| `POLICY_DOMAIN`, `POLICY_ADDRESS` | The person is not in `allowedDomains` or `allowedEmails`. A cluster with an empty policy allows nobody. |
-| `POLICY_CAP_PER_PERSON`, `POLICY_CAP_PER_CLUSTER` | The cap is reached. Raise it in git, or release a project. |
-| `NAME_RESERVED` | The platform keeps the name, or a root of the name belongs to another person. Claim a project with another ID. |
-| `BROKER_ENROLLED` | The project was on the cluster before the broker. An owner of the project confirms the hand over, or declines it. |
-| `ADOPTION_PROOF_MISSING` | A namespace with the project's ID exists. Its owner runs the command below and confirms again. |
-| `NAMESPACE_NOT_ADOPTABLE` | A namespace with the project's ID exists, and Argo CD, KRO or the platform keeps it. Use another ID. |
-| `ROOT_NOT_READY` | KRO is still making the namespace, or cannot. The message has KRO's words. See below. |
-| `BROKER_REFUSED` | The message says why. Read the broker's log. |
-| `CLUSTER_UNMANAGED` | Someone returned the cluster to unmanaged. Enroll a broker to manage it again. |
-| `RELEASED_BY_USER` | Nothing. A person released the project. |
+| Reason | The page says | What to check |
+|---|---|---|
+| `POLICY_DOMAIN` | The cluster's claim policy does not allow your email domain. | The person is in neither `allowedDomains` nor `allowedEmails`. |
+| `POLICY_ADDRESS` | The cluster's claim policy does not list your email address. | The person is not in `allowedEmails`. A cluster with an empty policy allows nobody. |
+| `POLICY_CAP_PER_PERSON` | You hold as many projects on the cluster as its claim policy allows one person. | Raise `maxProjectsPerPerson` in git, or release a project. |
+| `POLICY_CAP_PER_CLUSTER` | The cluster holds as many projects as its claim policy allows. | Raise `maxProjects` in git, or release a project. |
+| `NAME_RESERVED` | The cluster's platform reserves the project's ID. | The platform keeps the name, or a root of the name belongs to another person. Claim a project with another ID. |
+| `BROKER_ENROLLED` | A broker enrolled on the cluster. | The project was on the cluster before the broker. An owner of the project confirms the hand over, or declines it. |
+| `ADOPTION_PROOF_MISSING` | A namespace with the project's ID exists on the cluster, and nothing in it proves that it is yours. | Its owner runs the command below and confirms again. |
+| `NAMESPACE_NOT_ADOPTABLE` | A namespace with the project's ID exists on the cluster, and the broker may not take it over. | Argo CD, KRO or the platform keeps the namespace. Use another ID. |
+| `ROOT_NOT_READY` | The broker made the project's root, and the namespace is not ready yet. | KRO is still making the namespace, or cannot. The message has KRO's words. See below. |
+| `BROKER_REFUSED` | The cluster's broker refused the request. | The message says why. Read the broker's log. |
+| `CLUSTER_UNMANAGED` | A Cluster Admin returned the cluster to unmanaged. | Enroll a broker to manage it again. |
+| `RELEASED_BY_USER` | Released by a person. | Nothing. |
 
 After you change the policy, the broker checks the claim again when the
 console next sends it, which takes a few minutes. If the claim stays refused,
