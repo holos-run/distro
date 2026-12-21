@@ -103,7 +103,7 @@ spec:
         - name: MACHINES_API_APP_LISTEN
           value: :8082
         - name: MACHINES_API_OIDC_ISSUER
-          value: https://keycloak.marina.bank.internal/realms/default
+          value: https://keycloak.marina.aavis.dev/realms/default
         - name: MACHINES_API_OIDC_ISSUER_CA_FILE
           value: /etc/private-ca/ca.crt
         - name: MACHINES_API_OIDC_AUDIENCE

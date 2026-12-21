@@ -20,7 +20,7 @@ spec:
                 - args:
                     - --http-address=0.0.0.0:4180
                     - --provider=oidc
-                    - --oidc-issuer-url=https://keycloak.marina.bank.internal/realms/default
+                    - --oidc-issuer-url=https://keycloak.marina.aavis.dev/realms/default
                     - --client-id=toolhive-ui
                     - --client-secret-file=/dev/null
                     - --code-challenge-method=S256

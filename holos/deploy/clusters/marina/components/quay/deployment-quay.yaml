@@ -15,7 +15,7 @@ spec:
     template:
         metadata:
             annotations:
-                holos.run/config-hash: 7c9f3594
+                holos.run/config-hash: c9dfadce
             labels:
                 app.kubernetes.io/name: quay
         spec:

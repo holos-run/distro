@@ -1436,11 +1436,13 @@ clusters: marina: {
 		}
 	}
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
-	// connector can reach them (Static_Sites, docs/public-names.md). The first
-	// step: the certificate and the names on the private network alone.
+	// connector can reach them (Static_Sites, docs/public-names.md). The
+	// second step: Keycloak's one issuer is the public name, still on the
+	// private network alone.
 	publicNames: {
 		domain: "marina.aavis.dev"
 		zone:   "aavis.dev"
+		issuer: true
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"

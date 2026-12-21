@@ -458,7 +458,7 @@ func app(name string) map[string]any {
 		"spec": map[string]any{
 			"org": "marina",
 			"creator": map[string]any{
-				"issuer":   "https://keycloak.marina.bank.internal/realms/default",
+				"issuer":   "https://keycloak.marina.aavis.dev/realms/default",
 				"subject":  "0b6a7b0c-0000-4000-8000-000000000001",
 				"username": "jeff",
 				"email":    "jeff@bank.internal",
@@ -855,7 +855,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "an App in another organization", as: asMachinesAPI, method: "POST", obj: bad, refuse: "organization marina"})
 	bad = app("bad-issuer")
 	bad["spec"].(map[string]any)["creator"].(map[string]any)["issuer"] = "https://keycloak.shipyard.bank.internal/realms/default"
-	check(write{name: "an App whose creator signed in elsewhere", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not https://keycloak.marina.bank.internal/realms/default"})
+	check(write{name: "an App whose creator signed in elsewhere", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not https://keycloak.marina.aavis.dev/realms/default"})
 
 	// kro-definition-guard.
 	other := copyObject(rgd)

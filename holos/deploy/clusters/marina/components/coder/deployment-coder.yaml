@@ -31,7 +31,7 @@ spec:
                     - name: CODER_PG_CONNECTION_URL
                       value: postgres://coder:$(CODER_DB_PASSWORD)@coder-db-rw.coder.svc:5432/coder?sslmode=require
                     - name: CODER_OIDC_ISSUER_URL
-                      value: https://keycloak.marina.bank.internal/realms/default
+                      value: https://keycloak.marina.aavis.dev/realms/default
                     - name: CODER_OIDC_CLIENT_ID
                       value: coder
                     - name: CODER_OIDC_CLIENT_SECRET

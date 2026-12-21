@@ -7,7 +7,7 @@ data:
   exec.enabled: "false"
   oidc.config: |
     name: Keycloak
-    issuer: https://keycloak.marina.bank.internal/realms/default
+    issuer: https://keycloak.marina.aavis.dev/realms/default
     clientID: argocd
     enablePKCEAuthentication: true
     requestedScopes:
