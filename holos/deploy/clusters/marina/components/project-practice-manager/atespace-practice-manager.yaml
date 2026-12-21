@@ -8,5 +8,7 @@ metadata:
 spec:
     adopt: true
     deletionPolicy: Orphan
+    editors:
+        - user:system:serviceaccount:holos-api:holos-api
     owners:
         - user:system:serviceaccount:practice-manager:ate-client

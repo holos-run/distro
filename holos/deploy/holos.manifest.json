@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "aa66bf3d618ab14563987cd910c16b1b8cda94058543f18ff1e04c68af3fb367",
+  "tree": "8274203f21f20e84ab309c57d73f6080bd35005923db70c463ddb8c6c5d80698",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -6822,7 +6822,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "3b6f91bab742862b8fa2bcec044b8a637770f5a098ac7231c35e11bbe601b572"
+        "sha256": "d25a3a1de7d28ebcbe06192bc1bf5d3c9db9187082fd0a2abfdabaaeab11f1b2"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -10148,6 +10148,14 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
+      "path": "clusters/marina/components/ingress-gateway/certificate-sites-signin.yaml",
+      "digest": {
+        "sha256": "813eec1e2bc34b5bffcd7cf3773f571889e7e0ded9155cf793cb1d31ff666bb0"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/marina/components/ingress-gateway/certificate-stacks-wildcard.yaml",
       "digest": {
         "sha256": "afc49695e8abfbd71e84cf4d0720f90d7d5ad5364534bdb9eb6f6d67cdbe9d7d"
@@ -10174,7 +10182,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "df9266dea7c2d345aa93f04328582f60b7d6e7e6c0c93cf2e9e25734481c8f85"
+        "sha256": "e7e3d5aa339b97aa51607bddd83db193efa5268e5d65feb85c45c59c66eec7c9"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -13542,7 +13550,7 @@
     {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-istio-ingress.yaml",
       "digest": {
-        "sha256": "fcfe9b47743984968ba8a0bb826aa5026477dceed00419565da1b76c025e30d2"
+        "sha256": "23861c2821e56d059735aa642a61a020145a16fd6a5e011e76354d6056156bd7"
       },
       "component": "marina:private-ca",
       "task": "marina:private-ca:slice"
@@ -13654,7 +13662,7 @@
     {
       "path": "clusters/marina/components/project-choria/atespace-choria.yaml",
       "digest": {
-        "sha256": "5f3d35d690b0e9f1d15cda1ca23df60455e9b7bd04d3cff1bb188834bd58a814"
+        "sha256": "2a7f23ed951c527250299abbe48bd427b93dcc4ab291193af4c5b00dfae22d92"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -13662,7 +13670,7 @@
     {
       "path": "clusters/marina/components/project-choria/authorizationpolicy-project-choria.yaml",
       "digest": {
-        "sha256": "aef6940718a7efe2702c3c12aea780d141e9c579b25de1f2f321297b74a0a417"
+        "sha256": "b63f93e3fec698892e0a8a2cf12c169eb25f14340297e32fec60ba183e49c265"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -13684,6 +13692,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/certificate-sites-project-choria.yaml",
+      "digest": {
+        "sha256": "98d0eb2d70b920c1c4c39b4be98cba5159a0620b4473cd1ad7d81d9bcc9546a8"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/certificaterequestpolicy-ingress-project-choria.yaml",
       "digest": {
         "sha256": "179eebafceb5466c52e5000b2e1de5407fd182a524060f0e51ed2b961a01160e"
@@ -13700,6 +13716,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/certificaterequestpolicy-sites-project-choria.yaml",
+      "digest": {
+        "sha256": "bdd1f7407d3d409647b7293162c7ba1ecd4c740b6d6bfd12d3a1f3f57ebf6658"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/clusterrole-approver-policy:ingress-project-choria.yaml",
       "digest": {
         "sha256": "8221d1c707987dea607a385751a0b7bda79c6facb143e8e3a405ffd1cba7e931"
@@ -13711,6 +13735,14 @@
       "path": "clusters/marina/components/project-choria/clusterrole-approver-policy:project-choria.yaml",
       "digest": {
         "sha256": "4edd13bb21174c3769aec2c2efbca55023ff07c53238b7957a8b44c4d9f3dcbc"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/clusterrole-approver-policy:sites-project-choria.yaml",
+      "digest": {
+        "sha256": "0991fa53cdb1dd770ebc4ada60421f4b2bd8184b82d3785dd7814789b6fbaa6c"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -13735,6 +13767,14 @@
       "path": "clusters/marina/components/project-choria/clusterrolebinding-approver-policy:project-choria.yaml",
       "digest": {
         "sha256": "fc7c63041a63713026453c3595fbcc242bee26dd7816e2fc41f7d110dd04e1f5"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/clusterrolebinding-approver-policy:sites-project-choria.yaml",
+      "digest": {
+        "sha256": "0dd737e823603efefd04585354e96688342b536efd04871329174a9dd6a4d1ea"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -13804,6 +13844,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/httproute-sites-choria.yaml",
+      "digest": {
+        "sha256": "32de4b3b0fb699b425f7bb90e14e0fba3c9cbe67073b932b9cae72dadb6aadb6"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "a58aebc508373e5adf17b949493e33882c02d4ce529e75b39bab3f639aa951d5"
@@ -13823,6 +13871,14 @@
       "path": "clusters/marina/components/project-choria/listenerset-project-choria.yaml",
       "digest": {
         "sha256": "fe74a775b2d784f1fddd5509b2447bbf20ec11b8b5c4e4d4264dd00b35fe454a"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/listenerset-sites-project-choria.yaml",
+      "digest": {
+        "sha256": "5c3b55ecbb80ff19e242d5b4476edfbb46c4ee5862173aaa9ba54ad56eb975a4"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -13942,7 +13998,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/atespace-hello-app.yaml",
       "digest": {
-        "sha256": "c9cc7253e9e5409d948560dd28a62dfe307814582d1b003a91f4f0fca9ecfe85"
+        "sha256": "0694db0158c5f9763bba4b96c339f02a30ec8abc97d43917833995aba6ed9bc9"
       },
       "component": "marina:project-hello-app",
       "task": "marina:project-hello-app:slice"
@@ -13966,7 +14022,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/authorizationpolicy-project-hello-app.yaml",
       "digest": {
-        "sha256": "26d9edb2896afb039880f5808c6eda026be38c8e32e9512a9f72a8a2ac3895a8"
+        "sha256": "afd49596fb757bb273182423b4cdbbe9589e6d2ddaf5b4079e904e63b5c47fd8"
       },
       "component": "marina:project-hello-app",
       "task": "marina:project-hello-app:slice"
@@ -13988,6 +14044,14 @@
       "task": "marina:project-hello-app:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-app/certificate-sites-project-hello-app.yaml",
+      "digest": {
+        "sha256": "0498d07aed8945c7f6ae2e2e947591466add26529f78330d11c0c9961f674ba8"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-app/certificaterequestpolicy-ingress-project-hello-app.yaml",
       "digest": {
         "sha256": "3f2ee166aec230f75596076df92a3405e7799bf3e4f9876dd3cbebaeeda9c70a"
@@ -13999,6 +14063,14 @@
       "path": "clusters/marina/components/project-hello-app/certificaterequestpolicy-project-hello-app.yaml",
       "digest": {
         "sha256": "81a48cd4cb0d850ebfb1aca0147c18df60df2e3dca9901e5d34673714ae76b39"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-app/certificaterequestpolicy-sites-project-hello-app.yaml",
+      "digest": {
+        "sha256": "e5ecf3cf930dba77e6f55eb967facd235185d71b86f961b2bbc778b237dfa852"
       },
       "component": "marina:project-hello-app",
       "task": "marina:project-hello-app:slice"
@@ -14028,6 +14100,14 @@
       "task": "marina:project-hello-app:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-app/clusterrole-approver-policy:sites-project-hello-app.yaml",
+      "digest": {
+        "sha256": "9831800c745fb0ee379426e0550be86bfb70cb56a088eb3b13e907efff396bde"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-app/clusterrole-seabank-authenticator-impersonator-project-hello-app.yaml",
       "digest": {
         "sha256": "9c9a166622ecbbb06dcace7ed6da9d3698b8872be154f12607dc5f50c062b3a9"
@@ -14047,6 +14127,14 @@
       "path": "clusters/marina/components/project-hello-app/clusterrolebinding-approver-policy:project-hello-app.yaml",
       "digest": {
         "sha256": "487e4d4d7575faa18c78486af3563b26a6980eeb5b783f885a24abe5a6fd333a"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-app/clusterrolebinding-approver-policy:sites-project-hello-app.yaml",
+      "digest": {
+        "sha256": "4f66c8b3aa52a674a9f4d83f2fec0cecbad84f38c4fe19b429794b7ae06a9800"
       },
       "component": "marina:project-hello-app",
       "task": "marina:project-hello-app:slice"
@@ -14148,6 +14236,14 @@
       "task": "marina:project-hello-app:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-app/httproute-sites-hello-app.yaml",
+      "digest": {
+        "sha256": "90f910d9bd5100615a40e9c68d46b6a46bf9ca6564766ff4de6b5def812f074e"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-app/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "98d9441345e521f65bdc42e8650186d4a1b4c78fe7ab6b71c36643756e3d76e9"
@@ -14167,6 +14263,14 @@
       "path": "clusters/marina/components/project-hello-app/listenerset-project-hello-app.yaml",
       "digest": {
         "sha256": "8f8970b22013629e61a2381730ec399b79394698dfba713f80ee5dbd5f7e619f"
+      },
+      "component": "marina:project-hello-app",
+      "task": "marina:project-hello-app:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-app/listenerset-sites-project-hello-app.yaml",
+      "digest": {
+        "sha256": "0320cef2356c26b039c48aec9e0f12a8ac9a17f34bf4f0a4420b65e53af0b54f"
       },
       "component": "marina:project-hello-app",
       "task": "marina:project-hello-app:slice"
@@ -14460,6 +14564,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/certificate-sites-project-hello-two.yaml",
+      "digest": {
+        "sha256": "1260cafa1a593ad513d3604fbfa38c5b601aa9be4e9a9d881d6c626af6d7666a"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-ingress-project-hello-two.yaml",
       "digest": {
         "sha256": "ba9d4558b36296086b868ca35cb416e3eabd8da707cefdb5c3449ad905813875"
@@ -14471,6 +14583,14 @@
       "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-project-hello-two.yaml",
       "digest": {
         "sha256": "7ccf65c35e372702eefd3168ceb311df61c780f1ec41d7af3db812c88617bfbb"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-sites-project-hello-two.yaml",
+      "digest": {
+        "sha256": "c1db2f13ea1d5d7a3a51c8f8d000d868cee5a426314e16d312bda5794a0ad608"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -14508,6 +14628,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/clusterrole-approver-policy:sites-project-hello-two.yaml",
+      "digest": {
+        "sha256": "81ca2ae096513c121d84c452ce4899bbb1f350d0a3faaf932ff57eeca4f3b301"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/clusterrole-seabank-authenticator-impersonator-project-hello-two.yaml",
       "digest": {
         "sha256": "4295c8a16847c3364ca4563b3ba05dbd33a63fc09ef14ac1c08794a993939048"
@@ -14527,6 +14655,14 @@
       "path": "clusters/marina/components/project-hello-two/clusterrolebinding-approver-policy:project-hello-two.yaml",
       "digest": {
         "sha256": "acb656134434e1820724a379b523b9baf3f2d6d43d0751decc0d0d471acdd4fe"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/clusterrolebinding-approver-policy:sites-project-hello-two.yaml",
+      "digest": {
+        "sha256": "69838ccf46e8d6fddf647c44c39822f4f3b014ec78004211ff212677ebd5257a"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -14636,6 +14772,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/httproute-sites-hello-two.yaml",
+      "digest": {
+        "sha256": "4379e7ce568994f35554dbdc00d17aed3b861f0b903d1de5b830ecbd1360ba6a"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "1e85a2077b8a26d035bc39fdad5f0d83eb8da625dd052abdad840497bb041e6d"
@@ -14655,6 +14799,14 @@
       "path": "clusters/marina/components/project-hello-two/listenerset-project-hello-two.yaml",
       "digest": {
         "sha256": "00f9bf6b2c19f2c31a6e31c777462deb1161e2949de3b9954fd223e1fe6c5059"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/listenerset-sites-project-hello-two.yaml",
+      "digest": {
+        "sha256": "0e54813158aa3a287596249d02988fb00453468e4255b77452f0f3bcc67f4cca"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -14902,7 +15054,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/atespace-practice-manager.yaml",
       "digest": {
-        "sha256": "74c54a55c41eae3d7a565ac6dac4248f968063631b88249aeedd3e8e2c7da425"
+        "sha256": "5d2271a4f4d8e030152af61ff836425f626faa242d098cc37467102439c2f12f"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -14910,7 +15062,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/authorizationpolicy-project-practice-manager.yaml",
       "digest": {
-        "sha256": "e1028f63db4834520169f308365c4d2a57373ef33a535549710601fc66ee7456"
+        "sha256": "c287a5d21a96f4feff5296a5b1c6cb00ea436896d437d7e31c02e0881be6c538"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -14932,6 +15084,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/certificate-sites-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "916b45ec53784f9f6b5a4d5dfb49e7ba3471acf5948a507827e0c43437d8555d"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/certificaterequestpolicy-ingress-project-practice-manager.yaml",
       "digest": {
         "sha256": "3b0f079c6bc55935043ed37b8dd8f4ef921bda7ced5e15db61d78e0f43c88e27"
@@ -14948,6 +15108,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/certificaterequestpolicy-sites-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "21c7bd8b7bf532264bf7f56f5638bde0e6578d9f83738d4332a89387654415b5"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/clusterrole-approver-policy:ingress-project-practice-manager.yaml",
       "digest": {
         "sha256": "1b724e1407dcfc954826d16b90ce61225001d42db92afcfa6b2e9d49880cd8f0"
@@ -14959,6 +15127,14 @@
       "path": "clusters/marina/components/project-practice-manager/clusterrole-approver-policy:project-practice-manager.yaml",
       "digest": {
         "sha256": "2eefe56ffd965f98907f8bde08cbf7f8e53d05de56d0d4057a7c0d4a213bf3c3"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrole-approver-policy:sites-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "866c17b02e27b2dc240c84b775d2b0c57c223e796495b6ec6568f508272b3830"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -14983,6 +15159,14 @@
       "path": "clusters/marina/components/project-practice-manager/clusterrolebinding-approver-policy:project-practice-manager.yaml",
       "digest": {
         "sha256": "e9d8201a5dcbc5208edb184c7c6ed00dbf93d41db97452e73efa14ab5c5bd47d"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrolebinding-approver-policy:sites-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "ef2c4e241281a717923f4d2723f1365d94c6bd78a5364d68cad6e09c512e0aca"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -15044,6 +15228,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/httproute-sites-practice-manager.yaml",
+      "digest": {
+        "sha256": "9e684e9e5e7b55d34d450145149fe3132e82a2895763941637e44fa8650752dd"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "2ba56d9f9e1b0bedefb3bf3b8ca0b87e6cbd1fa0441534382c16b235946a7b27"
@@ -15063,6 +15255,14 @@
       "path": "clusters/marina/components/project-practice-manager/listenerset-project-practice-manager.yaml",
       "digest": {
         "sha256": "8ae412c5df1346f55ea447170fbe0417e17c8cfb8c858e38fde194d4d5a35fc4"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/listenerset-sites-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "c31830a257c4fa60d280e3bd96552bcace0be7cf2d4c7cf8af2b469147c2a549"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -15174,7 +15374,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/atespace-previews-team.yaml",
       "digest": {
-        "sha256": "130b1a8558c40815f12b23e397769d29068c532d3d5540570da97c4bc099d1b3"
+        "sha256": "0ac3f54c299332bd5de3356c8c514a78cbd5230d30b2d572af9710933c1a61d0"
       },
       "component": "marina:project-previews-team",
       "task": "marina:project-previews-team:slice"
@@ -15182,7 +15382,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/authorizationpolicy-project-previews-team.yaml",
       "digest": {
-        "sha256": "ad63a30c6dee422dc00c4ef4f7e87ac3c9fa104ca0306924a15c6047ef50f0ad"
+        "sha256": "394d2b5bf3e80eb13a12afaf0ef0b2e5fd0ebba0087beaf963ef3c2995a9b074"
       },
       "component": "marina:project-previews-team",
       "task": "marina:project-previews-team:slice"
@@ -15204,6 +15404,14 @@
       "task": "marina:project-previews-team:slice"
     },
     {
+      "path": "clusters/marina/components/project-previews-team/certificate-sites-project-previews-team.yaml",
+      "digest": {
+        "sha256": "ea7845309af6815b0f82e224545d6585d50a65144fe46c9580972f284d435d50"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/certificaterequestpolicy-ingress-project-previews-team.yaml",
       "digest": {
         "sha256": "97e93165cffa7c477ea394755e55ccb01facc599d6ba0065fadab4509389ec1d"
@@ -15220,6 +15428,14 @@
       "task": "marina:project-previews-team:slice"
     },
     {
+      "path": "clusters/marina/components/project-previews-team/certificaterequestpolicy-sites-project-previews-team.yaml",
+      "digest": {
+        "sha256": "7bf7336d82844fa3821916d4ada27f7f5e580d30d1bf0d0dd3572f863fb95955"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/clusterrole-approver-policy:ingress-project-previews-team.yaml",
       "digest": {
         "sha256": "708f0f15be8d8cad88923d5f3522072c63a0e2246f7362f69a64429164abfca1"
@@ -15231,6 +15447,14 @@
       "path": "clusters/marina/components/project-previews-team/clusterrole-approver-policy:project-previews-team.yaml",
       "digest": {
         "sha256": "4a2e299c7ae5d0d2e024246fa3eda3d756237a47c3041e1f523cdebd5be41ba5"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/clusterrole-approver-policy:sites-project-previews-team.yaml",
+      "digest": {
+        "sha256": "166997d706248e47fbc4fa02438bd3d0fd45f35246e5c7ac4b71c833e3845c50"
       },
       "component": "marina:project-previews-team",
       "task": "marina:project-previews-team:slice"
@@ -15255,6 +15479,14 @@
       "path": "clusters/marina/components/project-previews-team/clusterrolebinding-approver-policy:project-previews-team.yaml",
       "digest": {
         "sha256": "030182bd32d95d44f32989f13b65c81709ab38213da8372c43ad4e7648fdd001"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/clusterrolebinding-approver-policy:sites-project-previews-team.yaml",
+      "digest": {
+        "sha256": "73527eded4a11190c0673787b317e902eb559bfd9e5c14b2f91832ae717b8c8a"
       },
       "component": "marina:project-previews-team",
       "task": "marina:project-previews-team:slice"
@@ -15332,6 +15564,14 @@
       "task": "marina:project-previews-team:slice"
     },
     {
+      "path": "clusters/marina/components/project-previews-team/httproute-sites-previews-team.yaml",
+      "digest": {
+        "sha256": "a3bf829549aad9f70e0cefc407c1589820d15dbc58f3e1336df975dd37e47f29"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "5087b69d854f76a6c7affa52bae03b50a8e017d0093ed63777812bbf686938cd"
@@ -15351,6 +15591,14 @@
       "path": "clusters/marina/components/project-previews-team/listenerset-project-previews-team.yaml",
       "digest": {
         "sha256": "c85571f3ea31b0f984b924f26a74fbdd041591114ace2e27ba99beea964e70cb"
+      },
+      "component": "marina:project-previews-team",
+      "task": "marina:project-previews-team:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/listenerset-sites-project-previews-team.yaml",
+      "digest": {
+        "sha256": "89c608fd827cb8fb762fe555c00e08182fb8cd2dd0d42644f8218e83c9632c4a"
       },
       "component": "marina:project-previews-team",
       "task": "marina:project-previews-team:slice"
@@ -15492,6 +15740,14 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/certificate-sites-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "c75e421dce5d23e94a64bb15941d9c58a232a546b5a12f67f8d7c409bb0ca77f"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/certificate-tax-assistant-wildcard.yaml",
       "digest": {
         "sha256": "b579a245d5c42a69609fa3505ef362ec5c05a7379027728ea1e4b2c1caa6626b"
@@ -15516,6 +15772,14 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/certificaterequestpolicy-sites-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "1c77788124463eae076c931ac4447215d3526d1452874eb55d0f36c4e130c80b"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/clusterrole-approver-policy:ingress-project-tax-assistant.yaml",
       "digest": {
         "sha256": "8a6de09899e3d20c70c6726b84e5be0421ca0886a9bc1979b2f8c0c7962ec5fd"
@@ -15527,6 +15791,14 @@
       "path": "clusters/marina/components/project-tax-assistant/clusterrole-approver-policy:project-tax-assistant.yaml",
       "digest": {
         "sha256": "8c6935c2d0cb7a3accd82a406358451d836f79d46f7f506908701067d8dc052e"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrole-approver-policy:sites-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "69270c5508d937738d3008da9d60210b862ecfb4a1904eb209b71af48895722e"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -15551,6 +15823,14 @@
       "path": "clusters/marina/components/project-tax-assistant/clusterrolebinding-approver-policy:project-tax-assistant.yaml",
       "digest": {
         "sha256": "d6124ad55f56ef1f8ceaed1256068f8272ca9703b36f036fc9ede06b77fc9bd9"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrolebinding-approver-policy:sites-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "9bc0e6bd272ad1a7f912d335da2288d2dcd846a11cc570eb8d84f039530012c4"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -15620,6 +15900,14 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/httproute-sites-tax-assistant.yaml",
+      "digest": {
+        "sha256": "a89d76df778e2565117d599fed4767ef47c8aa60e4d8d040a72b898ed95aa4cf"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/limitrange-platform-default.yaml",
       "digest": {
         "sha256": "9f73f7a8045b3a5c4c1b9af4a76f268a0e70f212372cad722d8e7897b7aa26f3"
@@ -15639,6 +15927,14 @@
       "path": "clusters/marina/components/project-tax-assistant/listenerset-project-tax-assistant.yaml",
       "digest": {
         "sha256": "9be60ff99e02752e0254a0b310290e7989bbe7ae3e88cb44a4c481627bdff071"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/listenerset-sites-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "b960788c0594eb64ebb45ad9099e1ec594531165d84363e93b8f95e0b817f2aa"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
