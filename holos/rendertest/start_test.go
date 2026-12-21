@@ -146,6 +146,7 @@ func TestStartPage(t *testing.T) {
 			}
 
 			routed := httpsListenerHosts(t, dir)
+			keycloak := keycloakHost(t, dir)
 			seen := map[string]bool{}
 			platform := map[string]bool{}
 			var apps []startLink
@@ -165,7 +166,7 @@ func TestStartPage(t *testing.T) {
 				switch l.Group {
 				case "Platform":
 					platform[u.Host] = true
-					if !strings.HasSuffix(u.Host, "."+page.Domain) {
+					if !strings.HasSuffix(u.Host, "."+page.Domain) && u.Host != keycloak {
 						t.Errorf("link %q: host %s is not under %s", l.Title, u.Host, page.Domain)
 					}
 					if !routed[u.Host] {
@@ -184,10 +185,10 @@ func TestStartPage(t *testing.T) {
 
 			// Keycloak is two links, one for each realm a person signs in
 			// to: the platform's, as themselves, and master, as admin.
-			if platform["keycloak."+page.Domain] {
+			if platform[keycloak] {
 				var paths []string
 				for _, l := range page.Links {
-					if u, err := url.Parse(l.URL); err == nil && u.Host == "keycloak."+page.Domain {
+					if u, err := url.Parse(l.URL); err == nil && u.Host == keycloak {
 						paths = append(paths, u.Path)
 					}
 				}

@@ -1,6 +1,7 @@
 package rendertest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,19 @@ clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example
 		}
 	}
 	return decodeAll(t, filepath.Join(dir, "rendered"))
+}
+
+// keycloakHost is the host of the one URL Keycloak has on the cluster whose
+// render is dir: under the cluster's private domain, or its public name once
+// the cluster has moved to it (PublicNames.issuer).
+func keycloakHost(t *testing.T, dir string) string {
+	t.Helper()
+	kc := findKind(t, decodeAll(t, filepath.Join(dir, "components", "keycloak")), "Keycloak", "keycloak")
+	host, ok := strings.CutPrefix(fmt.Sprint(dig(kc, "spec", "hostname", "hostname")), "https://")
+	if !ok || host == "" {
+		t.Fatalf("%s: Keycloak has no https URL", dir)
+	}
+	return host
 }
 
 // TestPublicNames checks the three steps of a cluster's public names
