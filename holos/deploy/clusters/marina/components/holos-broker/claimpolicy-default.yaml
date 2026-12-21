@@ -13,6 +13,7 @@ spec:
         - holos.run
     allowedEmails:
         - joe-member@aavis.dev
+        - kevin@aavis.dev
     hold: 1h
     maxProjects: 20
     maxProjectsPerPerson: 3

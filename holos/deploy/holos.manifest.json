@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "22ffcc2be7e75b2f108c1bd6a6dc2df8ec3e41eb31a416ed5cb8fb80e0062c65",
+  "tree": "c50a0a632db59dc637898bea38d738f8903c3532c52c68b16b9b2e4b16a239e9",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9982,7 +9982,7 @@
     {
       "path": "clusters/marina/components/holos-broker/claimpolicy-default.yaml",
       "digest": {
-        "sha256": "f9650dc829ecc1b1990d97a20c65150e77dc867481ce39f98cc3d519dea5fa62"
+        "sha256": "f2fb549398a303d828a0cfe621ee955d0bf3bb38a18309dbdb474f411555620b"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
