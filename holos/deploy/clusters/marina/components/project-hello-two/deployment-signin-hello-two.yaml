@@ -22,7 +22,7 @@ spec:
                 - args:
                     - --http-address=0.0.0.0:4180
                     - --provider=oidc
-                    - --oidc-issuer-url=https://keycloak.marina.bank.internal/realms/default
+                    - --oidc-issuer-url=https://keycloak.marina.aavis.dev/realms/default
                     - --client-id=machines-api-hello-two
                     - --client-secret-file=/dev/null
                     - --code-challenge-method=S256
@@ -36,7 +36,7 @@ spec:
                     - --pass-user-headers=true
                     - --pass-basic-auth=false
                     - --skip-jwt-bearer-tokens=true
-                    - --extra-jwt-issuers=https://keycloak.marina.bank.internal/realms/default=kubectl
+                    - --extra-jwt-issuers=https://keycloak.marina.aavis.dev/realms/default=kubectl
                     - --cookie-refresh=1m
                     - --cookie-secure=true
                     - --cookie-samesite=lax

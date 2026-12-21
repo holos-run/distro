@@ -20,7 +20,7 @@ spec:
             name: keycloak-db
         vendor: postgres
     hostname:
-        hostname: https://keycloak.marina.bank.internal
+        hostname: https://keycloak.marina.aavis.dev
     http:
         httpEnabled: true
         httpPort: 8080

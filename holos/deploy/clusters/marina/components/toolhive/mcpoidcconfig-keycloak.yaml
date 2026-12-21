@@ -9,6 +9,6 @@ spec:
             configMapRef:
                 key: ca.crt
                 name: private-ca
-        issuer: https://keycloak.marina.bank.internal/realms/default
+        issuer: https://keycloak.marina.aavis.dev/realms/default
         jwksAllowPrivateIP: true
     type: inline

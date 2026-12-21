@@ -77,6 +77,23 @@ type world struct {
 // nested is whether the world's App nests a Claim and a MachinesAPI.
 func (w world) nested() bool { return len(w.defs) > 1 }
 
+// creatorIssuer is the realm the world's app-record policy asks a new
+// record's creator to have signed in to. The two worlds' differ in the change
+// that moves a cluster's Keycloak to its public name (PublicNames), where an
+// App made before the move must live on under the new policy.
+func (w world) creatorIssuer(t *testing.T) string {
+	t.Helper()
+	policy, err := json.Marshal(findKind(t, w.app, "ValidatingAdmissionPolicy", "app-record"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`creator signed in to (https://[^ ,"]+), the realm`).FindSubmatch(policy)
+	if m == nil {
+		t.Fatalf("%s: the app-record policy names no realm a creator signs in to", w.name)
+	}
+	return string(m[1])
+}
+
 // childKinds are the group/kind pairs of the definitions' children, but the
 // kinds of the definitions themselves, whose CRDs KRO generates.
 func childKinds(rgds ...map[string]any) map[string]bool {
@@ -1091,13 +1108,14 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	go standIn(ctx, s)
 	kro = startKRO(t, s, baseBin, kroArgs(t, base.kro), "kro-base")
 	applyDefinitions("main's definitions", base.defs)
-	create := func() {
+	create := func(w world) {
 		t.Helper()
+		theApp["spec"].(map[string]any)["creator"].(map[string]any)["issuer"] = w.creatorIssuer(t)
 		if code, msg := s.call("POST", objectPath(theApp, false), theApp, &asMachinesAPI, false); code != 201 {
 			t.Fatalf("the Machines service creates App %s: %d %s", name, code, msg)
 		}
 	}
-	create()
+	create(base)
 	settled("main's definitions", base.defs, nil)
 
 	// gone waits for the App and every object of children to be gone, once
@@ -1163,7 +1181,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 			}
 		}
 		gone("an App live across the split", children)
-		create()
+		create(next)
 	} else {
 		nextKeys := map[string]bool{}
 		for _, c := range appDefinitionChildren(t, next.defs, name) {

@@ -15,7 +15,7 @@ data:
             description: 'A kubectl ID token of the realm, which lasts five minutes: the device flow prints a URL to sign in at'
             command: |
               TOKEN=$(kubectl oidc-login get-token \
-                --oidc-issuer-url=https://keycloak.marina.bank.internal/realms/default \
+                --oidc-issuer-url=https://keycloak.marina.aavis.dev/realms/default \
                 --oidc-client-id=kubectl --grant-type=device-code \
                 | jq -r .status.token)
           - title: Add everything to Claude Code

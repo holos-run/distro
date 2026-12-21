@@ -20,7 +20,7 @@ spec:
                     - -in-cluster
                     - -in-cluster-context-name=marina
                     - -oidc-client-id=headlamp
-                    - -oidc-idp-issuer-url=https://keycloak.marina.bank.internal/realms/default
+                    - -oidc-idp-issuer-url=https://keycloak.marina.aavis.dev/realms/default
                     - -oidc-ca-file=/etc/ssl/private-ca/ca.crt
                     - -oidc-scopes=profile,email,groups
                     - -oidc-use-pkce

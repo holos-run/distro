@@ -50,7 +50,7 @@ spec:
                             - name: KC_CACHE
                               value: local
                             - name: KC_HOSTNAME
-                              value: https://keycloak.marina.bank.internal
+                              value: https://keycloak.marina.aavis.dev
                             - name: KC_HTTP_ENABLED
                               value: "true"
                           image: quay.io/keycloak/keycloak:26.8.2@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b

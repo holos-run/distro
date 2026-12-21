@@ -16,7 +16,7 @@ spec:
       valueClaim: azp
     groupsClaim: groups
     groupsPrefix: 'oidc:'
-    issuerURL: https://keycloak.marina.bank.internal/realms/default
+    issuerURL: https://keycloak.marina.aavis.dev/realms/default
     lowercaseGroups: true
     lowercaseUsername: true
     requireEmailVerified: true

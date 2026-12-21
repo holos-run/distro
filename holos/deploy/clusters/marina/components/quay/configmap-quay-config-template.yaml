@@ -35,7 +35,7 @@ data:
         AUTHENTICATION_TYPE: OIDC
         KEYCLOAK_LOGIN_CONFIG:
           SERVICE_NAME: Keycloak
-          OIDC_SERVER: https://keycloak.marina.bank.internal/realms/default/
+          OIDC_SERVER: https://keycloak.marina.aavis.dev/realms/default/
           CLIENT_ID: quay
           CLIENT_SECRET: __OIDC_CLIENT_SECRET__
           LOGIN_SCOPES:

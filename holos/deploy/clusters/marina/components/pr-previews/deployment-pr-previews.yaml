@@ -30,11 +30,11 @@ spec:
                     - -max-previews=3
                     - -images=api=ghcr.io/holos-run/onyx-app,web=ghcr.io/holos-run/onyx-web
                     - -stack-image=api
-                    - -api-url=https://holos-api.marina.bank.internal
+                    - -api-url=https://holos-api.marina.aavis.dev
                     - -project=tax-assistant
                     - -kind=onyx-app
                     - -layers=data-r1,workers-r1
-                    - -token-url=https://keycloak.marina.bank.internal/realms/default/protocol/openid-connect/token
+                    - -token-url=https://keycloak.marina.aavis.dev/realms/default/protocol/openid-connect/token
                     - -client-id=pr-previews
                     - -client-secret-file=/etc/pr-previews/oidc/client-secret
                     - -github-token-file=/etc/pr-previews/github/token

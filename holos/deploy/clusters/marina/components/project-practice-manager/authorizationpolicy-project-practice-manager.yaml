@@ -11,7 +11,7 @@ spec:
         - from:
             - source:
                 requestPrincipals:
-                    - https://keycloak.marina.bank.internal/realms/default/*
+                    - https://keycloak.marina.aavis.dev/realms/default/*
           to:
             - operation:
                 hosts:

@@ -20,7 +20,7 @@ spec:
                       set -eu
                       umask 077
                       ca=/private-ca/ca.crt
-                      host=keycloak.marina.bank.internal
+                      host=keycloak.marina.aavis.dev
                       base=https://$host
                       n=0
                       while :; do

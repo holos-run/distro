@@ -23,7 +23,7 @@ spec:
                             principals:
                                 - cluster.local/ns/machines-api/sa/signin-${schema.metadata.name}
                             requestPrincipals:
-                                - https://keycloak.marina.bank.internal/realms/default/*
+                                - https://keycloak.marina.aavis.dev/realms/default/*
                       to:
                         - operation:
                             hosts:
@@ -48,7 +48,7 @@ spec:
                             principals:
                                 - cluster.local/ns/machines-api/sa/signin-${schema.metadata.name}
                             requestPrincipals:
-                                - https://keycloak.marina.bank.internal/realms/default/*
+                                - https://keycloak.marina.aavis.dev/realms/default/*
                       to:
                         - operation:
                             hosts:
@@ -139,7 +139,7 @@ spec:
                             - args:
                                 - --http-address=0.0.0.0:4180
                                 - --provider=oidc
-                                - --oidc-issuer-url=https://keycloak.marina.bank.internal/realms/default
+                                - --oidc-issuer-url=https://keycloak.marina.aavis.dev/realms/default
                                 - --client-id=machines-api-${schema.metadata.name}
                                 - --client-secret-file=/dev/null
                                 - --code-challenge-method=S256
@@ -153,7 +153,7 @@ spec:
                                 - --pass-user-headers=true
                                 - --pass-basic-auth=false
                                 - --skip-jwt-bearer-tokens=true
-                                - --extra-jwt-issuers=https://keycloak.marina.bank.internal/realms/default=kubectl
+                                - --extra-jwt-issuers=https://keycloak.marina.aavis.dev/realms/default=kubectl
                                 - --cookie-refresh=1m
                                 - --cookie-secure=true
                                 - --cookie-samesite=lax
@@ -377,7 +377,7 @@ spec:
                       fromHeaders:
                         - name: Authorization
                           prefix: 'Bearer '
-                      issuer: https://keycloak.marina.bank.internal/realms/default
+                      issuer: https://keycloak.marina.aavis.dev/realms/default
                 targetRefs:
                     - group: gateway.networking.k8s.io
                       kind: Gateway

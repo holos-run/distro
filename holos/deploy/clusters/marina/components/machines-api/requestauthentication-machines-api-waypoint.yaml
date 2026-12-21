@@ -11,7 +11,7 @@ spec:
     fromHeaders:
     - name: Authorization
       prefix: 'Bearer '
-    issuer: https://keycloak.marina.bank.internal/realms/default
+    issuer: https://keycloak.marina.aavis.dev/realms/default
   targetRefs:
   - group: gateway.networking.k8s.io
     kind: Gateway

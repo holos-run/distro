@@ -31,7 +31,7 @@ spec:
       - args:
         - --config=/etc/kagent/controller.yaml
         - --authorization-config=/etc/kagent/authorization/authorization.yaml
-        - --oidc-issuer=https://keycloak.marina.bank.internal/realms/default
+        - --oidc-issuer=https://keycloak.marina.aavis.dev/realms/default
         - --oidc-audience=kagent
         - --oidc-ca-file=/etc/kagent/oidc-ca/ca.crt
         env:

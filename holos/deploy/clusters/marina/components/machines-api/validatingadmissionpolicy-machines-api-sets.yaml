@@ -88,8 +88,8 @@ spec:
       + variables.setRoot)).matches(variables.setHostTail)))) && r.?when.orValue([]).exists(w,
       w.key == ''request.headers[x-holos-actor]'' && size(w.?values.orValue([])) >
       0)) || (r.from[0].source == {''principals'': [variables.signin], ''requestPrincipals'':
-      [''https://keycloak.marina.bank.internal/realms/default/*'']} && r.to.all(t,
-      t.operation.all(k, k in [''hosts'', ''methods'', ''notMethods'']) && size(t.operation.?hosts.orValue([]))
+      [''https://keycloak.marina.aavis.dev/realms/default/*'']} && r.to.all(t, t.operation.all(k,
+      k in [''hosts'', ''methods'', ''notMethods'']) && size(t.operation.?hosts.orValue([]))
       > 0 && t.operation.hosts.all(h, h in variables.memberHosts)) && r.?when.orValue([]).all(w,
       w.all(k, k in [''key'', ''values''])) && r.?when.orValue([]).exists(w, w.key
       == ''request.auth.claims[groups]'' && size(w.?values.orValue([])) > 0 && w.values.all(v,

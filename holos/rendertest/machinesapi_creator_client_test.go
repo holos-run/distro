@@ -378,7 +378,7 @@ func creatorClientAdmission(t *testing.T, definition []map[string]any) {
 		code, msg := s.call("POST", objectPath(o, false), o, &asMachinesAPI, true)
 		return (code == 403 || code == 422) && strings.Contains(msg, "'app-record'")
 	})
-	marinaIssuer := "https://keycloak.marina.bank.internal/realms/default"
+	marinaIssuer := "https://keycloak.marina.aavis.dev/realms/default"
 	for _, c := range []struct {
 		name string
 		o    map[string]any
@@ -413,7 +413,7 @@ func creatorSetsRows(t *testing.T, name string, policy map[string]any, on bool) 
 				"targetRefs": []any{map[string]any{"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "machines-api-waypoint"}},
 				"action":     "ALLOW",
 				"rules": []any{map[string]any{
-					"from": []any{map[string]any{"source": map[string]any{"principals": []any{"cluster.local/ns/machines-api/sa/signin-pr-12"}, "requestPrincipals": []any{"https://keycloak.marina.bank.internal/realms/default/*"}}}},
+					"from": []any{map[string]any{"source": map[string]any{"principals": []any{"cluster.local/ns/machines-api/sa/signin-pr-12"}, "requestPrincipals": []any{"https://keycloak.marina.aavis.dev/realms/default/*"}}}},
 					"to":   []any{map[string]any{"operation": map[string]any{"hosts": []any{"pr-12.app.marina.bank.internal", "pr-12.app.marina.bank.internal:443"}}}},
 					"when": []any{map[string]any{"key": "request.auth.claims[groups]", "values": groups}},
 				}},

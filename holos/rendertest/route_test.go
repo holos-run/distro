@@ -326,7 +326,7 @@ func TestClaimRouteRender(t *testing.T) {
 				"--client-secret-file=/dev/null",
 				"--cookie-name=__Host-signin",
 				"--cookie-secure=true",
-				"--backend-logout-url=https://keycloak." + strings.SplitN(rc.host, ".", 3)[2] + "/realms/default/protocol/openid-connect/logout?id_token_hint={id_token}",
+				"--backend-logout-url=https://" + keycloakHost(t, filepath.Join("..", "deploy", "clusters", rc.cluster)) + "/realms/default/protocol/openid-connect/logout?id_token_hint={id_token}",
 				"--whitelist-domain=" + rc.host,
 			} {
 				if !slices.Contains(args, want) {

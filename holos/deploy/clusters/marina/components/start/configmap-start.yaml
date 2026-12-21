@@ -32,11 +32,11 @@ data:
             description: Agents that run on Agent Substrate
             group: Platform
           - title: 'Keycloak: Bank of the Salish Sea'
-            url: https://keycloak.marina.bank.internal/realms/default/account/
+            url: https://keycloak.marina.aavis.dev/realms/default/account/
             description: 'Your own account in the platform''s realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself'
             group: Platform
           - title: 'Keycloak: master realm'
-            url: https://keycloak.marina.bank.internal/admin/master/console/
+            url: https://keycloak.marina.aavis.dev/admin/master/console/
             description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
             group: Platform
           - title: Machines API
