@@ -123,15 +123,21 @@ condition `Enrolled` says `ProvisioningTokenMissing`.
 
 1. Open the cluster's page in the console. Under **Enroll a broker**, choose
    **Issue token**.
-2. The console shows one kubectl command with a one-time URL. The URL works
-   once, so do not open it in a browser. The token in it lasts 7 days.
+2. The console shows three kubectl commands. The last one holds a one-time
+   URL. The URL works once, so do not open it in a browser. The token in it
+   lasts 7 days.
 3. Make sure that kubectl points at the cluster you enroll. The first broker
    to enroll fixes which cluster this is, by the UID of `kube-system`.
-4. Run the command in the namespace `holos-broker`, with server-side apply:
+4. Copy the commands from the console and run them in order, as they are.
+   The namespace is always `holos-broker`:
 
    ```
+   kubectl create namespace holos-broker --dry-run=client -o yaml | kubectl apply --server-side=true -f -
+   kubectl wait --for=jsonpath='{.status.phase}'=Active namespace/holos-broker --timeout=60s
    kubectl apply -n holos-broker --server-side=true -f <the one-time URL>
    ```
+
+   The first two change nothing here, since the package made the namespace.
 
 The URL's Secret is `holos-broker-provisioning`. Git holds it empty, and Argo
 CD ignores its data, so the token never enters git. The broker sees the token
