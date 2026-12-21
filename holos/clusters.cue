@@ -1356,11 +1356,14 @@ clusters: marina: {
 	// claim policy: people of holos.run, three projects each and twenty in
 	// all, each kept one hour after its release, the least hold, so that
 	// the milestone "seeded, released and restored" can wait it out. Its
-	// broker enrolls and replicates through the staging hosts.
+	// broker enrolls and replicates through the staging hosts, whose test
+	// data has no holos.run member, so its member joe-member@aavis.dev may
+	// claim too.
 	broker: {
 		endpoints: ["enroll.stage.holos.run", "uplink.stage.holos.run"]
 		claimPolicy: {
 			allowedDomains: ["holos.run"]
+			allowedEmails: ["joe-member@aavis.dev"]
 			maxProjectsPerPerson: 3
 			maxProjects:          20
 			hold:                 "1h"

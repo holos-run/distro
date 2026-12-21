@@ -11,7 +11,8 @@ metadata:
 spec:
     allowedDomains:
         - holos.run
-    allowedEmails: []
+    allowedEmails:
+        - joe-member@aavis.dev
     hold: 1h
     maxProjects: 20
     maxProjectsPerPerson: 3
