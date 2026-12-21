@@ -714,6 +714,66 @@ func TestProjectRootPolicies(t *testing.T) {
 	s.create(otherGroup)
 	do("KRO adopts another instance's Group of a root's name", "PUT", ofRoot(s.get(otherGroup)), true, asKRO, children, false)
 
+	// The one adoption: a namespace the platform broker marked, which the
+	// policy holos-broker-adopt-label lets the broker alone do
+	// (TestHolosBrokerRights), by the root of its name, and what is in it by
+	// that root or the namespace's HolosAgent.
+	marked := namespace("hand", "")
+	setLabel(marked, adoptLabel, "hand")
+	s.create(marked)
+	wrong := namespace("hand2", "")
+	setLabel(wrong, adoptLabel, "hand")
+	s.create(wrong)
+	// taking is the live object o as KRO applies it for instance name of
+	// kind.
+	taking := func(o map[string]any, kind, name string) map[string]any { return child(s.get(o), kind, name) }
+	inHand := func(o map[string]any) map[string]any {
+		o = copyObject(o)
+		meta(o)["namespace"] = "hand"
+		return o
+	}
+	// What the person has in the namespace before the hand over.
+	handOwners := roleBinding("hand-owners", "admin", "oidc:/projects/hand/roles/owner")
+	handAgent := inHand(roleBinding("holos-agent", "admin", "x"))
+	handAgent["subjects"] = []any{map[string]any{"kind": "ServiceAccount", "name": "holos-agent", "namespace": "hand"}}
+	for _, o := range []map[string]any{
+		configMap("hand", "project"), configMap("hand", "other"), inHand(handOwners), handAgent,
+		clusterRole("project-root-hand-writes-identity"),
+	} {
+		s.create(o)
+	}
+	takeNS := func(name, kind string) map[string]any {
+		o := taking(namespace(name, ""), kind, name)
+		setLabel(o, projectRootLabel, name)
+		return o
+	}
+	do("another kind of instance takes over a marked Namespace", "PUT", takeNS("hand", "Widget"), true, asKRO, notApplied, false)
+	do("a root takes over a Namespace marked with another name", "PUT", takeNS("hand2", projectRootKind), true, asKRO, notApplied, false)
+	unmarked := takeNS("hand", projectRootKind)
+	setLabel(unmarked, projectRootLabel, "other")
+	do("a root takes over a marked Namespace without its own label", "PUT", unmarked, true, asKRO, children, false)
+	do("a root takes over a marked Namespace", "PUT", takeNS("hand", projectRootKind), true, asKRO, "", true)
+
+	do("a root takes over the ConfigMap project of its adopted namespace", "PUT", taking(configMap("hand", "project"), projectRootKind, "hand"), true, asKRO, "", false)
+	do("a root takes over the owners' RoleBinding of its adopted namespace", "PUT", taking(inHand(handOwners), projectRootKind, "hand"), true, asKRO, "", false)
+	do("a root takes over an object of its adopted namespace that is no child of a root", "PUT", taking(configMap("hand", "other"), projectRootKind, "hand"), true, asKRO, children, false)
+	do("another root takes over an object of an adopted namespace", "PUT", taking(configMap("hand", "project"), projectRootKind, "acme"), true, asKRO, notApplied, false)
+	do("another kind of instance takes over an object of an adopted namespace", "PUT", taking(configMap("hand", "project"), "Widget", "hand"), true, asKRO, notApplied, false)
+	do("a root takes over a ClusterRole for its adopted namespace", "PUT", taking(clusterRole("project-root-hand-writes-identity"), projectRootKind, "hand"), true, asKRO, notApplied, false)
+	ofAgent := func(o map[string]any, ns string) map[string]any {
+		o = taking(o, "HolosAgent", "holos-agent")
+		setLabel(o, "kro.run/instance-namespace", ns)
+		return o
+	}
+	do("the HolosAgent of an adopted namespace takes over the agent's RoleBinding", "PUT", ofAgent(handAgent, "hand"), true, asKRO, "", false)
+	do("a HolosAgent takes over a RoleBinding that is not the agent's", "PUT", ofAgent(inHand(handOwners), "hand"), true, asKRO, "the children of a HolosAgent are", false)
+	do("the HolosAgent of another namespace takes over the agent's RoleBinding", "PUT", ofAgent(handAgent, "acme"), true, asKRO, notApplied, false)
+	plainAgent := copyObject(handAgent)
+	meta(plainAgent)["namespace"] = "acme"
+	plainAgent["subjects"] = []any{map[string]any{"kind": "ServiceAccount", "name": "holos-agent", "namespace": "acme"}}
+	s.create(plainAgent)
+	do("the HolosAgent of a namespace never marked takes over a RoleBinding", "PUT", ofAgent(plainAgent, "acme"), true, asKRO, notApplied, false)
+
 	// The ConfigMap project in a root's namespace is KRO's alone.
 	do("KRO writes the ConfigMap project", "POST", ofRoot(configMap("acme", "project")), false, asKRO, "", true)
 	project := s.get(configMap("acme", "project"))

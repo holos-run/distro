@@ -140,7 +140,7 @@ spec:
       label, so no instance of KRO owns it'''
     reason: Forbidden
   - expression: request.operation != 'UPDATE' || variables.release || variables.oldApplyset
-      == variables.applyset
+      == variables.applyset || variables.adopts
     messageExpression: '''KRO may not adopt '' + request.resource.resource + '' ''
       + (variables.namespaced ? variables.ns + ''/'' : '''') + request.name + '':
       it exists and does not carry the applyset.kubernetes.io/part-of label of the
@@ -259,7 +259,7 @@ spec:
       == ''ProjectRoot'' && variables.obj.metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'') || (variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == '''' && variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      != '''' && (request.operation != ''UPDATE'' || (oldObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      != '''' && (request.operation != ''UPDATE'' || variables.adopts || (oldObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       == ''ProjectRoot'' && oldObject.metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'' && oldObject.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == '''' && oldObject.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -268,7 +268,7 @@ spec:
       && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       && variables.obj.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      && (request.operation != ''UPDATE'' || oldObject.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
+      && (request.operation != ''UPDATE'' || variables.adopts || oldObject.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
       || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''keycloak.holos.run'' && request.resource.resource
@@ -476,3 +476,17 @@ spec:
     name: ns
   - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"]}'
     name: platform
+  - expression: request.operation == 'UPDATE' && variables.oldApplyset == '' && ((request.resource.group
+      == '' && request.resource.resource == 'namespaces' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
+      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      == request.name && oldObject.metadata.?labels[?'console.holos.run/adopt'].orValue('')
+      == request.name) || (variables.namespaced && namespaceObject.metadata.?labels[?'console.holos.run/adopt'].orValue('')
+      == request.namespace && ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
+      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      == request.namespace) || (object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      == 'HolosAgent' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
+      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-namespace'].orValue('')
+      == request.namespace))))
+    name: adopts

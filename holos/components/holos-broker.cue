@@ -144,8 +144,11 @@ HolosBroker: {
 	// namespaceLabel the admission policy that holds it to that key, and
 	// refuses the mark on a namespace the platform keeps: a reserved name or
 	// prefix (ProjectRoot.reserved, ProjectRoot.prefixes), a namespace Argo
-	// CD tracks (argocdTracking), one a KRO instance owns (KRO.applysetLabel)
-	// or a root's (ProjectRoot.namespaceLabel).
+	// CD tracks (argocdTracking), one a KRO instance owns (KRO.applysetLabel),
+	// a root's (ProjectRoot.namespaceLabel), or one that carries a label KRO
+	// may not write on a Namespace (KRO.namespaceLabelPrefixes and
+	// namespaceLabels), such as a Pod Security level, which a root's
+	// Namespace never has.
 	// release is the admission policy that holds the broker's deletes at a
 	// project's release (Platform_Broker_Agent, release-and-the-hold) to
 	// what gives people access to a released root's namespace: the owners'
@@ -154,7 +157,16 @@ HolosBroker: {
 	// the seeding role holds by name.
 	release: "holos-broker-release-deletes"
 
+	// adoptGuard is the admission policy that lets the broker alone set,
+	// change or take away adoptLabel, on any Namespace: kro-child-guard lets
+	// KRO take over a namespace and what is in it by that label
+	// (components/kro). adoptMarker is the ConfigMap a namespace made by hand
+	// proves by that the placement's owners control it, which the broker
+	// reads by its name in any namespace (AdoptionConfigMap of holos-run/api's
+	// delegation package).
 	adoptLabel:     "console.holos.run/adopt"
+	adoptGuard:     "holos-broker-adopt-label"
+	adoptMarker:    "holos-project-adoption"
 	namespaceLabel: "holos-broker-namespace-label"
 	argocdTracking: "argocd.argoproj.io/tracking-id"
 

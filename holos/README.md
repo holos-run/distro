@@ -1214,7 +1214,7 @@ entries have no hand step.
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `console-project-root` | On a cluster that names it with `kro` (marina), the `ResourceGraphDefinition` `project-root` of the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of a console project, and its three admission policies; KRO's role for the kind and the guard of its children are the `kro` component's (KRO, The ProjectRoot definition, below) |
-| `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `app-definition`, `delegatedWrites.enabled` and its pin (marina), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`) |
+| `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `app-definition`, `delegatedWrites.enabled` and its pin (marina), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`, and `holos-broker-adopt-label` that lets nobody else set it: the broker marks with it a namespace made by hand that a project's owner handed over, once it holds the marker ConfigMap `holos-project-adoption`, and `kro-child-guard` then lets KRO take the namespace over; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -7307,7 +7307,12 @@ the providers break a rule of `apps.#Check`.
     label;
   - an update of one that did not carry the same label before, which is
     KRO 0.10 adopting an object of a child's name
-    (kubernetes-sigs/kro#957). An update that takes the label off an object
+    (kubernetes-sigs/kro#957). On a cluster that names `holos-broker` it
+    admits one adoption, of an object no instance owns: a Namespace the
+    platform broker marked `console.holos.run/adopt`, by the `ProjectRoot`
+    of its name, and what is in that namespace, by that root or by the
+    namespace's `HolosAgent`, each held to what the instance may write. An
+    update that takes the label off an object
     that carried it passes: it is KRO releasing an orphan when an instance
     is deleted with the Orphan policy (`ApplySet.ReleaseOrphan`), which
     otherwise never finishes;
@@ -7481,7 +7486,8 @@ the providers break a rule of `apps.#Check`.
   above). KRO's role on the kind, the CRD in `kro-crd-guard` and the
   hold on its children in `kro-child-guard`, which pins their names and
   the fields that give access and refuses KRO adopting or deleting
-  anything of the root's name that was not the root's, and lets only a
+  anything of the root's name that was not the root's, but in a namespace
+  the platform broker marked for adoption, and lets only a
   root's own identity `ClusterRoles` carry the labels that aggregate them,
   only a root's own `RoleBinding` bind `delegated-writes-contracts`, and
   only a root write its two `GroupGrants`, are

@@ -267,6 +267,32 @@ _Resources: #Resources & {
 				name:       "platform"
 				expression: json.Marshal(K.platformNamespaces)
 			},
+			// adopts is whether the update takes over an object no instance
+			// owns, for a namespace the platform broker marked for adoption
+			// (HolosBroker.adoptLabel, which the broker alone sets, on a
+			// namespace a person made that proves it is theirs): the
+			// Namespace itself, by the ProjectRoot of its name; and in it,
+			// a child of that root, or of the namespace's HolosAgent. An
+			// object on the whole cluster, or in a platform namespace, is
+			// never taken over. What a child may be, the validations below
+			// hold as for one KRO makes.
+			if ProjectRoot.enabled && HolosBroker.enabled {
+				let PR = ProjectRoot
+				let A = HolosBroker.adoptLabel
+				let L = "object.metadata.?labels"
+				let Is = {
+					kind:  string
+					group: string
+					out:   "\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(group)'"
+				}
+				let OfRoot = "(\((Is & {kind: PR.kind, group: PR.group}).out) && \(L)[?'\(K.instanceNameLabel)'].orValue('') == request.namespace)"
+				let OfAgent = "(\((Is & {kind: HolosAgent.kind, group: HolosAgent.group}).out) && \(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == request.namespace)"
+				name: "adopts"
+				expression: "request.operation == 'UPDATE' && variables.oldApplyset == '' && (" + strings.Join([
+					"(request.resource.group == '' && request.resource.resource == 'namespaces' && \((Is & {kind: PR.kind, group: PR.group}).out) && \(L)[?'\(K.instanceNameLabel)'].orValue('') == request.name && oldObject.metadata.?labels[?'\(A)'].orValue('') == request.name)",
+					"(variables.namespaced && namespaceObject.metadata.?labels[?'\(A)'].orValue('') == request.namespace && (\(OfRoot) || \(OfAgent)))",
+				], " || ") + ")"
+			},
 		]
 		validations: [
 			// Every object KRO creates, updates or deletes is an
@@ -282,9 +308,10 @@ _Resources: #Resources & {
 			// the same label before. This refuses the adoption of an
 			// object of a child's name that some other writer made
 			// (kubernetes-sigs/kro#957), and the move of a child from
-			// one instance to another.
+			// one instance to another. The one adoption is of what is in a
+			// namespace the platform broker marked (adopts).
 			{
-				expression:        "request.operation != 'UPDATE' || variables.release || variables.oldApplyset == variables.applyset"
+				expression:        "request.operation != 'UPDATE' || variables.release || variables.oldApplyset == variables.applyset\(Adopts)"
 				messageExpression: #"'KRO may not adopt ' + \#(What) + ': it exists and does not carry the \#(K.applysetLabel) label of the instance that applies it (kubernetes-sigs/kro#957)'"#
 				reason:            "Forbidden"
 			},
@@ -364,7 +391,8 @@ _Resources: #Resources & {
 			//   - the Namespace of its name, labelled with it, which KRO
 			//     updates and deletes only where the old Namespace was the
 			//     root's, so a root never adopts, nor deletes, a namespace
-			//     of its name made some other way;
+			//     of its name made some other way, but for one the platform
+			//     broker marked for adoption (adopts);
 			//   - in that namespace, the owner group's Group, of the owner
 			//     group's path, and its GroupMembership, of that group, each
 			//     of the realm's Instance; the RoleBinding of admin to the
@@ -396,7 +424,9 @@ _Resources: #Resources & {
 			//     userextras of the delegated writes.
 			//
 			// An update of any of them is of one that was the same root's
-			// child already: KRO adopts nothing of the root's name.
+			// child already, or of one in a namespace the platform broker
+			// marked for adoption (adopts): KRO adopts nothing else of the
+			// root's name.
 			if ProjectRoot.enabled {
 				let PR = ProjectRoot
 				let L = "variables.obj.metadata.?labels"
@@ -422,8 +452,8 @@ _Resources: #Resources & {
 				let Old = "oldObject.metadata.?labels"
 				let Write = "request.operation != 'DELETE'"
 				let Extras = json.Marshal([for X in DelegatedWrites.extras {"userextras/\(X)"}])
-				expression: "!(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') || (\(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(N) != '' && (request.operation != 'UPDATE' || (\(Old)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(Old)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)' && \(Old)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(Old)[?'\(K.instanceNameLabel)'].orValue('') == \(N))) && (" + strings.Join([
-					"(\((Res & {group: "", resource: "namespaces"}).out) && request.name == \(N) && \(L)[?'\(PR.namespaceLabel)'].orValue('') == \(N) && (request.operation != 'UPDATE' || \(Old)[?'\(PR.namespaceLabel)'].orValue('') == \(N)))",
+				expression: "!(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') || (\(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(N) != '' && (request.operation != 'UPDATE'\(Adopts) || (\(Old)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(Old)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)' && \(Old)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(Old)[?'\(K.instanceNameLabel)'].orValue('') == \(N))) && (" + strings.Join([
+					"(\((Res & {group: "", resource: "namespaces"}).out) && request.name == \(N) && \(L)[?'\(PR.namespaceLabel)'].orValue('') == \(N) && (request.operation != 'UPDATE'\(Adopts) || \(Old)[?'\(PR.namespaceLabel)'].orValue('') == \(N)))",
 					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groups"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?path.orValue('') == '\(OwnerPath)' && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
 					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groupmemberships"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?groupRef.?name.orValue('') == \((Named & {in: PR.names.group}).out) && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
 					"(\(InRoot) && \((Res & {group: "", resource: "configmaps"}).out) && request.name == '\(PR.configMap)')",
@@ -715,6 +745,10 @@ _Resources: #Resources & {
 // whose component, which renders the entry's policies, the cluster does not
 // name: the tasks are refused while there is one.
 let UnguardedProviders = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ if ![if Takes[K.app.guard[N].component] != _|_ {Takes[K.app.guard[N].component]}, false][0] {N}]
+
+// Adopts is the CEL that also admits an adoption (the variable adopts), on a
+// cluster that takes the platform broker, and nothing on any other.
+let Adopts = [if ProjectRoot.enabled && HolosBroker.enabled {" || variables.adopts"}, ""][0]
 
 // Op and What are CEL that name the write the child guard refuses: the
 // operation, in lower case, and the object, by resource, namespace and name.
