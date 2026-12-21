@@ -1,6 +1,7 @@
 package rendertest
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +14,9 @@ const publicDomain = "marina.example.org"
 // cluster.publicNames set to its domain and fields, and returns their objects.
 func publicNamesRender(t *testing.T, fields string) []map[string]any {
 	t.Helper()
+	if os.Getenv(toolsVar) == "" {
+		t.Skipf("set %s=1 to render with cue and holos", toolsVar)
+	}
 	requireTools(t)
 	dir := module(t, map[string]string{"public-names-test.cue": `package holos
 
@@ -168,6 +172,9 @@ func TestPublicNames(t *testing.T) {
 // TestPublicNamesOpenNeedsIssuer checks that a cluster cannot open the second
 // Gateway while its issuer is still the private name.
 func TestPublicNamesOpenNeedsIssuer(t *testing.T) {
+	if os.Getenv(toolsVar) == "" {
+		t.Skipf("set %s=1 to render with cue and holos", toolsVar)
+	}
 	requireTools(t)
 	dir := module(t, map[string]string{"public-names-test.cue": `package holos
 
