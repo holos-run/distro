@@ -85,15 +85,15 @@ pins: marina: {
 	// agent the broker seeds in each claim (components/holos-agent.cue).
 	holosAgent: version: "0.8.0"
 
-	// The platform broker's image, from holos-run/agent's v0.11.1, which acts
+	// The platform broker's image, from holos-run/agent's v0.12.0, which acts
 	// on claims, releases and owner changes, writes each claim's HolosAgent
 	// and seeds its provisioning Secret, holds a released project until
 	// its hold ends, adopts a namespace made by hand on proof, and takes an
 	// emergency update of its own image signed offline
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.11.1"
-		digest:  "sha256:b7bed081e4a9183d46b9c62b4943a0629cecf7a6f0ed4cb3d5b91f70b8060515"
+		version: "0.12.0"
+		digest:  "sha256:9bd2a59b5ebfd4ed50cd92319e043281695239f63b06012dfefbcc9e8b28c2da"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
