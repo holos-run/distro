@@ -145,7 +145,7 @@ cluster and trusts its certificates.
 1. Add the cluster's connector to Claude Code, and sign in with `/mcp`:
 
    ```bash
-   claude mcp add --transport http --client-id holos-api-mcp holos https://holos-api.<ingress domain>/mcp
+   claude mcp add --transport http holos https://holos-api.<ingress domain>/mcp
    ```
 
 2. Ask Claude:

@@ -146,10 +146,11 @@ HolosAPI: #HolosAPI
 	// adding the audience to its access tokens:
 	//
 	//   - login, `holos api login`: the device grant alone, no redirect.
-	//   - mcp, the pre-registered client MCP clients sign in with: the
-	//     authorization code flow with PKCE to a loopback redirect, since
-	//     anonymous dynamic client registration stays off and Keycloak
-	//     ignores the RFC 8707 resource parameter.
+	//   - mcp, the one client MCP clients sign in with: the authorization
+	//     code flow with PKCE. An MCP client gets it by registering itself
+	//     (registration, below). Anonymous registration in Keycloak itself
+	//     stays off, and Keycloak ignores the RFC 8707 resource parameter,
+	//     so a client it made would have no way to the API's audience.
 	//
 	// gate is the stacks' sign-in gate's, the one confidential client, whose
 	// tokens carry its own ID as their audience in place of the API's
@@ -171,6 +172,18 @@ HolosAPI: #HolosAPI
 		lifespan: "1h"
 		// gate, the stacks' sign-in gate (HolosAPI.gate), is confidential.
 		gate: "holos-api-gate"
+	}
+
+	// registration is the server's client registration endpoint (RFC 7591),
+	// which gives every MCP client clients.mcp and refuses a redirect URI
+	// that clients.mcpRedirects does not have. An MCP client finds the
+	// endpoint in the issuer's metadata, which names keycloakPath on
+	// Keycloak's host, so Keycloak's routes send that one path here
+	// (components/keycloak), under the grant of components/holos-api. Nobody
+	// types a client ID, and an anonymous caller makes nothing in Keycloak.
+	registration: {
+		path:         "/oauth/register"
+		keycloakPath: "/realms/\(Keycloak.realm)/clients-registrations/openid-connect"
 	}
 
 	// oidc is how the server reads a token, so the SubjectAccessReview it

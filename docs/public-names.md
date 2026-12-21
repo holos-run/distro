@@ -34,6 +34,12 @@ first. It has not been tried with the distro.
 | `keycloak.<domain>` | `/.well-known/oauth-authorization-server/realms/default`, `/realms/default/.well-known/openid-configuration`, `/realms/default/protocol/openid-connect/token` |
 | `holos-api.<domain>` | `/mcp`, `/.well-known/oauth-protected-resource/mcp` |
 
+One more path of `keycloak.<domain>` is open, to POST alone:
+`/realms/default/clients-registrations/openid-connect`, where Claude registers
+itself. The Holos API answers it, not Keycloak: it gives every client the one
+public client `holos-api-mcp`, creates nothing, and refuses a redirect address
+that is not Claude's callback or the person's own computer.
+
 Every other path answers 404 from outside, among them the sign-in page, the
 admin console, the admin API and the master realm. A person's browser opens
 the sign-in page on the private network, where both names answer in full.
@@ -172,8 +178,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' --resolve keycloak.<domain>:443:<publi
 ```
 
 Then an Owner of the Claude organization adds the connector once, with the URL
-`https://holos-api.<domain>/mcp`, the client ID `holos-api-mcp` and no client
-secret. Each person connects it with their own account, in a browser on the
+`https://holos-api.<domain>/mcp`. Claude finds the sign-in by itself: leave the
+OAuth client at automatic registration (DCR). It names the connector
+`Holos API (<cluster> cluster)`. Each person connects it with their own account, in a browser on the
 private network. Claude then stays signed in until 30 days pass without a
 use, Keycloak's default for an offline session. To end it sooner for one
 person, sign them out in Keycloak's admin console.

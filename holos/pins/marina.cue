@@ -262,7 +262,9 @@ pins: marina: {
 	// Its config/ is e42ce5c's, which lets a kind be graph-backed (the
 	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
 	// need an image of e42ce5c or later (claude, below), which it runs. From
-	// a2351ae it publishes static sites (staticSites, below).
+	// a2351ae it publishes static sites (staticSites, below). From b50da5e it
+	// registers MCP clients and names the cluster (HolosAPI.registration);
+	// its config/ is a2351ae's, unchanged.
 	holosAPI: {
 		config:  "a2351ae28529057db8ab5eb2ecf667c54f283c09"
 		enabled: true
@@ -270,8 +272,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "a2351ae"
-		digest:  "sha256:2e1c31c8209fd72564626e60bcf1b9f1e66ef3c7eb55723cec6f1e167fa3350c"
+		version: "b50da5e"
+		digest:  "sha256:8b62891912f0d9b889d272343e3d5791ae5b0eb4230b4a898f6c80f77f232fa5"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

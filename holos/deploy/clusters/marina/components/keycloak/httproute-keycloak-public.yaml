@@ -14,6 +14,21 @@ spec:
           sectionName: keycloak
     rules:
         - backendRefs:
+            - name: holos-api
+              namespace: holos-api
+              port: 8080
+          filters:
+            - type: URLRewrite
+              urlRewrite:
+                path:
+                    replaceFullPath: /oauth/register
+                    type: ReplaceFullPath
+          matches:
+            - method: POST
+              path:
+                type: Exact
+                value: /realms/default/clients-registrations/openid-connect
+        - backendRefs:
             - name: keycloak-service
               port: 8080
           matches:
