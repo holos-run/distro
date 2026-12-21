@@ -1,6 +1,9 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
+    annotations:
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:908d5ee4c4152c810f7cacf786652fbee81e302d4936e56d9c4392900ca6f683
+        console.holos.run/broker-version: v0.11.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -43,9 +46,9 @@ spec:
                       value: https://k8s-delegated-first-write.seabank-authenticator.svc
                     - name: HOLOS_BROKER_CONSTRAINED_IMPERSONATION
                       value: "true"
-                    - name: HOLOS_BROKER_EMERGENCY_UPDATE
-                      value: enabled
-                  image: ghcr.io/holos-run/holos-broker@sha256:1b5dbf4a76703a25491ae9f24205f81a3eafc301ab5614fde97d9021b61ed460
+                    - name: HOLOS_BROKER_RELEASE_KEY
+                      value: MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ=
+                  image: ghcr.io/holos-run/holos-broker@sha256:908d5ee4c4152c810f7cacf786652fbee81e302d4936e56d9c4392900ca6f683
                   name: broker
                   resources:
                     limits:

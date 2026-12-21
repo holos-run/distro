@@ -1,8 +1,10 @@
 package rendertest
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"sort"
 	"strings"
@@ -35,7 +37,10 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // project agent and of RoleBindings in each root's namespace, and of
 // ClusterRoles, which the policy holos-broker-release-deletes holds to the
 // owners' RoleBinding and the writes identity grant; and its own Secret,
-// its status ConfigMap and the ConfigMap of its placements. The last line is every authenticated account's, from private-ca:
+// its status ConfigMap and the ConfigMap of its placements; and, unless the
+// cluster opts out of the emergency update, its own StatefulSet, whose image
+// alone the policy holos-broker-emergency-update lets it change, and the
+// events it records on it. The deny-all line is every authenticated account's, from private-ca:
 // approver-policy's deny-all policy, which approves nothing. Kubernetes' own
 // bindings to system:authenticated and system:serviceaccounts, such as
 // discovery, are not in the render and not here.
@@ -49,8 +54,10 @@ var brokerRightsGolden = []string{
 	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
+	"holos-broker: apps/statefulsets [holos-broker] get,patch",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
 	"holos-broker: console.holos.run/claimpolicies get,list,watch",
+	"holos-broker: events create",
 	"holos-broker: secrets [holos-broker-provisioning] delete,get",
 }
 
@@ -379,4 +386,121 @@ func TestHolosBrokerRights(t *testing.T) {
 	}
 	expect("the broker deletes the project agent of a root's namespace", 404, "DELETE", agents("acme")+"holos-agent", nil, "", "")
 	expect("the broker deletes another HolosAgent there", 403, "DELETE", agents("acme")+"other", nil, "", "")
+
+	// The emergency update: the image of the broker's own StatefulSet, and
+	// nothing else of it or of any other workload.
+	var sts map[string]any
+	for _, o := range committed(t, "holos-broker") {
+		if o["kind"] == "StatefulSet" {
+			sts = o
+		}
+	}
+	s.create(sts)
+	const workloads = "/apis/apps/v1/namespaces/holos-broker/statefulsets"
+	image := "ghcr.io/holos-run/holos-broker@sha256:" + strings.Repeat("0f", 32)
+	container := func(fields map[string]any) map[string]any {
+		c := map[string]any{"name": "broker"}
+		for k, v := range fields {
+			c[k] = v
+		}
+		return map[string]any{"spec": map[string]any{"template": map[string]any{"spec": map[string]any{"containers": []any{c}}}}}
+	}
+	podSpec := func(fields map[string]any) map[string]any {
+		return map[string]any{"spec": map[string]any{"template": map[string]any{"spec": fields}}}
+	}
+	const strategic = "application/strategic-merge-patch+json"
+	const onlyImage = "only the image of its own StatefulSet"
+	own := workloads + "/holos-broker"
+	waitFor(t, "holos-broker-emergency-update to hold", func() bool {
+		code, _ := impersonate(t, s, tok, "PATCH", own+"?dryRun=All", map[string]any{"spec": map[string]any{"replicas": 0}}, nil, merge)
+		return code == 403
+	})
+	for name, body := range map[string]map[string]any{
+		"its replicas":         {"spec": map[string]any{"replicas": 2}},
+		"a label":              {"metadata": map[string]any{"labels": map[string]any{"x": "y"}}},
+		"git's pin":            {"metadata": map[string]any{"annotations": map[string]any{"console.holos.run/broker-version": "v0.0.1"}}},
+		"a pod annotation":     {"spec": map[string]any{"template": map[string]any{"metadata": map[string]any{"annotations": map[string]any{"x": "y"}}}}},
+		"its command":          container(map[string]any{"image": image, "command": []any{"/bin/sh"}}),
+		"its arguments":        container(map[string]any{"image": image, "args": []any{"x"}}),
+		"its environment":      container(map[string]any{"env": []any{map[string]any{"name": "HOLOS_BROKER_RELEASE_KEY", "value": "x"}}}),
+		"its mounts":           container(map[string]any{"volumeMounts": []any{map[string]any{"name": "tmp", "mountPath": "/x"}}}),
+		"its security context": container(map[string]any{"securityContext": map[string]any{"readOnlyRootFilesystem": false}}),
+		"its pull policy":      container(map[string]any{"imagePullPolicy": "Always"}),
+		"its service account":  podSpec(map[string]any{"serviceAccountName": "default"}),
+		"the host's network":   podSpec(map[string]any{"hostNetwork": true}),
+		"a volume":             podSpec(map[string]any{"volumes": []any{map[string]any{"name": "x", "hostPath": map[string]any{"path": "/"}}}}),
+		"a second container":   podSpec(map[string]any{"containers": []any{map[string]any{"name": "x", "image": image}}}),
+		"an init container":    podSpec(map[string]any{"initContainers": []any{map[string]any{"name": "x", "image": image}}}),
+	} {
+		expect("the broker changes "+name, 403, "PATCH", own, body, strategic, onlyImage)
+	}
+	for _, bad := range []string{
+		"ghcr.io/holos-run/holos-broker:latest",
+		"ghcr.io/holos-run/holos-broker:0.1@sha256:" + strings.Repeat("0f", 32),
+		"ghcr.io/holos-run/holos-broker-x@sha256:" + strings.Repeat("0f", 32),
+		"ghcrxio/holos-run/holos-broker@sha256:" + strings.Repeat("0f", 32),
+	} {
+		expect("the broker sets the image "+bad, 403, "PATCH", own, container(map[string]any{"image": bad}), strategic, "by digest")
+	}
+	expect("the broker sets its image", 200, "PATCH", own+"?fieldManager=holos-broker-emergency-update", container(map[string]any{"image": image}), strategic, "")
+	expect("the broker reads its StatefulSet", 200, "GET", own, nil, "", "")
+	// As when git pins the update's own image: the broker lets go of the
+	// field, and changes nothing.
+	expect("the broker drops its managed fields", 200, "PATCH", own, map[string]any{"metadata": map[string]any{"managedFields": []any{map[string]any{}}}}, merge, "")
+	expect("the broker reads another StatefulSet", 403, "GET", workloads+"/other", nil, "", "")
+	expect("the broker deletes its StatefulSet", 403, "DELETE", own, nil, "", "")
+	expect("the broker scales its StatefulSet", 403, "PATCH", own+"/scale", map[string]any{"spec": map[string]any{"replicas": 0}}, merge, "")
+}
+
+// TestHolosBrokerEmergencyUpdateRender checks both sides of the opt-out: a
+// cluster that takes the emergency update renders the broker's right to its
+// image, the policy that holds it and Argo CD's leave to keep it, and one
+// that sets broker.emergencyUpdate false renders none of them, and still
+// stamps what git pins.
+//
+// It needs only cue, as TestProviderInterface does.
+func TestHolosBrokerEmergencyUpdateRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		if os.Getenv(toolsVar) == "1" {
+			t.Fatalf("%s=1 but cue is not on PATH", toolsVar)
+		}
+		t.Skip("cue is not on PATH")
+	}
+	const name = "holos-broker-emergency-update"
+	for _, on := range []bool{true, false} {
+		t.Run(fmt.Sprintf("emergencyUpdate=%t", on), func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, map[string]string{"emergency_update_case.cue": fmt.Sprintf("package holos\n\nclusters: marina: broker: emergencyUpdate: %t\n", on)})
+			export := func(expr, pkg string, into any) {
+				t.Helper()
+				out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", expr, pkg, "--out", "json")
+				if err != nil {
+					t.Fatalf("cue export %s: %v:\n%s", expr, err, out)
+				}
+				if err := json.Unmarshal([]byte(out), into); err != nil {
+					t.Fatalf("%s: %v:\n%s", expr, err, out)
+				}
+			}
+			var objects map[string]map[string]any
+			export("holos.spec.tasks.resources.resources", "./components/holos-broker", &objects)
+			for _, kind := range []string{"Role", "RoleBinding", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding"} {
+				if _, ok := objects[kind][name]; ok != on {
+					t.Errorf("%s %s rendered: %t, want %t", kind, name, ok, on)
+				}
+			}
+			for role, o := range objects["Role"] {
+				if role != name && strings.Contains(fmt.Sprint(o), "statefulsets") {
+					t.Errorf("Role %s names StatefulSets", role)
+				}
+			}
+			if v, _ := field(objects["StatefulSet"]["holos-broker"], "metadata", "annotations", "console.holos.run/broker-version").(string); !strings.HasPrefix(v, "v") {
+				t.Errorf("the StatefulSet's annotation of git's version is %q", v)
+			}
+			var ignore []map[string]any
+			export("holos.spec.tasks.resources.resources.Application[\"holos-broker\"].spec.ignoreDifferences", "./components/argocd-apps", &ignore)
+			if got := strings.Contains(fmt.Sprint(ignore), name); got != on || !strings.Contains(fmt.Sprint(ignore), "holos-broker-provisioning") {
+				t.Errorf("the Application ignores %v", ignore)
+			}
+		})
+	}
 }
