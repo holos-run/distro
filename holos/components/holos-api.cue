@@ -178,9 +178,9 @@ HolosAPI: #HolosAPI
 	// which gives every MCP client clients.mcp and refuses a redirect URI
 	// that clients.mcpRedirects does not have. An MCP client finds the
 	// endpoint in the issuer's metadata, which names keycloakPath on
-	// Keycloak's host, so Keycloak's routes send that one path here
-	// (components/keycloak), under the grant of components/holos-api. Nobody
-	// types a client ID, and an anonymous caller makes nothing in Keycloak.
+	// Keycloak's host, so two routes of components/holos-api send that one
+	// path here, one for each Gateway. Nobody types a client ID, and an
+	// anonymous caller makes nothing in Keycloak.
 	registration: {
 		path:         "/oauth/register"
 		keycloakPath: "/realms/\(Keycloak.realm)/clients-registrations/openid-connect"

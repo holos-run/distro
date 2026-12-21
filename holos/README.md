@@ -6282,8 +6282,8 @@ ClusterRoles, and the clients `holos-api-login` (device grant) and
 `holos-api-mcp` (authorization code to a loopback redirect, or to Claude's
 callback on a cluster with open public names), each adding the
 audience `holos-api` to its tokens. An MCP client gets `holos-api-mcp` by
-registering itself: Keycloak's routes send its registration endpoint to the
-server, which gives everyone that one client (`HolosAPI.registration`). Where it runs, every claim's owners,
+registering itself: routes of the component send Keycloak's registration
+endpoint to the server, which gives everyone that one client (`HolosAPI.registration`). Where it runs, every claim's owners,
 editors and viewers get the API role of the same rank in the claim's
 namespace, capped at the claim's ownerAccess, and a claim that sets
 `holosAPI: true` makes holos-api editor of its atespace.
