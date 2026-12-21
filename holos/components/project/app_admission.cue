@@ -56,8 +56,8 @@ import (
 //     realm, and its organization is the Machines service's.
 //   - An Atespace names as owners only ServiceAccounts in the namespace of its
 //     own name, and as editors those and the Machines service, and the
-//     Holos API server only in the Atespace of a CUE claim that opts in to
-//     it (HolosAPIClaims); one KRO
+//     Holos API server only in the Atespace of a CUE claim whose atespace it
+//     edits (HolosAPIClaims); one KRO
 //     writes, an App's, never sets spec.adopt.
 //   - A GroupGrant, project-<name>, names the platform authenticator's
 //     Backend and grants only groups under /projects/<name>/, as the
@@ -541,12 +541,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				reconciler: U.controller
 				// owners are ServiceAccounts in the namespace of the
 				// Atespace's name, and editors those or the Machines service,
-				// and the Holos API server in the Atespace of a CUE claim that
-				// opts in to it (#Project.holosAPI) and in no other: own is
+				// and the Holos API server in the Atespace of a CUE claim whose
+				// atespace it edits (HolosAPI.atespaces) and in no other: own is
 				// the prefix of such a principal, compared as a string so
 				// that the name is never read as a pattern, and holosAPI the
-				// claims that opt in on this cluster, where it runs holos-api.
-				// An App never opts in, and its name is never a claim's.
+				// names of those claims on this cluster, where it runs holos-api.
+				// An App is never one, and its name is never a claim's.
 				variables: [
 					{name: "own", expression: "'user:system:serviceaccount:' + object.metadata.name + ':'"},
 					{name: "holosAPI", expression: json.Marshal(HolosAPIClaims)},
@@ -561,7 +561,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				let ED = "(p == '\(MachinesAPI.principal)' || (p == '\(HolosAPI.principal)' && object.metadata.name in variables.holosAPI) || \(OWN))"
 				content: {
 					expression: "object.spec.?owners.orValue([]).all(p, \(OWN)) && object.spec.?editors.orValue([]).all(p, \(ED))"
-					message:    "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the Machines service, and the Holos API server where its claim opts in to it."
+					message:    "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the Machines service, and the Holos API server where it edits the claim's atespace."
 					messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those and \(MachinesAPI.principal)' + (object.metadata.name in variables.holosAPI ? ' and \(HolosAPI.principal)' : '') + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
 				}
 				// KRO writes an App's Atespace, which never adopts an atespace
@@ -1075,7 +1075,8 @@ AppAdmission: #article: {
 // (projects/projects.cue) and of the App's schema.
 #AppEmailPattern: "^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"
 
-// HolosAPIClaims are the CUE claims on the cluster that opt in to the Holos
-// API (#Project.holosAPI), where the cluster runs holos-api, sorted: the
-// Atespaces app-atespaces lets name the Holos API server as an editor.
-HolosAPIClaims: list.SortStrings([if HolosAPI.enabled for NAME, P in clusterProjects[Cluster.name] if P.holosAPI {NAME}])
+// HolosAPIClaims are the CUE claims on the cluster whose atespace holos-api
+// edits (HolosAPI.atespaces), sorted: those that opt in to the Holos API
+// (#Project.holosAPI) and, where static sites are installed, every claim. They
+// are the Atespaces app-atespaces lets name the Holos API server as an editor.
+HolosAPIClaims: list.SortStrings([for NAME, _ in HolosAPI.atespaces {NAME}])

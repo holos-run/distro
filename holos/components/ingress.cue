@@ -96,7 +96,9 @@ IngressGateway: {
 	// (#Platform.gateway, ProviderZones), and the Gateway has it only on a
 	// cluster that names machines-api; stacks terminates TLS for the Holos
 	// API's stacks' zone, holos-api's listener (HolosAPI.zone), and the
-	// Gateway has it only where holos-api's pin enables it.
+	// Gateway has it only where holos-api's pin enables it; sites terminates
+	// TLS for the static sites' sign-in host alone (HolosAPI.staticSites),
+	// each project's own names being on a ListenerSet of the project's.
 	listeners: {
 		https:  "https"
 		http:   "http"
@@ -104,6 +106,7 @@ IngressGateway: {
 		k8s:    "k8s"
 		apps:   "apps"
 		stacks: "stacks"
+		sites:  "sites"
 	}
 
 	// providerZones are the listeners of the deployment providers' zones

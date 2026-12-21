@@ -119,6 +119,13 @@ PrivateCA: requesters: {
 			}
 		}
 	}
+	// The static sites' sign-in host, on the listener sites of the ingress
+	// Gateway, where they are installed (HolosAPI.staticSites). Each project's
+	// wildcard has a policy of its own (components/project).
+	(IngressGateway.namespace): (HolosAPI.staticSites.signin.certificate): {
+		_rendered: HolosAPI.staticSites.installed
+		dnsNames: [HolosAPI.staticSites.signin.host]
+	}
 	// One wildcard per atespace of the platform's on the Substrate shim's
 	// Gateway (components/substrate-shim).
 	(AteGateway.namespace): {

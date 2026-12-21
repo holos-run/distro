@@ -248,6 +248,16 @@ import (
 	// Apart from machinesAPI's list, which it does not read.
 	providers: holosAPI: credentials: [string]: [...string]
 
+	// providers.holosAPI.capabilities are the capabilities the platform's
+	// owner offers to every project on this cluster (the Static_Sites
+	// planning project, interview Q6 and Q6a), each rendered as a Capability
+	// of api.holos.run in holos-api's namespace. static-sites lets a
+	// project's owners and editors publish static sites. Registering one
+	// installs nothing: it needs the pin that does (holosAPI.staticSites,
+	// pins/<cluster>.cue). Taking one off stops new sites and publishes; the
+	// sites there are stay up and can be read and deleted.
+	providers: holosAPI: capabilities: [..."static-sites"]
+
 	providers: machinesAPI: {
 		organizationMembers: [EMAIL=string]: {}
 		apps: {
@@ -560,6 +570,22 @@ import (
 		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
 			_holosAPI: "\(name) enables holos-api but runs holos-controller \(pins.holosController.version), whose Client has no audiences: pin 0.29.0 or later (pins/\(name).cue)"
 		}
+	}
+
+	// What static sites need of the cluster (HolosAPI.staticSites): the
+	// sign-in gate, an atespace for each claim, made by Atespace records
+	// alone, since only the record names holos-api as editor, and, to offer
+	// them, their image.
+	let SITES = [if pins.holosAPI != _|_ {pins.holosAPI.staticSites != _|_}, false][0]
+	if SITES {
+		let GATE = [if pins.holosAPI.gate != _|_ {pins.holosAPI.enabled && pins.holosAPI.gate}, false][0]
+		let ONLY = [if pins.holosController.atespacesOnly != _|_ {pins.holosController.atespacesOnly}, false][0]
+		if !GATE || !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
+			_holosAPI: "\(name) pins holosAPI.staticSites, which needs holosAPI.enabled and holosAPI.gate, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
+		}
+	}
+	if !SITES && len(providers.holosAPI.capabilities) > 0 {
+		_holosAPI: "\(name) offers static-sites (providers.holosAPI.capabilities), but nothing installs them: set holosAPI.staticSites (pins/\(name).cue)"
 	}
 
 	// A cluster that runs machines-api 0.13.0 or later sets

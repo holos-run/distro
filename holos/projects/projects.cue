@@ -266,7 +266,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 
 	// holosAPI opts the claim in to the Holos API's stacks
 	// (components/holos-api.cue, the Holos_API planning project): holos-api's
-	// ServiceAccount becomes editor of the claim's atespace, and of no other,
+	// ServiceAccount becomes editor of the claim's atespace,
 	// so it can make the stacks' actors there. It is apart from machinesAPI
 	// and reads nothing of it. False by default. Each cluster the claim lands
 	// on must run Substrate, the shim and holos-api, with the claims'
@@ -274,8 +274,11 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// otherwise it fails cue vet and the render with a sentence naming the
 	// claim, the cluster and what is wrong (claimHolosAPI, collections.cue).
 	// Every claim's roles get the API's roles in its namespace where the
-	// cluster runs holos-api, opted in or not: the opt-in is the atespace
-	// alone.
+	// cluster runs holos-api, opted in or not. The opt-in is the atespace, the
+	// bucket and layer Secrets in the namespace and the bucket endpoint. Where
+	// the cluster has static sites, holos-api edits every claim's atespace,
+	// opted in or not, since a site's actor runs there (HolosAPI.atespaces,
+	// components/holos-api.cue).
 	holosAPI: *false | true
 
 	// kagent opts the claim in to kagent's agents in its namespace

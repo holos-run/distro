@@ -1,0 +1,174 @@
+---
+# A maintainer page: kept off holos.run (the docsite contract).
+docsite: false
+---
+
+# Static sites
+
+This page is for a platform owner. It says what static sites need on a
+cluster, how to turn them on in Git, how to see that they work before anyone
+publishes, and how to publish a test site and open it. It is part of the
+Static_Sites planning project.
+
+A static site is one HTML page that Claude publishes through the cluster's
+Holos API, at `https://<site>.<project>.sites.<ingress domain>`. The project's
+owners and editors publish, all its members open every site, and a site can
+name more people by email. Once a cluster offers static sites, every project
+claimed in Git on it has them (`holos/projects/`), with no step of its own. A
+project claimed through the console does not have them yet, and an app of the
+Machines service never does.
+
+Installing and offering are two settings:
+
+| Setting | Where | What it does |
+| --- | --- | --- |
+| Install | `holosAPI.staticSites` in `holos/pins/<cluster>.cue` | Makes the zone, the rights, the key and the server's flags |
+| Offer | `providers: holosAPI: capabilities: ["static-sites"]` in `holos/clusters.cue` | Renders the `Capability` object `static-sites`, without which nobody can create or publish a site |
+
+Both can go in one commit. The render refuses an offer that nothing installs.
+
+## What the cluster needs first
+
+- holos-api, with its sign-in gate on (`holosAPI.enabled` and
+  `holosAPI.gate`). Its component is in the private site directory
+  (`docs/sites.md`, A site's own component).
+- Substrate and its shim (`substrate`, `substrate-shim`), and the claims'
+  atespaces made by Atespace records alone (`holosController.atespacesOnly`).
+- Quay on the cluster. The repository `holos-api/static-site-server` is there
+  as soon as the cluster pins holos-api. It is public, since Substrate's
+  workers pull an actor's image with no credential.
+- A DNS answer for every name under the ingress domain, at any depth. A
+  cluster whose `*.<ingress domain>` record points at the ingress Gateway has
+  it, since a DNS wildcard covers names of more than one label.
+
+The render refuses `holosAPI.staticSites` where one of the first two is
+missing, and names what is.
+
+## Turn them on
+
+1. Push both images from one clean checkout of holos-run/holos-api, with the
+   push robot's credential (`holos/README.md`, holos-api). Each command prints
+   a version and a digest:
+
+   ```bash
+   REGISTRY=<quay host>/holos-api make image-push
+   REGISTRY=<quay host>/holos-api make static-site-server-image-push
+   ```
+
+2. In the site directory, vendor the commit's `config/`:
+
+   ```bash
+   cue/components/holos-api/vendor.sh <holos-api clone> <commit>
+   ```
+
+3. In `holos/pins/<cluster>.cue`, set `config`, `version` and `digest` of
+   `holosAPI`, and add the site server's image:
+
+   ```cue
+   staticSites: {
+       version: "<version>"
+       digest:  "<digest>"
+   }
+   ```
+
+4. In `holos/clusters.cue`, offer them on the cluster:
+
+   ```cue
+   providers: holosAPI: capabilities: ["static-sites"]
+   ```
+
+5. Render, commit and merge the distro. Then render the site's own component
+   with the merged commit, commit and merge that too
+   (`render/render-site --distro <distro checkout>` in the site directory).
+
+What appears on the cluster:
+
+| What | Where |
+| --- | --- |
+| The listener `sites` for `signin.sites.<ingress domain>`, with its certificate | `istio-ingress` |
+| For each claim, the ListenerSet and Certificate `sites-project-<claim>` for `*.<claim>.sites.<ingress domain>` | `istio-ingress` |
+| For each claim, the HTTPRoute `sites-<claim>` to the sign-in gate | `holos-api` |
+| For each claim, holos-api as an editor of its atespace, where a site's actor runs | `ate-system`, the claim's Atespace |
+| The verbs on `staticsites` in the API's roles, which every claim's owners, editors and viewers hold | the ClusterRoles `holos-api-*` |
+| A second redirect address on the gate's Keycloak client | the Client `holos-api-gate` |
+| The key holos-api sends a page with | the Secret `holos-api-site-key`, in `holos-api` |
+| The Capability `static-sites` | `holos-api` |
+
+holos-api becomes an editor of every claim's atespace, not only of those that
+set `holosAPI: true`. So a claim's editors can also run layers and stacks
+through the Holos API. What stays behind `holosAPI: true` is the bucket and
+layer secrets in the claim's namespace, and its bucket endpoint.
+
+The labels `sites` and `signin` are reserved: no claim on any cluster can take
+either name.
+
+## Check that they work
+
+```bash
+kubectl get capabilities -n holos-api
+```
+
+`READY` is `True` when every check passes. Until then the message says which
+does not, and holos-api looks again every 30 seconds. A new certificate can
+take a minute.
+
+```bash
+kubectl describe capability static-sites -n holos-api
+```
+
+Once `READY` is `True`, holos-api looks every 5 minutes. It checks the
+projects that have a route `sites-<claim>`, so a claim that has not synced is
+not in the count the message gives.
+
+| Condition | What it checks | When it is `False` |
+| --- | --- | --- |
+| `ZoneReady` | the sign-in host, and one host of each project, answer by HTTPS | Look at the claim's Certificate and ListenerSet `sites-project-<claim>` in `istio-ingress`, and its HTTPRoute `sites-<claim>` in `holos-api`. An unknown host is DNS. |
+| `ImageReady` | the site server's image can be pulled with no credential | Push the image of the pinned digest, and check that the repository is public. |
+| `SubstrateReady` | Substrate answers, and lets holos-api into each project's atespace | Look at the claim's Atespace in `ate-system`: its editors must name holos-api. |
+
+A project whose address does not answer yet makes `Ready` `False`, and stops
+no other project from publishing.
+
+No site can be reached around the gate, by the per-actor names of Substrate's
+shim. The shim's Gateway refuses the actors' names whoever asks, and this
+prints them, with `site-*` among them:
+
+```bash
+kubectl get authorizationpolicy holos-api-actors-deny -n substrate-shim -o jsonpath='{.spec.rules[*].to[*].operation.hosts}{"\n"}'
+```
+
+## Publish a test site
+
+Do this as an owner or an editor of a project, on a computer that reaches the
+cluster and trusts its certificates.
+
+1. Add the cluster's connector to Claude Code, and sign in with `/mcp`:
+
+   ```bash
+   claude mcp add --transport http --client-id holos-api-mcp holos https://holos-api.<ingress domain>/mcp
+   ```
+
+2. Ask Claude:
+
+   > Make a one-page HTML file that says hello, and publish it as the static
+   > site `install-check` in the project `<project>`.
+
+   Claude answers with
+   `https://install-check.<project>.sites.<ingress domain>`.
+
+3. Open the address in a browser. It asks you to sign in once, and shows the
+   page.
+4. Open it again after ten minutes. The site's actor sleeps after five minutes
+   with no reader, and the page takes a moment to appear while it wakes.
+5. Open it in a private window as a person with no role in the project. The
+   page is refused.
+6. Ask Claude to delete the static site `install-check`.
+
+## Turn them off
+
+Remove `static-sites` from `capabilities` to stop new sites and publishes. The
+sites there stay up, and people can still open, list and delete them and
+remove a viewer.
+
+Before you remove `holosAPI.staticSites`, delete the sites: without it their
+addresses, and the server's right to their actors, are gone.

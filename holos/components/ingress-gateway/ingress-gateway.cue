@@ -29,6 +29,7 @@ import "encoding/yaml"
 // private CA issues.
 
 let IG = IngressGateway
+let Sites = HolosAPI.staticSites
 
 holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
@@ -66,6 +67,28 @@ holos: spec: tasks: (#ResourcesTasks & {
 				spec: {
 					PrivateCA.requesters[IG.namespace][Z.certificate]
 					secretName: "\(Z.certificate)-tls"
+					privateKey: {
+						algorithm: "ECDSA"
+						size:      256
+					}
+					issuerRef: {
+						group: "cert-manager.io"
+						kind:  "ClusterIssuer"
+						name:  PrivateCA.issuer
+					}
+				}
+			}
+		}
+
+		// The static sites' sign-in host's certificate, where they are
+		// installed (HolosAPI.staticSites): the zone's other names are each
+		// project's own.
+		if Sites.installed {
+			Certificate: (Sites.signin.certificate): {
+				metadata: namespace: IG.namespace
+				spec: {
+					PrivateCA.requesters[IG.namespace][Sites.signin.certificate]
+					secretName: "\(Sites.signin.certificate)-tls"
 					privateKey: {
 						algorithm: "ECDSA"
 						size:      256
@@ -238,6 +261,19 @@ holos: spec: tasks: (#ResourcesTasks & {
 								}]
 							}
 						}
+					},
+					if Sites.installed {
+						name:     Sites.signin.listener
+						hostname: Sites.signin.host
+						port:     443
+						protocol: "HTTPS"
+						// Each project's sites are on a listener of the
+						// project's own, a ListenerSet (components/project).
+						tls: {
+							mode: "Terminate"
+							certificateRefs: [{kind: "Secret", name: Certificate[Sites.signin.certificate].spec.secretName}]
+						}
+						allowedRoutes: Sites.allowedRoutes
 					},
 					{
 						name:     IG.listeners.k8s

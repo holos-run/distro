@@ -832,6 +832,11 @@ import (
 		stacks?:     bool
 		gate?:       bool
 		claude?:     bool
+		// staticSites is the static site server's image, tag and index
+		// digest, in the cluster's own Quay (HolosAPI.staticSites). Setting
+		// it installs what static sites need on the cluster: the pinned
+		// holos-api must serve them, with gate true.
+		staticSites?: #Image
 		// impersonation says the pinned image writes a request's records
 		// as the request's caller (--kubernetes-backend-url), through the
 		// authenticator's Backend of the Holos API

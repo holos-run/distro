@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: holos-api-static-site-server
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The static site server's image, public so atelet can pull it anonymously (HolosAPI.staticSites, components/holos-api.cue).
+    name: static-site-server
+    organizationRef: holos-api
+    visibility: public

@@ -143,6 +143,11 @@ import (
 	let S = Substrate
 	let AG = AteGateway
 
+	// HolosAPIEdits is whether holos-api edits the claim's atespace
+	// (HolosAPI.atespaces). A claim outside the collection, such as the
+	// placeholder an App is made from, never has it.
+	let HolosAPIEdits = P.holosAPI || HolosAPI.atespaces[NAME] != _|_
+
 	// Zone is the claim's zone on the ingress Gateway, *.<project>.<domain>
 	// (IngressGateway.#Claim), which every claim has.
 	let IG = IngressGateway
@@ -992,14 +997,15 @@ import (
 						owners: ["user:\(ProjectClient)"]
 						// machines-api's ServiceAccount where the claim opts in
 						// to the Machines API, and holos-api's where it opts in
-						// to the Holos API (#Project.holosAPI), each apart from
+						// to the Holos API (#Project.holosAPI) or the cluster
+						// has static sites (HolosAPI.atespaces), each apart from
 						// the other. claimHolosAPI, folded into NAME, has
 						// refused the opt-in where this record is not the only
 						// writer of the policy.
-						if OptedIn || P.holosAPI {
+						if OptedIn || HolosAPIEdits {
 							editors: [
 								if OptedIn {MA.principal},
-								if P.holosAPI {HolosAPI.principal},
+								if HolosAPIEdits {HolosAPI.principal},
 							]
 						}
 
@@ -1138,14 +1144,14 @@ import (
 						name:  AG.name
 					}]
 					action: "ALLOW"
-					// A claim that opts in to the Holos API admits none of
-					// holos-api's actors (HolosAPI.shim): a stack is reached
-					// through the stacks' gate alone, and a layer holds the
-					// owner's credentials.
+					// A claim whose atespace holos-api edits admits none of
+					// holos-api's actors (HolosAPI.shim): a stack and a
+					// static site are reached through the gate alone, and a
+					// layer holds the owner's credentials.
 					let R = ShimAtespace.rule
 					rules: [
-						if !P.holosAPI {R},
-						if P.holosAPI {
+						if !HolosAPIEdits {R},
+						if HolosAPIEdits {
 							from: R.from
 							to: [{operation: {
 								hosts:    R.to[0].operation.hosts
@@ -1458,6 +1464,94 @@ import (
 						name:  IG.name
 					}
 					listeners: [Zone.listener]
+				}
+			}
+		}
+
+		// The claim's part of the static sites' zone,
+		// *.<claim>.sites.<domain> (HolosAPI.staticSites.#Project), where the
+		// cluster has static sites, whether or not the claim opts in to
+		// anything (Static_Sites interview Q6). The same five objects as the
+		// claim's own zone, above, for the same reasons, and the route, in
+		// holos-api's namespace, to its actor plane, where the gate answers
+		// every host of the zone. Not on a claim outside the collection, so
+		// an App has none.
+		if HolosAPI.staticSites.projects[NAME] != _|_ {
+			let Sites = HolosAPI.staticSites.#Project & {name: NAME}
+			CertificateRequestPolicy: (Sites.resource): {
+				metadata: {
+					labels: Labels
+					annotations: "argocd.argoproj.io/sync-wave": "-1"
+				}
+				spec: {
+					allowed: {
+						dnsNames: (#Exactly & {names: [Sites.hostname & PrivateCA.#Within]}).out
+						isCA: false
+					}
+					selector: {
+						issuerRef: PrivateCA.issuerRef
+						namespace: matchNames: [IG.namespace]
+					}
+				}
+			}
+			ClusterRole: "approver-policy:\(Sites.resource)": {
+				metadata: {
+					labels: Labels
+					annotations: "argocd.argoproj.io/sync-wave": "-1"
+				}
+				rules: [{
+					apiGroups: ["policy.cert-manager.io"]
+					resources: ["certificaterequestpolicies"]
+					verbs: ["use"]
+					resourceNames: [Sites.resource]
+				}]
+			}
+			ClusterRoleBinding: "approver-policy:\(Sites.resource)": {
+				metadata: {
+					labels: Labels
+					annotations: "argocd.argoproj.io/sync-wave": "-1"
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     "approver-policy:\(Sites.resource)"
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      PrivateCA.certManager.name
+					namespace: PrivateCA.certManager.namespace
+				}]
+			}
+			Certificate: (Sites.resource): {
+				metadata: {
+					namespace: IG.namespace
+					labels:    Labels
+				}
+				spec: Sites.certificate & {dnsNames: [Sites.hostname]}
+			}
+			ListenerSet: (Sites.resource): {
+				metadata: {
+					namespace: IG.namespace
+					labels:    Labels
+				}
+				spec: {
+					parentRef: {
+						group: "gateway.networking.k8s.io"
+						kind:  "Gateway"
+						name:  IG.name
+					}
+					listeners: [Sites.listener]
+				}
+			}
+			HTTPRoute: (Sites.route.name): {
+				metadata: {
+					namespace: HolosAPI.namespace
+					labels:    Labels & Sites.route.labels
+				}
+				spec: {
+					parentRefs: [Sites.parentRef]
+					hostnames: [Sites.hostname]
+					rules: [{backendRefs: [{name: HolosAPI.actors.service, port: 80}]}]
 				}
 			}
 		}
