@@ -6279,8 +6279,11 @@ is the garage site's own and private (`siteOnly` in `registry.cue`;
 and the server's RBAC, vendored from holos-api's `config/` by
 `cue/components/holos-api/vendor.sh` of the site directory, the API's viewer, editor and admin
 ClusterRoles, and the clients `holos-api-login` (device grant) and
-`holos-api-mcp` (authorization code to a loopback redirect), each adding the
-audience `holos-api` to its tokens. Where it runs, every claim's owners,
+`holos-api-mcp` (authorization code to a loopback redirect, or to Claude's
+callback on a cluster with open public names), each adding the
+audience `holos-api` to its tokens. An MCP client gets `holos-api-mcp` by
+registering itself: Keycloak's routes send its registration endpoint to the
+server, which gives everyone that one client (`HolosAPI.registration`). Where it runs, every claim's owners,
 editors and viewers get the API role of the same rank in the claim's
 namespace, capped at the claim's ownerAccess, and a claim that sets
 `holosAPI: true` makes holos-api editor of its atespace.
