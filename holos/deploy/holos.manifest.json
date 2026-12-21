@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "47bd63635ef8c988d911a03c3d7f09da528328ca76be9378d40d24fed08c09b0",
+  "tree": "5d6779378ee53275c044b78c6a19ac709e35fc1b6ae59f024cb0d06ce3384e90",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -11830,7 +11830,7 @@
     {
       "path": "clusters/marina/components/keycloak-realm/configmap-realm-user-profile.yaml",
       "digest": {
-        "sha256": "f6a60087be4d69d606062c7843aa5667ba3775958b5e732f703e056a4a4ab813"
+        "sha256": "a4f684848ba3dfcd09f3f9adae45fd9ed070058413269d499af38b5987cf3efc"
       },
       "component": "marina:keycloak-realm",
       "task": "marina:keycloak-realm:slice"
@@ -11950,7 +11950,7 @@
     {
       "path": "clusters/marina/components/keycloak-realm/job-realm-user-profile.yaml",
       "digest": {
-        "sha256": "d491f660561115cd984e7226b3676d77d0e181166668ca3b6c626545ea5471ef"
+        "sha256": "a658703d6627e2d6b3437e85d8adb20d261a15511017515f53efd37284f7bd4d"
       },
       "component": "marina:keycloak-realm",
       "task": "marina:keycloak-realm:slice"

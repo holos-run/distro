@@ -2,6 +2,8 @@
 package holos
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"list"
 	"strings"
@@ -568,10 +570,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 			data: "user-profile.json": UserProfile
 			// The Job is a hook, which a change to its script alone does not
 			// run: Argo CD leaves a hook out of an Application's sync status.
-			// This makes the change that turns the lockout on (PublicRealmScript)
-			// a change to sync, and so runs it.
+			// The digest makes each change of PublicRealmScript, turning it on
+			// first, a change to sync, and so runs it.
 			if PublicNames.enabled {
-				metadata: annotations: "holos.run/public-names": PublicNames.domain
+				metadata: annotations: "holos.run/public-realm-script": hex.Encode(sha256.Sum256(PublicRealmScript))
 			}
 		}
 		Job: (UserProfileJob): {
@@ -811,6 +813,13 @@ let UserProfileScript = #"""
 // it holds again at every sync, and it fails the sync where it cannot. Empty
 // on a cluster without public names. It writes only the fields it names:
 // Keycloak leaves out of an update what the request does not have.
+//
+// It also gives the client scope offline_access the realm role of its name,
+// as Keycloak does in a realm it makes itself and the import does not. A
+// Claude connector asks for the scope because the issuer's metadata lists it,
+// and a client without fullScopeAllowed, as the MCP client is, gets the role
+// only through the scope. Without it the token endpoint refuses the whole
+// sign-in: "Offline tokens not allowed for the user or client".
 let PublicRealmScript = [
 	if PublicNames.enabled {
 		#"""
@@ -822,6 +831,11 @@ let PublicRealmScript = [
 		[ -n "$id" ] || { echo 'admin-cli: not found in the realm' >&2; exit 1; }
 		code=$(api -X PUT -d '{"clientId":"admin-cli","directAccessGrantsEnabled":false}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/clients/$id") || code=000
 		case $code in 2??) echo 'lockout on, and no password grant for admin-cli' ;; *) echo "admin-cli: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+		id=$(api -f "$base/admin/realms/\#(KC.realm)/client-scopes" | sed -n 's/.*{"id" *: *"\([0-9a-f-]*\)", *"name" *: *"offline_access".*/\1/p')
+		[ -n "$id" ] || { echo 'offline_access: no such client scope in the realm' >&2; exit 1; }
+		role=$(api -f "$base/admin/realms/\#(KC.realm)/roles/offline_access") || { echo 'offline_access: no such role in the realm' >&2; exit 1; }
+		code=$(api -X POST -d "[$role]" -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/client-scopes/$id/scope-mappings/realm") || code=000
+		case $code in 2??) echo 'offline_access gives its role' ;; *) echo "offline_access: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
 		"""#
 	},
 	"",

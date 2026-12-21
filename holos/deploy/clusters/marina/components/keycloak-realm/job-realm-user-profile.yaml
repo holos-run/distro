@@ -47,6 +47,11 @@ spec:
                       [ -n "$id" ] || { echo 'admin-cli: not found in the realm' >&2; exit 1; }
                       code=$(api -X PUT -d '{"clientId":"admin-cli","directAccessGrantsEnabled":false}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/clients/$id") || code=000
                       case $code in 2??) echo 'lockout on, and no password grant for admin-cli' ;; *) echo "admin-cli: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+                      id=$(api -f "$base/admin/realms/default/client-scopes" | sed -n 's/.*{"id" *: *"\([0-9a-f-]*\)", *"name" *: *"offline_access".*/\1/p')
+                      [ -n "$id" ] || { echo 'offline_access: no such client scope in the realm' >&2; exit 1; }
+                      role=$(api -f "$base/admin/realms/default/roles/offline_access") || { echo 'offline_access: no such role in the realm' >&2; exit 1; }
+                      code=$(api -X POST -d "[$role]" -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/client-scopes/$id/scope-mappings/realm") || code=000
+                      case $code in 2??) echo 'offline_access gives its role' ;; *) echo "offline_access: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
                       code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/users/profile") || code=000
                       rm -f /tmp/auth
                       case $code in

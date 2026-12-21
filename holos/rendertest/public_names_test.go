@@ -93,8 +93,8 @@ func TestPublicNames(t *testing.T) {
 			if corefile, _ := dig(findKind(t, objs, "ConfigMap", "coredns"), "data", "Corefile").(string); !strings.Contains(corefile, public) {
 				t.Errorf("CoreDNS does not send %s to the site's resolvers", public)
 			}
-			if a := dig(findKind(t, objs, "ConfigMap", "realm-user-profile"), "metadata", "annotations", "holos.run/public-names"); a != publicDomain {
-				t.Errorf("ConfigMap realm-user-profile's annotation is %v, so the realm's Job does not run", a)
+			if a := dig(findKind(t, objs, "ConfigMap", "realm-user-profile"), "metadata", "annotations", "holos.run/public-realm-script"); a == nil {
+				t.Error("ConfigMap realm-user-profile has no digest of the realm's script, so a change to it does not run the Job")
 			}
 			var links bool
 			for _, o := range objs {
@@ -174,7 +174,7 @@ func TestPublicNames(t *testing.T) {
 			}
 			command, _ := dig(job[0], "command").([]any)
 			script, _ := command[len(command)-1].(string)
-			for _, s := range []string{`"bruteForceProtected":true`, `"directAccessGrantsEnabled":false`} {
+			for _, s := range []string{`"bruteForceProtected":true`, `"directAccessGrantsEnabled":false`, `/scope-mappings/realm`} {
 				if !strings.Contains(script, s) {
 					t.Errorf("the realm's Job does not set %s", s)
 				}
