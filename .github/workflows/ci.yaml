@@ -727,6 +727,9 @@ jobs:
       # one to the definition: a CRD of a child's kind, KRO's pin or a
       # policy can break an App too. APP_UPGRADE_ENVTEST=1 makes anything
       # missing a failure rather than a skip.
+      # TestHolosBrokerUninstall takes the platform broker off marina's
+      # render under the same KRO, and sees a project's root stay ACTIVE and
+      # still be deleted whole (docs/platform-broker.md, Uninstall).
       #
       # The controller binary the test extracts is cached by the digest of
       # the image this commit pins, the key, and restored from any earlier
@@ -756,7 +759,7 @@ jobs:
           export APP_DEFINITION_BASE
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade' ./holos/rendertest
+          go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade|TestHolosBrokerUninstall' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

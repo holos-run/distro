@@ -1,0 +1,256 @@
+package rendertest
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestHolosBrokerUninstall takes the platform broker off a cluster that
+// holds a project root, as docs/platform-broker.md says to, and sees the
+// project keep running (Platform_Broker_Agent interview Q5): marina's render
+// without holos-broker lets a real KRO take each root's binding of the
+// broker's seeding role away, the root stays ACTIVE with every other child,
+// and a site owner can still delete the root and all it holds.
+//
+// The render without the broker holds neither the binding, in the root's
+// definition, nor the broker's account, in kro-child-guard. A guard that
+// then refused KRO's delete of the binding would leave every root failing,
+// and no root could ever be deleted.
+//
+// It needs what TestAppDefinitionUpgrade does, the controller of the image
+// the kro component runs and setup-envtest's binaries, and cue; without them
+// it skips, unless APP_UPGRADE_ENVTEST=1.
+func TestHolosBrokerUninstall(t *testing.T) {
+	need := func(format string, args ...any) {
+		t.Helper()
+		if os.Getenv(upgradeVar) == "1" {
+			t.Fatalf(upgradeVar+"=1 and "+format, args...)
+		}
+		t.Skipf(format+" (set "+upgradeVar+"=1 to fail)", args...)
+	}
+	assets := envtestAssets()
+	if assets == "" {
+		need("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)")
+	}
+	if _, err := exec.LookPath("cue"); err != nil {
+		need("cue is not on PATH")
+	}
+
+	kroObjs := committed(t, "kro")
+	rootObjs := committed(t, "console-project-root")
+	image := fmt.Sprint(field(findKind(t, kroObjs, "Deployment", "kro"), "spec", "template", "spec", "containers").([]any)[0].(map[string]any)["image"])
+	bin, err := kroControllerRetry(t, image)
+	if err != nil {
+		need("KRO's controller from %s: %v", image, err)
+	}
+
+	// marina without the broker: what its commit changes for KRO.
+	clusters, err := os.ReadFile("../clusters.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "\t\t\"holos-broker\",\n"
+	if n := strings.Count(string(clusters), name); n != 1 {
+		t.Fatalf("clusters.cue names holos-broker on %d clusters, want marina alone: change the test with it", n)
+	}
+	dir := module(t, map[string]string{"clusters.cue": strings.Replace(string(clusters), name, "", 1)})
+	export := func(kind, object, component string) map[string]any {
+		t.Helper()
+		expr := fmt.Sprintf("_Resources.%s[%q]", kind, object)
+		out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", expr, "./components/"+component, "--out", "json")
+		if err != nil {
+			t.Fatalf("cue export %s of %s: %v:\n%s", expr, component, err, out)
+		}
+		var o map[string]any
+		if err := json.Unmarshal([]byte(out), &o); err != nil {
+			t.Fatalf("%s: %v:\n%s", expr, err, out)
+		}
+		return o
+	}
+	guard := export("ValidatingAdmissionPolicy", "kro-child-guard", "kro")
+	bindable := export("ClusterRole", "kro:children:rbac", "kro")
+	without := export("ResourceGraphDefinition", "project-root", "console-project-root")
+	for _, o := range []map[string]any{bindable, without} {
+		if b, _ := json.Marshal(o); strings.Contains(string(b), "holos-broker") {
+			t.Errorf("%s %v still names the broker on a cluster that does not take it", o["kind"], meta(o)["name"])
+		}
+	}
+
+	s := startAPIServer(t, assets)
+	with := findKind(t, rootObjs, "ResourceGraphDefinition", "project-root")
+	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator"} {
+		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
+	}
+	bind := func(name, role string, subject map[string]any) {
+		s.create(map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+			"metadata": map[string]any{"name": name},
+			"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": role},
+			"subjects": []any{subject},
+		})
+	}
+	siteOwner := identity{user: "oidc:site-owner@example.com", groups: []string{"oidc:/platform/owners", "system:authenticated"}}
+	for i, id := range []identity{asArgoCD, asController, asAuthn, siteOwner} {
+		bind(fmt.Sprintf("test-admin-%d", i), "cluster-admin", map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": id.user})
+	}
+	for _, f := range childCRDFiles(t, []map[string]any{with}) {
+		for _, o := range decodeAll(t, "../../"+f) {
+			s.create(o)
+		}
+	}
+	for _, o := range ofKind(kroObjs, "CustomResourceDefinition") {
+		s.create(o)
+	}
+	for _, o := range append(append([]map[string]any{}, kroObjs...), rootObjs...) {
+		switch o["kind"] {
+		case "CustomResourceDefinition", "Deployment", "Namespace", "ResourceGraphDefinition":
+			continue
+		}
+		s.apply(o, admin)
+		// An API server alone does not aggregate: bind what aggregates to
+		// KRO's role to KRO.
+		if l, _ := meta(o)["labels"].(map[string]any); o["kind"] == "ClusterRole" && l["rbac.kro.run/aggregate-to-controller"] == "true" {
+			n := fmt.Sprint(meta(o)["name"])
+			bind("test-kro-"+strings.ReplaceAll(n, ":", "-"), n, map[string]any{"kind": "ServiceAccount", "name": "kro", "namespace": "kro"})
+		}
+	}
+
+	ctx, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	go standIn(ctx, s)
+	kro := startKRO(t, s, bin, kroArgs(t, kroObjs), "kro")
+
+	read := func(o map[string]any) map[string]any {
+		code, body := s.call("GET", objectPath(o, true), nil, nil, false)
+		if code != 200 {
+			return nil
+		}
+		var got map[string]any
+		_ = json.Unmarshal([]byte(body), &got)
+		return got
+	}
+	apply := func(rgd map[string]any) {
+		t.Helper()
+		s.apply(rgd, asArgoCD)
+		waitUntil(t, 2*time.Minute, "the definition project-root to be Ready", func() bool {
+			o := read(rgd)
+			if o == nil || field(o, "status", "state") != "Active" {
+				return false
+			}
+			conds, _ := field(o, "status", "conditions").([]any)
+			for _, c := range conds {
+				if m := c.(map[string]any); m["status"] != "True" || fmt.Sprint(m["observedGeneration"]) != fmt.Sprint(meta(o)["generation"]) {
+					return false
+				}
+			}
+			return len(conds) > 0
+		}, kro.tail)
+	}
+	apply(with)
+
+	root := map[string]any{
+		"apiVersion": projectRootGroup + "/v1alpha1", "kind": projectRootKind,
+		"metadata": map[string]any{"name": "acme"},
+		"spec":     map[string]any{"owners": []any{"ann@example.com"}},
+	}
+	ann := identity{user: "oidc:ann@example.com", groups: []string{claimersGroup, "system:authenticated"}}
+	if code, msg := s.call("POST", objectPath(root, false), root, &ann, false); code != 201 {
+		t.Fatalf("ann claims the project: %d %s", code, msg)
+	}
+
+	stub := func(apiVersion, kind, namespace, name string) map[string]any {
+		md := map[string]any{"name": name}
+		if namespace != "" {
+			md["namespace"] = namespace
+		}
+		return map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": md}
+	}
+	const rbac = "rbac.authorization.k8s.io/v1"
+	seed := stub(rbac, "RoleBinding", "acme", "acme-holos-broker-seed")
+	kept := []map[string]any{
+		stub("v1", "Namespace", "", "acme"),
+		stub(rbac, "RoleBinding", "acme", "acme-owners"),
+		stub(rbac, "RoleBinding", "acme", "acme-delegated-writes"),
+		stub(rbac, "ClusterRole", "", "project-root-acme-kubectl-identity"),
+		stub("v1", "ConfigMap", "acme", "project"),
+		stub("authenticator.holos.run/v1alpha1", "GroupGrant", "seabank-authenticator", "project-acme"),
+	}
+	// why is what the root is not as wanted: ACTIVE and Ready, with every
+	// kept child, and with the seeding binding or without it.
+	why := func(seeded bool) string {
+		o := read(root)
+		if o == nil {
+			return "the root is gone"
+		}
+		if st := field(o, "status", "state"); st != "ACTIVE" {
+			b, _ := json.Marshal(o["status"])
+			return "the root is " + string(b)
+		}
+		for _, c := range kept {
+			if read(c) == nil {
+				return "missing " + objectKey(c)
+			}
+		}
+		if (read(seed) != nil) != seeded {
+			return fmt.Sprintf("the broker's seeding binding is there: %t, want %t", !seeded, seeded)
+		}
+		return ""
+	}
+	settled := func(what string, seeded bool) {
+		t.Helper()
+		show := func() string { return why(seeded) + "\nKRO:\n" + kro.tail() }
+		waitUntil(t, 90*time.Second, what, func() bool { return why(seeded) == "" }, show)
+		for end := time.Now().Add(7 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
+			if why(seeded) != "" {
+				t.Fatalf("%s, and then not: %s", what, show())
+			}
+		}
+	}
+	settled("the root to be ACTIVE with the broker", true)
+
+	// The commit that takes the broker off, in the order that is worse for
+	// KRO: the guard first, then the definition.
+	// KRO's bind goes after the probe: without it, RBAC refuses the probe
+	// before the guard sees it.
+	s.apply(guard, admin)
+	var last string
+	waitUntil(t, time.Minute, "kro-child-guard without the broker to hold", func() bool {
+		b := stub(rbac, "RoleBinding", "acme", "acme-holos-broker-seed")
+		live := read(seed)
+		if live == nil {
+			last = "the binding is gone"
+			return false
+		}
+		meta(b)["labels"] = meta(live)["labels"]
+		b["roleRef"], b["subjects"] = live["roleRef"], live["subjects"]
+		meta(b)["resourceVersion"] = meta(live)["resourceVersion"]
+		code, msg := s.call("PUT", objectPath(b, true), b, &asKRO, true)
+		last = fmt.Sprintf("%d %s", code, msg)
+		return code == 403 && strings.Contains(msg, "kro-child-guard")
+	}, func() string { return "KRO writes the binding: " + last })
+	s.apply(bindable, admin)
+	apply(without)
+	settled("the root to be ACTIVE without the broker's binding", false)
+
+	// The project can still be deleted, with all it holds.
+	if code, msg := s.call("DELETE", objectPath(root, true), nil, &siteOwner, false); code != 200 && code != 202 {
+		t.Fatalf("a site owner deletes the root: %d %s", code, msg)
+	}
+	waitUntil(t, 90*time.Second, "the root and what it holds to be gone", func() bool {
+		if read(root) != nil {
+			return false
+		}
+		for _, c := range kept {
+			if read(c) != nil {
+				return false
+			}
+		}
+		return true
+	}, kro.tail)
+}

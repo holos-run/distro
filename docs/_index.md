@@ -35,5 +35,7 @@ Climb it one rung at a time:
 - [`README.md`](../README.md) says
   what the distro is for and which projects it brings together.
 - [Capabilities](capabilities/) lists what the distro does for a platform.
+- [The platform broker](platform-broker.md) connects a cluster to the Holos
+  Console: how to install it, tell that it works and uninstall it.
 - [Glossary](glossary.md) defines the distro's own words.
 - [Releases](releases/) has the notes of each release.
