@@ -16,7 +16,8 @@ A delegated write goes like this:
    both the authenticator's account and the person.
 
 `holos/README.md`, section "Delegated writes", is the reference for the
-parts.
+parts. [The platform broker](platform-broker.md) says how to install,
+operate and uninstall the broker.
 
 ## Roles bound to a person
 

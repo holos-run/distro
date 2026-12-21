@@ -73,6 +73,15 @@ func TestHolosBrokerRBAC(t *testing.T) {
 			strings.Join(got, "\n\t"), strings.Join(brokerRightsGolden, "\n\t"))
 	}
 
+	// The guide a platform engineer installs the broker by lists the same.
+	guide, err := os.ReadFile("../../docs/platform-broker.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "```\n" + strings.Join(brokerRightsGolden, "\n") + "\n```\n"; !strings.Contains(string(guide), want) {
+		t.Errorf("docs/platform-broker.md, What the broker may do, does not list brokerRightsGolden; want\n%s", want)
+	}
+
 	// A cluster that does not name holos-broker binds nothing to it.
 	for _, cluster := range []string{"treasury", "shipyard"} {
 		for _, line := range brokerRights(t, cluster) {
