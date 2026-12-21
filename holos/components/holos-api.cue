@@ -56,7 +56,9 @@ HolosAPI: #HolosAPI
 	// host is the API's own name, on the shared HTTPS listener: the
 	// ConnectRPC services, /mcp and its protected resource metadata.
 	host: "\(server).\(IngressGateway.domain)"
-	url:  "https://\(host)"
+	// url is the one URL clients use, and the MCP endpoint's resource: at
+	// host, or at the public name once the cluster moves to it (PublicNames).
+	url: IngressGateway.urls["holos-api"]
 
 	// audience is the aud every token the server accepts carries
 	// (--oidc-audience): the login and MCP clients add it with
@@ -159,7 +161,13 @@ HolosAPI: #HolosAPI
 		// 8252 has a native client's. TODO(holos-api): check on marina
 		// that Keycloak accepts any port on these for the MCP clients in
 		// use, and narrow them once one is chosen.
-		mcpRedirects: ["http://127.0.0.1/*", "http://localhost/*"]
+		// Where the cluster's second Gateway is open, also the callback of
+		// Claude's hosted apps, Cowork's and Desktop's, whole.
+		mcpRedirects: [
+			"http://127.0.0.1/*",
+			"http://localhost/*",
+			if PublicNames.open {"https://claude.ai/api/mcp/auth_callback"},
+		]
 		lifespan: "1h"
 		// gate, the stacks' sign-in gate (HolosAPI.gate), is confidential.
 		gate: "holos-api-gate"
@@ -818,6 +826,7 @@ HolosAPI: #HolosAPI
 				sectionName: listener.name
 			}
 		}
+
 		// allowedRoutes admits HTTPRoutes of holos-api's namespace alone, so
 		// no claim takes a site's name.
 		allowedRoutes: {

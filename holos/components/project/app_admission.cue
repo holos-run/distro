@@ -251,6 +251,15 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			"",
 		][0]
 
+		// FormerIssuer lets a record made before the cluster moved to its
+		// public names (PublicNames.issuer) be updated while its creator stays
+		// as it was: that creator's issuer is the realm's former URL. A new
+		// record names the realm's one issuer.
+		let FormerIssuer = [
+			if PublicNames.issuer {" || (!variables.create && has(oldObject.spec) && has(oldObject.spec.creator) && has(object.spec.creator) && object.spec.creator == oldObject.spec.creator)"},
+			"",
+		][0]
+
 		// App's own first, then the other roots' (KRO.app.others).
 		_appWritersRoots: K.app.rootPlurals[0] & Apps
 		ValidatingAdmissionPolicy: "app-writers": spec: {
@@ -410,7 +419,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// another cluster's, and its label, which the service alone
 				// writes, at the create.
 				{
-					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'\(CreatorIssuer)"
+					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'\(CreatorIssuer)\(FormerIssuer)"
 					message:           "An app record's creator signed in to \(Keycloak.issuer), the realm of this cluster."
 					messageExpression: "'The creator\\'s issuer ' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('') : '') + ' is not \(Keycloak.issuer), the realm of this cluster.'"
 					reason:            "Invalid"

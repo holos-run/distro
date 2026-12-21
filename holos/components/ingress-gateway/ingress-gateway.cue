@@ -30,6 +30,7 @@ import "encoding/yaml"
 
 let IG = IngressGateway
 let Sites = HolosAPI.staticSites
+let PN = PublicNames
 
 holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
@@ -275,6 +276,23 @@ holos: spec: tasks: (#ResourcesTasks & {
 						}
 						allowedRoutes: Sites.allowedRoutes
 					},
+					if PN.enabled {
+						name:     PN.listener
+						hostname: PN.wildcard
+						port:     443
+						protocol: "HTTPS"
+						// Keycloak's and the Holos API's public names, on
+						// this Gateway for whoever is on the private
+						// network, every path. Admits what https does.
+						tls: {
+							mode: "Terminate"
+							certificateRefs: [{kind: "Secret", name: PN.secret}]
+						}
+						allowedRoutes: namespaces: {
+							from: "Selector"
+							selector: matchLabels: IG.routes
+						}
+					},
 					{
 						name:     IG.listeners.k8s
 						hostname: PlatformAuthenticator.host
@@ -305,6 +323,148 @@ holos: spec: tasks: (#ResourcesTasks & {
 						}
 					},
 				]
+			}
+		}
+
+		// The public names' certificate, from Let's Encrypt, by a DNS-01
+		// challenge, so nothing has to reach the cluster for it. The token
+		// that answers it is a platform secret, copied here by a store that
+		// may read it alone.
+		if PN.enabled {
+			ExternalSecret: (PN.acme.token): {
+				metadata: namespace: IG.namespace
+				spec: {
+					refreshInterval: "1h"
+					secretStoreRef: {kind: "SecretStore", name: "platform"}
+					target: creationPolicy: "Owner"
+					dataFrom: [{extract: key: PN.acme.token}]
+				}
+			}
+			Issuer: (PN.acme.issuer): {
+				metadata: namespace: IG.namespace
+				spec: acme: {
+					server: PN.acme.server
+					privateKeySecretRef: name: "\(PN.acme.issuer)-account"
+					solvers: [{
+						selector: dnsZones: [PN.zone]
+						dns01: cloudflare: apiTokenSecretRef: {
+							name: PN.acme.token
+							key:  PN.acme.tokenKey
+						}
+					}]
+				}
+			}
+			// The policy that approves the wildcard from this Issuer, that
+			// one name and no CA, and its use by cert-manager's controller. A
+			// wave before the Certificate and in the same Application, as a
+			// claim's is (components/project): a request that arrives before
+			// its policy is denied for good, and cert-manager backs off for
+			// an hour.
+			CertificateRequestPolicy: (PN.certificate): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					allowed: {
+						dnsNames: (#Exactly & {names: [PN.wildcard]}).out
+						isCA: false
+					}
+					selector: {
+						issuerRef: {
+							group: "cert-manager.io"
+							kind:  "Issuer"
+							name:  PN.acme.issuer
+						}
+						namespace: matchNames: [IG.namespace]
+					}
+				}
+			}
+			ClusterRole: "approver-policy:\(PN.certificate)": {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				rules: [{
+					apiGroups: ["policy.cert-manager.io"]
+					resources: ["certificaterequestpolicies"]
+					verbs: ["use"]
+					resourceNames: [PN.certificate]
+				}]
+			}
+			ClusterRoleBinding: "approver-policy:\(PN.certificate)": {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     "approver-policy:\(PN.certificate)"
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      PrivateCA.certManager.name
+					namespace: PrivateCA.certManager.namespace
+				}]
+			}
+			Certificate: (PN.certificate): {
+				metadata: namespace: IG.namespace
+				spec: {
+					secretName: PN.secret
+					dnsNames: [PN.wildcard]
+					privateKey: {
+						algorithm: "ECDSA"
+						size:      256
+					}
+					issuerRef: {
+						group: "cert-manager.io"
+						kind:  "Issuer"
+						name:  PN.acme.issuer
+					}
+				}
+			}
+		}
+
+		// The second Gateway (PublicNames.gateway), the only one the site's
+		// router forwards a connector to. Each listener is for one exact
+		// host and admits routes from that service's namespace alone, and the
+		// routes there match exact paths, so any other path is a 404.
+		if PN.open {
+			ConfigMap: (PN.gateway.parameters): {
+				metadata: namespace: IG.namespace
+				data: deployment: yaml.Marshal({
+					spec: replicas: Cluster.sizing.replicas.ingressGateway
+				})
+			}
+			Gateway: (PN.gateway.name): {
+				metadata: {
+					namespace: IG.namespace
+					annotations: "gateway.istio.io/service-account": PN.gateway.serviceAccount
+				}
+				spec: {
+					gatewayClassName: "istio"
+					addresses: [{type: "IPAddress", value: PN.gateway.address}]
+					infrastructure: parametersRef: {
+						group: ""
+						kind:  "ConfigMap"
+						name:  PN.gateway.parameters
+					}
+					listeners: [
+						for S, NS in {keycloak: Keycloak.namespace, "holos-api": HolosAPI.namespace} {
+							name:     S
+							hostname: PN.hosts[S]
+							port:     443
+							protocol: "HTTPS"
+							tls: {
+								mode: "Terminate"
+								certificateRefs: [{kind: "Secret", name: PN.secret}]
+							}
+							allowedRoutes: {
+								kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
+								namespaces: {
+									from: "Selector"
+									selector: matchExpressions: [{
+										key:      "kubernetes.io/metadata.name"
+										operator: "In"
+										values: [NS]
+									}]
+								}
+							}
+						},
+					]
+				}
 			}
 		}
 
@@ -341,5 +501,13 @@ holos: spec: tasks: (#ResourcesTasks & {
 				}]
 			}
 		}
+	}
+
+	if PN.enabled {
+		resources: (#ScopedSecretStore & {
+			name:      "platform"
+			namespace: IG.namespace
+			secrets: [PN.acme.token]
+		}).resources
 	}
 }).tasks

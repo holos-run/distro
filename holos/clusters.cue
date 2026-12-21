@@ -635,6 +635,35 @@ import (
 	// (components/ingress.cue).
 	ingressDomain: string | *"\(name).\(site.privateDomain)"
 
+	// publicNames gives Keycloak and the Holos API names in a zone the
+	// internet can resolve, keycloak.<domain> and holos-api.<domain>, with
+	// certificates it trusts, so that a client which is not on the private
+	// network, such as a Claude connector, can sign in and call the API
+	// (PublicNames, components/public-names.cue; docs/public-names.md). It
+	// is three steps, each a change of its own:
+	//
+	//   - domain alone makes the certificate and answers both names on the
+	//     ingress Gateway, beside the private ones. Nothing is reachable
+	//     from outside that was not before.
+	//   - issuer moves Keycloak's one URL, and with it the issuer of every
+	//     token, and the Holos API's own URL, to the public names. Every
+	//     client of the cluster follows, and every person signs in again.
+	//   - open makes a second Gateway, at the address after the ingress
+	//     Gateway's, with routes for the few paths a connector needs and no
+	//     other. The site's router decides who reaches it.
+	publicNames?: {
+		// domain must be under no private zone, and *.<domain> gets a
+		// certificate from Let's Encrypt, so it is in public logs.
+		domain!: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"
+		// zone is the DNS zone at Cloudflare that holds domain, where the
+		// certificate's DNS-01 challenge is answered.
+		zone!:  string
+		issuer: bool | *false
+		open:   bool | *false
+		// A connector refuses an issuer whose metadata names another URL.
+		_openNeedsIssuer: true & (!open || issuer)
+	}
+
 	// pins are the versions and digests of everything the cluster runs, from its
 	// own file, pins/<cluster>.cue (package pins). They are required, closed and
 	// without defaults, so no bump moves a cluster but the one whose file it

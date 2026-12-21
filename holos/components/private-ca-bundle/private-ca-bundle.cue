@@ -1,3 +1,5 @@
+@extern(embed)
+
 package holos
 
 // The private CA's root in every namespace. trust-manager writes ConfigMap
@@ -12,6 +14,8 @@ package holos
 //
 // Applied once trust-manager is running, since its CRD defines Bundle.
 
+_isrgRoots: string @embed(file="isrg-roots.pem", type=text)
+
 holos: spec: tasks: (#ResourcesTasks & {
 	resources: Bundle: (PrivateCA.bundle): spec: {
 		sources: [{
@@ -19,6 +23,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 				name: PrivateCA.root
 				key:  "ca.crt"
 			}
+		}, if PublicNames.enabled {
+			// Let's Encrypt's roots, ISRG Root X1 and X2, which the public
+			// names' certificate chains to.
+			inLine: _isrgRoots
 		}]
 		target: configMap: key: PrivateCA.bundleKey
 	}

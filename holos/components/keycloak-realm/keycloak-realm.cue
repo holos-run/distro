@@ -566,6 +566,13 @@ holos: spec: tasks: (#ResourcesTasks & {
 		ConfigMap: (UserProfileJob): {
 			metadata: namespace:       Namespace
 			data: "user-profile.json": UserProfile
+			// The Job is a hook, which a change to its script alone does not
+			// run: Argo CD leaves a hook out of an Application's sync status.
+			// This makes the change that turns the lockout on (PublicRealmScript)
+			// a change to sync, and so runs it.
+			if PublicNames.enabled {
+				metadata: annotations: "holos.run/public-names": PublicNames.domain
+			}
 		}
 		Job: (UserProfileJob): {
 			metadata: {
@@ -787,7 +794,7 @@ let UserProfileScript = #"""
 	done
 	sed -n 's/.*"access_token" *: *"\([^"]*\)".*/Authorization: Bearer \1/p' /tmp/token.json > /tmp/auth
 	rm -f /tmp/token.json
-	[ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }
+	[ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }\#(PublicRealmScript)
 	code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/users/profile") || code=000
 	rm -f /tmp/auth
 	case $code in
@@ -795,6 +802,30 @@ let UserProfileScript = #"""
 	*) echo "users/profile: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;;
 	esac
 	"""#
+
+// PublicRealmScript closes, before the token endpoint is reachable from
+// outside the private network (PublicNames), the two ways it would take a
+// guessed password: it turns on the realm's lockout after repeated failures,
+// and takes the password grant from the built-in client admin-cli, which
+// Keycloak gives it in every realm. It is part of the user profile's Job, so
+// it holds again at every sync, and it fails the sync where it cannot. Empty
+// on a cluster without public names. It writes only the fields it names:
+// Keycloak leaves out of an update what the request does not have.
+let PublicRealmScript = [
+	if PublicNames.enabled {
+		#"""
+
+		api() { curl -sS --cacert "$ca" --resolve "$host:443:$ip" -H @/tmp/auth -H 'Content-Type: application/json' "$@"; }
+		code=$(api -X PUT -d '{"bruteForceProtected":true}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)") || code=000
+		case $code in 2??) ;; *) echo "realm: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+		id=$(api -f "$base/admin/realms/\#(KC.realm)/clients?clientId=admin-cli" | sed -n 's/^\[{"id" *: *"\([0-9a-f-]*\)".*/\1/p')
+		[ -n "$id" ] || { echo 'admin-cli: not found in the realm' >&2; exit 1; }
+		code=$(api -X PUT -d '{"clientId":"admin-cli","directAccessGrantsEnabled":false}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/clients/$id") || code=000
+		case $code in 2??) echo 'lockout on, and no password grant for admin-cli' ;; *) echo "admin-cli: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+		"""#
+	},
+	"",
+][0]
 
 // KeycloakHost is Keycloak's host name, the Instance's URL without its scheme.
 let KeycloakHost = strings.TrimPrefix(KC.url, "https://")

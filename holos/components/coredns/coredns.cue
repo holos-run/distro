@@ -39,6 +39,9 @@ let DNS = Site.dns
 let GatewayService = "\(IngressGateway.service).\(IngressGateway.namespace).svc.\(Net.dnsDomain)"
 let IngressNames = "\\.\(regexp.ReplaceAll("\\.", Cluster.ingressDomain, "\\."))\\.$"
 
+// PublicHosts are the cluster's public names, if it has any (PublicNames).
+let PublicHosts = [if PublicNames.enabled for S in PublicNames.services {PublicNames.hosts[S]}]
+
 holos: spec: tasks: (#HelmTasks & {
 	namespace: CoreDNSNamespace
 	chart: {
@@ -105,6 +108,13 @@ holos: spec: tasks: (#HelmTasks & {
 						name:       "rewrite"
 						parameters: "name regex \(IngressNames) \(GatewayService) answer auto"
 					},
+					// The cluster's public names (PublicNames) too: a pod
+					// reaches them at the ingress Gateway, never through
+					// public DNS.
+					if DNS.rewrite != _|_ for H in PublicHosts {
+						name:       "rewrite"
+						parameters: "name exact \(H) \(GatewayService) answer auto"
+					},
 					{
 						name:       "kubernetes"
 						parameters: "\(Net.dnsDomain) in-addr.arpa ip6.arpa"
@@ -137,7 +147,10 @@ holos: spec: tasks: (#HelmTasks & {
 			// host DNS, so it does not depend on how the nodes' resolvers are
 			// set.
 			if DNS.forward != _|_ {
-				zones: [{zone: "\(Site.privateDomain).", use_tcp: true}]
+				// The cluster's public names (PublicNames) go there too, by
+				// each whole name: the site's resolvers answer them with the
+				// ingress Gateway, and public DNS with the router.
+				zones: [{zone: "\(Site.privateDomain).", use_tcp: true}, for H in PublicHosts {zone: "\(H).", use_tcp: true}]
 				port: 53
 				plugins: [
 					{name: "errors"},

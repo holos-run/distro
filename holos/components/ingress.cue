@@ -58,6 +58,18 @@ IngressGateway: {
 	// a label beside the claims' own names, so every key is a reserved claim
 	// name (Projects.reserved, components/project.cue).
 	hosts: [NAME=string]: "\(NAME).\(domain)"
+
+	// urls are the hosts a person or a client is given for the services that
+	// can have a public name (PublicNames): the public one once the cluster
+	// moves to it, and the host above until then.
+	urls: {
+		for S in PublicNames.services {
+			(S): [
+				if PublicNames.issuer {"https://\(PublicNames.hosts[S])"},
+				"https://\(S).\(domain)",
+			][0]
+		}
+	}
 	hosts: {
 		argocd:         _
 		headlamp:       _
@@ -68,6 +80,7 @@ IngressGateway: {
 		// Coder, where the cluster names coder (Coder,
 		// components/coder.cue).
 		if Takes.coder {coder: _}
+
 		// The Holos API (HolosAPI.host), where its pin enables it.
 		if HolosAPI.enabled {"holos-api": _}
 		if Quay.enabled {quay: _}

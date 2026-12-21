@@ -40,8 +40,10 @@ Keycloak: {
 	// url is the server's one public URL, keycloak.<ingressDomain> at the
 	// ingress gateway (IngressGateway.hosts, the Cluster_Qualified_Hostnames
 	// planning project), which pods and the laptop resolve alike. A realm's
-	// issuer is <url>/realms/<realm>.
-	url: "https://\(IngressGateway.hosts.keycloak)"
+	// issuer is <url>/realms/<realm>. On a cluster that has moved to its
+	// public names it is keycloak.<publicNames.domain> (PublicNames), and
+	// still the only one: Keycloak has one issuer.
+	url: IngressGateway.urls.keycloak
 
 	// realm is the platform's realm, default, which the keycloak-realm
 	// component imports and the platform controller reconciles, and issuer
@@ -60,7 +62,12 @@ Keycloak: {
 	// cluster's own issuer, so the two never drift apart.
 	#IssuerOf: {
 		cluster: string
-		out:     "https://keycloak.\(clusters[cluster].ingressDomain)/realms/\(realm)"
+		let C = clusters[cluster]
+		let Domain = [
+			if C.publicNames != _|_ if C.publicNames.issuer {C.publicNames.domain},
+			C.ingressDomain,
+		][0]
+		out: "https://keycloak.\(Domain)/realms/\(realm)"
 	}
 	_issuerOf: issuer & (#IssuerOf & {cluster: Cluster.name}).out
 

@@ -162,30 +162,38 @@ StartPage: {
 	// taken are the registry entries this cluster takes, and tabled the
 	// hosts with an entry in hosts.
 	let Taken = [for C in clusterRegistry[Cluster.name] {C.name}]
+	// URLOf is the base of a host's links: its public name's where the
+	// cluster has moved to it (IngressGateway.urls), since Keycloak's
+	// consoles sign in at the one URL Keycloak has.
+	let URLOf = {
+		for HOST, NAME in IngressGateway.hosts {
+			(HOST): [if IngressGateway.urls[HOST] != _|_ {IngressGateway.urls[HOST]}, "https://\(NAME)"][0]
+		}
+	}
 	let Tabled = [for HOST, _ in hosts {HOST}]
 
 	// platform are the links to the platform's services: each host with an
 	// entry that is listed and whose component the cluster takes, and each
 	// host with none, under its own name.
 	let Platform = list.Concat([
-		[for HOST, URL in IngressGateway.hosts if list.Contains(Tabled, HOST)
+		[for HOST, URL in URLOf if list.Contains(Tabled, HOST)
 			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) && T.pages == _|_ {
 				title:       T.title
 				description: T.description
-				url:         "https://\(URL)/"
+				url:         "\(URL)/"
 				group:       groups.platform
 			}],
-		[for HOST, URL in IngressGateway.hosts if list.Contains(Tabled, HOST)
+		[for HOST, URL in URLOf if list.Contains(Tabled, HOST)
 			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) && T.pages != _|_
 			for P in T.pages {
 				title:       P.title
 				description: P.description
-				url:         "https://\(URL)\(P.path)"
+				url:         "\(URL)\(P.path)"
 				group:       groups.platform
 			}],
-		[for HOST, URL in IngressGateway.hosts if !list.Contains(Tabled, HOST) {
+		[for HOST, URL in URLOf if !list.Contains(Tabled, HOST) {
 			title: HOST
-			url:   "https://\(URL)/"
+			url:   "\(URL)/"
 			group: groups.platform
 		}],
 	])
