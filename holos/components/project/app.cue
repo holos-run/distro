@@ -167,6 +167,32 @@ AppDifferences: {
 		why: "External Secrets copies an ExternalSecret's labels and annotations onto its Secret unless the target has a template, and then copies the template's alone. An App's ExternalSecret carries KRO's applyset and kro.run labels and annotations, which on the Secret would make KRO take it for a retired child of the App and prune it."
 	}]
 
+	// staticSites is what a claim of the collection has for static sites
+	// (HolosAPI.staticSites) and an App has not, where the cluster has them.
+	// The placeholder claim the App's children are made from is outside the
+	// collection, so it renders none of it, and there is nothing to leave out
+	// of its render, as omitted and removed do: the test alone reads this.
+	staticSites: {
+		why: "No static sites: the Holos API makes them, which an App's graph holds nothing of (Holos_API interview Q22), and holos-api edits no App's atespace."
+		omitted: [
+			if HolosAPI.staticSites.installed for X in [
+				{kind: "CertificateRequestPolicy", name: "sites-project-%s"},
+				{kind: "ClusterRole", name:              "approver-policy:sites-project-%s"},
+				{kind: "ClusterRoleBinding", name:       "approver-policy:sites-project-%s"},
+				{kind: "Certificate", name:              "sites-project-%s"},
+				{kind: "ListenerSet", name:              "sites-project-%s"},
+				{kind: "HTTPRoute", name:                "sites-%s"},
+			] {X},
+		]
+		// editor is holos-api among the claim's Atespace's editors, and
+		// notHosts its actors' names, which the claim's rule on the shim
+		// leaves out.
+		if HolosAPI.staticSites.installed {
+			editor:   HolosAPI.principal
+			notHosts: HolosAPI.shim.hosts
+		}
+	}
+
 	// kro is what KRO needs and the claim's CUE has not. None of it is a
 	// difference once the expressions are evaluated, but the order
 	// annotations, which the test checks and then leaves out.
