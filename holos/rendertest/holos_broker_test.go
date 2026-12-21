@@ -28,7 +28,8 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // overview's section 8: read its ClaimPolicy; read, patch and delete roots
 // (create only where the cluster has no constrained impersonation, which
 // marina has); read Namespaces, and patch them, which the policy
-// holos-broker-namespace-label holds to one label key; the one Secret
+// holos-broker-namespace-label holds to one label key; read the marker of
+// an adoption, the ConfigMap holos-project-adoption, by its name; the one Secret
 // holos-agent-provisioning in each root's namespace, and a read of its
 // ConfigMap holos-agent-status there; at a release, the delete of the
 // project agent and of RoleBindings in each root's namespace, and of
@@ -43,6 +44,7 @@ var brokerRightsGolden = []string{
 	"<each root's namespace>: console.holos.run/holosagents [holos-agent] delete",
 	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
+	"cluster: configmaps [holos-project-adoption] get",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
@@ -217,6 +219,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	s.create(namespace("kro-owned", map[string]any{"applyset.kubernetes.io/part-of": "applyset-x-v1"}, nil))
 	s.create(namespace("keycloak", nil, nil))
 	s.create(namespace("kube-x", nil, nil))
+	s.create(namespace("privileged", map[string]any{"pod-security.kubernetes.io/enforce": "privileged"}, nil))
 	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": brokerAccount, "namespace": brokerNamespace}})
 
 	for _, o := range committed(t, "holos-broker") {
@@ -274,6 +277,10 @@ func TestHolosBrokerRights(t *testing.T) {
 	cms := func(ns string) string { return "/api/v1/namespaces/" + ns + "/configmaps" }
 	expect("the broker reads holos-agent-status in a root's namespace", 404, "GET", cms("acme")+"/holos-agent-status", nil, "", "")
 	expect("the broker reads another ConfigMap there", 403, "GET", cms("acme")+"/other", nil, "", "")
+	// The marker that proves a namespace made by hand may be adopted, by its
+	// name in any namespace.
+	expect("the broker reads the adoption marker of any namespace", 404, "GET", cms("by-hand")+"/holos-project-adoption", nil, "", "")
+	expect("the broker lists the ConfigMaps of a namespace", 403, "GET", cms("by-hand"), nil, "", "")
 	expect("the broker reads holos-agent-status in a namespace with no root", 403, "GET", cms("by-hand")+"/holos-agent-status", nil, "", "")
 
 	// The mark, and nothing else of a Namespace.
@@ -286,11 +293,41 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker marks it with another name", 422, "PATCH", ns("by-hand"), label("acme"), merge, "the namespace's own name")
 	expect("the broker sets another label", 403, "PATCH", ns("by-hand"), map[string]any{"metadata": map[string]any{"labels": map[string]any{"example.com/x": "y"}}}, merge, "and nothing else")
 	expect("the broker sets an annotation", 403, "PATCH", ns("by-hand"), map[string]any{"metadata": map[string]any{"annotations": map[string]any{"example.com/x": "y"}}}, merge, "and nothing else")
-	expect("the broker marks a reserved name", 403, "PATCH", ns("keycloak"), label("keycloak"), merge, "may not mark")
-	expect("the broker marks a reserved prefix", 403, "PATCH", ns("kube-x"), label("kube-x"), merge, "may not mark")
-	expect("the broker marks a namespace Argo CD tracks", 403, "PATCH", ns("tracked"), label("tracked"), merge, "may not mark")
-	expect("the broker marks a namespace a KRO instance owns", 403, "PATCH", ns("kro-owned"), label("kro-owned"), merge, "may not mark")
-	expect("the broker marks a root's namespace", 403, "PATCH", ns("acme"), label("acme"), merge, "may not mark")
+	expect("the broker marks a reserved name", 403, "PATCH", ns("keycloak"), label("keycloak"), merge, "the platform reserves its name")
+	expect("the broker marks a reserved prefix", 403, "PATCH", ns("kube-x"), label("kube-x"), merge, "the platform reserves its name")
+	expect("the broker marks a namespace Argo CD tracks", 403, "PATCH", ns("tracked"), label("tracked"), merge, "Argo CD tracks it")
+	expect("the broker marks a namespace a KRO instance owns", 403, "PATCH", ns("kro-owned"), label("kro-owned"), merge, "a KRO instance owns it")
+	expect("the broker marks a root's namespace", 403, "PATCH", ns("acme"), label("acme"), merge, "it is a project root's")
+	expect("the broker marks a namespace with a Pod Security level", 403, "PATCH", ns("privileged"), label("privileged"), merge, "pod-security.kubernetes.io/")
+
+	// Nobody else marks a namespace, not even the cluster's admin, whom
+	// kro-child-guard would then let KRO take it over for.
+	const onlyBroker = "Only the platform broker may set, change or take away the label"
+	waitFor(t, "holos-broker-adopt-label to hold", func() bool {
+		o := namespace("new", map[string]any{adoptLabel: "new"}, nil)
+		code, msg := s.call("POST", "/api/v1/namespaces", o, nil, true)
+		return code == 403 && strings.Contains(msg, onlyBroker)
+	})
+	admin := func(name string, want int, nsName string, labels map[string]any, msg string) {
+		t.Helper()
+		o := s.get(namespace(nsName, nil, nil))
+		for k, v := range labels {
+			if v == nil {
+				delete(meta(o)["labels"].(map[string]any), k)
+			} else {
+				setLabel(o, k, fmt.Sprint(v))
+			}
+		}
+		code, got := s.call("PUT", ns(nsName), o, nil, false)
+		if code != want || !strings.Contains(got, msg) {
+			t.Errorf("%s: %d %s; want %d %s", name, code, got, want, msg)
+		}
+	}
+	admin("an admin marks a namespace", 403, "by-hand", map[string]any{adoptLabel: "by-hand"}, onlyBroker)
+	admin("an admin labels a namespace not marked", 200, "by-hand", map[string]any{"example.com/x": "y"}, "")
+	expect("the broker marks it", 200, "PATCH", ns("by-hand"), label("by-hand"), merge, "")
+	admin("an admin labels a marked namespace", 200, "by-hand", map[string]any{"example.com/x": "z"}, "")
+	admin("an admin takes the mark away", 403, "by-hand", map[string]any{adoptLabel: nil}, onlyBroker)
 	expect("the broker creates a Namespace", 403, "POST", "/api/v1/namespaces", namespace("new", nil, nil), "", "")
 	expect("the broker deletes a Namespace", 403, "DELETE", ns("by-hand"), nil, "", "")
 	expect("the broker reads kube-system", 200, "GET", ns("kube-system"), nil, "", "")

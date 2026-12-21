@@ -14,6 +14,14 @@ rules:
         - get
         - patch
     - apiGroups:
+        - ""
+      resourceNames:
+        - holos-project-adoption
+      resources:
+        - configmaps
+      verbs:
+        - get
+    - apiGroups:
         - rbac.authorization.k8s.io
       resources:
         - clusterroles

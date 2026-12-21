@@ -113,8 +113,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	}
 
 	// Across the cluster the broker reads Namespaces: kube-system, whose
-	// UID it reports to the console as the cluster's identity, and a
-	// released root's, to report DELETED once it is gone. It patches
+	// UID it reports to the console as the cluster's identity, a released
+	// root's, to report DELETED once it is gone, and one made by hand that a
+	// claim adopts, with the marker ConfigMap in it, by its name. It patches
 	// Namespaces, which namespaceLabel, below, holds to the one label key
 	// that marks a namespace for adoption, and deletes ClusterRoles, which
 	// release, below, holds to a released project's writes identity grant.
@@ -125,6 +126,12 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 				apiGroups: [""]
 				resources: ["namespaces"]
 				verbs: ["get", "patch"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				resourceNames: [B.adoptMarker]
+				verbs: ["get"]
 			},
 			{
 				apiGroups: ["rbac.authorization.k8s.io"]
@@ -226,9 +233,10 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// label key adoptLabel, set to the namespace's own name or taken away,
 	// and refuses any change of it on a namespace the platform keeps: a
 	// reserved name or prefix, one Argo CD tracks, one a KRO instance owns,
-	// or a root's. A namespace made by hand carries none of those. The
-	// adoption itself, and the guards that let KRO take such a namespace
-	// over, are adopting-a-namespace-made-by-hand's.
+	// a root's, or one with a label KRO may not write. A namespace made by
+	// hand carries none of those. The broker marks one when an owner
+	// confirmed the hand over and it holds the marker (B.adoptMarker), and
+	// kro-child-guard then lets KRO take it over (components/kro).
 	ValidatingAdmissionPolicy: (B.namespaceLabel): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -273,15 +281,38 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 					messageExpression: "'The platform broker may set the label \(A) of Namespace ' + request.name + ' to ' + request.name + ' alone, the namespace\\'s own name'"
 					reason:            "Invalid"
 				},
-				{
-					expression: "!variables.changed || !(" + strings.Join([
-						"request.name in \(json.Marshal(PR.reserved))",
-						"\(json.Marshal(PR.prefixes)).exists(p, request.name.startsWith(p))",
-						"oldObject.metadata.?annotations[?'\(B.argocdTracking)'].hasValue()",
-						"\(OL)[?'\(KRO.applysetLabel)'].hasValue()",
-						"\(OL)[?'\(PR.namespaceLabel)'].hasValue()",
-					], " || ") + ")"
-					messageExpression: "'The platform broker may not mark Namespace ' + request.name + ' with \(A): it is the platform\\'s, a reserved name or prefix, tracked by Argo CD, owned by a KRO instance, or a project root\\'s'"
+				// What the platform keeps, each with its own words, which
+				// the broker reports to the person who asked.
+				for M in [
+					{
+						held: [
+							"request.name in \(json.Marshal(PR.reserved))",
+							"\(json.Marshal(PR.prefixes)).exists(p, request.name.startsWith(p))",
+						]
+						why: "the platform reserves its name"
+					},
+					{
+						held: ["oldObject.metadata.?annotations[?'\(B.argocdTracking)'].hasValue()"]
+						why: "Argo CD tracks it"
+					},
+					{
+						held: ["\(OL)[?'\(KRO.applysetLabel)'].hasValue()"]
+						why: "a KRO instance owns it"
+					},
+					{
+						held: ["\(OL)[?'\(PR.namespaceLabel)'].hasValue()"]
+						why: "it is a project root\\'s"
+					},
+					{
+						held: ["\(OL).exists(k, " + strings.Join(list.Concat([
+							[for P in KRO.namespaceLabelPrefixes {"k.startsWith('\(P)')"}],
+							[for K in KRO.namespaceLabels {"k == '\(K)'"}],
+						]), " || ") + ")"]
+						why: "it carries one of the labels \(strings.Join(list.Concat([[for P in KRO.namespaceLabelPrefixes {P + "*"}], KRO.namespaceLabels]), ", ")), which a project\\'s namespace may not have"
+					},
+				] {
+					expression:        "!variables.changed || !(\(strings.Join(M.held, " || ")))"
+					messageExpression: "'The platform broker may not mark Namespace ' + request.name + ' with \(A): \(M.why)'"
 					reason:            "Forbidden"
 				},
 			]
@@ -291,6 +322,39 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
 			policyName: B.namespaceLabel
+			validationActions: ["Deny"]
+		}
+	}
+
+	// adoptGuard lets the broker alone set, change or take away adoptLabel,
+	// since KRO takes over a namespace that carries it: a person who may
+	// create or label a Namespace may not mark it, whoever they are.
+	ValidatingAdmissionPolicy: (B.adoptGuard): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [""]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE"]
+				resources: ["namespaces", "namespaces/status", "namespaces/finalize"]
+			}]
+			let A = B.adoptLabel
+			matchConditions: [{
+				name:       "changed"
+				expression: "object.metadata.?labels[?'\(A)'] != (request.operation == 'CREATE' ? optional.none() : oldObject.metadata.?labels[?'\(A)'])"
+			}]
+			validations: [{
+				expression:        "request.userInfo.username == '\(B.username)'"
+				messageExpression: "'Only the platform broker may set, change or take away the label \(A) of Namespace ' + request.name + ': it marks a namespace made by hand that a project root takes over'"
+				reason:            "Forbidden"
+			}]
+		}
+	}
+	ValidatingAdmissionPolicyBinding: (B.adoptGuard): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			policyName: B.adoptGuard
 			validationActions: ["Deny"]
 		}
 	}
