@@ -6,12 +6,18 @@ metadata:
 spec:
     hostnames:
         - keycloak.marina.bank.internal
+        - keycloak.marina.aavis.dev
     parentRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway
           name: ingress
           namespace: istio-ingress
           sectionName: https
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ingress
+          namespace: istio-ingress
+          sectionName: public
     rules:
         - backendRefs:
             - name: keycloak-service

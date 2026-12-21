@@ -1,0 +1,19 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+    name: letsencrypt
+    namespace: istio-ingress
+spec:
+    acme:
+        privateKeySecretRef:
+            name: letsencrypt-account
+        server: https://acme-v02.api.letsencrypt.org/directory
+        solvers:
+            - dns01:
+                cloudflare:
+                    apiTokenSecretRef:
+                        key: api-token
+                        name: cloudflare-api-token
+              selector:
+                dnsZones:
+                    - aavis.dev

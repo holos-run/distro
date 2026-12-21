@@ -140,9 +140,9 @@ func checkProfileJob(t *testing.T, cluster string, job map[string]any) {
 func checkProfileScript(t *testing.T, cluster, script string) {
 	t.Helper()
 	host := "host=keycloak." + cluster + "."
-	want := "/admin/realms/default/users/profile"
-	if !strings.Contains(script, "\n"+host) || !strings.Contains(script, "-X PUT") || !strings.Contains(script, want) {
-		t.Errorf("Job realm-user-profile: the script does not PUT %s on %s's Keycloak:\n%s", want, cluster, script)
+	path := "/admin/realms/default/users/profile"
+	if !strings.Contains(script, "\n"+host) || !strings.Contains(script, "-X PUT") || !strings.Contains(script, path) {
+		t.Errorf("Job realm-user-profile: the script does not PUT %s on %s's Keycloak:\n%s", path, cluster, script)
 	}
 	curls := 0
 	for _, line := range strings.Split(script, "\n") {
@@ -160,8 +160,14 @@ func checkProfileScript(t *testing.T, cluster, script string) {
 			t.Errorf("Job realm-user-profile: a curl takes the token in its arguments:\n%s", line)
 		}
 	}
-	if curls != 2 {
-		t.Errorf("Job realm-user-profile: %d curls, want 2, the token and the PUT", curls)
+	// A cluster with public names has one more, the function its other calls go
+	// through (PublicRealmScript, components/keycloak-realm).
+	want := 2
+	if strings.Contains(script, "bruteForceProtected") {
+		want = 3
+	}
+	if curls != want {
+		t.Errorf("Job realm-user-profile: %d curls, want %d, the token and the PUT, and with public names the function of the other calls", curls, want)
 	}
 }
 

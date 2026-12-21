@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: approver-policy:public-wildcard
+rules:
+    - apiGroups:
+        - policy.cert-manager.io
+      resourceNames:
+        - public-wildcard
+      resources:
+        - certificaterequestpolicies
+      verbs:
+        - use
