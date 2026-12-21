@@ -123,6 +123,21 @@ spec:
                   name: sites-signin-tls
             mode: Terminate
         - allowedRoutes:
+            namespaces:
+                from: Selector
+                selector:
+                    matchLabels:
+                        holos.run/ingress: platform
+          hostname: '*.marina.aavis.dev'
+          name: public
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: public-wildcard-tls
+            mode: Terminate
+        - allowedRoutes:
             kinds:
                 - group: gateway.networking.k8s.io
                   kind: TLSRoute

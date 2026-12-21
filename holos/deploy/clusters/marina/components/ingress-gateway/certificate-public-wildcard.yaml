@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    name: public-wildcard
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.marina.aavis.dev'
+    issuerRef:
+        group: cert-manager.io
+        kind: Issuer
+        name: letsencrypt
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: public-wildcard-tls

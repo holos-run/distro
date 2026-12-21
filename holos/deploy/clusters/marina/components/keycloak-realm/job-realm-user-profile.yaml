@@ -40,6 +40,13 @@ spec:
                       sed -n 's/.*"access_token" *: *"\([^"]*\)".*/Authorization: Bearer \1/p' /tmp/token.json > /tmp/auth
                       rm -f /tmp/token.json
                       [ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }
+                      api() { curl -sS --cacert "$ca" --resolve "$host:443:$ip" -H @/tmp/auth -H 'Content-Type: application/json' "$@"; }
+                      code=$(api -X PUT -d '{"bruteForceProtected":true}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/default") || code=000
+                      case $code in 2??) ;; *) echo "realm: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+                      id=$(api -f "$base/admin/realms/default/clients?clientId=admin-cli" | sed -n 's/^\[{"id" *: *"\([0-9a-f-]*\)".*/\1/p')
+                      [ -n "$id" ] || { echo 'admin-cli: not found in the realm' >&2; exit 1; }
+                      code=$(api -X PUT -d '{"clientId":"admin-cli","directAccessGrantsEnabled":false}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/clients/$id") || code=000
+                      case $code in 2??) echo 'lockout on, and no password grant for admin-cli' ;; *) echo "admin-cli: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
                       code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/users/profile") || code=000
                       rm -f /tmp/auth
                       case $code in
