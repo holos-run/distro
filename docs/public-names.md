@@ -61,7 +61,17 @@ everyone out.
    `cloudflare-api-token` with the token under the key `api-token`.
 2. On the private network's resolver, answer the two names, and no others of
    `<domain>`, with `<gateway address>`. A wildcard would also answer the
-   certificate's challenge record and stop it from being issued. CoreDNS
+   certificate's challenge record and stop it from being issued. Make the
+   resolver answer every query for the two names itself, and never forward
+   one. Otherwise it can cache the public record from a query of another
+   type and give it for an address, which sends sign-in out through the
+   router, where it is refused. For dnsmasq, each name takes an `address`
+   line and a `local` line:
+
+   ```
+   address=/keycloak.<domain>/<gateway address>
+   local=/keycloak.<domain>/
+   ``` CoreDNS
    sends pods' queries for both names to the site's resolvers
    (`dns: forward`), so these must be the resolvers that hold the records.
 3. In `holos/clusters.cue`, on the cluster:
