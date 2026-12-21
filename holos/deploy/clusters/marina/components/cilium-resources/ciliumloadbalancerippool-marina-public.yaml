@@ -1,0 +1,12 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+    name: marina-public
+spec:
+    blocks:
+        - start: 192.0.2.11
+          stop: 192.0.2.11
+    serviceSelector:
+        matchLabels:
+            gateway.networking.k8s.io/gateway-name: public
+            io.kubernetes.service.namespace: istio-ingress

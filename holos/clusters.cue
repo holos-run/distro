@@ -1436,13 +1436,15 @@ clusters: marina: {
 		}
 	}
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
-	// connector can reach them (Static_Sites, docs/public-names.md). The
-	// second step: Keycloak's one issuer is the public name, still on the
-	// private network alone.
+	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
+	// one issuer is the public name, and the second Gateway serves a connector
+	// its few paths. The garage's router forwards to it from Anthropic's
+	// connector addresses alone.
 	publicNames: {
 		domain: "marina.aavis.dev"
 		zone:   "aavis.dev"
 		issuer: true
+		open:   true
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
