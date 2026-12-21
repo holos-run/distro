@@ -16,6 +16,12 @@ spec:
           kind: Secret
           name: holos-broker-provisioning
           namespace: holos-broker
+        - group: apps
+          kind: StatefulSet
+          managedFieldsManagers:
+            - holos-broker-emergency-update
+          name: holos-broker
+          namespace: holos-broker
     project: platform
     source:
         path: holos/deploy/clusters/marina/components/holos-broker

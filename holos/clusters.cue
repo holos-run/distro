@@ -407,8 +407,16 @@ import (
 	//     the console's: where it enrolls and the uplink it replicates to.
 	//     Its egress policy allows these and no other host.
 	//   - emergencyUpdate is whether the broker takes Holos's signed
-	//     emergency update of its own image, outside GitOps (Platform_Broker_Agent
-	//     interview Q10, Q15 and Q16). On unless the platform turns it off.
+	//     emergency update of its own image, outside GitOps, for a serious
+	//     flaw in the broker (Platform_Broker_Agent interview Q10, Q15 and
+	//     Q16). On unless the platform turns it off. Off, the cluster renders
+	//     neither the broker's right to change its image, nor what holds that
+	//     right, nor Argo CD's leave to keep the change, and the broker
+	//     declines each update.
+	//   - releaseKey is the public key the broker trusts to sign one, ed25519
+	//     in its PKIX form in base64, in place of Holos's release key, which
+	//     is compiled into the broker. Only a cluster that tests the path
+	//     with a key of its own sets it.
 	//   - claimPolicy is who may claim a project on the cluster, and how
 	//     many (interview Q3, Q9 and Q12), which the platform team sets here
 	//     and the broker enforces: the email domains and addresses that may
@@ -421,6 +429,7 @@ import (
 	broker: {
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
 		emergencyUpdate: bool | *true
+		releaseKey?:     =~"^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$"
 		claimPolicy: {
 			allowedDomains: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *[]
 			allowedEmails: [...=~"^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"] | *[]
@@ -1387,6 +1396,8 @@ clusters: marina: {
 	// kevin@aavis.dev may claim too.
 	broker: {
 		endpoints: ["enroll.stage.holos.run", "uplink.stage.holos.run"]
+		// The test key of the staging console's emergency updates.
+		releaseKey: "MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ="
 		claimPolicy: {
 			allowedDomains: ["holos.run"]
 			allowedEmails: ["joe-member@aavis.dev", "kevin@aavis.dev"]

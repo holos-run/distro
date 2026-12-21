@@ -94,7 +94,13 @@ holos: spec: tasks: (#ResourcesTasks & {
 		for WAVE, C in clusterRegistry[Cluster.name]
 		if Rendered[C.name]
 		if Source.root || C.component != "argocd-apps" {
-			let Ignore = C.ignoreDifferences
+			// The broker's Application leaves an emergency image alone, unless
+			// the platform opts out of the emergency update
+			// (HolosBroker.emergencyUpdate).
+			let Emergency = [
+				if C.component == "holos-broker" for I in HolosBroker.emergencyUpdate.ignore {I},
+			]
+			let Ignore = list.Concat([C.ignoreDifferences, Emergency])
 
 			// A claim's Application renders a GroupGrant where the
 			// authenticator's pin gate is on (PlatformAuthenticator.groupGrants,

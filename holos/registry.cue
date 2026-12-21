@@ -566,7 +566,10 @@ registry: [
 	// kro, the root's definition, console-project-root, whose roots it
 	// changes and whose children bind its seeding role, the authenticator's
 	// Backends of delegated writes and app-definition, which the cluster's
-	// check holds it to (clusters.cue), so it comes after them.
+	// check holds it to (clusters.cue), so it comes after them. Its
+	// Application also ignores what the broker's emergency update owns of its
+	// StatefulSet, the image, unless the cluster opts out
+	// (HolosBroker.emergencyUpdate, components/argocd-apps).
 	{
 		name:     "holos-broker"
 		priority: "optional"

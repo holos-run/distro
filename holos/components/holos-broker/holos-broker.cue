@@ -25,6 +25,7 @@ let NS = B.namespace
 let PA = PlatformAuthenticator
 let PR = ProjectRoot
 let CP = B.claimPolicy
+let EU = B.emergencyUpdate
 
 holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// Restricted, outside the mesh: the broker serves nothing, and reaches
@@ -110,6 +111,112 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			name:     B.ownRole
 		}
 		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+	}
+
+	// The emergency update, unless the platform opts out: the broker reads
+	// and patches its own StatefulSet, by its name, and records an event on
+	// it. The policy below holds the patch to the image.
+	if EU.enabled {
+		Role: (EU.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			rules: [
+				{
+					apiGroups: ["apps"]
+					resources: ["statefulsets"]
+					resourceNames: [B.name]
+					verbs: ["get", "patch"]
+				},
+				{
+					apiGroups: [""]
+					resources: ["events"]
+					verbs: ["create"]
+				},
+			]
+		}
+		RoleBinding: (EU.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     EU.name
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+
+		// The broker's account may change the image of its one container, to
+		// an image of the broker's own repository by digest, and nothing else
+		// of any StatefulSet, DaemonSet or Deployment: not the command, an
+		// environment variable, a mount or the service account. Each map is
+		// compared key by key, so a field a later Kubernetes adds is held
+		// too.
+		ValidatingAdmissionPolicy: (EU.name): {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				failurePolicy: "Fail"
+				matchConstraints: resourceRules: [{
+					apiGroups: ["apps"]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE", "DELETE"]
+					resources: ["statefulsets", "statefulsets/*", "deployments", "deployments/*", "daemonsets", "daemonsets/*"]
+				}]
+				matchConditions: [{name: "broker", expression: "request.userInfo.username == '\(B.username)'"}]
+				// same is that the maps new and old hold the same keys and
+				// values but at the key but.
+				let same = {
+					new: string
+					old: string
+					but: string
+					expr: "\(new).all(k, k == '\(but)' || (k in \(old) && \(new)[k] == \(old)[k])) && \(old).all(k, k in \(new))"
+				}
+				variables: [
+					{name: "own", expression: "request.operation == 'UPDATE' && request.resource.resource == 'statefulsets' && request.?subResource.orValue('') == '' && request.namespace == '\(NS)' && request.name == '\(B.name)'"},
+					{name: "containers", expression: "variables.own ? object.spec.template.spec.containers : []"},
+					{name: "oldContainers", expression: "variables.own ? oldObject.spec.template.spec.containers : []"},
+				]
+				validations: [
+					{
+						expression:        "variables.own"
+						messageExpression: "'The platform broker may change the image of its own StatefulSet \(B.name), and may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + request.name"
+						reason:            "Forbidden"
+					},
+					{
+						expression: "!variables.own || (" + strings.Join([
+							for F in ["labels", "annotations"] {
+								"object.metadata.?\(F).orValue({}) == oldObject.metadata.?\(F).orValue({})"
+							},
+							for F in ["finalizers", "ownerReferences"] {
+								"object.metadata.?\(F).orValue([]) == oldObject.metadata.?\(F).orValue([])"
+							},
+							(same & {new: "object.spec", old: "oldObject.spec", but: "template"}).expr,
+							(same & {new: "object.spec.template", old: "oldObject.spec.template", but: "spec"}).expr,
+							(same & {new: "object.spec.template.spec", old: "oldObject.spec.template.spec", but: "containers"}).expr,
+							"variables.containers.size() == 1 && variables.oldContainers.size() == 1",
+							(same & {new: "variables.containers[0]", old: "variables.oldContainers[0]", but: "image"}).expr,
+						], " && ") + ")"
+						message: "The platform broker may change only the image of its own StatefulSet \(B.name), and nothing else of it"
+						reason:  "Forbidden"
+					},
+					{
+						expression: "!variables.own || variables.containers.all(c, c.image.matches('^\(strings.Replace(EU.repository, ".", "[.]", -1))@sha256:[0-9a-f]{64}$'))"
+						message:    "The platform broker may set its image only to one of \(EU.repository), by digest"
+						reason:     "Forbidden"
+					},
+				]
+			}
+		}
+		ValidatingAdmissionPolicyBinding: (EU.name): {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				policyName: EU.name
+				validationActions: ["Deny"]
+			}
+		}
 	}
 
 	// Across the cluster the broker reads Namespaces: kube-system, whose
@@ -515,10 +622,13 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// Its annotations say what git pins, which the broker compares its image
+	// with after an emergency update (B.emergencyUpdate).
 	StatefulSet: (B.name): {
 		metadata: {
-			namespace: NS
-			labels:    B.labels
+			namespace:   NS
+			labels:      B.labels
+			annotations: EU.annotations
 		}
 		spec: {
 			// One broker per cluster: the cluster is one Machine Room site,
@@ -550,7 +660,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						seccompProfile: type: "RuntimeDefault"
 					}
 					containers: [{
-						name:  "broker"
+						name:  EU.container
 						image: B.image
 						env: [
 							{name: "HOLOS_BROKER_CONFIG_DIR", value: B.configDir},

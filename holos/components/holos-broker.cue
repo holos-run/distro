@@ -45,10 +45,12 @@ import "strings"
 //     Namespace kube-system, read, whose UID names the cluster to the
 //     console.
 //
-// Not yet: the owners' bindings and the seeded agent of a released
-// namespace (release-and-the-hold), and its own StatefulSet's image, for the
-// emergency update (the-emergency-update-path). Each item adds its right
-// here, and its line to the golden list.
+//   - in a released root's namespace, the delete of the owners' binding and
+//     the seeded agent (release);
+//   - unless the platform opts out, the image of its own StatefulSet, for
+//     the emergency update (emergencyUpdate).
+//
+// A change of its rights is one here and one of the golden list.
 HolosBroker: {
 	enabled: Takes["holos-broker"]
 
@@ -98,18 +100,21 @@ HolosBroker: {
 	// base URLs of the two Backends of delegated writes, which the broker
 	// presents a person's records at; whether the cluster's API server has
 	// constrained impersonation, without which the broker creates a root as
-	// itself, for the person it records on it (ProjectRoot.fallback); and
-	// whether it takes the emergency update (Cluster.broker.emergencyUpdate).
-	// The broker acts on claims and owner changes from 0.7.0, where the
-	// first four are set; it reads the emergency update value from the
-	// release of the-emergency-update-path.
+	// itself, for the person it records on it (ProjectRoot.fallback); and,
+	// where the cluster trusts another key than Holos's release key to sign
+	// an emergency update, that key (Cluster.broker.releaseKey). The broker
+	// acts on claims and owner changes from 0.7.0, where the first four are
+	// set. That the platform opts out of the emergency update is no value the
+	// broker reads: it then holds no right to take one (emergencyUpdate).
 	site: {
 		HOLOS_BROKER_CLUSTER:                   Cluster.delegatedWrites.audience
 		HOLOS_BROKER_CONSOLE_ISSUER:            Cluster.delegatedWrites.issuer
 		HOLOS_BROKER_WRITES_BACKEND:            PlatformAuthenticator.delegatedWrites.writes.url
 		HOLOS_BROKER_FIRST_WRITE_BACKEND:       PlatformAuthenticator.delegatedWrites.firstWrite.url
 		HOLOS_BROKER_CONSTRAINED_IMPERSONATION: "\(Cluster.constrainedImpersonation)"
-		HOLOS_BROKER_EMERGENCY_UPDATE: [if Cluster.broker.emergencyUpdate {"enabled"}, "disabled"][0]
+		if Cluster.broker.releaseKey != _|_ {
+			HOLOS_BROKER_RELEASE_KEY: Cluster.broker.releaseKey
+		}
 	}
 
 	// consoleHost is the console's host, from its issuer.
@@ -136,6 +141,48 @@ HolosBroker: {
 		// tell whether the agent enrolled, so it never seeds an enrolled
 		// agent again (HolosAgent.names.status).
 		status: HolosAgent.names.status
+	}
+
+	// emergencyUpdate is the reserved path outside GitOps, for a serious flaw
+	// in the broker alone (Platform_Broker_Agent interview Q2, Q10, Q15 and
+	// Q16): Holos's offline release key signs a directive that names an image
+	// digest and the versions it replaces, the console carries it, and the
+	// broker, from 0.11.0, verifies it and sets the image of its own
+	// StatefulSet. A cluster takes it unless it sets
+	// broker.emergencyUpdate false, and then renders none of what follows,
+	// so the broker declines each one:
+	//
+	//   - name is the Role that lets the broker read and patch its own
+	//     StatefulSet and record events on it, and the admission policy that
+	//     holds its patch to the image of its one container, from its own
+	//     repository, by digest;
+	//   - manager is the field manager the broker sets an emergency image as,
+	//     and nothing else. Argo CD ignores what it owns of the StatefulSet
+	//     (ignore, which components/argocd-apps adds to the broker's
+	//     Application), so it leaves the image alone while an update is in
+	//     effect, and sets it as always at any other time.
+	//
+	// annotations are what git pins, which the package stamps on the
+	// StatefulSet whether the cluster takes the update or not. The broker
+	// moves itself back to them once git pins a version the update does not
+	// replace, and the field is git's again.
+	emergencyUpdate: {
+		enabled:    Cluster.broker.emergencyUpdate
+		name:       "holos-broker-emergency-update"
+		manager:    "holos-broker-emergency-update"
+		container:  "broker"
+		repository: strings.Split(image, "@")[0]
+		annotations: {
+			"console.holos.run/broker-version": "v\(version)"
+			"console.holos.run/broker-image":   image
+		}
+		ignore: [if enabled {
+			group:     "apps"
+			kind:      "StatefulSet"
+			name:      HolosBroker.name
+			namespace: HolosBroker.namespace
+			managedFieldsManagers: [manager]
+		}]
 	}
 
 	// adoptLabel is the one label key the broker may set, change or remove
