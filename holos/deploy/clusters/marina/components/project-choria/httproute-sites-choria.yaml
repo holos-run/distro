@@ -1,0 +1,21 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    labels:
+        api.holos.run/static-sites-project: choria
+        holos.run/project: choria
+    name: sites-choria
+    namespace: holos-api
+spec:
+    hostnames:
+        - '*.choria.sites.marina.bank.internal'
+    parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: ListenerSet
+          name: sites-project-choria
+          namespace: istio-ingress
+          sectionName: sites
+    rules:
+        - backendRefs:
+            - name: holos-api-actors
+              port: 80

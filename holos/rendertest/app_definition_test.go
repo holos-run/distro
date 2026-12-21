@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -87,6 +88,14 @@ type appDifferences struct {
 		Path  []string `json:"path"`
 		Value any      `json:"value"`
 	} `json:"added"`
+	StaticSites struct {
+		Omitted []struct {
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+		} `json:"omitted"`
+		Editor   string   `json:"editor"`
+		NotHosts []string `json:"notHosts"`
+	} `json:"staticSites"`
 	KRO struct {
 		ReadyWhen struct {
 			Kinds []struct {
@@ -633,6 +642,46 @@ func TestAppDefinition(t *testing.T) {
 				omitted++
 				break
 			}
+		}
+	}
+	// The claim's part of the static sites, which an App never has: its
+	// objects, holos-api among its atespace's editors, and the names its
+	// rule on the shim leaves out.
+	for _, x := range diff.StaticSites.Omitted {
+		key := x.Kind + "/" + name(x.Name)
+		if fixture[key] == nil {
+			t.Errorf("AppDifferences omits %s for static sites, which the claim does not render", key)
+		}
+		delete(fixture, key)
+		omitted++
+		if byKey[key] != nil {
+			t.Errorf("AppDifferences omits %s for static sites, but the App has it", key)
+		}
+	}
+	if editor := diff.StaticSites.Editor; editor != "" {
+		spec, _ := fixture["Atespace/"+name("%s")]["spec"].(map[string]any)
+		editors, _ := spec["editors"].([]any)
+		i := slices.Index(editors, any(editor))
+		if i < 0 {
+			t.Errorf("the claim's Atespace has the editors %v, where AppDifferences says %s is one", editors, editor)
+		} else {
+			spec["editors"] = slices.Delete(editors, i, i+1)
+		}
+		spec, _ = fixture["AuthorizationPolicy/"+name("project-%s")]["spec"].(map[string]any)
+		left := 0
+		rules, _ := spec["rules"].([]any)
+		for _, r := range rules {
+			to, _ := r.(map[string]any)["to"].([]any)
+			for _, x := range to {
+				op, _ := x.(map[string]any)["operation"].(map[string]any)
+				if fmt.Sprint(op["notHosts"]) == fmt.Sprint(diff.StaticSites.NotHosts) {
+					delete(op, "notHosts")
+					left++
+				}
+			}
+		}
+		if left == 0 {
+			t.Errorf("the claim's rule on the shim is %v, where AppDifferences says it leaves out %v", rules, diff.StaticSites.NotHosts)
 		}
 	}
 	for _, x := range diff.Omitted {

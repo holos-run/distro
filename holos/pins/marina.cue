@@ -261,16 +261,17 @@ pins: marina: {
 	// Substrate's limit of 32, which the onyx kinds' commands eval first.
 	// Its config/ is e42ce5c's, which lets a kind be graph-backed (the
 	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
-	// need an image of e42ce5c or later (claude, below), which it runs.
+	// need an image of e42ce5c or later (claude, below), which it runs. From
+	// a2351ae it publishes static sites (staticSites, below).
 	holosAPI: {
-		config:  "62f46813fdda79cd8e92d5d01298ea2db51cb76f"
+		config:  "a2351ae28529057db8ab5eb2ecf667c54f283c09"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "62f4681"
-		digest:  "sha256:b8c42465f9758db238e9908d971c1b57f1227f70278d1441324e58dcc7652451"
+		version: "a2351ae"
+		digest:  "sha256:2e1c31c8209fd72564626e60bcf1b9f1e66ef3c7eb55723cec6f1e167fa3350c"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -296,6 +297,12 @@ pins: marina: {
 		gate: true
 		// The platform's Claude kinds and their graphs (HolosAPI.claude).
 		claude: true
+		// The static site server, whose presence installs static sites
+		// (HolosAPI.staticSites). clusters.cue offers them.
+		staticSites: {
+			version: "ff34d16"
+			digest:  "sha256:0b24570868e4dbaab8e4dd1a0baeceb83ded7a0fc546be5244546b2c5443bb7f"
+		}
 	}
 
 	machinesAPI: {

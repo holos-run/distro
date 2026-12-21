@@ -1446,6 +1446,8 @@ clusters: marina: {
 	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
 	// use it too (components/pr-previews.cue).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
+	// Every claim here may publish static sites (docs/static-sites.md).
+	providers: holosAPI: capabilities: ["static-sites"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"

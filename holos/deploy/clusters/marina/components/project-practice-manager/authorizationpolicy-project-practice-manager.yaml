@@ -17,6 +17,10 @@ spec:
                 hosts:
                     - '*.practice-manager.ate.marina.bank.internal'
                     - '*.practice-manager.ate.marina.bank.internal:443'
+                notHosts:
+                    - stack-*
+                    - layer-*
+                    - site-*
           when:
             - key: request.auth.claims[groups]
               values:
