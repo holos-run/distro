@@ -1,0 +1,21 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    labels:
+        api.holos.run/static-sites-project: hello-app
+        holos.run/project: hello-app
+    name: sites-hello-app
+    namespace: holos-api
+spec:
+    hostnames:
+        - '*.hello-app.sites.marina.bank.internal'
+    parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: ListenerSet
+          name: sites-project-hello-app
+          namespace: istio-ingress
+          sectionName: sites
+    rules:
+        - backendRefs:
+            - name: holos-api-actors
+              port: 80

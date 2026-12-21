@@ -1,0 +1,21 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    labels:
+        api.holos.run/static-sites-project: practice-manager
+        holos.run/project: practice-manager
+    name: sites-practice-manager
+    namespace: holos-api
+spec:
+    hostnames:
+        - '*.practice-manager.sites.marina.bank.internal'
+    parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: ListenerSet
+          name: sites-project-practice-manager
+          namespace: istio-ingress
+          sectionName: sites
+    rules:
+        - backendRefs:
+            - name: holos-api-actors
+              port: 80

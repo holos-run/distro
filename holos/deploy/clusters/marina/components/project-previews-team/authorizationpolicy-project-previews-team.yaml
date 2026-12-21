@@ -17,6 +17,10 @@ spec:
                 hosts:
                     - '*.previews-team.ate.marina.bank.internal'
                     - '*.previews-team.ate.marina.bank.internal:443'
+                notHosts:
+                    - stack-*
+                    - layer-*
+                    - site-*
           when:
             - key: request.auth.claims[groups]
               values:
