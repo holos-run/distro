@@ -4,6 +4,6 @@ data:
 kind: ConfigMap
 metadata:
     annotations:
-        holos.run/public-names: marina.aavis.dev
+        holos.run/public-realm-script: 286ffe153e77827f6d88d86339e7b286e9247f7c6abd6a2cb92a733c446be349
     name: realm-user-profile
     namespace: keycloak

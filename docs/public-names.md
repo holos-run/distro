@@ -164,7 +164,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' --resolve keycloak.<domain>:443:<publi
 Then an Owner of the Claude organization adds the connector once, with the URL
 `https://holos-api.<domain>/mcp`, the client ID `holos-api-mcp` and no client
 secret. Each person connects it with their own account, in a browser on the
-private network.
+private network. Claude then stays signed in until 30 days pass without a
+use, Keycloak's default for an offline session. To end it sooner for one
+person, sign them out in Keycloak's admin console.
 
 ## Close it
 
