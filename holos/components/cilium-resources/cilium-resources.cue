@@ -12,14 +12,18 @@ import "net"
 let LB = Cluster.ingress.loadBalancer
 let IG = IngressGateway
 
+// Public is how many addresses after the ingress Gateway's are kept for the
+// second Gateway (PublicNames.gateway): one where it is open.
+let Public = [if PublicNames.open {1}, 0][0]
+
 // rest is the block less the gateway's address: the addresses before it and
 // the addresses after it, either empty when the gateway is at that end.
 let rest = [
 	if LB._n.start < LB._n.gateway {
 		{start: LB.start, stop: net.AddIP(LB.gateway, -1)}
 	},
-	if LB._n.gateway < LB._n.stop {
-		{start: net.AddIP(LB.gateway, 1), stop: LB.stop}
+	if LB._n.gateway+Public < LB._n.stop {
+		{start: net.AddIP(LB.gateway, 1+Public), stop: LB.stop}
 	},
 ]
 
@@ -43,6 +47,17 @@ holos: spec: tasks: (#ResourcesTasks & {
 				serviceSelector: matchLabels: {
 					"gateway.networking.k8s.io/gateway-name": IG.name
 					"io.kubernetes.service.namespace":        IG.namespace
+				}
+			}
+
+			// The second Gateway's address, reserved in the same way.
+			if PublicNames.open {
+				CiliumLoadBalancerIPPool: "\(Cluster.name)-public": spec: {
+					blocks: [{start: PublicNames.gateway.address, stop: PublicNames.gateway.address}]
+					serviceSelector: matchLabels: {
+						"gateway.networking.k8s.io/gateway-name": PublicNames.gateway.name
+						"io.kubernetes.service.namespace":        IG.namespace
+					}
 				}
 			}
 

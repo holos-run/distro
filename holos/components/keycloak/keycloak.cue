@@ -338,9 +338,31 @@ holos: spec: tasks: (#ResourcesTasks & {
 		HTTPRoute: (KC.name): {
 			metadata: namespace: Namespace
 			spec: {
-				parentRefs: [IngressGateway.parentRef]
-				hostnames: [IngressGateway.hosts.keycloak]
+				// The private name keeps answering beside the public one,
+				// so a client still set to it reaches the server and its
+				// metadata, which names the one issuer. A console opened
+				// there may not finish its sign-in: the start page links
+				// the one URL.
+				parentRefs: [IngressGateway.parentRef, if PublicNames.enabled {PublicNames.parentRef}]
+				hostnames: [IngressGateway.hosts.keycloak, if PublicNames.enabled {PublicNames.hosts.keycloak}]
 				rules: [{backendRefs: [{name: KC.service, port: KC.port}]}]
+			}
+		}
+
+		// What the second Gateway serves of Keycloak (PublicNames.paths), and
+		// nothing else: not the sign-in page, the admin console, the admin
+		// API or the master realm.
+		if PublicNames.open {
+			HTTPRoute: "\(KC.name)-public": {
+				metadata: namespace: Namespace
+				spec: {
+					parentRefs: [PublicNames.gateway.#ParentRef & {sectionName: "keycloak"}]
+					hostnames: [PublicNames.hosts.keycloak]
+					rules: [{
+						matches: (PublicNames.#Matches & {service: "keycloak"}).out
+						backendRefs: [{name: KC.service, port: KC.port}]
+					}]
+				}
 			}
 		}
 	}
