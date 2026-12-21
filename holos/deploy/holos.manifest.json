@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "73eba9136f6fc40f5a01b73cb593af8cd3a128c27ab0f882b8d4bff786b192ea",
+  "tree": "1a081cdc57d5ec2544841caa06d41a3b36b0d6758740a0e7ddb7acabce46f0f3",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -8574,7 +8574,15 @@
     {
       "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina-general.yaml",
       "digest": {
-        "sha256": "f1d36ccbc890ee0c87461f5ace2f6d968d8608c850a87d41409c17eb245310ee"
+        "sha256": "f1e018b04459d61c161b3dc1c682cdc284fb21ca7a0d45a28f03bb40011de434"
+      },
+      "component": "marina:cilium-resources",
+      "task": "marina:cilium-resources:slice"
+    },
+    {
+      "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina-public.yaml",
+      "digest": {
+        "sha256": "7811387cc9fb915b4de1056831f5d402fa16329630319f35150dd09ddd32672e"
       },
       "component": "marina:cilium-resources",
       "task": "marina:cilium-resources:slice"
@@ -10244,6 +10252,14 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
+      "path": "clusters/marina/components/ingress-gateway/configmap-public-gateway.yaml",
+      "digest": {
+        "sha256": "c8511cdec081ede4ac5cc279950266014a6c6b6d3f3763c9087b180fc8164bfb"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/marina/components/ingress-gateway/externalsecret-cloudflare-api-token.yaml",
       "digest": {
         "sha256": "9d8ed4a67e04179b394692e7e0b10345610f3f1492a78e512feb3c6c64121eb8"
@@ -10255,6 +10271,14 @@
       "path": "clusters/marina/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
         "sha256": "6ddf5b50924b2eba136f7d5b6f07a654f0d7d026885a0cb450a5c3d2062bb42f"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/gateway-public.yaml",
+      "digest": {
+        "sha256": "96e6ade69045ca4976c35f511b355cae7cb7ac7449b6a367d36af78a52556dd4"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -12119,6 +12143,14 @@
       "path": "clusters/marina/components/keycloak/externalsecret-keycloak-db.yaml",
       "digest": {
         "sha256": "1d30bd508b085280abacddeffa599b30ddfda24937e6c665e222f2286134c06f"
+      },
+      "component": "marina:keycloak",
+      "task": "marina:keycloak:slice"
+    },
+    {
+      "path": "clusters/marina/components/keycloak/httproute-keycloak-public.yaml",
+      "digest": {
+        "sha256": "ccefa09eeed33472425186c7856ce7c9fc5ba9dc832104f56c77be1bdb9816f0"
       },
       "component": "marina:keycloak",
       "task": "marina:keycloak:slice"

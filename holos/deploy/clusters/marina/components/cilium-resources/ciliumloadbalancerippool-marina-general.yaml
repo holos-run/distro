@@ -4,7 +4,7 @@ metadata:
     name: marina-general
 spec:
     blocks:
-        - start: 192.0.2.11
+        - start: 192.0.2.12
           stop: 192.0.2.13
     serviceSelector:
         matchExpressions:
