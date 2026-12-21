@@ -20,6 +20,7 @@ spec:
                 notHosts:
                     - stack-*
                     - layer-*
+                    - site-*
           when:
             - key: request.auth.claims[groups]
               values:

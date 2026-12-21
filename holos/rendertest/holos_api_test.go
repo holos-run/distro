@@ -94,6 +94,13 @@ func TestHolosAPIRoles(t *testing.T) {
 			"holos-api-editor": {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"},
 			"holos-api-admin":  {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances", "organizations"},
 		}
+		// Where the server serves static sites, an editor publishes them.
+		sites := strings.Contains(string(deploy), "--serve-sites")
+		if sites {
+			for name := range records {
+				records[name] = append(records[name], "staticsites")
+			}
+		}
 		found := map[string]bool{}
 		for _, o := range objs {
 			if o.Kind != "ClusterRole" || !roles[o.Metadata.Name] {
@@ -101,7 +108,11 @@ func TestHolosAPIRoles(t *testing.T) {
 			}
 			found[o.Metadata.Name] = true
 			var direct []string
+			reads := false
 			for _, r := range o.Rules {
+				if slices.Contains(r.Resources, "staticsites/api") && slices.Contains(r.Verbs, "get") {
+					reads = true
+				}
 				if len(r.APIGroups) != 1 || r.APIGroups[0] != "api.holos.run" {
 					t.Errorf("%s: ClusterRole %s grants on API groups %v, want api.holos.run alone", cluster, o.Metadata.Name, r.APIGroups)
 				}
@@ -118,6 +129,9 @@ func TestHolosAPIRoles(t *testing.T) {
 					}
 					direct = append(direct, res)
 				}
+			}
+			if reads != sites {
+				t.Errorf("%s: ClusterRole %s gets staticsites/api: %v, and the server serves static sites: %v", cluster, o.Metadata.Name, reads, sites)
 			}
 			if asCaller {
 				want := slices.Clone(records[o.Metadata.Name])
@@ -586,8 +600,16 @@ func TestHolosAPIGate(t *testing.T) {
 			spec["deviceAuthorizationGrant"] == true || spec["ownAudience"] != true || spec["fullScopeAllowed"] != false {
 			t.Errorf("%s: the gate's client is %v", cluster, spec)
 		}
-		if r := list(spec["redirectUris"]); len(r) != 1 || str(r[0]) != callback {
-			t.Errorf("%s: the gate's redirect URIs are %v, want [%s]", cluster, r, callback)
+		callbacks := []string{callback}
+		if d := flag("site-domain"); d != "" {
+			callbacks = append(callbacks, "https://"+flag("gate-site-signin-label")+"."+d+"/oauth2/callback")
+		}
+		var redirects []string
+		for _, r := range list(spec["redirectUris"]) {
+			redirects = append(redirects, str(r))
+		}
+		if !slices.Equal(redirects, callbacks) {
+			t.Errorf("%s: the gate's redirect URIs are %v, want %v", cluster, redirects, callbacks)
 		}
 		if len(list(spec["audiences"])) != 0 {
 			t.Errorf("%s: the gate's client adds audiences %v: its tokens must carry its own alone", cluster, spec["audiences"])
@@ -640,12 +662,12 @@ func TestHolosAPIGate(t *testing.T) {
 // TestHolosAPIShim checks that Substrate's shim reaches none of holos-api's
 // actors (HolosAPI.shim, components/holos-api.cue) on every cluster whose
 // holos-api serves stacks and that renders the shim's Gateway ate: a DENY
-// on the Gateway of the hosts stack-* and layer-*, and, in every claim that
-// opts in to the Holos API (its RoleBinding of
-// holos-api-project-secrets), an ALLOW rule whose operations name both as
-// notHosts. Without the gate, a person with a token the claim's rule
-// admits could reach a stack's app port with any X-Auth-Request-Email, or a
-// layer that holds the owner's credentials.
+// on the Gateway of the hosts stack-*, layer-* and site-*, and, in every
+// claim whose Atespace names holos-api as an editor, an ALLOW rule whose
+// operations name all three as notHosts. Without the gate, a person with a
+// token the claim's rule admits could reach a stack's app port with any
+// X-Auth-Request-Email, a layer that holds the owner's credentials, or a
+// static site's page past its isolation.
 func TestHolosAPIShim(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
@@ -654,7 +676,7 @@ func TestHolosAPIShim(t *testing.T) {
 	str := func(v any) string { s, _ := v.(string); return s }
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
-	want := []string{"stack-*", "layer-*"}
+	want := []string{"stack-*", "layer-*", "site-*"}
 	strs := func(v any) []string {
 		var out []string
 		for _, x := range list(v) {
@@ -711,7 +733,7 @@ func TestHolosAPIShim(t *testing.T) {
 			in := false
 			var allow map[string]any
 			for _, o := range decodeAll(t, c) {
-				if str(o["kind"]) == "RoleBinding" && str(obj(o["roleRef"])["name"]) == "holos-api-project-secrets" {
+				if str(o["kind"]) == "Atespace" && slices.Contains(strs(obj(o["spec"])["editors"]), "user:system:serviceaccount:holos-api:holos-api") {
 					in = true
 				}
 				if str(o["kind"]) == "AuthorizationPolicy" && str(obj(o["metadata"])["name"]) == "project-"+name &&
@@ -731,6 +753,6 @@ func TestHolosAPIShim(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("%s: the shim denies %v; %d opted-in claims exclude them", cluster, want, opted)
+		t.Logf("%s: the shim denies %v; %d claims whose atespace holos-api edits exclude them", cluster, want, opted)
 	}
 }

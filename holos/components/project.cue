@@ -271,6 +271,13 @@ Projects: {
 			if P.namespace != _|_ {(P.namespace): true}
 		}
 
+		// The static sites' zone's label, for the same reason, and their
+		// sign-in host's, signin.sites.<ingressDomain>, whose zone a project
+		// of the name would share. On every cluster, installed or not
+		// (HolosAPI.staticSites).
+		(HolosAPI.staticSites.zone.label):   true
+		(HolosAPI.staticSites.signin.label): true
+
 		// The ingress Gateway's host labels, and the platform
 		// authenticator's, which has a listener of its own and so is not
 		// among them. They were reserved while a claim's app answered on a

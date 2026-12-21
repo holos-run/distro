@@ -543,6 +543,9 @@ func TestAdmissionPolicies(t *testing.T) {
 	delete(meta(notAdopting), "annotations")
 	notAdopting["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:not-adopting:ate-client"}
 	notAdopting["spec"].(map[string]any)["adopt"] = false
+	// The claim's editors may hold holos-api, which edits no Atespace of
+	// another name.
+	delete(notAdopting["spec"].(map[string]any), "editors")
 	s.create(notAdopting)
 	appSpace := copyObject(findKind(t, appDefinitionChildren(t, appDefinition, "app-fixture"), "Atespace", "app-fixture"))
 	s.create(appSpace)
@@ -906,7 +909,8 @@ func TestAdmissionPolicies(t *testing.T) {
 	foreign["spec"].(map[string]any)["editors"] = []any{"user:oidc:jeff"}
 	check(write{name: "an Atespace with a person as editor", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:oidc:jeff is an editor"})
 	// The Holos API server edits only the Atespace of a claim that opts in
-	// to it (HolosAPIClaims, components/project/app_admission.cue), such as
+	// to it, or of every claim where static sites are installed
+	// (HolosAPIClaims, components/project/app_admission.cue), such as
 	// marina's hello-two, which the rendered Atespaces above admit.
 	foreign = copyObject(newSpace)
 	foreign["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:holos-api:holos-api"}

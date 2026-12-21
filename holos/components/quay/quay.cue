@@ -630,6 +630,24 @@ holos: spec: tasks: (#ResourcesTasks & {
 			}
 		}
 
+		// The static site server's repository, public, beside holos-api's
+		// (HolosAPI.staticSites.registry): Substrate's workers pull an actor's
+		// image with no pull secret, as demo's.
+		if HolosAPI.registry.rendered {
+			let SR = HolosAPI.staticSites.registry
+			Repository: "\(HolosAPI.registry.org)-\(SR.repository)": {
+				metadata: namespace: NS
+				spec: {
+					organizationRef: HolosAPI.registry.org
+					name:            SR.repository
+					visibility:      "public"
+					description:     "The static site server's image, public so atelet can pull it anonymously (HolosAPI.staticSites, components/holos-api.cue)."
+					deletionPolicy:  "Orphan"
+					credentialsSecretRef: name: Q.credentials.controller
+				}
+			}
+		}
+
 		// The promotion organizations' repositories, private, each in
 		// both organizations (Promotion.repositories), Orphan as the demo's
 		// is: deleting one leaves its artifacts in Quay.

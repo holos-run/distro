@@ -103,6 +103,8 @@ data:
     seabank-controller: a component of the platform has it
     secrets: the platform serves a host of that name
     secrets-manager: a component of the platform has it
+    signin: the platform uses it for a namespace or another name of its own
+    sites: the platform uses it for a namespace or another name of its own
     stacks: the platform serves a host of that name
     start: a component of the platform has it
     substrate: a component of the platform has it

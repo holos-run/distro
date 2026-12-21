@@ -6427,9 +6427,9 @@ is then the only way from outside Substrate to a stack's actor:
   Each stack's host gets a session cookie of its own.
 - **The shim.** Substrate's per-actor names,
   `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
-  the shim's Gateway, `holos-api-actors-deny`, refuses every `stack-*` and
-  `layer-*` host there, and the rule of each claim that opts in to the API
-  names both as `notHosts`.
+  the shim's Gateway, `holos-api-actors-deny`, refuses every `stack-*`,
+  `layer-*` and `site-*` host there, and the rule of each claim whose atespace
+  holos-api edits names them as `notHosts`.
 - **Who gets in.** A person with a verified email and a role in the
   stack's project: `get` on `stacks/api`, which the API's viewer role and
   up grant. The server strips every client copy of the identity headers
@@ -6439,6 +6439,25 @@ is then the only way from outside Substrate to a stack's actor:
   five minutes is suspended, and a layer's actor once no awake stack has
   listed it for as long. `--wake-timeout=2m`: a request to a sleeping
   stack is held while its layers and then the stack wake.
+
+Static sites (`HolosAPI.staticSites`) are on where the gate is and the pin
+sets `holosAPI.staticSites`, the site server's image
+([docs/static-sites.md](../docs/static-sites.md) turns them on and checks
+them):
+
+- **The zone.** `sites.<ingress domain>`, with the sign-in host
+  `signin.sites.<ingress domain>` on the ingress Gateway's listener `sites`.
+  Each claim's own Application renders the claim's part,
+  `*.<claim>.sites.<ingress domain>`: a ListenerSet, a wildcard certificate
+  with its approval, and a route to the actor plane, where the gate answers.
+- **The rights.** The API's viewer role reads `staticsites`, and its editor
+  role writes them. holos-api edits every claim's atespace
+  (`HolosAPI.atespaces`), whether or not the claim sets `holosAPI: true`.
+- **The shim.** `site-*` joins `stack-*` and `layer-*` in the DENY policy and
+  the claims' `notHosts`, so a page is reached through the gate alone.
+- **The offer.** `providers: holosAPI: capabilities: ["static-sites"]` in
+  `clusters.cue` renders the Capability `static-sites` in `holos-api`, whose
+  Ready condition says whether static sites would work.
 
 ### machines-api
 

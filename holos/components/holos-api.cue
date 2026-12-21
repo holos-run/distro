@@ -201,10 +201,11 @@ HolosAPI: #HolosAPI
 	// organizations are checked in namespace, where the platform's owners
 	// hold admin.
 	group: "api.holos.run"
+	let Sites = [if staticSites.installed {"staticsites"}]
 	resources: {
-		read: ["organizations", "projects", "kinds", "layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"]
+		read: list.Concat([["organizations", "projects", "kinds", "layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"], Sites])
 		// write are the resources an editor makes and deletes in a project.
-		write: ["layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"]
+		write: list.Concat([["layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"], Sites])
 		// admin are the ones only an admin changes: a project's parent and
 		// a project's own kinds, and organizations.
 		admin: ["organizations", "projects", "kinds"]
@@ -641,19 +642,21 @@ HolosAPI: #HolosAPI
 	// holos-api's actors, whose per-actor names,
 	// <actor>.<project>.ate.<domain>, would otherwise reach a stack's app
 	// port past the gate, with any X-Auth-Request-Email, and a layer, which
-	// holds a data service owner's credentials. Every actor holos-api makes
-	// is named stack-<stack> or layer-<layer>. Istio matches a host by a
+	// holds a data service owner's credentials, and a static site's page past
+	// the gate too. Every actor holos-api makes is named stack-<stack>,
+	// layer-<layer> or site-<site>. Istio matches a host by a
 	// prefix or a suffix, never both, so two things keep them off:
 	//
-	//   - The ALLOW rule of each claim that opts in (components/project,
-	//     claim.cue) names these as notHosts beside the claim's hosts.
+	//   - The ALLOW rule of each claim whose atespace holos-api edits
+	//     (atespaces, components/project, claim.cue) names these as notHosts
+	//     beside the claim's hosts.
 	//   - policy, a DENY on the shim's Gateway, where stacks are on, of
 	//     every host with these prefixes, in any atespace: holos-api takes
 	//     the prefixes in the shim. machines-api's actors are machine-<id>
 	//     and the platform's atespaces' are their own, so no app of the Fly
 	//     demo is named so.
 	shim: {
-		hosts: ["stack-*", "layer-*"]
+		hosts: ["stack-*", "layer-*", "site-*"]
 		policy: "\(Server)-actors-deny"
 	}
 
@@ -714,6 +717,148 @@ HolosAPI: #HolosAPI
 		dir:         "/var/run/holos-api/gate"
 		idleTimeout: "5m"
 		wakeTimeout: "2m"
+	}
+
+	// staticSites is what the platform installs for static sites (the
+	// Static_Sites planning project), where the gate is on and the pin names
+	// the site server's image (holosAPI.staticSites, pins/<cluster>.cue). A
+	// site's page is served by one Substrate actor, site-<site>, in the
+	// project's atespace, at https://<site>.<project>.<zone.domain>
+	// (interview Q5a), through the gate alone:
+	//
+	//   - zone: a zone of its own, sites.<ingressDomain>. Its label is
+	//     reserved on every cluster (Projects.reserved), as is the sign-in
+	//     host's, whose name under the zone would be a project's.
+	//   - #Project is one project's part of the zone, *.<project>.<zone>, a
+	//     listener on the ingress Gateway, a wildcard certificate and a route
+	//     to the actor plane, which the claim's own Application renders
+	//     (components/project, claim.cue), as it does the claim's zone. A
+	//     project has a DNS level of its own, so that a later policy may give
+	//     its pages a cookie domain.
+	//   - signin: the zone's sign-in host, with a listener and a certificate
+	//     of its own on the ingress Gateway (components/ingress-gateway), and
+	//     the gate's client's second redirect URI.
+	//   - projects: every claim on the cluster (interview Q6), opted in to the
+	//     Holos API's stacks or not. holos-api edits each one's atespace
+	//     (atespaces), since it makes the sites' actors there.
+	//   - image: the site server's, from a public repository of the cluster's
+	//     Quay (registry), since Substrate's workers pull with no credential.
+	//   - key: the Secret of the credential holos-api alone holds and sends
+	//     with a page, so nothing else that finds an actor can write to it.
+	//   - offered: whether the platform's owner registered the capability
+	//     (providers.holosAPI.capabilities, clusters.cue), the Capability
+	//     object holos-api needs to create or publish a site.
+	let HAP = [if gate.enabled {Cluster.pins.holosAPI}, {}][0]
+	staticSites: {
+		installed:  HAP.staticSites != _|_
+		capability: "static-sites"
+		offered:    installed && list.Contains(Cluster.providers.holosAPI.capabilities, capability)
+
+		zone: {
+			label:  "sites"
+			domain: "\(label).\(IngressGateway.domain)"
+		}
+		signin: {
+			label:       gate.signinLabel
+			host:        "\(label).\(zone.domain)"
+			callback:    "https://\(host)/oauth2/callback"
+			listener:    IngressGateway.listeners.sites
+			certificate: "\(listener)-signin"
+		}
+		projects: {
+			if installed {
+				for NAME, _ in clusterProjects[Cluster.name] {(NAME): true}
+			}
+		}
+
+		// #Project is a project's part of the zone. resource names its
+		// objects: the ListenerSet and the Certificate in the Gateway's
+		// namespace, the cluster-scoped CertificateRequestPolicy, and, after
+		// approver-policy:, its ClusterRole and ClusterRoleBinding. The
+		// prefix is neither project- nor ingress-project-
+		// (IngressGateway.#Claim.resource), so no two claims' objects meet.
+		// route names the HTTPRoute in holos-api's namespace, whose label
+		// projectLabel holos-api finds the projects to check by.
+		#Project: {
+			name:     string
+			hostname: "*.\(name).\(zone.domain)"
+			resource: "sites-project-\(name)"
+			route: {
+				"name": "sites-\(name)"
+				labels: "api.holos.run/static-sites-project": name
+			}
+			certificate: {
+				secretName: "\(resource)-tls"
+				privateKey: {
+					algorithm: "ECDSA"
+					size:      256
+				}
+				issuerRef: {
+					group: "cert-manager.io"
+					kind:  "ClusterIssuer"
+					name:  PrivateCA.issuer
+				}
+			}
+			listener: {
+				"name":     "sites"
+				"hostname": hostname
+				port:       443
+				protocol:   "HTTPS"
+				tls: {
+					mode: "Terminate"
+					certificateRefs: [{kind: "Secret", name: certificate.secretName}]
+				}
+				allowedRoutes: SiteRoutes
+			}
+			parentRef: {
+				group:       "gateway.networking.k8s.io"
+				kind:        "ListenerSet"
+				namespace:   IngressGateway.namespace
+				"name":      resource
+				sectionName: listener.name
+			}
+		}
+		// allowedRoutes admits HTTPRoutes of holos-api's namespace alone, so
+		// no claim takes a site's name.
+		allowedRoutes: {
+			kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
+			namespaces: {
+				from: "Selector"
+				selector: matchExpressions: [{
+					key:      "kubernetes.io/metadata.name"
+					operator: "In"
+					values: [Namespace]
+				}]
+			}
+		}
+		let SiteRoutes = allowedRoutes
+
+		registry: {
+			repository: "static-site-server"
+			if Quay.enabled {
+				image: "\(Quay.host)/\(registryOrg)/\(repository)"
+			}
+		}
+		if installed {
+			version: HAP.staticSites.version
+			image:   "\(registry.image):\(version)@\(HAP.staticSites.digest)"
+		}
+		key: {
+			name: "\(Server)-site-key"
+			key:  "key"
+			dir:  "/var/run/holos-api/site-key"
+		}
+	}
+	let registryOrg = registry.org
+
+	// atespaces are the claims whose atespace holos-api edits, by name:
+	// those that opt in to its stacks (#Project.holosAPI), and, where static
+	// sites are installed, every claim (staticSites.projects).
+	atespaces: {
+		if enabled {
+			for NAME, P in clusterProjects[Cluster.name] if P.holosAPI {(NAME): true}
+		}
+		staticSites.projects
 	}
 
 	labels: {}

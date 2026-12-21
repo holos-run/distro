@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c50a0a632db59dc637898bea38d738f8903c3532c52c68b16b9b2e4b16a239e9",
+  "tree": "aa66bf3d618ab14563987cd910c16b1b8cda94058543f18ff1e04c68af3fb367",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -6718,7 +6718,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "c8141dca56e39b75b5905c691a3df51783a10a7506c989c2e9561eb5f8ef73d3"
+        "sha256": "a1a685e27a9768cad5e4cd9571ff550abe372c51fba08ba48a68aa8ed0123f63"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -6822,7 +6822,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "968f3e5a54bd954315607b068e5f0ee36dfa2179741143448b469cd3421f01d6"
+        "sha256": "3b6f91bab742862b8fa2bcec044b8a637770f5a098ac7231c35e11bbe601b572"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9310,7 +9310,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "e78a10605d34970119f30d403516f6ac1e72caa27e054a85d8e37795089183f5"
+        "sha256": "d57674c0e4657b8f6739e9057ddd4d1bd78cdf349feca819d0b368c2cdcfa63b"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10102,7 +10102,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "9969e656103a7903f92bf01c179e7039713551e73d992a65e19102b9992834f8"
+        "sha256": "159751b3a381d85a3126d985f9fdab9cb4841e20180c6ee2e892443948b5b510"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14422,7 +14422,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-project-hello-two.yaml",
       "digest": {
-        "sha256": "70209fcd56f4e77c20c03581ad12d1fc6221956e037b7c42b739b17ba7579f8c"
+        "sha256": "381b8bb5793e3cf995cc0aff46e1a143e24916dfdd994a0fd4aaeec22be01642"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -15478,7 +15478,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "33c6d08257f82359f262cc105d1fb744b395c63f5d20c90973e3a85d0010074d"
+        "sha256": "145f905c2834fdbabc02ff81ff87ca3645d4ee401e54996bbf7c48a949c765e3"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -15991,6 +15991,14 @@
       "path": "clusters/marina/components/quay/repository-holos-api-holos-api.yaml",
       "digest": {
         "sha256": "4d3207305b9be04789c007c9f07ca62321cb3e7ec06b644385231c1915391c81"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-holos-api-static-site-server.yaml",
+      "digest": {
+        "sha256": "7a79dd0e136551605d8c6b51262416dc73fa7252b98df36e11542a6ee489a96c"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -18326,7 +18334,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "2d633dcdf12e3e5cd6044154f760b3a9ad3a766bf148cd395e2ddcf148bd5de7"
+        "sha256": "c201591cd99b6b0eb07a4975bd5a74432ddb5e149b795d07a51251b6460fde4e"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -18374,7 +18382,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "d2c3e0a840eff320c2725ac4dae8c609bfa00a9fd4f93c16de7a62fac4205770"
+        "sha256": "7161cc3137a83b75a675040f893b2f2393ded82f76bbbdcf5a4cce8c08bda92d"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -33534,7 +33542,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "c8141dca56e39b75b5905c691a3df51783a10a7506c989c2e9561eb5f8ef73d3"
+        "sha256": "a1a685e27a9768cad5e4cd9571ff550abe372c51fba08ba48a68aa8ed0123f63"
       },
       "component": "treasury:app-definition",
       "task": "treasury:app-definition:slice"
@@ -33638,7 +33646,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "d2c3e0a840eff320c2725ac4dae8c609bfa00a9fd4f93c16de7a62fac4205770"
+        "sha256": "7161cc3137a83b75a675040f893b2f2393ded82f76bbbdcf5a4cce8c08bda92d"
       },
       "component": "treasury:app-definition",
       "task": "treasury:app-definition:slice"
