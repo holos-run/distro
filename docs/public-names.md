@@ -14,7 +14,7 @@ alone. Claude Code on a computer in the private network needs none of it.
 It also gives the cluster an upload name. Claude publishes a static site by
 running a program that sends the files to a single-use URL at that name. The
 program runs where Claude runs code: on the person's computer, or in
-Anthropic's cloud, whose addresses are not the connector's.
+Anthropic's cloud, whose addresses Anthropic does not list on their own.
 
 `<domain>` is the cluster's public domain, `<gateway address>` its ingress
 Gateway's address, and `<public gateway address>` the address after it.
@@ -216,7 +216,7 @@ You can also put the same list on the router.
 | Where Claude runs the upload | The address you see |
 | --- | --- |
 | Claude Code, or Cowork that runs on the person's computer | Your own network's public address, or none when the private resolver answers the name |
-| Cowork or Claude in Anthropic's cloud | An address of Anthropic's or its cloud provider's. Anthropic publishes its connector ranges, and no list for this |
+| Cowork or Claude in Anthropic's cloud | On 2026-12-22, two uploads from Cowork came from 160.79.106.0/24, which is inside the connector range `160.79.104.0/21`. Anthropic does not promise this for code that Claude runs, so check your own log |
 
 So a list of your own networks alone stops uploads from Anthropic's cloud. To
 find what to allow, leave `sources` out, publish once from each place your
