@@ -46,8 +46,9 @@ import "strings"
 //     Namespace kube-system, read, whose UID names the cluster to the
 //     console.
 //
-//   - in a released root's namespace, the delete of the people's bindings and
-//     the seeded agent (release);
+//   - in a released root's namespace, the list of the RoleBindings, and the
+//     delete of the people's, also the ones made by hand, and of the seeded
+//     agent (release);
 //   - unless the platform opts out, the image of its own StatefulSet, for
 //     the emergency update (emergencyUpdate).
 //

@@ -36,4 +36,5 @@ rules:
       resources:
         - rolebindings
       verbs:
+        - list
         - delete

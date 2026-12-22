@@ -96,10 +96,10 @@ image. Each [release of holos-run/agent](https://github.com/holos-run/agent/rele
 names the digest in its notes:
 
 ```cue
-holosAgent: version: "0.17.0"
+holosAgent: version: "0.18.0"
 holosBroker: {
-	version: "0.17.0"
-	digest:  "sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40"
+	version: "0.18.0"
+	digest:  "sha256:7237c5f74261627e827436beaf2fb32aee699d01d143e11544c7fac3f06d3e81"
 }
 ```
 
@@ -191,7 +191,7 @@ package's test holds the render to.
 ```
 <each root's namespace>: configmaps [holos-agent-status] get
 <each root's namespace>: console.holos.run/holosagents [holos-agent] delete
-<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete
+<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list
 <each root's namespace>: secrets [holos-agent-provisioning] create,patch
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
@@ -209,7 +209,7 @@ Admission policies hold four of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
-| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace |
+| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Patch Namespaces | the label `console.holos.run/adopt` |
 | Patch the StatefulSet | the image of its own container, by digest |
@@ -363,8 +363,8 @@ broker's messages to the console never hold either.
 | When | What happens |
 |---|---|
 | At once | The broker deletes the RoleBindings that give the owners, editors and viewers access, the grant that lets the console write as the owners, and the project's `HolosAgent`. |
-| Seconds later | KRO labels the namespace `console.holos.run/released=true`. The admission policy `project-root-released` then refuses every change a person makes in it, also with a RoleBinding made by hand. |
-| During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives everyone their access back. |
+| Seconds later | KRO labels the namespace `console.holos.run/released=true`, and the admission policy `project-root-released` refuses every change a person makes in it. The broker then deletes each RoleBinding people made by hand, and only then reports the project as released. |
+| During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives the members their access back. |
 | When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. |
 
 The policy refuses each create, update and delete, and `kubectl exec`,
@@ -373,15 +373,19 @@ is not bound to a pod of the namespace, since a person may hold one. The
 site's owners, the platform's controllers and the project's own running
 workloads are let through.
 
-**Not cut at a release:** reads. Admission does not see a read, so a person
-with a RoleBinding made by hand can still read what it allows, Secrets
-included, until the namespace is deleted. To stop that at once, one of the
-site's owners lists the namespace's bindings and deletes the ones made by
-hand. A claim does not bring these back. For a project named `demo`:
+**A RoleBinding made by hand does not come back** with **Restore**. The broker
+deletes each one that names a person, a group or a ServiceAccount of another
+namespace, also one that names a workload beside them. Give a workload a
+RoleBinding of its own. The broker's log says what each one held:
 
 ```bash
-kubectl -n demo get rolebindings -o wide
+kubectl -n holos-broker logs statefulset/holos-broker | grep 'made by hand'
 ```
+
+**Not cut at a release:** the namespace's own ServiceAccounts, since the
+workloads run as them. A person who made a token of one before the release can
+still read what that ServiceAccount may, until the token expires or the
+namespace is deleted.
 
 **Change the hold** with `broker.claimPolicy.hold` in git. The new value
 applies to later releases. A project that is already released keeps the
@@ -580,6 +584,11 @@ column is the name of the reason in the API and in the broker's reports:
 | `BROKER_REFUSED` | The cluster's broker refused the request. | The broker's log says why. |
 | `CLUSTER_UNMANAGED` | A Cluster Admin returned the cluster to unmanaged. | Enroll a broker to manage it again. |
 | `RELEASED_BY_USER` | Released by a person. | Nothing. |
+
+**A release stays Releasing** when KRO did not label the namespace as released.
+The broker's log then says that the namespace `is not marked`. Look at the
+root's conditions with `kubectl describe projectroot <project>`. The broker
+tries again by itself.
 
 After you change the policy, the broker checks the claim again when the
 console next sends it, which takes a few minutes. If the claim stays refused,

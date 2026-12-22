@@ -48,7 +48,7 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 var brokerRightsGolden = []string{
 	"<each root's namespace>: configmaps [holos-agent-status] get",
 	"<each root's namespace>: console.holos.run/holosagents [holos-agent] delete",
-	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete",
+	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
 	"cluster: configmaps [holos-project-adoption] get",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
@@ -401,6 +401,56 @@ func TestHolosBrokerRights(t *testing.T) {
 	}
 	expect("the broker deletes a RoleBinding no root renders", 403, "DELETE", rbs("acme")+"acme-viewers", nil, "", "give people access")
 	expect("the broker deletes a RoleBinding named for another project's editors", 403, "DELETE", rbs("acme")+"other-editors", nil, "", "give people access")
+	expect("the broker lists the RoleBindings of a root's namespace", 200, "GET", strings.TrimSuffix(rbs("acme"), "/"), nil, "", "")
+	expect("the broker lists the RoleBindings of a namespace with no root", 403, "GET", strings.TrimSuffix(rbs("by-hand"), "/"), nil, "", "")
+
+	// Once the namespace is labelled as released, the ones people made by
+	// hand too, and none of the workloads' or the platform's.
+	of := func(name, role string, subjects ...any) string {
+		b := binding("acme", name)
+		b["roleRef"].(map[string]any)["name"] = role
+		b["subjects"] = subjects
+		s.create(b)
+		return rbs("acme") + name
+	}
+	subject := func(kind, namespace, name string) any {
+		m := map[string]any{"kind": kind, "name": name}
+		if kind == "ServiceAccount" {
+			m["namespace"] = namespace
+		} else {
+			m["apiGroup"] = "rbac.authorization.k8s.io"
+		}
+		return m
+	}
+	person, web := subject("User", "", "oidc:joe@example.com"), subject("ServiceAccount", "acme", "web")
+	byHand := []string{
+		of("hand-person", "admin", person),
+		of("hand-group", "view", subject("Group", "", "oidc:/projects/other/roles/owner")),
+		of("hand-other-project", "edit", subject("ServiceAccount", "other", "ci")),
+		of("hand-mixed", "view", web, person),
+	}
+	kept := []string{
+		of("workload", "view", web),
+		of("workloads", "view", subject("Group", "", "system:serviceaccounts:acme")),
+		of("workload-as-user", "view", subject("User", "", "system:serviceaccount:acme:web")),
+		of("contracts", "delegated-writes-contracts", subject("ServiceAccount", "seabank-authenticator", "delegated-writes")),
+		rbs("acme") + "acme-holos-broker-seed",
+	}
+	for _, p := range append(slices.Clone(byHand), kept...) {
+		expect("the broker deletes "+p+" before the release", 403, "DELETE", p, nil, "", "give people access")
+	}
+	admin("KRO labels the namespace as released", 200, "acme", map[string]any{releasedLabel: "true"}, "")
+	waitFor(t, "holos-broker-release-deletes to see the label", func() bool {
+		code, _ := impersonate(t, s, tok, "DELETE", byHand[0]+"?dryRun=All", nil, nil, "")
+		return code == 200
+	})
+	for _, p := range kept {
+		expect("the broker deletes "+p+" of a released project", 403, "DELETE", p, nil, "", "give people access")
+	}
+	for _, p := range byHand {
+		expect("the broker deletes "+p+" of a released project", 200, "DELETE", p, nil, "", "")
+	}
+
 	expect("the broker deletes a ClusterRole that is no identity grant", 403, "DELETE", crs+"someone-elses", nil, "", "writes identity grant")
 	expect("the broker deletes an identity grant's name without its label", 403, "DELETE", crs+"project-root-other-writes-identity", nil, "", "writes identity grant")
 	expect("the broker deletes a root's writes identity grant", 200, "DELETE", crs+"project-root-acme-writes-identity", nil, "", "")

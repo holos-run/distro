@@ -68,11 +68,11 @@ import "list"
 // impersonator's identity grant; the broker deletes them itself at the
 // release, with the project agent, and KRO renders them again once a claim
 // before deleteAt clears
-// the release. A RoleBinding a person made by hand stays, so the definition
-// also labels the namespace as released (releasedLabel), where
-// project-root-released refuses every write by a person until the project is
-// claimed again. Admission never sees a read, so such a RoleBinding still
-// reads what it names until the namespace is deleted.
+// the release. The definition also labels the namespace as released
+// (releasedLabel), where project-root-released refuses every write by a person
+// until the project is claimed again. The broker then deletes the RoleBindings
+// people made by hand, which nobody can make again meanwhile, and a claim
+// again does not restore those.
 //
 // A delegated write is an owner's alone (Delegated_Writes interview Q4): the
 // editors are in neither the writes impersonator's identity grant nor the

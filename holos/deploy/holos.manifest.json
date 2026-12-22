@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5d2b4766509949d98285fc40427fccbc7130d2006c05bfd4ea851a5c0179edc1",
+  "tree": "e5c86e5afb64cea29a993b7dae8a25c21d5c72cc98de91869ae8e7e730c70083",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10054,7 +10054,7 @@
     {
       "path": "clusters/marina/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "46a6cfe2e89cfc49d40e5c8fbc8cabb16a5df4e4cb59027d137fed34e0ce52e6"
+        "sha256": "8391af13134afec7d626c086377bc5d75be2ea00191155dc922e1bff9a29c9ca"
       },
       "component": "marina:holos-agent",
       "task": "marina:holos-agent:slice"
@@ -10078,7 +10078,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-seed.yaml",
       "digest": {
-        "sha256": "8e19c4744fddaf57125f985a04ea1213307315b38303d508981e13a035ecaf8a"
+        "sha256": "39caa1a8e91005ac4060335119a8c74cfaf8a4f2b546466097017e0492d4a203"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10190,7 +10190,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "6c4fb6953e795cda73027200ed236d0671501e46d2c7295f1dad71c31ebcdda7"
+        "sha256": "748279c5f8963f00c8cd282e5bf1ad758f1bf4e662dbdb6bf7f1e2f1f40e1775"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10222,7 +10222,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-release-deletes.yaml",
       "digest": {
-        "sha256": "ae98d6cd955ffab36638c1ad41d2af144c67f88d0f880275025d4f57812d8842"
+        "sha256": "c1a8396953cbd899a5da7de1179fd54cbac8f52bd87f56699b09f957c69dc3c4"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -21822,7 +21822,7 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "46a6cfe2e89cfc49d40e5c8fbc8cabb16a5df4e4cb59027d137fed34e0ce52e6"
+        "sha256": "8391af13134afec7d626c086377bc5d75be2ea00191155dc922e1bff9a29c9ca"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"

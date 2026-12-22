@@ -38,7 +38,7 @@ import (
 // by release, as vendor.sh prints them.
 _holosAgentChecksums: {
 	"0.5.0": "sha256:8ce28245d0f56307f2a17f4ebc988e1b4a8c9bc7afb4966548ef1fb36e32fbc9"
-	"0.17.0": "sha256:bb262246741f3c745dfe2f591270919a60a1aba6e041a9b976cd276b015cec28"
+	"0.18.0": "sha256:713752898d9732ce8b5a89b8c1a5715fb088cb309f2dbb58b42bba1bd76ca06a"
 }
 
 // Release is the pinned release of holos-run/agent, without its v.

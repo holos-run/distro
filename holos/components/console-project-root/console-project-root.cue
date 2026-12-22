@@ -1203,10 +1203,11 @@ _Resources: #Resources & {
 	}
 
 	// project-root-released refuses every write in the namespace of a
-	// released root, by whoever could have given themselves access there: the
+	// released root, by whoever could have given themselves access there. The
 	// broker deletes the platform's own RoleBindings at the release
-	// (ProjectRoot.cut), and one that a person made by hand stays. It deletes
-	// nothing, so a claim before the root's deleteAt brings all of it back.
+	// (ProjectRoot.cut), and, once this policy holds, the ones people made by
+	// hand, so that nobody makes one again after it looked. A token of a
+	// ServiceAccount a person kept is what is left for it to refuse.
 	// The binding selects the namespaces by ProjectRoot.releasedLabel.
 	//
 	//   - A person, by the authenticator's prefix, oidc:, is refused every
