@@ -1211,7 +1211,7 @@ entries have no hand step.
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
-| `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
+| `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
@@ -8526,13 +8526,26 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
 1.12.8. `Kargo` (`components/kargo.cue`) holds the names.
 
 - **What runs.** The chart's controller, management controller, webhook
-  server and hourly garbage collector, in `kargo`, restricted and outside
-  the mesh, as the other webhooks are. Not its API server, its UI or its
-  external webhooks server: nothing signs in to Kargo, and a `Warehouse`
-  polls. Projects, Warehouses and Stages are written with `kubectl`, by a
-  cluster admin. The chart's two namespaces of its own,
+  server, API server and hourly garbage collector, in `kargo`, restricted
+  and outside the mesh, as the other webhooks are, but for the API server's
+  pod (The web UI, below). Not its external webhooks server: a `Warehouse`
+  polls. Projects, Warehouses and Stages are written in the render, or with
+  `kubectl`, by a cluster admin. The chart's two namespaces of its own,
   `kargo-system-resources` and `kargo-shared-resources`, are reserved, so no
   claim can take them (`Projects.reserved`).
+- **The web UI.** The API server serves it at `https://kargo.$domain`, a
+  link on the start page. A person signs in through Keycloak with the public
+  `Client` `kargo` and PKCE, without Dex and with no secret to keep; Kargo's
+  own admin account is off. The members of `/platform/owners` are Kargo's
+  admins (`api.oidc.admins`), who may approve and promote `Freight`; nobody
+  else has a role, so Kargo refuses every request of anyone else who signs
+  in. The API server does not manage Secrets
+  (`api.secretManagementEnabled: false`), as the platform writes the ones
+  Kargo reads. The gateway terminates TLS and reaches the pod through the
+  mesh: the pod alone carries `istio.io/dataplane-mode: ambient`, and its
+  `AuthorizationPolicy` admits the gateway alone. It trusts Keycloak's
+  certificate as the controller trusts Quay's (below), so restart it too
+  after the root is rotated (`deploy/kargo-api`).
 - **The kinds.** `Project`, `ProjectConfig`, `Warehouse`, `Freight`, `Stage`,
   `Promotion`, `PromotionTask`, `ClusterPromotionTask`, `PromotionRequest`,
   `ClusterConfig` and `Target`, all `kargo.akuity.io/v1alpha1`. Argo CD
@@ -8600,7 +8613,7 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
 ```sh
 export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
 kubectl -n kargo get pods,certificate
-# kargo-controller, kargo-management-controller and kargo-webhooks-server Running;
+# kargo-api, kargo-controller, kargo-management-controller and kargo-webhooks-server Running;
 # the Certificate Ready True
 kubectl get mutatingwebhookconfiguration kargo \
   -o jsonpath='{.webhooks[0].clientConfig.caBundle}' | base64 -d | openssl x509 -noout -subject
@@ -8609,7 +8622,12 @@ kubectl auth can-i patch applications.argoproj.io -n argocd --as system:servicea
 # yes
 kubectl auth can-i patch applications.argoproj.io -n default --as system:serviceaccount:kargo:kargo-controller
 # no
+kubectl -n kargo get client.keycloak.holos.run kargo
+# Ready
 ```
+
+Then open the start page's Kargo link as a site owner and sign in: the UI
+lists the `Project` `seabank-promotion` on a cluster that promotes.
 
 ### Kyverno
 

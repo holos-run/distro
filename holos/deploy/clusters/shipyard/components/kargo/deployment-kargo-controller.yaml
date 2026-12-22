@@ -23,7 +23,7 @@ spec:
   template:
     metadata:
       annotations:
-        configmap/checksum: 98d2e451bc1ddc63f80857c084ca43b195bfd3fa85a8d55dd2cc77c32e7eda45
+        configmap/checksum: fcaa8378f33ddb9fe39e3ed6c975852a84fe2457563bc1f50cd1544d65dc03df
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kargo

@@ -71,10 +71,12 @@ IngressGateway: {
 		}
 	}
 	hosts: {
-		argocd:         _
-		headlamp:       _
-		hello:          _
-		kagent:         _
+		argocd:   _
+		headlamp: _
+		hello:    _
+		kagent:   _
+		// Kargo's web UI (Kargo.api), where the cluster names kargo.
+		if Takes.kargo {kargo: _}
 		keycloak:       _
 		"machines-api": _
 		// Coder, where the cluster names coder (Coder,

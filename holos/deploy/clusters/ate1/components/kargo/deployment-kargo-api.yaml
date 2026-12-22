@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: api
+    app.kubernetes.io/instance: kargo
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kargo
+    app.kubernetes.io/version: v1.12.8
+    helm.sh/chart: kargo-1.12.8
+  name: kargo-api
+  namespace: kargo
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: api
+      app.kubernetes.io/instance: kargo
+      app.kubernetes.io/name: kargo
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        configmap/checksum: 49c2b7b7644dc41d9a6d4af914f40acd1fddcef36a4ec008ea31dca2511fc11f
+        secret/checksum: d1de5656a573b5d57005b49b298a3441cfb54788b06b84fb66979d84ba7389a1
+      labels:
+        app.kubernetes.io/component: api
+        app.kubernetes.io/instance: kargo
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kargo
+        app.kubernetes.io/version: v1.12.8
+        helm.sh/chart: kargo-1.12.8
+        istio.io/dataplane-mode: ambient
+    spec:
+      containers:
+      - command:
+        - /usr/local/bin/kargo
+        - api
+        env:
+        - name: GOMEMLIMIT
+          valueFrom:
+            resourceFieldRef:
+              containerName: api
+              divisor: "1"
+              resource: limits.memory
+        - name: GOMAXPROCS
+          valueFrom:
+            resourceFieldRef:
+              containerName: api
+              divisor: "1"
+              resource: requests.cpu
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/private-ca
+        envFrom:
+        - configMapRef:
+            name: kargo-api
+        - secretRef:
+            name: kargo-api
+        image: ghcr.io/akuity/kargo:v1.12.8@sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+        name: api
+        ports:
+        - containerPort: 8080
+          name: h2c
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 5
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            cpu: 25m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+        volumeMounts:
+        - mountPath: /etc/ssl/private-ca
+          name: private-ca
+          readOnly: true
+      serviceAccountName: kargo-api
+      volumes:
+      - configMap:
+          name: private-ca
+        name: private-ca
