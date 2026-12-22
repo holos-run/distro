@@ -112,7 +112,9 @@ KRO: {
 	//   - on a cluster that names console-project-root, the owner group's
 	//     GroupMembership, for a ProjectRoot (ProjectRoot,
 	//     components/console-project-root.cue): a membership makes a person a member
-	//     of a Keycloak group, so no other platform definition writes one.
+	//     of a Keycloak group, so no other platform definition writes one;
+	//   - there, on a cluster with static sites, the Atespace, Certificate,
+	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites).
 	//
 	// kro-child-guard matches them whatever instance labels the object
 	// carries, an App's included, and refuses one whose instance is of any
@@ -157,6 +159,12 @@ KRO: {
 		group: "keycloak.holos.run"
 		resources: ["groupmemberships"]
 		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
+	}], [if ProjectRoot.sites.enabled for C in [
+		{group: "substrate.holos.run", resources: ["atespaces"]},
+		{group: "cert-manager.io", resources: ["certificates"]},
+		{group: "gateway.networking.k8s.io", resources: ["listenersets", "httproutes"]},
+	] {
+		C & {instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}}
 	}]])
 
 	// platformCRDs are the CRDs KRO generates for the platform's
@@ -203,6 +211,14 @@ KRO: {
 		// project-<name>, let the delegated writes' Backend and kubectl's
 		// forward the root's owner group.
 		if ProjectRoot.enabled {(PlatformAuthenticator.namespace): ["groupgrants"]}
+
+		// A ProjectRoot's atespace, and its part of the static sites' zone,
+		// where the cluster has them (ProjectRoot.sites).
+		if ProjectRoot.sites.enabled {
+			(PlatformController.atespaces.namespace): ["atespaces"]
+			(IngressGateway.namespace): ["certificates", "listenersets"]
+			(HolosAPI.namespace): ["httproutes"]
+		}
 	}
 
 	// namespaceLabels are the label prefixes and keys of a Namespace that
@@ -352,6 +368,14 @@ KRO: {
 					"": ["serviceaccounts"]
 					if DataServices.kinds.valkey != _|_ {apps: ["statefulsets"]}
 					if ProjectRoot.enabled {"keycloak.holos.run": ["groupmemberships"]}
+					// And the atespace, the wildcards, the listeners and the
+					// routes of the App's, where a ProjectRoot owns those
+					// kinds too (ProjectRoot.sites).
+					if ProjectRoot.sites.enabled {
+						"substrate.holos.run": ["atespaces"]
+						"cert-manager.io": ["certificates"]
+						"gateway.networking.k8s.io": ["httproutes", "listenersets"]
+					}
 				}
 			}
 		}

@@ -11,6 +11,8 @@ spec:
             apiVersion: v1
             kind: Namespace
             metadata:
+                annotations:
+                    console.holos.run/after-atespace: ${atespace.metadata.name}
                 labels:
                     console.holos.run/project-root: ${schema.metadata.name}
                     holos.run/project: ${schema.metadata.name}
@@ -378,6 +380,99 @@ spec:
                 - kind: ServiceAccount
                   name: holos-broker
                   namespace: holos-broker
+        - id: atespace
+          template:
+            apiVersion: substrate.holos.run/v1alpha1
+            kind: Atespace
+            metadata:
+                name: ${schema.metadata.name}
+                namespace: ate-system
+            spec:
+                deletionPolicy: Delete
+                editors:
+                    - user:system:serviceaccount:holos-api:holos-api
+                owners:
+                    - user:system:serviceaccount:${schema.metadata.name}:ate-client
+        - id: sitesCertificate
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                annotations:
+                    console.holos.run/after-projectNamespace: ${projectNamespace.metadata.name}
+                name: sites-project-${schema.metadata.name}
+                namespace: istio-ingress
+            spec:
+                dnsNames:
+                    - '*.${schema.metadata.name}.sites.marina.bank.internal'
+                issuerRef:
+                    group: cert-manager.io
+                    kind: ClusterIssuer
+                    name: private-ca
+                privateKey:
+                    algorithm: ECDSA
+                    size: 256
+                secretName: sites-project-${schema.metadata.name}-tls
+        - id: sitesListener
+          template:
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: ListenerSet
+            metadata:
+                annotations:
+                    console.holos.run/after-sitesCertificate: ${sitesCertificate.metadata.name}
+                name: sites-project-${schema.metadata.name}
+                namespace: istio-ingress
+            spec:
+                listeners:
+                    - allowedRoutes:
+                        kinds:
+                            - group: gateway.networking.k8s.io
+                              kind: HTTPRoute
+                        namespaces:
+                            from: Selector
+                            selector:
+                                matchExpressions:
+                                    - key: kubernetes.io/metadata.name
+                                      operator: In
+                                      values:
+                                        - holos-api
+                      hostname: '*.${schema.metadata.name}.sites.marina.bank.internal'
+                      name: sites
+                      port: 443
+                      protocol: HTTPS
+                      tls:
+                        certificateRefs:
+                            - kind: Secret
+                              name: sites-project-${schema.metadata.name}-tls
+                        mode: Terminate
+                parentRef:
+                    group: gateway.networking.k8s.io
+                    kind: Gateway
+                    name: ingress
+        - id: sitesRoute
+          template:
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+                annotations:
+                    console.holos.run/after-sitesListener: ${sitesListener.metadata.name}
+                labels:
+                    api.holos.run/static-sites-project: ${schema.metadata.name}
+                name: sites-${schema.metadata.name}
+                namespace: holos-api
+            spec:
+                hostnames:
+                    - '*.${schema.metadata.name}.sites.marina.bank.internal'
+                parentRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: ListenerSet
+                      name: sites-project-${schema.metadata.name}
+                      namespace: istio-ingress
+                      sectionName: sites
+                rules:
+                    - backendRefs:
+                        - name: holos-api-actors
+                          port: 80
     schema:
         additionalPrinterColumns:
             - jsonPath: .spec.owners

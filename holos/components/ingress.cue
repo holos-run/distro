@@ -172,9 +172,10 @@ IngressGateway: {
 
 	// listenerSets is whether the Gateway admits ListenerSets, from its own
 	// namespace alone, which only git writes: on a cluster with a claim,
-	// each of which adds its listener that way (claimed, below). Elsewhere
-	// there is none to admit.
-	listenerSets: len(claimed) > 0
+	// each of which adds its listener that way (claimed, below), or where a
+	// console project's root adds one (ProjectRoot.sites). Elsewhere there is
+	// none to admit.
+	listenerSets: len(claimed) > 0 || ProjectRoot.sites.enabled
 
 	// #Claim is a claim's own zone on the gateway, <claim>.<domain>, where the
 	// claim's route has its hostname, <host>.<claim>.<domain> (#Project.route).
