@@ -23,7 +23,7 @@ spec:
   template:
     metadata:
       annotations:
-        configmap/checksum: de2552321d50cae2a71ba7fc4d39392d2e3b9e770e502ee6c7e865680a38533b
+        configmap/checksum: bd9d61438559f645f2a113fa7e9d14208b894e3e65d4d23c0835be52fc4d001a
       labels:
         app.kubernetes.io/component: kubernetes-webhooks-server
         app.kubernetes.io/instance: kargo

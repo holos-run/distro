@@ -493,8 +493,11 @@ registry: [
 	{name: "kyverno", priority: "optional"},
 	// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
 	// neither prunes nor deletes, its controllers, its webhook server with a
-	// serving certificate from the private CA, and the Role that lets its
-	// controller patch Argo CD's Applications. It needs cert-manager, the
+	// serving certificate from the private CA, its API server, which serves
+	// the web UI, with its route and Keycloak client, and the Role that lets
+	// its controller patch Argo CD's Applications. It needs the ingress
+	// gateway, holos-controller's Client and the Instance from
+	// keycloak-realm, cert-manager, the
 	// private-ca ClusterIssuer and its policy, trust-manager's private-ca
 	// bundle, through which it trusts the cluster's Quay, and Argo CD, whose
 	// Applications it promotes into. Nothing the platform renders needs it

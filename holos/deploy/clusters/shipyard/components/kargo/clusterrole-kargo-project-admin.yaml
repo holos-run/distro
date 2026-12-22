@@ -13,7 +13,6 @@ rules:
   - ""
   resources:
   - configmaps
-  - secrets
   - serviceaccounts
   verbs:
   - '*'
