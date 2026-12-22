@@ -1,0 +1,71 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-binding
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: '["delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k, k in request.userInfo.?extra.orValue({}))'
+          name: delegated
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - holosagents
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - workerdeployments
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - workerresourcetemplates
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - projectroots
+    validations:
+        - expression: 'variables.project != '''' && variables.kind != '''' && variables.name != '''' && variables.requestid != '''' && variables.kind == request.kind.kind && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)'
+          message: A delegated write is for the one object its record names.
+          messageExpression: '''binding: the record of request '' + variables.requestid + '' is for '' + variables.kind + '' '' + (variables.root ? '''' : variables.project + ''/'') + variables.name + '', not '' + request.kind.kind + '' '' + (request.?namespace.orValue('''') != '''' ? request.namespace + ''/'' : '''') + request.name + ''.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.extra
+          name: extra
+        - expression: 'size(variables.extra[?''delegated.holos.run/project''].orValue([])) == 1 ? variables.extra[''delegated.holos.run/project''][0] : '''''
+          name: project
+        - expression: 'size(variables.extra[?''delegated.holos.run/kind''].orValue([])) == 1 ? variables.extra[''delegated.holos.run/kind''][0] : '''''
+          name: kind
+        - expression: 'size(variables.extra[?''delegated.holos.run/name''].orValue([])) == 1 ? variables.extra[''delegated.holos.run/name''][0] : '''''
+          name: name
+        - expression: 'size(variables.extra[?''delegated.holos.run/request-id''].orValue([])) == 1 ? variables.extra[''delegated.holos.run/request-id''][0] : '''''
+          name: requestid
+        - expression: request.resource.group == 'console.holos.run' && request.resource.resource == 'projectroots'
+          name: root

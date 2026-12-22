@@ -11,7 +11,7 @@ spec:
           name: kro
         - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["App","Claim","MachinesAPI"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'')'
           name: not-an-app-child
-        - expression: '!((request.resource.group == '''' && request.resource.resource in ["serviceaccounts"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') || (request.resource.group == ''apps'' && request.resource.resource in ["statefulsets"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') || (request.resource.group == ''networking.k8s.io'' && request.resource.resource in ["networkpolicies"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run''))'
+        - expression: '!((request.resource.group == '''' && request.resource.resource in ["serviceaccounts"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') || (request.resource.group == ''apps'' && request.resource.resource in ["statefulsets"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') || (request.resource.group == ''networking.k8s.io'' && request.resource.resource in ["networkpolicies"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''HolosAgent'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'') || (request.resource.group == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run''))'
           name: not-an-owned-child
     matchConstraints:
         resourceRules:
@@ -24,8 +24,6 @@ spec:
                 - UPDATE
                 - DELETE
               resources:
-                - limitranges
-                - resourcequotas
                 - serviceaccounts
                 - services
             - apiGroups:
@@ -38,16 +36,6 @@ spec:
                 - DELETE
               resources:
                 - deployments
-            - apiGroups:
-                - authenticator.holos.run
-              apiVersions:
-                - '*'
-              operations:
-                - CREATE
-                - UPDATE
-                - DELETE
-              resources:
-                - groupgrants
             - apiGroups:
                 - cert-manager.io
               apiVersions:

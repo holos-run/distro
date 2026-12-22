@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "45"
+    name: holos-broker
+    namespace: argocd
+spec:
+    destination:
+        server: https://kubernetes.default.svc
+    ignoreDifferences:
+        - group: ""
+          jsonPointers:
+            - /data
+            - /stringData
+          kind: Secret
+          name: holos-broker-provisioning
+          namespace: holos-broker
+        - group: apps
+          kind: StatefulSet
+          managedFieldsManagers:
+            - holos-broker-emergency-update
+          name: holos-broker
+          namespace: holos-broker
+    project: platform
+    source:
+        path: holos/deploy/clusters/shipyard/components/holos-broker
+        repoURL: https://github.com/holos-run/distro.git
+        targetRevision: main
+    syncPolicy:
+        automated:
+            prune: true
+            selfHeal: true
+        retry:
+            backoff:
+                duration: 5s
+                factor: 2
+                maxDuration: 3m
+            limit: 10
+        syncOptions:
+            - ServerSideApply=true
+            - RespectIgnoreDifferences=true

@@ -25,7 +25,7 @@ const (
 )
 
 // TestProjectRootRender checks what the committed render gives the
-// ProjectRoot kind on marina, the one cluster that names console-project-root: a
+// ProjectRoot kind on marina, which names console-project-root: a
 // cluster-scoped definition of its own with no Claim child and no readyWhen,
 // whose children are the ones kro-child-guard admits; KRO's role on the kind
 // and its status; the kind's CRD among the ones kro-crd-guard admits; KRO's
@@ -166,7 +166,7 @@ func TestProjectRootRender(t *testing.T) {
 		t.Errorf("kro:children does not grant groupmemberships")
 	}
 
-	for _, cluster := range []string{"shipyard", "treasury"} {
+	for _, cluster := range []string{"treasury"} {
 		if _, err := os.Stat(filepath.Join("..", "deploy", "clusters", cluster, "components", "console-project-root")); err == nil {
 			t.Errorf("%s renders console-project-root, which it does not name", cluster)
 		}

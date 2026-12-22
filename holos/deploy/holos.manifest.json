@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f44719b93e61fddf4379274054e7b3583c181462f5ddad1e6e4eaba9894428c8",
+  "tree": "1378d15cf5f8dcb536d7704cfd12fb04e780a135a788cd3954474a9ce7d6c6b3",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18814,7 +18814,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "e615a24e3eebaef91b22d15d4c36f82e30f18fda217e93d7764aa0123e1afbeb"
+        "sha256": "934ffbde2c0084be592255e2ef20476e7b4b52ac22cb515e217fd5bbfb88ab6c"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -18838,7 +18838,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-groupgrants.yaml",
       "digest": {
-        "sha256": "6821c9b1d6a6fe4f9bddb1d456fce7955192375b446db62dd5ff74476bc42ab4"
+        "sha256": "62c50e5496cc1103333b863dcf4d11fa7ec612ddc61bf99e23a4b0266e503b4c"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -18894,7 +18894,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
-        "sha256": "f8bcf53b55386ab8dbfbfa5de2aa56361d0c17734ccf05776ad10880146e3820"
+        "sha256": "2fe5c0c729a0b454254fc9fd2caebbec61151e07f677568d2d396e70eec07182"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -19102,7 +19102,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "dac10befc7cc7e780ee9e3a166f8fa6873c8f2769d3b04b3ea6b6a36611bcb53"
+        "sha256": "9a615cf48c9032934910a3f27085509a61e771c9b84b24be463ce51b9772b870"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -19156,6 +19156,14 @@
       "task": "shipyard:argocd-apps:slice"
     },
     {
+      "path": "clusters/shipyard/components/argocd-apps/application-console-project-root.yaml",
+      "digest": {
+        "sha256": "fb0267cd709e71fc2d6f69e1f53cdb12f73476864714731bc7213327541bb217"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:slice"
+    },
+    {
       "path": "clusters/shipyard/components/argocd-apps/application-coredns.yaml",
       "digest": {
         "sha256": "6d3f4e93843f82713d4e8c1b88a57154ca9336fd7db997127af772470b1de009"
@@ -19199,6 +19207,14 @@
       "path": "clusters/shipyard/components/argocd-apps/application-holos-agent.yaml",
       "digest": {
         "sha256": "68512a7f070c40bbcc524fbfbcb944d5124938a2e8104c4a28eba7a6497fda0f"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/argocd-apps/application-holos-broker.yaml",
+      "digest": {
+        "sha256": "3836ac00e55055574a374ede4237ff2b1ff1820bf8d02f4e1cdd05b9265c58c7"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -19334,7 +19350,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-holos-run.yaml",
       "digest": {
-        "sha256": "df4b396744c2f964e65b1aba469041ca3e160498e003ee1cfccedd7877f98e70"
+        "sha256": "9a9af7e1d0fbac5ba51a40c100879c16d044f98258cf33b2e06711a88af807ad"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -19342,7 +19358,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-previews.yaml",
       "digest": {
-        "sha256": "d8810e7a9b867e1825fde314bc544ea1a64467e90a242f2cbbf1bd7ae3247781"
+        "sha256": "279a908da79c199676631bb622c8eca68c8313e3c8c4c39f06b34e2e696b146f"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -19350,7 +19366,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "c240971bae8cf6fd60be3e35be72ddc5e9386f7e6e885b76b4d6def290f1bb4d"
+        "sha256": "b1dfcb918c538f1a2d9acb0f5ada39500c889e6afe74c71dcae2ace21fbbd4ef"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -20908,6 +20924,190 @@
       "task": "shipyard:cloudnative-pg:slice"
     },
     {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "9f0f7b9704e0a0fd31e176ddf19e5951d825870c515946bb007d951b1e497463"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-delegated-writes-contracts.yaml",
+      "digest": {
+        "sha256": "607d45596cfcd989ed1aa3dd29a9bb2ec634511632a1189ebf0b06d2802a064d"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-delegated-writes-identity.yaml",
+      "digest": {
+        "sha256": "4a887490d9131dccfb51f47417c243c49e5bd9fd6a9d0bb73d301b38beda3ec7"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-project-root-broker-owners.yaml",
+      "digest": {
+        "sha256": "1b2edb9f3b8c702caa7933ff10a880563b4d73228112aa696764a093571d9628"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-project-root-claimer.yaml",
+      "digest": {
+        "sha256": "a1e595f5c8303cff18af33649ca5bb5b3d24bbb58db7f3d38297ac3a6de66fcb"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrole-project-root-kubectl-identity.yaml",
+      "digest": {
+        "sha256": "aa4d2e8ff68610ef186198ce2d610b35f6b3969dc410d7364f635d16dcb58dea"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrolebinding-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "575cb8842d8ec06fd23a99b86a2d56c36d3ad46b637d378538461a06d5b19b2c"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrolebinding-delegated-writes-identity.yaml",
+      "digest": {
+        "sha256": "0fad524034f6a5146383a12b5ed4dd4d0d96a7256dee99ca99da4bf7d1d05ca6"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrolebinding-project-root-broker-owners.yaml",
+      "digest": {
+        "sha256": "1f7c1ed1333e99010530b6876d2a089a702d5e96f8487aa0215e50f5f71b6492"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrolebinding-project-root-claimer.yaml",
+      "digest": {
+        "sha256": "d88795018f9fc81bae9d1b4c29eff197d4b7ec3720ddf7f59ee7b804a13e8c59"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/clusterrolebinding-project-root-kubectl-identity.yaml",
+      "digest": {
+        "sha256": "3d75dffb86a2e7e25d2322cb660c44eb8e4954e0d47ed218fb1ebdca4b718505"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
+      "digest": {
+        "sha256": "429675d495ab6751430ab34a6f6a52ed2183387900d94721f307113add120f20"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
+      "digest": {
+        "sha256": "18cf11341047f85e3dc893b54526a54cdd6adb51dafa43bf488296cffb5a27df"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-configmap-guard.yaml",
+      "digest": {
+        "sha256": "007fc7734f8a1cdf5f4c522bf85990329c07f5807b621af670c218149a38720f"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
+      "digest": {
+        "sha256": "82ddd9d71ba0f8a5240ff1fb5e1c4a537018612d0efbdfc10fde71718786ae0b"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-pairing.yaml",
+      "digest": {
+        "sha256": "ed66a6bd6f7cb0e55edb67d974b5c652e4785786809a55b10a6ac28521847371"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
+      "digest": {
+        "sha256": "fd604abb4cfaa8fc11cce7a529b018d9065a6e61ae2732b581e7cf9608a6248c"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-binding.yaml",
+      "digest": {
+        "sha256": "674dc89851981bb20b6370f64164bc615a58d21bd1e16bf64792597c1e7fdf46"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-configmap-guard.yaml",
+      "digest": {
+        "sha256": "3834036e811f0061d3ea975343cf099f3d42f89ef8a2091bb85ff39f5f3b7108"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-names.yaml",
+      "digest": {
+        "sha256": "c26ba1c68f07e2d4edf44758b7c524904c9d7fc758db7c1702a1e48e51b58ade"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing-delete.yaml",
+      "digest": {
+        "sha256": "68058aab55c8472219662acd1378fc23d210f8ebd729397bd96625314bf1117d"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing.yaml",
+      "digest": {
+        "sha256": "1b514b91ac5d99410fd5cb61a4ea1daf0cf36e4e2f647c7a27965c8750143a07"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-writers.yaml",
+      "digest": {
+        "sha256": "0f9b685c4e4dc241e3721193520655d98af7369955a362715578e7c62f986e8c"
+      },
+      "component": "shipyard:console-project-root",
+      "task": "shipyard:console-project-root:slice"
+    },
+    {
       "path": "clusters/shipyard/components/coredns/clusterrole-coredns.yaml",
       "digest": {
         "sha256": "4971286020c475278d3a140fa093e0e8e9f7fb07a11b28cbf96c984d13c50f64"
@@ -21494,10 +21694,210 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
+        "sha256": "2d2f14ec5f3c91a0a05e67845d09d8c94daa7b70b892bde88dd3dffd2743ccff"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/ciliumnetworkpolicy-holos-broker-egress.yaml",
+      "digest": {
+        "sha256": "e4494cdb851fc52b87d3aee3cb28e5737f9c3299859c5f789c06cc88ff074913"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/claimpolicy-default.yaml",
+      "digest": {
+        "sha256": "6a5a3b8a8be626ced01dd504b1a41c9555a92f461dcf0d8f09c039b0b94017ea"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/clusterrole-holos-broker-seed.yaml",
+      "digest": {
+        "sha256": "8e19c4744fddaf57125f985a04ea1213307315b38303d508981e13a035ecaf8a"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/clusterrole-holos-broker.yaml",
+      "digest": {
+        "sha256": "c9635659abfb11798c4cd6b32001fcd503a61919010d7529ab878203d87cb5a2"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/clusterrolebinding-holos-broker.yaml",
+      "digest": {
+        "sha256": "60c7471c400a91f545602ebb2a879ad4a59c4f40c56060c7fd9537ad176002f5"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/configmap-holos-broker-placements.yaml",
+      "digest": {
+        "sha256": "4aa503f74553ded5396f7c3e6746a3109000c464e3e15f68d9751a64c34ea87b"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/configmap-holos-broker-status.yaml",
+      "digest": {
+        "sha256": "384a2e134fd4789bb22103ae02970dba1541bfb7b90764c37f5e44e22342bbe9"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/customresourcedefinition-claimpolicies.console.holos.run.yaml",
+      "digest": {
+        "sha256": "5652c5d9542ae8287c2b89e18a441b16c08908ecaba4b37433b3d0fe724849bf"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/namespace-holos-broker.yaml",
+      "digest": {
+        "sha256": "22b8c3bd60714243dc75f90d85587d55f43677a4b4a7ee99c45c10fc903eee12"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/networkpolicy-default-deny-ingress.yaml",
+      "digest": {
+        "sha256": "15fb91115bc0662a69244f9df6db00e6c889fba135ca427263d0d32bb9ce3afb"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/role-holos-broker-emergency-update.yaml",
+      "digest": {
+        "sha256": "a938074e8865310d4fb586d0bb9feb6d17c8d997580cf927ab0f145a13a3ef0d"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/role-holos-broker.yaml",
+      "digest": {
+        "sha256": "178054e7e87feacede7367fd45fa9471cd5a290a63c69c7a3d58bf861f4b1668"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/rolebinding-holos-broker-emergency-update.yaml",
+      "digest": {
+        "sha256": "2d9db915781dd5aa4909b949bb7ed81ae46a8e96a92e95327d390c4139604894"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/rolebinding-holos-broker.yaml",
+      "digest": {
+        "sha256": "ce326141f88a10d85313508223a5619694b666d8621862027de3e1787654287d"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/secret-holos-broker-provisioning.yaml",
+      "digest": {
+        "sha256": "3f44bcf214a905956552019aa882c07e2076d14b8540acae090e9124f6fb0edf"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/serviceaccount-holos-broker.yaml",
+      "digest": {
+        "sha256": "4982ade6bd3ea6cec83e6cda20346012d8d1341b20eb4c368fcf8567135b6b79"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/statefulset-holos-broker.yaml",
+      "digest": {
+        "sha256": "ab7d0e0f011e560c155fd5a29a16a602fd6135b575b3fb0bc49e2190349d0377"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-adopt-label.yaml",
+      "digest": {
+        "sha256": "39d71f42ed076a34d2652f4f83584a42bee8a2d5002ae9dec0560061603bbca5"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-emergency-update.yaml",
+      "digest": {
+        "sha256": "c1ca5a65f91be761261e5768be161322aa39ea5556ef640bc4a5cbc6c391e1b5"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
+      "digest": {
+        "sha256": "1476f79791be05ce8c10ccce25a886f0acd812c747610ac4774c4ad93b5978b0"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-release-deletes.yaml",
+      "digest": {
+        "sha256": "58dd1945ff78847956b8757818bd584ae770612ba4531c76b64e2b945a903c5a"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-adopt-label.yaml",
+      "digest": {
+        "sha256": "9221cc4a4f882bf6b78efa81c32c05ed260a08e714439e85a9083c00e0bcfd41"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-emergency-update.yaml",
+      "digest": {
+        "sha256": "64c5b1091473cc591498f0e1b04135f535ebb288c495e585e9b26a71c01cdf9b"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-namespace-label.yaml",
+      "digest": {
+        "sha256": "3a586f65031ad942d7c9151da129479ed9bcb64d80873c398dafa651241b92b4"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-release-deletes.yaml",
+      "digest": {
+        "sha256": "db6cdb38e3328e6b524e6dc1a1bf06c775de8118635a0131c56b80840531329f"
+      },
+      "component": "shipyard:holos-broker",
+      "task": "shipyard:holos-broker:slice"
     },
     {
       "path": "clusters/shipyard/components/ingress-gateway/certificate-apps-wildcard.yaml",
@@ -22894,7 +23294,7 @@
     {
       "path": "clusters/shipyard/components/kro/clusterrole-kro:children.yaml",
       "digest": {
-        "sha256": "e528bd46bb44bf1a8a93ba4303b404adb27f1247241460d5b4e0b8406909143a"
+        "sha256": "f967cf67a3baff62e95987acdb77f512d43c3bd3128682dea95184bf8f524e98"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -22902,7 +23302,7 @@
     {
       "path": "clusters/shipyard/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "5102af1c02b3d98d4e70149bc84a4e779b687b2943e5c9db25f38a1bc1c9aeda"
+        "sha256": "067221d40c36eaed7d6845d552c42e94a63c505ed5ebc76f762c5461624f2485"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -22927,6 +23327,14 @@
       "path": "clusters/shipyard/components/kro/clusterrole-kro:holos-agent.yaml",
       "digest": {
         "sha256": "61dd136cb55df390e13038a4288c15ab2bd013966ba0fa98659c5a193f1dbf36"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/clusterrole-kro:project-root.yaml",
+      "digest": {
+        "sha256": "63473bf1335e2fdd9d714f04e27fe3bb83e1d7e231a810d830c07a3387c1104d"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -22990,7 +23398,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "3d4057c0027c0ebfa5465b93514a7f63c1acd5d6112dc942e4ab2675750b0ac5"
+        "sha256": "7a1f47597dd38de36b57ee13d7b603ae2636d1b126c6a6c842405c053de70c1e"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -23006,7 +23414,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "1d17b2258650f90954ac27ff9c4c9dee6edabb02164a1fd6170dc7a5eb4b8bf7"
+        "sha256": "7feb4387d731cea5e5627051b035d1dde683b3563cd37f488ecb612e41692f11"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -24030,7 +24438,7 @@
     {
       "path": "clusters/shipyard/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "b4c701f92c6b28b1cb7916cdacfbf0d568aa2e7ff0b1d7596c114c07505d1841"
+        "sha256": "c72be19acaf98709fd6457dcbbf504cf09cc2ef3212467e190ce86047ee2503f"
       },
       "component": "shipyard:private-ca",
       "task": "shipyard:private-ca:slice"
@@ -24110,7 +24518,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/application-holos-run.yaml",
       "digest": {
-        "sha256": "002dd575d1c4afa49a0819fad1a5c8ca5a9a45c08089d298a61e394c20945e83"
+        "sha256": "64e339272c9e01e749706398e5f1ddb87b6f170349f7c7432c5333e487c8b99e"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -24118,7 +24526,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/appproject-holos-run.yaml",
       "digest": {
-        "sha256": "d44a74fb49b8904991f1dd773bfff6b977fbb07302fd12587fd7b6f3593db457"
+        "sha256": "bee33e4a83b3978374475a68e93ed0c957c72e4545e1c4f55ae8ae2df5330e19"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -24350,7 +24758,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/application-previews.yaml",
       "digest": {
-        "sha256": "b1ef3c83dce670044fd2c9f0b2a8c7ff8020b12ed2bb21fb7759d8698916e4cd"
+        "sha256": "340f9ea601f43f56c00fbd3834b815ab1d31454a8f9d0808fd35b246cf244a5d"
       },
       "component": "shipyard:project-previews",
       "task": "shipyard:project-previews:slice"
@@ -24358,7 +24766,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/appproject-previews.yaml",
       "digest": {
-        "sha256": "70fdfbd1d75148bd6437e8904b4807d439a0e65059b2412036a643da5da11534"
+        "sha256": "666f9edfc501e5c9df0076c1c72e8918b787557cb27e1b726073e3a944de0c39"
       },
       "component": "shipyard:project-previews",
       "task": "shipyard:project-previews:slice"
@@ -24750,7 +25158,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/application-temporal-smoke.yaml",
       "digest": {
-        "sha256": "4bd7ccb4ba6b120f3edfce8249b22b189cebb37be7c389a15b1673283dec4271"
+        "sha256": "6f573c16e489c76cf85cc398ba1114f9db02cf819c476853c8a7ebf0acb52636"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -24758,7 +25166,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/appproject-temporal-smoke.yaml",
       "digest": {
-        "sha256": "d470275ca74f6f2974903c1135723774ca64e84f29a0feb103f7aa170231c540"
+        "sha256": "306fae1074e0da7bf7fbab21df77e74522c4455cac2a0b0ff2124af62a2088e9"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -25956,6 +26364,22 @@
       "task": "shipyard:rustfs:slice"
     },
     {
+      "path": "clusters/shipyard/components/seabank-authenticator/authorizationpolicy-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "cc76862d917f320dd14e60274b233ca8ebd1cb94f533db21b0576716c59dda8d"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/authorizationpolicy-delegated-writes.yaml",
+      "digest": {
+        "sha256": "a694ec071cd64cfe66593525f83b0b8b3efb4a6beeb07890c3c2921841c4aa2b"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
       "path": "clusters/shipyard/components/seabank-authenticator/authorizationpolicy-k8s.yaml",
       "digest": {
         "sha256": "0eb0329e16e4da4a6bfd40a2b2e2d648bd56e418ffbcf6f5482bf121bff1b767"
@@ -25980,9 +26404,25 @@
       "task": "shipyard:seabank-authenticator:slice"
     },
     {
+      "path": "clusters/shipyard/components/seabank-authenticator/backend-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "086f14932b4ddf3e783be8f467277ad3c7beabb0ffab298f39b087ac4567df82"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/backend-delegated-writes.yaml",
+      "digest": {
+        "sha256": "dde62b74c834973ef096fe71ba4223150031515ec0ccbad07ba2291c433a9884"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
       "path": "clusters/shipyard/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "60d5c69f55346b3abe6e3e426129725973c7929cb7203a78ba6b507ba9d3ea63"
+        "sha256": "fa3a13aeac209bdfeff4d795c47da93941550afc4c12aabef20ddd768e1aa618"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -25990,7 +26430,23 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/backend-secrets-manager.yaml",
       "digest": {
-        "sha256": "e56a1e86a630b46bfebafcaea8f19177f730876b79079b7157929bc90eef9942"
+        "sha256": "526332c6d08cae999cd7fc7d2e7b4d96f7681c55544af71277fae8df87bc3691"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/certificate-k8s-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "14260576e977b1eb626a5ab3dc3913cf2045036458d40f60ddd4a1ef3e3c314c"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/certificate-k8s-delegated-writes.yaml",
+      "digest": {
+        "sha256": "414ea7599413de77695b5980272cbdca84b1c6d44ab753d46a7d3c08c592741b"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26062,7 +26518,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
+        "sha256": "4d02111e35c760dfd04c5ef1916fbdbe54b746e6dd0c32a8882cb61ee7982ded"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26078,7 +26534,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
+        "sha256": "e45db6c128762d1eaae79dae29d8078d612bc82992a43127ed3eb7a416fc3670"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26094,7 +26550,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "91855756327641c58247f15d3ce8934f521c501cdfe50a985ba927b7dc4aaa91"
+        "sha256": "c199477e6181e78f80d1ff765289aa4a27e043e0c625d636f88dee5b29223a4b"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26102,7 +26558,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "9b610869a693a4de3d782703b67be879dae5a0fe87b1b57df071034ef1731c18"
+        "sha256": "64a5febd809a83cb4e3080fa7cb0280ca85378b75376703bb521dc65a4a0de8d"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26116,9 +26572,25 @@
       "task": "shipyard:seabank-authenticator:slice"
     },
     {
+      "path": "clusters/shipyard/components/seabank-authenticator/networkpolicy-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "c2ca829b81080d8569161628157c8877e4ed83f8410c7d707590dcda79039658"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/networkpolicy-delegated-writes.yaml",
+      "digest": {
+        "sha256": "0cedaa09a0fb0f36f5c6a07a6b1a27ace183af1b842d96d2fa001dffe98c5cff"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
       "path": "clusters/shipyard/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
       "digest": {
-        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
+        "sha256": "f2c8c1c1cda8709a8a0684ac1047860df7072743af62769b31c6105b07cc2691"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26134,7 +26606,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
+        "sha256": "919361af6c16944d764165f6dde8bab100cf97468a62710a0b272a83a2caa93a"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26143,6 +26615,22 @@
       "path": "clusters/shipyard/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/service-k8s-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "ee224a0438548499804075bff989f19409d4b6398715300eb5876496f6b32a85"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/service-k8s-delegated-writes.yaml",
+      "digest": {
+        "sha256": "cbc39398fa588817903b5b033f0fab0858d7842e9793f53419afa37f7679e929"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"
@@ -26159,6 +26647,22 @@
       "path": "clusters/shipyard/components/seabank-authenticator/service-seabank-authenticator.yaml",
       "digest": {
         "sha256": "7795cb81a5a2f7dd5a6138c6515fa58fea69455b32cd2d1733e7cb0b7b076b4b"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/serviceaccount-delegated-first-write.yaml",
+      "digest": {
+        "sha256": "a74fdd46b874454b761818a5e4ef49d07dd277c6227afebe1fe9d66becb93d74"
+      },
+      "component": "shipyard:seabank-authenticator",
+      "task": "shipyard:seabank-authenticator:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/serviceaccount-delegated-writes.yaml",
+      "digest": {
+        "sha256": "8bbcad52e1f82974a9ce96dc0370370a0b994386b5f4a94e500c805a2fe5784a"
       },
       "component": "shipyard:seabank-authenticator",
       "task": "shipyard:seabank-authenticator:slice"

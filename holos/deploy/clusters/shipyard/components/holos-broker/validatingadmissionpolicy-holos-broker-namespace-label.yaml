@@ -1,0 +1,53 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: holos-broker-namespace-label
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:holos-broker:holos-broker'
+          name: broker
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - namespaces
+                - namespaces/status
+                - namespaces/finalize
+    validations:
+        - expression: request.operation == 'UPDATE' && request.?subResource.orValue('') == ''
+          messageExpression: '''The platform broker may not '' + request.operation.lowerAscii() + '' Namespace '' + request.name + (request.?subResource.orValue('''') != '''' ? ''/'' + request.subResource : '''') + '': it changes one label of a Namespace, and nothing else'''
+          reason: Forbidden
+        - expression: object.spec == oldObject.spec && object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && object.metadata.?labels.orValue({}).all(k, k == 'console.holos.run/adopt' || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, k == 'console.holos.run/adopt' || k in object.metadata.?labels.orValue({}))
+          messageExpression: '''The platform broker may change only the label console.holos.run/adopt of Namespace '' + request.name + '', and nothing else of it'''
+          reason: Forbidden
+        - expression: '!(''console.holos.run/adopt'' in object.metadata.?labels.orValue({})) || object.metadata.?labels.orValue({})[''console.holos.run/adopt''] == request.name'
+          messageExpression: '''The platform broker may set the label console.holos.run/adopt of Namespace '' + request.name + '' to '' + request.name + '' alone, the namespace\''s own name'''
+          reason: Invalid
+        - expression: '!variables.changed || !(request.name in ["api","app","app-definition","approver-policy","argocd","argocd-apps","ate","ate-system","ate-workers","ateone","bob","candidates","ceph-csi-rbd","cert-manager","checkout","choria","cilium","cilium-resources","cilium-secrets","claimers","cloudnative-pg","cnpg-system","coder","coder-agents","console-project-root","coredns","default","demo","external-secrets","gateway-api","headlamp","hello","hello-app","hello-two","holos-agent","holos-api","holos-broker","holos-run","ingress-gateway","istio-base","istio-cni","istio-ingress","istio-system","istiod","jeff","k8s","kagent","kagent-crds","kargo","kargo-shared-resources","kargo-system-resources","keycloak","keycloak-operator","keycloak-realm","kro","kyverno","ledger","local-path","local-path-storage","machines-api","management-namespaces","metrics-server","microvm-test","payments","platform","podcertificate-controller-system","pr-previews","practice-manager","previews","previews-team","private-ca","private-ca-bundle","project-ateone","project-checkout","project-choria","project-hello-app","project-hello-two","project-holos-run","project-ledger","project-payments","project-practice-manager","project-previews","project-previews-team","project-sample","project-tax-assistant","project-temporal-smoke","quay","render-worker","rustfs","sam-okafor","sample","seabank-authenticator","seabank-controller","secrets","secrets-manager","signin","sites","stacks","start","substrate","substrate-shim","svc-quay-controller","tax-assistant","temporal","temporal-grpc","temporal-smoke","temporal-system","temporal-worker-controller","temporal-worker-controller-crds","toolhive","toolhive-crds","toolhive-operator","toolhive-system","trust-manager","trusted","ztunnel"] || ["kube-","seabank-","project-"].exists(p, request.name.startsWith(p)))'
+          messageExpression: '''The platform broker may not mark Namespace '' + request.name + '' with console.holos.run/adopt: the platform reserves its name'''
+          reason: Forbidden
+        - expression: '!variables.changed || !(oldObject.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].hasValue())'
+          messageExpression: '''The platform broker may not mark Namespace '' + request.name + '' with console.holos.run/adopt: Argo CD tracks it'''
+          reason: Forbidden
+        - expression: '!variables.changed || !(oldObject.metadata.?labels.orValue({})[?''applyset.kubernetes.io/part-of''].hasValue())'
+          messageExpression: '''The platform broker may not mark Namespace '' + request.name + '' with console.holos.run/adopt: a KRO instance owns it'''
+          reason: Forbidden
+        - expression: '!variables.changed || !(oldObject.metadata.?labels.orValue({})[?''console.holos.run/project-root''].hasValue())'
+          messageExpression: '''The platform broker may not mark Namespace '' + request.name + '' with console.holos.run/adopt: it is a project root\''s'''
+          reason: Forbidden
+        - expression: '!variables.changed || !(oldObject.metadata.?labels.orValue({}).exists(k, k.startsWith(''pod-security.kubernetes.io/'') || k == ''ate.dev/api-access'' || k == ''machines.holos.run/app''))'
+          messageExpression: '''The platform broker may not mark Namespace '' + request.name + '' with console.holos.run/adopt: it carries one of the labels pod-security.kubernetes.io/*, ate.dev/api-access, machines.holos.run/app, which a project\''s namespace may not have'''
+          reason: Forbidden
+    variables:
+        - expression: ('console.holos.run/adopt' in object.metadata.?labels.orValue({})) != ('console.holos.run/adopt' in oldObject.metadata.?labels.orValue({})) || object.metadata.?labels.orValue({})[?'console.holos.run/adopt'].orValue('') != oldObject.metadata.?labels.orValue({})[?'console.holos.run/adopt'].orValue('')
+          name: changed

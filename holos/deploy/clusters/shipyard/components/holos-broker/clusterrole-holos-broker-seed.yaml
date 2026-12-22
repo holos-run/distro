@@ -1,0 +1,39 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-seed
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - holos-agent-provisioning
+      resources:
+        - secrets
+      verbs:
+        - create
+        - patch
+    - apiGroups:
+        - ""
+      resourceNames:
+        - holos-agent-status
+      resources:
+        - configmaps
+      verbs:
+        - get
+    - apiGroups:
+        - console.holos.run
+      resourceNames:
+        - holos-agent
+      resources:
+        - holosagents
+      verbs:
+        - delete
+    - apiGroups:
+        - rbac.authorization.k8s.io
+      resources:
+        - rolebindings
+      verbs:
+        - delete

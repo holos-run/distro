@@ -57,8 +57,18 @@ pins: shipyard: {
 	}
 
 	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
-	// v0.5.0 (components/holos-agent.cue).
-	holosAgent: version: "0.5.0"
+	// v0.13.0, the agent the broker seeds in each claim
+	// (components/holos-agent.cue).
+	holosAgent: version: "0.13.0"
+
+	// The platform broker's image, from holos-run/agent's v0.11.1
+	// (components/holos-broker.cue). It is behind marina's on purpose: the
+	// milestone that installs it here moves it to v0.12.0 with an emergency
+	// update, and then to v0.13.0 with this pin.
+	holosBroker: {
+		version: "0.11.1"
+		digest:  "sha256:b7bed081e4a9183d46b9c62b4943a0629cecf7a6f0ed4cb3d5b91f70b8060515"
+	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
 	// ClusterRole and Atespace were verified Ready on marina on 2026-11-30, so
@@ -66,8 +76,8 @@ pins: shipyard: {
 	// atespace hook Job (pins.cue). Shipyard starts on them: it has no older
 	// render to move from.
 	holosAuthenticator: {
-		version:         "0.25.1"
-		digest:          "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
+		version:         "0.26.0"
+		digest:          "sha256:6dae0c76c1a120e11c93bd9312da27d4bdafee575a4a274cd5cccd15806a4aca"
 		groupGrantsOnly: true
 	}
 

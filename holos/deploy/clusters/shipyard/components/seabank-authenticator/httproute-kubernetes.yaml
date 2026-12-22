@@ -7,6 +7,8 @@ spec:
   hostnames:
   - k8s.shipyard.bank.internal
   - k8s-secrets-manager.seabank-authenticator.svc
+  - k8s-delegated-writes.seabank-authenticator.svc
+  - k8s-delegated-first-write.seabank-authenticator.svc
   parentRefs:
   - group: gateway.networking.k8s.io
     kind: Gateway
