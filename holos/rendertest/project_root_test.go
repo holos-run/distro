@@ -1,9 +1,11 @@
 package rendertest
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +74,12 @@ func TestProjectRootRender(t *testing.T) {
 		// marina names holos-broker: each root binds the broker's seeding
 		// role in its namespace.
 		"seedBinding": "RoleBinding",
+		// marina has static sites: each root makes what a site's actor
+		// needs (ProjectRoot.sites).
+		"atespace":         "Atespace",
+		"sitesCertificate": "Certificate",
+		"sitesListener":    "ListenerSet",
+		"sitesRoute":       "HTTPRoute",
 	}
 	resources := field(rgd, "spec", "resources").([]any)
 	if len(resources) != len(want) {
@@ -98,6 +106,11 @@ func TestProjectRootRender(t *testing.T) {
 				if got := field(m, "template", "metadata", "labels", k); got != v {
 					t.Errorf("the Namespace's %s label is %v, want %s", k, got, v)
 				}
+			}
+			// Deleted before the atespace, which holos-api needs to take a
+			// deleted site's actor away.
+			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-atespace"); got != "${atespace.metadata.name}" {
+				t.Errorf("the Namespace does not come after the atespace: %v", got)
 			}
 		case "resourceQuota":
 			// The figures of a ProjectClaim that asks for none, on marina.
@@ -174,6 +187,32 @@ func TestProjectRootRender(t *testing.T) {
 		}
 	}
 
+	// The one policy of every root's wildcard allows the wildcard of one
+	// project's sites and nothing else.
+	allowed := field(findKind(t, objs, "CertificateRequestPolicy", "sites-console-projects"), "spec", "allowed").(map[string]any)
+	rule := fmt.Sprint(field(allowed, "dnsNames", "validations").([]any)[0].(map[string]any)["rule"])
+	pattern := strings.TrimSuffix(strings.TrimPrefix(rule, "self.matches('"), "')")
+	re, err := regexp.Compile(pattern)
+	if err != nil || pattern == rule {
+		t.Fatalf("the rule of sites-console-projects is %q, want self.matches of a pattern: %v", rule, err)
+	}
+	zone := strings.TrimPrefix(fmt.Sprint(field(allowed, "dnsNames", "values").([]any)[0]), "*.*.")
+	for name, want := range map[string]bool{
+		"*.acme." + zone: true, "*.a-b2." + zone: true,
+		"*." + zone: false, "acme." + zone: false, "x.acme." + zone: false, "*.x.acme." + zone: false,
+		"*.*." + zone: false, "*.acme.x" + zone: false, "*.acme." + strings.Replace(zone, ".", "x", 1): false,
+	} {
+		if re.MatchString(name) != want {
+			t.Errorf("sites-console-projects allows %s: %v, want %v", name, !want, want)
+		}
+	}
+	if allowed["isCA"] != false {
+		t.Errorf("sites-console-projects allows a CA")
+	}
+	if got := fmt.Sprint(field(findKind(t, objs, "ClusterRoleBinding", "approver-policy:sites-console-projects"), "subjects")); !strings.Contains(got, "cert-manager") {
+		t.Errorf("the use of sites-console-projects is bound to %s, want cert-manager", got)
+	}
+
 	for _, p := range []string{"project-root-writers", "project-root-names", "project-root-configmap-guard"} {
 		findKind(t, objs, "ValidatingAdmissionPolicy", p)
 		b := findKind(t, objs, "ValidatingAdmissionPolicyBinding", p)
@@ -205,6 +244,22 @@ func TestProjectRootRender(t *testing.T) {
 	}
 	if !resourceRules(t, findKind(t, kroObjs, "ClusterRole", "kro:children")["rules"])["keycloak.holos.run/groupmemberships"] {
 		t.Errorf("kro:children does not grant groupmemberships")
+	}
+
+	// shipyard names console-project-root and has no static sites: a root
+	// there makes none of it, KRO holds none of its kinds, and the root needs
+	// no Substrate.
+	shipyard := "../deploy/clusters/shipyard/components/"
+	for _, r := range field(findKind(t, decodeAll(t, shipyard+"console-project-root"), "ResourceGraphDefinition", "project-root"), "spec", "resources").([]any) {
+		switch k := fmt.Sprint(field(r.(map[string]any), "template", "kind")); k {
+		case "Atespace", "Certificate", "ListenerSet", "HTTPRoute":
+			t.Errorf("shipyard has no static sites, but a root there makes the %s %v", k, r.(map[string]any)["id"])
+		}
+	}
+	for r := range resourceRules(t, findKind(t, decodeAll(t, shipyard+"kro"), "ClusterRole", "kro:children")["rules"]) {
+		if strings.HasPrefix(r, "substrate.holos.run/") || strings.HasPrefix(r, "cert-manager.io/") || strings.HasPrefix(r, "gateway.networking.k8s.io/") {
+			t.Errorf("shipyard's kro:children grants %s, which only static sites need", r)
+		}
 	}
 
 	for _, cluster := range []string{"treasury"} {
@@ -257,13 +312,20 @@ func TestProjectRootPolicies(t *testing.T) {
 	for _, o := range ofKind(append(append(append([]map[string]any{}, kroObjs...), committed(t, "seabank-controller")...), committed(t, "seabank-authenticator")...), "CustomResourceDefinition") {
 		s.create(o)
 	}
+	// The kinds of a root's part of the static sites' zone.
+	for _, o := range ofKind(append(append([]map[string]any{}, committed(t, "cert-manager")...), committed(t, "gateway-api")...), "CustomResourceDefinition") {
+		switch meta(o)["name"] {
+		case "certificates.cert-manager.io", "listenersets.gateway.networking.k8s.io", "httproutes.gateway.networking.k8s.io":
+			s.create(o)
+		}
+	}
 	s.create(map[string]any{
 		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
 		"metadata": map[string]any{"name": "everyone-cluster-admin"},
 		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"},
 		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}},
 	})
-	for _, ns := range []string{"kro", "keycloak", "plain", "seabank-authenticator"} {
+	for _, ns := range []string{"kro", "keycloak", "plain", "seabank-authenticator", "ate-system", "istio-ingress", "holos-api"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
 	var policies []map[string]any
@@ -275,7 +337,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	}
 	for _, o := range committed(t, "app-definition") {
 		switch meta(o)["name"] {
-		case "kro-app-guard", "kro-app-kinds-guard":
+		case "kro-app-guard", "kro-app-kinds-guard", "app-atespaces":
 			policies = append(policies, o)
 		}
 	}
@@ -665,6 +727,46 @@ func TestProjectRootPolicies(t *testing.T) {
 	}
 	const children = "the children of a ProjectRoot are the Namespace of its name"
 
+	// rendered is a child of marina's definition for the root acme, with
+	// the CEL of the root's and the children's names evaluated: what KRO
+	// applies.
+	rgd := findKind(t, committed(t, "console-project-root"), "ResourceGraphDefinition", "project-root")
+	rendered := func(id string) map[string]any {
+		t.Helper()
+		for _, r := range field(rgd, "spec", "resources").([]any) {
+			if r := r.(map[string]any); r["id"] == id {
+				b, err := json.Marshal(r["template"])
+				if err != nil {
+					t.Fatal(err)
+				}
+				text := strings.NewReplacer("${schema.metadata.name}", "acme", "${projectNamespace.metadata.name}", "acme",
+					"${sitesCertificate.metadata.name}", "sites-project-acme", "${sitesListener.metadata.name}", "sites-project-acme").Replace(string(b))
+				if strings.Contains(text, "${") {
+					t.Fatalf("the child %s has an expression this test does not evaluate: %s", id, text)
+				}
+				var o map[string]any
+				if err := json.Unmarshal([]byte(text), &o); err != nil {
+					t.Fatal(err)
+				}
+				return o
+			}
+		}
+		t.Fatalf("the definition has no child %s", id)
+		return nil
+	}
+	// changed is a rendered child with one change.
+	changed := func(id string, change func(o, spec map[string]any)) map[string]any {
+		o := rendered(id)
+		change(o, o["spec"].(map[string]any))
+		return o
+	}
+	first := func(l any) map[string]any { return l.([]any)[0].(map[string]any) }
+	waitFor(t, "app-atespaces to hold", func() bool {
+		o := child(rendered("atespace"), "Widget", "acme")
+		code, msg := s.call("POST", objectPath(o, false), o, &siteOwner, true)
+		return code == 403 && strings.Contains(msg, "'app-atespaces'")
+	})
+
 	waitFor(t, "kro-child-guard to hold", func() bool {
 		o := ofRoot(namespace("other", "other"))
 		code, msg := s.call("POST", objectPath(o, false), o, &asKRO, true)
@@ -706,6 +808,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
 		{"RoleBinding of the broker's seeding role", seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker")},
+		{"Atespace", rendered("atespace")},
+		{"Certificate of its static sites", rendered("sitesCertificate")},
+		{"ListenerSet of its static sites", rendered("sitesListener")},
+		{"HTTPRoute of its static sites", rendered("sitesRoute")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -774,10 +880,78 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"kubectl identity ClusterRole on a group named as a user", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate", "oidc:/platform/owners")))},
 		{"kubectl identity ClusterRole on serviceaccounts", children, withKubectlLabel(clusterRole(kubectlName, coreRule("serviceaccounts", "impersonate", "default")))},
 		{"kubectl identity ClusterRole of every verb", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "*", "oidc:ann@example.com")))},
+		{"Atespace of another name", children + " | is an owner", changed("atespace", func(o, _ map[string]any) { meta(o)["name"] = "other" })},
+		{"Atespace another project's account owns", children + " | is an owner", changed("atespace", func(_, spec map[string]any) {
+			spec["owners"] = []any{"user:system:serviceaccount:other:ate-client"}
+		})},
+		{"Atespace the Machines service edits too", children, changed("atespace", func(_, spec map[string]any) {
+			spec["editors"] = append(spec["editors"].([]any), "user:system:serviceaccount:machines-api:machines-api")
+		})},
+		{"Atespace that adopts", children + " | KRO may not write Atespace", changed("atespace", func(_, spec map[string]any) { spec["adopt"] = true })},
+		{"Certificate of another name", children, changed("sitesCertificate", func(o, _ map[string]any) { meta(o)["name"] = "ingress-wildcard" })},
+		{"Certificate for another project's sites", children, changed("sitesCertificate", func(_, spec map[string]any) {
+			spec["dnsNames"] = []any{"*.other.sites.marina.bank.internal"}
+		})},
+		{"Certificate for one more name", children, changed("sitesCertificate", func(_, spec map[string]any) {
+			spec["dnsNames"] = append(spec["dnsNames"].([]any), "keycloak.marina.bank.internal")
+		})},
+		{"Certificate in another Secret", children, changed("sitesCertificate", func(_, spec map[string]any) { spec["secretName"] = "wildcard-tls" })},
+		{"Certificate with a common name", children, changed("sitesCertificate", func(_, spec map[string]any) { spec["commonName"] = "keycloak.marina.bank.internal" })},
+		{"Certificate of a CA", children, changed("sitesCertificate", func(_, spec map[string]any) { spec["isCA"] = true })},
+		{"Certificate from another issuer", children, changed("sitesCertificate", func(_, spec map[string]any) {
+			spec["issuerRef"].(map[string]any)["name"] = "other"
+		})},
+		{"ListenerSet of another name", children, changed("sitesListener", func(o, _ map[string]any) { meta(o)["name"] = "sites-project-other" })},
+		{"ListenerSet for another host", children, changed("sitesListener", func(_, spec map[string]any) {
+			first(spec["listeners"])["hostname"] = "keycloak.marina.bank.internal"
+		})},
+		{"ListenerSet with the platform's certificate", children, changed("sitesListener", func(_, spec map[string]any) {
+			first(first(spec["listeners"])["tls"].(map[string]any)["certificateRefs"])["name"] = "wildcard-tls"
+		})},
+		{"ListenerSet that admits routes from everywhere", children, changed("sitesListener", func(_, spec map[string]any) {
+			first(spec["listeners"])["allowedRoutes"].(map[string]any)["namespaces"] = map[string]any{"from": "All"}
+		})},
+		{"ListenerSet that admits the project's routes", children, changed("sitesListener", func(_, spec map[string]any) {
+			ns := first(spec["listeners"])["allowedRoutes"].(map[string]any)["namespaces"].(map[string]any)
+			first(ns["selector"].(map[string]any)["matchExpressions"])["values"] = []any{"acme"}
+		})},
+		{"ListenerSet of another Gateway", children, changed("sitesListener", func(_, spec map[string]any) {
+			spec["parentRef"].(map[string]any)["name"] = "other"
+		})},
+		{"HTTPRoute of another name", children, changed("sitesRoute", func(o, _ map[string]any) { meta(o)["name"] = "holos-api" })},
+		{"HTTPRoute for another host", children, changed("sitesRoute", func(_, spec map[string]any) {
+			spec["hostnames"] = []any{"*.other.sites.marina.bank.internal"}
+		})},
+		{"HTTPRoute to another Service", children, changed("sitesRoute", func(_, spec map[string]any) {
+			first(first(spec["rules"])["backendRefs"])["name"] = "holos-api"
+		})},
+		{"HTTPRoute on the shared Gateway", children, changed("sitesRoute", func(_, spec map[string]any) {
+			ref := first(spec["parentRefs"])
+			ref["kind"], ref["name"] = "Gateway", "ingress"
+			delete(ref, "sectionName")
+		})},
 		{"kubectl identity ClusterRole of another name", children, withKubectlLabel(clusterRole("project-root-acme-admin", kubectlRules...))},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, c.refuse, false)
 	}
+	// What a site's actor needs, of any other kind of instance, is refused,
+	// and holos-api edits no atespace but a root's own or a claim's.
+	for _, id := range []string{"atespace", "sitesCertificate", "sitesListener", "sitesRoute"} {
+		do("KRO writes another instance's "+id, "POST", child(rendered(id), "Widget", "acme"), false, asKRO, "only the children of a ProjectRoot in console.holos.run | only the children of an App, a Claim or a MachinesAPI | holos-api:holos-api is an editor", false)
+	}
+	const editor = "user:system:serviceaccount:holos-api:holos-api is an editor"
+	do("Argo CD writes an Atespace holos-api edits for no claim", "POST", rendered("atespace"), false, asArgoCD, editor, false)
+	do("Argo CD writes another root's Atespace holos-api edits", "POST", child(rendered("atespace"), projectRootKind, "other"), false, asArgoCD, editor, false)
+	// Its deletion: KRO takes its own children away, and no other's.
+	for _, id := range []string{"atespace", "sitesCertificate", "sitesListener", "sitesRoute"} {
+		do("KRO makes a root's "+id, "POST", ofRoot(rendered(id)), false, asKRO, "", true)
+		do("KRO deletes a root's "+id, "DELETE", ofRoot(rendered(id)), true, asKRO, "", true)
+	}
+	foreignRoute := rendered("sitesRoute")
+	s.create(foreignRoute)
+	do("KRO adopts an HTTPRoute of a root's name", "PUT", ofRoot(s.get(foreignRoute)), true, asKRO, "does not carry the applyset.kubernetes.io/part-of label", false)
+	do("KRO deletes an HTTPRoute that is no instance's", "DELETE", foreignRoute, true, asKRO, "no instance of KRO owns it | only the children of an App, a Claim or a MachinesAPI", false)
+
 	// A GroupMembership of any other instance, in its own namespace.
 	gm := child(kc("GroupMembership", "acme-roles-owner"), "HolosAgent", "acme")
 	setLabel(gm, "kro.run/instance-namespace", "acme")

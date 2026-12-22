@@ -1,0 +1,22 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+    name: sites-console-projects
+spec:
+    allowed:
+        dnsNames:
+            required: true
+            validations:
+                - message: must be the wildcard of one project's static sites, *.<project>.sites.marina.bank.internal
+                  rule: self.matches('^[*][.][a-z0-9]+(-[a-z0-9]+)*[.]sites[.]marina[.]bank[.]internal$')
+            values:
+                - '*.*.sites.marina.bank.internal'
+        isCA: false
+    selector:
+        issuerRef:
+            group: cert-manager.io
+            kind: ClusterIssuer
+            name: private-ca
+        namespace:
+            matchNames:
+                - istio-ingress

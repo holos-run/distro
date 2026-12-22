@@ -15,8 +15,8 @@ Holos API, at `https://<site>.<project>.sites.<ingress domain>`. The project's
 owners and editors publish, all its members open every site, and a site can
 name more people by email. Once a cluster offers static sites, every project
 claimed in Git on it has them (`holos/projects/`), with no step of its own. A
-project claimed through the console does not have them yet, and an app of the
-Machines service never does.
+project claimed through the console has them too, from its `ProjectRoot`. An
+app of the Machines service never does.
 
 Installing and offering are two settings:
 
@@ -93,6 +93,21 @@ What appears on the cluster:
 | A second redirect address on the gate's Keycloak client | the Client `holos-api-gate` |
 | The key holos-api sends a page with | the Secret `holos-api-site-key`, in `holos-api` |
 | The Capability `static-sites` | `holos-api` |
+
+A project claimed through the console has the same ListenerSet, Certificate and
+HTTPRoute, and an Atespace, under the same names. KRO makes them from the
+project's `ProjectRoot`, on a cluster that names `console-project-root`. Two
+things differ from a claim:
+
+- One `CertificateRequestPolicy`, `sites-console-projects`, approves the
+  wildcard certificate of every console project. A claim has its own.
+- The atespace has no listener and no route on Substrate's shim, and no pod of
+  the project can use Substrate's API. A site is reached through the sign-in
+  gate alone.
+
+A released project keeps all of it until its root is deleted. Then KRO deletes
+the namespace first, so that holos-api can still delete the sites' actors, and
+then the atespace.
 
 holos-api becomes an editor of every claim's atespace, not only of those that
 set `holosAPI: true`. So a claim's editors can also run layers and stacks
@@ -171,4 +186,7 @@ sites there stay up, and people can still open, list and delete them and
 remove a viewer.
 
 Before you remove `holosAPI.staticSites`, delete the sites: without it their
-addresses, and the server's right to their actors, are gone.
+addresses, and the server's right to their actors, are gone. Remove it only
+from a cluster with no `ProjectRoot` (`kubectl get projectroots`): KRO loses its
+right to the four objects of each root with it, and a root that still has them
+does not become `ACTIVE` again.
