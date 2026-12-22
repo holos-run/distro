@@ -611,17 +611,17 @@ claimNames: {
 }
 
 // #ProjectRegistrations are the registry's entries for the collection, one
-// per claim, which registry.cue puts after the components they need. Each is
+// per claim, which registry.cue puts at a level after the components they need. Each is
 // the component project-<name>, rendered from the one directory
 // components/project with the parameter project, so a claim adds a
 // component and an Argo CD Application of its own: between Applications
 // that already exist a broken claim holds back only its own (interview Q66),
 // though a root sync, which walks the waves, waits on it as on any component.
 // They are in name order,
-// whatever order CUE loads the claims' files in, so a sync wave, which is
-// the index in the cluster's own list (clusterRegistry, registry.cue), moves
-// only when an entry ahead of it comes or goes: a claim that selects the
-// cluster, or a component the cluster starts or stops naming. Each is
+// whatever order CUE loads the claims' files in, and all at one level of the
+// registry (registryLevels, registry.cue), so they sync together and a claim
+// that comes or goes moves no other component's sync wave, but for the first
+// claim a cluster takes and the last one it loses. Each is
 // optional, at the top of the stack, but no cluster names one: a claim names
 // its clusters instead, and this list is every claim, whichever clusters it
 // selects (#OptionalComponents, registry.cue). It reads projects, not

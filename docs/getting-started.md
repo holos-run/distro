@@ -142,8 +142,8 @@ The claim selects `treasury`, and only `treasury` changes. New there:
   project's own Application syncs.
 
 Changed there: the authenticator's allowlist gains the project's owner
-group, in two files, and the Applications that sync after the new one each
-move one sync wave later.
+group, in two files. Every claim's Application shares a sync wave, so no
+other Application moves.
 
 ```sh
 ls deploy/clusters/treasury/components/project-my-project/
@@ -505,7 +505,7 @@ git push
 groups, client and sign-in proxy among them; `projects/rosa-app/`, your
 manifests; its Application in `components/argocd-apps/`; your password's
 generator in `components/keycloak-realm/`; and changes to the authenticator's
-allowlist and a few Applications' sync waves. No other cluster changes.
+allowlist. No other cluster changes.
 
 **6. Watch it sync.** Argo CD sees the push and syncs the claim in two to
 three minutes, into two Applications: `project-rosa-app`, the platform's
