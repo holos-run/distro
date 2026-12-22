@@ -132,7 +132,31 @@ type Activities struct {
 	Run  runner
 	Jobs jobs
 
-	mu sync.Mutex // one git checkout at a time
+	turn turn // one git checkout at a time
+}
+
+// turn is a lock whose wait ends with the context: a run that Temporal
+// cancelled or timed out while it waited does not take its turn. Its zero
+// value is free.
+type turn struct {
+	once sync.Once
+	held chan struct{}
+}
+
+// take waits for the turn and returns the function that gives it up, or the
+// context's error once the context is done.
+func (t *turn) take(ctx context.Context) (func(), error) {
+	t.once.Do(func() { t.held = make(chan struct{}, 1) })
+	// select picks either when both are ready, so check the context first.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	select {
+	case t.held <- struct{}{}:
+		return func() { <-t.held }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // registryConfig is the Docker config of a cluster's robot, or an error
@@ -350,8 +374,14 @@ func (a *Activities) Newest(ctx context.Context, commits []string) (string, erro
 	if len(commits) == 0 {
 		return "", temporal.NewNonRetryableApplicationError("no commits", ErrBadCandidate, nil)
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	// The wait for another cluster's gates heartbeats too.
+	stop := a.heartbeat(ctx)
+	defer stop()
+	done, err := a.turn.take(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	if err := a.sync(ctx); err != nil {
 		return "", err
 	}
@@ -381,8 +411,11 @@ func (a *Activities) Newest(ctx context.Context, commits []string) (string, erro
 // three times.
 func (a *Activities) checkSource(ctx context.Context, req Request) error {
 	commit := req.Commit
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	done, err := a.turn.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	for try := 1; ; try++ {
 		if err := a.sync(ctx); err != nil {
 			return err
@@ -510,10 +543,15 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 		return res, err
 	}
 
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	// The heartbeat starts before the wait for the turn: the gates of the
+	// clusters ahead take longer than the heartbeat timeout.
 	stop := a.heartbeat(ctx)
 	defer stop()
+	done, err := a.turn.take(ctx)
+	if err != nil {
+		return res, err
+	}
+	defer done()
 
 	for try := 1; ; try++ {
 		if err := a.sync(ctx); err != nil {
