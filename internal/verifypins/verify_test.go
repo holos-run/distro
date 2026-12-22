@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -637,5 +638,52 @@ func TestVerifyDeployDir(t *testing.T) {
 	}
 	if err := run(context.Background(), []string{"-holos", dir, "-deploy", deploy, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f, f); err == nil {
 		t.Error("-deploy with bump was taken")
+	}
+}
+
+// limitedSource answers for the digests in limited with a rate limit, and as
+// the fake does for the rest.
+type limitedSource struct {
+	*fake
+	limited map[string]time.Time
+}
+
+func (l limitedSource) bundles(ctx context.Context, repo, digest string) ([]byte, error) {
+	if until, ok := l.limited[digest]; ok {
+		return nil, &rateLimitError{where: "x", status: "403 Forbidden", until: until}
+	}
+	return l.fake.bundles(ctx, repo, digest)
+}
+
+// TestVerifyRateLimited: Verify says the rate limit is what failed, and until
+// when, only where nothing else failed.
+func TestVerifyRateLimited(t *testing.T) {
+	soon, later := time.Unix(1700000000, 0), time.Unix(1700000900, 0)
+	good := cluster{authVersion: "0.22.0", authDigest: auth0220, ctrlVersion: "0.23.1", ctrlDigest: ctrl0231}
+	dir := writeHolos(t, map[string]cluster{"marina": good})
+	deploy := t.TempDir()
+	write(t, filepath.Join(deploy, "marina", "components", "c0", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+ctrl0231+"\n")
+	var limit *RateLimitedError
+
+	f := newFake()
+	att := limitedSource{f, map[string]time.Time{ctrl0231: soon, auth0220: later}}
+	_, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f, att)
+	if !errors.As(err, &limit) || limit.Failed != 2 || !limit.Until.Equal(later) {
+		t.Errorf("both limited: got %v", err)
+	}
+
+	// One image is limited, and another has no attestation: final.
+	att = limitedSource{f, map[string]time.Time{ctrl0231: soon}}
+	delete(f.attested, "oci://"+authImage+"@"+auth0220)
+	if _, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f, att); err == nil || errors.As(err, &limit) {
+		t.Errorf("one limited, one not attested: got %v", err)
+	}
+
+	// The limited image's tag has moved too: final.
+	f = newFake()
+	f.tags[ctrlImage+":v0.23.1"] = ctrl0230
+	att = limitedSource{f, map[string]time.Time{ctrl0231: soon}}
+	if _, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f, att); err == nil || errors.As(err, &limit) {
+		t.Errorf("limited, and the tag moved: got %v", err)
 	}
 }

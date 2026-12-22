@@ -767,6 +767,25 @@ func TestRefusals(t *testing.T) {
 		t.Fatalf("c3 over a rogue referrer: %v %+v", err, res)
 	}
 
+	t.Run("GitHub's rate limit", func(t *testing.T) {
+		until := time.Unix(1700000000, 0)
+		limit := &verifypins.RateLimitedError{Failed: 1, Until: until}
+		c := f.push("c4")
+		res, err := f.promote(c, "worker", limit)
+		f.refused(res, err, c, gatePins, "rate limit")
+		if res.RetryAt == nil || !res.RetryAt.Equal(until) {
+			t.Errorf("retryAt %v, want %v", res.RetryAt, until)
+		}
+		// Another failure of the pins, and another gate beside the limit, are
+		// final.
+		if res, _ := f.promote(c, "worker", errors.New("1 check failed")); res.RetryAt != nil {
+			t.Errorf("a failed check has retryAt %v", res.RetryAt)
+		}
+		c.Manifest.Tree = strings.Repeat("b", 64)
+		if res, _ := f.promote(c, "worker", limit); res.RetryAt != nil {
+			t.Errorf("another gate failed, and retryAt is %v", res.RetryAt)
+		}
+	})
 	t.Run("a key only in the working tree", func(t *testing.T) {
 		file := filepath.Join(f.dir, "holos", "attestation-keys", "worker.pub")
 		orig, _ := os.ReadFile(file)
