@@ -3,6 +3,12 @@ data:
     deployment: |
         spec:
           replicas: 2
+          template:
+            metadata:
+              annotations:
+                proxy.istio.io/config: |
+                  gatewayTopology:
+                    proxyProtocol: {}
 kind: ConfigMap
 metadata:
     name: public-gateway

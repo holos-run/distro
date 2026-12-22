@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "31ea062423e0fa91478f795439efcaf7ff6c498ddb6ea874cb9b4f0cb8e2759b",
+  "tree": "ce550cb250d52b8b893de09249114980bad09529ec2d80ade46d1c0388eca21a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9430,7 +9430,7 @@
     {
       "path": "clusters/marina/components/coredns/configmap-coredns.yaml",
       "digest": {
-        "sha256": "39ad30ce658cfb30fed00bf53bf1afce80130d548b7ab27eb50539441e8bfd4e"
+        "sha256": "3f2bc2a4f5991e3281e940cc349151483ea39545b5d3981c9b902eaba6c46f75"
       },
       "component": "marina:coredns",
       "task": "marina:coredns:slice"
@@ -10278,7 +10278,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/configmap-public-gateway.yaml",
       "digest": {
-        "sha256": "c8511cdec081ede4ac5cc279950266014a6c6b6d3f3763c9087b180fc8164bfb"
+        "sha256": "2ffad219b121a3636e25b0d91e6c03473adb6dbd42a023f31d275aea912abf74"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -10302,7 +10302,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/gateway-public.yaml",
       "digest": {
-        "sha256": "96e6ade69045ca4976c35f511b355cae7cb7ac7449b6a367d36af78a52556dd4"
+        "sha256": "4e80c418524016733e002fea8021dcd17cc46abad0078eaed4c32065eb8f32ed"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -10367,6 +10367,14 @@
       "path": "clusters/marina/components/ingress-gateway/serviceaccount-istio-ingress-platform-reader.yaml",
       "digest": {
         "sha256": "c39d9345d582cd7ba433c1f088d2688ad23d2a7240055df06278ea4278092ac1"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/telemetry-public.yaml",
+      "digest": {
+        "sha256": "90b06156ef373c567234cdc4b4a52163c2db4cc1371add02cb829d4bb6c81c14"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -10646,7 +10654,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+        "sha256": "77a283e194c55e706d1bd8deae44efcee204f6b3df9773e0dbc2751014a4f493"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10654,7 +10662,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3ce1e730acec6df647b622482719c209c430a95dba1c1f306a92b1b606d2d96"
+        "sha256": "b5c4fb4e4fb1f0cf94fa9504e2052949e6695c03a193517b2d7be37e67d8357b"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"

@@ -19,6 +19,12 @@ PublicNames: {
 	issuer: [if enabled {C.issuer}, false][0]
 	open: [if enabled {C.open}, false][0]
 
+	// upload is whether the uploads of static sites have a name of their own,
+	// and proxyProtocol whether the second Gateway takes the client's address
+	// from what forwards to it.
+	upload: [if enabled {C.upload != _|_}, false][0]
+	proxyProtocol: [if enabled {C.proxyProtocol}, false][0]
+
 	// services are the platform hosts that have a public name.
 	services: ["keycloak", "holos-api"]
 
@@ -28,6 +34,7 @@ PublicNames: {
 		wildcard: "*.\(domain)"
 		hosts: {
 			for S in services {(S): "\(S).\(domain)"}
+			if upload {"upload": "upload.\(domain)"}
 		}
 	}
 
@@ -75,14 +82,40 @@ PublicNames: {
 			kind:        "Gateway"
 			namespace:   IngressGateway.namespace
 			"name":      gateway.name
-			sectionName: "keycloak" | "holos-api"
+			sectionName: "keycloak" | "holos-api" | "upload"
 		}
+
+		// log is the provider of the Gateway's request log, one JSON object a
+		// line on the proxy's standard output (components/istiod). It has no
+		// path, since the path of an upload holds the secret that lets it in.
+		// requestID is in the Holos API's log line of an upload too.
+		log: {
+			name: "public-gateway-log"
+			fields: {
+				time:      "%START_TIME%"
+				source:    "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+				host:      "%REQ(:AUTHORITY)%"
+				method:    "%REQ(:METHOD)%"
+				status:    "%RESPONSE_CODE%"
+				reason:    "%RESPONSE_CODE_DETAILS%"
+				received:  "%BYTES_RECEIVED%"
+				sent:      "%BYTES_SENT%"
+				duration:  "%DURATION%"
+				userAgent: "%REQ(USER-AGENT)%"
+				requestID: "%REQ(X-REQUEST-ID)%"
+			}
+		}
+
+		// sources are the only address blocks that may use the upload name
+		// here, any when empty.
+		sources: [if upload {C.upload.sources}, []][0]
 	}
 
 	// paths are what the second Gateway serves of each host, matched exactly.
 	// Keycloak's are the two forms of the issuer's metadata and the token
 	// endpoint: a person's browser opens the sign-in page on the private
-	// network. The Holos API's are the MCP endpoint and its metadata.
+	// network. The Holos API's are the MCP endpoint and its metadata. The
+	// upload name's one path, on both Gateways, is uploadMatch.
 	paths: {
 		keycloak: [
 			"/.well-known/oauth-authorization-server/realms/\(Keycloak.realm)",
@@ -93,6 +126,11 @@ PublicNames: {
 			"/mcp",
 			"/.well-known/oauth-protected-resource/mcp",
 		]
+	}
+	// uploadMatch is where the Holos API takes uploads: under /upload/, by POST.
+	uploadMatch: {
+		method: "POST"
+		path: {type: "PathPrefix", value: "/upload/"}
 	}
 	// #Matches are the matches of a host's paths in an HTTPRoute rule.
 	#Matches: {

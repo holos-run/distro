@@ -21,7 +21,8 @@ holos: spec: tasks: (#HelmTasks & {
 
 		meshConfig: {
 			trustDomain: Istio.trustDomain
-			// The external authorization servers a CUSTOM
+			// The providers a policy or a Telemetry may name. First the
+			// external authorization servers a CUSTOM
 			// AuthorizationPolicy may name. holos-authenticator, over gRPC
 			// (PlatformAuthenticator.provider): it answers with the headers
 			// that make a request to the API server an impersonation. It
@@ -33,6 +34,14 @@ holos: spec: tasks: (#HelmTasks & {
 					service: PlatformAuthenticator.provider.service
 					port:    PlatformAuthenticator.provider.port
 					timeout: "2s"
+				}
+			}, if PublicNames.open {
+				// The request log of the second Gateway alone: a provider
+				// logs nothing until a Telemetry names it.
+				name: PublicNames.gateway.log.name
+				envoyFileAccessLog: {
+					path: "/dev/stdout"
+					logFormat: labels: PublicNames.gateway.log.fields
 				}
 			}]
 		}
