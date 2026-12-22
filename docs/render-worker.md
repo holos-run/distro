@@ -37,6 +37,7 @@ cluster that runs the worker).
 | Temporal namespace | `seabank-render`, made by the temporal component's namespace Job (`Temporal.platform`) |
 | Temporal client | the Keycloak Client `temporal-worker-seabank-render`, in the group `/platform/render/temporal/workers`, which holds `seabank-render:worker` and `seabank-render:write` |
 | Token | the Secret `seabank-render-temporal-token`, keys `token` and `ca.crt`, refreshed every 5 minutes; the worker reads it again for every call |
+| GitHub token | the Secret `render-worker-github`, key `token`: an hour's token of the GitHub App `holos-render-worker`, which may read attestations alone, minted every 30 minutes; the worker reads it again for every promotion |
 | Workflow | `PromoteCluster`, ID `promote-<cluster>`, on the task queue `promote` |
 | Promote worker | Deployment `render-worker-promote`, task queue `promote`: runs the workflow, every activity, and the `promote` built into the image |
 | Render Job | one Job per render, `render-<cluster>-<commit>-<suffix>`, from the template in the ConfigMap `render-worker-job`: runs the commit's own `cmd/render` |
@@ -77,12 +78,42 @@ a tool fails its render until the image is published again with it
 The worker needs no GitHub credential for the distro. It clones and fetches
 the public distro anonymously, `promote`'s main-head gate reads `main` with `git
 ls-remote`, and the pins gate reads the attestations of holos-run/controller
-and holos-run/authenticator from GitHub's REST API without a token, 60 calls
-an hour, one per distinct pinned image and digest, and verifies them offline
-with `gh attestation verify --bundle` (`cmd/verify-pins`).
+and holos-run/authenticator from GitHub's REST API, one call per distinct
+pinned image and digest, and verifies them offline with `gh attestation verify
+--bundle` (`cmd/verify-pins`).
+
+Those calls carry a GitHub token for its rate limit alone. Without one GitHub
+takes 60 calls an hour from the cluster's address, and one push to `main`
+costs 20 to 25. The token is of the GitHub App `holos-render-worker`
+(`RenderWorker.promote.github`), which may read attestations and nothing else.
+A `GithubAccessToken` generator in the platform's management namespace mints
+it for every repository of the organization, so that an image published from
+another one needs no change here, every 30 minutes from the App's Secret, and a
+scoped store copies it into `seabank-render` every 5. The App's private key
+never leaves the management namespace, and a render Job gets neither the key
+nor the token. With no token, or one GitHub refuses, the gate reads without
+one, and the worker's log says so.
 
 It trusts the targets' private roots, from `ClusterRoots`, beside the
 system's and shipyard's own: Go reads every file in `SSL_CERT_DIR`.
+
+### Making the GitHub App's Secret
+
+An owner of the holos-run organization makes the App, once, with one
+repository permission, Attestations read-only, and no webhook, generates a
+private key, and installs it on all of the organization's repositories. The
+Secret is made by hand, and does not go into git:
+
+```sh
+KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig \
+  kubectl -n seabank-prj-platform create secret generic render-worker-github-app \
+  --from-literal=appId=<app id> --from-literal=installationId=<installation id> \
+  --from-file=privateKey=<dir>/holos-render-worker.pem
+```
+
+The installation's ID is in `gh api orgs/holos-run/installations`. Make the
+Secret before the component is synced: without it the token's ExternalSecret
+is not Ready, which holds up shipyard's promotion, though the worker runs.
 
 ### The site
 

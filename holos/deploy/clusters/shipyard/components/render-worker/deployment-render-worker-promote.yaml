@@ -51,6 +51,8 @@ spec:
                       value: /etc/render-worker/key
                     - name: RENDER_WORKER_JOB_TEMPLATE
                       value: /etc/render-worker/job/job.json
+                    - name: RENDER_WORKER_GITHUB_TOKEN
+                      value: /etc/render-worker/github/token
                     - name: RENDER_WORKER_SITES
                       value: marina=ssh://git@github.com/holos-run/garage-site.git,shipyard=ssh://git@github.com/holos-run/garage-site.git,treasury=ssh://git@github.com/holos-run/garage-site.git,ate1=ssh://git@github.com/holos-run/garage-site.git
                     - name: RENDER_WORKER_SITE_CLONES
@@ -61,7 +63,7 @@ spec:
                       value: /etc/render-worker/known-hosts/known_hosts
                     - name: SSL_CERT_DIR
                       value: /etc/ssl/certs:/etc/render-worker/roots
-                  image: ghcr.io/holos-run/render-worker:0.4.4@sha256:e39985655062e6ac87feff92c74974ef0544ec7e369eb8e021dc46c3bc04d7be
+                  image: ghcr.io/holos-run/render-worker:0.4.5@sha256:fdca5151401e3c2f2cdab1ae61528346cb50110ae4f6e54ad5bb7839b0b0e4c1
                   name: worker
                   resources:
                     limits:
@@ -90,6 +92,9 @@ spec:
                       readOnly: true
                     - mountPath: /etc/render-worker/job
                       name: job
+                      readOnly: true
+                    - mountPath: /etc/render-worker/github
+                      name: github
                       readOnly: true
                     - mountPath: /var/cache/render-worker
                       name: cache
@@ -183,6 +188,14 @@ spec:
                 - configMap:
                     name: render-worker-job
                   name: job
+                - name: github
+                  secret:
+                    defaultMode: 288
+                    items:
+                        - key: token
+                          path: token
+                    optional: true
+                    secretName: render-worker-github
                 - emptyDir:
                     sizeLimit: 10Gi
                   name: cache

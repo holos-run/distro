@@ -41,7 +41,7 @@ spec:
                       value: '[{"repository":"holos-run/garage-site","secretFile":"/etc/render-hook/sites/render-hook-site/secret","clusters":["marina","shipyard","treasury","ate1"]}]'
                     - name: RENDER_HOOK_ADDRESS
                       value: :8080
-                  image: ghcr.io/holos-run/render-worker:0.4.4@sha256:e39985655062e6ac87feff92c74974ef0544ec7e369eb8e021dc46c3bc04d7be
+                  image: ghcr.io/holos-run/render-worker:0.4.5@sha256:fdca5151401e3c2f2cdab1ae61528346cb50110ae4f6e54ad5bb7839b0b0e4c1
                   livenessProbe:
                     httpGet:
                         path: /healthz

@@ -17,6 +17,11 @@ let J = R.render
 let H = R.hook
 let HNS = H.namespace
 let HTC = H.temporal
+let G = P.github
+
+// Platform is the management namespace, where the GitHub App's Secret is and
+// the promote worker's token is minted.
+let Platform = SecretsManager.platform.namespace
 
 // Labels mark everything here as the worker's.
 let Labels = {"app.kubernetes.io/part-of": "render-worker"}
@@ -32,6 +37,7 @@ let Mount = {
 	home:     "/home/worker"
 	work:     "/var/cache/render-worker/work"
 	hook:     "/etc/render-hook/github"
+	github:   "/etc/render-worker/github"
 	// A target with a site: the render Job's clone of it, the deploy key
 	// and GitHub's host keys, the promote worker's clones, and the hook's
 	// site secrets, each under the Secret's name.
@@ -372,7 +378,7 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 			policyTypes: ["Ingress"]
 			ingress: [{
 				from: [{
-					namespaceSelector: matchLabels: "kubernetes.io/metadata.name": IngressGateway.namespace
+					namespaceSelector: matchLabels: "kubernetes.io/metadata.name":      IngressGateway.namespace
 					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": IngressGateway.name
 				}]
 				ports: [{port: H.port, protocol: "TCP"}]
@@ -510,7 +516,8 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 								repository: S.repository
 								secretFile: "\(Mount.hookSites)/\(S.secret.name)/\(S.secret.key)"
 								clusters:   S.clusters
-							}])}},
+							}])
+							}},
 							{name: "RENDER_HOOK_ADDRESS", value: ":\(H.port)"},
 						]
 						ports: [{name: "http", containerPort: H.port, protocol: "TCP"}]
@@ -620,6 +627,63 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 		subjects: [{kind: "ServiceAccount", name: P.name, namespace: NS}]
 	}
 
+	// The pins gate's GitHub token (RenderWorker.promote.github), minted in
+	// the management namespace from the App's Secret, and its copy here,
+	// through a store that may get that one Secret there and nothing else.
+	GithubAccessToken: (G.minted): {
+		metadata: {
+			namespace: Platform
+			labels:    Labels
+		}
+		spec: {
+			appIDRef: {name: G.appSecret, key: "appId"}
+			installIDRef: {name: G.appSecret, key: "installationId"}
+			auth: privateKey: secretRef: {name: G.appSecret, key: "privateKey"}
+			permissions: G.permissions
+		}
+	}
+	ExternalSecret: (G.minted): {
+		metadata: {
+			namespace: Platform
+			labels:    Labels
+		}
+		spec: {
+			refreshInterval: G.refresh
+			target: {
+				name:           G.minted
+				creationPolicy: "Owner"
+			}
+			dataFrom: [{
+				sourceRef: generatorRef: {
+					apiVersion: "generators.external-secrets.io/v1alpha1"
+					kind:       "GithubAccessToken"
+					name:       G.minted
+				}
+			}]
+		}
+	}
+	ExternalSecret: (G.secret): {
+		metadata: {
+			namespace: NS
+			labels:    Labels
+		}
+		spec: {
+			refreshInterval: G.copyRefresh
+			secretStoreRef: {kind: "SecretStore", name: G.store}
+			target: {
+				name:           G.secret
+				creationPolicy: "Owner"
+			}
+			dataFrom: [{extract: key: G.minted}]
+		}
+	}
+	(#ScopedSecretStore & {
+		name:      G.store
+		namespace: NS
+		source:    Platform
+		secrets: [G.minted]
+	}).resources
+
 	Deployment: (P.name): {
 		metadata: {
 			namespace: NS
@@ -655,6 +719,7 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 							{name: "RENDER_WORKER_REGISTRIES", value: strings.Join([for T, Q in R.registries {"\(T)=\(Q)"}], ",")},
 							{name: "RENDER_WORKER_KEY", value: Mount.key},
 							{name: "RENDER_WORKER_JOB_TEMPLATE", value: "\(Mount.job)/job.json"},
+							{name: "RENDER_WORKER_GITHUB_TOKEN", value: "\(Mount.github)/\(G.key)"},
 							if Sites {{name: "RENDER_WORKER_SITES", value: strings.Join([for T, U in R.renderSites {"\(T)=\(U)"}], ",")}},
 							if Sites {{name: "RENDER_WORKER_SITE_CLONES", value: Mount.siteClones}},
 							if Sites for E in SiteEnv {E},
@@ -670,6 +735,7 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 							{name: "registry", mountPath: Mount.registry, readOnly: true},
 							{name: "key", mountPath: Mount.key, readOnly: true},
 							{name: "job", mountPath: Mount.job, readOnly: true},
+							{name: "github", mountPath: Mount.github, readOnly: true},
 							{name: "cache", mountPath: Mount.cache},
 							{name: "home", mountPath: Mount.home},
 							{name: "tmp", mountPath: "/tmp"},
@@ -689,6 +755,15 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 							]
 						}},
 						{name: "job", configMap: name: R.job},
+						// Optional: with no token the pins gate reads
+						// without one, so the worker starts and promotes
+						// before the App's Secret is made.
+						{name: "github", secret: {
+							secretName:  G.secret
+							defaultMode: 0o440
+							optional:    true
+							items: [{key: G.key, path: G.key}]
+						}},
 						{name: "cache", emptyDir: sizeLimit: "10Gi"},
 						{name: "home", emptyDir: sizeLimit: "1Gi"},
 						{name: "tmp", emptyDir: sizeLimit: "4Gi"},
