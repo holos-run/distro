@@ -1,0 +1,45 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: holos-broker-emergency-update
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:holos-broker:holos-broker'
+          name: broker
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - apps
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - statefulsets
+                - statefulsets/*
+                - deployments
+                - deployments/*
+                - daemonsets
+                - daemonsets/*
+    validations:
+        - expression: variables.own
+          messageExpression: '''The platform broker may change the image of its own StatefulSet holos-broker, and may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + request.name'
+          reason: Forbidden
+        - expression: '!variables.own || (object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && object.spec.all(k, k == ''template'' || (k in oldObject.spec && object.spec[k] == oldObject.spec[k])) && oldObject.spec.all(k, k in object.spec) && object.spec.template.all(k, k == ''spec'' || (k in oldObject.spec.template && object.spec.template[k] == oldObject.spec.template[k])) && oldObject.spec.template.all(k, k in object.spec.template) && object.spec.template.spec.all(k, k == ''containers'' || (k in oldObject.spec.template.spec && object.spec.template.spec[k] == oldObject.spec.template.spec[k])) && oldObject.spec.template.spec.all(k, k in object.spec.template.spec) && variables.containers.size() == 1 && variables.oldContainers.size() == 1 && variables.containers[0].all(k, k == ''image'' || (k in variables.oldContainers[0] && variables.containers[0][k] == variables.oldContainers[0][k])) && variables.oldContainers[0].all(k, k in variables.containers[0]))'
+          message: The platform broker may change only the image of its own StatefulSet holos-broker, and nothing else of it
+          reason: Forbidden
+        - expression: '!variables.own || variables.containers.all(c, c.image.matches(''^ghcr[.]io/holos-run/holos-broker@sha256:[0-9a-f]{64}$''))'
+          message: The platform broker may set its image only to one of ghcr.io/holos-run/holos-broker, by digest
+          reason: Forbidden
+    variables:
+        - expression: request.operation == 'UPDATE' && request.resource.resource == 'statefulsets' && request.?subResource.orValue('') == '' && request.namespace == 'holos-broker' && request.name == 'holos-broker'
+          name: own
+        - expression: 'variables.own ? object.spec.template.spec.containers : []'
+          name: containers
+        - expression: 'variables.own ? oldObject.spec.template.spec.containers : []'
+          name: oldContainers

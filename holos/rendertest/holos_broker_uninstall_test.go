@@ -56,10 +56,15 @@ func TestHolosBrokerUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	const name = "\t\t\"holos-broker\",\n"
-	if n := strings.Count(string(clusters), name); n != 1 {
-		t.Fatalf("clusters.cue names holos-broker on %d clusters, want marina alone: change the test with it", n)
+	before, marina, ok := strings.Cut(string(clusters), "\nclusters: marina: {\n")
+	if !ok {
+		t.Fatal("clusters.cue holds no entry of marina")
 	}
-	dir := module(t, map[string]string{"clusters.cue": strings.Replace(string(clusters), name, "", 1)})
+	marina, after, ok := strings.Cut(marina, "\n}\n")
+	if n := strings.Count(marina, name); !ok || n != 1 {
+		t.Fatalf("marina's entry in clusters.cue names holos-broker %d times, want once: change the test with it", n)
+	}
+	dir := module(t, map[string]string{"clusters.cue": before + "\nclusters: marina: {\n" + strings.Replace(marina, name, "", 1) + "\n}\n" + after})
 	export := func(kind, object, component string) map[string]any {
 		t.Helper()
 		expr := fmt.Sprintf("_Resources.%s[%q]", kind, object)

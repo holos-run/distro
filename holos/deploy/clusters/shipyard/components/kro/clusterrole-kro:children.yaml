@@ -58,6 +58,31 @@ rules:
   - patch
   - delete
 - apiGroups:
+  - authenticator.holos.run
+  resources:
+  - groupgrants
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - resourcequotas
+  - limitranges
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
   - ""
   resources:
   - serviceaccounts
@@ -85,6 +110,18 @@ rules:
   - networking.k8s.io
   resources:
   - networkpolicies
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - keycloak.holos.run
+  resources:
+  - groupmemberships
   verbs:
   - get
   - list

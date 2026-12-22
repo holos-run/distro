@@ -1385,13 +1385,11 @@ clusters: marina: {
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
-		// The ProjectRoot kind of console projects, on marina alone until
-		// the delegated writes are proven there
+		// The ProjectRoot kind of console projects
 		// (components/console-project-root.cue).
 		"console-project-root",
 		"app-definition",
-		// The platform broker, on marina alone until its milestones are
-		// shown there (components/holos-broker.cue).
+		// The platform broker (components/holos-broker.cue).
 		"holos-broker",
 		"kyverno",
 		"kargo",
@@ -1580,7 +1578,13 @@ clusters: shipyard: {
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
+		// The ProjectRoot kind of console projects, which the platform
+		// broker makes (components/console-project-root.cue).
+		"console-project-root",
 		"app-definition",
+		// The platform broker, installed by its guide,
+		// docs/platform-broker.md (components/holos-broker.cue).
+		"holos-broker",
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
@@ -1599,6 +1603,28 @@ clusters: shipyard: {
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.
 	sandboxClasses: ["gvisor", "microvm"]
+	// The delegated writes' Backends and the platform broker: shipyard is
+	// the cluster shipyard of the test-data organization acme on the staging
+	// console, as marina is its cluster marina (Console_Staging, marina and
+	// shipyard enroll in staging).
+	delegatedWrites: {
+		enabled:  true
+		issuer:   "https://console.stage.holos.run"
+		audience: "organizations/acme/clusters/shipyard"
+	}
+	// Two members of the staging console's test data may claim. A released
+	// project is kept one hour, the least hold.
+	broker: {
+		endpoints: ["enroll.stage.holos.run", "uplink.stage.holos.run"]
+		// The test key of the staging console's emergency updates.
+		releaseKey: "MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ="
+		claimPolicy: {
+			allowedEmails: ["joe-member@aavis.dev", "kevin@aavis.dev"]
+			maxProjectsPerPerson: 3
+			maxProjects:          10
+			hold:                 "1h"
+		}
+	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.3"
 	// It syncs holos-run/distro's main, signed with either key.

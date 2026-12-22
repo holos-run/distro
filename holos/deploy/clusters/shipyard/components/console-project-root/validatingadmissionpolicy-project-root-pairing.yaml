@@ -1,0 +1,58 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-pairing
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username.startsWith('oidc:') && !('oidc:/platform/owners' in request.userInfo.?groups.orValue([]))
+          name: person
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: console.holos.run/project-root
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - holosagents
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - workerdeployments
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - workerresourcetemplates
+    paramKind:
+        apiVersion: v1
+        kind: ConfigMap
+    validations:
+        - expression: request.userInfo.username in variables.owners
+          message: Only an owner of the project may write its contract kinds.
+          messageExpression: '''pairing: '' + request.userInfo.username + '' is not an owner of project '' + request.namespace + '', so may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + request.name + '' there. The project\''s owners are listed on its root.'''
+          reason: Forbidden
+    variables:
+        - expression: params.?data[?'owners'].orValue('').split('\n').filter(e, e != '').map(e, 'oidc:' + e)
+          name: owners

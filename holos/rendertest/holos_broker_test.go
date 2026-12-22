@@ -83,7 +83,7 @@ func TestHolosBrokerRBAC(t *testing.T) {
 	}
 
 	// A cluster that does not name holos-broker binds nothing to it.
-	for _, cluster := range []string{"treasury", "shipyard"} {
+	for _, cluster := range []string{"treasury", "ate1"} {
 		for _, line := range brokerRights(t, cluster) {
 			if !strings.Contains(line, "certificaterequestpolicies [deny-all]") {
 				t.Errorf("%s names no holos-broker, and grants the broker's account %s", cluster, line)

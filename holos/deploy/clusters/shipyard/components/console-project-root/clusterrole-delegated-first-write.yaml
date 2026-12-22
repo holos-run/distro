@@ -1,0 +1,34 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: delegated-first-write
+rules:
+    - apiGroups:
+        - authentication.k8s.io
+      resources:
+        - users
+      verbs:
+        - impersonate:user-info
+    - apiGroups:
+        - authentication.k8s.io
+      resourceNames:
+        - oidc:/projects/claimers
+      resources:
+        - groups
+      verbs:
+        - impersonate:user-info
+    - apiGroups:
+        - authentication.k8s.io
+      resources:
+        - userextras/delegated.holos.run/project
+        - userextras/delegated.holos.run/kind
+        - userextras/delegated.holos.run/name
+        - userextras/delegated.holos.run/request-id
+      verbs:
+        - impersonate:user-info
+    - apiGroups:
+        - console.holos.run
+      resources:
+        - projectroots
+      verbs:
+        - impersonate-on:user-info:create

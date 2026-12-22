@@ -1,0 +1,36 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker
+    namespace: holos-broker
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - holos-broker-provisioning
+      resources:
+        - secrets
+      verbs:
+        - get
+        - delete
+    - apiGroups:
+        - ""
+      resourceNames:
+        - holos-broker-status
+        - holos-broker-placements
+      resources:
+        - configmaps
+      verbs:
+        - get
+        - patch
+    - apiGroups:
+        - console.holos.run
+      resources:
+        - claimpolicies
+      verbs:
+        - get
+        - list
+        - watch

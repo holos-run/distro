@@ -1,0 +1,26 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: delegated-writes
+  namespace: seabank-authenticator
+spec:
+  action: DENY
+  rules:
+  - to:
+    - operation:
+        hosts:
+        - k8s-delegated-writes.seabank-authenticator.svc
+        - k8s-delegated-writes.seabank-authenticator.svc:*
+        notPorts:
+        - "8444"
+  - to:
+    - operation:
+        notHosts:
+        - k8s-delegated-writes.seabank-authenticator.svc
+        - k8s-delegated-writes.seabank-authenticator.svc:*
+        ports:
+        - "8444"
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: k8s
