@@ -1463,8 +1463,8 @@ clusters: marina: {
 		// The router sends the header to the second Gateway.
 		proxyProtocol: true
 		// The uploads of static sites, from any address for now: a program
-		// that Claude runs may be in Anthropic's cloud, whose addresses for
-		// this Anthropic does not publish, or on a person's computer.
+		// that Claude runs may be in Anthropic's cloud or on a person's
+		// computer. Cowork's first uploads came from a connector range.
 		upload: {}
 	}
 	// kubernetesVersion in its talosvm.json.
