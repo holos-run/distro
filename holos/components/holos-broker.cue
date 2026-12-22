@@ -101,9 +101,11 @@ HolosBroker: {
 	// base URLs of the two Backends of delegated writes, which the broker
 	// presents a person's records at; whether the cluster's API server has
 	// constrained impersonation, without which the broker creates a root as
-	// itself, for the person it records on it (ProjectRoot.fallback); and,
-	// where the cluster trusts another key than Holos's release key to sign
-	// an emergency update, that key (Cluster.broker.releaseKey). The broker
+	// itself, for the person it records on it (ProjectRoot.fallback); where
+	// the cluster trusts another key than Holos's release key to sign an
+	// emergency update, that key (Cluster.broker.releaseKey); and, where the
+	// platform has a rule of its own of what the broker sends to the console,
+	// that rule (Cluster.broker.publishRule). The broker
 	// acts on claims and owner changes from 0.7.0, where the first four are
 	// set. That the platform opts out of the emergency update is no value the
 	// broker reads: it then holds no right to take one (emergencyUpdate).
@@ -115,6 +117,9 @@ HolosBroker: {
 		HOLOS_BROKER_CONSTRAINED_IMPERSONATION: "\(Cluster.constrainedImpersonation)"
 		if Cluster.broker.releaseKey != _|_ {
 			HOLOS_BROKER_RELEASE_KEY: Cluster.broker.releaseKey
+		}
+		if Cluster.broker.publishRule != _|_ {
+			HOLOS_BROKER_PUBLISH_RULE: Cluster.broker.publishRule
 		}
 	}
 

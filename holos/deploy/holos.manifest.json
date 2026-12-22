@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "271c949cd2f56bc6b2e12a96843ee24c79af97ae0536f9890c9fbff39bb81aa8",
+  "tree": "f6b892cf108e7e9de3c3aee1cb273f7590af682d0507510a830a7fdc08cef6fe",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9998,7 +9998,7 @@
     {
       "path": "clusters/marina/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "2d2f14ec5f3c91a0a05e67845d09d8c94daa7b70b892bde88dd3dffd2743ccff"
+        "sha256": "24561648da6a90bc669960ab0a2433e0b1b4f5256217c26366a01d428c753bf5"
       },
       "component": "marina:holos-agent",
       "task": "marina:holos-agent:slice"
@@ -10134,7 +10134,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "03d074fbf53ff4205405cffa64dc985a91052e78aa7d5ad336b8f21c7440de86"
+        "sha256": "ed457b05ef2cfae5550969d7246152db6ea308d8d08cfbb74417824ad2e2620f"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -21718,7 +21718,7 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "2d2f14ec5f3c91a0a05e67845d09d8c94daa7b70b892bde88dd3dffd2743ccff"
+        "sha256": "24561648da6a90bc669960ab0a2433e0b1b4f5256217c26366a01d428c753bf5"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"

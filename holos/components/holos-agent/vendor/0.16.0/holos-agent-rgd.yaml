@@ -49,8 +49,8 @@ spec:
       # How changes reach the site. The agent reports it as the fact
       # delivery_mode.
       deliveryMode: string | default=OverTheAir enum=OverTheAir,ChangeTicket
-      # A CEL expression over what the agent's own code publishes. Empty
-      # publishes all of it.
+      # A CEL expression that narrows what the agent's own code publishes.
+      # Empty narrows nothing. One that is not valid publishes nothing.
       publishRule: string | default="" maxLength=4096
       # The name of a ConfigMap in the namespace whose PEM certificates the
       # agent trusts beside the system's, such as a TLS proxy's CA: a DNS
@@ -220,7 +220,7 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: agent
-                  image: ghcr.io/holos-run/agent@sha256:2bbe1ebe480f27264c9e24a7580493eafe4676a4d22e6a1b223d89c89da48494
+                  image: ghcr.io/holos-run/agent@sha256:27665900e574ce0dd9ddc479be28acb3df952280973b4ce27c0fa41af48b853e
                   # The lists below are expressions, since KRO v0.10.0 cannot
                   # leave out one item of a list otherwise. With no caBundle
                   # they are the lists of holos-agent.yaml.
