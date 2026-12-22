@@ -8165,8 +8165,11 @@ vet refuses the name without the pin or with a holos-controller older than
 clients and what a token is checked against; the `temporal` component
 renders the rest. The server is the distro's build of upstream's 1.32.2,
 `ghcr.io/holos-run/temporal-server`, for its member authorizer (below); the
-admin tools 1.32.2 and the web UI, `temporalio/ui` 2.56.1, the tag chart
-1.8.0's `web.image` names, are upstream's; each is pinned by index digest.
+admin tools 1.32.2 and the web UI, `temporalio/ui` 2.58.1, are upstream's;
+each is pinned by index digest. The web UI is ahead of 2.56.1, the tag chart
+1.8.0's `web.image` names: Chrome 158 and later open that release to a blank
+page, since its Content Security Policy blocks the page's own scripts, and
+2.58.1 is the first with the fix (temporalio/ui#4126).
 
 A claim's owner or editor who wants to use Temporal follows
 [docs/temporal.md](../docs/temporal.md), the tenant's guide. It cites this
@@ -8187,7 +8190,7 @@ private CA, The realm and Logging in with kubectl.
 - **Members and the member authorizer.** The default Authorizer checks a
   cluster-scoped API against the system role alone (`common/api/metadata.go`
   and `common/authorization/default_authorizer.go` at v1.32.2), and the web
-  UI starts with two of them, in `routes/(app)/+layout.ts` of 2.56.1:
+  UI starts with two of them, in `routes/(app)/+layout.ts` of 2.58.1:
   `ListNamespaces` and `GetClusterInfo`. So a person who holds only
   namespace roles, such as `temporal-smoke:read`, is refused both, and cannot
   open the UI at all. The distro's server image,
