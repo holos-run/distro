@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e5c86e5afb64cea29a993b7dae8a25c21d5c72cc98de91869ae8e7e730c70083",
+  "tree": "01e271ca28a8d97281786ea67b4669351cad2562495c962797a799a5cb6da841",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2950,7 +2950,7 @@
     {
       "path": "clusters/ate1/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3078,7 +3078,7 @@
     {
       "path": "clusters/ate1/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -11374,7 +11374,7 @@
     {
       "path": "clusters/marina/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11502,7 +11502,7 @@
     {
       "path": "clusters/marina/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -22358,7 +22358,7 @@
     {
       "path": "clusters/shipyard/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22486,7 +22486,7 @@
     {
       "path": "clusters/shipyard/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -38406,7 +38406,7 @@
     {
       "path": "clusters/treasury/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38534,7 +38534,7 @@
     {
       "path": "clusters/treasury/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
