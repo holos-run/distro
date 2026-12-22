@@ -96,10 +96,10 @@ image. Each [release of holos-run/agent](https://github.com/holos-run/agent/rele
 names the digest in its notes:
 
 ```cue
-holosAgent: version: "0.13.0"
+holosAgent: version: "0.16.0"
 holosBroker: {
-	version: "0.13.0"
-	digest:  "sha256:8c49a6edd877fe0924e757a9c40b1fd62f247f9f757cf87a277e9b1b00825fe5"
+	version: "0.16.0"
+	digest:  "sha256:ce3e7a34850219711f88a87178ef5e99b9b5b78cc435d14f6c3c57e0a74f9b40"
 }
 ```
 
@@ -165,6 +165,7 @@ kubectl -n holos-broker get configmap holos-broker-status -o jsonpath='{.data.st
 | `IdentityValid` | `Valid` | The identity has not expired. It lasts 90 days, and the console renews it from 30 days before its end. |
 | `Records` | `Handled` | The broker acted on every record the console sent. |
 | `ImagePinned` | `Pinned` | The broker runs the image git pins. `EmergencyUpdateOff` is healthy too, where you opted out. |
+| `Publishing` | `Allowed` | The allowlist denied no message since the broker started. |
 
 **2. The cluster's page in the console.** Under **Broker**, the state is
 **Managed**, the badge says **Connected**, and **Broker version** is the
@@ -220,6 +221,44 @@ create roots.
 The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)
 says how.
+
+## What the broker sends to the console
+
+The broker sends three messages: the state of each project on the cluster,
+its answer to each request, and your claim policy. Each passes an allowlist
+that denies by default. The rules name each field, so a field they do not name
+does not leave the cluster. The text of a message is always one sentence of a
+fixed list. An error of the Kubernetes API or of KRO stays in the broker's
+log on the cluster. [The broker's
+document](https://github.com/holos-run/agent/blob/main/docs/broker.md#what-the-broker-sends)
+quotes the rules and the list, and says what the allowlist does not cover.
+
+The state of a project names, by email address, each person on the project
+who has no account on the cluster yet. Your claim policy includes
+`allowedDomains` and `allowedEmails`, which the console shows.
+
+**Add a rule of your own** with this site value, a CEL expression over
+`subject`, `message` and `fields`. A message leaves only when the broker's
+rules and yours both allow it, so yours can narrow and never widen. This one
+keeps the addresses of people who have no account yet on the cluster. The
+console then does not see a project as **Ready** while someone waits:
+
+```cue
+broker: publishRule: #"!("pending_members" in fields)"#
+```
+
+**Try the rule before you commit it.** The command tries it on a sample of
+each message and connects to nothing:
+
+```bash
+kubectl -n holos-broker exec statefulset/holos-broker -- /holos-broker check-rule '!("pending_members" in fields)'
+```
+
+A rule denies a whole message and not one field of it, and the broker does
+not send a denied message again. The broker still does its work on the
+cluster, and the console does not learn of it. The broker logs each message
+that it sends or denies, and `deniedMessages` in its status counts the denied
+ones. A rule that does not compile denies every message.
 
 ## What is not defended
 
@@ -481,6 +520,8 @@ Install, step 5.
 | `ImagePinned` | `EmergencyUpdateRefused` | The message says why. If you did not expect an update, tell Holos. |
 | `ImagePinned` | `ImageNotPinned` | Set the image to git's pin, with the command in The emergency update. |
 | `ImagePinned` | `StatefulSetUnreadable` | The broker tries again. Read the log. |
+| `Publishing` | `PublishDenied` | The allowlist denied a message. The log names the message and the rule. Check your `publishRule`. If you have none, tell Holos. |
+| `Publishing` | `PublishRuleInvalid` | Your `publishRule` does not compile, so nothing is sent. Correct it in git. |
 
 What the cluster's page says when the console refused the broker:
 
@@ -507,8 +548,8 @@ column is the name of the reason in the API and in the broker's reports:
 | `BROKER_ENROLLED` | A broker enrolled on the cluster. | The project was on the cluster before the broker. An owner of the project confirms the hand over, or declines it. |
 | `ADOPTION_PROOF_MISSING` | A namespace with the project's ID exists on the cluster, and nothing in it proves that it is yours. | Its owner runs the command below and confirms again. |
 | `NAMESPACE_NOT_ADOPTABLE` | A namespace with the project's ID exists on the cluster, and the broker may not take it over. | Argo CD, KRO or the platform keeps the namespace. Use another ID. |
-| `ROOT_NOT_READY` | The broker made the project's root, and the namespace is not ready yet. | KRO is still making the namespace, or cannot. The message has KRO's words. See below. |
-| `BROKER_REFUSED` | The cluster's broker refused the request. | The message says why. Read the broker's log. |
+| `ROOT_NOT_READY` | The broker made the project's root, and the namespace is not ready yet. | KRO is still making the namespace, or cannot. KRO's own words are on the root and in the broker's log. See below. |
+| `BROKER_REFUSED` | The cluster's broker refused the request. | The broker's log says why. |
 | `CLUSTER_UNMANAGED` | A Cluster Admin returned the cluster to unmanaged. | Enroll a broker to manage it again. |
 | `RELEASED_BY_USER` | Released by a person. | Nothing. |
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -525,4 +526,67 @@ func TestHolosBrokerEmergencyUpdateRender(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestHolosBrokerPublishRuleRender checks the platform's own rule of what the
+// broker sends to the console: a cluster that sets broker.publishRule gives
+// it to the broker as written, one that does not renders no such variable,
+// and one whose broker does not read it yet, before 0.16.0, is refused.
+//
+// It needs only cue, as TestProviderInterface does.
+func TestHolosBrokerPublishRuleRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		if os.Getenv(toolsVar) == "1" {
+			t.Fatalf("%s=1 but cue is not on PATH", toolsVar)
+		}
+		t.Skip("cue is not on PATH")
+	}
+	const variable, rule = "HOLOS_BROKER_PUBLISH_RULE", `!("pending_members" in fields)`
+	set := fmt.Sprintf("package holos\n\nclusters: marina: broker: publishRule: #\"%s\"#\n", rule)
+	site := func(dir string) (map[string]string, string, error) {
+		out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "HolosBroker.site", "./components/holos-broker", "--out", "json")
+		env := map[string]string{}
+		if err == nil {
+			err = json.Unmarshal([]byte(out), &env)
+		}
+		return env, out, err
+	}
+	t.Run("set", func(t *testing.T) {
+		t.Parallel()
+		env, out, err := site(module(t, map[string]string{"publish_rule_case.cue": set}))
+		if err != nil {
+			t.Fatalf("%v:\n%s", err, out)
+		}
+		if env[variable] != rule {
+			t.Errorf("%s is %q, want %q", variable, env[variable], rule)
+		}
+	})
+	t.Run("not set", func(t *testing.T) {
+		t.Parallel()
+		env, out, err := site(module(t, nil))
+		if err != nil {
+			t.Fatalf("%v:\n%s", err, out)
+		}
+		if v, ok := env[variable]; ok {
+			t.Errorf("%s is %q, want it left out", variable, v)
+		}
+	})
+	t.Run("a broker that does not read it", func(t *testing.T) {
+		t.Parallel()
+		pins, err := os.ReadFile("../pins/marina.cue")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+		if !pin.Match(pins) {
+			t.Fatal("pins/marina.cue has no pin of the broker")
+		}
+		_, out, err := site(module(t, map[string]string{
+			"publish_rule_case.cue": set,
+			"pins/marina.cue":       string(pin.ReplaceAll(pins, []byte(`${1}"0.15.0"`))),
+		}))
+		if message := "marina sets broker.publishRule but runs holos-broker 0.15.0"; err == nil || !strings.Contains(out, message) {
+			t.Errorf("err %v, want it refused with %q:\n%s", err, message, out)
+		}
+	})
 }

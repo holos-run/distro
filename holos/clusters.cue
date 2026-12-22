@@ -426,10 +426,16 @@ import (
 	//     least 1h, 30 days unless the platform sets another. The default
 	//     names no domain and no address, so nobody may claim until the
 	//     platform team says who.
+	//   - publishRule is the platform's own rule of what the broker sends to
+	//     the console, a CEL expression, from the broker's 0.16.0. The
+	//     broker's own rules allow a message first, so it narrows them and
+	//     never widens them. One that does not compile denies every message:
+	//     try it with "holos-broker check-rule" (docs/platform-broker.md).
 	broker: {
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
 		emergencyUpdate: bool | *true
 		releaseKey?:     =~"^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$"
+		publishRule?:    string & strings.MinRunes(1)
 		claimPolicy: {
 			allowedDomains: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *[]
 			allowedEmails: [...=~"^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"] | *[]
@@ -457,6 +463,16 @@ import (
 	}
 	if list.Contains(components, "holos-broker") && !delegatedWrites.enabled {
 		_holosBroker: "\(name) names holos-broker but does not set delegatedWrites.enabled: the broker writes as the person through the authenticator's Backends of delegated writes (components/holos-broker.cue)"
+	}
+
+	// A broker before 0.16.0 does not read broker.publishRule, and would send
+	// what the platform meant to deny.
+	_holosBrokerPublishRule: "sets broker.publishRule with a broker that applies it"
+	if broker.publishRule != _|_ if pins.holosBroker != _|_ {
+		let HBV = strings.Split(pins.holosBroker.version, ".")
+		if !(strconv.Atoi(HBV[0]) > 0 || strconv.Atoi(HBV[1]) >= 16) {
+			_holosBrokerPublishRule: "\(name) sets broker.publishRule but runs holos-broker \(pins.holosBroker.version), which does not read it: pin 0.16.0 or later (pins/\(name).cue)"
+		}
 	}
 
 	// A cluster that names kargo sets the pin it runs, pins.kargo
