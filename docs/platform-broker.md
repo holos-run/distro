@@ -117,7 +117,9 @@ kubectl -n argocd get applications.argoproj.io holos-broker
 ```
 
 The broker now runs and waits, without limit, for its enrollment token. Its
-condition `Enrolled` says `ProvisioningTokenMissing`.
+condition `Enrolled` says `ProvisioningTokenInvalid`, that the Secret
+`holos-broker-provisioning` has no token. That is correct here: git holds the
+Secret empty.
 
 ### 5. Enroll the broker
 
@@ -254,7 +256,7 @@ broker: emergencyUpdate: false
 **See whether one was applied** in any of these places:
 
 - The cluster's page in the console, which names the update, its version and
-  its reason.
+  its reason. The page can be up to 15 minutes behind the cluster.
 - The condition `ImagePinned`, which is `False` with the reason
   `EmergencyUpdateInEffect`.
 - An event on the StatefulSet, which Kubernetes keeps for a short time:
@@ -378,6 +380,9 @@ kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-b
 kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
 ```
 
+If you opted out of the emergency update, `kubectl` says that the two objects
+named `holos-broker-emergency-update` are not found. That is correct.
+
 Delete the `ClaimPolicy` kind:
 
 ```bash
@@ -431,8 +436,8 @@ Install, step 5.
 
 | Condition | Reason | What to check |
 |---|---|---|
-| `Enrolled` | `ProvisioningTokenMissing` | Nobody applied a token yet. Issue one. |
-| `Enrolled` | `ProvisioningTokenInvalid`, `ProvisioningTokenExpired` | Issue a new token. |
+| `Enrolled` | `ProvisioningTokenMissing`, or `ProvisioningTokenInvalid` with "has no token" | Nobody applied a token yet. Issue one. |
+| `Enrolled` | `ProvisioningTokenInvalid` with another message, `ProvisioningTokenExpired` | Issue a new token. |
 | `Enrolled` | `ProvisioningFailed` | The console refused the broker. The token's entry on the cluster's page says why. See the next table. |
 | `Enrolled` | `ClusterIdentityUnknown` | The broker cannot read the Namespace `kube-system`. Check the ClusterRole and the ClusterRoleBinding `holos-broker`. |
 | `UplinkConnected` | `UplinkUnreachable` | Let the broker out on DNS and TCP 443, through each proxy and firewall. |
