@@ -85,6 +85,47 @@ access (`FEATURE_ANONYMOUS_ACCESS`), for the demo organization's public
 image, so an anonymous pull of a private repository gets a token with no
 actions, and the pull is refused.
 
+### The webhook to Kargo
+
+Quay tells the cluster's Kargo of each push to `trusted/apps`, so the
+`Warehouse` looks for the new tag within about ten seconds, not at its next
+poll. The names are in `Promotion.kargo.receiver`
+(`holos/components/promotion.cue`).
+
+- `trusted-apps`, the `Repository`, has `webhook.urlSecretRef`, from which
+  holos-controller makes a `repo_push` notification in Quay. Quay's
+  notification worker looks for work every ten seconds.
+- Kargo's external webhooks server receives it, inside the cluster, at
+  `https://kargo-external-webhooks-server.kargo.svc/quay/<hash>`, finds the
+  `ProjectConfig` whose receiver has that path, and refreshes the
+  `Warehouse`s of its project that subscribe to the repository in the
+  notification's `docker_url`, which is `quay.$domain/trusted/apps`.
+- Quay signs nothing, so the URL is the credential. Kargo makes the hash from
+  the project's name, the receiver's name and a secret. External Secrets
+  generates the secret once, `kargo-receiver` in `quay`, makes the URL from it
+  by the same rule in `kargo-receiver-url`, and copies the secret to
+  `seabank-promotion` for Kargo. No step is by hand, and neither value is in
+  git. Whoever has the URL can only make the `Warehouse` look again.
+
+Quay stops a notification after three failed deliveries in a row, and it
+retries each one, so Kargo's server being down for about 100 seconds after one
+push is enough. holos-controller starts it again, from release 0.33.4, when it
+next reconciles the `Repository`, at most 30 minutes later. Until then the
+`Warehouse` polls.
+
+A new webhook that does not arrive shows in two places: Quay's log, as
+`Webhook was unable to be sent` or a status that is not 2xx, and Kargo's, which
+logs each request it routes at `LOG_LEVEL: DEBUG`:
+
+```sh
+kubectl -n quay logs deploy/quay -c quay --since=10m | grep notificationworker | grep -v apscheduler
+kubectl -n kargo logs deploy/kargo-external-webhooks-server --since=10m
+```
+
+To rotate the URL, rotate the generated secret (`holos/README.md`, Generated
+secrets), then delete the Secrets `kargo-receiver` in `seabank-promotion` and
+`kargo-receiver-url` in `quay`, which External Secrets writes again.
+
 ### Referrers
 
 `FEATURE_REFERRERS_API` is on, Quay 3.17's default, stated in the quay

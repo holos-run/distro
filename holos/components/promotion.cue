@@ -111,6 +111,33 @@ Promotion: {
 			}], "|") + ")[-.]"
 		}
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
+
+		// receiver is where the cluster's Quay posts each push to trusted's
+		// apps repository, so the Warehouse looks at once and not at its
+		// next poll: a receiver named name in the ProjectConfig, on Kargo's
+		// external webhooks server (Kargo.externalWebhooks).
+		//
+		// Kargo serves it at a path it makes from the Project's name, the
+		// receiver's name and a secret, their SHA-256 in hex (Kargo v1.12.8,
+		// pkg/webhook/external/receiver.go, buildWebhookPath, which warns
+		// against changing it). Quay signs nothing, so the URL is the
+		// credential. The secret is generated in Quay's namespace, in
+		// secret.name, and the quay component makes the URL from it, in
+		// url.name, by the template urlTemplate, which the Repository reads;
+		// the kargo component copies the secret into the Project's
+		// namespace, where Kargo makes the same path from it.
+		receiver: {
+			name: "quay"
+			secret: {
+				name: "kargo-receiver"
+				key:  "secret"
+			}
+			url: {
+				name: "kargo-receiver-url"
+				key:  "url"
+			}
+			urlTemplate: "https://\(Kargo.externalWebhooks.host)/quay/{{ printf \"%s%s%s\" \"\(project)\" \"\(name)\" .\(secret.key) | sha256sum }}"
+		}
 	}
 
 	// policy is the check before the sync (the Attested_Promotion planning

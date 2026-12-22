@@ -127,6 +127,13 @@ import (
 //
 //	crd/quay.holos.run_organizations.yaml             sha256:baaa235110131c22c2aafd09766042705894e23e1265c3afa750b4fbb5efb2d4
 //
+// 0.33.4's are 0.32.1's but for one file: the Repository's webhook says the
+// controller starts a webhook again that Quay stopped after three failed
+// deliveries, which Promotion.kargo.receiver counts on. There is no new kind
+// and no RBAC change:
+//
+//	crd/quay.holos.run_repositories.yaml              sha256:d0d567d2148efbc019fffa26ca6dbf69abf08a87631c43cdc5a0f98498ba1eca
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
