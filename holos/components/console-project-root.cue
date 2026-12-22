@@ -9,7 +9,7 @@ import "list"
 // the same name and what a ProjectClaim's namespace gets
 // (Platform_Broker_Agent, the-project-root-composition-in-full). It is a
 // composition of its own, with no Claim child, so it needs neither
-// machines-api nor Substrate:
+// machines-api nor, on a cluster without static sites, Substrate:
 //
 //   - the Namespace, labelled with namespaceLabel, which admission policies
 //     select the namespaces that carry a root by, in the mesh as a
@@ -51,7 +51,14 @@ import "list"
 //     ClusterRole (identityRole) that aggregates into the writes account's
 //     identity role, and the RoleBinding of that account's action role in
 //     the namespace (writesBinding): the constrained grants of
-//     DelegatedWrites.roles.
+//     DelegatedWrites.roles;
+//   - on a cluster with static sites (sites), what a site's actor needs
+//     (Static_Sites, actors-for-console-projects): the atespace of the
+//     root's name, which holos-api edits, and the project's part of the
+//     sites' zone, *.<name>.sites.<domain>, a listener, a wildcard
+//     certificate and a route to the gate, as a ProjectClaim's. None of it
+//     depends on the release: a released project's sites are cut off by
+//     holos-api, and the root's deletion takes the rest.
 //
 // The root's spec carries the release fields (release), which the platform
 // broker writes when the project is released (Platform_Broker_Agent,
@@ -68,11 +75,15 @@ import "list"
 //
 // Left out on purpose:
 //
-//   - everything Substrate adds: the atespace, its ListenerSet, HTTPRoute,
-//     wildcard Certificate and CertificateRequestPolicy, the ate-client
-//     ServiceAccount, and the AuthorizationPolicy on the shim's Gateway,
-//     which admits the atespace's hosts alone, so it has nothing to admit
-//     without one;
+//   - everything else Substrate adds: the atespace on a cluster without
+//     static sites; the ate-client ServiceAccount and the namespace label
+//     that admits a namespace's pods to Substrate's API, so no pod of the
+//     project acts on its atespace; and the atespace's ListenerSet,
+//     HTTPRoute and certificate on the shim, with the AuthorizationPolicy
+//     there that admits its hosts. A ProjectClaim's rule on the shim leaves
+//     a site's actor out (HolosAPI.shim.hosts). A root has no listener, no
+//     route and no rule there, so the shim admits none of its actors, and a
+//     site is reached through the gate alone;
 //   - everything machines-api adds: the App, the MachinesAPI composition,
 //     its sign-in, client, route and ConfigMap keys;
 //   - the holos-api opt-in and its objects, but for each group's API role
@@ -286,6 +297,30 @@ ProjectRoot: {
 	// as the person (Cluster.constrainedImpersonation). The audit log names
 	// the broker for such a claim, not the person.
 	fallback: !Cluster.constrainedImpersonation
+
+	// sites is what a root renders for static sites (HolosAPI.staticSites),
+	// where the cluster has them, and nothing elsewhere
+	// (Platform_Broker_Agent interview Q8: a root needs no Substrate). The
+	// names are HolosAPI.staticSites.#Project's, a ProjectClaim's: a root's
+	// name is no claim's (project-root-names).
+	//
+	// Turn static sites off a cluster only once it has no root: KRO's role
+	// and guard name these kinds only while they are on, so a root made
+	// before could not drop its children.
+	sites: {
+		enabled: ProjectRoot.enabled && HolosAPI.staticSites.installed
+		// certificatePolicy names the one CertificateRequestPolicy that
+		// approves every root's wildcard, and nothing but such a wildcard. A
+		// ProjectClaim has a policy of its own, which Argo CD writes from
+		// git. One for each root would have KRO write a cluster-scoped
+		// policy and a ClusterRoleBinding.
+		certificatePolicy: "sites-console-projects"
+		// owners and editors are the atespace's policy, for a root of name
+		// %s: Substrate requires an owner, and the project's ate-client is
+		// a ProjectClaim's, which a root's namespace does not have.
+		owners: ["user:system:serviceaccount:%s:ate-client"]
+		editors: [HolosAPI.principal]
+	}
 
 	// orderAnnotation is the prefix of the annotations that order a child
 	// after another it does not name by a field, as the Claim's

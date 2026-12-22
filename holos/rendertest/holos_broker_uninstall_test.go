@@ -94,7 +94,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 
 	s := startAPIServer(t, assets)
 	with := findKind(t, rootObjs, "ResourceGraphDefinition", "project-root")
-	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator", brokerNamespace} {
+	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator", brokerNamespace, "ate-system", "istio-ingress", "holos-api"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
 	bind := func(name, role string, subject map[string]any) {
@@ -119,7 +119,9 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	}
 	for _, o := range append(append([]map[string]any{}, kroObjs...), rootObjs...) {
 		switch o["kind"] {
-		case "CustomResourceDefinition", "Deployment", "Namespace", "ResourceGraphDefinition":
+		case "CustomResourceDefinition", "Deployment", "Namespace", "ResourceGraphDefinition",
+			// approver-policy's, which nothing here runs.
+			"CertificateRequestPolicy":
 			continue
 		}
 		s.apply(o, admin)
@@ -190,6 +192,12 @@ func TestHolosBrokerUninstall(t *testing.T) {
 		stub(rbac, "ClusterRole", "", "project-root-acme-kubectl-identity"),
 		stub("v1", "ConfigMap", "acme", "project"),
 		stub("authenticator.holos.run/v1alpha1", "GroupGrant", "seabank-authenticator", "project-acme"),
+		// What a site's actor needs, since marina has static sites
+		// (ProjectRoot.sites).
+		stub("substrate.holos.run/v1alpha1", "Atespace", "ate-system", "acme"),
+		stub("cert-manager.io/v1", "Certificate", "istio-ingress", "sites-project-acme"),
+		stub("gateway.networking.k8s.io/v1", "ListenerSet", "istio-ingress", "sites-project-acme"),
+		stub("gateway.networking.k8s.io/v1", "HTTPRoute", "holos-api", "sites-acme"),
 	}
 	// why is what the root is not as wanted: ACTIVE and Ready, with every
 	// kept child, and with the seeding binding or without it.

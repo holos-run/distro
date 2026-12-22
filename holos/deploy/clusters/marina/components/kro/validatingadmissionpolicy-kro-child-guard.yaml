@@ -21,7 +21,10 @@ spec:
       == ''api.holos.run'') && !((request.resource.group == '''' && request.resource.resource
       in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
       && request.resource.resource in ["networkpolicies"]) || (request.resource.group
-      == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"]))))'
+      == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"])
+      || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
+      in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
+      && request.resource.resource in ["listenersets","httproutes"]))))'
     name: not-an-app-child
   matchConstraints:
     resourceRules:
@@ -132,6 +135,37 @@ spec:
       - DELETE
       resources:
       - groupmemberships
+    - apiGroups:
+      - substrate.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - atespaces
+    - apiGroups:
+      - cert-manager.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - certificates
+    - apiGroups:
+      - gateway.networking.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - listenersets
+      - httproutes
   validations:
   - expression: variables.owner != ''
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
@@ -225,6 +259,42 @@ spec:
       == ''groupmemberships'') || ((request.operation == ''DELETE'' ? oldObject :
       object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''ProjectRoot''
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''substrate.holos.run'' && request.resource.resource
+      == ''atespaces'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''cert-manager.io'' && request.resource.resource
+      == ''certificates'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''gateway.networking.k8s.io'' && request.resource.resource
+      == ''listenersets'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''gateway.networking.k8s.io'' && request.resource.resource
+      == ''httproutes'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'')'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
@@ -421,7 +491,46 @@ spec:
       && (!(''users'' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 &&
       r.resourceNames.all(n, n.startsWith(''oidc:'')))) && (!(''groups'' in r.resources)
       || r.?resourceNames.orValue([]) == [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''/roles/owner''])))))))'
+      + ''/roles/owner'']))))) || (variables.ns == ''ate-system'' && (request.resource.group
+      == ''substrate.holos.run'' && request.resource.resource == ''atespaces'') &&
+      request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      && (!(request.operation != ''DELETE'') || (object.spec.?owners.orValue([]) ==
+      [''user:system:serviceaccount:'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + '':ate-client''] && object.spec.?editors.orValue([]) == [''user:system:serviceaccount:holos-api:holos-api'']
+      && !object.spec.?adopt.orValue(false)))) || (variables.ns == ''istio-ingress''
+      && (request.resource.group == ''cert-manager.io'' && request.resource.resource
+      == ''certificates'') && request.name == ''sites-project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?dnsNames.orValue([])
+      == [''*.'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''.sites.marina.bank.internal''] && object.spec.?secretName.orValue('''')
+      == ''sites-project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-tls'' && object.spec.?issuerRef.?kind.orValue('''') == ''ClusterIssuer''
+      && object.spec.?issuerRef.?name.orValue('''') == ''private-ca'' && !object.spec.?isCA.orValue(false)
+      && [''commonName'', ''literalSubject'', ''ipAddresses'', ''uris'', ''emailAddresses'',
+      ''otherNames'', ''secretTemplate''].all(f, !(f in object.spec))))) || (variables.ns
+      == ''istio-ingress'' && (request.resource.group == ''gateway.networking.k8s.io''
+      && request.resource.resource == ''listenersets'') && request.name == ''sites-project-''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      '''' && (!(request.operation != ''DELETE'') || (object.spec.?parentRef.?name.orValue('''')
+      == ''ingress'' && object.spec.?parentRef.?namespace.orValue(''istio-ingress'')
+      == ''istio-ingress'' && size(object.spec.?listeners.orValue([])) == 1 && object.spec.listeners.all(l,
+      l.?hostname.orValue('''') == ''*.'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''.sites.marina.bank.internal'' && l.?protocol.orValue('''') == ''HTTPS''
+      && l.?tls.?certificateRefs.orValue([]).map(c, c.name) == [''sites-project-''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      ''-tls''] && l.?allowedRoutes.?namespaces.?from.orValue('''') == ''Selector''
+      && l.?allowedRoutes.?namespaces.?selector.?matchExpressions.orValue([]).map(e,
+      [e.key, e.operator] + e.?values.orValue([])) == [[''kubernetes.io/metadata.name'',
+      ''In'', ''holos-api'']])))) || (variables.ns == ''holos-api'' && (request.resource.group
+      == ''gateway.networking.k8s.io'' && request.resource.resource == ''httproutes'')
+      && request.name == ''sites-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?hostnames.orValue([])
+      == [''*.'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''.sites.marina.bank.internal''] && object.spec.?parentRefs.orValue([]).map(p,
+      p.?kind.orValue('''') + ''/'' + p.?namespace.orValue('''') + ''/'' + p.name)
+      == [''ListenerSet/istio-ingress/sites-project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''''] && object.spec.?rules.orValue([]).all(r, !has(r.filters) && r.?backendRefs.orValue([]).all(b,
+      b.name == ''holos-api-actors'' && b.?namespace.orValue(''holos-api'') == ''holos-api'')))))))'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': the children of a ProjectRoot are the Namespace
@@ -439,8 +548,10 @@ spec:
       alone on its owners and editors and their groups; its ReferenceGrant in keycloak
       from those two kinds there to the realm\''s Instance; and its identity ClusterRole
       of impersonate:user-info alone on its owners, its owner group and the delegated
-      writes\'' userextras, each named for the root, and each already the root\''s
-      if it exists'''
+      writes\'' userextras; its Atespace in ate-system, which holos-api alone edits;
+      and its part of the zone sites.marina.bank.internal, a Certificate and a ListenerSet
+      in istio-ingress and an HTTPRoute in holos-api, each named for the root, and
+      each already the root\''s if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||
@@ -545,7 +656,7 @@ spec:
     name: namespaced
   - expression: 'variables.namespaced ? request.namespace : '''''
     name: ns
-  - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"]}'
+  - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"],"ate-system":["atespaces"],"istio-ingress":["certificates","listenersets"],"holos-api":["httproutes"]}'
     name: platform
   - expression: request.operation == 'UPDATE' && variables.oldApplyset == '' && ((request.resource.group
       == '' && request.resource.resource == 'namespaces' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('')

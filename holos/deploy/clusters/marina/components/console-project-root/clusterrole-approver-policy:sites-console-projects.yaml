@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: approver-policy:sites-console-projects
+rules:
+    - apiGroups:
+        - policy.cert-manager.io
+      resourceNames:
+        - sites-console-projects
+      resources:
+        - certificaterequestpolicies
+      verbs:
+        - use
