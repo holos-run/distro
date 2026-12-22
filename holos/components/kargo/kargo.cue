@@ -3,18 +3,24 @@ package holos
 import "encoding/yaml"
 
 // kargo is Akuity's Kargo (Kargo, components/kargo.cue): its chart's CRDs,
-// controller, management controller, webhook server and garbage collector,
-// with beside them the namespace and the webhook's serving certificate from
-// the private CA. One Kargo per cluster (Attested_Promotion, interview Q10):
+// controller, management controller, webhook server, API server and garbage
+// collector, with beside them the namespace, the webhook's serving
+// certificate from the private CA, and the web UI's route, Keycloak client
+// and mesh policy. One Kargo per cluster (Attested_Promotion, interview Q10):
 // it promotes into the cluster's own Argo CD, and watches the cluster's own
 // Quay.
 //
-// No API server, no UI and no external webhooks server: nothing signs in to
-// Kargo yet, and its Projects, Warehouses and Stages are written with
-// kubectl. The chart's API server would need an admin password or an OIDC
-// client of its own, which comes with the first person who needs the UI.
+// The API server serves the web UI (Kargo.api). A person signs in through
+// the public Keycloak client kargo, with PKCE: the UI runs the code flow in
+// the browser and sends the ID token with each request, and the API server
+// checks the token and its groups claim. The platform's owners are Kargo's
+// admins, who may approve and promote Freight; nobody else has a role, so
+// Kargo refuses them. There is no admin account, and no management of
+// Secrets through the UI. Projects, Warehouses and Stages stay the render's.
+// No external webhooks server: a Warehouse polls.
 //
-// Outside the mesh, as the other webhooks are, and restricted: the image
+// Outside the mesh, as the other webhooks are, but for the API server's pod
+// (Values.api.podLabels), and restricted: the image
 // runs as 65532 and needs no capability. The controller reaches the API
 // server, and the cluster's Quay through the ingress gateway's public
 // address, over TLS from the private CA, which it trusts through the
@@ -55,10 +61,55 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 			sharedResources: namespace: K.sharedNamespace
 		}
 
-		// Kargo's own API server and the receiver of registries' and git
-		// hosts' webhooks stay off (above): a Warehouse polls.
-		api: enabled:                    false
+		// The receiver of registries' and git hosts' webhooks stays off
+		// (above): a Warehouse polls.
 		externalWebhooksServer: enabled: false
+
+		api: {
+			enabled: true
+			host:    K.api.host
+			// The ingress gateway terminates TLS. This pod alone of the
+			// namespace is in the mesh, by its own label, so the gateway
+			// reaches it over HBONE and no person's token crosses the node
+			// network in the clear, and its AuthorizationPolicy, below,
+			// admits the gateway alone.
+			tls: {
+				enabled:            false
+				terminatedUpstream: true
+				selfSignedCert:     false
+			}
+			podLabels: Istio.ambient
+			// Keycloak is the only way in: no admin password, and so no
+			// signing key, to keep.
+			adminAccount: enabled: false
+			// Promoting needs no Secret, and the credentials Kargo reads
+			// are written by the platform (Promotion), so the UI may
+			// not manage them.
+			secretManagementEnabled: false
+			// No Argo Rollouts on any cluster.
+			rollouts: integrationEnabled: false
+			// The UI links an Application a Stage moves to Argo CD's UI.
+			// The key is the shard's name, empty for the one there is.
+			argocd: urls: "": "https://\(IngressGateway.hosts.argocd)"
+			oidc: {
+				enabled:   true
+				issuerURL: Keycloak.issuer
+				clientID:  K.api.clientId
+				additionalScopes: [Keycloak.groupsClaim]
+				admins: claims: (Keycloak.groupsClaim): [K.api.admins]
+				dex: enabled: false
+			}
+			// Keycloak's certificate is the private CA's, read as the
+			// controller reads Quay's (below). Not optional here: without
+			// the root nobody can sign in, so the pod waits for it.
+			volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+			volumeMounts: [{name: "private-ca", mountPath: "/etc/ssl/private-ca", readOnly: true}]
+			env: [{name: "SSL_CERT_DIR", value: "/etc/ssl/private-ca"}]
+			resources: {
+				requests: {cpu: "25m", memory: "128Mi"}
+				limits: memory: "512Mi"
+			}
+		}
 
 		controller: {
 			// Argo CD's Applications are in its own namespace alone, so the
@@ -99,7 +150,73 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 	}
 
 	resources: {
-		Namespace: (NS): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
+		// The UI's route is on the ingress Gateway's shared listener, which
+		// admits the platform's namespaces alone (IngressGateway.routes).
+		Namespace: (NS): metadata: labels: IngressGateway.routes & {"pod-security.kubernetes.io/enforce": "restricted"}
+
+		// The web UI and its API on kargo.<ingressDomain>, every path.
+		HTTPRoute: (K.api.service): {
+			metadata: namespace: NS
+			spec: {
+				parentRefs: [IngressGateway.parentRef]
+				hostnames: [K.api.host]
+				rules: [{backendRefs: [{name: K.api.service, port: K.api.port}]}]
+			}
+		}
+
+		// The API server's pod admits the ingress gateway alone, on its one
+		// port, by mesh identity, which ztunnel checks. The kubelet's
+		// probes do not pass through ztunnel.
+		AuthorizationPolicy: (K.api.service): {
+			metadata: namespace: NS
+			spec: {
+				selector: matchLabels: {
+					"app.kubernetes.io/instance":  K.release
+					"app.kubernetes.io/component": "api"
+				}
+				action: "ALLOW"
+				rules: [{
+					from: [{source: principals: [IngressGateway.principal]}]
+					to: [{operation: ports: ["\(K.api.podPort)"]}]
+				}]
+			}
+		}
+
+		// The UI's client: public, so no secret, with the standard flow to
+		// the UI's sign-in page alone. The browser makes the code exchange,
+		// with PKCE, so its origin is allowed at the token endpoint. The
+		// client gets the realm's default scopes, groups among them.
+		Client: (K.api.clientId): {
+			metadata: namespace: NS
+			spec: {
+				clientId:    K.api.clientId
+				type:        "public"
+				description: "Kargo"
+				instanceRef: PlatformController.instance
+				redirectUris: [K.api.callback]
+				webOrigins: [K.api.url]
+			}
+		}
+
+		// The Client names the Instance in keycloak, another namespace,
+		// which the platform controller allows only with a ReferenceGrant
+		// there, from Clients in this namespace to that one Instance.
+		ReferenceGrant: "\(K.api.clientId)-clients": {
+			apiVersion: "security.holos.run/v1alpha1"
+			metadata: namespace: PlatformController.instance.namespace
+			spec: {
+				from: [{
+					group:     "keycloak.holos.run"
+					kind:      "Client"
+					namespace: NS
+				}]
+				to: [{
+					group: "keycloak.holos.run"
+					kind:  "Instance"
+					name:  PlatformController.instance.name
+				}]
+			}
+		}
 
 		// The webhook's serving certificate, from the private CA, for the
 		// Service's cluster name, from its entry in PrivateCA.requesters

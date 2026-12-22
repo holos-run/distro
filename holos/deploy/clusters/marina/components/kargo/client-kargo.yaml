@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: kargo
+  namespace: kargo
+spec:
+  clientId: kargo
+  description: Kargo
+  instanceRef:
+    name: default
+    namespace: keycloak
+  redirectUris:
+  - https://kargo.marina.bank.internal/login
+  type: public
+  webOrigins:
+  - https://kargo.marina.bank.internal

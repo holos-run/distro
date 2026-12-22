@@ -97,6 +97,10 @@ StartPage: {
 			title:       "kagent"
 			description: "Agents that run on Agent Substrate"
 		}
+		kargo: {
+			title:       "Kargo"
+			description: "What has been promoted to the cluster, and what is waiting: approve and promote as a platform owner"
+		}
 		keycloak: {
 			title:       "Keycloak"
 			description: "Sign-in: the realm's people, groups and clients"

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "26c1344e24bd43c98a05d27cf44da073ff8c1c388711cd9345cd6b10d85df530",
+  "tree": "2022629454ac7d3f8e523340531e091565d41e3862c9633a63d33de726921141",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2820,9 +2820,41 @@
       "task": "ate1:istiod:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/authorizationpolicy-kargo-api.yaml",
+      "digest": {
+        "sha256": "96bea5aa006249b261173d1dc69bc0e6f07fe8798c5f56e70db4e898b40a6e06"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/certificate-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/client-kargo.yaml",
+      "digest": {
+        "sha256": "0c85e849e48f01729e71131e5bfb21227927d6b2d11fe6fcb6aed86ce085ac06"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-admin.yaml",
+      "digest": {
+        "sha256": "2a953df5dffab892e8e35c904b6aa530e2c009e45a87d89cdd44521d2136ea88"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-api.yaml",
+      "digest": {
+        "sha256": "79b72654acbc418af8cb7c322d3bffd9501fafc2a3f22262904e8c3fa70d2783"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -2862,7 +2894,15 @@
     {
       "path": "clusters/ate1/components/kargo/clusterrole-kargo-project-admin.yaml",
       "digest": {
-        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+        "sha256": "c50dc996b2c80d06414161b32613a756584e836e0c3a7b59b853e929f8a069fe"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "d00f381d40c7b9b49c2b31bae1a2cd7876e23fa43164b69597a3835a37fb596f"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -2871,6 +2911,22 @@
       "path": "clusters/ate1/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
       "digest": {
         "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-user.yaml",
+      "digest": {
+        "sha256": "8904b19402f04ef7eae26ace09a4b1f7a696dd740d8a77350a1aafbe346146b8"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "df75b5a07f965d70e4e8b2eae570c76880dedd138e285dfb75031bbf051250e5"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -2900,6 +2956,22 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "d525913cf981ee1285a574f7aa41afa1542c9d610a241a9b092f3686b4ff619d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "218800f139379b518e525b3f20c7bbc8479bed35e34ba09df4d277865a3f7f9a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-controller.yaml",
       "digest": {
         "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
@@ -2919,6 +2991,30 @@
       "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
       "digest": {
         "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "066859fdc404155a628c871e3141f59986db5fa315564417b910875317785e59"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-user.yaml",
+      "digest": {
+        "sha256": "0876b244c3a3153a3f68a7c4fbc174c32e4fc5d283d84c5babc36593e261c42c"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "cf7f131c0bf4db9476dc64abd777a15293d3e174fbffa509daf627517a1ad1f8"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -2948,9 +3044,17 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/configmap-kargo-api.yaml",
+      "digest": {
+        "sha256": "80f47ba21082787999cf99531b831e013fe549248019dc4dd1a160085d69d8f3"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
+        "sha256": "dd5ec2fb4cc92cfedd5869b89ac4dc5c94a537268306ac368f5fb37fd81ec104"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -2974,7 +3078,7 @@
     {
       "path": "clusters/ate1/components/kargo/configmap-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+        "sha256": "9cb058982773dadb5efd80c4f32696d938c1be258908e70a345ce5d010c70c90"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3076,9 +3180,17 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/deployment-kargo-api.yaml",
+      "digest": {
+        "sha256": "96d4217fcc46235df468ed7013eec8208a6c7a441dc8d9707e7e2911b70e680a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
+        "sha256": "7fb808e680c7ef2e9157b5fbc15709ecaba0d166639cbb84a5f88b825136e126"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3094,7 +3206,15 @@
     {
       "path": "clusters/ate1/components/kargo/deployment-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+        "sha256": "c58e25511ec8a1c103e57ab7720e61d227fe1dd4c6a01939b1e2453304d1bfeb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/httproute-kargo-api.yaml",
+      "digest": {
+        "sha256": "d754eead3a0ce300f0247e6160e2eed699a15e6a3a678f0dd986b377dd702647"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3126,7 +3246,7 @@
     {
       "path": "clusters/ate1/components/kargo/namespace-kargo.yaml",
       "digest": {
-        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+        "sha256": "69b251bc859f113a5ae55912a1733803cab7ecf7c96ecdce61b845211b2348f9"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3156,6 +3276,14 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/referencegrant-kargo-clients.yaml",
+      "digest": {
+        "sha256": "0f14657cab58ac9d10c856a22197a94321c07b2cadb918d72959d30f0c2d894f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
         "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
@@ -3167,6 +3295,14 @@
       "path": "clusters/ate1/components/kargo/role-kargo-admin.yaml",
       "digest": {
         "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-api.yaml",
+      "digest": {
+        "sha256": "28966dc0b88cdaec9177757c2e5ba1c60dfd517b82b7d1a17e78e5ad9c3a1777"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3228,6 +3364,14 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "38287d6376749b15614c78869d8b8e77a3bdaec0514347caf583989315651782"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
       "digest": {
         "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
@@ -3254,7 +3398,7 @@
     {
       "path": "clusters/ate1/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
       "digest": {
-        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+        "sha256": "9b2e37cadb2d77c0afffca993d36c96f9aebd8e3978e368fe88695a730ce5b14"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3276,9 +3420,41 @@
       "task": "ate1:kargo:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/secret-kargo-api.yaml",
+      "digest": {
+        "sha256": "0fc954f5b4e4c150f0d419bdc9d4c2688972625bd191f1d3b83a5931245a4a30"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/service-kargo-api.yaml",
+      "digest": {
+        "sha256": "70f7dc1b7781f131750d88341e49cf8a32db36f975ad761dbfd6aa2b8fda0f24"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/kargo/service-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-admin.yaml",
+      "digest": {
+        "sha256": "c770f55d0f0b90169b67677a19a105d5ed2f49c9a5c52be6bb378241bd223c17"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-api.yaml",
+      "digest": {
+        "sha256": "125632442097727f4dd337d2420b2d54dfe5d380b107dd658a7ccd9f467cfb16"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -3303,6 +3479,30 @@
       "path": "clusters/ate1/components/kargo/serviceaccount-kargo-management-controller.yaml",
       "digest": {
         "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "825c80624dbf603de8d94b7db91676728f5504873214f0f061bc18fc7a94b853"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-user.yaml",
+      "digest": {
+        "sha256": "ccdd0070c1c68634a9343da97014514281268bf9ba4dfdbf25dbbd188319123d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "34848f9725aefe66694c02ee8cdd08d47e2d3546f833d8af574d39a455eec4c4"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -5678,7 +5878,7 @@
     {
       "path": "clusters/ate1/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "3d913ea05ec931dc9ef26626f1183b44fdd47a06d30f1961d14d7f624d4008d6"
+        "sha256": "f27b023170279bc4d8fc456539a147f4a3a481e459dd987d424f898db58f385f"
       },
       "component": "ate1:start",
       "task": "ate1:start:slice"
@@ -11244,9 +11444,41 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/authorizationpolicy-kargo-api.yaml",
+      "digest": {
+        "sha256": "96bea5aa006249b261173d1dc69bc0e6f07fe8798c5f56e70db4e898b40a6e06"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/certificate-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/client-kargo.yaml",
+      "digest": {
+        "sha256": "2032a5309b464f8498b55ea114502c18d5015de0a0b2c189a46af30edb202063"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-admin.yaml",
+      "digest": {
+        "sha256": "2a953df5dffab892e8e35c904b6aa530e2c009e45a87d89cdd44521d2136ea88"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-api.yaml",
+      "digest": {
+        "sha256": "79b72654acbc418af8cb7c322d3bffd9501fafc2a3f22262904e8c3fa70d2783"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11286,7 +11518,15 @@
     {
       "path": "clusters/marina/components/kargo/clusterrole-kargo-project-admin.yaml",
       "digest": {
-        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+        "sha256": "c50dc996b2c80d06414161b32613a756584e836e0c3a7b59b853e929f8a069fe"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "d00f381d40c7b9b49c2b31bae1a2cd7876e23fa43164b69597a3835a37fb596f"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11295,6 +11535,22 @@
       "path": "clusters/marina/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
       "digest": {
         "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-user.yaml",
+      "digest": {
+        "sha256": "8904b19402f04ef7eae26ace09a4b1f7a696dd740d8a77350a1aafbe346146b8"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "df75b5a07f965d70e4e8b2eae570c76880dedd138e285dfb75031bbf051250e5"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11324,6 +11580,22 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "d525913cf981ee1285a574f7aa41afa1542c9d610a241a9b092f3686b4ff619d"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "218800f139379b518e525b3f20c7bbc8479bed35e34ba09df4d277865a3f7f9a"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-controller.yaml",
       "digest": {
         "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
@@ -11343,6 +11615,30 @@
       "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
       "digest": {
         "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "066859fdc404155a628c871e3141f59986db5fa315564417b910875317785e59"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-user.yaml",
+      "digest": {
+        "sha256": "0876b244c3a3153a3f68a7c4fbc174c32e4fc5d283d84c5babc36593e261c42c"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "cf7f131c0bf4db9476dc64abd777a15293d3e174fbffa509daf627517a1ad1f8"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11372,9 +11668,17 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/configmap-kargo-api.yaml",
+      "digest": {
+        "sha256": "2c33bf1e8b837e3af9ed9ba9475ec5d484b21900158740a9dc3d1552df520141"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
+        "sha256": "cd37896a3bdb142a1e66c552de9b6e186e2137ae1eebdf630963ed85f6f8e1ae"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11398,7 +11702,7 @@
     {
       "path": "clusters/marina/components/kargo/configmap-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+        "sha256": "9cb058982773dadb5efd80c4f32696d938c1be258908e70a345ce5d010c70c90"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11500,9 +11804,17 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/deployment-kargo-api.yaml",
+      "digest": {
+        "sha256": "8cb7c6a236194838e61d697451a2e67ca3ff5c2e6d0b4f26f1b969b3a0242fca"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
+        "sha256": "5a55001c295c707033bf50d61eab6ca6d95c42f87f91c39f44db28593ad5503a"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11518,7 +11830,15 @@
     {
       "path": "clusters/marina/components/kargo/deployment-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+        "sha256": "c58e25511ec8a1c103e57ab7720e61d227fe1dd4c6a01939b1e2453304d1bfeb"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/httproute-kargo-api.yaml",
+      "digest": {
+        "sha256": "40a979aa39422e1430f44772e5dd98971423451e58dd23bd405f3afa3496699d"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11550,7 +11870,7 @@
     {
       "path": "clusters/marina/components/kargo/namespace-kargo.yaml",
       "digest": {
-        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+        "sha256": "69b251bc859f113a5ae55912a1733803cab7ecf7c96ecdce61b845211b2348f9"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11580,6 +11900,14 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/referencegrant-kargo-clients.yaml",
+      "digest": {
+        "sha256": "0f14657cab58ac9d10c856a22197a94321c07b2cadb918d72959d30f0c2d894f"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
         "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
@@ -11591,6 +11919,14 @@
       "path": "clusters/marina/components/kargo/role-kargo-admin.yaml",
       "digest": {
         "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-api.yaml",
+      "digest": {
+        "sha256": "28966dc0b88cdaec9177757c2e5ba1c60dfd517b82b7d1a17e78e5ad9c3a1777"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11652,6 +11988,14 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "38287d6376749b15614c78869d8b8e77a3bdaec0514347caf583989315651782"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
       "digest": {
         "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
@@ -11678,7 +12022,7 @@
     {
       "path": "clusters/marina/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
       "digest": {
-        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+        "sha256": "9b2e37cadb2d77c0afffca993d36c96f9aebd8e3978e368fe88695a730ce5b14"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11700,9 +12044,41 @@
       "task": "marina:kargo:slice"
     },
     {
+      "path": "clusters/marina/components/kargo/secret-kargo-api.yaml",
+      "digest": {
+        "sha256": "0fc954f5b4e4c150f0d419bdc9d4c2688972625bd191f1d3b83a5931245a4a30"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/service-kargo-api.yaml",
+      "digest": {
+        "sha256": "70f7dc1b7781f131750d88341e49cf8a32db36f975ad761dbfd6aa2b8fda0f24"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
       "path": "clusters/marina/components/kargo/service-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-admin.yaml",
+      "digest": {
+        "sha256": "c770f55d0f0b90169b67677a19a105d5ed2f49c9a5c52be6bb378241bd223c17"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-api.yaml",
+      "digest": {
+        "sha256": "125632442097727f4dd337d2420b2d54dfe5d380b107dd658a7ccd9f467cfb16"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -11727,6 +12103,30 @@
       "path": "clusters/marina/components/kargo/serviceaccount-kargo-management-controller.yaml",
       "digest": {
         "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "825c80624dbf603de8d94b7db91676728f5504873214f0f061bc18fc7a94b853"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-user.yaml",
+      "digest": {
+        "sha256": "ccdd0070c1c68634a9343da97014514281268bf9ba4dfdbf25dbbd188319123d"
+      },
+      "component": "marina:kargo",
+      "task": "marina:kargo:slice"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "34848f9725aefe66694c02ee8cdd08d47e2d3546f833d8af574d39a455eec4c4"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -17438,7 +17838,7 @@
     {
       "path": "clusters/marina/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "40d79298a5f66689c15c93287b1ab835a87ba4008d000f3a52b208fe268c3b37"
+        "sha256": "1868595614f28bb23b61e83951eb669f759b194a7eedb2b90ca39137cdb3a300"
       },
       "component": "marina:start",
       "task": "marina:start:slice"
@@ -22228,9 +22628,41 @@
       "task": "shipyard:istiod:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/authorizationpolicy-kargo-api.yaml",
+      "digest": {
+        "sha256": "96bea5aa006249b261173d1dc69bc0e6f07fe8798c5f56e70db4e898b40a6e06"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/certificate-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/client-kargo.yaml",
+      "digest": {
+        "sha256": "9e9bf25bde9a063763816066142bf6c2be26adb6a97b8d3da27de8a1202fc24a"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-admin.yaml",
+      "digest": {
+        "sha256": "2a953df5dffab892e8e35c904b6aa530e2c009e45a87d89cdd44521d2136ea88"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-api.yaml",
+      "digest": {
+        "sha256": "79b72654acbc418af8cb7c322d3bffd9501fafc2a3f22262904e8c3fa70d2783"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22270,7 +22702,15 @@
     {
       "path": "clusters/shipyard/components/kargo/clusterrole-kargo-project-admin.yaml",
       "digest": {
-        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+        "sha256": "c50dc996b2c80d06414161b32613a756584e836e0c3a7b59b853e929f8a069fe"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "d00f381d40c7b9b49c2b31bae1a2cd7876e23fa43164b69597a3835a37fb596f"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22279,6 +22719,22 @@
       "path": "clusters/shipyard/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
       "digest": {
         "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-user.yaml",
+      "digest": {
+        "sha256": "8904b19402f04ef7eae26ace09a4b1f7a696dd740d8a77350a1aafbe346146b8"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "df75b5a07f965d70e4e8b2eae570c76880dedd138e285dfb75031bbf051250e5"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22308,6 +22764,22 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "d525913cf981ee1285a574f7aa41afa1542c9d610a241a9b092f3686b4ff619d"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "218800f139379b518e525b3f20c7bbc8479bed35e34ba09df4d277865a3f7f9a"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-controller.yaml",
       "digest": {
         "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
@@ -22327,6 +22799,30 @@
       "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
       "digest": {
         "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "066859fdc404155a628c871e3141f59986db5fa315564417b910875317785e59"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-user.yaml",
+      "digest": {
+        "sha256": "0876b244c3a3153a3f68a7c4fbc174c32e4fc5d283d84c5babc36593e261c42c"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "cf7f131c0bf4db9476dc64abd777a15293d3e174fbffa509daf627517a1ad1f8"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22356,9 +22852,17 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/configmap-kargo-api.yaml",
+      "digest": {
+        "sha256": "d93242bacf9c426acd967445b3f5c18f8c3a6b23cfdfdbdf5731c99edffc8bdf"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
+        "sha256": "95135b37ee95b5af043af881a9defa328d722c91b6d5a11dae0dd7005a214ddd"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22382,7 +22886,7 @@
     {
       "path": "clusters/shipyard/components/kargo/configmap-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+        "sha256": "9cb058982773dadb5efd80c4f32696d938c1be258908e70a345ce5d010c70c90"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22484,9 +22988,17 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/deployment-kargo-api.yaml",
+      "digest": {
+        "sha256": "63f3e7e785affebd29bc3c015ac10a08e6e4f8e88c2773bae87ef0ea32a573dc"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
+        "sha256": "be551f05afba4a9aaa6e5ffc109380e5334554b5eea83263542f8f6b61926dc6"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22502,7 +23014,15 @@
     {
       "path": "clusters/shipyard/components/kargo/deployment-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+        "sha256": "c58e25511ec8a1c103e57ab7720e61d227fe1dd4c6a01939b1e2453304d1bfeb"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/httproute-kargo-api.yaml",
+      "digest": {
+        "sha256": "68f290eb1a13fc6c70f78378bd1eda856ae27128d8716d2e8ecce30a44102dc4"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22534,7 +23054,7 @@
     {
       "path": "clusters/shipyard/components/kargo/namespace-kargo.yaml",
       "digest": {
-        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+        "sha256": "69b251bc859f113a5ae55912a1733803cab7ecf7c96ecdce61b845211b2348f9"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22564,6 +23084,14 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/referencegrant-kargo-clients.yaml",
+      "digest": {
+        "sha256": "0f14657cab58ac9d10c856a22197a94321c07b2cadb918d72959d30f0c2d894f"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
         "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
@@ -22575,6 +23103,14 @@
       "path": "clusters/shipyard/components/kargo/role-kargo-admin.yaml",
       "digest": {
         "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-api.yaml",
+      "digest": {
+        "sha256": "28966dc0b88cdaec9177757c2e5ba1c60dfd517b82b7d1a17e78e5ad9c3a1777"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22636,6 +23172,14 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "38287d6376749b15614c78869d8b8e77a3bdaec0514347caf583989315651782"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
       "digest": {
         "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
@@ -22662,7 +23206,7 @@
     {
       "path": "clusters/shipyard/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
       "digest": {
-        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+        "sha256": "9b2e37cadb2d77c0afffca993d36c96f9aebd8e3978e368fe88695a730ce5b14"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22684,9 +23228,41 @@
       "task": "shipyard:kargo:slice"
     },
     {
+      "path": "clusters/shipyard/components/kargo/secret-kargo-api.yaml",
+      "digest": {
+        "sha256": "0fc954f5b4e4c150f0d419bdc9d4c2688972625bd191f1d3b83a5931245a4a30"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/service-kargo-api.yaml",
+      "digest": {
+        "sha256": "70f7dc1b7781f131750d88341e49cf8a32db36f975ad761dbfd6aa2b8fda0f24"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kargo/service-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-admin.yaml",
+      "digest": {
+        "sha256": "c770f55d0f0b90169b67677a19a105d5ed2f49c9a5c52be6bb378241bd223c17"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-api.yaml",
+      "digest": {
+        "sha256": "125632442097727f4dd337d2420b2d54dfe5d380b107dd658a7ccd9f467cfb16"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -22711,6 +23287,30 @@
       "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-management-controller.yaml",
       "digest": {
         "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "825c80624dbf603de8d94b7db91676728f5504873214f0f061bc18fc7a94b853"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-user.yaml",
+      "digest": {
+        "sha256": "ccdd0070c1c68634a9343da97014514281268bf9ba4dfdbf25dbbd188319123d"
+      },
+      "component": "shipyard:kargo",
+      "task": "shipyard:kargo:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "34848f9725aefe66694c02ee8cdd08d47e2d3546f833d8af574d39a455eec4c4"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -27326,7 +27926,7 @@
     {
       "path": "clusters/shipyard/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "0fda45a8f83727094c50e18b67a6dc510dc49eef81d1c7729f03d9d0bec9272e"
+        "sha256": "b44ae6837062368d28ff266f5052d0400c20c10ee530ba386f4f22a461963e04"
       },
       "component": "shipyard:start",
       "task": "shipyard:start:slice"
@@ -38276,9 +38876,41 @@
       "task": "treasury:kagent:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/authorizationpolicy-kargo-api.yaml",
+      "digest": {
+        "sha256": "96bea5aa006249b261173d1dc69bc0e6f07fe8798c5f56e70db4e898b40a6e06"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/certificate-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/client-kargo.yaml",
+      "digest": {
+        "sha256": "90579d865afe0d29474e973de5edcca312cfe4c2ab30f29b8ff82a1704bc570b"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrole-kargo-admin.yaml",
+      "digest": {
+        "sha256": "2a953df5dffab892e8e35c904b6aa530e2c009e45a87d89cdd44521d2136ea88"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrole-kargo-api.yaml",
+      "digest": {
+        "sha256": "79b72654acbc418af8cb7c322d3bffd9501fafc2a3f22262904e8c3fa70d2783"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38318,7 +38950,15 @@
     {
       "path": "clusters/treasury/components/kargo/clusterrole-kargo-project-admin.yaml",
       "digest": {
-        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+        "sha256": "c50dc996b2c80d06414161b32613a756584e836e0c3a7b59b853e929f8a069fe"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrole-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "d00f381d40c7b9b49c2b31bae1a2cd7876e23fa43164b69597a3835a37fb596f"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38327,6 +38967,22 @@
       "path": "clusters/treasury/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
       "digest": {
         "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrole-kargo-user.yaml",
+      "digest": {
+        "sha256": "8904b19402f04ef7eae26ace09a4b1f7a696dd740d8a77350a1aafbe346146b8"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrole-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "df75b5a07f965d70e4e8b2eae570c76880dedd138e285dfb75031bbf051250e5"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38356,6 +39012,22 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "d525913cf981ee1285a574f7aa41afa1542c9d610a241a9b092f3686b4ff619d"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "218800f139379b518e525b3f20c7bbc8479bed35e34ba09df4d277865a3f7f9a"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-controller.yaml",
       "digest": {
         "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
@@ -38375,6 +39047,30 @@
       "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
       "digest": {
         "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "066859fdc404155a628c871e3141f59986db5fa315564417b910875317785e59"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-user.yaml",
+      "digest": {
+        "sha256": "0876b244c3a3153a3f68a7c4fbc174c32e4fc5d283d84c5babc36593e261c42c"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/clusterrolebinding-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "cf7f131c0bf4db9476dc64abd777a15293d3e174fbffa509daf627517a1ad1f8"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38404,9 +39100,17 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/configmap-kargo-api.yaml",
+      "digest": {
+        "sha256": "95cad952054467b575f5bd56b3eb89f59053ca00370459a35009b667aa0a0f5a"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/configmap-kargo-controller.yaml",
       "digest": {
-        "sha256": "e1da0cea77f8b37058f4c3ff06dcc45190f8224cd968c409737d4c1afc8a994f"
+        "sha256": "cddd80a12b70f433f1a01867e1656f67d9e4d0f970a24b033749bfeedb1c1c8a"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38430,7 +39134,7 @@
     {
       "path": "clusters/treasury/components/kargo/configmap-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+        "sha256": "9cb058982773dadb5efd80c4f32696d938c1be258908e70a345ce5d010c70c90"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38532,9 +39236,17 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/deployment-kargo-api.yaml",
+      "digest": {
+        "sha256": "e230fa64efdffab666f3571317bae0fa9ff71b3ace513a9c81545529d9c5110f"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "4a8c077499c83fbb8fab7370fe850b9d627f6ee37e49c6eb9b811917ef6895c4"
+        "sha256": "f4da8b5d837bae52130e11958ace7864e83c0d1afa0b257997c6286bc400ec3e"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38550,7 +39262,15 @@
     {
       "path": "clusters/treasury/components/kargo/deployment-kargo-webhooks-server.yaml",
       "digest": {
-        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+        "sha256": "c58e25511ec8a1c103e57ab7720e61d227fe1dd4c6a01939b1e2453304d1bfeb"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/httproute-kargo-api.yaml",
+      "digest": {
+        "sha256": "3d372af7f95987e30516dcb8eb7635eac7deaaa57c46b8c2f1ef9c5d733fe610"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38582,7 +39302,7 @@
     {
       "path": "clusters/treasury/components/kargo/namespace-kargo.yaml",
       "digest": {
-        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+        "sha256": "69b251bc859f113a5ae55912a1733803cab7ecf7c96ecdce61b845211b2348f9"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38612,6 +39332,14 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/referencegrant-kargo-clients.yaml",
+      "digest": {
+        "sha256": "0f14657cab58ac9d10c856a22197a94321c07b2cadb918d72959d30f0c2d894f"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
         "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
@@ -38623,6 +39351,14 @@
       "path": "clusters/treasury/components/kargo/role-kargo-admin.yaml",
       "digest": {
         "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/role-kargo-api.yaml",
+      "digest": {
+        "sha256": "28966dc0b88cdaec9177757c2e5ba1c60dfd517b82b7d1a17e78e5ad9c3a1777"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38684,6 +39420,14 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/rolebinding-kargo-api.yaml",
+      "digest": {
+        "sha256": "38287d6376749b15614c78869d8b8e77a3bdaec0514347caf583989315651782"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
       "digest": {
         "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
@@ -38710,7 +39454,7 @@
     {
       "path": "clusters/treasury/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
       "digest": {
-        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+        "sha256": "9b2e37cadb2d77c0afffca993d36c96f9aebd8e3978e368fe88695a730ce5b14"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38732,9 +39476,41 @@
       "task": "treasury:kargo:slice"
     },
     {
+      "path": "clusters/treasury/components/kargo/secret-kargo-api.yaml",
+      "digest": {
+        "sha256": "0fc954f5b4e4c150f0d419bdc9d4c2688972625bd191f1d3b83a5931245a4a30"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/service-kargo-api.yaml",
+      "digest": {
+        "sha256": "70f7dc1b7781f131750d88341e49cf8a32db36f975ad761dbfd6aa2b8fda0f24"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
       "path": "clusters/treasury/components/kargo/service-kargo-webhooks-server.yaml",
       "digest": {
         "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/serviceaccount-kargo-admin.yaml",
+      "digest": {
+        "sha256": "c770f55d0f0b90169b67677a19a105d5ed2f49c9a5c52be6bb378241bd223c17"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/serviceaccount-kargo-api.yaml",
+      "digest": {
+        "sha256": "125632442097727f4dd337d2420b2d54dfe5d380b107dd658a7ccd9f467cfb16"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -38759,6 +39535,30 @@
       "path": "clusters/treasury/components/kargo/serviceaccount-kargo-management-controller.yaml",
       "digest": {
         "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/serviceaccount-kargo-project-creator.yaml",
+      "digest": {
+        "sha256": "825c80624dbf603de8d94b7db91676728f5504873214f0f061bc18fc7a94b853"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/serviceaccount-kargo-user.yaml",
+      "digest": {
+        "sha256": "ccdd0070c1c68634a9343da97014514281268bf9ba4dfdbf25dbbd188319123d"
+      },
+      "component": "treasury:kargo",
+      "task": "treasury:kargo:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kargo/serviceaccount-kargo-viewer.yaml",
+      "digest": {
+        "sha256": "34848f9725aefe66694c02ee8cdd08d47e2d3546f833d8af574d39a455eec4c4"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -42694,7 +43494,7 @@
     {
       "path": "clusters/treasury/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "34f37bcf475ad3d0d73cae241473080b918b94c9ae57b5cc0d7ff56bd5c5a482"
+        "sha256": "4645ae30bb675a2f64e8c80c5ebb698057264fd556a41c06ac24e06f7940ddf6"
       },
       "component": "treasury:start",
       "task": "treasury:start:slice"

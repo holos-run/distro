@@ -10,7 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 // fakeRun answers git and promote from a script, and records every call.
@@ -322,5 +325,64 @@ func TestSummarize(t *testing.T) {
 	got := summarize("apiVersion: v1\nkind: Secret\ndata: c2VjcmV0\n\nrender: " + long + "\n")
 	if strings.Contains(got, "Secret") || !strings.HasPrefix(got, "render: ") || len(got) > maxSummary+3 {
 		t.Errorf("summarize: %q", got)
+	}
+}
+
+// TestPromoteOutwaitsHeartbeatTimeout: a promote that waits for its turn
+// longer than the heartbeat timeout, which the SDK's test environment enforces
+// in real time, is not timed out, and promotes in its one attempt.
+func TestPromoteOutwaitsHeartbeatTimeout(t *testing.T) {
+	const timeout = 2 * time.Second
+	ok, _ := json.Marshal(passed(candidate(commitA)))
+	f := &fakeRun{promote: [][]byte{ok}}
+	a := newActivities(t, f, &fakeJobs{})
+	a.Heartbeat = timeout / 40
+	done, err := a.turn.take(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.SetTestTimeout(time.Minute)
+	env.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
+	time.AfterFunc(2*timeout+timeout/2, done)
+	env.ExecuteWorkflow(func(ctx workflow.Context) (PromoteResult, error) {
+		o := promoteOptions
+		o.HeartbeatTimeout = timeout
+		o.RetryPolicy = &temporal.RetryPolicy{MaximumAttempts: 1}
+		var r PromoteResult
+		err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, o), PromoteActivity,
+			PromoteRequest{Candidate: candidate(commitA), Invocation: "x"}).Get(ctx, &r)
+		return r, err
+	})
+	var r PromoteResult
+	if err := env.GetWorkflowResult(&r); err != nil || !r.Promoted {
+		t.Fatalf("got %+v, %v", r, err)
+	}
+}
+
+// TestPromoteCancelledLeavesQueue: a promote cancelled while it waits for its
+// turn ends without running anything, and the turn goes to the next.
+func TestPromoteCancelledLeavesQueue(t *testing.T) {
+	ok, _ := json.Marshal(passed(candidate(commitA)))
+	f := &fakeRun{promote: [][]byte{ok}}
+	a := newActivities(t, f, &fakeJobs{})
+	done, err := a.turn.take(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := PromoteRequest{Candidate: candidate(commitA), Invocation: "x"}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := a.Promote(ctx, req); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("got %v, want the context's error", err)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("the cancelled promote ran %v", f.calls)
+	}
+	done()
+	if r, err := a.Promote(context.Background(), req); err != nil || !r.Promoted {
+		t.Fatalf("the next promote got %+v, %v", r, err)
 	}
 }
