@@ -37,9 +37,10 @@ error names what is missing.
 
 Three more things the render does not check:
 
-- **The project agent.** Name `holos-agent` too, with `pins.holosAgent`. The
-  broker puts an agent in each project it makes. Pin the same version as the
-  broker's.
+- **The project agent.** From 0.19.0 the broker puts no agent in a project it
+  makes. Name `holos-agent` and set `pins.holosAgent` all the same: the render
+  needs it on a cluster that names `kro`, and a release removes the agent an
+  older broker made.
 - **Constrained impersonation.** It needs Kubernetes 1.36 or later. On an
   older cluster set `constrainedImpersonation: false`. The broker then makes
   each root as itself, and the audit log names the broker and not the person.
@@ -98,8 +99,8 @@ names the digest in its notes:
 ```cue
 holosAgent: version: "0.18.0"
 holosBroker: {
-	version: "0.18.0"
-	digest:  "sha256:7237c5f74261627e827436beaf2fb32aee699d01d143e11544c7fac3f06d3e81"
+	version: "0.19.0"
+	digest:  "sha256:afd2836a409fb8ba7af8cb4b0117582d16b9b21a078b3cbcf9113a7c909ec947"
 }
 ```
 
@@ -264,8 +265,9 @@ ones. A rule that does not compile denies every message.
 
 Know these limits before you install:
 
-- **A stolen broker key.** Whoever holds the broker's key can get the
-  enrollment of any project agent that this broker seeds on this cluster.
+- **A stolen broker key.** The console still gives a broker the enrollment of
+  a project agent on its cluster, although a broker from 0.19.0 never asks for
+  one. Whoever holds the broker's key can get it.
 - **A compromised console.** It can claim projects for people your policy
   allows, and it can sign owner changes. It cannot run code on the broker.
 - **The offline Holos release key.** Whoever holds it can run an image as the

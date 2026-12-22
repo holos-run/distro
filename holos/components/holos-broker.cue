@@ -7,7 +7,7 @@ import "strings"
 // binary of holos-run/agent, holos-broker, a Machine Room site of its own,
 // which reads the claims the Holos console writes for the cluster, checks
 // them against the platform's claim policy, makes the project's root as the
-// person who claimed, seeds the project agent, and handles release and
+// person who claimed, and handles release and
 // adoption. The platform team installs it from the distro through GitOps,
 // as everything else (Platform_Broker interview Q2), on a cluster that names
 // holos-broker; the cluster's check holds it to the components it needs
@@ -39,7 +39,8 @@ import "strings"
 //     adoptLabel, and refuses on the namespaces the platform keeps;
 //   - the one Secret holos-agent-provisioning in each root's namespace,
 //     written by server-side apply, through seed, which each root binds
-//     there; no Secret right on the whole cluster;
+//     there; no Secret right on the whole cluster. Brokers before 0.19.0
+//     seeded a project agent with it, and later ones do not use it;
 //   - in its own namespace, its provisioning Secret, read and deleted once
 //     it enrolled, its status ConfigMap and the ConfigMap of its
 //     placements (placements), read and patched; and the
