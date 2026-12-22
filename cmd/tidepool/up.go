@@ -640,13 +640,14 @@ func (u *up) firstApplies(ctx context.Context) error {
 		u.logf("the root Application is there; Argo CD has the rest")
 		return nil
 	}
-	apply := func(paths ...string) error {
-		args := []string{"apply", "--server-side", "--field-manager=argocd-controller"}
+	applyWith := func(flags, paths []string) error {
+		args := append([]string{"apply", "--server-side", "--field-manager=argocd-controller"}, flags...)
 		for _, p := range paths {
 			args = append(args, "-f", p)
 		}
 		return u.x.Run(ctx, u.kubectl(args...))
 	}
+	apply := func(paths ...string) error { return applyWith(nil, paths) }
 	rollout := func(ns, what, note string) error {
 		u.logf("waiting for %s/%s to roll out%s", ns, what, note)
 		return u.x.Run(ctx, u.kubectl("-n", ns, "rollout", "status", what, "--timeout=30m"))
@@ -667,14 +668,24 @@ func (u *up) firstApplies(ctx context.Context) error {
 	if err := rollout("kube-system", "deploy/coredns", ""); err != nil {
 		return err
 	}
-	// The namespace first: kubectl applies a directory's files in name order.
-	if err := apply(filepath.Join(d("argocd"), "namespace-argocd.yaml")); err != nil {
+	// The namespace and the CRDs first: kubectl applies a directory's files in
+	// name order, and the directory holds an AppProject, default, whose kind
+	// must be established before it is applied.
+	first := []string{filepath.Join(d("argocd"), "namespace-argocd.yaml")}
+	crds, err := filepath.Glob(filepath.Join(d("argocd"), "customresourcedefinition-*.yaml"))
+	if err != nil {
 		return err
 	}
-	if err := apply(d("argocd")); err != nil {
+	if err := apply(append(first, crds...)...); err != nil {
 		return err
 	}
 	if err := u.x.Run(ctx, u.kubectl("wait", "--for=condition=Established", "--timeout=5m", "crd/applications.argoproj.io", "crd/appprojects.argoproj.io")); err != nil {
+		return err
+	}
+	// Argo CD's server makes the default AppProject itself where it finds
+	// none, so on a run that resumes after it started the apply takes the
+	// fields over, as Argo CD's own sync does.
+	if err := applyWith([]string{"--force-conflicts"}, []string{d("argocd")}); err != nil {
 		return err
 	}
 	if err := rollout("argocd", "deploy/argocd-repo-server", ""); err != nil {
