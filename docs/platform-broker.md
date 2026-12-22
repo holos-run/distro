@@ -360,13 +360,21 @@ broker's messages to the console never hold either.
 | When | What happens |
 |---|---|
 | At once | The broker deletes the RoleBindings that give the owners, editors and viewers access, the grant that lets the console write as the owners, and the project's `HolosAgent`. |
+| Seconds later | KRO labels the namespace `console.holos.run/released=true`. The admission policy `project-root-released` then refuses every change a person makes in it, also with a RoleBinding made by hand. |
 | During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives everyone their access back. |
 | When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. |
 
-**Not cut at a release:** the ServiceAccounts of the workloads, and each
-RoleBinding a person made by hand. They work until the namespace is deleted.
-To cut someone off at once, list the namespace's bindings and delete the ones
-made by hand. For a project named `demo`:
+The policy refuses each create, update and delete, and `kubectl exec`,
+`attach`, `port-forward` and `proxy`. It refuses a ServiceAccount token that
+is not bound to a pod of the namespace, since a person may hold one. The
+site's owners, the platform's controllers and the project's own running
+workloads are let through.
+
+**Not cut at a release:** reads. Admission does not see a read, so a person
+with a RoleBinding made by hand can still read what it allows, Secrets
+included, until the namespace is deleted. To stop that at once, one of the
+site's owners lists the namespace's bindings and deletes the ones made by
+hand. A claim does not bring these back. For a project named `demo`:
 
 ```bash
 kubectl -n demo get rolebindings -o wide

@@ -18,6 +18,7 @@ const (
 	projectRootKind   = "ProjectRoot"
 	projectRootPlural = "projectroots"
 	projectRootLabel  = "console.holos.run/project-root"
+	releasedLabel     = "console.holos.run/released"
 	claimersGroup     = "oidc:/projects/claimers"
 	brokerUser        = "system:serviceaccount:holos-broker:holos-broker"
 	// kubectlIdentityLabel aggregates each root's kubectl identity role
@@ -108,7 +109,7 @@ func TestProjectRootRender(t *testing.T) {
 		case "projectNamespace":
 			// In the mesh and labelled with the project, as a
 			// ProjectClaim's namespace.
-			for k, v := range map[string]string{projectRootLabel: "${schema.metadata.name}", "holos.run/project": "${schema.metadata.name}", "istio.io/dataplane-mode": "ambient"} {
+			for k, v := range map[string]string{projectRootLabel: "${schema.metadata.name}", "holos.run/project": "${schema.metadata.name}", "istio.io/dataplane-mode": "ambient", releasedLabel: "${schema.spec.?releasedAt.orValue('') == '' ? 'false' : 'true'}"} {
 				if got := field(m, "template", "metadata", "labels", k); got != v {
 					t.Errorf("the Namespace's %s label is %v, want %s", k, got, v)
 				}
@@ -226,7 +227,7 @@ func TestProjectRootRender(t *testing.T) {
 		t.Errorf("the use of sites-console-projects is bound to %s, want cert-manager", got)
 	}
 
-	for _, p := range []string{"project-root-writers", "project-root-names", "project-root-configmap-guard"} {
+	for _, p := range []string{"project-root-writers", "project-root-names", "project-root-configmap-guard", "project-root-released"} {
 		findKind(t, objs, "ValidatingAdmissionPolicy", p)
 		b := findKind(t, objs, "ValidatingAdmissionPolicyBinding", p)
 		if got := fmt.Sprint(field(b, "spec", "validationActions")); got != "[Deny]" {
@@ -308,6 +309,9 @@ func TestProjectRootRender(t *testing.T) {
 //     root's;
 //   - project-root-configmap-guard: only KRO writes the ConfigMap project in
 //     a root's namespace, and an owner writes any other ConfigMap there;
+//   - project-root-released: in a released root's namespace no person, and no
+//     ServiceAccount but the platform's and the namespace's own running
+//     workloads, writes anything;
 //   - kro-crd-guard: KRO generates the kind's CRD.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
@@ -1212,6 +1216,93 @@ func TestProjectRootPolicies(t *testing.T) {
 	if code, msg := s.call("DELETE", "/apis/"+projectRootGroup+"/v1alpha1/namespaces/noproject/holosagents", nil, &nsController, true); code != 200 {
 		t.Errorf("the namespace controller deletes every contract object where the ConfigMap project is missing: %d %s", code, msg)
 	}
+
+	// Released: the namespace of a released root, whose label KRO changes,
+	// and a RoleBinding made by hand that gives a person admin there, as
+	// everyone has here.
+	releasedNS := func(value string) map[string]any {
+		o := child(namespace("letgo", "letgo"), projectRootKind, "letgo")
+		setLabel(o, releasedLabel, value)
+		return o
+	}
+	setReleased := func(value string) {
+		t.Helper()
+		o := releasedNS(value)
+		meta(o)["resourceVersion"] = meta(s.get(o))["resourceVersion"]
+		do("KRO labels a root's Namespace released="+value, "PUT", o, true, asKRO, "", true)
+	}
+	account := func(ns, name, pod string) identity {
+		id := identity{user: "system:serviceaccount:" + ns + ":" + name, groups: []string{"system:serviceaccounts", "system:serviceaccounts:" + ns, "system:authenticated"}}
+		if pod != "" {
+			id.extra = map[string]string{"authentication.kubernetes.io/pod-name": pod}
+		}
+		return id
+	}
+	const locked = "released: project letgo is released"
+	do("KRO writes letgo's Namespace", "POST", releasedNS("false"), false, asKRO, "", true)
+	do("a person writes in the namespace of a root that is not released", "POST", configMap("letgo", "kept"), false, bob, "", true)
+	do("a token with no pod writes in the namespace of a root that is not released", "POST", configMap("letgo", "x"), false, account("letgo", "ci", ""), "", false)
+	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": "ci", "namespace": "letgo"}})
+	setReleased("true")
+	waitFor(t, "project-root-released to hold", func() bool {
+		o := configMap("letgo", "x")
+		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
+		return code == 403 && strings.Contains(msg, "'project-root-released'")
+	})
+	kept := s.get(configMap("letgo", "kept"))
+	kept["data"] = map[string]any{"a": "b"}
+	do("a person updates an object of a released project", "PUT", kept, true, bob, locked, false)
+	do("a person deletes an object of a released project", "DELETE", kept, true, bob, locked, false)
+	do("a person who was its owner writes in a released project", "POST", configMap("letgo", "x"), false, annOwner, locked, false)
+	do("a person binds a role in a released project", "POST", map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+		"metadata": map[string]any{"name": "mine", "namespace": "letgo"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "admin"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": bob.user}},
+	}, false, bob, locked, false)
+	if code, msg := s.call("DELETE", "/api/v1/namespaces/letgo/configmaps", nil, &bob, true); code != 403 {
+		t.Errorf("a person deletes every ConfigMap of a released project: %d %s; want refused", code, msg)
+	}
+	exec := "/api/v1/namespaces/letgo/pods/web/exec?command=sh"
+	if code, msg := s.call("POST", exec, nil, &bob, false); code != 403 || !strings.Contains(msg, locked) {
+		t.Errorf("a person runs exec in a released project: %d %s; want refused by project-root-released", code, msg)
+	}
+	if code, msg := s.call("POST", exec, nil, &siteOwner, false); code != 404 {
+		t.Errorf("a site owner runs exec in a released project: %d %s; want past admission, and no such pod", code, msg)
+	}
+	token := map[string]any{"apiVersion": "authentication.k8s.io/v1", "kind": "TokenRequest", "spec": map[string]any{"audiences": []any{"x"}}}
+	if code, msg := s.call("POST", "/api/v1/namespaces/letgo/serviceaccounts/ci/token", token, &bob, false); code != 403 || !strings.Contains(msg, locked) {
+		t.Errorf("a person asks for a ServiceAccount's token in a released project: %d %s; want refused by project-root-released", code, msg)
+	}
+	if code, msg := s.call("GET", "/api/v1/namespaces/letgo/configmaps/kept", nil, &bob, false); code != 200 {
+		t.Errorf("a person reads in a released project: %d %s; admission never sees a read", code, msg)
+	}
+	for _, c := range []struct {
+		name   string
+		id     identity
+		refuse string
+	}{
+		{"a token of its ServiceAccount with no pod", account("letgo", "ci", ""), locked},
+		{"a workload of its own", account("letgo", "web", "web-0"), ""},
+		{"a workload of another project", account("acme", "ci", "ci-0"), locked},
+		{"a platform controller", asController, ""},
+		{"the platform broker", broker, ""},
+		{"a controller of the control plane", nsController, ""},
+		{"a node", identity{user: "system:node:worker-1", groups: []string{"system:nodes", "system:authenticated"}}, ""},
+		{"a site owner", siteOwner, ""},
+	} {
+		do(c.name+" writes in a released project", "POST", configMap("letgo", "x"), false, c.id, c.refuse, false)
+	}
+	do("KRO writes in a released project", "POST", child(configMap("letgo", "project"), projectRootKind, "letgo"), false, asKRO, "", false)
+	do("a person writes in another root's namespace meanwhile", "POST", configMap("acme", "x"), false, bob, "", false)
+	do("a person writes a cluster-scoped object meanwhile", "POST", namespace("elsewhere", ""), false, bob, "", false)
+	// Claimed again: what the person had works as before.
+	setReleased("false")
+	waitFor(t, "project-root-released to let go", func() bool {
+		o := configMap("letgo", "x")
+		code, _ := s.call("POST", objectPath(o, false), o, &bob, true)
+		return code == 201
+	})
 
 	// Binding: a request with the delegated writes' extras is for the one
 	// object they name.

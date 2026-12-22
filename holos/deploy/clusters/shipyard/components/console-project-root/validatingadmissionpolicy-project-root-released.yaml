@@ -1,0 +1,41 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-released
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        namespaceSelector:
+            matchLabels:
+                console.holos.run/released: "true"
+        resourceRules:
+            - apiGroups:
+                - '*'
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+                - CONNECT
+              resources:
+                - '*/*'
+              scope: Namespaced
+    validations:
+        - expression: '!variables.person && (variables.account == '''' || variables.platform || variables.workload)'
+          message: 'The project is released: nobody may change its namespace until it is claimed again.'
+          messageExpression: '''released: project '' + request.namespace + '' is released, so '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' there. Claim the project again before its hold ends to change it.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: variables.user.startsWith('oidc:') && !('oidc:/platform/owners' in request.userInfo.?groups.orValue([]))
+          name: person
+        - expression: 'variables.user.startsWith(''system:serviceaccount:'') ? variables.user.split('':'')[2] : '''''
+          name: account
+        - expression: variables.account.startsWith('kube-') || variables.account in ["api","app","app-definition","approver-policy","argocd","argocd-apps","ate","ate-system","ate-workers","bob","candidates","ceph-csi-rbd","cert-manager","cilium","cilium-resources","cilium-secrets","claimers","cloudnative-pg","cnpg-system","coder","coder-agents","console-project-root","coredns","default","demo","external-secrets","gateway-api","headlamp","hello","holos-agent","holos-api","holos-broker","ingress-gateway","istio-base","istio-cni","istio-ingress","istio-system","istiod","jeff","k8s","kagent","kagent-crds","kargo","kargo-shared-resources","kargo-system-resources","keycloak","keycloak-operator","keycloak-realm","kro","kyverno","local-path","local-path-storage","machines-api","management-namespaces","metrics-server","microvm-test","platform","podcertificate-controller-system","pr-previews","private-ca","private-ca-bundle","project-ateone","project-checkout","project-choria","project-hello-app","project-hello-two","project-holos-run","project-ledger","project-payments","project-practice-manager","project-previews","project-previews-team","project-sample","project-tax-assistant","project-temporal-smoke","quay","render-worker","rustfs","sam-okafor","seabank-authenticator","seabank-controller","secrets","secrets-manager","signin","sites","stacks","start","substrate","substrate-shim","svc-quay-controller","temporal","temporal-grpc","temporal-system","temporal-worker-controller","temporal-worker-controller-crds","toolhive","toolhive-crds","toolhive-operator","toolhive-system","trust-manager","trusted","ztunnel"]
+          name: platform
+        - expression: variables.account == request.namespace && 'authentication.kubernetes.io/pod-name' in request.userInfo.?extra.orValue({})
+          name: workload
