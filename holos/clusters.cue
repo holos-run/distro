@@ -1616,6 +1616,9 @@ clusters: shipyard: {
 	// project is kept one hour, the least hold.
 	broker: {
 		endpoints: ["enroll.stage.holos.run", "uplink.stage.holos.run"]
+		// Opted out of the emergency update: git alone sets the broker's
+		// image, and the broker declines each update.
+		emergencyUpdate: false
 		// The test key of the staging console's emergency updates.
 		releaseKey: "MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ="
 		claimPolicy: {

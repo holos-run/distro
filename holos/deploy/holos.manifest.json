@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d57bb9889a0635b02d2dc391326ec6cbd972406cd556aba8a13dc7fa3adc2cbf",
+  "tree": "446e6a7be4a7c36cbb49aa410fb9e53f6eddc1563d4d2e40adde08493eafe139",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -19214,7 +19214,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-holos-broker.yaml",
       "digest": {
-        "sha256": "3836ac00e55055574a374ede4237ff2b1ff1820bf8d02f4e1cdd05b9265c58c7"
+        "sha256": "69c8f833592b7e72c9ee0b047e4ee0d39df7eb4ed7c28b4cd0a9d47e0b04a113"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -21780,25 +21780,9 @@
       "task": "shipyard:holos-broker:slice"
     },
     {
-      "path": "clusters/shipyard/components/holos-broker/role-holos-broker-emergency-update.yaml",
-      "digest": {
-        "sha256": "a938074e8865310d4fb586d0bb9feb6d17c8d997580cf927ab0f145a13a3ef0d"
-      },
-      "component": "shipyard:holos-broker",
-      "task": "shipyard:holos-broker:slice"
-    },
-    {
       "path": "clusters/shipyard/components/holos-broker/role-holos-broker.yaml",
       "digest": {
         "sha256": "178054e7e87feacede7367fd45fa9471cd5a290a63c69c7a3d58bf861f4b1668"
-      },
-      "component": "shipyard:holos-broker",
-      "task": "shipyard:holos-broker:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/holos-broker/rolebinding-holos-broker-emergency-update.yaml",
-      "digest": {
-        "sha256": "2d9db915781dd5aa4909b949bb7ed81ae46a8e96a92e95327d390c4139604894"
       },
       "component": "shipyard:holos-broker",
       "task": "shipyard:holos-broker:slice"
@@ -21844,14 +21828,6 @@
       "task": "shipyard:holos-broker:slice"
     },
     {
-      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-emergency-update.yaml",
-      "digest": {
-        "sha256": "c1ca5a65f91be761261e5768be161322aa39ea5556ef640bc4a5cbc6c391e1b5"
-      },
-      "component": "shipyard:holos-broker",
-      "task": "shipyard:holos-broker:slice"
-    },
-    {
       "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
         "sha256": "1476f79791be05ce8c10ccce25a886f0acd812c747610ac4774c4ad93b5978b0"
@@ -21871,14 +21847,6 @@
       "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-adopt-label.yaml",
       "digest": {
         "sha256": "9221cc4a4f882bf6b78efa81c32c05ed260a08e714439e85a9083c00e0bcfd41"
-      },
-      "component": "shipyard:holos-broker",
-      "task": "shipyard:holos-broker:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/holos-broker/validatingadmissionpolicybinding-holos-broker-emergency-update.yaml",
-      "digest": {
-        "sha256": "64c5b1091473cc591498f0e1b04135f535ebb288c495e585e9b26a71c01cdf9b"
       },
       "component": "shipyard:holos-broker",
       "task": "shipyard:holos-broker:slice"
