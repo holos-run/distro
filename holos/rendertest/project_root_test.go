@@ -44,9 +44,15 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
+		}
+	}
+	// The limits of holos-run/api's delegation package.
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 "} {
+		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
+			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
 	}
 	want := map[string]string{
@@ -107,6 +113,13 @@ func TestProjectRootRender(t *testing.T) {
 			for k, v := range map[string]string{projectRootLabel: "${schema.metadata.name}", "holos.run/project": "${schema.metadata.name}", "istio.io/dataplane-mode": "ambient"} {
 				if got := field(m, "template", "metadata", "labels", k); got != v {
 					t.Errorf("the Namespace's %s label is %v, want %s", k, got, v)
+				}
+			}
+			// The project's name and description, for whoever reads the
+			// cluster, and empty where the root holds none.
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}"} {
+				if got := field(m, "template", "metadata", "annotations", k); got != v {
+					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
 			}
 			// Deleted before the atespace, which holos-api needs to take a
@@ -321,7 +334,7 @@ func TestProjectRootRender(t *testing.T) {
 //   - project-root-writers: only a person in the claimers group creates a
 //     root, as its first owner and with no editor or viewer; only the broker
 //     changes its owners, editors and viewers, with a
-//     higher ownersRevision, and nothing else of it; KRO changes only its own
+//     higher ownersRevision, and its name and description, and nothing else of it; KRO changes only its own
 //     keys and the status; each is a lower-case email, in one list, once; only the
 //     broker and the platform's owners delete one;
 //   - project-root-names: a project's name, none of the platform's prefixes
@@ -566,6 +579,23 @@ func TestProjectRootPolicies(t *testing.T) {
 		o := root("other", "ann@example.com")
 		o["spec"].(map[string]any)[list] = []any{"ed@example.com"}
 		do("a root created with "+list, "POST", o, false, ann, "a root is created", false)
+	}
+	// The project's name and description, which the broker alone writes,
+	// at the revision held too: it fills them in on a root whose definition
+	// had no such fields when the change applied.
+	withDetails := func(name, description string) map[string]any {
+		o := acme()
+		spec := o["spec"].(map[string]any)
+		spec["displayName"], spec["description"] = name, description
+		return o
+	}
+	do("the broker sets the name and description at the same revision", "PUT", withDetails("Acme", "What it is for.\nAnd more."), true, broker, "", false)
+	do("an owner sets the description", "PUT", withDetails("Acme", "Mine."), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets the description", "PUT", withDetails("Acme", "Mine."), true, asKRO, "KRO may change only", false)
+	for _, f := range []string{"displayName", "description"} {
+		o := root("other", "ann@example.com")
+		o["spec"].(map[string]any)[f] = "x"
+		do("a root created with "+f, "POST", o, false, ann, "a root is created", false)
 	}
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")

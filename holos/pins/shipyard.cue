@@ -57,15 +57,15 @@ pins: shipyard: {
 	}
 
 	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
-	// v0.16.0, the agent the broker seeds in each claim
+	// v0.17.0, the agent the broker seeds in each claim
 	// (components/holos-agent.cue).
-	holosAgent: version: "0.16.0"
+	holosAgent: version: "0.17.0"
 
-	// The platform broker's image, from holos-run/agent's v0.16.0
+	// The platform broker's image, from holos-run/agent's v0.17.0
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.16.0"
-		digest:  "sha256:ce3e7a34850219711f88a87178ef5e99b9b5b78cc435d14f6c3c57e0a74f9b40"
+		version: "0.17.0"
+		digest:  "sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

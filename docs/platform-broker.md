@@ -96,10 +96,10 @@ image. Each [release of holos-run/agent](https://github.com/holos-run/agent/rele
 names the digest in its notes:
 
 ```cue
-holosAgent: version: "0.16.0"
+holosAgent: version: "0.17.0"
 holosBroker: {
-	version: "0.16.0"
-	digest:  "sha256:ce3e7a34850219711f88a87178ef5e99b9b5b78cc435d14f6c3c57e0a74f9b40"
+	version: "0.17.0"
+	digest:  "sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40"
 }
 ```
 
@@ -340,6 +340,23 @@ the group until it expires.
 
 An owner can also keep the project's resources in a git repository, where the
 platform allows it: [Keep a project's resources in git](project-git.md).
+
+## The project's name and description
+
+An owner names and describes the project on its page in the console. The
+broker writes both to the root, and KRO writes them to the project's namespace
+as the annotations `holos.run/display-name` and `holos.run/description`, so
+people and agents on the cluster can see what the project is for. To read the
+description of a project named `demo`:
+
+```bash
+kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/description}'
+```
+
+On a cluster that runs the Holos API, its projects and their MCP tools carry
+both too. Change them in the console: KRO puts back a change made on the
+namespace. They need holos-agent and holos-broker 0.17.0 or later. The
+broker's messages to the console never hold either.
 
 ## What a release does
 
