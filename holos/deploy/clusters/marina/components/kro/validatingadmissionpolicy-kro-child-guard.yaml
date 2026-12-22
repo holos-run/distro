@@ -310,9 +310,18 @@ spec:
       == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
       object.roleRef.name == ''holos-broker-seed'' && size(object.?subjects.orValue([]))
       == 1 && object.subjects[0].kind == ''ServiceAccount'' && object.subjects[0].?namespace.orValue('''')
-      == ''holos-broker'' && object.subjects[0].name == ''holos-broker''))) || (variables.ns
-      == ''seabank-authenticator'' && (request.resource.group == ''authenticator.holos.run''
-      && request.resource.resource == ''groupgrants'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      == ''holos-broker'' && object.subjects[0].name == ''holos-broker''))) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-owners-holos-api'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
+      == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
+      object.roleRef.name == ''holos-api-admin'' && size(object.?subjects.orValue([]))
+      == 1 && object.subjects[0].kind == ''Group'' && object.subjects[0].name == ''oidc:/projects/''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      ''/roles/owner''))) || (variables.ns == ''seabank-authenticator'' && (request.resource.group
+      == ''authenticator.holos.run'' && request.resource.resource == ''groupgrants'')
+      && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''.delegated-writes'' && (!(request.operation != ''DELETE'') || (object.spec.?backendRef.?name.orValue('''')
       == ''delegated-writes'' && object.spec.?groups.orValue([]) == [''oidc:/projects/''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
@@ -366,7 +375,8 @@ spec:
       owner group\''s Group and GroupMembership of the realm\''s Instance, its RoleBinding
       of admin to the owner group alone, its RoleBinding of delegated-writes-contracts
       to the writes impersonator alone, its RoleBinding of holos-broker-seed to the
-      platform broker alone and its ConfigMap project; its GroupGrant in seabank-authenticator
+      platform broker alone, its RoleBindings of the roles of the Holos API to its
+      own groups and its ConfigMap project; its GroupGrant in seabank-authenticator
       of its owner group alone for the Backend delegated-writes; its ResourceQuota
       platform-quota-ask-site-owners and LimitRange platform-default there; its GroupGrant
       project-<name> in seabank-authenticator of its owner group alone for the Backend
@@ -407,13 +417,16 @@ spec:
       == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
       == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
       != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      + '-holos-broker-seed'))) || (request.resource.resource == 'groupgrants' &&
+      + '-holos-broker-seed')) && (!(object.roleRef.name in ["holos-api-admin"]) ||
       (object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot'
       && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run'
-      && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != '') && request.name
-      in ['' + object.metadata.?labels[?'kro.run/instance-name'].orValue('') + '.delegated-writes',
-      'project-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('') +
-      '']) || (request.resource.resource != 'clusterroles' && request.resource.resource
+      && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != ''))) ||
+      (request.resource.resource == 'groupgrants' && (object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
+      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      != '') && request.name in ['' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '.delegated-writes', 'project-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '']) || (request.resource.resource != 'clusterroles' && request.resource.resource
       != 'rolebindings' && request.resource.resource != 'groupgrants')
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
@@ -421,7 +434,8 @@ spec:
       may carry the label console.holos.run/aggregate-to-delegated-writes-identity,
       only its kubectl identity ClusterRole the label console.holos.run/aggregate-to-kubectl-identity,
       only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts
-      or holos-broker-seed, and only a ProjectRoot may write a GroupGrant, its own'''
+      or holos-broker-seed, only a ProjectRoot may bind a role of the Holos API, and
+      only a ProjectRoot may write a GroupGrant, its own'''
     reason: Forbidden
   - expression: '!(request.resource.group == '''' && request.resource.resource in
       [''resourcequotas'', ''limitranges'']) || (variables.obj.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
@@ -441,11 +455,12 @@ spec:
       or be aggregated'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
-      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","delegated-writes-contracts","holos-broker-seed"])
+      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","delegated-writes-contracts","holos-broker-seed","holos-api-admin"])
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a RoleBinding KRO writes binds one of the
-      ClusterRoles admin, delegated-writes-contracts, holos-broker-seed alone'''
+      ClusterRoles admin, delegated-writes-contracts, holos-broker-seed, holos-api-admin
+      alone'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')

@@ -191,10 +191,16 @@ HolosAPI: #HolosAPI
 	// holos-authenticator (PlatformAuthenticator): the user from the same
 	// claim with the same prefix, and each group as the authenticator
 	// forwards it, so a RoleBinding to a project role's group
-	// (components/project) matches. allowedGroups are the groups kept: every
-	// role of every claim on the cluster, viewers included, whose RoleBindings
-	// the claims render (#ProjectRoles), and the platform's owners, who hold
-	// admin in the server's own namespace.
+	// (components/project) matches. allowedGroups are the groups kept by
+	// name: the platform's owners, who hold admin in the server's own
+	// namespace. projectGroups keeps also the group of every role
+	// (#ProjectRoles) of every project whose namespace is on the cluster when
+	// a request arrives, --oidc-project-groups, however the project was
+	// claimed: in Git, as an App or through the console. The server reads the
+	// namespaces, so a new project needs no new render and no restart, and it
+	// drops a group of any other form. The site's component passes both
+	// flags; the pinned image takes the second from holos-run/holos-api
+	// #32 on.
 	//
 	// The server does not lowercase a name as the authenticator does
 	// (oidcNames): a group is a path of lowercase names already, and only a
@@ -205,12 +211,8 @@ HolosAPI: #HolosAPI
 		usernamePrefix: PlatformAuthenticator.usernamePrefix
 		groupsClaim:    Keycloak.groupsClaim
 		groupsPrefix:   PlatformAuthenticator.oidcNames.group
-		allowedGroups: [
-			Keycloak.groups.owners.path,
-			for NAME, _ in clusterProjects[Cluster.name] for ROLE in #ProjectRoles {
-				(#ProjectRoleGroupPath & {project: NAME, role: ROLE}).claim
-			},
-		]
+		allowedGroups: [Keycloak.groups.owners.path]
+		projectGroups: true
 	}
 
 	// group and resources are the API's: every check is a verb on

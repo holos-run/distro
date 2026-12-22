@@ -18,6 +18,7 @@ rules:
   - admin
   - delegated-writes-contracts
   - holos-broker-seed
+  - holos-api-admin
   resources:
   - clusterroles
   verbs:
