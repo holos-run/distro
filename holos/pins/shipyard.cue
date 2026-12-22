@@ -61,13 +61,11 @@ pins: shipyard: {
 	// (components/holos-agent.cue).
 	holosAgent: version: "0.13.0"
 
-	// The platform broker's image, from holos-run/agent's v0.11.1
-	// (components/holos-broker.cue). It is behind marina's on purpose: the
-	// milestone that installs it here moves it to v0.12.0 with an emergency
-	// update, and then to v0.13.0 with this pin.
+	// The platform broker's image, from holos-run/agent's v0.13.0
+	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.11.1"
-		digest:  "sha256:b7bed081e4a9183d46b9c62b4943a0629cecf7a6f0ed4cb3d5b91f70b8060515"
+		version: "0.13.0"
+		digest:  "sha256:8c49a6edd877fe0924e757a9c40b1fd62f247f9f757cf87a277e9b1b00825fe5"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
