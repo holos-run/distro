@@ -264,17 +264,19 @@ pins: marina: {
 	// need an image of e42ce5c or later (claude, below), which it runs. From
 	// a2351ae it publishes static sites (staticSites, below). From b50da5e it
 	// registers MCP clients and names the cluster (HolosAPI.registration).
-	// From bcad9cc it tells them which scopes to ask Keycloak for. Its
-	// config/ is a2351ae's, unchanged.
+	// From bcad9cc it tells them which scopes to ask Keycloak for. From
+	// 4425048 a site is published through a single-use URL, and is many files.
+	// It sends them in a form that only a site server from the same commit
+	// takes, so the two pins move together.
 	holosAPI: {
-		config:  "a2351ae28529057db8ab5eb2ecf667c54f283c09"
+		config:  "4425048f291dc244a8b6519208563739fe845628"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "bcad9cc"
-		digest:  "sha256:ef4f95f695e6ecc2e729953327374c7149f56a1f8626619b57ec19230b1ded6b"
+		version: "4425048"
+		digest:  "sha256:e4428dd1a383dcda06e5a77bb27dc8b8695d11e946a9de92164ca77a7e673282"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -303,8 +305,8 @@ pins: marina: {
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
-			version: "ff34d16"
-			digest:  "sha256:0b24570868e4dbaab8e4dd1a0baeceb83ded7a0fc546be5244546b2c5443bb7f"
+			version: "4425048"
+			digest:  "sha256:f042d8841e05bab2b573f6f0f99f72d3ea11145bc8e9296f380f55487dc31835"
 		}
 	}
 
