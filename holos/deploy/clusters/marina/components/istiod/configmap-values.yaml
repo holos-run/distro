@@ -42,6 +42,27 @@ data:
               "timeout": "2s"
             },
             "name": "seabank-authenticator"
+          },
+          {
+            "envoyFileAccessLog": {
+              "logFormat": {
+                "labels": {
+                  "duration": "%DURATION%",
+                  "host": "%REQ(:AUTHORITY)%",
+                  "method": "%REQ(:METHOD)%",
+                  "reason": "%RESPONSE_CODE_DETAILS%",
+                  "received": "%BYTES_RECEIVED%",
+                  "requestID": "%REQ(X-REQUEST-ID)%",
+                  "sent": "%BYTES_SENT%",
+                  "source": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+                  "status": "%RESPONSE_CODE%",
+                  "time": "%START_TIME%",
+                  "userAgent": "%REQ(USER-AGENT)%"
+                }
+              },
+              "path": "/dev/stdout"
+            },
+            "name": "public-gateway-log"
           }
         ],
         "trustDomain": "cluster.local"
@@ -247,6 +268,27 @@ data:
               "timeout": "2s"
             },
             "name": "seabank-authenticator"
+          },
+          {
+            "envoyFileAccessLog": {
+              "logFormat": {
+                "labels": {
+                  "duration": "%DURATION%",
+                  "host": "%REQ(:AUTHORITY)%",
+                  "method": "%REQ(:METHOD)%",
+                  "reason": "%RESPONSE_CODE_DETAILS%",
+                  "received": "%BYTES_RECEIVED%",
+                  "requestID": "%REQ(X-REQUEST-ID)%",
+                  "sent": "%BYTES_SENT%",
+                  "source": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+                  "status": "%RESPONSE_CODE%",
+                  "time": "%START_TIME%",
+                  "userAgent": "%REQ(USER-AGENT)%"
+                }
+              },
+              "path": "/dev/stdout"
+            },
+            "name": "public-gateway-log"
           }
         ],
         "serviceScopeConfigs": [

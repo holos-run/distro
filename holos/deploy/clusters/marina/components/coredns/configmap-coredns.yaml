@@ -27,7 +27,7 @@ data:
         reload
         loadbalance
     }
-    bank.internal. keycloak.marina.aavis.dev. holos-api.marina.aavis.dev.:53 {
+    bank.internal. upload.marina.aavis.dev. keycloak.marina.aavis.dev. holos-api.marina.aavis.dev.:53 {
         errors
         log . {
             class error
