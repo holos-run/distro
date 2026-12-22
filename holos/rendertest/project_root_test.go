@@ -1298,8 +1298,12 @@ func TestProjectRootPolicies(t *testing.T) {
 			src[k] = v
 		}
 	}
+	// Where two policies refuse one write, the API server answers with either
+	// one's message. So the probe is a write that one policy refuses, and a
+	// case that both refuse names both messages.
+	finalizer := func(o, _ map[string]any) { meta(o)["finalizers"] = []any{"resources-finalizer.argocd.argoproj.io"} }
 	waitFor(t, "project-root-applications to hold", func() bool {
-		o := application("plain", nil)
+		o := application("acme", finalizer)
 		code, msg := s.call("POST", objectPath(o, false), o, &annOwner, true)
 		return code == 403 && strings.Contains(msg, "'project-root-applications'")
 	})
@@ -1315,17 +1319,17 @@ func TestProjectRootPolicies(t *testing.T) {
 		name, refuse string
 		change       func(o, spec map[string]any)
 	}{
-		{"of the platform's AppProject", "must be in the AppProject project-acme", func(_, spec map[string]any) { spec["project"] = "platform" }},
-		{"of another root's AppProject", "must be in the AppProject project-acme", func(_, spec map[string]any) { spec["project"] = "project-other" }},
+		{"of the platform's AppProject", "must be in the AppProject project-acme | every source must be oci://", func(_, spec map[string]any) { spec["project"] = "platform" }},
+		{"of another root's AppProject", "must be in the AppProject project-acme | every source must be oci://", func(_, spec map[string]any) { spec["project"] = "project-other" }},
 		{"into another namespace", "must have the destination", func(_, spec map[string]any) { spec["destination"].(map[string]any)["namespace"] = "other" }},
 		{"of an OCI artifact", "every source must be a git repository", source("repoURL", "oci://quay.example/x/y")},
 		{"that Argo CD may render with Kustomize or Helm", "every source must be a git repository", source("directory", nil)},
-		{"with Kustomize", "every source must be a git repository", source("kustomize", map[string]any{"namePrefix": "x-"})},
-		{"with Helm", "every source must be a git repository", source("helm", map[string]any{"releaseName": "x"})},
+		{"with Kustomize", "every source must be a git repository | syncs its directory as it is", source("kustomize", map[string]any{"namePrefix": "x-"})},
+		{"with Helm", "every source must be a git repository | syncs its directory as it is", source("helm", map[string]any{"releaseName": "x"})},
 		{"that creates its Namespace", "may not create or label a Namespace", func(_, spec map[string]any) {
 			spec["syncPolicy"].(map[string]any)["syncOptions"] = []any{"CreateNamespace=true"}
 		}},
-		{"with a finalizer", "may have no finalizer", func(o, _ map[string]any) { meta(o)["finalizers"] = []any{"resources-finalizer.argocd.argoproj.io"} }},
+		{"with a finalizer", "may have no finalizer", finalizer},
 		{"with local manifests", "may not carry manifests", func(o, _ map[string]any) {
 			o["operation"] = map[string]any{"sync": map[string]any{"manifests": []any{"{}"}}}
 		}},
