@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "72d9961dde9ba62a9b5f848cd06e7297d3bf55eb1f50c922a4b469b3237f6a9b",
+  "tree": "6ce3f51500a2703d22ef7dd0f8d491f43b405467b1f37ddb39df9756d9696197",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9318,7 +9318,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "82689215826632bc7c7f16f1fff918f7c0a726cf7628b9f1ba19a2d55ab06460"
+        "sha256": "2b8ab4dba4ce894d2dcc7b998c4467e5bdd49b578435943fb4353c06e41f4330"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9358,7 +9358,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "0195ae0dbdb15954794971249ee22eef2a7b793d459bb0f9b381f53b4dde868a"
+        "sha256": "5cc407d784f3b61fe106ffe5b5e06409484b86a9b14cfd12ef56cdb415364bf1"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9998,7 +9998,7 @@
     {
       "path": "clusters/marina/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "24561648da6a90bc669960ab0a2433e0b1b4f5256217c26366a01d428c753bf5"
+        "sha256": "46a6cfe2e89cfc49d40e5c8fbc8cabb16a5df4e4cb59027d137fed34e0ce52e6"
       },
       "component": "marina:holos-agent",
       "task": "marina:holos-agent:slice"
@@ -10134,7 +10134,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "ed457b05ef2cfae5550969d7246152db6ea308d8d08cfbb74417824ad2e2620f"
+        "sha256": "6c4fb6953e795cda73027200ed236d0671501e46d2c7295f1dad71c31ebcdda7"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -21038,7 +21038,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "64e0fb975a275d08b172c0e74ac213b39d933c05b8cf266ed20590fac57c88d0"
+        "sha256": "e49f1f7d01094e90c739f8a9cf0a516748fa750654e6c2bad39cbbdc8aa45134"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -21078,7 +21078,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "0195ae0dbdb15954794971249ee22eef2a7b793d459bb0f9b381f53b4dde868a"
+        "sha256": "5cc407d784f3b61fe106ffe5b5e06409484b86a9b14cfd12ef56cdb415364bf1"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -21718,7 +21718,7 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "24561648da6a90bc669960ab0a2433e0b1b4f5256217c26366a01d428c753bf5"
+        "sha256": "46a6cfe2e89cfc49d40e5c8fbc8cabb16a5df4e4cb59027d137fed34e0ce52e6"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"

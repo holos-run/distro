@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:ce3e7a34850219711f88a87178ef5e99b9b5b78cc435d14f6c3c57e0a74f9b40
-        console.holos.run/broker-version: v0.16.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40
+        console.holos.run/broker-version: v0.17.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -48,7 +48,7 @@ spec:
                       value: "true"
                     - name: HOLOS_BROKER_RELEASE_KEY
                       value: MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ=
-                  image: ghcr.io/holos-run/holos-broker@sha256:ce3e7a34850219711f88a87178ef5e99b9b5b78cc435d14f6c3c57e0a74f9b40
+                  image: ghcr.io/holos-run/holos-broker@sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40
                   name: broker
                   resources:
                     limits:
