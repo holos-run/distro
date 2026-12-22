@@ -1497,10 +1497,12 @@ clusters: marina: {
 		open:   true
 		// The router sends the header to the second Gateway.
 		proxyProtocol: true
-		// The uploads of static sites, from any address for now: a program
-		// that Claude runs may be in Anthropic's cloud or on a person's
-		// computer. Cowork's first uploads came from a connector range.
-		upload: {}
+		// The uploads of static sites, from the outbound addresses that
+		// Anthropic publishes and no others
+		// (https://platform.claude.com/docs/en/api/ip-addresses, read on
+		// 2026-12-22). A program on a person's own computer uploads from
+		// the private network, where this list does not apply.
+		upload: sources: ["160.79.104.0/21", "153.61.208.0/20"]
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"

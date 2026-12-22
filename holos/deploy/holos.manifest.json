@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1256fd311d4ec5b2c952f0b6484be2a88929a579e98f3c0efe5f264ca1e1d571",
+  "tree": "0e29c6a9c99612f0f81877e246e7d67147790e409e024fa9830456a7b711dcd8",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10458,6 +10458,14 @@
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/authorizationpolicy-public-upload-sources.yaml",
+      "digest": {
+        "sha256": "583f2f60d9afec59c29825d534a0c04c1e9b13d03388e6b0b3c6095c7fec7249"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
     },
     {
       "path": "clusters/marina/components/ingress-gateway/certificate-apps-wildcard.yaml",

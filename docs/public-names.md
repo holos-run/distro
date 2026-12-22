@@ -219,8 +219,25 @@ You can also put the same list on the router.
 | Cowork or Claude in Anthropic's cloud | On 2026-12-22, two uploads from Cowork came from 160.79.106.0/24, which is inside the connector range `160.79.104.0/21`. Anthropic does not promise this for code that Claude runs, so check your own log |
 
 So a list of your own networks alone stops uploads from Anthropic's cloud. To
-find what to allow, leave `sources` out, publish once from each place your
-people use, and read the request log.
+allow the cloud, use both outbound blocks on
+[Anthropic's page](https://platform.claude.com/docs/en/api/ip-addresses). On
+2026-12-22 they were:
+
+```cue
+upload: sources: ["160.79.104.0/21", "153.61.208.0/20"]
+```
+
+- The page gives ranges for connectors and for file downloads, and does not
+  name the code that Claude runs. The two blocks hold every outbound IPv4 range
+  on the page.
+- Every customer of Anthropic shares these addresses. The list keeps out the
+  rest of the internet, and the single-use URL is still what protects an upload.
+- The page can change. If uploads start to get 403, read it again.
+- Claude Code on a computer outside your private network gets 403. Add that
+  network's address block, or upload from the private network.
+
+To find what else to allow, leave `sources` out, publish once from each place
+your people use, and read the request log.
 
 ## 5. Read the request log
 
