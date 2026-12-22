@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -120,6 +121,11 @@ type Activities struct {
 	// worker started is taken, and a missing key fails only the steps that
 	// read a site.
 	SiteEnv func() ([]string, error)
+	// GitHubToken is a file that holds a read-only GitHub token, which
+	// promote's pins gate reads attestations with, for GitHub's higher rate
+	// limit alone. It is read for each promotion, since the token lives an
+	// hour. With no file, or an empty one, the gate reads without a token.
+	GitHubToken string
 	// Heartbeat is how often a long step heartbeats.
 	Heartbeat time.Duration
 
@@ -202,6 +208,39 @@ func (a *Activities) heartbeat(ctx context.Context) func() {
 		}
 	}()
 	return func() { close(done) }
+}
+
+// githubEnv is the environment promote gets the GitHub token in, empty when
+// the worker has none now: the gate reads public attestations and checks
+// their signatures, so a promotion does not need the token.
+func (a *Activities) githubEnv() []string {
+	if a.GitHubToken == "" {
+		return nil
+	}
+	b, err := os.ReadFile(a.GitHubToken)
+	t := strings.TrimSpace(string(b))
+	switch {
+	case err != nil:
+		slog.Warn("no GitHub token; the pins gate reads without one", "error", err)
+		return nil
+	case t == "":
+		slog.Warn("the GitHub token's file is empty; the pins gate reads without one", "file", a.GitHubToken)
+		return nil
+	}
+	return []string{"GH_TOKEN=" + t}
+}
+
+// The wait for GitHub's rate limit: a little past its reset, never less than
+// the retry policy's first interval, and never much more than the hour the
+// limit lasts, whatever the answer said.
+const (
+	limitSlack   = 15 * time.Second
+	minLimitWait = 30 * time.Second
+	maxLimitWait = 65 * time.Minute
+)
+
+func limitWait(until, now time.Time) time.Duration {
+	return min(max(until.Sub(now)+limitSlack, minLimitWait), maxLimitWait)
 }
 
 // ResolveMain is main's head on GitHub now.
@@ -441,7 +480,9 @@ func (a *Activities) Render(ctx context.Context, req Request) (Candidate, error)
 // main-head gate alone means main moved between the fetch and promote's
 // ls-remote, so it fetches again and runs once more, up to three times. A
 // failure after every gate passed, in the copy, is an error with promote's
-// last line, which the activity's retries run again.
+// last line, which the activity's retries run again. A refusal that GitHub's
+// rate limit alone caused says nothing about the candidate: it is an error
+// too, whose next attempt runs once the limit is reset.
 func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteResult, error) {
 	var res PromoteResult
 	c := req.Candidate
@@ -499,7 +540,8 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 		if clone != "" {
 			args = append(args, "--site-source", a.Sites[c.Cluster], "--site", clone, "--site-main", "origin/main")
 		}
-		out, err := a.Run.run(ctx, a.Clone, []string{"COSIGN_PASSWORD=" + strings.TrimRight(string(password), "\n")}, input,
+		env := append([]string{"COSIGN_PASSWORD=" + strings.TrimRight(string(password), "\n")}, a.githubEnv()...)
+		out, err := a.Run.run(ctx, a.Clone, env, input,
 			a.PromoteBin, args...)
 		// promote prints its JSON whether it promoted or refused, and exits
 		// 1 on a refusal. Output it cannot have written means it failed
@@ -521,6 +563,11 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 		}
 		if try < 3 && len(failed) == 1 && failed[0] == "main-head" {
 			continue
+		}
+		if res.RetryAt != nil && len(failed) == 1 && failed[0] == "pins" {
+			return res, temporal.NewApplicationErrorWithOptions(
+				"the pins gate met GitHub's rate limit, which resets at "+res.RetryAt.UTC().Format(time.RFC3339), ErrRateLimited,
+				temporal.ApplicationErrorOptions{NextRetryDelay: limitWait(*res.RetryAt, time.Now())})
 		}
 		return res, nil
 	}

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,7 +34,9 @@ var errNoAttestations = errors.New("no attestations found")
 // checks are public, so a worker needs no GitHub credential: gh verifies
 // the bundles offline, against the public-good Sigstore root it fetches
 // with TUF. A token in GH_TOKEN, where there is one, as in CI, is sent to
-// raise the API's rate limit from 60 calls an hour, and nothing more.
+// raise the API's rate limit from 60 calls an hour, and nothing more: one
+// GitHub refuses, such as an expired one, is dropped, and the call made again
+// without it.
 type github struct {
 	client *http.Client
 	api    string // https://api.github.com, or a test server
@@ -46,6 +49,37 @@ func newGitHub(getenv func(string) string) *github {
 		api:    "https://api.github.com",
 		token:  getenv("GH_TOKEN"),
 	}
+}
+
+// rateLimitError is GitHub's answer to a call over its rate limit: until is
+// when it takes calls again.
+type rateLimitError struct {
+	where, status, hint string
+	until               time.Time
+}
+
+func (e *rateLimitError) Error() string {
+	return fmt.Sprintf("GET %s: %s: GitHub's rate limit is spent until %s%s", e.where, e.status, e.until.UTC().Format(time.RFC3339), e.hint)
+}
+
+// limitedUntil is when GitHub takes calls again, by the headers of a 403 or a
+// 429 that a rate limit gave: X-RateLimit-Reset where none of the hour's
+// calls remain, or Retry-After, which its secondary limits send. It is false
+// for a refusal that is no limit's.
+func limitedUntil(resp *http.Response, now time.Time) (time.Time, bool) {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
+		return time.Time{}, false
+	}
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
+		return now.Add(time.Duration(s) * time.Second), true
+	}
+	if resp.Header.Get("X-RateLimit-Remaining") == "0" {
+		if s, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			return time.Unix(s, 0), true
+		}
+		return now.Add(time.Hour), true
+	}
+	return time.Time{}, false
 }
 
 // maxBundle bounds one bundle, and maxPage one page of the list: a
@@ -147,16 +181,20 @@ func (g *github) get(ctx context.Context, u string, api bool) ([]byte, string, e
 	if !api {
 		where = "bundle_url" // pre-signed: keep its signature out of messages
 	}
+	until, limited := limitedUntil(resp, time.Now())
 	switch {
 	case resp.StatusCode == http.StatusNotFound && api:
 		return nil, "", errNoAttestations
-	case (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests) &&
-		resp.Header.Get("X-RateLimit-Remaining") == "0":
+	case resp.StatusCode == http.StatusUnauthorized && api && g.token != "":
+		fmt.Fprintln(os.Stderr, "verify-pins: GitHub refused the token in GH_TOKEN; reading the attestations without one")
+		g.token = ""
+		return g.get(ctx, u, api)
+	case limited && api:
 		hint := ""
 		if g.token == "" {
 			hint = "; set GH_TOKEN to a read-only token to raise the limit"
 		}
-		return nil, "", fmt.Errorf("GET %s: %s: GitHub's rate limit is spent until %s%s", where, resp.Status, resp.Header.Get("X-RateLimit-Reset"), hint)
+		return nil, "", &rateLimitError{where: where, status: resp.Status, hint: hint, until: until}
 	case resp.StatusCode != http.StatusOK:
 		return nil, "", fmt.Errorf("GET %s: %s", where, resp.Status)
 	}

@@ -321,12 +321,20 @@ Its result, or the failure's details, lists every commit it tried.
 | --- | --- | --- | --- |
 | `ResolveMain`, `Newest` | 1 minute | 5 attempts, from 10 s, doubling | |
 | `Render` | 45 minutes, heartbeat 2 minutes; the Job's own deadline is 40 minutes | 3 attempts, from 30 s, doubling | `SourceRefused` (check-source refused the commit), `UnknownCluster` (no token or registry for the cluster), `BadCandidate` (output that is not `cmd/render`'s, or of another commit) |
-| `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`) | the same; and a refusal, which is a result |
+| `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`), or when GitHub's rate limit is all that refused it (`RateLimited`), from when the limit resets | the same; and any other refusal, which is a result |
 
 A refusal by the `main-head` gate alone means `main` moved between the fetch
 and `ls-remote`; the activity fetches again and runs check-source or
-`promote` once more, up to three times. Any other refusal is final for that
-run. A copy that failed is safe to run again: `promote` copies by digest,
+`promote` once more, up to three times.
+
+A refusal by the `pins` gate alone, where GitHub's rate limit is all that
+failed, says nothing about the pins. `promote`'s result names the time the
+limit resets, `retryAt`, and the next attempt runs just after it, at most 65
+minutes later. The cluster's workflow waits meanwhile, and a commit requested
+in that time is rendered after it. If the third attempt is refused too, the
+run fails with `RateLimited`.
+
+Any other refusal is final for that run. A copy that failed is safe to run again: `promote` copies by digest,
 pushes no second attestation, and tags last.
 
 ### What goes into the history
@@ -536,7 +544,7 @@ has closed, whatever its end. What fixes each gate:
 | `site-signed-commit`, `site-on-main` | The site commit is not signed by a key in `holos/signing-keys/` at the distro's `main`, or is not on the first-parent line of the site's `main`. Push a signed commit to the site's `main`. |
 | `newer-than-last-promoted` | The commit, or the site commit, is not newer than what `trusted` holds, or a render with no site follows one with a site. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
 | `trusted-tag` | The tag in `trusted` names other artifacts. A tag is never moved: find out why before anything else. |
-| `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. |
+| `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. A run that failed with `RateLimited` met GitHub's rate limit three times, and no pin is wrong: start it again after the time it names. |
 | `attestation` | The worker's key is not the committed `worker.pub`. Rotate as `promotion-registry.md` says. |
 
 `SourceRefused` comes before any render: the commit is not signed by a key
