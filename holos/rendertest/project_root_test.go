@@ -1238,6 +1238,14 @@ func TestProjectRootPolicies(t *testing.T) {
 		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
 		return code == 403 && strings.Contains(msg, "'project-root-pairing'")
 	})
+	// The API server reads its list of kinds again every 30 seconds. Until it
+	// finds the ProjectRoot kind, project-root-git-writes' paramKind, that
+	// policy refuses every write it matches.
+	waitFor(t, "project-root-git-writes to find its paramKind", func() bool {
+		o := agent("acme", "holos-agent")
+		_, msg := s.call("POST", objectPath(o, false), o, &annOwner, true)
+		return !strings.Contains(msg, "failed to configure policy")
+	})
 	twoProjects := identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/other/roles/owner", "oidc:/projects/acme/roles/owner", "system:authenticated"}}
 	annViewer := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}
 	do("an owner writes a contract kind in their root's namespace", "POST", agent("acme", "holos-agent"), false, annOwner, "", false)
