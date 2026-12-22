@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2022629454ac7d3f8e523340531e091565d41e3862c9633a63d33de726921141",
+  "tree": "c7d05b1d81e330ba48808913deae248157ca9bbbff1952b420f77f315f549a30",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
