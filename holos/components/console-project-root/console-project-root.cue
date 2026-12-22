@@ -216,7 +216,7 @@ _Resources: #Resources & {
 				// the API's virtual subresources and on the records it
 				// writes as the person, and on nothing else. The server
 				// keeps a live project's groups from a token
-				// (HolosAPI.oidc). While the root is not
+				// (HolosAPI.oidc.projectGroups). While the root is not
 				// released.
 				if HolosAPI.enabled for ROLE, B in R.apiBindings {
 					id: "\(ROLE)APIBinding"
