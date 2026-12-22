@@ -6,7 +6,7 @@ import "list"
 // planning project, the-project-root-kind-in-its-smallest-form; Platform_Broker
 // interview Q19, Platform_Broker_Agent interview Q8 and Q20): one ProjectRoot,
 // named for the project, which KRO expands into the project's Namespace of
-// the same name and what a ProjectClaim's namespace gets, owners only
+// the same name and what a ProjectClaim's namespace gets
 // (Platform_Broker_Agent, the-project-root-composition-in-full). It is a
 // composition of its own, with no Claim child, so it needs neither
 // machines-api nor Substrate:
@@ -15,24 +15,29 @@ import "list"
 //     select the namespaces that carry a root by, in the mesh as a
 //     ProjectClaim's (Istio.ambient), and labelled holos.run/project with
 //     the root's name;
-//   - the owner group, its Keycloak Group, and the RoleBinding of that group
-//     to the ClusterRole admin in the namespace;
+//   - the owner, editor and viewer groups, their Keycloak Groups, and the
+//     RoleBindings in the namespace of the owner group to the ClusterRole
+//     admin and of the editor group to edit; the viewer group is bound to
+//     nothing else in Kubernetes, as a ProjectClaim's (Static_Sites,
+//     editors-and-viewers-on-the-cluster);
 //   - on a cluster that runs holos-api (HolosAPI.enabled), the RoleBinding
-//     of the owner group to the Holos API's admin role in the namespace
-//     (apiBindings), as a ProjectClaim's, so an owner uses the API and the
-//     cluster's connector on the project as soon as the root is made;
-//   - one GroupMembership that makes each owner a member of the owner group
-//     by email, which never gates the root's readiness: an owner with no
-//     Keycloak user does not hold the project back;
+//     of each of the three groups to the Holos API's role of its rank in the
+//     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
+//     and the cluster's connector on the project as soon as the root is made;
+//   - one GroupMembership for each group, which makes the people the root
+//     lists in the role members of it by email, and which never gates the
+//     root's readiness: a person with no Keycloak user does not hold the
+//     project back, and is listed in the root's status (waiting);
 //   - the ReferenceGrant in keycloak that lets the Group and the
 //     GroupMembership name the realm's Instance;
-//   - the ConfigMap project, with the owners key, as a ProjectClaim's has,
-//     which only KRO may write (configMapGuard);
-//   - the owners' kubectl: the GroupGrant project-<name> of the owner group
-//     for the kubectl Backend, as a ProjectClaim's, and the kubectl
-//     impersonator's identity role for the project (names.kubectlIdentity),
-//     which lets that impersonator impersonate the owners and the owner
-//     group, by name, and aggregates into kubectl.role, bound to it;
+//   - the ConfigMap project, with the owners, editors and viewers keys, as a
+//     ProjectClaim's has, which only KRO may write (configMapGuard);
+//   - the owners' and the editors' kubectl: the GroupGrant project-<name> of
+//     their two groups for the kubectl Backend, as a ProjectClaim's, and the
+//     kubectl impersonator's identity role for the project
+//     (names.kubectlIdentity), which lets that impersonator impersonate them
+//     and their groups, by name, and aggregates into kubectl.role, bound to
+//     it;
 //   - the ResourceQuota and the LimitRange a ProjectClaim's namespace gets,
 //     of the cluster's default figures (Cluster.claimQuota);
 //   - the GroupGrant <name>.delegated-writes in the authenticator's
@@ -51,16 +56,18 @@ import "list"
 // The root's spec carries the release fields (release), which the platform
 // broker writes when the project is released (Platform_Broker_Agent,
 // release-and-the-hold). While releasedAt is set the definition renders
-// neither the owners' RoleBindings nor the writes impersonator's identity
-// grant; the broker deletes the owners' admin and that grant itself at the release, with the project
-// agent, and KRO renders them again once a claim before deleteAt clears
+// none of the RoleBindings that give people access (cut), nor the writes
+// impersonator's identity grant; the broker deletes them itself at the
+// release, with the project agent, and KRO renders them again once a claim
+// before deleteAt clears
 // the release.
 //
-// Left out on purpose, so a console project has owners only for now:
+// A delegated write is an owner's alone (Delegated_Writes interview Q4): the
+// editors are in neither the writes impersonator's identity grant nor the
+// delegated writes' GroupGrant.
 //
-//   - the editor and viewer groups, their Keycloak Groups and their
-//     RoleBindings, and the editors in the GroupGrant and the impersonator's
-//     role;
+// Left out on purpose:
+//
 //   - everything Substrate adds: the atespace, its ListenerSet, HTTPRoute,
 //     wildcard Certificate and CertificateRequestPolicy, the ate-client
 //     ServiceAccount, and the AuthorizationPolicy on the shim's Gateway,
@@ -68,7 +75,7 @@ import "list"
 //     without one;
 //   - everything machines-api adds: the App, the MachinesAPI composition,
 //     its sign-in, client, route and ConfigMap keys;
-//   - the holos-api opt-in and its objects, but for the owners' API role
+//   - the holos-api opt-in and its objects, but for each group's API role
 //     (apiBindings), which every ProjectClaim has without the opt-in.
 //
 // The ResourceGraphDefinition, and the policies of who writes a root and
@@ -108,12 +115,26 @@ ProjectRoot: {
 
 	// configMap is the ConfigMap in the root's namespace that describes the
 	// project, as a ProjectClaim's does (#ClaimRender, components/project):
-	// name, owners, one email a line, ownerGroup and ownersRevision. The
+	// name, owners, editors and viewers, one email a line, ownerGroup and
+	// ownersRevision. The
 	// pairing policy reads its owners.
 	configMap: "project"
 
-	// role is the only role a console project has for now: owner.
+	// roles are the roles of a console project, a ProjectClaim's
+	// (#ProjectRoles), and lists the field of the root's spec that lists the
+	// people of each, by email. role is the one every root has someone in, and
+	// the one a delegated write is made in. editorRole is the ClusterRole the
+	// editor group is bound to in the namespace, as a ProjectClaim's
+	// (#ProjectRoleAccess); the viewer group is bound to none of them.
+	roles: ["owner", "editor", "viewer"]
 	role: "owner"
+	lists: {for R in roles {(R): "\(R)s"}}
+	editorRole: "edit"
+
+	// waiting is the field of a root's status that lists the people of the
+	// three lists with no Keycloak user yet, by email, which the platform
+	// broker reports to the console.
+	waiting: "pendingMembers"
 
 	// The names of a root's children, for a root of name %s: the owner
 	// group's Group and GroupMembership, as a ProjectClaim names them
@@ -123,8 +144,10 @@ ProjectRoot: {
 	// claim never name the same grant; and the writes impersonator's
 	// identity ClusterRole.
 	names: {
-		group:          "%s-roles-\(role)"
+		groups: {for R in roles {(R): "%s-roles-\(R)"}}
+		group:          groups[role]
 		roleBinding:    "%s-\(role)s"
+		editorBinding:  "%s-editors"
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
@@ -153,21 +176,27 @@ ProjectRoot: {
 	// ranked as a ProjectClaim's (components/project/claim.cue): the
 	// definition renders each where the cluster runs holos-api
 	// (HolosAPI.enabled), and kro-child-guard holds each to its group and
-	// its ClusterRole. A root has the group of the role owner alone.
+	// its ClusterRole.
 	apiBindings: [ROLE=string]: {
 		name:        "%s-\(ROLE)s-holos-api"
 		clusterRole: HolosAPI.roles[(HolosAPI.#RoleOf & {ownerAccess: "admin"})[ROLE]]
 	}
-	apiBindings: (role): _
+	for ROLE in roles {apiBindings: (ROLE): _}
 
-	// kubectl is how the root's owners reach their namespace with kubectl,
-	// as a ProjectClaim's do: the kubectl Backend forwards the owner group
-	// by the root's GroupGrant, and its impersonator, which impersonates
-	// each person with the classic verb, may impersonate the root's owners
-	// and owner group by each root's identity role
+	// cut are the names of the RoleBindings that give people access to the
+	// root's namespace. None renders while the root is released, and the
+	// platform broker, which knows them by these names, deletes each itself
+	// at the release (HolosBroker.release).
+	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}]
+
+	// kubectl is how the root's owners and editors reach their namespace
+	// with kubectl, as a ProjectClaim's do: the kubectl Backend forwards
+	// their two groups by the root's GroupGrant, and its impersonator, which
+	// impersonates each person with the classic verb, may impersonate them
+	// and the two groups by each root's identity role
 	// (names.kubectlIdentity), which aggregates by label into role, bound
 	// to that impersonator. A root's role binds nothing itself, so KRO
-	// writes no ClusterRoleBinding and needs no bind on it, and an owner
+	// writes no ClusterRoleBinding and needs no bind on it, and a person
 	// the root drops leaves the role with the next apply.
 	kubectl: {
 		role:  "project-root-kubectl-identity"
@@ -197,11 +226,14 @@ ProjectRoot: {
 		timePattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
 	}
 
-	// maxOwners is the most owners a root lists: the identity ClusterRole
-	// names each, and a GroupMembership lists each.
-	maxOwners: 64
+	// maxOwners is the most owners a root lists, and maxMembers the most
+	// editors, and the most viewers, which are the console's limits: the
+	// kubectl identity ClusterRole names each owner and editor, and a
+	// GroupMembership lists each person.
+	maxOwners:  64
+	maxMembers: 200
 
-	// emailPattern is an owner's email, as a ProjectClaim's member's key
+	// emailPattern is a member's email, as a ProjectClaim's member's key
 	// (#Email, projects/projects.cue): lower case, since Keycloak keeps
 	// every email in lower case.
 	emailPattern: "^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"
