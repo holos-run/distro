@@ -81,22 +81,23 @@ pins: marina: {
 	}
 
 	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
-	// v0.17.0, the agent the broker seeds in each claim, which renews its
+	// v0.18.0, the agent the broker seeds in each claim, which renews its
 	// identity before it expires and sends only what its allowlist allows
 	// (components/holos-agent.cue).
-	holosAgent: version: "0.17.0"
+	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.17.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.18.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, writes each claim's HolosAgent
-	// and seeds its provisioning Secret, holds a released project until
+	// and seeds its provisioning Secret, removes everyone's access to a
+	// released project, also what people granted by hand, and holds it until
 	// its hold ends, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, renews its
 	// identity before it expires, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.17.0"
-		digest:  "sha256:5e55533545b3c6002c4cdd7c49b60b08736f9a59e7018461da0506515909bf40"
+		version: "0.18.0"
+		digest:  "sha256:7237c5f74261627e827436beaf2fb32aee699d01d143e11544c7fac3f06d3e81"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

@@ -259,9 +259,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 
 	// The project agent's provisioning Secret, by server-side apply, and a
 	// read of the agent's status ConfigMap, on those names alone; at a
-	// release, the delete of the project agent, by its name, and of
-	// RoleBindings, which release, below, holds to the ones that give people
-	// access. It binds
+	// release, the delete of the project agent, by its name, and the list and
+	// delete of RoleBindings, whose delete release, below, holds to the ones
+	// that give people access. It binds
 	// nobody here: each root binds it to the broker in its own namespace
 	// (ProjectRoot.names.seedBinding), so the broker holds no Secret,
 	// ConfigMap or RoleBinding right on the whole cluster.
@@ -285,7 +285,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}, {
 			apiGroups: ["rbac.authorization.k8s.io"]
 			resources: ["rolebindings"]
-			verbs: ["delete"]
+			verbs: ["list", "delete"]
 		}]
 	}
 
@@ -293,8 +293,12 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// to what a released root's namespace gives people access by: the
 	// RoleBindings of the owners, the editors and the viewers in a root's
 	// namespace (ProjectRoot.cut), and a root's writes identity grant, by their names (ProjectRoot.names) and the marks KRO
-	// and the root definition put on them. The broker deletes nothing else
-	// of either kind.
+	// and the root definition put on them; and, once KRO labelled the
+	// namespace as released (ProjectRoot.releasedLabel), each RoleBinding a
+	// person made there by hand: any with a subject that is not a
+	// ServiceAccount of the namespace itself, which its workloads run as,
+	// but for the two roles the platform binds to its own accounts. The
+	// broker deletes nothing else of either kind.
 	ValidatingAdmissionPolicy: (B.release): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -308,13 +312,26 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			matchConditions: [{name: "broker", expression: "request.userInfo.username == '\(B.username)'"}]
 			let Bindings = strings.Join([for NAME in PR.cut {"'" + strings.Replace(NAME, "%s", "' + request.namespace + '", -1) + "'"}], ", ")
 			let Identity = strings.Split(PR.names.identityRole, "%s")
+			let Subject = strings.Join([
+				"(s.kind == 'ServiceAccount' && s.?namespace.orValue(request.namespace) in ['', request.namespace])",
+				"(s.kind == 'Group' && s.name == 'system:serviceaccounts:' + request.namespace)",
+				"(s.kind == 'User' && s.name.startsWith('system:serviceaccount:' + request.namespace + ':'))",
+			], " || ")
+			variables: [{
+				name: "byHand"
+				expression: "request.resource.resource == 'rolebindings' && " + strings.Join([
+					"namespaceObject.metadata.?labels[?'\(PR.releasedLabel)'].orValue('') == 'true'",
+					"!(oldObject.roleRef.kind == 'ClusterRole' && oldObject.roleRef.name in \(json.Marshal([DelegatedWrites.roles.writesContracts, B.seed.role])))",
+					"oldObject.?subjects.orValue([]).exists(s, !(\(Subject)))",
+				], " && ")
+			}]
 			validations: [
 				{
 					expression: "request.resource.resource != 'rolebindings' || (" + strings.Join([
-						"request.name in [\(Bindings)]",
+						"(request.name in [\(Bindings)] || variables.byHand)",
 						"namespaceObject.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == request.namespace",
 					], " && ") + ")"
-					messageExpression: "'The platform broker may delete only the RoleBindings that give people access to a project root\\'s namespace, at its release, and not RoleBinding ' + request.name + ' in namespace ' + request.namespace"
+					messageExpression: "'The platform broker may delete only the RoleBindings that give people access to a project root\\'s namespace, at its release, and one made by hand only once the namespace is labelled \(PR.releasedLabel)=true, and not RoleBinding ' + request.name + ' in namespace ' + request.namespace"
 					reason:            "Forbidden"
 				},
 				{
