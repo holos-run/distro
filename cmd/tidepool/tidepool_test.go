@@ -678,9 +678,16 @@ func TestFirstAppliesSkipsWithTheRoot(t *testing.T) {
 	if len(x.calls) != 1 {
 		t.Errorf("with the root there, ran %v, want the one get", x.calls)
 	}
+	waits := 0
 	x = &fakeExec{handle: func(c Cmd) ([]byte, error) {
 		if strings.Contains(c.String(), "get applications.argoproj.io argocd-apps") {
 			return nil, errors.New("NotFound")
+		}
+		// The first wait finds a CRD with no conditions yet.
+		if strings.Contains(c.String(), "wait --for=condition=Established") {
+			if waits++; waits == 1 {
+				return nil, errors.New(".status.conditions accessor error")
+			}
 		}
 		return nil, nil
 	}}
@@ -702,6 +709,9 @@ func TestFirstAppliesSkipsWithTheRoot(t *testing.T) {
 	}
 	if x.count(`apply .* -f \S*/namespace-argocd\.yaml -f \S*/customresourcedefinition-applications\.argoproj\.io\.yaml`) != 1 {
 		t.Errorf("ran %v, want one apply of Argo CD's namespace with its CRDs", x.calls)
+	}
+	if waits != 2 {
+		t.Errorf("waited for the CRDs %d times, want a second try after the first failed", waits)
 	}
 }
 

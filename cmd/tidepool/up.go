@@ -679,7 +679,12 @@ func (u *up) firstApplies(ctx context.Context) error {
 	if err := apply(append(first, crds...)...); err != nil {
 		return err
 	}
-	if err := u.x.Run(ctx, u.kubectl("wait", "--for=condition=Established", "--timeout=5m", "crd/applications.argoproj.io", "crd/appprojects.argoproj.io")); err != nil {
+	// kubectl wait fails at once on a CRD so new that it has no conditions yet
+	// (".status.conditions accessor error"), so a failed wait is tried again.
+	if err := u.until(ctx, 5*time.Minute, "Argo CD's CRDs to be established", func() (bool, string) {
+		_, err := u.x.Output(ctx, u.kubectl("wait", "--for=condition=Established", "--timeout=30s", "crd/applications.argoproj.io", "crd/appprojects.argoproj.io"))
+		return err == nil, ""
+	}); err != nil {
 		return err
 	}
 	// Argo CD's server makes the default AppProject itself where it finds

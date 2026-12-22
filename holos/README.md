@@ -10927,7 +10927,10 @@ kubectl apply --server-side --field-manager=argocd-controller -f $d/argocd/names
 for f in $d/argocd/customresourcedefinition-*.yaml; do
   kubectl apply --server-side --field-manager=argocd-controller -f "$f"
 done
-kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io
+# kubectl wait fails at once on a CRD that has no conditions yet: try it again.
+until kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io; do
+  sleep 2
+done
 kubectl apply --server-side --field-manager=argocd-controller --force-conflicts -f $d/argocd/
 kubectl -n argocd rollout status deploy/argocd-repo-server
 kubectl -n argocd rollout status sts/argocd-application-controller
