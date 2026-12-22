@@ -7552,7 +7552,13 @@ the providers break a rule of `apps.#Check`.
   the `kro` component's, where KRO holds `bind` on those roles by name;
   `app-argocd-namespace-guard` refuses Argo CD's write in a root's
   namespace, as in an App's, so a claim of the same name added later cannot
-  write there. `TestProjectRootPolicies` runs them all in a real
+  write there. It admits the contract kinds their packages mark for git
+  (`Contracts`, `git`), which a project's owners sync from a repository of
+  theirs on a cluster that sets `projectRepositories`: each root has an
+  AppProject `project-<name>` in `argocd`, which KRO alone writes, and
+  `project-root-applications` and `project-root-git-writes` hold the owners'
+  Applications and a released root ([Keep a project's resources in
+  git](../docs/project-git.md)). `TestProjectRootPolicies` runs them all in a real
   kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
@@ -8644,7 +8650,10 @@ cluster that promotes, one that runs Quay and names `kargo`, without it
   sync operation that sets no manifests and names the spec's own source and
   revision; and only Kargo's controller (the root), Argo CD's application
   controller (every other platform `Application`) and `system:masters` may
-  change a platform `Application`'s spec. The `ImageValidatingPolicy`
+  change a platform `Application`'s spec. On a cluster that sets
+  `projectRepositories`, a console project's own `Application`, in the
+  project's namespace and AppProject, syncs a git repository instead
+  ([docs/project-git.md](../docs/project-git.md)). The `ImageValidatingPolicy`
   `trusted-artifacts-attested`, at wave 1, in Kyverno's webhook, called
   only when an `Application` is created or its `spec` changes, and not in a
   dry run: each digest has an SLSA v1 provenance attestation from a key in

@@ -37,5 +37,7 @@ Climb it one rung at a time:
 - [Capabilities](capabilities/) lists what the distro does for a platform.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.
+- [Keep a project's resources in git](project-git.md) says how a project's
+  owners sync its resources from a repository, and how to allow it.
 - [Glossary](glossary.md) defines the distro's own words.
 - [Releases](releases/) has the notes of each release.

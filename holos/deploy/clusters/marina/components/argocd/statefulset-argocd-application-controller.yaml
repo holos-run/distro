@@ -23,7 +23,7 @@ spec:
     metadata:
       annotations:
         checksum/cm: f2e95f9d4d9540c8bed38651e5d59e888ee3509d797910618973076fbd6a2d2d
-        checksum/cmd-params: 4534263be3c43fdb81611737a7f36746d398618f9ff7eea03f5fe609540d2f4a
+        checksum/cmd-params: 26624490349d0f272fa268c7c11b12a7495acb9dbece29ae9dec811d8b23fdde
       labels:
         app.kubernetes.io/component: application-controller
         app.kubernetes.io/instance: argocd

@@ -64,5 +64,8 @@ if HolosAgent.enabled {
 		group:     HolosAgent.group
 		resource:  HolosAgent.plural
 		adminRole: HolosAgent.adminRole
+		// A HolosAgent sets how one agent of a fixed name runs, in its own
+		// namespace, with the namespace's own admin.
+		git: true
 	}
 }

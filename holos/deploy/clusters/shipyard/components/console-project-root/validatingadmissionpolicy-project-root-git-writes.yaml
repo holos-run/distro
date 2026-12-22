@@ -1,0 +1,42 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-git-writes
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+          name: argocd
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: console.holos.run/project-root
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - holosagents
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workerdeployments
+    paramKind:
+        apiVersion: console.holos.run/v1alpha1
+        kind: ProjectRoot
+    validations:
+        - expression: params.metadata.name != request.namespace || params.spec.?releasedAt.orValue('') == ''
+          messageExpression: '''Argo CD may not '' + request.operation.lowerAscii() + '' '' + request.kind.kind + '' '' + request.namespace + ''/'' + request.name + '': the project '' + request.namespace + '' is released.'''
+          reason: Forbidden

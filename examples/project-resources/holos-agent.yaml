@@ -1,0 +1,8 @@
+# The contract instances of a console project, kept in git: here its one
+# HolosAgent. The project's owners sync this directory into the project's
+# namespace with an Argo CD Application of theirs (docs/project-git.md). It
+# names no namespace: the Application's destination does.
+apiVersion: console.holos.run/v1alpha1
+kind: HolosAgent
+metadata:
+  name: holos-agent

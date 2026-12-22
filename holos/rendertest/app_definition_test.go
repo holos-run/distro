@@ -1176,8 +1176,17 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 		}
 		want[k] = true
 	}
+	// A ProjectRoot's AppProject is no App's child either.
+	const appProjects = "argoproj.io/appprojects"
+	if !childGuard[appProjects] {
+		t.Errorf("kro-child-guard does not match %s, a ProjectRoot's child", appProjects)
+	}
+	if kindsGuard[appProjects] || children[appProjects] {
+		t.Errorf("%s, a ProjectRoot's child, is an App's child too", appProjects)
+	}
+	want[appProjects] = true
 	if !reflect.DeepEqual(sortedKeys(union), sortedKeys(want)) {
-		t.Errorf("kro-child-guard's and kro-app-kinds-guard's kinds are %v, want kro:app:children's and the Coder workspace's %v", sortedKeys(union), sortedKeys(want))
+		t.Errorf("kro-child-guard's and kro-app-kinds-guard's kinds are %v, want kro:app:children's, the Coder workspace's and the ProjectRoot's AppProject %v", sortedKeys(union), sortedKeys(want))
 	}
 
 	// The App's Atespace adopts nothing.

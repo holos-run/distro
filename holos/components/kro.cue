@@ -113,6 +113,9 @@ KRO: {
 	//     GroupMembership, for a ProjectRoot (ProjectRoot,
 	//     components/console-project-root.cue): a membership makes a person a member
 	//     of a Keycloak group, so no other platform definition writes one;
+	//   - there, the AppProject of a ProjectRoot, in Argo CD's namespace
+	//     (ProjectRoot.git): an AppProject says what an Application may
+	//     sync, so no other platform definition writes one;
 	//   - there, on a cluster with static sites, the Atespace, Certificate,
 	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites).
 	//
@@ -158,6 +161,10 @@ KRO: {
 	}], [if ProjectRoot.enabled {
 		group: "keycloak.holos.run"
 		resources: ["groupmemberships"]
+		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
+	}], [if ProjectRoot.enabled {
+		group: "argoproj.io"
+		resources: ["appprojects"]
 		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
 	}], [if ProjectRoot.sites.enabled for C in [
 		{group: "substrate.holos.run", resources: ["atespaces"]},
@@ -211,6 +218,9 @@ KRO: {
 		// project-<name>, let the delegated writes' Backend and kubectl's
 		// forward the root's owner group.
 		if ProjectRoot.enabled {(PlatformAuthenticator.namespace): ["groupgrants"]}
+
+		// A ProjectRoot's AppProject, project-<name> (ProjectRoot.git).
+		if ProjectRoot.enabled {(ArgoCD.namespace): ["appprojects"]}
 
 		// A ProjectRoot's atespace, and its part of the static sites' zone,
 		// where the cluster has them (ProjectRoot.sites).

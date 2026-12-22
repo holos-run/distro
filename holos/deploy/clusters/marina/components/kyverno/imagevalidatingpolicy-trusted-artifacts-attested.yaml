@@ -49,6 +49,9 @@ spec:
     name: spec-changed
   - expression: '!(has(request.dryRun) && request.dryRun)'
     name: not-dry-run
+  - expression: '((has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)
+      ? object.spec.sources : [])).exists(s, s.repoURL.startsWith(''oci://''))'
+    name: has-an-oci-source
   matchConstraints:
     resourceRules:
     - apiGroups:
