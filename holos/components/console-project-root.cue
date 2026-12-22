@@ -17,6 +17,10 @@ import "list"
 //     the root's name;
 //   - the owner group, its Keycloak Group, and the RoleBinding of that group
 //     to the ClusterRole admin in the namespace;
+//   - on a cluster that runs holos-api (HolosAPI.enabled), the RoleBinding
+//     of the owner group to the Holos API's admin role in the namespace
+//     (apiBindings), as a ProjectClaim's, so an owner uses the API and the
+//     cluster's connector on the project as soon as the root is made;
 //   - one GroupMembership that makes each owner a member of the owner group
 //     by email, which never gates the root's readiness: an owner with no
 //     Keycloak user does not hold the project back;
@@ -47,8 +51,8 @@ import "list"
 // The root's spec carries the release fields (release), which the platform
 // broker writes when the project is released (Platform_Broker_Agent,
 // release-and-the-hold). While releasedAt is set the definition renders
-// neither the owners' RoleBinding nor the writes impersonator's identity
-// grant; the broker deletes both itself at the release, with the project
+// neither the owners' RoleBindings nor the writes impersonator's identity
+// grant; the broker deletes the owners' admin and that grant itself at the release, with the project
 // agent, and KRO renders them again once a claim before deleteAt clears
 // the release.
 //
@@ -64,7 +68,8 @@ import "list"
 //     without one;
 //   - everything machines-api adds: the App, the MachinesAPI composition,
 //     its sign-in, client, route and ConfigMap keys;
-//   - the holos-api opt-in and its objects.
+//   - the holos-api opt-in and its objects, but for the owners' API role
+//     (apiBindings), which every ProjectClaim has without the opt-in.
 //
 // The ResourceGraphDefinition, and the policies of who writes a root and
 // which names it may take, are the console-project-root component's
@@ -142,6 +147,18 @@ ProjectRoot: {
 		quota:      "platform-quota-ask-site-owners"
 		limitRange: "platform-default"
 	}
+
+	// apiBindings are the RoleBindings of the project's groups to the Holos
+	// API's ClusterRoles in the root's namespace, by project role, named and
+	// ranked as a ProjectClaim's (components/project/claim.cue): the
+	// definition renders each where the cluster runs holos-api
+	// (HolosAPI.enabled), and kro-child-guard holds each to its group and
+	// its ClusterRole. A root has the group of the role owner alone.
+	apiBindings: [ROLE=string]: {
+		name:        "%s-\(ROLE)s-holos-api"
+		clusterRole: HolosAPI.roles[(HolosAPI.#RoleOf & {ownerAccess: "admin"})[ROLE]]
+	}
+	apiBindings: (role): _
 
 	// kubectl is how the root's owners reach their namespace with kubectl,
 	// as a ProjectClaim's do: the kubectl Backend forwards the owner group

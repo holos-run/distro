@@ -7445,7 +7445,11 @@ the providers break a rule of `apps.#Check`.
   root's readiness, both made after and removed before the
   `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
   `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
-  group; the ConfigMap `project` with `owners`, as a claim's has; and the
+  group; on a cluster that runs holos-api, the `RoleBinding`
+  `<name>-owners-holos-api` of `holos-api-admin` to the owner group, as a
+  claim's (`ProjectRoot.apiBindings`), so an owner uses the Holos API and
+  the cluster's connector on the project straight away; the ConfigMap
+  `project` with `owners`, as a claim's has; and the
   ClusterRole `project-root-<name>-writes-identity`, the writes
   impersonator's identity grant, labelled to aggregate into
   `delegated-writes-identity`; and the `RoleBinding`
@@ -7467,7 +7471,8 @@ the providers break a rule of `apps.#Check`.
   on purpose, and listed in the definition's comment: the editor and viewer
   groups, the atespace and everything else Substrate adds (the
   `AuthorizationPolicy` of a claim is the atespace's, on the shim's
-  Gateway), everything machines-api adds, and holos-api. The spec also
+  Gateway), everything machines-api adds, and what a claim gets by its
+  `holosAPI` opt-in. The spec also
   carries the release fields `releasedAt`, `releasedBy` and `deleteAt`,
   which only the platform broker writes, together, `deleteAt` after
   `releasedAt`, and which no root is created with; nothing reads them yet.
@@ -7511,9 +7516,9 @@ the providers break a rule of `apps.#Check`.
   anything of the root's name that was not the root's, but in a namespace
   the platform broker marked for adoption, and lets only a
   root's own identity `ClusterRoles` carry the labels that aggregate them,
-  only a root's own `RoleBinding` bind `delegated-writes-contracts`, and
-  only a root write its two `GroupGrants`, are
-  the `kro` component's, where KRO holds `bind` on that role by name;
+  only a root's own `RoleBinding` bind `delegated-writes-contracts` or a
+  role of the Holos API, and only a root write its two `GroupGrants`, are
+  the `kro` component's, where KRO holds `bind` on those roles by name;
   `app-argocd-namespace-guard` refuses Argo CD's write in a root's
   namespace, as in an App's, so a claim of the same name added later cannot
   write there. `TestProjectRootPolicies` runs them all in a real
