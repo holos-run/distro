@@ -43,6 +43,8 @@
 //	                      repository, <cluster>=<ssh URL>, comma-separated; none by default
 //	RENDER_WORKER_SITE_CLONES the directory of the worker's clones of the sites
 //	RENDER_WORKER_SITE_KEY the sites' read-only deploy key, a file, read when the worker starts
+//	RENDER_WORKER_GITHUB_TOKEN a file with a read-only GitHub token, which the pins
+//	                      gate reads attestations with, read for each promotion; optional
 //	RENDER_WORKER_KNOWN_HOSTS GitHub's host keys, a known_hosts file
 //
 // The worker also keeps a Temporal schedule per target, poll-main-<cluster>,
@@ -200,7 +202,9 @@ func workerActivities(getenv func(string) string) (*Activities, func(), error) {
 		Registries: regs,
 		Key:        getenv("RENDER_WORKER_KEY"),
 		PromoteBin: cmp.Or(getenv("RENDER_WORKER_PROMOTE"), "promote"),
-		Run:        execRunner{},
+		// Optional: without it the pins gate reads without a token.
+		GitHubToken: getenv("RENDER_WORKER_GITHUB_TOKEN"),
+		Run:         execRunner{},
 	}
 	if a.Source == "" || a.Clone == "" || a.Registry == "" || a.Key == "" || len(regs) == 0 {
 		return nil, nil, errors.New("RENDER_WORKER_SOURCE, RENDER_WORKER_CLONE, RENDER_WORKER_REGISTRY, RENDER_WORKER_REGISTRIES and RENDER_WORKER_KEY must be set")

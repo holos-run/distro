@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.temporal.io/sdk/temporal"
 )
@@ -15,9 +16,10 @@ import (
 // fakeRun answers git and promote from a script, and records every call.
 type fakeRun struct {
 	calls   []string
-	main    string   // origin/main's first-parent line, newest first
-	promote [][]byte // promote's answers, in turn
-	check   [][]byte // promote check-source's answers, in turn
+	env     [][]string // promote's environment, for each call
+	main    string     // origin/main's first-parent line, newest first
+	promote [][]byte   // promote's answers, in turn
+	check   [][]byte   // promote check-source's answers, in turn
 }
 
 func (f *fakeRun) run(_ context.Context, dir string, env []string, stdin []byte, name string, args ...string) ([]byte, error) {
@@ -35,6 +37,7 @@ func (f *fakeRun) run(_ context.Context, dir string, env []string, stdin []byte,
 		}
 		return out, nil
 	default: // promote
+		f.env = append(f.env, env)
 		out := f.promote[0]
 		f.promote = f.promote[1:]
 		var r PromoteResult
@@ -228,6 +231,89 @@ func TestPromoteCopyFailed(t *testing.T) {
 	var app *temporal.ApplicationError
 	if !errors.As(err, &app) || app.Type() != ErrCopyFailed || app.NonRetryable() {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// TestPromoteGitHubToken: promote gets the token the file holds at each
+// promotion, and none, with no failure, where there is none.
+func TestPromoteGitHubToken(t *testing.T) {
+	ok, _ := json.Marshal(passed(candidate(commitA)))
+	file := filepath.Join(t.TempDir(), "token")
+	for _, tc := range []struct {
+		name, file string
+		write      func()
+		want       string
+	}{
+		{"not configured", "", func() {}, ""},
+		{"no file", file, func() {}, ""},
+		{"a token", file, func() { os.WriteFile(file, []byte("one\n"), 0o600) }, "GH_TOKEN=one"},
+		{"a refreshed token", file, func() { os.WriteFile(file, []byte("two"), 0o600) }, "GH_TOKEN=two"},
+		{"an empty file", file, func() { os.WriteFile(file, []byte("\n"), 0o600) }, ""},
+	} {
+		tc.write()
+		f := &fakeRun{promote: [][]byte{ok}}
+		a := newActivities(t, f, &fakeJobs{})
+		a.GitHubToken = tc.file
+		if r, err := a.Promote(context.Background(), PromoteRequest{Candidate: candidate(commitA)}); err != nil || !r.Promoted {
+			t.Fatalf("%s: got %+v, %v", tc.name, r, err)
+		}
+		got := ""
+		for _, e := range f.env[0] {
+			if strings.HasPrefix(e, "GH_TOKEN") {
+				got = e
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%s: promote got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// TestPromoteRateLimited: a refusal GitHub's rate limit alone caused is an
+// error whose next attempt waits for the reset; with another gate failed, it
+// is a refusal.
+func TestPromoteRateLimited(t *testing.T) {
+	r := passed(candidate(commitA))
+	r.Promoted = false
+	until := time.Now().Add(20 * time.Minute)
+	r.RetryAt = &until
+	for i := range r.Gates {
+		if r.Gates[i].Gate == "pins" {
+			r.Gates[i] = Gate{Gate: "pins", Detail: "rate limit"}
+		}
+	}
+	if got := strings.Join(r.Failed(), ","); got != "pins" {
+		t.Fatalf("the fixture fails %q, want pins", got)
+	}
+	out, _ := json.Marshal(r)
+	a := newActivities(t, &fakeRun{promote: [][]byte{out}}, &fakeJobs{})
+	_, err := a.Promote(context.Background(), PromoteRequest{Candidate: candidate(commitA)})
+	var app *temporal.ApplicationError
+	if !errors.As(err, &app) || app.Type() != ErrRateLimited || app.NonRetryable() {
+		t.Fatalf("got %v", err)
+	}
+	if d := app.NextRetryDelay(); d < 20*time.Minute || d > 21*time.Minute {
+		t.Errorf("the next attempt is in %v", d)
+	}
+
+	r.Gates[0] = Gate{Gate: "on-main", Detail: "not on main"}
+	out, _ = json.Marshal(r)
+	a = newActivities(t, &fakeRun{promote: [][]byte{out}}, &fakeJobs{})
+	if res, err := a.Promote(context.Background(), PromoteRequest{Candidate: candidate(commitA)}); err != nil || len(res.Failed()) != 2 {
+		t.Errorf("with another gate failed: got %+v, %v", res, err)
+	}
+}
+
+func TestLimitWait(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	for _, tc := range []struct{ in, want time.Duration }{
+		{-time.Minute, minLimitWait},
+		{10 * time.Minute, 10*time.Minute + limitSlack},
+		{24 * time.Hour, maxLimitWait},
+	} {
+		if got := limitWait(now.Add(tc.in), now); got != tc.want {
+			t.Errorf("limitWait(%v) = %v, want %v", tc.in, got, tc.want)
+		}
 	}
 }
 

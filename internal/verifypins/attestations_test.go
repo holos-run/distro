@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/snappy"
 )
@@ -95,5 +97,55 @@ func TestNextLink(t *testing.T) {
 	}
 	if got := nextLink(`<https://api.github.com/x?page=1>; rel="prev"`); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// TestGitHubRefusedToken: a token GitHub refuses, such as an expired one, is
+// dropped, and the call made without it.
+func TestGitHubRefusedToken(t *testing.T) {
+	var auth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.Header.Get("Authorization"))
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		fmt.Fprint(w, `{"attestations":[{"bundle":{"n": 1}}]}`)
+	}))
+	defer srv.Close()
+	g := newGitHub(func(string) string { return "old" })
+	g.api = srv.URL
+	for range 2 {
+		if b, err := g.bundles(context.Background(), "holos-run/controller", ctrl0231); err != nil || string(b) != "{\"n\":1}\n" {
+			t.Errorf("got %q, %v", b, err)
+		}
+	}
+	if want := []string{"Bearer old", "", ""}; !slices.Equal(auth, want) {
+		t.Errorf("Authorization %q, want %q", auth, want)
+	}
+}
+
+func TestLimitedUntil(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	for _, tc := range []struct {
+		name   string
+		status int
+		header map[string]string
+		want   time.Time
+		ok     bool
+	}{
+		{"primary", 403, map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1700001800"}, now.Add(30 * time.Minute), true},
+		{"primary, no reset", 429, map[string]string{"X-RateLimit-Remaining": "0"}, now.Add(time.Hour), true},
+		{"secondary", 429, map[string]string{"Retry-After": "60", "X-RateLimit-Remaining": "12"}, now.Add(time.Minute), true},
+		{"forbidden", 403, map[string]string{"X-RateLimit-Remaining": "12"}, time.Time{}, false},
+		{"the last call allowed", 200, map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1700001800"}, time.Time{}, false},
+	} {
+		resp := &http.Response{StatusCode: tc.status, Header: http.Header{}}
+		for k, v := range tc.header {
+			resp.Header.Set(k, v)
+		}
+		if got, ok := limitedUntil(resp, now); ok != tc.ok || !got.Equal(tc.want) {
+			t.Errorf("%s: got %v, %v; want %v, %v", tc.name, got, ok, tc.want, tc.ok)
+		}
 	}
 }

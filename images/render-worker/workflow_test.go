@@ -305,3 +305,31 @@ func TestCopyFailedRetried(t *testing.T) {
 		t.Fatalf("summary %+v, %v", s, err)
 	}
 }
+
+// TestRateLimitedWaits: a promotion GitHub's rate limit refused runs again
+// once the limit is reset, not at the retry policy's interval.
+func TestRateLimitedWaits(t *testing.T) {
+	e := &env{}
+	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
+	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.registerHeads()
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
+	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(candidate(commitA), nil)
+	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(PromoteResult{},
+		temporal.NewApplicationErrorWithOptions("the pins gate met GitHub's rate limit", ErrRateLimited,
+			temporal.ApplicationErrorOptions{NextRetryDelay: 40 * time.Minute})).Once()
+	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(passed(candidate(commitA)), nil).Once()
+	start := e.Now()
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	var s Summary
+	if err := e.GetWorkflowResult(&s); err != nil || len(s.Attempts) != 1 || !s.Attempts[0].Promoted {
+		t.Fatalf("summary %+v, %v", s, err)
+	}
+	if d := e.Now().Sub(start); d < 40*time.Minute {
+		t.Errorf("promoted after %v, before the limit was reset", d)
+	}
+}

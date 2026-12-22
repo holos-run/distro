@@ -34,11 +34,12 @@ const (
 	maxRuns = 20
 )
 
-// Error types an activity fails with. Each but ErrCopyFailed is one no
-// retry can change.
+// Error types an activity fails with. Each but ErrCopyFailed and
+// ErrRateLimited is one no retry can change.
 const (
 	ErrSourceRefused  = "SourceRefused"
 	ErrCopyFailed     = "CopyFailed"
+	ErrRateLimited    = "RateLimited"
 	ErrUnknownCluster = "UnknownCluster"
 	ErrBadCandidate   = "BadCandidate"
 	ErrRefused        = "Refused"
@@ -127,17 +128,20 @@ type PromoteRequest struct {
 
 // PromoteResult is cmd/promote's output, whether it promoted or refused.
 type PromoteResult struct {
-	Cluster         string    `json:"cluster"`
-	Revision        string    `json:"revision"`
-	Tag             string    `json:"tag"`
-	Main            string    `json:"main"`
-	Builder         string    `json:"builder,omitempty"`
-	Promoted        bool      `json:"promoted"`
-	AlreadyPromoted bool      `json:"alreadyPromoted,omitempty"`
-	Last            *Last     `json:"last"`
-	Gates           []Gate    `json:"gates"`
-	Components      *Promoted `json:"components,omitempty"`
-	Apps            *Promoted `json:"apps,omitempty"`
+	Cluster         string `json:"cluster"`
+	Revision        string `json:"revision"`
+	Tag             string `json:"tag"`
+	Main            string `json:"main"`
+	Builder         string `json:"builder,omitempty"`
+	Promoted        bool   `json:"promoted"`
+	AlreadyPromoted bool   `json:"alreadyPromoted,omitempty"`
+	Last            *Last  `json:"last"`
+	Gates           []Gate `json:"gates"`
+	// RetryAt is when the same promotion may pass, where GitHub's rate limit
+	// is all that refused it.
+	RetryAt    *time.Time `json:"retryAt,omitempty"`
+	Components *Promoted  `json:"components,omitempty"`
+	Apps       *Promoted  `json:"apps,omitempty"`
 }
 
 type Last struct {
@@ -198,7 +202,8 @@ type Summary struct {
 // Activity options: each step retries what may be transient a few times,
 // and an error type no retry changes not at all. A refusal is not an
 // error: promote returns it as a result, recorded in the history with its
-// gates, and is not retried.
+// gates, and is not retried, but for one that GitHub's rate limit alone
+// caused: that is an error, whose next attempt waits for the limit to reset.
 var (
 	nonRetryable = []string{ErrSourceRefused, ErrUnknownCluster, ErrBadCandidate}
 
