@@ -12,6 +12,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 const (
@@ -218,6 +219,78 @@ func TestMainHead(t *testing.T) {
 	}
 	if got := strings.Join(e.rendered, ","); got != commitB {
 		t.Errorf("rendered %s, want B once", got)
+	}
+}
+
+// TestPairedPushes: a push to the distro and one to the site a few seconds
+// apart are one render, of both commits.
+func TestPairedPushes(t *testing.T) {
+	e := newEnv(t, passed)
+	e.head, e.site = commitA, commitB
+	e.RegisterDelayedCallback(func() {
+		e.site = commitC
+		e.SignalWorkflow(SignalName, Request{Cluster: "marina"})
+	}, 10*time.Second)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina"})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitA+"+"+commitC {
+		t.Errorf("rendered %s, want one render of A with site C", got)
+	}
+	if e.resolved != 1 {
+		t.Errorf("resolved the heads %d times, want once", e.resolved)
+	}
+}
+
+// TestLaterSitePush: a site push after the wait, during the render, is a
+// render of its own, of the same distro commit.
+func TestLaterSitePush(t *testing.T) {
+	e := newEnv(t, passed)
+	e.head, e.site = commitA, commitB
+	e.RegisterDelayedCallback(func() {
+		e.site = commitC
+		e.SignalWorkflow(SignalName, Request{Cluster: "marina"})
+	}, time.Minute)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina"})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitA+"+"+commitB+","+commitA+"+"+commitC {
+		t.Errorf("rendered %s, want A with site B, then A with site C", got)
+	}
+}
+
+// TestSettleWait: only a request for the heads waits, and a run that
+// started before the wait replays without it.
+func TestSettleWait(t *testing.T) {
+	const work = 10 * time.Minute // the render
+	for _, tc := range []struct {
+		name string
+		req  Request
+		old  bool
+		want time.Duration
+	}{
+		{name: "heads", req: Request{Cluster: "marina"}, want: work + settleWait},
+		{name: "commit", req: Request{Cluster: "marina", Commit: commitA}, want: work},
+		{name: "heads, before the wait", req: Request{Cluster: "marina"}, old: true, want: work},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, passed)
+			e.head = commitA
+			if tc.old {
+				e.OnGetVersion(siteVersion, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.Version(1))
+				e.OnGetVersion(settleVersion, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
+			}
+			start := e.Now()
+			e.ExecuteWorkflow(WorkflowName, tc.req)
+			if err := e.GetWorkflowError(); err != nil {
+				t.Fatal(err)
+			}
+			if d := e.Now().Sub(start).Round(time.Second); d != tc.want {
+				t.Errorf("took %v, want %v", d, tc.want)
+			}
+		})
 	}
 }
 

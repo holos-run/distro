@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "01e271ca28a8d97281786ea67b4669351cad2562495c962797a799a5cb6da841",
+  "tree": "26c1344e24bd43c98a05d27cf44da073ff8c1c388711cd9345cd6b10d85df530",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -28542,7 +28542,7 @@
     {
       "path": "clusters/shipyard/components/temporal/deployment-temporal-web.yaml",
       "digest": {
-        "sha256": "91f628ecf1e0f356577054aa2f27bda130345626cc0b2345bd21c5f527c74f60"
+        "sha256": "4c4a0606459ac20fb1cb7c384658f39d37aa12e18b4996d0ee9e9ce64912ebc2"
       },
       "component": "shipyard:temporal",
       "task": "shipyard:temporal:slice"
