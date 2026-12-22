@@ -6453,6 +6453,8 @@ them):
   Each claim's own Application renders the claim's part,
   `*.<claim>.sites.<ingress domain>`: a ListenerSet, a wildcard certificate
   with its approval, and a route to the actor plane, where the gate answers.
+  A console project's root makes the same for it, with its atespace
+  (`ProjectRoot.sites`).
 - **The rights.** The API's viewer role reads `staticsites`, and its editor
   role writes them. holos-api edits every claim's atespace
   (`HolosAPI.atespaces`), whether or not the claim sets `holosAPI: true`.
@@ -7341,7 +7343,8 @@ the providers break a rule of `apps.#Check`.
   - a write in a namespace that is neither the instance's own nor a
     platform namespace, and in a platform namespace, of any resource but
     the one it takes: ConfigMaps in each enabled provider's own namespace,
-    `machines-api`, ReferenceGrants in `keycloak` (`KRO.platformNamespaces`),
+    `machines-api`, ReferenceGrants in `keycloak`, and the few a
+    `ProjectRoot` writes in others (`KRO.platformNamespaces`),
     so never a Role, RoleBinding or Secret there. The instance's own is the one a namespaced instance is
     in, one it made, and, with the app-definition component, the one its
     ancestors made: the Namespace that the `Claim` of its own name made, for
@@ -7474,10 +7477,17 @@ the providers break a rule of `apps.#Check`.
   impersonate the owners and the editors and those two groups, by name,
   labelled to aggregate into `project-root-kubectl-identity`, which the
   component binds to that impersonator, so KRO writes no binding. Left out
-  on purpose, and listed in the definition's comment: the atespace and everything else Substrate adds (the
+  on purpose, and listed in the definition's comment: everything Substrate
+  adds but the atespace (the
   `AuthorizationPolicy` of a claim is the atespace's, on the shim's
   Gateway), everything machines-api adds, and what a claim gets by its
-  `holosAPI` opt-in. The spec also
+  `holosAPI` opt-in. On a cluster with
+  static sites (`ProjectRoot.sites`), a root also makes the `Atespace` of its
+  name, which holos-api edits, and the project's part of the sites' zone: the
+  `Certificate` and `ListenerSet` `sites-project-<name>` in `istio-ingress`
+  and the `HTTPRoute` `sites-<name>` in `holos-api`
+  ([docs/static-sites.md](../docs/static-sites.md)). The Namespace comes
+  after the atespace, and so is deleted before it. The spec also
   carries the release fields `releasedAt`, `releasedBy` and `deleteAt`,
   which only the platform broker writes, together, `deleteAt` after
   `releasedAt`, and which no root is created with. A person with no
@@ -7486,7 +7496,8 @@ the providers break a rule of `apps.#Check`.
   nothing back before. A viewer has a group and no `RoleBinding`: the group
   opens the project's sites, and nothing in Kubernetes. The delegated writes
   act for an owner alone, so no editor is in the writes' identity grant.
-  It has no `Claim` child and needs neither machines-api nor Substrate. It
+  It has no `Claim` child, and needs neither machines-api nor, on a cluster
+  without static sites, Substrate. It
   is cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
   root, as its first owner, at `ownersRevision` 0 and with no finalizer,

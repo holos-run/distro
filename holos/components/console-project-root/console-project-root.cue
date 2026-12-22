@@ -45,6 +45,10 @@ let Unreleased = "${schema.spec.?\(R.release.releasedAt).orValue('') == ''}"
 // KRO makes each namespaced child after the Namespace.
 let NS = "${projectNamespace.metadata.name}"
 
+// S is the project's part of the static sites' zone, by the root's name, on a
+// cluster with static sites (ProjectRoot.sites).
+let S = HolosAPI.staticSites.#Project & {name: Name}
+
 // OwnerPath is the owner group's path, as a ProjectClaim's
 // (#ProjectRoleGroupPath, collections.cue), and OwnerSubject the group as
 // holos-authenticator forwards it (PlatformAuthenticator.#Group).
@@ -79,7 +83,7 @@ let Missing = {
 // oidc:<email>, which is the name only where the pinned authenticator has
 // oidcNames (PlatformAuthenticator.oidcNames): before it a person is named by
 // a username the root does not hold.
-let Problems = [if !PA.oidcNames.released {"the project root names an owner as \(PA.usernamePrefix)<email>, which holos-authenticator \(PA.version) on cluster \(Cluster.name) does not: pin 0.25.0 or later (components/console-project-root)"}]
+let Problems = [if R.sites.enabled && !PlatformController.atespaces.enabled {"the project root makes an Atespace on cluster \(Cluster.name), which has static sites, but its holos-controller \(PlatformController.version) reconciles none: pin 0.25.0 or later (PlatformController.atespaces)"}, if !PA.oidcNames.released {"the project root names an owner as \(PA.usernamePrefix)<email>, which holos-authenticator \(PA.version) on cluster \(Cluster.name) does not: pin 0.25.0 or later (components/console-project-root)"}]
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
@@ -148,6 +152,13 @@ _Resources: #Resources & {
 							labels: Istio.ambient & {
 								(R.namespaceLabel):  Name
 								"holos.run/project": Name
+							}
+							// Before the atespace on the way down: a deleted
+							// StaticSite holds the Namespace until holos-api
+							// has deleted its actor, which it may do only as
+							// an editor of the atespace.
+							if R.sites.enabled {
+								annotations: "\(R.orderAnnotation)atespace": "${atespace.metadata.name}"
 							}
 						}
 					}
@@ -596,7 +607,136 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				// On a cluster with static sites, what a site's actor needs
+				// (ProjectRoot.sites), as a ProjectClaim's
+				// (components/project/claim.cue).
+				if R.sites.enabled {
+					// The atespace of the project's name, which holos-api
+					// makes the sites' actors in. It adopts none, so a root
+					// named for an atespace that something else made is a
+					// Conflict on this object, and it is deleted with the
+					// root, as an App's is.
+					id: "atespace"
+					template: {
+						apiVersion: "substrate.holos.run/v1alpha1"
+						kind:       "Atespace"
+						metadata: {
+							name:      Name
+							namespace: PlatformController.atespaces.namespace
+						}
+						spec: {
+							owners: [for O in R.sites.owners {(Named & {in: O}).out}]
+							editors:        R.sites.editors
+							deletionPolicy: "Delete"
+						}
+					}
+				},
+				if R.sites.enabled {
+					// The wildcard of the project's part of the zone, which
+					// the static policy ProjectRoot.sites.certificatePolicy
+					// approves.
+					id: "sitesCertificate"
+					template: {
+						apiVersion: "cert-manager.io/v1"
+						kind:       "Certificate"
+						metadata: {
+							name:      S.resource
+							namespace: IngressGateway.namespace
+							annotations: "\(R.orderAnnotation)projectNamespace": NS
+						}
+						spec: S.certificate & {dnsNames: [S.hostname]}
+					}
+				},
+				if R.sites.enabled {
+					// The listener that serves it, which admits the routes of
+					// holos-api's namespace alone.
+					id: "sitesListener"
+					template: {
+						apiVersion: "gateway.networking.k8s.io/v1"
+						kind:       "ListenerSet"
+						metadata: {
+							name:      S.resource
+							namespace: IngressGateway.namespace
+							annotations: "\(R.orderAnnotation)sitesCertificate": "${sitesCertificate.metadata.name}"
+						}
+						spec: {
+							parentRef: {
+								group: "gateway.networking.k8s.io"
+								kind:  "Gateway"
+								name:  IngressGateway.name
+							}
+							listeners: [S.listener]
+						}
+					}
+				},
+				if R.sites.enabled {
+					// The route of every host of it to holos-api's actor
+					// plane, where the gate answers. holos-api finds the
+					// projects that have static sites by its label.
+					id: "sitesRoute"
+					template: {
+						apiVersion: "gateway.networking.k8s.io/v1"
+						kind:       "HTTPRoute"
+						metadata: {
+							name:      S.route.name
+							namespace: HolosAPI.namespace
+							labels:    S.route.labels
+							annotations: "\(R.orderAnnotation)sitesListener": "${sitesListener.metadata.name}"
+						}
+						spec: {
+							parentRefs: [S.parentRef]
+							hostnames: [S.hostname]
+							rules: [{backendRefs: [{name: HolosAPI.actors.service, port: 80}]}]
+						}
+					}
+				},
 			]
+		}
+	}
+
+	// The approval of every root's wildcard of the static sites' zone
+	// (ProjectRoot.sites.certificatePolicy): exactly *.<project>.<zone>, from
+	// the private CA, for a Certificate in the ingress Gateway's namespace,
+	// where only Argo CD and KRO write one, and KRO only a root's own
+	// (kro-child-guard).
+	if R.sites.enabled {
+		let Policy = R.sites.certificatePolicy
+		let Zone = HolosAPI.staticSites.zone.domain
+		CertificateRequestPolicy: (Policy): spec: {
+			allowed: {
+				dnsNames: {
+					required: true
+					values: ["*.*.\(Zone)"]
+					validations: [{
+						// A pattern's * matches any string, dots and all.
+						rule:    "self.matches('^[*][.][a-z0-9]+(-[a-z0-9]+)*[.]\(strings.Replace(Zone, ".", "[.]", -1))$')"
+						message: "must be the wildcard of one project's static sites, *.<project>.\(Zone)"
+					}]
+				}
+				isCA: false
+			}
+			selector: {
+				issuerRef: PrivateCA.issuerRef
+				namespace: matchNames: [IngressGateway.namespace]
+			}
+		}
+		ClusterRole: "approver-policy:\(Policy)": rules: [{
+			apiGroups: ["policy.cert-manager.io"]
+			resources: ["certificaterequestpolicies"]
+			verbs: ["use"]
+			resourceNames: [Policy]
+		}]
+		ClusterRoleBinding: "approver-policy:\(Policy)": {
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     "approver-policy:\(Policy)"
+			}
+			subjects: [{
+				kind:      "ServiceAccount"
+				name:      PrivateCA.certManager.name
+				namespace: PrivateCA.certManager.namespace
+			}]
 		}
 	}
 

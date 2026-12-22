@@ -556,9 +556,24 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// that the name is never read as a pattern, and holosAPI the
 				// names of those claims on this cluster, where it runs holos-api.
 				// An App is never one, and its name is never a claim's.
+				//
+				// ofRoot is whether KRO made the Atespace for the console
+				// project's root of its name, by the instance labels KRO
+				// stamps, which no definition can set: where a root has one
+				// (ProjectRoot.sites), holos-api edits it too.
 				variables: [
 					{name: "own", expression: "'user:system:serviceaccount:' + object.metadata.name + ':'"},
 					{name: "holosAPI", expression: json.Marshal(HolosAPIClaims)},
+					if ProjectRoot.sites.enabled {
+						name: "ofRoot"
+						expression: strings.Join([
+							"object.metadata.?labels[?'\(K.applysetLabel)'].orValue('') != ''",
+							"object.metadata.?labels[?'\(K.instanceKindLabel)'].orValue('') == '\(ProjectRoot.kind)'",
+							"object.metadata.?labels[?'\(K.instanceGroupLabel)'].orValue('') == '\(ProjectRoot.group)'",
+							"object.metadata.?labels[?'\(K.instanceNamespaceLabel)'].orValue('') == ''",
+							"object.metadata.?labels[?'\(K.instanceNameLabel)'].orValue('') == object.metadata.name",
+						], " && ")
+					},
 				]
 				// omitEmpty are the spec fields holos-controller's typed
 				// client drops at their zero values when it adds its
@@ -567,11 +582,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// absence means.
 				omitEmpty: {adopt: false, editors: []}
 				let OWN = "(p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))"
-				let ED = "(p == '\(MachinesAPI.principal)' || (p == '\(HolosAPI.principal)' && object.metadata.name in variables.holosAPI) || \(OWN))"
+				let EDITED = [if ProjectRoot.sites.enabled {"(object.metadata.name in variables.holosAPI || variables.ofRoot)"}, "object.metadata.name in variables.holosAPI"][0]
+				let ED = "(p == '\(MachinesAPI.principal)' || (p == '\(HolosAPI.principal)' && \(EDITED)) || \(OWN))"
 				content: {
 					expression: "object.spec.?owners.orValue([]).all(p, \(OWN)) && object.spec.?editors.orValue([]).all(p, \(ED))"
 					message:    "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the Machines service, and the Holos API server where it edits the claim's atespace."
-					messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those and \(MachinesAPI.principal)' + (object.metadata.name in variables.holosAPI ? ' and \(HolosAPI.principal)' : '') + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
+					messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those and \(MachinesAPI.principal)' + (\(EDITED) ? ' and \(HolosAPI.principal)' : '') + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
 				}
 				// KRO writes an App's Atespace, which never adopts an atespace
 				// it did not make (AppDifferences, app.cue); only a claim's,
