@@ -489,6 +489,13 @@ kubectl -n seabank-render exec deploy/render-worker-promote -- \
 The commit must be a full hash on `main`'s first-parent line: a merge or a
 direct push that was `main`'s head.
 
+**After a rate limit.** The gate `pins` reads attestations from GitHub's API
+without a token, which allows 60 calls an hour for each public address. One
+push to `main` takes 20 to 25 of them, so three pushes in an hour can spend
+them all. The worker then refuses the commit with `403 Forbidden: GitHub's
+rate limit is spent until <time>`, a Unix time, and does not try it again.
+Wait until that time, then start each refused cluster by hand.
+
 ## Reading what it did
 
 In the UI, as a platform owner, open the namespace `seabank-render`
