@@ -33,6 +33,10 @@ import "encoding/yaml"
 let K = Kargo
 let NS = K.namespace
 
+// PollInterval is how often the Warehouse looks for a new artifact, and the
+// least the controller lets any Warehouse ask for.
+let PollInterval = "1m"
+
 // Restricted is the restricted Pod Security standard's container settings,
 // which the namespace enforces, for every container of the chart's.
 let Restricted = {
@@ -132,6 +136,10 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 			}
 			// No Argo Rollouts on any cluster.
 			rollouts: integrationEnabled: false
+
+			// The controller raises a shorter interval on a Warehouse to
+			// this minimum without an error, and the chart's default is 5m0s.
+			reconcilers: warehouses: minReconciliationInterval: PollInterval
 
 			// The cluster's Quay serves the private CA's wildcard. The
 			// chart's own cabundle runs an init container as root, which
@@ -360,13 +368,13 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 			// lexically, in commit order (cmd/render), and only cmd/render's
 			// are considered (Promotion.kargo.tags), none below the cluster's
 			// floor (Promotion.kargo.below). It looks when Quay's webhook
-			// says there is a new tag, and polls every minute besides.
+			// says there is a new tag, and polls every PollInterval besides.
 			Warehouse: (P.warehouse): Wave & {
 				#wave:      2
 				apiVersion: "kargo.akuity.io/v1alpha1"
 				metadata: namespace: P.project
 				spec: {
-					interval:              "1m"
+					interval:              PollInterval
 					freightCreationPolicy: "Automatic"
 					subscriptions: [{image: {
 						repoURL:                P.image
