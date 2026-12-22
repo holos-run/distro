@@ -1,0 +1,22 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: public-upload-sources
+    namespace: istio-ingress
+spec:
+    action: DENY
+    rules:
+        - from:
+            - source:
+                notRemoteIpBlocks:
+                    - 160.79.104.0/21
+                    - 153.61.208.0/20
+          to:
+            - operation:
+                hosts:
+                    - upload.marina.aavis.dev
+                    - upload.marina.aavis.dev:*
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: public

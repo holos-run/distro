@@ -601,9 +601,11 @@ kubectl -n $project get freight -o json |
    that were the newest at some point have `Freight`. For a tag that has
    none, use Direct pin, above.
 
-3. **Promote it.** With the controller's API server off, a `Promotion` is
-   made with `kubectl`. Kargo's webhook fills in its steps from the
-   `Stage`, and replaces the name with its own, `<stage>.<id>.<freight>`.
+3. **Promote it.** In Kargo's web UI, `https://kargo.$domain`, which signs
+   the platform's owners in through Keycloak, or with `kubectl`, which works
+   while the UI or Keycloak is down. Kargo's webhook fills in the
+   `Promotion`'s steps from the `Stage`, and replaces the name with its own,
+   `<stage>.<id>.<freight>`.
 
    ```sh
    cat <<EOF | kubectl create -f -

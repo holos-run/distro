@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "dcbbf155a77b3ca3491761c173cf5ab652969a7dafb7aea04386919abddb301c",
+  "tree": "378b0d17b65ef56ee15713c63ffce0739a892d7ab9d31ed1a722640bf2050f5f",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10618,6 +10618,14 @@
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/authorizationpolicy-public-upload-sources.yaml",
+      "digest": {
+        "sha256": "583f2f60d9afec59c29825d534a0c04c1e9b13d03388e6b0b3c6095c7fec7249"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
     },
     {
       "path": "clusters/marina/components/ingress-gateway/certificate-apps-wildcard.yaml",
@@ -26934,7 +26942,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "2b00e84faa23d98f27bf21c9aba4b3bff6344cb6fec5f48b498d017916b63a0e"
+        "sha256": "9bd7e718fa1f9634cc414b6f1a22ca577bb4bc1295233e9480727116dd4af38c"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -26958,7 +26966,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "7db8abcf3aa3dbb852925344dfa9448579443626c6d6cfc68c0f31cb56171d59"
+        "sha256": "4c3920e14ae07a5341452e505f9550d95697823ea886d2c2157b72e6b51aa5cf"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -26966,7 +26974,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "43c7979697889086366ad3add627710980a9c1501e8acfbe779de1962ed32706"
+        "sha256": "8feeb20cf3df0128c8f9c89f0a6c447be075a3bc80cab956c7b2031b890d40ef"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
