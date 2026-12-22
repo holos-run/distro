@@ -34,7 +34,7 @@ let Named = {
 }
 
 // Unreleased is the CEL of a root that is not released: a released root
-// renders neither the owners' RoleBinding nor the writes impersonator's
+// renders neither the owners' RoleBindings nor the writes impersonator's
 // identity grant of the project, which the platform broker deletes itself
 // at the release (HolosBroker.release), and renders them again once a claim
 // before deleteAt clears releasedAt.
@@ -208,6 +208,35 @@ _Resources: #Resources & {
 							apiGroup: "rbac.authorization.k8s.io"
 							kind:     "Group"
 							name:     OwnerSubject
+						}]
+					}
+				},
+				// The project's groups' rights in the Holos API
+				// (ProjectRoot.apiBindings), as a ProjectClaim's: verbs on
+				// the API's virtual subresources and on the records it
+				// writes as the person, and on nothing else. The server
+				// keeps a live project's groups from a token
+				// (HolosAPI.oidc). While the root is not
+				// released.
+				if HolosAPI.enabled for ROLE, B in R.apiBindings {
+					id: "\(ROLE)APIBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: B.name}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     B.clusterRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
 						}]
 					}
 				},

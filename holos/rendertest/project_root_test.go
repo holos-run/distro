@@ -53,6 +53,7 @@ func TestProjectRootRender(t *testing.T) {
 		"ownerMembership":   "GroupMembership",
 		"referenceGrant":    "ReferenceGrant",
 		"ownerBinding":      "RoleBinding",
+		"ownerAPIBinding":   "RoleBinding",
 		"projectConfigMap":  "ConfigMap",
 		"writesIdentity":    "ClusterRole",
 		"writesBinding":     "RoleBinding",
@@ -107,6 +108,16 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
 				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner group alone for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
+			}
+		case "ownerAPIBinding":
+			// The owners' role in the Holos API, as a ProjectClaim's, and
+			// none once the root is released.
+			if got := fmt.Sprint(m["includeWhen"]); !strings.Contains(got, "releasedAt") {
+				t.Errorf("the owners' Holos API binding is included when %s, want while the root is not released", got)
+			}
+			if field(m, "template", "metadata", "name") != "${schema.metadata.name}-owners-holos-api" || field(m, "template", "roleRef", "name") != "holos-api-admin" ||
+				!strings.Contains(fmt.Sprint(field(m, "template", "subjects")), "name:oidc:/projects/${schema.metadata.name}/roles/owner]") {
+				t.Errorf("the owners' Holos API binding is %v, want <name>-owners-holos-api of holos-api-admin to the owner group", m["template"])
 			}
 		case "kubectlIdentity":
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
@@ -594,6 +605,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupMembership", kc("GroupMembership", "acme-roles-owner")},
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the Holos API's admin role to the owner group", roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
 		{"identity ClusterRole", clusterRole(identityName, identityRules...)},
 		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identityName, identityRules...))},
@@ -614,6 +626,11 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"Group of another name", children, kc("Group", "acme-roles-editor")},
 		{"ConfigMap of another name", children, configMap("acme", "other")},
 		{"RoleBinding to another group", children, roleBinding("acme-owners", "admin", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the Holos API's admin role to another project's group", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the Holos API's admin role to its viewers", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of the Holos API's admin role of another name", children, roleBinding("acme-owners", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of admin by the Holos API binding's name", children, roleBinding("acme-owners-holos-api", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the Holos API server's role", children, roleBinding("acme-owners-holos-api", "holos-api", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of edit", children, roleBinding("acme-owners", "edit", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant of a ProjectClaim's name", children, referenceGrant("project-acme", "acme", "default", "Group", "GroupMembership")},
 		{"ReferenceGrant from another namespace", children, referenceGrant("acme.project-root", "other", "default", "Group", "GroupMembership")},
@@ -676,6 +693,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	sb := child(seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker"), "HolosAgent", "acme")
 	setLabel(sb, "kro.run/instance-namespace", "acme")
 	do("KRO binds the seeding role for another instance", "POST", sb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	ab := child(roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
+	setLabel(ab, "kro.run/instance-namespace", "acme")
+	do("KRO binds the Holos API's admin role for another instance", "POST", ab, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)
