@@ -1,0 +1,51 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-applications
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.namespace != 'argocd'
+          name: outside-argo-cd
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - argoproj.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - applications
+    validations:
+        - expression: namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('') == request.namespace
+          messageExpression: 'variables.what + '' is not in the namespace of a console project: only there may an Application be outside argocd.'''
+          reason: Forbidden
+        - expression: object.spec.project == variables.project
+          messageExpression: variables.what + ' must be in the AppProject ' + variables.project + ', not ' + object.spec.project + '.'
+          reason: Forbidden
+        - expression: object.spec.destination.?server.orValue('') == 'https://kubernetes.default.svc' && object.spec.destination.?name.orValue('') == '' && object.spec.destination.?namespace.orValue('') == request.namespace
+          messageExpression: variables.what + ' must have the destination server https://kubernetes.default.svc and namespace ' + request.namespace + '.'
+          reason: Forbidden
+        - expression: size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.startsWith('https://') && !has(s.chart) && !has(s.helm) && !has(s.kustomize) && !has(s.plugin) && s.?directory.?recurse.orValue(false) && !has(s.directory.jsonnet)) && !has(object.spec.sourceHydrator)
+          messageExpression: 'variables.what + '': every source must be a git repository at an https:// URL, of plain manifests, with directory.recurse true and no helm, kustomize, plugin, jsonnet, chart or source hydrator.'''
+          reason: Forbidden
+        - expression: '!has(object.operation) || size(object.operation.?sync.?manifests.orValue([])) == 0'
+          messageExpression: 'variables.what + '': a sync operation may not carry manifests.'''
+          reason: Forbidden
+        - expression: '!has(object.spec.syncPolicy) || (!has(object.spec.syncPolicy.managedNamespaceMetadata) && !object.spec.syncPolicy.?syncOptions.orValue([]).exists(o, o.startsWith(''CreateNamespace'')))'
+          messageExpression: 'variables.what + '' may not create or label a Namespace: leave out CreateNamespace and managedNamespaceMetadata.'''
+          reason: Forbidden
+        - expression: object.metadata.?finalizers.orValue([]).all(f, f in ['foregroundDeletion', 'orphan'])
+          messageExpression: 'variables.what + '' may have no finalizer: it would hold the project\''s namespace when the project is deleted.'''
+          reason: Forbidden
+    variables:
+        - expression: '''Application '' + request.namespace + ''/'' + request.name'
+          name: what
+        - expression: '''project-'' + request.namespace'
+          name: project
+        - expression: '(has(object.spec.source) ? [object.spec.source] : []) + object.spec.?sources.orValue([])'
+          name: sources

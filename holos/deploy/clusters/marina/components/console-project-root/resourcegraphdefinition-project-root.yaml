@@ -380,6 +380,29 @@ spec:
                 - kind: ServiceAccount
                   name: holos-broker
                   namespace: holos-broker
+        - id: appProject
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: argoproj.io/v1alpha1
+            kind: AppProject
+            metadata:
+                annotations:
+                    console.holos.run/after-projectNamespace: ${projectNamespace.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: argocd
+            spec:
+                description: The contract instances of the console project ${schema.metadata.name}, from a repository of its owners
+                destinations:
+                    - namespace: ${projectNamespace.metadata.name}
+                      server: https://kubernetes.default.svc
+                namespaceResourceWhitelist:
+                    - group: console.holos.run
+                      kind: HolosAgent
+                sourceNamespaces:
+                    - ${projectNamespace.metadata.name}
+                sourceRepos:
+                    - https://github.com/holos-run/*
         - id: atespace
           template:
             apiVersion: substrate.holos.run/v1alpha1

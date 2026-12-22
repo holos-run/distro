@@ -14,7 +14,8 @@ spec:
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''machines.holos.run'') && !((request.resource.group == '''' && request.resource.resource
       in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
-      && request.resource.resource in ["networkpolicies"]))) || (((request.operation
+      && request.resource.resource in ["networkpolicies"]) || (request.resource.group
+      == ''argoproj.io'' && request.resource.resource in ["appprojects"]))) || (((request.operation
       == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
@@ -22,7 +23,8 @@ spec:
       in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
       && request.resource.resource in ["networkpolicies"]) || (request.resource.group
       == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"])
-      || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
+      || (request.resource.group == ''argoproj.io'' && request.resource.resource in
+      ["appprojects"]) || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
       in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
       && request.resource.resource in ["listenersets","httproutes"]))))'
     name: not-an-app-child
@@ -135,6 +137,16 @@ spec:
       - DELETE
       resources:
       - groupmemberships
+    - apiGroups:
+      - argoproj.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - appprojects
     - apiGroups:
       - substrate.holos.run
       apiVersions:
@@ -259,6 +271,15 @@ spec:
       == ''groupmemberships'') || ((request.operation == ''DELETE'' ? oldObject :
       object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''ProjectRoot''
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''argoproj.io'' && request.resource.resource
+      == ''appprojects'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'')'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
@@ -491,9 +512,20 @@ spec:
       && (!(''users'' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 &&
       r.resourceNames.all(n, n.startsWith(''oidc:'')))) && (!(''groups'' in r.resources)
       || r.?resourceNames.orValue([]) == [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''/roles/owner'']))))) || (variables.ns == ''ate-system'' && (request.resource.group
-      == ''substrate.holos.run'' && request.resource.resource == ''atespaces'') &&
-      request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/owner'']))))) || (variables.ns == ''argocd'' && (request.resource.group
+      == ''argoproj.io'' && request.resource.resource == ''appprojects'') && request.name
+      == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?sourceRepos.orValue([])
+      == ["https://github.com/holos-run/*"] && object.spec.?sourceNamespaces.orValue([])
+      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      && object.spec.?destinations.orValue([]).map(d, d.?server.orValue('''') + ''
+      '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
+      k.group + ''/'' + k.kind) == ["console.holos.run/HolosAgent"] && [''roles'',
+      ''destinationServiceAccounts''].all(f, !(f in object.spec))))) || (variables.ns
+      == ''ate-system'' && (request.resource.group == ''substrate.holos.run'' && request.resource.resource
+      == ''atespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       && (!(request.operation != ''DELETE'') || (object.spec.?owners.orValue([]) ==
       [''user:system:serviceaccount:'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + '':ate-client''] && object.spec.?editors.orValue([]) == [''user:system:serviceaccount:holos-api:holos-api'']
@@ -548,10 +580,11 @@ spec:
       alone on its owners and editors and their groups; its ReferenceGrant in keycloak
       from those two kinds there to the realm\''s Instance; and its identity ClusterRole
       of impersonate:user-info alone on its owners, its owner group and the delegated
-      writes\'' userextras; its Atespace in ate-system, which holos-api alone edits;
-      and its part of the zone sites.marina.bank.internal, a Certificate and a ListenerSet
-      in istio-ingress and an HTTPRoute in holos-api, each named for the root, and
-      each already the root\''s if it exists'''
+      writes\'' userextras; its AppProject project-<name> in argocd, of its own namespace
+      and the contract kinds marked for git alone; its Atespace in ate-system, which
+      holos-api alone edits; and its part of the zone sites.marina.bank.internal,
+      a Certificate and a ListenerSet in istio-ingress and an HTTPRoute in holos-api,
+      each named for the root, and each already the root\''s if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||
@@ -656,7 +689,7 @@ spec:
     name: namespaced
   - expression: 'variables.namespaced ? request.namespace : '''''
     name: ns
-  - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"],"ate-system":["atespaces"],"istio-ingress":["certificates","listenersets"],"holos-api":["httproutes"]}'
+  - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"],"argocd":["appprojects"],"ate-system":["atespaces"],"istio-ingress":["certificates","listenersets"],"holos-api":["httproutes"]}'
     name: platform
   - expression: request.operation == 'UPDATE' && variables.oldApplyset == '' && ((request.resource.group
       == '' && request.resource.resource == 'namespaces' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('')

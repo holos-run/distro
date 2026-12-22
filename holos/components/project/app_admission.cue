@@ -813,6 +813,15 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 			variables: list.Concat([[
 				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
+				// fromGit is a write Argo CD may make in a console project's
+				// namespace: of a contract kind its package marks for git
+				// (Contracts, components/console-project-root.cue), and of the
+				// status and the operation of an owner's Application there,
+				// whose spec project-root-applications holds.
+				if ProjectRoot.enabled {
+					name:       "fromGit"
+					expression: "request.?subResource.orValue('') == '' && (request.resource.group + '/' + request.resource.resource in \(json.Marshal(ProjectRoot.git.kinds)) || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io' && request.resource.resource == 'applications'))"
+				},
 			], Labels])
 			validations: [{
 				// An object that is the App's own is app-argocd-guard's to
@@ -827,12 +836,14 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// kind on it, and only a root's Namespace carries
 				// ProjectRoot.namespaceLabel (kro-child-guard). A CUE claim
 				// of the same name, which project-root-names refuses only
-				// while the claim is in the render, cannot write in it.
+				// while the claim is in the render, cannot write in it. The
+				// contract kinds marked for git pass, which the project's
+				// owners sync from a repository of theirs (ProjectRoot.git).
 				if ProjectRoot.enabled {
 					let PR = ProjectRoot
-					expression:        "!(\(NS)[?'\(L.kind)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(L.group)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue())"
+					expression:        "!(\(NS)[?'\(L.kind)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(L.group)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue()) || variables.fromGit"
 					message:           "The object is in the Namespace of a console project, a \(PR.kind), which KRO manages; a CUE claim of the same name cannot write in it."
-					messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to \(PR.kind) ' + request.namespace + ', a console project, and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have the project released first.'"
+					messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to \(PR.kind) ' + request.namespace + ', a console project, and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. From git it may write the kinds \(strings.Join(ProjectRoot.git.kinds, ", ")) alone there (docs/project-git.md). Rename the claim, or have the project released first.'"
 					reason:            "Forbidden"
 				}]
 		}

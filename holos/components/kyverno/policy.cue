@@ -46,6 +46,24 @@ let Wave = {
 	metadata: annotations: "argocd.argoproj.io/sync-wave": "\(#wave)"
 }
 
+// FromGit is CEL true of an Application a console project's owners write in
+// the project's own namespace, in the project's own AppProject, on a cluster
+// that names project repositories (ProjectRoot.git): it syncs a git
+// repository of theirs, which nobody attests. What it may hold is
+// project-root-applications' to say, and what it may write the AppProject's
+// and app-argocd-namespace-guard's: the contract kinds marked for git, which
+// the owners write with kubectl too. Every other Application, and every one
+// in Argo CD's own namespace, is held to the trusted repositories.
+let FromGit = [
+	if ProjectRoot.git.enabled {"(request.namespace != '\(ArgoCD.namespace)' && namespaceObject.metadata.?labels[?'\(ProjectRoot.namespaceLabel)'].orValue('') == request.namespace && object.spec.project == '\(strings.Replace(ProjectRoot.names.appProject, "%s", "' + request.namespace", 1)))"},
+	"false",
+][0]
+
+// Or lets an Application of FromGit past a rule about the trusted artifacts.
+// Its revision is a branch, which Argo CD resolves to a commit in the sync
+// operation it writes, so the two never agree.
+let Or = [if ProjectRoot.git.enabled {"variables.fromGit || "}, ""][0]
+
 let Name = "'Application ' + object.metadata.name"
 let Sync = "object.operation.sync"
 
@@ -61,6 +79,7 @@ PromotionPolicy: {
 			failurePolicy:    "Fail"
 			matchConstraints: Match
 			variables: [
+				if ProjectRoot.git.enabled {name: "fromGit", expression: FromGit},
 				// sources are the Application's sources, single and multiple.
 				{
 					name:       "sources"
@@ -78,7 +97,7 @@ PromotionPolicy: {
 			]
 			validations: [
 				{
-					expression:        "size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.matches(r'\(RepoRE)') && !has(s.chart) && has(s.targetRevision) && s.targetRevision.matches(r'\(DigestRE)'))"
+					expression:        "\(Or)size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.matches(r'\(RepoRE)') && !has(s.chart) && has(s.targetRevision) && s.targetRevision.matches(r'\(DigestRE)'))"
 					messageExpression: "\(Name) + ': every source must be oci://\(Host)/\(Trusted)/\(A.apps) or oci://\(Host)/\(Trusted)/\(A.components), exactly, at a digest sha256:<64 hex>, which the check before the sync verifies (docs/promotion-registry.md)'"
 					reason:            "Forbidden"
 				},
@@ -125,12 +144,12 @@ PromotionPolicy: {
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "!variables.opChanged || !has(\(Sync).revision) || \(Sync).revision == '' || (has(object.spec.source) && \(Sync).revision == object.spec.source.targetRevision)"
+					expression:        "\(Or)!variables.opChanged || !has(\(Sync).revision) || \(Sync).revision == '' || (has(object.spec.source) && \(Sync).revision == object.spec.source.targetRevision)"
 					messageExpression: "\(Name) + ': a sync operation\\'s revision ' + \(Sync).revision + ' must be the Application\\'s targetRevision'"
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "!variables.opChanged || !has(\(Sync).revisions) || size(\(Sync).revisions) == 0 || (has(object.spec.sources) && \(Sync).revisions == object.spec.sources.map(s, s.targetRevision))"
+					expression:        "\(Or)!variables.opChanged || !has(\(Sync).revisions) || size(\(Sync).revisions) == 0 || (has(object.spec.sources) && \(Sync).revisions == object.spec.sources.map(s, s.targetRevision))"
 					messageExpression: "\(Name) + ': a sync operation\\'s revisions must be the targetRevisions of the Application\\'s spec.sources'"
 					reason:            "Forbidden"
 				},
@@ -269,7 +288,13 @@ PromotionPolicy: {
 			}, {
 				name:       "not-dry-run"
 				expression: "!(has(request.dryRun) && request.dryRun)"
-			}]
+			},
+				// One with no OCI source has no image to check, and the shape
+				// rules refuse it unless it is a console project's (FromGit).
+				if ProjectRoot.git.enabled {
+					name:       "has-an-oci-source"
+					expression: "((has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources) ? object.spec.sources : [])).exists(s, s.repoURL.startsWith('oci://'))"
+				}]
 			// Each OCI source as an image reference, <host>/<org>/<repo>@<digest>.
 			// The shape rules above make every source one of these.
 			images: [{
