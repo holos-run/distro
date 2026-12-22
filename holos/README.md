@@ -7443,9 +7443,12 @@ the providers break a rule of `apps.#Check`.
   `owners`, emails, the first the person who created it, `editors` and
   `viewers`, emails too, at most 200 of each and none in two lists, and
   `ownersRevision`, the one revision of the three lists, which only goes
-  up. KRO expands a root named for the
+  up, and `displayName` and `description`, the project's name of at most 63
+  characters and its description of at most 500, which the console's
+  owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
-  `console.holos.run/project-root`; the Keycloak `Group` of each of the
+  `console.holos.run/project-root` and annotated `holos.run/display-name` and
+  `holos.run/description` with the two, empty where the console holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
   it by email, which never gates the
   root's readiness, all made after and removed before the
@@ -7507,7 +7510,8 @@ the providers break a rule of `apps.#Check`.
   `constrainedImpersonation: false` the platform broker may also create a
   root as itself, for the person that annotation names (the first write's
   fallback, which the audit log records as the broker's); only the platform broker change its
-  owners, editors and viewers, with a higher `ownersRevision`; and only the broker and the
+  owners, editors and viewers, with a higher `ownersRevision`, and its name and
+  description; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
   holds `get`, `list`, `watch`, `patch` and `delete` on roots
   (`project-root-broker-owners`), to apply the console's owner-change

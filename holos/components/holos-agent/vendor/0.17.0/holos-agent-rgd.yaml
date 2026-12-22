@@ -220,7 +220,7 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: agent
-                  image: ghcr.io/holos-run/agent@sha256:27665900e574ce0dd9ddc479be28acb3df952280973b4ce27c0fa41af48b853e
+                  image: ghcr.io/holos-run/agent@sha256:62fc084dd26abb85ef152200cfa9b8679acc1920de0320793c88103cea585214
                   # The lists below are expressions, since KRO v0.10.0 cannot
                   # leave out one item of a list otherwise. With no caBundle
                   # they are the lists of holos-agent.yaml.
