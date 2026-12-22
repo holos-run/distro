@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -148,10 +149,7 @@ func chainProblems(waves map[string]int, chains [][]string) []string {
 //
 //   - a component comes after each one whose namespace or kind it renders an
 //     object of, after those the chains name, and on its side of the claims;
-//   - the root Application is alone at the last wave;
-//   - no wave below it is unused, but for a siteOnly entry the cluster takes,
-//     which has its wave to itself: promote reads such a hole as the place of
-//     the site's component (cmd/promote).
+//   - the root Application is alone at the last wave.
 func TestSyncLevels(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components"))
 	if err != nil {
@@ -159,15 +157,6 @@ func TestSyncLevels(t *testing.T) {
 	}
 	if len(dirs) == 0 {
 		t.Fatal("no cluster in the committed tree")
-	}
-	out, err := run("..", "cue", "export", ".", "--out", "json", "-e",
-		`{for N, R in clusterRegistry {(N): [for C in R if C.siteOnly {clusterWaves[N].waves[C.name]}]}}`)
-	if err != nil {
-		t.Fatalf("cue export: %v:\n%s", err, out)
-	}
-	var siteOnly map[string][]int
-	if err := json.Unmarshal([]byte(out), &siteOnly); err != nil {
-		t.Fatalf("cue export: %v:\n%s", err, out)
 	}
 	for _, dir := range dirs {
 		cluster := filepath.Base(filepath.Dir(dir))
@@ -193,20 +182,51 @@ func TestSyncLevels(t *testing.T) {
 				t.Error(p)
 			}
 
-			at := map[int][]string{}
-			for c, w := range waves {
-				at[w] = append(at[w], c)
-			}
+			at := componentsAt(waves)
 			last := slices.Max(slices.Collect(maps.Keys(at)))
 			if !slices.Equal(at[last], []string{"argocd-apps"}) {
 				t.Errorf("the last wave, %d, holds %v, want argocd-apps alone", last, at[last])
 			}
-			for w := range last {
-				if hole := slices.Contains(siteOnly[cluster], w); hole == (len(at[w]) > 0) {
-					t.Errorf("wave %d holds %v, and a siteOnly entry's place there is %v", w, at[w], hole)
-				}
-			}
 		})
+	}
+}
+
+// componentsAt is the components at each sync wave of waves.
+func componentsAt(waves map[string]int) map[int][]string {
+	at := map[int][]string{}
+	for c, w := range waves {
+		at[w] = append(at[w], c)
+	}
+	return at
+}
+
+// TestSyncLevelHoles checks that no wave of the committed render of a cluster
+// is unused, but for a siteOnly entry's the cluster takes, which has its wave
+// to itself: promote reads such a hole as the place of the site's component
+// (cmd/promote, A site's own components). It runs cue, to know those entries.
+func TestSyncLevelHoles(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue on PATH", toolsVar)
+	}
+	out, err := run("..", "cue", "export", ".", "--out", "json", "-e",
+		`{for N, R in clusterRegistry {(N): [for C in R if C.siteOnly {clusterWaves[N].waves[C.name]}]}}`)
+	if err != nil {
+		t.Fatalf("cue export: %v:\n%s", err, out)
+	}
+	var siteOnly map[string][]int
+	if err := json.Unmarshal([]byte(out), &siteOnly); err != nil {
+		t.Fatalf("cue export: %v:\n%s", err, out)
+	}
+	if len(siteOnly) == 0 {
+		t.Fatal("cue export: no cluster")
+	}
+	for cluster, holes := range siteOnly {
+		at := componentsAt(syncWaves(t, filepath.Join("..", "deploy", "clusters", cluster, "components")))
+		for w := range slices.Max(slices.Collect(maps.Keys(at))) {
+			if hole := slices.Contains(holes, w); hole == (len(at[w]) > 0) {
+				t.Errorf("%s: wave %d holds %v, and a siteOnly entry's place there is %v", cluster, w, at[w], hole)
+			}
+		}
 	}
 }
 
