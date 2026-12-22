@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c07b6aeecf6e19fb54b1434aaac7cf1052172eafbf4f0430e6e7ec0bf61caa66",
+  "tree": "42c346f64da32b6eff99cb1b7c8e17200cef0994e9678085aad9224edfd086f9",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9294,7 +9294,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "c5ecaabb37401a668a92119fdc34e90974d1d986a136a72dda835d09f089d88d"
+        "sha256": "9d7ba29ead6af0f1b421dc0cc65e4f85823d02ce4fd4dc6944fa4c994283e5bf"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9334,7 +9334,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "fd604abb4cfaa8fc11cce7a529b018d9065a6e61ae2732b581e7cf9608a6248c"
+        "sha256": "0195ae0dbdb15954794971249ee22eef2a7b793d459bb0f9b381f53b4dde868a"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10110,7 +10110,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "d62afe9967d3a6b7db5d7091e00e1ce33e683033a7536b776e2c5c4edcdb43d7"
+        "sha256": "03d074fbf53ff4205405cffa64dc985a91052e78aa7d5ad336b8f21c7440de86"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10142,7 +10142,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-release-deletes.yaml",
       "digest": {
-        "sha256": "58dd1945ff78847956b8757818bd584ae770612ba4531c76b64e2b945a903c5a"
+        "sha256": "ae98d6cd955ffab36638c1ad41d2af144c67f88d0f880275025d4f57812d8842"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -12238,7 +12238,7 @@
     {
       "path": "clusters/marina/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "067221d40c36eaed7d6845d552c42e94a63c505ed5ebc76f762c5461624f2485"
+        "sha256": "ab313ae624bca27fb43d8a62271f3dda196e8aa9642d5a7612897b48622d7570"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -12334,7 +12334,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "e4311cf270cc1a68c26bd86f8a274006aa070d9ad724ceca8104922a4443467f"
+        "sha256": "94b7f7532935384e7366a06c3cbf48ecb804bb730456ebe3077d548939e8c8cf"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -21014,7 +21014,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "e990b917533d9bfe7a33b164d22a70ddd6878cbc787f3c1a9b522698de01e7f3"
+        "sha256": "64e0fb975a275d08b172c0e74ac213b39d933c05b8cf266ed20590fac57c88d0"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -21054,7 +21054,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "fd604abb4cfaa8fc11cce7a529b018d9065a6e61ae2732b581e7cf9608a6248c"
+        "sha256": "0195ae0dbdb15954794971249ee22eef2a7b793d459bb0f9b381f53b4dde868a"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -23102,7 +23102,7 @@
     {
       "path": "clusters/shipyard/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "8d57acc4388942954a9199125f870a9bee78448cf7d32730bb17d42c418e58c1"
+        "sha256": "8841921e9e57f7af901acb7380e7a6cb467e99e3924276872731d7b5f6ac74a6"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -23198,7 +23198,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "9f68fd6c41b3b96e7c3461bfef1c19fbb100fd6457cf7fe95815cb0ed1103074"
+        "sha256": "fffe83931401bcd70b8bc2ea38f909c6b9d67c707becaf0fc8a67ef43a9618e8"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"

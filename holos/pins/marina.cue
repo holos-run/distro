@@ -85,15 +85,16 @@ pins: marina: {
 	// identity before it expires (components/holos-agent.cue).
 	holosAgent: version: "0.13.0"
 
-	// The platform broker's image, from holos-run/agent's v0.13.0, which acts
-	// on claims, releases and owner changes, writes each claim's HolosAgent
+	// The platform broker's image, from holos-run/agent's v0.14.0, which acts
+	// on claims, releases and owner changes, with a project's editors and
+	// viewers, writes each claim's HolosAgent
 	// and seeds its provisioning Secret, holds a released project until
 	// its hold ends, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, and renews its
 	// identity before it expires (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.13.0"
-		digest:  "sha256:8c49a6edd877fe0924e757a9c40b1fd62f247f9f757cf87a277e9b1b00825fe5"
+		version: "0.14.0"
+		digest:  "sha256:49c0919e9e2cb8ea3271bc9f76c28971744c618ecd782d182074f11a03214ea7"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -264,19 +265,21 @@ pins: marina: {
 	// need an image of e42ce5c or later (claude, below), which it runs. From
 	// a2351ae it publishes static sites (staticSites, below). From b50da5e it
 	// registers MCP clients and names the cluster (HolosAPI.registration).
-	// From bcad9cc it tells them which scopes to ask Keycloak for. From
-	// 4425048 a site is published through a single-use URL, and is many files.
-	// It sends them in a form that only a site server from the same commit
-	// takes, so the two pins move together.
+	// From bcad9cc it tells them which scopes to ask Keycloak for, and
+	// from 702220f it keeps the groups of every project on the cluster
+	// (HolosAPI.oidc.projectGroups). From 82e528b a site is published
+	// through a single-use URL, and is many files. It sends them in a form
+	// that only a site server from the same commit takes, so the two pins
+	// move together.
 	holosAPI: {
-		config:  "4425048f291dc244a8b6519208563739fe845628"
+		config:  "82e528b3d522e2df7b56169475622afbbdcb331c"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "4425048"
-		digest:  "sha256:e4428dd1a383dcda06e5a77bb27dc8b8695d11e946a9de92164ca77a7e673282"
+		version: "82e528b"
+		digest:  "sha256:4e7b1c44f3ab343021160bb5fec8b3948ac8b63685e726a2a7bf0775a9c01a72"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -305,8 +308,8 @@ pins: marina: {
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
-			version: "4425048"
-			digest:  "sha256:f042d8841e05bab2b573f6f0f99f72d3ea11145bc8e9296f380f55487dc31835"
+			version: "82e528b"
+			digest:  "sha256:39e6da16747d54187a46014d1aec264bb2c4d554cb4f29b1570364b9a8e4684a"
 		}
 	}
 

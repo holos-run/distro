@@ -9,7 +9,7 @@ import (
 // console-project-root is the ResourceGraphDefinition of the ProjectRoot kind, the
 // root of a console project (ProjectRoot, components/console-project-root.cue), from
 // which KRO generates the kind's CRD and expands each root into the project's
-// Namespace and what a ProjectClaim's namespace gets, owners only, and the admission
+// Namespace and what a ProjectClaim's namespace gets, and the admission
 // policies of who writes a root, which names it may take, and who writes the
 // ConfigMap project of the namespace it made.
 //
@@ -34,8 +34,9 @@ let Named = {
 }
 
 // Unreleased is the CEL of a root that is not released: a released root
-// renders neither the owners' RoleBinding nor the writes impersonator's
-// identity grant of the project, which the platform broker deletes itself
+// renders neither the RoleBindings that give people access (ProjectRoot.cut)
+// nor the writes impersonator's identity grant of the project, which the
+// platform broker deletes itself
 // at the release (HolosBroker.release), and renders them again once a claim
 // before deleteAt clears releasedAt.
 let Unreleased = "${schema.spec.?\(R.release.releasedAt).orValue('') == ''}"
@@ -49,6 +50,30 @@ let NS = "${projectNamespace.metadata.name}"
 // holos-authenticator forwards it (PlatformAuthenticator.#Group).
 let OwnerPath = #ProjectRoleGroupPath & {project: Name, role: R.role}
 let OwnerSubject = (PA.#Group & {claim: OwnerPath.claim}).out
+
+// EditorSubject is the editor group, the same way.
+let EditorSubject = (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: "editor"}).claim}).out
+
+// Listed is the CEL of the emails a root's spec lists in the role of a list
+// field, empty where it lists none.
+let Listed = {
+	list: string
+	out:  "schema.spec.?\(list).orValue([])"
+}
+
+// KubectlUsers is the CEL of the people who reach the namespace with kubectl,
+// the owners and the editors, as the authenticator names each. The viewers
+// have no kubectl access, as a ProjectClaim's.
+let KubectlUsers = "(schema.spec.owners + \((Listed & {list: R.lists.editor}).out)).map(e, '\(PA.usernamePrefix)' + e)"
+
+// Missing is the CEL of the members of one GroupMembership, by its child's
+// id, who have no Keycloak user yet, by email: the ones holos-controller has
+// not added to the group, while it says that it found no user for one of them
+// in the membership as it is now.
+let Missing = {
+	id:  string
+	out: "(\(id).?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'False' && c.reason == 'MemberNotFound' && c.?observedGeneration.orValue(0) == \(id).metadata.generation) ? \(id).spec.?members.orValue([]).map(m, m.email).filter(e, !\(id).?status.?managedMembers.orValue([]).exists(g, g.email == e)) : [])"
+}
 
 // The definition names owners as the authenticator names a person,
 // oidc:<email>, which is the name only where the pinned authenticator has
@@ -79,15 +104,26 @@ _Resources: #Resources & {
 				// group's path: a second copy in the spec could disagree with
 				// it. project-root-names holds it.
 				spec: {
-					owners:         #"[]string | required=true minItems=1 maxItems=\#(R.maxOwners) description="The project's owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them.""#
-					ownersRevision: #"integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one.""#
+					owners: #"[]string | required=true minItems=1 maxItems=\#(R.maxOwners) description="The project's owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them.""#
+					// The editors and the viewers (ProjectRoot.lists),
+					// which only the platform broker writes, and none on
+					// create. An email is in one of the three lists alone.
+					(R.lists.editor): #"[]string | maxItems=\#(R.maxMembers) description="The project's editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone.""#
+					(R.lists.viewer): #"[]string | maxItems=\#(R.maxMembers) description="The project's viewers, by email in lower case, each once, and none of them an owner or an editor: set by the platform broker alone.""#
+					ownersRevision:   #"integer | default=0 minimum=0 description="The revision of owners, editors and viewers together, which only grows: the platform broker raises it with each change of any of them, and refuses a change of a lower one.""#
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
 					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
 					(R.release.releasedBy): #"string | pattern="\#(R.emailPattern)" description="Who released the project, by email: set by the platform broker alone, with releasedAt.""#
 					(R.release.deleteAt):   #"string | pattern="\#(R.release.timePattern)" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets.""#
 				}
-				status: namespace: NS
+				// pendingMembers (ProjectRoot.waiting) are the owners, editors and viewers
+				// with no Keycloak user yet, by email, which the platform
+				// broker reports to the console. It gates nothing.
+				status: {
+					namespace:   NS
+					(R.waiting): "${\(strings.Join([for ROLE in R.roles {(Missing & {id: "\(ROLE)Membership"}).out}], " + "))}"
+				}
 				additionalPrinterColumns: [
 					{name: "Owners", type: "string", jsonPath: ".spec.owners"},
 					{name: "State", type: "string", jsonPath: ".status.state"},
@@ -135,6 +171,24 @@ _Resources: #Resources & {
 						}
 					}
 				},
+				// The editor and the viewer groups, as a ProjectClaim's: made
+				// whether or not the root lists anyone in the role.
+				for ROLE in R.roles if ROLE != R.role {
+					id: "\(ROLE)Group"
+					template: {
+						apiVersion: "keycloak.holos.run/v1alpha1"
+						kind:       "Group"
+						metadata: {
+							name: (Named & {in: R.names.groups[ROLE]}).out
+							namespace: NS
+							annotations: "\(R.orderAnnotation)referenceGrant": "${referenceGrant.metadata.name}"
+						}
+						spec: {
+							path: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).path
+							instanceRef: PlatformController.instance
+						}
+					}
+				},
 				{
 					// Each owner a member of the owner group, by email, which
 					// holos-controller finds the user by. An owner with no
@@ -156,6 +210,27 @@ _Resources: #Resources & {
 							instanceRef: PlatformController.instance
 							groupRef: name: "${ownerGroup.metadata.name}"
 							members: "${schema.spec.owners.map(e, {'email': e})}"
+						}
+					}
+				},
+				// The editors and the viewers, members of theirs in the same
+				// way. A role the root lists nobody in has a membership of no
+				// member, so the last one removed leaves the group by an update
+				// of the membership, never by KRO's prune of it.
+				for ROLE in R.roles if ROLE != R.role {
+					id: "\(ROLE)Membership"
+					template: {
+						apiVersion: "keycloak.holos.run/v1alpha1"
+						kind:       "GroupMembership"
+						metadata: {
+							name: (Named & {in: R.names.groups[ROLE]}).out
+							namespace: NS
+							annotations: "\(R.orderAnnotation)referenceGrant": "${referenceGrant.metadata.name}"
+						}
+						spec: {
+							instanceRef: PlatformController.instance
+							groupRef: name: "${\(ROLE)Group.metadata.name}"
+							members: "${\((Listed & {list: R.lists[ROLE]}).out).map(e, {'email': e})}"
 						}
 					}
 				},
@@ -211,10 +286,67 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				// The project's groups' rights in the Holos API
+				// (ProjectRoot.apiBindings), as a ProjectClaim's: verbs on
+				// the API's virtual subresources and on the records it
+				// writes as the person, and on nothing else. The server
+				// keeps a live project's groups from a token
+				// (HolosAPI.oidc.projectGroups). While the root is not
+				// released.
+				if HolosAPI.enabled for ROLE, B in R.apiBindings {
+					id: "\(ROLE)APIBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: B.name}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     B.clusterRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
+						}]
+					}
+				},
+				{
+					// The editors' access to the namespace, as a
+					// ProjectClaim's: the editor group bound to edit, which
+					// writes the namespace's workloads and nothing of its
+					// RBAC, its quota or the Namespace, while the root is not
+					// released.
+					id: "editorBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: R.names.editorBinding}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     R.editorRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name:     EditorSubject
+						}]
+					}
+				},
 				{
 					// The project's ConfigMap, as a ProjectClaim's: the
 					// owners, one email a line, which the pairing policy
-					// reads. Only KRO writes it (project-root-configmap-guard).
+					// reads, and the editors and the viewers, empty where the
+					// root lists none. Only KRO writes it (project-root-configmap-guard).
 					id: "projectConfigMap"
 					template: {
 						apiVersion: "v1"
@@ -224,8 +356,11 @@ _Resources: #Resources & {
 							namespace: NS
 						}
 						data: {
-							name:           Name
-							owners:         "${schema.spec.owners.join('\\n')}"
+							name:   Name
+							owners: "${schema.spec.owners.join('\\n')}"
+							for ROLE in R.roles if ROLE != R.role {
+								(R.lists[ROLE]): "${\((Listed & {list: R.lists[ROLE]}).out).join('\\n')}"
+							}
 							ownerGroup:     OwnerPath.claim
 							ownersRevision: "${string(schema.spec.ownersRevision)}"
 						}
@@ -284,10 +419,11 @@ _Resources: #Resources & {
 					}
 				},
 				{
-					// The owner group, as the kubectl Backend forwards it: a
-					// ProjectClaim's GroupGrant, of the owner group alone,
-					// since a root has owners alone. It is in the
-					// authenticator's namespace, where the Backend is.
+					// The owner and the editor group, as the kubectl Backend
+					// forwards them: a ProjectClaim's GroupGrant. The viewer
+					// group has no kubectl access, so it is not
+					// forwarded. It is in the authenticator's namespace, where
+					// the Backend is.
 					id: "kubectlGroupGrant"
 					template: {
 						apiVersion: "authenticator.holos.run/v1alpha1"
@@ -307,7 +443,7 @@ _Resources: #Resources & {
 						}
 						spec: {
 							backendRef: name: PA.backend
-							groups: [OwnerSubject]
+							groups: [EditorSubject, OwnerSubject]
 						}
 					}
 				},
@@ -315,7 +451,8 @@ _Resources: #Resources & {
 					// The kubectl impersonator's identity grant for this
 					// project, as a ProjectClaim's impersonator ClusterRole:
 					// the classic verb, which the kubectl Backend uses, on
-					// each owner and on the owner group, by name. It binds
+					// each owner and editor and on their two groups, by name,
+					// and on no viewer, who has no kubectl access. It binds
 					// nothing itself: its label aggregates it into
 					// ProjectRoot.kubectl.role, which is bound to that
 					// impersonator, so KRO needs no bind on it.
@@ -332,13 +469,13 @@ _Resources: #Resources & {
 								apiGroups: [""]
 								resources: ["users"]
 								verbs: ["impersonate"]
-								resourceNames: "${schema.spec.owners.map(e, '\(PA.usernamePrefix)' + e)}"
+								resourceNames: "${\(KubectlUsers)}"
 							},
 							{
 								apiGroups: [""]
 								resources: ["groups"]
 								verbs: ["impersonate"]
-								resourceNames: [OwnerSubject]
+								resourceNames: [EditorSubject, OwnerSubject]
 							},
 						]
 					}
@@ -584,7 +721,7 @@ _Resources: #Resources & {
 	}
 
 	// The platform broker applies an owner-change record to a root as
-	// itself: it reads the root, and patches its owners and ownersRevision,
+	// itself: it reads the root, and patches its owners, editors, viewers and ownersRevision,
 	// the record's generation, which project-root-writers lets it raise and
 	// nothing else. It patches the release fields when the project is
 	// released, and deletes the root once the hold ended. Where the cluster
@@ -617,10 +754,11 @@ _Resources: #Resources & {
 	//   - only a person impersonated in the claimers group, by the
 	//     first-write Backend, creates one, and names themselves its first
 	//     owner;
-	//   - only the platform broker, as itself, changes its owners and
-	//     ownersRevision, and its release fields (ProjectRoot.release), and
-	//     nothing else of it; ownersRevision never goes down, and goes up
-	//     with every change of owners; releasedAt and deleteAt are set
+	//   - only the platform broker, as itself, changes its owners, editors,
+	//     viewers and ownersRevision, and its release fields
+	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
+	//     goes down, and goes up with every change of the three lists; an
+	//     email is in one of the lists, once; releasedAt and deleteAt are set
 	//     together, deleteAt after releasedAt, and releasedBy only with
 	//     them;
 	//   - KRO changes its own keys and finalizers and writes its status, and
@@ -628,7 +766,8 @@ _Resources: #Resources & {
 	//   - only the broker and the site's owners delete one, which deletes its
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
-	//   - a root is created at ownersRevision 0, with no release field, no
+	//   - a root is created at ownersRevision 0, with no editor or viewer, no
+	//     release field, no
 	//     finalizer, no owner reference and none of KRO's labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
@@ -640,7 +779,12 @@ _Resources: #Resources & {
 			resources: [R.plural, "\(R.plural)/status"]
 		}]
 		let Owners = "object.spec.?owners.orValue([])"
-		let OldOwners = "oldObject.spec.?owners.orValue([])"
+
+		// All and OldAll are the three lists of members, in the order of
+		// ProjectRoot.roles.
+		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
+		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -653,6 +797,9 @@ _Resources: #Resources & {
 			{name: "status", expression: "request.?subResource.orValue('') == 'status'"},
 			{name: "what", expression: "'\(R.kind) ' + request.name"},
 			{name: "broker", expression: "variables.user == '\(D.broker.username)'"},
+			// members are the emails of the owners, the editors and the
+			// viewers, in one list, of the root as written.
+			{name: "members", expression: "request.operation == 'DELETE' ? [] : " + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], " + ")},
 			// fallback is whether the broker may create a root as itself
 			// (ProjectRoot.fallback), and createdFor the person a root names
 			// it was created for.
@@ -670,7 +817,8 @@ _Resources: #Resources & {
 				for F in ["labels", "annotations"] {
 					"object.metadata.?\(F).orValue({}).all(k, k in \(json.Marshal(R.createMetadata[F])))"
 				},
-			], " && ")},
+			], " && ")
+			},
 			// removesMetadata is an update that changes no spec and only
 			// takes finalizers, owner references, labels and annotations
 			// away: what recovers a stuck root.
@@ -682,7 +830,8 @@ _Resources: #Resources & {
 				for F in ["labels", "annotations"] {
 					"object.metadata.?\(F).orValue({}).all(k, k in oldObject.metadata.?\(F).orValue({}) && oldObject.metadata.\(F)[k] == object.metadata.\(F)[k])"
 				},
-			], " && ")},
+			], " && ")
+			},
 			// write is a create or an update of the root itself, not of its
 			// status.
 			{name: "write", expression: "request.operation != 'DELETE' && !variables.status"},
@@ -720,6 +869,12 @@ _Resources: #Resources & {
 				reason:            "Forbidden"
 			},
 			{
+				expression:        "request.operation != 'CREATE' || variables.status || \(json.Marshal(Others)).all(f, !(f in object.spec))"
+				message:           "A \(R.kind) is created with none of \(strings.Join(Others, " and "))."
+				messageExpression: "variables.what + ' is created with ' + \(json.Marshal(Others)).filter(f, f in object.spec).join(' and ') + ', and a root is created with owners alone: only the platform broker adds the others.'"
+				reason:            "Forbidden"
+			},
+			{
 				expression:        "!variables.write || (('\(RA)' in object.spec) == ('\(DA)' in object.spec) && (!('\(RB)' in object.spec) || '\(RA)' in object.spec) && (!('\(RA)' in object.spec) || timestamp(object.spec.\(DA)) > timestamp(object.spec.\(RA))))"
 				message:           "A \(R.kind)'s \(RA) and \(DA) are set together, \(DA) after \(RA), and \(RB) only with them."
 				messageExpression: "variables.what + ' is released with ' + \(json.Marshal(Release)).filter(f, f in object.spec).join(', ') + ': \(RA) and \(DA) are set together, \(DA) after \(RA), and \(RB) only with them.'"
@@ -740,25 +895,41 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, ownersRevision and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
-				expression:        "request.operation != 'UPDATE' || variables.status || (\(Rev) >= \(OldRev) && (\(Owners) == \(OldOwners) || \(Rev) > \(OldRev)))"
-				message:           "A \(R.kind)'s ownersRevision never goes down, and goes up with every change of its owners."
-				messageExpression: "'The ownersRevision of ' + variables.what + ' is ' + string(\(OldRev)) + ', and ' + (\(Rev) < \(OldRev) ? 'may not go down to ' + string(\(Rev)) : 'must go up with the change of owners') + ': a change of owners carries a higher revision than the last.'"
+				expression:        "request.operation != 'UPDATE' || variables.status || (\(Rev) >= \(OldRev) && (\(All) == \(OldAll) || \(Rev) > \(OldRev)))"
+				message:           "A \(R.kind)'s ownersRevision never goes down, and goes up with every change of its owners, editors or viewers."
+				messageExpression: "'The ownersRevision of ' + variables.what + ' is ' + string(\(OldRev)) + ', and ' + (\(Rev) < \(OldRev) ? 'may not go down to ' + string(\(Rev)) : 'must go up with the change of members') + ': a change of owners, editors or viewers carries a higher revision than the last.'"
 				reason:            "Invalid"
 			},
 			{
-				expression:        "!variables.write || \(Owners).all(e, e.matches('\(R.emailPattern)'))"
-				message:           "Each owner of a \(R.kind) is an email address in lower case."
-				messageExpression: "'The owner ' + \(Owners).filter(e, !e.matches('\(R.emailPattern)'))[0] + ' of ' + variables.what + ' is not an email address in lower case.'"
+				expression:        "!variables.write || variables.members.all(e, e.matches('\(R.emailPattern)'))"
+				message:           "Each owner, editor and viewer of a \(R.kind) is an email address in lower case."
+				messageExpression: "'The member ' + variables.members.filter(e, !e.matches('\(R.emailPattern)'))[0] + ' of ' + variables.what + ' is not an email address in lower case.'"
+				reason:            "Invalid"
+			},
+			// Each list, then between the lists: one search of every member
+			// among all of them, at the most a root holds, is more than the
+			// API server lets one expression cost.
+			{
+				let Twice = "size(l.filter(x, x == e)) > 1"
+				expression:        "!variables.write || \(All).all(l, !l.exists(e, \(Twice)))"
+				message:           "Each owner, editor and viewer of a \(R.kind) is listed once."
+				messageExpression: "'The member ' + \(All).filter(l, l.exists(e, \(Twice))).map(l, l.filter(e, \(Twice))[0])[0] + ' of ' + variables.what + ' is listed more than once: a person has one role on a project.'"
 				reason:            "Invalid"
 			},
 			{
-				expression:        "!variables.write || \(Owners).all(e, size(\(Owners).filter(x, x == e)) == 1)"
-				message:           "Each owner of a \(R.kind) is listed once."
-				messageExpression: "'The owner ' + \(Owners).filter(e, size(\(Owners).filter(x, x == e)) > 1)[0] + ' of ' + variables.what + ' is listed more than once.'"
+				let Two = {
+					for I, A in R.roles for J, B in R.roles if I < J {
+						"\(A) and \(B)": "object.spec.?\(R.lists[A]).orValue([]).filter(e, e in object.spec.?\(R.lists[B]).orValue([]))"
+					}
+				}
+				let Both = "(" + strings.Join([for C in Two {C}], " + ") + ")"
+				expression:        "!variables.write || size(\(Both)) == 0"
+				message:           "Each owner, editor and viewer of a \(R.kind) has one role."
+				messageExpression: "'The member ' + \(Both)[0] + ' of ' + variables.what + ' is listed more than once: a person has one role on a project.'"
 				reason:            "Invalid"
 			},
 			{

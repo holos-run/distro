@@ -16,8 +16,12 @@ rules:
   - rbac.authorization.k8s.io
   resourceNames:
   - admin
+  - edit
   - delegated-writes-contracts
   - holos-broker-seed
+  - holos-api-admin
+  - holos-api-editor
+  - holos-api-viewer
   resources:
   - clusterroles
   verbs:

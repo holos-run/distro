@@ -168,15 +168,18 @@ KRO: {
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get, and,
-	// on a cluster that names console-project-root, the writes
+	// on a cluster that names console-project-root, edit, which a
+	// ProjectRoot binds its editor group to, the writes
 	// impersonator's action role, which a ProjectRoot binds in its own
 	// namespace to that account alone (kro-child-guard), and, where the
 	// cluster names holos-broker too, the broker's seeding role
 	// (HolosBroker.seed), which a ProjectRoot binds in its own namespace to
-	// the broker alone. A RoleBinding to
+	// the broker alone; and, where the cluster runs holos-api, the Holos
+	// API's roles, which a ProjectRoot binds in its own namespace to its own
+	// groups (ProjectRoot.apiBindings). A RoleBinding to
 	// any other role is refused unless KRO already holds every permission
 	// the role grants.
-	bindable: ["admin", if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}]
+	bindable: ["admin", if ProjectRoot.enabled {ProjectRoot.editorRole}, if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}, if ProjectRoot.enabled && HolosAPI.enabled for _, B in ProjectRoot.apiBindings {B.clusterRole}]
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be

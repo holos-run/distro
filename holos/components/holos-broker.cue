@@ -30,7 +30,8 @@ import "strings"
 // TestHolosBrokerRBAC holds to a golden list:
 //
 //   - its ClaimPolicy, read;
-//   - on project roots, read, patch of the owners and the release fields
+//   - on project roots, read, patch of the owners, the editors, the viewers
+//     and the release fields
 //     (project-root-writers holds the fields), and delete; and create,
 //     where the cluster has no constrained impersonation alone
 //     (ProjectRoot.fallback);
@@ -45,7 +46,7 @@ import "strings"
 //     Namespace kube-system, read, whose UID names the cluster to the
 //     console.
 //
-//   - in a released root's namespace, the delete of the owners' binding and
+//   - in a released root's namespace, the delete of the people's bindings and
 //     the seeded agent (release);
 //   - unless the platform opts out, the image of its own StatefulSet, for
 //     the emergency update (emergencyUpdate).
@@ -198,8 +199,8 @@ HolosBroker: {
 	// Namespace never has.
 	// release is the admission policy that holds the broker's deletes at a
 	// project's release (Platform_Broker_Agent, release-and-the-hold) to
-	// what gives people access to a released root's namespace: the owners'
-	// RoleBinding there and the writes impersonator's identity grant of the
+	// what gives people access to a released root's namespace: the
+	// RoleBindings there (ProjectRoot.cut) and the writes impersonator's identity grant of the
 	// project (ProjectRoot.names). Its other delete, of the project agent,
 	// the seeding role holds by name.
 	release: "holos-broker-release-deletes"

@@ -117,7 +117,9 @@ kubectl -n argocd get applications.argoproj.io holos-broker
 ```
 
 The broker now runs and waits, without limit, for its enrollment token. Its
-condition `Enrolled` says `ProvisioningTokenMissing`.
+condition `Enrolled` says `ProvisioningTokenInvalid`, that the Secret
+`holos-broker-provisioning` has no token. That is correct here: git holds the
+Secret empty.
 
 ### 5. Enroll the broker
 
@@ -206,7 +208,7 @@ Admission policies hold four of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
-| Delete RoleBindings | `<project>-owners` in the project's namespace |
+| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Patch Namespaces | the label `console.holos.run/adopt` |
 | Patch the StatefulSet | the image of its own container, by digest |
@@ -254,7 +256,7 @@ broker: emergencyUpdate: false
 **See whether one was applied** in any of these places:
 
 - The cluster's page in the console, which names the update, its version and
-  its reason.
+  its reason. The page can be up to 15 minutes behind the cluster.
 - The condition `ImagePinned`, which is `False` with the reason
   `EmergencyUpdateInEffect`.
 - An event on the StatefulSet, which Kubernetes keeps for a short time:
@@ -270,12 +272,39 @@ back. Set the image to git's pin:
 kubectl -n holos-broker set image statefulset/holos-broker "broker=$(kubectl -n holos-broker get statefulset holos-broker -o jsonpath='{.metadata.annotations.console\.holos\.run/broker-image}')"
 ```
 
+## Owners, editors and viewers
+
+An owner of a project adds people on the project's page in the console. The
+console signs the full lists, and the broker writes them to the root. KRO
+then makes a Keycloak group for each role and puts each person in one, by
+email.
+
+| Role | On the cluster |
+|---|---|
+| Owner | `admin` in the project's namespace with `kubectl`, and the writes the console makes for them |
+| Editor | `edit` in the project's namespace with `kubectl` |
+| Viewer | Opens the project's sites. No access with `kubectl`. |
+
+On a cluster that runs the Holos API, each role also has its rank in the API:
+admin, editor or viewer of the project's objects.
+
+A person with no account in the platform's Keycloak holds nothing back. They
+join their group once they have one. Until then the project's page says who
+waits. To see it on the cluster, for a project named `demo`:
+
+```bash
+kubectl get projectroot demo -o jsonpath='{.status.pendingMembers}'
+```
+
+A person who loses a role leaves its group. A token they already have names
+the group until it expires.
+
 ## What a release does
 
 | When | What happens |
 |---|---|
-| At once | The broker deletes the owners' RoleBinding `<project>-owners`, the grant that lets the console write as them, and the project's `HolosAgent`. |
-| During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives the owners their access back. |
+| At once | The broker deletes the RoleBindings that give the owners, editors and viewers access, the grant that lets the console write as the owners, and the project's `HolosAgent`. |
+| During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives everyone their access back. |
 | When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. |
 
 **Not cut at a release:** the ServiceAccounts of the workloads, and each
@@ -378,6 +407,9 @@ kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-b
 kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
 ```
 
+If you opted out of the emergency update, `kubectl` says that the two objects
+named `holos-broker-emergency-update` are not found. That is correct.
+
 Delete the `ClaimPolicy` kind:
 
 ```bash
@@ -431,8 +463,8 @@ Install, step 5.
 
 | Condition | Reason | What to check |
 |---|---|---|
-| `Enrolled` | `ProvisioningTokenMissing` | Nobody applied a token yet. Issue one. |
-| `Enrolled` | `ProvisioningTokenInvalid`, `ProvisioningTokenExpired` | Issue a new token. |
+| `Enrolled` | `ProvisioningTokenMissing`, or `ProvisioningTokenInvalid` with "has no token" | Nobody applied a token yet. Issue one. |
+| `Enrolled` | `ProvisioningTokenInvalid` with another message, `ProvisioningTokenExpired` | Issue a new token. |
 | `Enrolled` | `ProvisioningFailed` | The console refused the broker. The token's entry on the cluster's page says why. See the next table. |
 | `Enrolled` | `ClusterIdentityUnknown` | The broker cannot read the Namespace `kube-system`. Check the ClusterRole and the ClusterRoleBinding `holos-broker`. |
 | `UplinkConnected` | `UplinkUnreachable` | Let the broker out on DNS and TCP 443, through each proxy and firewall. |
