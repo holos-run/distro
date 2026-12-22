@@ -18,7 +18,8 @@ spec:
       resources:
       - applications
   validations:
-  - expression: size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.matches(r'^oci://quay\.marina\.bank\.internal/trusted/(apps|components)$')
+  - expression: variables.fromGit || size(variables.sources) > 0 && variables.sources.all(s,
+      s.repoURL.matches(r'^oci://quay\.marina\.bank\.internal/trusted/(apps|components)$')
       && !has(s.chart) && has(s.targetRevision) && s.targetRevision.matches(r'^sha256:[0-9a-f]{64}$'))
     messageExpression: '''Application '' + object.metadata.name + '': every source
       must be oci://quay.marina.bank.internal/trusted/apps or oci://quay.marina.bank.internal/trusted/components,
@@ -54,15 +55,16 @@ spec:
     messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
       sources must be the Application\''s spec.sources'''
     reason: Forbidden
-  - expression: '!variables.opChanged || !has(object.operation.sync.revision) || object.operation.sync.revision
-      == '''' || (has(object.spec.source) && object.operation.sync.revision == object.spec.source.targetRevision)'
+  - expression: variables.fromGit || !variables.opChanged || !has(object.operation.sync.revision)
+      || object.operation.sync.revision == '' || (has(object.spec.source) && object.operation.sync.revision
+      == object.spec.source.targetRevision)
     messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
       revision '' + object.operation.sync.revision + '' must be the Application\''s
       targetRevision'''
     reason: Forbidden
-  - expression: '!variables.opChanged || !has(object.operation.sync.revisions) ||
-      size(object.operation.sync.revisions) == 0 || (has(object.spec.sources) && object.operation.sync.revisions
-      == object.spec.sources.map(s, s.targetRevision))'
+  - expression: variables.fromGit || !variables.opChanged || !has(object.operation.sync.revisions)
+      || size(object.operation.sync.revisions) == 0 || (has(object.spec.sources) &&
+      object.operation.sync.revisions == object.spec.sources.map(s, s.targetRevision))
     messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
       revisions must be the targetRevisions of the Application\''s spec.sources'''
     reason: Forbidden
@@ -78,6 +80,9 @@ spec:
       Direct pin)'''
     reason: Forbidden
   variables:
+  - expression: (request.namespace != 'argocd' && namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('')
+      == request.namespace && object.spec.project == 'project-' + request.namespace)
+    name: fromGit
   - expression: '(has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)
       ? object.spec.sources : [])'
     name: sources

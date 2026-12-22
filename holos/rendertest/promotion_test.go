@@ -211,9 +211,12 @@ func TestPromotionRender(t *testing.T) {
 		t.Errorf("the attestation policy is at wave %q, want 1, after the chart", w)
 	}
 	conds, _ := pfield(ivpol, "spec", "matchConditions").([]any)
-	if len(conds) != 2 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" ||
-		pfield(conds[1], "expression") != "!(has(request.dryRun) && request.dryRun)" {
-		t.Errorf("the attestation policy's matchConditions are %v, want a change of spec, not in a dry run", conds)
+	if len(conds) != 3 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" ||
+		pfield(conds[1], "expression") != "!(has(request.dryRun) && request.dryRun)" ||
+		// An Application from git has nothing to attest: the shape policy
+		// says which may be one (fromGit).
+		!strings.Contains(fmt.Sprint(pfield(conds[2], "expression")), "exists(s, s.repoURL.startsWith('oci://'))") {
+		t.Errorf("the attestation policy's matchConditions are %v, want a change of spec, not in a dry run, with an OCI source", conds)
 	}
 	for _, p := range []any{vap, ivpol} {
 		if ns := pfield(p, "spec", "matchConstraints", "namespaceSelector"); ns != nil {

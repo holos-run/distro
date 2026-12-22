@@ -338,6 +338,9 @@ kubectl get projectroot demo -o jsonpath='{.status.pendingMembers}'
 A person who loses a role leaves its group. A token they already have names
 the group until it expires.
 
+An owner can also keep the project's resources in a git repository, where the
+platform allows it: [Keep a project's resources in git](project-git.md).
+
 ## The project's name and description
 
 An owner names and describes the project on its page in the console. The

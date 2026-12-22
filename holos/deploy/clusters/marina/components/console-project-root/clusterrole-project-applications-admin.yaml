@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    name: project-applications-admin
+rules:
+    - apiGroups:
+        - argoproj.io
+      resources:
+        - applications
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete

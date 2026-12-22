@@ -94,7 +94,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 
 	s := startAPIServer(t, assets)
 	with := findKind(t, rootObjs, "ResourceGraphDefinition", "project-root")
-	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator", brokerNamespace, "ate-system", "istio-ingress", "holos-api"} {
+	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator", brokerNamespace, "ate-system", "istio-ingress", "holos-api", "argocd"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
 	bind := func(name, role string, subject map[string]any) {
@@ -192,6 +192,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 		stub(rbac, "ClusterRole", "", "project-root-acme-kubectl-identity"),
 		stub("v1", "ConfigMap", "acme", "project"),
 		stub("authenticator.holos.run/v1alpha1", "GroupGrant", "seabank-authenticator", "project-acme"),
+		stub("argoproj.io/v1alpha1", "AppProject", "argocd", "project-acme"),
 		// What a site's actor needs, since marina has static sites
 		// (ProjectRoot.sites).
 		stub("substrate.holos.run/v1alpha1", "Atespace", "ate-system", "acme"),

@@ -620,6 +620,36 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				{
+					// The project in Argo CD (ProjectRoot.git), which an
+					// Application of the owners' in this namespace names: the
+					// repositories the cluster names, none unless it does, this
+					// namespace, and the contract kinds marked for git. While
+					// the root is not released: without it Argo CD syncs
+					// nothing of theirs.
+					id: "appProject"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "argoproj.io/v1alpha1"
+						kind:       "AppProject"
+						metadata: {
+							name: (Named & {in: R.names.appProject}).out
+							namespace: ArgoCD.namespace
+							// After the Namespace, and removed before it.
+							annotations: "\(R.orderAnnotation)projectNamespace": NS
+						}
+						spec: {
+							description: "The contract instances of the console project \(Name), from a repository of its owners"
+							sourceRepos: R.git.repositories
+							sourceNamespaces: [NS]
+							destinations: [{
+								server:    "https://kubernetes.default.svc"
+								namespace: NS
+							}]
+							namespaceResourceWhitelist: [for C in Contracts if C.git {group: C.group, kind: C.kind}]
+						}
+					}
+				},
 				// On a cluster with static sites, what a site's actor needs
 				// (ProjectRoot.sites), as a ProjectClaim's
 				// (components/project/claim.cue).
@@ -1323,9 +1353,126 @@ _Resources: #Resources & {
 		}
 	}
 
+	// The owners' Applications (ProjectRoot.git). A root's owners hold
+	// admin in its namespace, and this aggregates into admin alone, so no
+	// editor or viewer writes one. A ProjectClaim's owners hold admin too,
+	// and project-root-applications refuses them.
+	if R.git.enabled {
+		ClusterRole: (R.git.adminRole): {
+			metadata: labels: "rbac.authorization.k8s.io/aggregate-to-admin": "true"
+			rules: [{
+				apiGroups: ["argoproj.io"]
+				resources: ["applications"]
+				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+			}]
+		}
+	}
+
+	// project-root-applications holds every Application outside Argo CD's
+	// own namespace, whoever writes it, to the namespace of a root and to
+	// that root's AppProject, which Argo CD holds it to again. It syncs
+	// plain manifests: directory.recurse is what makes Argo CD read a
+	// directory as it is, where it would otherwise run Kustomize or Helm on
+	// one that holds their files. It makes and labels no Namespace, which
+	// Argo CD would do past the AppProject, and it has no finalizer, which
+	// would hold the namespace of a deleted root once its AppProject is
+	// gone. The finalizers are the API server's own, of a delete by kubectl.
+	ValidatingAdmissionPolicy: (R.policies.applications): spec: {
+		let S = "object.spec"
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: ["argoproj.io"]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE"]
+			resources: ["applications"]
+		}]
+		matchConditions: [{
+			name:       "outside-argo-cd"
+			expression: "request.namespace != '\(ArgoCD.namespace)'"
+		}]
+		variables: [
+			{name: "what", expression: "'Application ' + request.namespace + '/' + request.name"},
+			{name: "project", expression: "'\(strings.Replace(R.names.appProject, "%s", "' + request.namespace", 1))"},
+			{name: "sources", expression: "(has(\(S).source) ? [\(S).source] : []) + \(S).?sources.orValue([])"},
+		]
+		validations: [
+			{
+				expression:        "namespaceObject.metadata.?labels[?'\(R.namespaceLabel)'].orValue('') == request.namespace"
+				messageExpression: "variables.what + ' is not in the namespace of a console project: only there may an Application be outside \(ArgoCD.namespace).'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "\(S).project == variables.project"
+				messageExpression: "variables.what + ' must be in the AppProject ' + variables.project + ', not ' + \(S).project + '.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "\(S).destination.?server.orValue('') == 'https://kubernetes.default.svc' && \(S).destination.?name.orValue('') == '' && \(S).destination.?namespace.orValue('') == request.namespace"
+				messageExpression: "variables.what + ' must have the destination server https://kubernetes.default.svc and namespace ' + request.namespace + '.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.startsWith('https://') && !has(s.chart) && !has(s.helm) && !has(s.kustomize) && !has(s.plugin) && s.?directory.?recurse.orValue(false) && !has(s.directory.jsonnet)) && !has(\(S).sourceHydrator)"
+				messageExpression: "variables.what + ': every source must be a git repository at an https:// URL, of plain manifests, with directory.recurse true and no helm, kustomize, plugin, jsonnet, chart or source hydrator.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!has(object.operation) || size(object.operation.?sync.?manifests.orValue([])) == 0"
+				messageExpression: "variables.what + ': a sync operation may not carry manifests.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!has(\(S).syncPolicy) || (!has(\(S).syncPolicy.managedNamespaceMetadata) && !\(S).syncPolicy.?syncOptions.orValue([]).exists(o, o.startsWith('CreateNamespace')))"
+				messageExpression: "variables.what + ' may not create or label a Namespace: leave out CreateNamespace and managedNamespaceMetadata.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "object.metadata.?finalizers.orValue([]).all(f, f in ['foregroundDeletion', 'orphan'])"
+				messageExpression: "variables.what + ' may have no finalizer: it would hold the project\\'s namespace when the project is deleted.'"
+				reason:            "Forbidden"
+			},
+		]
+	}
+
+	// project-root-git-writes refuses Argo CD's create or update of a
+	// contract kind in the namespace of a released root. The release deletes
+	// the project's agent and cuts its people's access, and an Application
+	// that heals itself would make the agent again before KRO has taken the
+	// AppProject away. It reads the release from the root itself: the
+	// binding hands the policy every root, and all but the namespace's own
+	// pass. app-argocd-namespace-guard says which kinds Argo CD may write.
+	if len(R.git.kinds) > 0 {
+		ValidatingAdmissionPolicy: (R.policies.gitWrites): spec: {
+			failurePolicy: "Fail"
+			paramKind: {apiVersion: R.apiVersion, kind: R.kind}
+			matchConstraints: {
+				resourceRules: [for C in Contracts if C.git {
+					apiGroups: [C.group]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE"]
+					resources: [C.resource]
+				}]
+				namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+			}
+			matchConditions: [{
+				name:       "argocd"
+				expression: "request.userInfo.username == '\(U.argoCD)'"
+			}]
+			validations: [{
+				expression:        "params.metadata.name != request.namespace || params.spec.?\(R.release.releasedAt).orValue('') == ''"
+				messageExpression: "'Argo CD may not ' + request.operation.lowerAscii() + ' ' + request.kind.kind + ' ' + request.namespace + '/' + request.name + ': the project ' + request.namespace + ' is released.'"
+				reason:            "Forbidden"
+			}]
+		}
+		ValidatingAdmissionPolicyBinding: (R.policies.gitWrites): spec: paramRef: {
+			selector: {}
+			parameterNotFoundAction: "Deny"
+		}
+	}
+
 	// Each policy has its binding, in the wave before the definition, so the
 	// policies hold before KRO serves the kind.
-	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}, R.policies.applications, if len(R.git.kinds) > 0 {R.policies.gitWrites}] {
 		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: (P): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

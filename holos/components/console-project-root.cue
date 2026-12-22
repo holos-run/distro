@@ -100,7 +100,8 @@ import "list"
 // admission of its CRD and kro-child-guard's hold on its children are the
 // kro component's (components/kro), where the cluster names
 // console-project-root. app-argocd-namespace-guard refuses Argo CD's write
-// in a root's namespace (components/project/app_admission.cue).
+// in a root's namespace, but for the contract kinds marked for git
+// (components/project/app_admission.cue).
 //
 // Cluster-scoped, against the practice of namespaced kinds
 // (library practices/custom-resources.md), under its exceptions 1 and 2: a
@@ -190,6 +191,36 @@ ProjectRoot: {
 		// names the quota, which says whom to ask.
 		quota:      "platform-quota-ask-site-owners"
 		limitRange: "platform-default"
+		// The project's AppProject, in Argo CD's namespace, where a
+		// ProjectClaim's has the claim's own name: no claim and no root may
+		// be named with the prefix project-, so it is never another's.
+		appProject: "project-%s"
+	}
+
+	// git is how a project's owners keep its contract instances in a git
+	// repository of theirs (Platform_Broker_Agent,
+	// opening-the-argo-cd-guard-for-contract-kinds; docs/project-git.md): an
+	// Argo CD Application they write in the project's namespace, in the
+	// AppProject each root has (names.appProject), which allows the
+	// repositories the cluster names, that namespace and the contract kinds
+	// their packages mark (Contracts, git) alone.
+	//
+	//   - enabled is whether the cluster names a repository
+	//     (Cluster.projectRepositories). A cluster that names none still
+	//     gives each root its AppProject, which allows no source, so the
+	//     definition's children do not change with the setting; Argo CD
+	//     reads no Application outside its own namespace, and no owner may
+	//     write one.
+	//   - adminRole is the ClusterRole that aggregates into admin and lets a
+	//     root's owners write Applications in their namespace;
+	//     project-root-applications refuses one in any namespace that
+	//     carries no root.
+	//   - kinds are the marked contract kinds, as <group>/<resource>.
+	git: {
+		enabled:      ProjectRoot.enabled && len(repositories) > 0
+		repositories: Cluster.projectRepositories
+		adminRole:    "project-applications-admin"
+		kinds: [for C in Contracts if C.git {"\(C.group)/\(C.resource)"}]
 	}
 
 	// apiBindings are the RoleBindings of the project's groups to the Holos
@@ -370,6 +401,13 @@ ProjectRoot: {
 		// binding holds a delegated write to the one object its record
 		// names.
 		binding: "project-root-binding"
+		// applications holds an Application outside Argo CD's namespace to
+		// the AppProject of the root whose namespace it is in, and to plain
+		// manifests.
+		applications: "project-root-applications"
+		// gitWrites refuses Argo CD's write of a contract kind in the
+		// namespace of a released root.
+		gitWrites: "project-root-git-writes"
 	}
 }
 
@@ -514,9 +552,17 @@ DelegatedWrites: {
 // (DelegatedWrites.roles.writesContracts). Nothing but these kinds is
 // delegated: a ConfigMap, a Secret or a RoleBinding in a project's
 // namespace is not.
+//
+// git is the package's mark that Argo CD may write the kind in a project's
+// namespace, from a repository of the project's owners (ProjectRoot.git).
+// Argo CD writes as its own account, which holds every right, and not as a
+// person, so a package marks only a kind that lets its writer do nothing the
+// project's owners may not do themselves. A kind whose webhook asks what its
+// writer may do is not one.
 Contracts: [KIND=string]: {
 	kind:      KIND
 	group:     string
 	resource:  string
 	adminRole: string
+	git:       bool | *false
 }

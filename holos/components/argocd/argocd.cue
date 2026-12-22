@@ -564,6 +564,17 @@ holos: spec: tasks: (#HelmTasks & {
 			// webhook configurations, are then not differences.
 			params: "controller.diff.server.side": "true"
 
+			// On a cluster that names project repositories, Argo CD reads the
+			// Applications of every namespace, where the owners of a console
+			// project write theirs (ProjectRoot.git). One outside Argo CD's
+			// own namespace syncs only in an AppProject that names its
+			// namespace in sourceNamespaces, as a root's alone does, and
+			// project-root-applications refuses one anywhere but in a root's
+			// namespace.
+			if ProjectRoot.git.enabled {
+				params: "application.namespaces": "*"
+			}
+
 			// The gateway terminates TLS with the private CA's wildcard and
 			// sends plain HTTP to the server, so the server serves no TLS of
 			// its own. It still answers on its Service's port 443, unencrypted.

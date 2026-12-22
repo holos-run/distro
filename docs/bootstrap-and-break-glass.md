@@ -896,7 +896,8 @@ Two rules hold for every row:
   committed tree holds example values for shipyard, so only the render
   with the site will do.
 - **Back to git does not help.** The shape policy,
-  `trusted-application-sources`, refuses any source but `trusted`, and it is
+  `trusted-application-sources`, refuses any source but `trusted` for a
+  platform `Application`, and it is
   a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,
   Quay and Argo CD all down and Lifting the webhook does not lift it. Back
   to git is a planned change, below, not a way out of an outage.
