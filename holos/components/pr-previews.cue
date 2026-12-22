@@ -137,7 +137,7 @@ PRPreviews: {
 	// the client's service account user is a member of the project's
 	// editor group (#ProjectRoleGroupPath), by a GroupMembership beside the
 	// claim's own, so its token's groups claim carries the group, which the
-	// API keeps (HolosAPI.oidc.allowedGroups), and the claim's RoleBinding
+	// API keeps (HolosAPI.oidc.projectGroups), and the claim's RoleBinding
 	// of that group to the API's editor role (components/project) passes
 	// the API's access review for stacks. That is how a claim's editor gets
 	// the API's rights; no RoleBinding names the controller.
