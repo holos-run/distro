@@ -260,7 +260,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// The project agent's provisioning Secret, by server-side apply, and a
 	// read of the agent's status ConfigMap, on those names alone; at a
 	// release, the delete of the project agent, by its name, and of
-	// RoleBindings, which release, below, holds to the owners'. It binds
+	// RoleBindings, which release, below, holds to the ones that give people
+	// access. It binds
 	// nobody here: each root binds it to the broker in its own namespace
 	// (ProjectRoot.names.seedBinding), so the broker holds no Secret,
 	// ConfigMap or RoleBinding right on the whole cluster.
@@ -290,8 +291,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 
 	// release holds the broker's deletes of RoleBindings and ClusterRoles
 	// to what a released root's namespace gives people access by: the
-	// owners' RoleBinding of a root's namespace, and a root's writes
-	// identity grant, by their names (ProjectRoot.names) and the marks KRO
+	// RoleBindings of the owners, the editors and the viewers in a root's
+	// namespace (ProjectRoot.cut), and a root's writes identity grant, by their names (ProjectRoot.names) and the marks KRO
 	// and the root definition put on them. The broker deletes nothing else
 	// of either kind.
 	ValidatingAdmissionPolicy: (B.release): {
@@ -305,15 +306,15 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 				resources: ["rolebindings", "clusterroles"]
 			}]
 			matchConditions: [{name: "broker", expression: "request.userInfo.username == '\(B.username)'"}]
-			let Binding = strings.Replace(PR.names.roleBinding, "%s", "' + request.namespace + '", -1)
+			let Bindings = strings.Join([for NAME in PR.cut {"'" + strings.Replace(NAME, "%s", "' + request.namespace + '", -1) + "'"}], ", ")
 			let Identity = strings.Split(PR.names.identityRole, "%s")
 			validations: [
 				{
 					expression: "request.resource.resource != 'rolebindings' || (" + strings.Join([
-						"request.name == '\(Binding)'",
+						"request.name in [\(Bindings)]",
 						"namespaceObject.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == request.namespace",
 					], " && ") + ")"
-					messageExpression: "'The platform broker may delete only the owners\\' RoleBinding of a project root\\'s namespace at its release, and not RoleBinding ' + request.name + ' in namespace ' + request.namespace"
+					messageExpression: "'The platform broker may delete only the RoleBindings that give people access to a project root\\'s namespace, at its release, and not RoleBinding ' + request.name + ' in namespace ' + request.namespace"
 					reason:            "Forbidden"
 				},
 				{

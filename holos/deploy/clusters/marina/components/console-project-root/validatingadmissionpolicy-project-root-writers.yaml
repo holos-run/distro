@@ -36,6 +36,10 @@ spec:
           message: A ProjectRoot is created unreleased, with none of releasedAt, releasedBy, deleteAt.
           messageExpression: 'variables.what + '' is created with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '', and a root is created unreleased: only the platform broker releases it.'''
           reason: Forbidden
+        - expression: request.operation != 'CREATE' || variables.status || ["editors","viewers"].all(f, !(f in object.spec))
+          message: A ProjectRoot is created with none of editors and viewers.
+          messageExpression: 'variables.what + '' is created with '' + ["editors","viewers"].filter(f, f in object.spec).join('' and '') + '', and a root is created with owners alone: only the platform broker adds the others.'''
+          reason: Forbidden
         - expression: '!variables.write || ((''releasedAt'' in object.spec) == (''deleteAt'' in object.spec) && (!(''releasedBy'' in object.spec) || ''releasedAt'' in object.spec) && (!(''releasedAt'' in object.spec) || timestamp(object.spec.deleteAt) > timestamp(object.spec.releasedAt)))'
           message: A ProjectRoot's releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.
           messageExpression: 'variables.what + '' is released with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '': releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.'''
@@ -50,19 +54,23 @@ spec:
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
           message: Only the platform broker may change the owners of a ProjectRoot.
-          messageExpression: 'variables.broker ? ''The platform broker may change only the owners, ownersRevision and release fields of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
+          messageExpression: 'variables.broker ? ''The platform broker may change only the owners, editors, viewers, ownersRevision and release fields of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
           reason: Forbidden
-        - expression: request.operation != 'UPDATE' || variables.status || (object.spec.?ownersRevision.orValue(0) >= oldObject.spec.?ownersRevision.orValue(0) && (object.spec.?owners.orValue([]) == oldObject.spec.?owners.orValue([]) || object.spec.?ownersRevision.orValue(0) > oldObject.spec.?ownersRevision.orValue(0)))
-          message: A ProjectRoot's ownersRevision never goes down, and goes up with every change of its owners.
-          messageExpression: '''The ownersRevision of '' + variables.what + '' is '' + string(oldObject.spec.?ownersRevision.orValue(0)) + '', and '' + (object.spec.?ownersRevision.orValue(0) < oldObject.spec.?ownersRevision.orValue(0) ? ''may not go down to '' + string(object.spec.?ownersRevision.orValue(0)) : ''must go up with the change of owners'') + '': a change of owners carries a higher revision than the last.'''
+        - expression: request.operation != 'UPDATE' || variables.status || (object.spec.?ownersRevision.orValue(0) >= oldObject.spec.?ownersRevision.orValue(0) && ([object.spec.?owners.orValue([]), object.spec.?editors.orValue([]), object.spec.?viewers.orValue([])] == [oldObject.spec.?owners.orValue([]), oldObject.spec.?editors.orValue([]), oldObject.spec.?viewers.orValue([])] || object.spec.?ownersRevision.orValue(0) > oldObject.spec.?ownersRevision.orValue(0)))
+          message: A ProjectRoot's ownersRevision never goes down, and goes up with every change of its owners, editors or viewers.
+          messageExpression: '''The ownersRevision of '' + variables.what + '' is '' + string(oldObject.spec.?ownersRevision.orValue(0)) + '', and '' + (object.spec.?ownersRevision.orValue(0) < oldObject.spec.?ownersRevision.orValue(0) ? ''may not go down to '' + string(object.spec.?ownersRevision.orValue(0)) : ''must go up with the change of members'') + '': a change of owners, editors or viewers carries a higher revision than the last.'''
           reason: Invalid
-        - expression: '!variables.write || object.spec.?owners.orValue([]).all(e, e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))'
-          message: Each owner of a ProjectRoot is an email address in lower case.
-          messageExpression: '''The owner '' + object.spec.?owners.orValue([]).filter(e, !e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))[0] + '' of '' + variables.what + '' is not an email address in lower case.'''
+        - expression: '!variables.write || variables.members.all(e, e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))'
+          message: Each owner, editor and viewer of a ProjectRoot is an email address in lower case.
+          messageExpression: '''The member '' + variables.members.filter(e, !e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))[0] + '' of '' + variables.what + '' is not an email address in lower case.'''
           reason: Invalid
-        - expression: '!variables.write || object.spec.?owners.orValue([]).all(e, size(object.spec.?owners.orValue([]).filter(x, x == e)) == 1)'
-          message: Each owner of a ProjectRoot is listed once.
-          messageExpression: '''The owner '' + object.spec.?owners.orValue([]).filter(e, size(object.spec.?owners.orValue([]).filter(x, x == e)) > 1)[0] + '' of '' + variables.what + '' is listed more than once.'''
+        - expression: '!variables.write || [object.spec.?owners.orValue([]), object.spec.?editors.orValue([]), object.spec.?viewers.orValue([])].all(l, !l.exists(e, size(l.filter(x, x == e)) > 1))'
+          message: Each owner, editor and viewer of a ProjectRoot is listed once.
+          messageExpression: '''The member '' + [object.spec.?owners.orValue([]), object.spec.?editors.orValue([]), object.spec.?viewers.orValue([])].filter(l, l.exists(e, size(l.filter(x, x == e)) > 1)).map(l, l.filter(e, size(l.filter(x, x == e)) > 1)[0])[0] + '' of '' + variables.what + '' is listed more than once: a person has one role on a project.'''
+          reason: Invalid
+        - expression: '!variables.write || size((object.spec.?owners.orValue([]).filter(e, e in object.spec.?editors.orValue([])) + object.spec.?owners.orValue([]).filter(e, e in object.spec.?viewers.orValue([])) + object.spec.?editors.orValue([]).filter(e, e in object.spec.?viewers.orValue([])))) == 0'
+          message: Each owner, editor and viewer of a ProjectRoot has one role.
+          messageExpression: '''The member '' + (object.spec.?owners.orValue([]).filter(e, e in object.spec.?editors.orValue([])) + object.spec.?owners.orValue([]).filter(e, e in object.spec.?viewers.orValue([])) + object.spec.?editors.orValue([]).filter(e, e in object.spec.?viewers.orValue([])))[0] + '' of '' + variables.what + '' is listed more than once: a person has one role on a project.'''
           reason: Invalid
         - expression: request.operation != 'DELETE' || variables.deleter
           message: Only the platform broker and the platform's owners may delete a ProjectRoot. Deleting it deletes its namespace and everything in it.
@@ -79,6 +87,8 @@ spec:
           name: what
         - expression: variables.user == 'system:serviceaccount:holos-broker:holos-broker'
           name: broker
+        - expression: 'request.operation == ''DELETE'' ? [] : object.spec.?owners.orValue([]) + object.spec.?editors.orValue([]) + object.spec.?viewers.orValue([])'
+          name: members
         - expression: "false"
           name: fallback
         - expression: object.metadata.?annotations[?'console.holos.run/created-for'].orValue('')

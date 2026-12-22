@@ -21,8 +21,8 @@ spec:
                 - rolebindings
                 - clusterroles
     validations:
-        - expression: request.resource.resource != 'rolebindings' || (request.name == '' + request.namespace + '-owners' && namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('') == request.namespace)
-          messageExpression: '''The platform broker may delete only the owners\'' RoleBinding of a project root\''s namespace at its release, and not RoleBinding '' + request.name + '' in namespace '' + request.namespace'
+        - expression: request.resource.resource != 'rolebindings' || (request.name in ['' + request.namespace + '-owners', '' + request.namespace + '-editors', '' + request.namespace + '-owners-holos-api', '' + request.namespace + '-editors-holos-api', '' + request.namespace + '-viewers-holos-api'] && namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('') == request.namespace)
+          messageExpression: '''The platform broker may delete only the RoleBindings that give people access to a project root\''s namespace, at its release, and not RoleBinding '' + request.name + '' in namespace '' + request.namespace'
           reason: Forbidden
         - expression: request.resource.resource != 'clusterroles' || (request.name.startsWith('project-root-') && request.name.endsWith('-writes-identity') && oldObject.metadata.?labels[?'console.holos.run/aggregate-to-delegated-writes-identity'].orValue('') == 'true')
           messageExpression: '''The platform broker may delete only a project root\''s writes identity grant at its release, and not ClusterRole '' + request.name'
