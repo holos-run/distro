@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "271c949cd2f56bc6b2e12a96843ee24c79af97ae0536f9890c9fbff39bb81aa8",
+  "tree": "d9c17d3d5dc80e7929347ed0c1b90cb258c52be806fa48a5f8a6122d88fb88cc",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -25790,7 +25790,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/externalsecret-render-worker-github-token.yaml",
       "digest": {
-        "sha256": "a06d46bf54b58c86f0e3a42063d81b5ab2dd870fad3be5030f8367695059bf31"
+        "sha256": "198f716de4d341f434f0d18a1ae64d75469a1e70a9a0aec65015741f19612f76"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"

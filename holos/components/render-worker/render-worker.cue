@@ -650,8 +650,12 @@ holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 		spec: {
 			refreshInterval: G.refresh
 			target: {
-				name:           G.minted
-				creationPolicy: "Owner"
+				name: G.minted
+				// Not Owner: the Secrets Manager's policy lets no identity
+				// but the platform's set the owner of a Secret in this
+				// namespace, and refuses External Secrets' write with one. A
+				// token left behind is of no use after its hour.
+				creationPolicy: "Orphan"
 			}
 			dataFrom: [{
 				sourceRef: generatorRef: {
