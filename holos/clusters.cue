@@ -1582,9 +1582,6 @@ clusters: shipyard: {
 		// broker makes (components/console-project-root.cue).
 		"console-project-root",
 		"app-definition",
-		// The platform broker, installed by its guide,
-		// docs/platform-broker.md (components/holos-broker.cue).
-		"holos-broker",
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
