@@ -23,7 +23,7 @@ func publicNamesRender(t *testing.T, fields string) []map[string]any {
 
 clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example.org", ` + fields + `}
 `})
-	for _, c := range []string{"ingress-gateway", "keycloak", "keycloak-realm", "private-ca", "private-ca-bundle", "cilium-resources", "coredns", "start"} {
+	for _, c := range []string{"ingress-gateway", "keycloak", "keycloak-realm", "private-ca", "private-ca-bundle", "cilium-resources", "coredns", "istiod", "start"} {
 		if out, err := run(dir, "holos", "render", "component", "./components/"+c,
 			"-t", "clusterName=shipyard", "-t", "holos_component_name="+c, "--write-to", "rendered"); err != nil {
 			t.Fatalf("%s: %v:\n%s", c, err, out)
@@ -180,6 +180,110 @@ func TestPublicNames(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPublicUploadName checks the upload name: a listener of the second
+// Gateway for the Holos API's namespace alone, the client's address from the
+// PROXY protocol header, a request log that has the address and not the path,
+// which holds an upload's secret, and the policy on addresses.
+func TestPublicUploadName(t *testing.T) {
+	const host = "upload." + publicDomain
+	for _, tc := range []struct {
+		name, upload string
+		sources      []any
+	}{
+		{"any address", "{}", nil},
+		{"known addresses", `{sources: ["192.0.2.0/24", "198.51.100.0/24"]}`, []any{"192.0.2.0/24", "198.51.100.0/24"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			objs := publicNamesRender(t, "issuer: true, open: true, proxyProtocol: true, upload: "+tc.upload)
+			var found bool
+			listeners, _ := dig(findKind(t, objs, "Gateway", "public"), "spec", "listeners").([]any)
+			for _, l := range listeners {
+				if dig(l, "name") != "upload" {
+					continue
+				}
+				found = true
+				if h := dig(l, "hostname"); h != host {
+					t.Errorf("the upload listener is for %v, want %s", h, host)
+				}
+				exprs, _ := dig(l, "allowedRoutes", "namespaces", "selector", "matchExpressions").([]any)
+				if len(exprs) != 1 || fmt.Sprint(dig(exprs[0], "values")) != "[holos-api]" {
+					t.Errorf("the upload listener admits routes from %v", exprs)
+				}
+			}
+			if !found {
+				t.Error("the second Gateway has no upload listener")
+			}
+			deployment, _ := dig(findKind(t, objs, "ConfigMap", "public-gateway"), "data", "deployment").(string)
+			if !strings.Contains(deployment, "proxyProtocol: {}") {
+				t.Errorf("the second Gateway does not take the PROXY protocol header:\n%s", deployment)
+			}
+			if corefile, _ := dig(findKind(t, objs, "ConfigMap", "coredns"), "data", "Corefile").(string); !strings.Contains(corefile, host) {
+				t.Errorf("CoreDNS does not send %s to the site's resolvers", host)
+			}
+
+			logging, _ := dig(findKind(t, objs, "Telemetry", "public"), "spec", "accessLogging").([]any)
+			if len(logging) != 1 || !strings.Contains(fmt.Sprint(logging[0]), "public-gateway-log") {
+				t.Errorf("the second Gateway logs with %v", logging)
+			}
+			mesh, _ := dig(findKind(t, objs, "ConfigMap", "istio"), "data", "mesh").(string)
+			if !strings.Contains(mesh, "name: public-gateway-log") || !strings.Contains(mesh, "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%") {
+				t.Errorf("the mesh has no request log with the client's address:\n%s", mesh)
+			}
+			if strings.Contains(strings.ToUpper(mesh), "PATH)") {
+				t.Errorf("the request log has the path, which holds an upload's secret:\n%s", mesh)
+			}
+
+			var policy map[string]any
+			for _, o := range objs {
+				if o["kind"] == "AuthorizationPolicy" && dig(o, "metadata", "name") == "public-upload-sources" {
+					policy = o
+				}
+			}
+			if tc.sources == nil {
+				if policy != nil {
+					t.Errorf("a policy on addresses renders with no sources: %v", policy)
+				}
+				return
+			}
+			if policy == nil {
+				t.Fatal("no policy on addresses renders")
+			}
+			rules, _ := dig(policy, "spec", "rules").([]any)
+			if dig(policy, "spec", "action") != "DENY" || len(rules) != 1 {
+				t.Fatalf("the policy is %v", dig(policy, "spec"))
+			}
+			from, _ := dig(rules[0], "from").([]any)
+			to, _ := dig(rules[0], "to").([]any)
+			if len(from) != 1 || len(to) != 1 {
+				t.Fatalf("the policy's rule is %v", rules[0])
+			}
+			if got, _ := dig(from[0], "source", "notRemoteIpBlocks").([]any); !slices.Equal(got, tc.sources) {
+				t.Errorf("the policy denies all but %v, want %v", got, tc.sources)
+			}
+			if got, _ := dig(to[0], "operation", "hosts").([]any); !slices.Equal(got, []any{host, host + ":*"}) {
+				t.Errorf("the policy is for the hosts %v, want the upload name alone", got)
+			}
+		})
+	}
+}
+
+// TestPublicUploadNameNeedsAddress checks that the upload name cannot open
+// where the log and the policy would not see a client's own address.
+func TestPublicUploadNameNeedsAddress(t *testing.T) {
+	if os.Getenv(toolsVar) == "" {
+		t.Skipf("set %s=1 to render with cue and holos", toolsVar)
+	}
+	requireTools(t)
+	dir := module(t, map[string]string{"public-names-test.cue": `package holos
+
+clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example.org", issuer: true, open: true, upload: {}}
+`})
+	if out, err := run(dir, "cue", "vet", "."); err == nil || !strings.Contains(out, "_uploadNeedsProxyProtocol") {
+		t.Errorf("cue vet accepts an open upload name without proxyProtocol: %v\n%s", err, out)
 	}
 }
 

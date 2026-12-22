@@ -425,7 +425,14 @@ holos: spec: tasks: (#ResourcesTasks & {
 			ConfigMap: (PN.gateway.parameters): {
 				metadata: namespace: IG.namespace
 				data: deployment: yaml.Marshal({
-					spec: replicas: Cluster.sizing.replicas.ingressGateway
+					spec: {
+						replicas: Cluster.sizing.replicas.ingressGateway
+						if PN.proxyProtocol {
+							template: metadata: annotations: "proxy.istio.io/config": yaml.Marshal({
+								gatewayTopology: proxyProtocol: {}
+							})
+						}
+					}
 				})
 			}
 			Gateway: (PN.gateway.name): {
@@ -442,7 +449,11 @@ holos: spec: tasks: (#ResourcesTasks & {
 						name:  PN.gateway.parameters
 					}
 					listeners: [
-						for S, NS in {keycloak: Keycloak.namespace, "holos-api": HolosAPI.namespace} {
+						for S, NS in {
+							keycloak:    Keycloak.namespace
+							"holos-api": HolosAPI.namespace
+							if PN.upload {"upload": HolosAPI.namespace}
+						} {
 							name:     S
 							hostname: PN.hosts[S]
 							port:     443
@@ -464,6 +475,35 @@ holos: spec: tasks: (#ResourcesTasks & {
 							}
 						},
 					]
+				}
+			}
+		}
+
+		// The second Gateway's request log (PublicNames.gateway.log), with the
+		// client's address, for a person to look up who sent a request.
+		if PN.open {
+			Telemetry: (PN.gateway.name): {
+				metadata: namespace: IG.namespace
+				spec: {
+					targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: PN.gateway.name}]
+					accessLogging: [{providers: [{name: PN.gateway.log.name}]}]
+				}
+			}
+		}
+
+		// Who may use the upload name from outside, by the client's address
+		// in the PROXY protocol header, where the cluster says so. It denies
+		// rather than allows, so the other names stay as they are.
+		if PN.open if len(PN.gateway.sources) > 0 {
+			AuthorizationPolicy: "\(PN.gateway.name)-upload-sources": {
+				metadata: namespace: IG.namespace
+				spec: {
+					targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: PN.gateway.name}]
+					action: "DENY"
+					rules: [{
+						from: [{source: notRemoteIpBlocks: PN.gateway.sources}]
+						to: [{operation: hosts: [PN.hosts.upload, "\(PN.hosts.upload):*"]}]
+					}]
 				}
 			}
 		}

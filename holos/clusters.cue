@@ -660,6 +660,23 @@ import (
 		zone!:  string
 		issuer: bool | *false
 		open:   bool | *false
+		// proxyProtocol is whether the site's router or load balancer sends
+		// the PROXY protocol header to the second Gateway. The Gateway then
+		// takes the client's address from it, and refuses a connection that
+		// has none. Without it the Gateway sees only the address of what
+		// forwards to it.
+		proxyProtocol: bool | *false
+		// upload adds the name upload.<domain>, where a program sends the
+		// files of a static site to the single-use URL that the Holos API
+		// gave a person. The second Gateway serves nothing else there, and
+		// logs each request with the client's address.
+		upload?: {
+			// sources are the only address blocks that may use the name from
+			// outside, in CIDR form. Empty lets any address use it.
+			sources: [...=~"^[0-9a-f.:]+/[0-9]{1,3}$"] | *[]
+		}
+		// The log and sources both need the client's own address.
+		_uploadNeedsProxyProtocol: true & (!open || upload == _|_ || proxyProtocol)
 		// A connector refuses an issuer whose metadata names another URL.
 		_openNeedsIssuer: true & (!open || issuer)
 	}
@@ -1436,13 +1453,19 @@ clusters: marina: {
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
 	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
 	// one issuer is the public name, and the second Gateway serves a connector
-	// its few paths. The garage's router forwards to it from Anthropic's
-	// connector addresses alone.
+	// its few paths. The garage's router forwards the two to it from
+	// Anthropic's connector addresses alone.
 	publicNames: {
 		domain: "marina.aavis.dev"
 		zone:   "aavis.dev"
 		issuer: true
 		open:   true
+		// The router sends the header to the second Gateway.
+		proxyProtocol: true
+		// The uploads of static sites, from any address for now: a program
+		// that Claude runs may be in Anthropic's cloud, whose addresses for
+		// this Anthropic does not publish, or on a person's computer.
+		upload: {}
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"

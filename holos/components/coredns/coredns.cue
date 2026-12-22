@@ -40,7 +40,7 @@ let GatewayService = "\(IngressGateway.service).\(IngressGateway.namespace).svc.
 let IngressNames = "\\.\(regexp.ReplaceAll("\\.", Cluster.ingressDomain, "\\."))\\.$"
 
 // PublicHosts are the cluster's public names, if it has any (PublicNames).
-let PublicHosts = [if PublicNames.enabled for S in PublicNames.services {PublicNames.hosts[S]}]
+let PublicHosts = [if PublicNames.enabled for _, H in PublicNames.hosts {H}]
 
 holos: spec: tasks: (#HelmTasks & {
 	namespace: CoreDNSNamespace
