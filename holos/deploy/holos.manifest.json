@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d0f2f854ba8b6448c08d1f8c58128608a4be038a1981a5822a86659c6889131d",
+  "tree": "d57bb9889a0635b02d2dc391326ec6cbd972406cd556aba8a13dc7fa3adc2cbf",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -21830,7 +21830,7 @@
     {
       "path": "clusters/shipyard/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "ab7d0e0f011e560c155fd5a29a16a602fd6135b575b3fb0bc49e2190349d0377"
+        "sha256": "ab6aabf873163e19853a116003159bca33db4d46479df7137d31011fed4520f1"
       },
       "component": "shipyard:holos-broker",
       "task": "shipyard:holos-broker:slice"
