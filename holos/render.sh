@@ -60,8 +60,10 @@ holos render platform ||
 
 # Every file in deploy/ but the manifest and its checksum is in the manifest.
 # cue reads it, as tools.sh installs cue and not jq.
+# git ls-files -c still lists a committed file the render just pruned, so the
+# files -d names, which are gone from deploy/, are left out.
 unmanaged=$(cd deploy && comm -23 \
-  <(git ls-files -co --exclude-standard . | grep -v '^holos.manifest.json' | sort) \
+  <(comm -23 <(git ls-files -co --exclude-standard . | sort -u) <(git ls-files -d . | sort -u) | grep -v '^holos.manifest.json' | sort) \
   <(cue export --out text -e 'strings.Join([for e in entries {e.path}], "\n")' holos.manifest.json | sort))
 [[ -z $unmanaged ]] ||
   die "no component renders these files in deploy/, so no render prunes them; delete them, or make a component render them:
