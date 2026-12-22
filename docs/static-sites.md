@@ -23,7 +23,7 @@ Installing and offering are two settings:
 | Setting | Where | What it does |
 | --- | --- | --- |
 | Install | `holosAPI.staticSites` in `holos/pins/<cluster>.cue` | Makes the zone, the rights, the key and the server's flags |
-| Offer | `providers: holosAPI: capabilities: ["static-sites"]` in `holos/clusters.cue` | Renders the `Capability` object `static-sites`, without which nobody can create or publish a site |
+| Offer | `providers: holosAPI: capabilities: "static-sites": {}` in `holos/clusters.cue` | Renders the `Capability` object `static-sites`, without which nobody can create or publish a site |
 
 Both can go in one commit. The render refuses an offer that nothing installs.
 
@@ -74,7 +74,7 @@ missing, and names what is.
 4. In `holos/clusters.cue`, offer them on the cluster:
 
    ```cue
-   providers: holosAPI: capabilities: ["static-sites"]
+   providers: holosAPI: capabilities: "static-sites": contact: "<who to ask>"
    ```
 
 5. Render, commit and merge the distro. Then render the site's own component
@@ -124,22 +124,27 @@ kubectl get capabilities -n holos-api
 ```
 
 `READY` is `True` when every check passes. Until then the message says which
-does not, and holos-api looks again every 30 seconds. A new certificate can
+does not, and holos-api looks again every 30 seconds. `ENFORCED` is `True` when
+the limits below hold. A new certificate can
 take a minute.
 
 ```bash
 kubectl describe capability static-sites -n holos-api
 ```
 
-Once `READY` is `True`, holos-api looks every 5 minutes. It checks the
-projects that have a route `sites-<claim>`, so a claim that has not synced is
-not in the count the message gives.
+Once both are `True`, holos-api looks every 5 minutes. It checks the projects
+that have a route `sites-<claim>`, so a claim that has not synced is not in the
+count the message gives. When the capability is limited to a list, it checks
+only the projects on the list.
 
 | Condition | What it checks | When it is `False` |
 | --- | --- | --- |
 | `ZoneReady` | the sign-in host, and one host of each project, answer by HTTPS | Look at the claim's Certificate and ListenerSet `sites-project-<claim>` in `istio-ingress`, and its HTTPRoute `sites-<claim>` in `holos-api`. An unknown host is DNS. |
 | `ImageReady` | the site server's image can be pulled with no credential | Push the image of the pinned digest, and check that the repository is public. |
 | `SubstrateReady` | Substrate answers, and lets holos-api into each project's atespace | Look at the claim's Atespace in `ate-system`: its editors must name holos-api. |
+| `ResourcesServed` | the cluster serves the kind `staticsites` | Sync the component `holos-api`, whose CRDs include it. |
+| `Enforced` | the admission policy `api-holos-run-writers` lets only holos-api write a site | Sync the component `holos-api`. This one does not change `READY`. |
+| `ProjectsFound` | each project ID you listed is a project on the cluster | Correct the IDs that the message names. This one does not change `READY`. |
 
 A project whose address does not answer yet makes `Ready` `False`, and stops
 no other project from publishing.
@@ -179,11 +184,34 @@ cluster and trusts its certificates.
    page is refused.
 6. Ask Claude to delete the static site `install-check`.
 
+## Limit them to some projects
+
+By default every project on the cluster can publish. These fields of the
+capability in `holos/clusters.cue` change that:
+
+| Field | What it does |
+| --- | --- |
+| `access` | `"Open"`, every project, unless set. `"Limited"`, the projects in `projects`. `"Withdrawn"`, none. |
+| `projects` | the IDs of the projects, only with `"Limited"`. An empty list is no project. |
+| `enabledByDefault` | `true` unless set. With `false`, only the projects in `enabledProjects` have it. |
+| `enabledProjects` | the IDs of the projects you turn it on for, only with `enabledByDefault: false`. It makes nothing available to a project that `access` leaves out. |
+
+```cue
+providers: holosAPI: capabilities: "static-sites": {
+    access: "Limited"
+    projects: ["<project>"]
+}
+```
+
+A project that loses static sites keeps the sites it has. They stay up, and
+people can open, list and delete them and remove a viewer. A publish is
+refused, and the refusal names the `contact`.
+
 ## Turn them off
 
-Remove `static-sites` from `capabilities` to stop new sites and publishes. The
-sites there stay up, and people can still open, list and delete them and
-remove a viewer.
+Set `access: "Withdrawn"` on the capability to stop new sites and publishes,
+and keep the entry. The sites there stay up as above. Remove the entry when no
+project has a site.
 
 Before you remove `holosAPI.staticSites`, delete the sites: without it their
 addresses, and the server's right to their actors, are gone. Remove it only
