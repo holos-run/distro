@@ -214,6 +214,14 @@ var (
 			InitialInterval: 10 * time.Second, BackoffCoefficient: 2, MaximumAttempts: 5,
 		},
 	}
+	// Newest waits for its turn at the clone, behind the gates of other
+	// clusters, so it gets the time promote gets.
+	newestOptions = workflow.ActivityOptions{
+		TaskQueue:           PromoteQueue,
+		StartToCloseTimeout: 20 * time.Minute,
+		HeartbeatTimeout:    2 * time.Minute,
+		RetryPolicy:         resolveOptions.RetryPolicy,
+	}
 	renderOptions = workflow.ActivityOptions{
 		TaskQueue:           PromoteQueue,
 		StartToCloseTimeout: 45 * time.Minute,
@@ -223,6 +231,8 @@ var (
 			NonRetryableErrorTypes: nonRetryable,
 		},
 	}
+	// The 20 minutes cover the wait for the turn and the gates: each
+	// cluster's gates take about a minute, and four run in turn.
 	promoteOptions = workflow.ActivityOptions{
 		TaskQueue:           PromoteQueue,
 		StartToCloseTimeout: 20 * time.Minute,
@@ -299,7 +309,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 			}
 			newest := asked[len(asked)-1].Commit
 			if len(commits) > 1 {
-				if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), NewestActivity, commits).Get(ctx, &newest); err != nil {
+				if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, newestOptions), NewestActivity, commits).Get(ctx, &newest); err != nil {
 					logger.Warn("ordering the requested commits failed; taking the last", "error", err)
 					newest = asked[len(asked)-1].Commit
 				}

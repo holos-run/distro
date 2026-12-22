@@ -350,9 +350,15 @@ Its result, or the failure's details, lists every commit it tried.
 
 | Step | Timeout | Retries | Not retried |
 | --- | --- | --- | --- |
-| `ResolveMain`, `Newest` | 1 minute | 5 attempts, from 10 s, doubling | |
+| `ResolveMain`, `ResolveHeads` | 1 minute | 5 attempts, from 10 s, doubling | |
+| `Newest` | 20 minutes, heartbeat 2 minutes | 5 attempts, from 10 s, doubling | |
 | `Render` | 45 minutes, heartbeat 2 minutes; the Job's own deadline is 40 minutes | 3 attempts, from 30 s, doubling | `SourceRefused` (check-source refused the commit), `UnknownCluster` (no token or registry for the cluster), `BadCandidate` (output that is not `cmd/render`'s, or of another commit) |
 | `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`), or when GitHub's rate limit is all that refused it (`RateLimited`), from when the limit resets | the same; and any other refusal, which is a result |
+
+`Newest`, check-source and `promote` use the worker's one clone, so they run
+one at a time, for all clusters. A step heartbeats while it waits for its
+turn, and its timeout covers the wait and the work. A step that is cancelled
+or timed out while it waits leaves the queue.
 
 A refusal by the `main-head` gate alone means `main` moved between the fetch
 and `ls-remote`; the activity fetches again and runs check-source or
