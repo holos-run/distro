@@ -772,10 +772,29 @@ HolosAPI: #HolosAPI
 	//     (providers.holosAPI.capabilities, clusters.cue), the Capability
 	//     object holos-api needs to create or publish a site.
 	let HAP = [if gate.enabled {Cluster.pins.holosAPI}, {}][0]
+
+	// capabilities are the specs of the Capability objects of the namespace,
+	// by name: what the platform's owner offers on the cluster
+	// (providers.holosAPI.capabilities, clusters.cue), and for static-sites
+	// the words and the resource that are the same on every cluster.
+	capabilities: {
+		if enabled {
+			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): C}
+			if staticSites.offered {
+				"static-sites": {
+					displayName: *"Static sites" | string
+					description: *"Publish a site at a private address that the project's people, and the people they add, can open." | string
+					category:    *"publishing" | string
+					resources: [{group: "api.holos.run", resource: "staticsites"}]
+				}
+			}
+		}
+	}
+
 	staticSites: {
 		installed:  HAP.staticSites != _|_
 		capability: "static-sites"
-		offered:    installed && list.Contains(Cluster.providers.holosAPI.capabilities, capability)
+		offered:    installed && Cluster.providers.holosAPI.capabilities[capability] != _|_
 
 		zone: {
 			label:  "sites"

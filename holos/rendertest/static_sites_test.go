@@ -32,7 +32,8 @@ func staticSitesTrees(t *testing.T) string {
 //     claim, by which holos-api finds the projects to check; and an Atespace
 //     that holos-api edits;
 //   - with a site's render, the server takes the zone and the image, and the
-//     Capability is in its namespace where the cluster offers it.
+//     Capability is in its namespace where the cluster offers it, says its
+//     access outright and names the kind that is limited and counted.
 func TestHolosAPIStaticSites(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(staticSitesTrees(t), "*"))
 	if err != nil {
@@ -182,7 +183,16 @@ func TestHolosAPIStaticSites(t *testing.T) {
 			case "HTTPRoute":
 				signin = signin || slices.Contains(strs(obj(o["spec"])["hostnames"]), "signin."+domain)
 			case "Capability":
-				offered = offered || (meta(o, "name") == "static-sites" && meta(o, "namespace") == "holos-api")
+				if meta(o, "name") != "static-sites" || meta(o, "namespace") != "holos-api" {
+					continue
+				}
+				offered = true
+				spec := obj(o["spec"])
+				res := list(spec["resources"])
+				if str(spec["access"]) == "" || spec["enabledByDefault"] == nil || str(spec["displayName"]) == "" ||
+					len(res) != 1 || str(obj(res[0])["group"]) != "api.holos.run" || str(obj(res[0])["resource"]) != "staticsites" {
+					t.Errorf("%s: the Capability static-sites is %v, want its access, whether it is on by default, a name and the resource staticsites", cluster, spec)
+				}
 			}
 		}
 		if !slices.Contains(args, "--serve-sites") || !slices.Contains(args, "--site-domain="+domain) ||

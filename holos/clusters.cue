@@ -11,6 +11,48 @@ import (
 	proj "go.holos.run/distro/holos/projects"
 )
 
+// #Capability is something a cluster offers to its projects
+// (providers.holosAPI.capabilities), with the fields of the spec of
+// holos-api's Capability. The API server checks the same rules again.
+//
+//   - access says which projects it is available to: every one, those in
+//     projects, or none. An empty projects is no project, never every one.
+//   - enabledByDefault says whether those projects have it with no step of
+//     their own. When it is false, enabledProjects are the ones the
+//     platform's owner turns it on for.
+//   - instructions are one SKILL.md, with its name and description in the
+//     header, that says how to use it with kubectl.
+//   - resources are the kinds it offers, which are what is limited and
+//     counted. They are custom resources in a project's namespace.
+#Capability: {
+	_id:          #ID
+	displayName?: strings.MaxRunes(63)
+	description?: strings.MaxRunes(1024)
+	category?:    strings.MaxRunes(63)
+	contact?:     strings.MaxRunes(253)
+
+	access: *"Open" | "Limited" | "Withdrawn"
+	if access == "Limited" {
+		projects: [...#ID]
+	}
+	enabledByDefault: bool | *true
+	if !enabledByDefault {
+		enabledProjects: [...#ID]
+	}
+
+	instructions?: strings.MaxRunes(8192) & =~"^---\n"
+	if _id != "static-sites" {
+		instructions!: _
+	}
+	resources?: [...{
+		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
+		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+	}]
+
+	let ID = =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
+	#ID: ID
+}
+
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
 // adding a cluster starts with a new entry here (README.md, "Adding a
@@ -249,14 +291,23 @@ import (
 	providers: holosAPI: credentials: [string]: [...string]
 
 	// providers.holosAPI.capabilities are the capabilities the platform's
-	// owner offers to every project on this cluster (the Static_Sites
-	// planning project, interview Q6 and Q6a), each rendered as a Capability
-	// of api.holos.run in holos-api's namespace. static-sites lets a
-	// project's owners and editors publish static sites. Registering one
-	// installs nothing: it needs the pin that does (holosAPI.staticSites,
-	// pins/<cluster>.cue). Taking one off stops new sites and publishes; the
-	// sites there are stay up and can be read and deleted.
-	providers: holosAPI: capabilities: [..."static-sites"]
+	// owner offers to projects on this cluster (the Capability_Catalog
+	// planning project), by ID, each rendered as a Capability of
+	// api.holos.run in holos-api's namespace (#Capability, below). {} offers
+	// one to every project, on by default. Registering one installs nothing.
+	//
+	// static-sites lets a project's owners and editors publish static sites.
+	// It needs the pin that installs them (holosAPI.staticSites,
+	// pins/<cluster>.cue), and has a name, a description, a category and its
+	// resource already (HolosAPI.capabilities, components/holos-api.cue).
+	// Any other ID is the platform team's own, which people use with kubectl,
+	// so it needs instructions.
+	//
+	// To take one away, set access to "Withdrawn" and keep the entry: what
+	// projects made stays, and can be read and deleted, and nobody makes or
+	// changes one. Remove the entry when no project uses it.
+	providers: holosAPI: capabilities: [ID=_]: #Capability
+	providers: holosAPI: capabilities: [ID=_]: _id: ID
 
 	providers: machinesAPI: {
 		organizationMembers: [EMAIL=string]: {}
@@ -625,7 +676,10 @@ import (
 			_holosAPI: "\(name) pins holosAPI.staticSites, which needs holosAPI.enabled and holosAPI.gate, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
 		}
 	}
-	if !SITES && len(providers.holosAPI.capabilities) > 0 {
+	if !HAP && len(providers.holosAPI.capabilities) > 0 {
+		_holosAPI: "\(name) offers capabilities (providers.holosAPI.capabilities), but does not run holos-api, which holds them: enable it (pins/\(name).cue)"
+	}
+	if HAP && !SITES && providers.holosAPI.capabilities["static-sites"] != _|_ {
 		_holosAPI: "\(name) offers static-sites (providers.holosAPI.capabilities), but nothing installs them: set holosAPI.staticSites (pins/\(name).cue)"
 	}
 
@@ -1497,10 +1551,12 @@ clusters: marina: {
 		open:   true
 		// The router sends the header to the second Gateway.
 		proxyProtocol: true
-		// The uploads of static sites, from any address for now: a program
-		// that Claude runs may be in Anthropic's cloud or on a person's
-		// computer. Cowork's first uploads came from a connector range.
-		upload: {}
+		// The uploads of static sites, from the outbound addresses that
+		// Anthropic publishes and no others
+		// (https://platform.claude.com/docs/en/api/ip-addresses, read on
+		// 2026-12-22). A program on a person's own computer uploads from
+		// the private network, where this list does not apply.
+		upload: sources: ["160.79.104.0/21", "153.61.208.0/20"]
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
@@ -1543,7 +1599,7 @@ clusters: marina: {
 	// use it too (components/pr-previews.cue).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
-	providers: holosAPI: capabilities: ["static-sites"]
+	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"
