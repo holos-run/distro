@@ -42,7 +42,7 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "ownersRevision", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
@@ -51,9 +51,16 @@ func TestProjectRootRender(t *testing.T) {
 		"projectNamespace":  "Namespace",
 		"ownerGroup":        "Group",
 		"ownerMembership":   "GroupMembership",
+		"editorGroup":       "Group",
+		"editorMembership":  "GroupMembership",
+		"viewerGroup":       "Group",
+		"viewerMembership":  "GroupMembership",
 		"referenceGrant":    "ReferenceGrant",
 		"ownerBinding":      "RoleBinding",
 		"ownerAPIBinding":   "RoleBinding",
+		"editorAPIBinding":  "RoleBinding",
+		"viewerAPIBinding":  "RoleBinding",
+		"editorBinding":     "RoleBinding",
 		"projectConfigMap":  "ConfigMap",
 		"writesIdentity":    "ClusterRole",
 		"writesBinding":     "RoleBinding",
@@ -106,8 +113,8 @@ func TestProjectRootRender(t *testing.T) {
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
 				t.Errorf("the kubectl GroupGrant does not come after the kubectl identity role: %v", got)
 			}
-			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
-				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner group alone for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
+			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/editor oidc:/projects/${schema.metadata.name}/roles/owner]" {
+				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner and editor groups for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
 			}
 		case "ownerAPIBinding":
 			// The owners' role in the Holos API, as a ProjectClaim's, and
@@ -124,12 +131,30 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the kubectl identity role does not carry %s", kubectlIdentityLabel)
 			}
 		case "projectConfigMap":
-			if field(m, "template", "metadata", "name") != "project" || field(m, "template", "data", "owners") == nil {
-				t.Errorf("the ConfigMap is %v with data %v, want project with an owners key", field(m, "template", "metadata", "name"), field(m, "template", "data"))
+			if field(m, "template", "metadata", "name") != "project" {
+				t.Errorf("the ConfigMap is %v, want project", field(m, "template", "metadata", "name"))
+			}
+			for _, k := range []string{"owners", "editors", "viewers"} {
+				if field(m, "template", "data", k) == nil {
+					t.Errorf("the ConfigMap project has no key %s: %v", k, field(m, "template", "data"))
+				}
+			}
+		case "writesGroupGrant":
+			// An editor writes through kubectl alone, never through the
+			// delegated writes, which act for an owner.
+			if got := fmt.Sprint(field(m, "template", "spec", "groups")); got != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
+				t.Errorf("the delegated writes' GroupGrant is of %s, want the owner group alone", got)
+			}
+		case "editorBinding":
+			if got := fmt.Sprint(field(m, "template", "roleRef", "name")); got != "edit" {
+				t.Errorf("the editors' RoleBinding is of %s, want edit", got)
+			}
+			if got := fmt.Sprint(m["includeWhen"]); !strings.Contains(got, "releasedAt") {
+				t.Errorf("the editors' RoleBinding is included when %s, want while the root is not released", got)
 			}
 		}
 		switch id {
-		case "ownerGroup", "ownerMembership":
+		case "ownerGroup", "ownerMembership", "editorGroup", "editorMembership", "viewerGroup", "viewerMembership":
 			// Made after the grant that lets them name the Instance, and
 			// removed before it, as the Claim's.
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-referenceGrant"); got != "${referenceGrant.metadata.name}" {
@@ -140,6 +165,11 @@ func TestProjectRootRender(t *testing.T) {
 		case "ownerMembership":
 			if got := field(m, "template", "spec", "members"); got != "${schema.spec.owners.map(e, {'email': e})}" {
 				t.Errorf("the GroupMembership's members are %v, want each owner by email", got)
+			}
+		case "editorMembership", "viewerMembership":
+			list := strings.TrimSuffix(id, "Membership") + "s"
+			if got := field(m, "template", "spec", "members"); got != "${schema.spec.?"+list+".orValue([]).map(e, {'email': e})}" {
+				t.Errorf("the %s's members are %v, want each of the %s by email", id, got, list)
 			}
 		}
 	}
@@ -197,9 +227,10 @@ func TestProjectRootRender(t *testing.T) {
 // refuses:
 //
 //   - project-root-writers: only a person in the claimers group creates a
-//     root, as its first owner; only the broker changes its owners, with a
+//     root, as its first owner and with no editor or viewer; only the broker
+//     changes its owners, editors and viewers, with a
 //     higher ownersRevision, and nothing else of it; KRO changes only its own
-//     keys and the status; owners are lower-case emails, each once; only the
+//     keys and the status; each is a lower-case email, in one list, once; only the
 //     broker and the platform's owners delete one;
 //   - project-root-names: a project's name, none of the platform's prefixes
 //     and no reserved name;
@@ -378,9 +409,48 @@ func TestProjectRootPolicies(t *testing.T) {
 		return o
 	}
 	do("the broker changes the owners with a higher revision", "PUT", withOwners(1, "ann@example.com", "dee@example.com"), true, broker, "", true)
-	do("the broker changes the owners at the same revision", "PUT", withOwners(1, "ann@example.com"), true, broker, "must go up with the change of owners", false)
+	do("the broker changes the owners at the same revision", "PUT", withOwners(1, "ann@example.com"), true, broker, "must go up with the change of members", false)
 	do("the broker lowers the revision", "PUT", withOwners(0, "ann@example.com", "dee@example.com"), true, broker, "may not go down", false)
 	do("the broker adds an owner who is not an email", "PUT", withOwners(2, "ann@example.com", "Dee"), true, broker, "is not an email address", false)
+	// Its editors and viewers, by the same record and revision.
+	withMembers := func(rev int, owners, editors, viewers []any) map[string]any {
+		o := acme()
+		spec := map[string]any{"owners": owners, "ownersRevision": rev}
+		if editors != nil {
+			spec["editors"] = editors
+		}
+		if viewers != nil {
+			spec["viewers"] = viewers
+		}
+		o["spec"] = spec
+		return o
+	}
+	annDee := []any{"ann@example.com", "dee@example.com"}
+	ed, vi := []any{"ed@example.com"}, []any{"vi@example.com"}
+	do("the broker adds an editor and a viewer", "PUT", withMembers(2, annDee, ed, vi), true, broker, "", false)
+	do("the broker adds an editor at the same revision", "PUT", withMembers(1, annDee, ed, nil), true, broker, "must go up with the change of members", false)
+	do("the broker adds a viewer at the same revision", "PUT", withMembers(1, annDee, nil, vi), true, broker, "must go up with the change of members", false)
+	do("the broker lists an owner as an editor too", "PUT", withMembers(2, annDee, []any{"dee@example.com"}, nil), true, broker, "listed more than once", false)
+	do("the broker lists an editor as a viewer too", "PUT", withMembers(2, annDee, ed, ed), true, broker, "listed more than once", false)
+	do("the broker adds an editor who is not an email", "PUT", withMembers(2, annDee, []any{"Ed"}, nil), true, broker, "is not an email address", false)
+	// The most the definition lists, 64 owners, 200 editors and 200
+	// viewers, passes the policy within the API server's cost limits.
+	many := func(n int, prefix string) []any {
+		out := []any{}
+		for i := range n {
+			out = append(out, fmt.Sprintf("%s.%03d.a-long-enough-name@engineering.example.com", prefix, i))
+		}
+		return out
+	}
+	do("the broker lists the most people a root holds", "PUT", withMembers(2, append([]any{"ann@example.com"}, many(63, "owner")...), many(200, "editor"), many(200, "viewer")), true, broker, "", false)
+	do("an owner adds an editor", "PUT", withMembers(2, annDee, ed, nil), true, annOwner, "Only the platform broker may change", false)
+	do("an editor makes themselves an owner", "PUT", withMembers(2, []any{"ann@example.com", "ed@example.com"}, nil, nil), true, identity{user: "oidc:ed@example.com", groups: []string{"oidc:/projects/acme/roles/editor", "system:authenticated"}}, "Only the platform broker may change", false)
+	do("KRO adds a viewer", "PUT", withMembers(2, annDee, nil, vi), true, asKRO, "KRO may change only", false)
+	for _, list := range []string{"editors", "viewers"} {
+		o := root("other", "ann@example.com")
+		o["spec"].(map[string]any)[list] = []any{"ed@example.com"}
+		do("a root created with "+list, "POST", o, false, ann, "a root is created", false)
+	}
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
@@ -463,7 +533,18 @@ func TestProjectRootPolicies(t *testing.T) {
 		}
 		return o
 	}
-	kc := func(kind, name string) map[string]any {
+	// kcOf is the Group or GroupMembership of a role of the root acme.
+	var kc func(kind, name string) map[string]any
+	kcOf := func(kind, role string) map[string]any {
+		o := kc(kind, "acme-roles-"+role)
+		if kind == "Group" {
+			o["spec"].(map[string]any)["path"] = "projects/acme/roles/" + role
+		} else {
+			o["spec"].(map[string]any)["groupRef"] = map[string]any{"name": "acme-roles-" + role}
+		}
+		return o
+	}
+	kc = func(kind, name string) map[string]any {
 		o := map[string]any{
 			"apiVersion": "keycloak.holos.run/v1alpha1", "kind": kind,
 			"metadata": map[string]any{"name": name, "namespace": "acme"},
@@ -603,8 +684,15 @@ func TestProjectRootPolicies(t *testing.T) {
 	}{
 		{"Group", kc("Group", "acme-roles-owner")},
 		{"GroupMembership", kc("GroupMembership", "acme-roles-owner")},
+		{"editors' Group", kcOf("Group", "editor")},
+		{"editors' GroupMembership", kcOf("GroupMembership", "editor")},
+		{"viewers' Group", kcOf("Group", "viewer")},
+		{"viewers' GroupMembership", kcOf("GroupMembership", "viewer")},
+		{"RoleBinding of edit to the editor group", roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/editor")},
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the Holos API's viewer role to the viewer group", roleBinding("acme-viewers-holos-api", "holos-api-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role to the owner group", roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
 		{"identity ClusterRole", clusterRole(identityName, identityRules...)},
@@ -613,6 +701,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupGrant of the owner group for the delegated writes", groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner")},
 		{"ResourceQuota", core("ResourceQuota", "platform-quota-ask-site-owners")},
 		{"LimitRange", core("LimitRange", "platform-default")},
+		{"GroupGrant of the owner and editor groups for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")},
+		{"kubectl identity ClusterRole of the owner and editor groups", withKubectlLabel(clusterRole(kubectlName, kubectlRules[0], coreRule("groups", "impersonate", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")))},
 		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
 		{"RoleBinding of the broker's seeding role", seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker")},
@@ -623,10 +713,19 @@ func TestProjectRootPolicies(t *testing.T) {
 		name, refuse string
 		o            map[string]any
 	}{
-		{"Group of another name", children, kc("Group", "acme-roles-editor")},
+		{"Group of a name of no role", children, kc("Group", "acme-roles-admin")},
+		{"editors' Group of the owners' path", children, kc("Group", "acme-roles-editor")},
+		{"editors' GroupMembership of the owner group", children, withSpec(kcOf("GroupMembership", "editor"), "groupRef", map[string]any{"name": "acme-roles-owner"})},
+		{"RoleBinding of admin to the editor group", children, roleBinding("acme-editors", "admin", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of admin to the editor group by the owners' name", children, roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of edit to the viewer group", children, roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of edit to another project's editor group", children, roleBinding("acme-editors", "edit", "oidc:/projects/other/roles/editor")},
+		{"RoleBinding of the viewer group", children, roleBinding("acme-viewers", "edit", "oidc:/projects/acme/roles/viewer")},
 		{"ConfigMap of another name", children, configMap("acme", "other")},
 		{"RoleBinding to another group", children, roleBinding("acme-owners", "admin", "oidc:/projects/other/roles/owner")},
 		{"RoleBinding of the Holos API's admin role to another project's group", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the Holos API's admin role to its editors", children, roleBinding("acme-editors-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the Holos API's editor role to its viewers", children, roleBinding("acme-viewers-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role to its viewers", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role of another name", children, roleBinding("acme-owners", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of admin by the Holos API binding's name", children, roleBinding("acme-owners-holos-api", "admin", "oidc:/projects/acme/roles/owner")},
@@ -662,7 +761,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupGrant of another root's name", children, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
 		{"ResourceQuota of another name", children, core("ResourceQuota", "more")},
 		{"LimitRange of another name", children, core("LimitRange", "none")},
-		{"kubectl GroupGrant of the editor group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor")},
+		{"kubectl GroupGrant of the viewer group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl GroupGrant of another project's editor group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
+		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
+		{"identity ClusterRole on the editor group", children, clusterRole(identityName, rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/editor"))},
 		{"kubectl GroupGrant of the site's owners", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
 		{"kubectl GroupGrant for the delegated writes' Backend", children, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl GroupGrant of another root's name", children, groupGrant("project-other", "kubernetes", "oidc:/projects/other/roles/owner")},

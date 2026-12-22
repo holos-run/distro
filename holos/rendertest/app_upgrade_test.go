@@ -671,7 +671,8 @@ func standIn(ctx context.Context, s *apiServer) {
 				conds, _ := st["conditions"].([]any)
 				for _, c := range conds {
 					m := c.(map[string]any)
-					if m["type"] == "Ready" && m["status"] == "True" && fmt.Sprint(m["observedGeneration"]) == fmt.Sprint(gen) {
+					// A test may say that a member has no Keycloak user.
+					if m["type"] == "Ready" && (m["status"] == "True" || m["reason"] == "MemberNotFound") && fmt.Sprint(m["observedGeneration"]) == fmt.Sprint(gen) {
 						ready = true
 					}
 				}

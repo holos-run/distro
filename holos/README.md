@@ -7437,19 +7437,24 @@ the providers break a rule of `apps.#Check`.
   `kro` (marina), renders the `ResourceGraphDefinition` `project-root` of
   the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of
   a console project (the Delegated_Writes planning project). Its spec is
-  `owners`, emails, the first the person who created it, and
-  `ownersRevision`, which only goes up. KRO expands a root named for the
+  `owners`, emails, the first the person who created it, `editors` and
+  `viewers`, emails too, at most 200 of each and none in two lists, and
+  `ownersRevision`, the one revision of the three lists, which only goes
+  up. KRO expands a root named for the
   project into the Namespace of that name, labelled
-  `console.holos.run/project-root`; the owner group's Keycloak `Group` and
-  one `GroupMembership` of every owner by email, which never gates the
-  root's readiness, both made after and removed before the
+  `console.holos.run/project-root`; the Keycloak `Group` of each of the
+  roles owner, editor and viewer and one `GroupMembership` of everyone in
+  it by email, which never gates the
+  root's readiness, all made after and removed before the
   `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
   `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
-  group; on a cluster that runs holos-api, the `RoleBinding`
-  `<name>-owners-holos-api` of `holos-api-admin` to the owner group, as a
-  claim's (`ProjectRoot.apiBindings`), so an owner uses the Holos API and
-  the cluster's connector on the project straight away; the ConfigMap
-  `project` with `owners`, as a claim's has; and the
+  group and `<name>-editors` of `edit` to the editor group; on a cluster
+  that runs holos-api, the `RoleBindings` `<name>-owners-holos-api`,
+  `<name>-editors-holos-api` and `<name>-viewers-holos-api` of each group's
+  role in the Holos API, as a claim's (`ProjectRoot.apiBindings`), so a
+  person uses the Holos API and the cluster's connector on the project
+  straight away; none of these while the root is released; the ConfigMap
+  `project` with `owners`, `editors` and `viewers`, as a claim's has; and the
   ClusterRole `project-root-<name>-writes-identity`, the writes
   impersonator's identity grant, labelled to aggregate into
   `delegated-writes-identity`; and the `RoleBinding`
@@ -7457,25 +7462,30 @@ the providers break a rule of `apps.#Check`.
   impersonator (Delegated writes, above); and the `GroupGrant`
   `<name>.delegated-writes` in `seabank-authenticator`, which lets the
   delegated writes' `Backend` forward the owner group. It completes the
-  namespace to what a claim's gets, owners only (the Platform_Broker_Agent
+  namespace to what a claim's gets (the Platform_Broker_Agent
   planning project, the-project-root-composition-in-full): the Namespace is
   in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
   `holos.run/project`; the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
   `claimQuota.default` and `containerDefaults`, the LimitRange first; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
-  group; and the ClusterRole `project-root-<name>-kubectl-identity` lets the
-  kubectl impersonator impersonate the owners and the owner group, by name,
+  and editor groups; and the ClusterRole
+  `project-root-<name>-kubectl-identity` lets the kubectl impersonator
+  impersonate the owners and the editors and those two groups, by name,
   labelled to aggregate into `project-root-kubectl-identity`, which the
   component binds to that impersonator, so KRO writes no binding. Left out
-  on purpose, and listed in the definition's comment: the editor and viewer
-  groups, the atespace and everything else Substrate adds (the
+  on purpose, and listed in the definition's comment: the atespace and everything else Substrate adds (the
   `AuthorizationPolicy` of a claim is the atespace's, on the shim's
   Gateway), everything machines-api adds, and what a claim gets by its
   `holosAPI` opt-in. The spec also
   carries the release fields `releasedAt`, `releasedBy` and `deleteAt`,
   which only the platform broker writes, together, `deleteAt` after
-  `releasedAt`, and which no root is created with; nothing reads them yet.
+  `releasedAt`, and which no root is created with. A person with no
+  Keycloak user is in `status.pendingMembers`, which the broker reports to
+  the console, until they have one: they join their group then, and hold
+  nothing back before. A viewer has a group and no `RoleBinding`: the group
+  opens the project's sites, and nothing in Kubernetes. The delegated writes
+  act for an owner alone, so no editor is in the writes' identity grant.
   It has no `Claim` child and needs neither machines-api nor Substrate. It
   is cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
@@ -7486,7 +7496,7 @@ the providers break a rule of `apps.#Check`.
   `constrainedImpersonation: false` the platform broker may also create a
   root as itself, for the person that annotation names (the first write's
   fallback, which the audit log records as the broker's); only the platform broker change its
-  owners, with a higher `ownersRevision`; and only the broker and the
+  owners, editors and viewers, with a higher `ownersRevision`; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
   holds `get`, `list`, `watch`, `patch` and `delete` on roots
   (`project-root-broker-owners`), to apply the console's owner-change

@@ -23,6 +23,11 @@ import (
 // then refused KRO's delete of the binding would leave every root failing,
 // and no root could ever be deleted.
 //
+// Before that, the same KRO takes the broker's owner change that adds
+// editors and viewers, renders their groups, memberships and binding, and
+// says in status.pendingMembers which of the project's people have no
+// Keycloak user yet, while the root stays ACTIVE.
+//
 // It needs what TestAppDefinitionUpgrade does, the controller of the image
 // the kro component runs and setup-envtest's binaries, and cue; without them
 // it skips, unless APP_UPGRADE_ENVTEST=1.
@@ -89,7 +94,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 
 	s := startAPIServer(t, assets)
 	with := findKind(t, rootObjs, "ResourceGraphDefinition", "project-root")
-	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator"} {
+	for _, ns := range []string{"kro", "keycloak", "seabank-authenticator", brokerNamespace} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
 	bind := func(name, role string, subject map[string]any) {
@@ -218,6 +223,95 @@ func TestHolosBrokerUninstall(t *testing.T) {
 		}
 	}
 	settled("the root to be ACTIVE with the broker", true)
+
+	// The broker adds two editors and a viewer. One editor and the viewer
+	// have no Keycloak user.
+	s.create(stub("v1", "ServiceAccount", brokerNamespace, brokerAccount))
+	tok := tokenIn(t, s, brokerNamespace, brokerAccount)
+	rev := 0
+	change := func(owners, editors, viewers []any) {
+		t.Helper()
+		rev++
+		patch := map[string]any{"spec": map[string]any{"owners": owners, "editors": editors, "viewers": viewers, "ownersRevision": rev}}
+		if code, msg := impersonate(t, s, tok, "PATCH", objectPath(root, true)+"?fieldValidation=Strict", patch, nil, "application/merge-patch+json"); code != 200 {
+			t.Fatalf("the broker changes the project's people: %d %s", code, msg)
+		}
+	}
+	change([]any{"ann@example.com"}, []any{"bob@example.com", "carl@example.com"}, []any{"dee@example.com"})
+	const kc = "keycloak.holos.run/v1alpha1"
+	for _, role := range []string{"owner", "editor", "viewer"} {
+		kept = append(kept, stub(kc, "Group", "acme", "acme-roles-"+role), stub(kc, "GroupMembership", "acme", "acme-roles-"+role),
+			stub(rbac, "RoleBinding", "acme", "acme-"+role+"s-holos-api"))
+	}
+	kept = append(kept, stub(rbac, "RoleBinding", "acme", "acme-editors"))
+	settled("the root to be ACTIVE with its editors and viewers", true)
+	pending := func() string { return fmt.Sprint(field(read(root), "status", "pendingMembers")) }
+	member := func(role string, ready bool, managed ...string) {
+		t.Helper()
+		var last string
+		waitUntil(t, 30*time.Second, "the status of the "+role+"s' membership", func() bool {
+			o := read(stub(kc, "GroupMembership", "acme", "acme-roles-"+role))
+			if o == nil {
+				return false
+			}
+			list := []any{}
+			for _, e := range managed {
+				list = append(list, map[string]any{"email": e, "userID": "id-" + e})
+			}
+			cond := map[string]any{"type": "Ready", "status": "True", "reason": "Reconciled", "message": "x",
+				"observedGeneration": meta(o)["generation"], "lastTransitionTime": time.Now().UTC().Format(time.RFC3339)}
+			if !ready {
+				cond["status"], cond["reason"] = "False", "MemberNotFound"
+			}
+			o["status"] = map[string]any{"conditions": []any{cond}, "managedMembers": list}
+			code, msg := s.call("PUT", objectPath(o, true)+"/status", o, &asController, false)
+			last = fmt.Sprintf("%d %s", code, msg)
+			return code == 200
+		}, func() string { return last })
+	}
+	waits := func(want string) {
+		t.Helper()
+		waitUntil(t, 90*time.Second, "pendingMembers "+want, func() bool { return pending() == want }, func() string { return pending() + "\nKRO:\n" + kro.tail() })
+	}
+	member("editor", false, "bob@example.com")
+	member("viewer", false)
+	waits("[carl@example.com dee@example.com]")
+	settled("the root to stay ACTIVE while people wait for an account", true)
+	member("editor", true, "bob@example.com", "carl@example.com")
+	member("viewer", true, "dee@example.com")
+	waits("[]")
+
+	// The most people a root holds, none with an account yet, are within
+	// KRO's cost limits and the ones of the admission policies.
+	many := func(n int, prefix string) []any {
+		out := []any{}
+		for i := range n {
+			out = append(out, fmt.Sprintf("%s.%03d.a-long-enough-name@engineering.example.com", prefix, i))
+		}
+		return out
+	}
+	change(append([]any{"ann@example.com"}, many(63, "owner")...), many(200, "editor"), many(200, "viewer"))
+	members := func(role string) int {
+		l, _ := field(read(stub(kc, "GroupMembership", "acme", "acme-roles-"+role)), "spec", "members").([]any)
+		return len(l)
+	}
+	waitUntil(t, 90*time.Second, "every person in the memberships", func() bool {
+		return members("owner") == 64 && members("editor") == 200 && members("viewer") == 200
+	}, kro.tail)
+	member("editor", false)
+	member("viewer", false)
+	waitUntil(t, 90*time.Second, "400 people to wait for an account", func() bool {
+		l, _ := field(read(root), "status", "pendingMembers").([]any)
+		return len(l) == 400
+	}, kro.tail)
+	settled("the root to be ACTIVE with the most people", true)
+
+	// Everyone but an owner leaves, and the groups stay, empty.
+	change([]any{"ann@example.com"}, nil, nil)
+	waitUntil(t, 90*time.Second, "the memberships to be empty", func() bool {
+		return members("owner") == 1 && members("editor") == 0 && members("viewer") == 0 && pending() == "[]"
+	}, func() string { return pending() + kro.tail() })
+	settled("the root to be ACTIVE with an owner alone", true)
 
 	// The commit that takes the broker off, in the order that is worse for
 	// KRO: the guard first, then the definition.

@@ -30,6 +30,34 @@ spec:
                     name: default
                     namespace: keycloak
                 path: projects/${schema.metadata.name}/roles/owner
+        - id: editorGroup
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
+                name: ${schema.metadata.name}-roles-editor
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/editor
+        - id: viewerGroup
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
+                name: ${schema.metadata.name}-roles-viewer
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/viewer
         - id: ownerMembership
           template:
             apiVersion: keycloak.holos.run/v1alpha1
@@ -46,6 +74,38 @@ spec:
                     name: default
                     namespace: keycloak
                 members: '${schema.spec.owners.map(e, {''email'': e})}'
+        - id: editorMembership
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: GroupMembership
+            metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
+                name: ${schema.metadata.name}-roles-editor
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                groupRef:
+                    name: ${editorGroup.metadata.name}
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                members: '${schema.spec.?editors.orValue([]).map(e, {''email'': e})}'
+        - id: viewerMembership
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: GroupMembership
+            metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
+                name: ${schema.metadata.name}-roles-viewer
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                groupRef:
+                    name: ${viewerGroup.metadata.name}
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                members: '${schema.spec.?viewers.orValue([]).map(e, {''email'': e})}'
         - id: referenceGrant
           template:
             apiVersion: security.holos.run/v1alpha1
@@ -99,14 +159,67 @@ spec:
                 - apiGroup: rbac.authorization.k8s.io
                   kind: Group
                   name: oidc:/projects/${schema.metadata.name}/roles/owner
+        - id: editorAPIBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-editors-holos-api
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: holos-api-editor
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/editor
+        - id: viewerAPIBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-viewers-holos-api
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: holos-api-viewer
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/viewer
+        - id: editorBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-editors
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: edit
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/editor
         - id: projectConfigMap
           template:
             apiVersion: v1
             data:
+                editors: ${schema.spec.?editors.orValue([]).join('\n')}
                 name: ${schema.metadata.name}
                 ownerGroup: /projects/${schema.metadata.name}/roles/owner
                 owners: ${schema.spec.owners.join('\n')}
                 ownersRevision: ${string(schema.spec.ownersRevision)}
+                viewers: ${schema.spec.?viewers.orValue([]).join('\n')}
             kind: ConfigMap
             metadata:
                 name: project
@@ -159,6 +272,7 @@ spec:
                 backendRef:
                     name: kubernetes
                 groups:
+                    - oidc:/projects/${schema.metadata.name}/roles/editor
                     - oidc:/projects/${schema.metadata.name}/roles/owner
         - id: kubectlIdentity
           template:
@@ -171,7 +285,7 @@ spec:
             rules:
                 - apiGroups:
                     - ""
-                  resourceNames: ${schema.spec.owners.map(e, 'oidc:' + e)}
+                  resourceNames: ${(schema.spec.owners + schema.spec.?editors.orValue([])).map(e, 'oidc:' + e)}
                   resources:
                     - users
                   verbs:
@@ -179,6 +293,7 @@ spec:
                 - apiGroups:
                     - ""
                   resourceNames:
+                    - oidc:/projects/${schema.metadata.name}/roles/editor
                     - oidc:/projects/${schema.metadata.name}/roles/owner
                   resources:
                     - groups
@@ -281,9 +396,12 @@ spec:
         scope: Cluster
         spec:
             deleteAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets."'
+            editors: '[]string | maxItems=200 description="The project''s editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone."'
             owners: '[]string | required=true minItems=1 maxItems=64 description="The project''s owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them."'
-            ownersRevision: 'integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one."'
+            ownersRevision: 'integer | default=0 minimum=0 description="The revision of owners, editors and viewers together, which only grows: the platform broker raises it with each change of any of them, and refuses a change of a lower one."'
             releasedAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt."'
             releasedBy: 'string | pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="Who released the project, by email: set by the platform broker alone, with releasedAt."'
+            viewers: '[]string | maxItems=200 description="The project''s viewers, by email in lower case, each once, and none of them an owner or an editor: set by the platform broker alone."'
         status:
             namespace: ${projectNamespace.metadata.name}
+            pendingMembers: '${(ownerMembership.?status.?conditions.orValue([]).exists(c, c.type == ''Ready'' && c.status == ''False'' && c.reason == ''MemberNotFound'' && c.?observedGeneration.orValue(0) == ownerMembership.metadata.generation) ? ownerMembership.spec.?members.orValue([]).map(m, m.email).filter(e, !ownerMembership.?status.?managedMembers.orValue([]).exists(g, g.email == e)) : []) + (editorMembership.?status.?conditions.orValue([]).exists(c, c.type == ''Ready'' && c.status == ''False'' && c.reason == ''MemberNotFound'' && c.?observedGeneration.orValue(0) == editorMembership.metadata.generation) ? editorMembership.spec.?members.orValue([]).map(m, m.email).filter(e, !editorMembership.?status.?managedMembers.orValue([]).exists(g, g.email == e)) : []) + (viewerMembership.?status.?conditions.orValue([]).exists(c, c.type == ''Ready'' && c.status == ''False'' && c.reason == ''MemberNotFound'' && c.?observedGeneration.orValue(0) == viewerMembership.metadata.generation) ? viewerMembership.spec.?members.orValue([]).map(m, m.email).filter(e, !viewerMembership.?status.?managedMembers.orValue([]).exists(g, g.email == e)) : [])}'

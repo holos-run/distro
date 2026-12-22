@@ -351,7 +351,8 @@ func TestHolosBrokerRights(t *testing.T) {
 	// patch of a Namespace returned it already.
 	expect("the broker reads another namespace", 200, "GET", ns("by-hand"), nil, "", "")
 
-	// At a release, the owners' RoleBinding of a root's namespace, the
+	// At a release, the RoleBindings that give people access in a root's
+	// namespace, the
 	// writes identity grant of a root, and the project agent, and nothing
 	// else of those kinds.
 	binding := func(nsName, name string) map[string]any {
@@ -371,6 +372,12 @@ func TestHolosBrokerRights(t *testing.T) {
 	}
 	const identity = "console.holos.run/aggregate-to-delegated-writes-identity"
 	s.create(binding("acme", "acme-owners"))
+	s.create(binding("acme", "acme-editors"))
+	s.create(binding("acme", "other-editors"))
+	s.create(binding("acme", "acme-viewers"))
+	for _, n := range []string{"owners", "editors", "viewers"} {
+		s.create(binding("acme", "acme-"+n+"-holos-api"))
+	}
 	s.create(binding("acme", "acme-delegated-writes"))
 	s.create(binding("by-hand", "by-hand-owners"))
 	s.create(role("project-root-acme-writes-identity", map[string]any{identity: "true"}))
@@ -384,9 +391,15 @@ func TestHolosBrokerRights(t *testing.T) {
 		code, _ := impersonate(t, s, tok, "DELETE", rbs("acme")+"acme-delegated-writes?dryRun=All", nil, nil, "")
 		return code == 403
 	})
-	expect("the broker deletes another RoleBinding of a root's namespace", 403, "DELETE", rbs("acme")+"acme-delegated-writes", nil, "", "owners")
+	expect("the broker deletes another RoleBinding of a root's namespace", 403, "DELETE", rbs("acme")+"acme-delegated-writes", nil, "", "give people access")
 	expect("the broker deletes the owners' RoleBinding of a namespace with no root", 403, "DELETE", rbs("by-hand")+"by-hand-owners", nil, "", "")
 	expect("the broker deletes the owners' RoleBinding of a root's namespace", 200, "DELETE", rbs("acme")+"acme-owners", nil, "", "")
+	expect("the broker deletes the editors' RoleBinding of a root's namespace", 200, "DELETE", rbs("acme")+"acme-editors", nil, "", "")
+	for _, n := range []string{"owners", "editors", "viewers"} {
+		expect("the broker deletes the Holos API's RoleBinding of the "+n+" of a root's namespace", 200, "DELETE", rbs("acme")+"acme-"+n+"-holos-api", nil, "", "")
+	}
+	expect("the broker deletes a RoleBinding no root renders", 403, "DELETE", rbs("acme")+"acme-viewers", nil, "", "give people access")
+	expect("the broker deletes a RoleBinding named for another project's editors", 403, "DELETE", rbs("acme")+"other-editors", nil, "", "give people access")
 	expect("the broker deletes a ClusterRole that is no identity grant", 403, "DELETE", crs+"someone-elses", nil, "", "writes identity grant")
 	expect("the broker deletes an identity grant's name without its label", 403, "DELETE", crs+"project-root-other-writes-identity", nil, "", "writes identity grant")
 	expect("the broker deletes a root's writes identity grant", 200, "DELETE", crs+"project-root-acme-writes-identity", nil, "", "")

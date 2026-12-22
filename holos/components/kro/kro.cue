@@ -393,10 +393,12 @@ _Resources: #Resources & {
 			//     root's, so a root never adopts, nor deletes, a namespace
 			//     of its name made some other way, but for one the platform
 			//     broker marked for adoption (adopts);
-			//   - in that namespace, the owner group's Group, of the owner
-			//     group's path, and its GroupMembership, of that group, each
-			//     of the realm's Instance; the RoleBinding of admin to the
-			//     owner group alone; the RoleBinding of the writes
+			//   - in that namespace, the Group of each of the owner, editor
+			//     and viewer groups, of that group's path, and its
+			//     GroupMembership, of that group, each of the realm's
+			//     Instance; the RoleBinding of admin to the owner group
+			//     alone, and of edit to the editor group alone; the
+			//     RoleBinding of the writes
 			//     impersonator's action role to that account alone; on a
 			//     cluster that names holos-broker, the RoleBinding of the
 			//     broker's seeding role to the broker alone; on a cluster
@@ -409,12 +411,12 @@ _Resources: #Resources & {
 			//   - in that namespace, the ResourceQuota and the LimitRange of
 			//     a claim's names;
 			//   - the GroupGrant project-<name> in the authenticator's
-			//     namespace, of the owner group alone, for kubectl's
-			//     Backend;
+			//     namespace, of the owner and editor groups alone, for
+			//     kubectl's Backend;
 			//   - the kubectl impersonator's identity ClusterRole, which
 			//     aggregates nothing and whose every rule is the classic
 			//     impersonate in the core group, on users, each named
-			//     oidc:<email>, or on the owner group alone;
+			//     oidc:<email>, or on the owner and editor groups alone;
 			//   - the ReferenceGrant in keycloak, from the Group and the
 			//     GroupMembership in the root's namespace to the realm's
 			//     Instance alone;
@@ -449,17 +451,23 @@ _Resources: #Resources & {
 				// which #Group's lower-casing would break: a root's name is in
 				// lower case already (project-root-names).
 				let Subject = PlatformAuthenticator.oidcNames.group + (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: PR.role}).claim
-				let OwnerPath = (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: PR.role}).path
+				let EditorSubject = PlatformAuthenticator.oidcNames.group + (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: "editor"}).claim
+				let Subjects = "['\(EditorSubject)', '\(Subject)']"
 				let Instance = PlatformController.instance
 				let Old = "oldObject.metadata.?labels"
 				let Write = "request.operation != 'DELETE'"
 				let Extras = json.Marshal([for X in DelegatedWrites.extras {"userextras/\(X)"}])
 				expression: "!(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') || (\(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(N) != '' && (request.operation != 'UPDATE'\(Adopts) || (\(Old)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(Old)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)' && \(Old)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(Old)[?'\(K.instanceNameLabel)'].orValue('') == \(N))) && (" + strings.Join([
 					"(\((Res & {group: "", resource: "namespaces"}).out) && request.name == \(N) && \(L)[?'\(PR.namespaceLabel)'].orValue('') == \(N) && (request.operation != 'UPDATE'\(Adopts) || \(Old)[?'\(PR.namespaceLabel)'].orValue('') == \(N)))",
-					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groups"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?path.orValue('') == '\(OwnerPath)' && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
-					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groupmemberships"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?groupRef.?name.orValue('') == \((Named & {in: PR.names.group}).out) && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
+					for ROLE in PR.roles {
+						"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groups"}).out) && request.name == \((Named & {in: PR.names.groups[ROLE]}).out) && (!(\(Write)) || (object.spec.?path.orValue('') == '\((#ProjectRoleGroupPath & {project: "' + \(N) + '", role: ROLE}).path)' && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))"
+					},
+					for ROLE in PR.roles {
+						"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groupmemberships"}).out) && request.name == \((Named & {in: PR.names.groups[ROLE]}).out) && (!(\(Write)) || (object.spec.?groupRef.?name.orValue('') == \((Named & {in: PR.names.groups[ROLE]}).out) && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))"
+					},
 					"(\(InRoot) && \((Res & {group: "", resource: "configmaps"}).out) && request.name == '\(PR.configMap)')",
 					"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.roleBinding}).out) && (!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'admin' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(Subject)')))",
+					"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.editorBinding}).out) && (!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '\(PR.editorRole)' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(EditorSubject)')))",
 					"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.writesBinding}).out) && (!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '\(DelegatedWrites.roles.writesContracts)' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].?namespace.orValue('') == '\(PlatformAuthenticator.namespace)' && object.subjects[0].name == '\(PlatformAuthenticator.delegatedWrites.writes.impersonator)')))",
 					if HolosBroker.enabled {"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.seedBinding}).out) && (!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '\(HolosBroker.seed.role)' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].?namespace.orValue('') == '\(HolosBroker.namespace)' && object.subjects[0].name == '\(HolosBroker.name)')))"},
 					// Without the broker the definition renders no such binding, and
@@ -480,11 +488,11 @@ _Resources: #Resources & {
 					"(variables.ns == '\(Instance.namespace)' && \((Res & {group: "security.holos.run", resource: "referencegrants"}).out) && request.name == \((Named & {in: PR.names.referenceGrant}).out) && (!(\(Write)) || (size(object.spec.?from.orValue([])) == 2 && ['Group', 'GroupMembership'].all(k, object.spec.from.exists(f, f.?group.orValue('') == 'keycloak.holos.run' && f.?kind.orValue('') == k && f.?namespace.orValue('') == \(N))) && size(object.spec.?to.orValue([])) == 1 && object.spec.to[0].?group.orValue('') == 'keycloak.holos.run' && object.spec.to[0].?kind.orValue('') == 'Instance' && object.spec.to[0].?name.orValue('') == '\(Instance.name)')))",
 					"(\(InRoot) && \((Res & {group: "", resource: "resourcequotas"}).out) && request.name == '\(PR.names.quota)')",
 					"(\(InRoot) && \((Res & {group: "", resource: "limitranges"}).out) && request.name == '\(PR.names.limitRange)')",
-					"(variables.ns == '\(PlatformAuthenticator.namespace)' && \((Res & {group: "authenticator.holos.run", resource: "groupgrants"}).out) && request.name == \((Named & {in: PR.names.kubectlGroupGrant}).out) && (!(\(Write)) || (object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)' && object.spec.?groups.orValue([]) == ['\(Subject)'])))",
-					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.kubectlIdentity}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''] && r.?verbs.orValue([]) == ['impersonate'] && !has(r.nonResourceURLs) && ((r.?resources.orValue([]) == ['users'] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)') && n.substring(\(len(PlatformAuthenticator.usernamePrefix))).matches('\(PR.emailPattern)'))) || (r.?resources.orValue([]) == ['groups'] && r.?resourceNames.orValue([]) == ['\(Subject)']))))))",
+					"(variables.ns == '\(PlatformAuthenticator.namespace)' && \((Res & {group: "authenticator.holos.run", resource: "groupgrants"}).out) && request.name == \((Named & {in: PR.names.kubectlGroupGrant}).out) && (!(\(Write)) || (object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)' && size(object.spec.?groups.orValue([])) > 0 && object.spec.groups.all(g, g in \(Subjects)))))",
+					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.kubectlIdentity}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''] && r.?verbs.orValue([]) == ['impersonate'] && !has(r.nonResourceURLs) && ((r.?resources.orValue([]) == ['users'] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)') && n.substring(\(len(PlatformAuthenticator.usernamePrefix))).matches('\(PR.emailPattern)'))) || (r.?resources.orValue([]) == ['groups'] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(g, g in \(Subjects))))))))",
 					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.identityRole}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == ['authentication.k8s.io'] && r.?verbs.orValue([]) == ['impersonate:user-info'] && !has(r.nonResourceURLs) && size(r.?resources.orValue([])) > 0 && r.resources.all(x, x in ['users', 'groups'] + \(Extras)) && (!('users' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)')))) && (!('groups' in r.resources) || r.?resourceNames.orValue([]) == ['\(Subject)'])))))",
 				], " || ") + "))"
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace its owner group\'s Group and GroupMembership of the realm\'s Instance, its RoleBinding of admin to the owner group alone, its RoleBinding of \#(DelegatedWrites.roles.writesContracts) to the writes impersonator alone\#([if HolosBroker.enabled {", its RoleBinding of \(HolosBroker.seed.role) to the platform broker alone"}, ""][0])\#([if HolosAPI.enabled {", its RoleBindings of the roles of the Holos API to its own groups"}, ""][0]) and its ConfigMap \#(PR.configMap); its GroupGrant in \#(PlatformAuthenticator.namespace) of its owner group alone for the Backend \#(PlatformAuthenticator.delegatedWrites.writes.backend); its ResourceQuota \#(PR.names.quota) and LimitRange \#(PR.names.limitRange) there; its GroupGrant project-<name> in \#(PlatformAuthenticator.namespace) of its owner group alone for the Backend \#(PlatformAuthenticator.backend); its kubectl identity ClusterRole of impersonate alone on its owners and its owner group; its ReferenceGrant in \#(PlatformController.instance.namespace) from those two kinds there to the realm\'s Instance; and its identity ClusterRole of impersonate:user-info alone on its owners, its owner group and the delegated writes\' userextras, each named for the root, and each already the root\'s if it exists'"#
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace the Group and the GroupMembership of its owner, editor and viewer groups, of the realm\'s Instance, its RoleBinding of admin to the owner group alone, its RoleBinding of \#(PR.editorRole) to the editor group alone, its RoleBinding of \#(DelegatedWrites.roles.writesContracts) to the writes impersonator alone\#([if HolosBroker.enabled {", its RoleBinding of \(HolosBroker.seed.role) to the platform broker alone"}, ""][0])\#([if HolosAPI.enabled {", its RoleBindings of the roles of the Holos API to its own groups"}, ""][0]) and its ConfigMap \#(PR.configMap); its GroupGrant in \#(PlatformAuthenticator.namespace) of its owner group alone for the Backend \#(PlatformAuthenticator.delegatedWrites.writes.backend); its ResourceQuota \#(PR.names.quota) and LimitRange \#(PR.names.limitRange) there; its GroupGrant project-<name> in \#(PlatformAuthenticator.namespace) of its owner and editor groups alone for the Backend \#(PlatformAuthenticator.backend); its kubectl identity ClusterRole of impersonate alone on its owners and editors and their groups; its ReferenceGrant in \#(PlatformController.instance.namespace) from those two kinds there to the realm\'s Instance; and its identity ClusterRole of impersonate:user-info alone on its owners, its owner group and the delegated writes\' userextras, each named for the root, and each already the root\'s if it exists'"#
 				reason:            "Forbidden"
 			},
 			// Only a ProjectRoot's own Namespace carries the label
