@@ -272,7 +272,9 @@ pins: marina: {
 	// (HolosAPI.oidc.projectGroups). From 82e528b a site is published
 	// through a single-use URL, and is many files. It sends them in a form
 	// that only a site server from the same commit takes, so the two pins
-	// move together.
+	// move together. From 8b56097 a project says what it is for, from its
+	// namespace's annotations. Its config/ and its uploads are 82e528b's, so
+	// that commit's config and site server stay.
 	holosAPI: {
 		config:  "82e528b3d522e2df7b56169475622afbbdcb331c"
 		enabled: true
@@ -280,8 +282,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "82e528b"
-		digest:  "sha256:4e7b1c44f3ab343021160bb5fec8b3948ac8b63685e726a2a7bf0775a9c01a72"
+		version: "8b56097"
+		digest:  "sha256:c44516b27e8d4eff12f35709a29a3da85be64bc2f6a4457164cbd014d58469a6"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
