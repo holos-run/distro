@@ -273,17 +273,20 @@ pins: shipyard: {
 	}
 
 	// Temporal server 1.32.2, from temporalio's temporal chart 1.8.0, whose
-	// appVersion it is, with the admin tools of the same release, and the
-	// web UI 2.56.1, the chart's web.image.tag.
+	// appVersion it is, with the admin tools of the same release. The web UI
+	// is 2.58.1, ahead of the chart's web.image.tag, 2.56.1, whose page
+	// Chrome 158 and later leave blank: its Content Security Policy blocks
+	// the page's own scripts. 2.58.1 is the first release with the fix
+	// (temporalio/ui#4126).
 	temporal: {
 		chart:   "1.8.0"
 		version: "1.32.2"
 		server:  "1.32.2-holos.2"
-		ui:      "2.56.1"
+		ui:      "2.58.1"
 		digests: {
 			server:     "sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07"
 			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
-			ui:         "sha256:584dd3408ab8333888d50b12d4a683e550e963409bf95fa2c9159d40d7cb825f"
+			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
 		}
 		postgresql: "18.6-system-trixie"
 	}
