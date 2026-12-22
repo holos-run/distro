@@ -115,6 +115,11 @@ _Resources: #Resources & {
 					(R.lists.editor): #"[]string | maxItems=\#(R.maxMembers) description="The project's editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone.""#
 					(R.lists.viewer): #"[]string | maxItems=\#(R.maxMembers) description="The project's viewers, by email in lower case, each once, and none of them an owner or an editor: set by the platform broker alone.""#
 					ownersRevision:   #"integer | default=0 minimum=0 description="The revision of owners, editors and viewers together, which only grows: the platform broker raises it with each change of any of them, and refuses a change of a lower one.""#
+					// The project's name and description (ProjectRoot.details),
+					// which only the platform broker writes, and none on
+					// create. The Namespace carries both as annotations.
+					(R.details.displayName.field): #"string | maxLength=\#(R.details.displayName.max) description="The project's name for people, one line: set by the platform broker alone, from the console.""#
+					(R.details.description.field): #"string | maxLength=\#(R.details.description.max) description="What the project is for, in its owners' words: set by the platform broker alone, from the console.""#
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
 					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
@@ -153,12 +158,16 @@ _Resources: #Resources & {
 								(R.namespaceLabel):  Name
 								"holos.run/project": Name
 							}
-							// Before the atespace on the way down: a deleted
-							// StaticSite holds the Namespace until holos-api
-							// has deleted its actor, which it may do only as
-							// an editor of the atespace.
-							if R.sites.enabled {
-								annotations: "\(R.orderAnnotation)atespace": "${atespace.metadata.name}"
+							annotations: {
+								// The project's name and description, for the
+								// people and the agents that read the cluster,
+								// and empty where the console holds none.
+								for DETAIL in R.details {(DETAIL.annotation): "${schema.spec.?\(DETAIL.field).orValue('')}"}
+								// Before the atespace on the way down: a
+								// deleted StaticSite holds the Namespace until
+								// holos-api has deleted its actor, which it
+								// may do only as an editor of the atespace.
+								if R.sites.enabled {"\(R.orderAnnotation)atespace": "${atespace.metadata.name}"}
 							}
 						}
 					}
@@ -895,7 +904,8 @@ _Resources: #Resources & {
 	//     first-write Backend, creates one, and names themselves its first
 	//     owner;
 	//   - only the platform broker, as itself, changes its owners, editors,
-	//     viewers and ownersRevision, and its release fields
+	//     viewers and ownersRevision, its name and description
+	//     (ProjectRoot.details), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -907,7 +917,7 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     release field, no
+	//     name or description, no release field, no
 	//     finalizer, no owner reference and none of KRO's labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
@@ -924,7 +934,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1010,8 +1020,8 @@ _Resources: #Resources & {
 			},
 			{
 				expression:        "request.operation != 'CREATE' || variables.status || \(json.Marshal(Others)).all(f, !(f in object.spec))"
-				message:           "A \(R.kind) is created with none of \(strings.Join(Others, " and "))."
-				messageExpression: "variables.what + ' is created with ' + \(json.Marshal(Others)).filter(f, f in object.spec).join(' and ') + ', and a root is created with owners alone: only the platform broker adds the others.'"
+				message:           "A \(R.kind) is created with none of \(strings.Join(Others, ", "))."
+				messageExpression: "variables.what + ' is created with ' + \(json.Marshal(Others)).filter(f, f in object.spec).join(', ') + ', and a root is created with owners alone: only the platform broker adds the others.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1035,7 +1045,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{

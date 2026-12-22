@@ -13,8 +13,9 @@ import "list"
 //
 //   - the Namespace, labelled with namespaceLabel, which admission policies
 //     select the namespaces that carry a root by, in the mesh as a
-//     ProjectClaim's (Istio.ambient), and labelled holos.run/project with
-//     the root's name;
+//     ProjectClaim's (Istio.ambient), labelled holos.run/project with
+//     the root's name, and annotated with the project's name and description
+//     (details);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole
 //     admin and of the editor group to edit; the viewer group is bound to
@@ -235,6 +236,20 @@ ProjectRoot: {
 		// timePattern is an RFC 3339 time in UTC, to the second, as the
 		// broker writes it.
 		timePattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+	}
+
+	// details are the project's name and description, which the platform
+	// broker writes from the console's owner-change record, with the
+	// members and under their ownersRevision, and which the definition
+	// writes to the root's namespace as annotations: what the project is
+	// for, where the people and the agents on the cluster read it. holos-api
+	// reads the same annotations. max is the most characters of each, the
+	// limits of holos-run/api's delegation package. A change of them alone
+	// may leave ownersRevision as it is: the broker fills them in on a root
+	// whose definition had no such fields when the change applied.
+	details: {
+		displayName: {field: "displayName", annotation: "holos.run/display-name", max: 63}
+		description: {field: "description", annotation: "holos.run/description", max: 500}
 	}
 
 	// maxOwners is the most owners a root lists, and maxMembers the most
