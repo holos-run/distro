@@ -13,6 +13,7 @@ spec:
             metadata:
                 labels:
                     console.holos.run/project-root: ${schema.metadata.name}
+                    console.holos.run/released: '${schema.spec.?releasedAt.orValue('''') == '''' ? ''false'' : ''true''}'
                     holos.run/project: ${schema.metadata.name}
                     istio.io/dataplane-mode: ambient
                 name: ${schema.metadata.name}

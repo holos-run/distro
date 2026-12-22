@@ -39,7 +39,8 @@ let Named = {
 // platform broker deletes itself
 // at the release (HolosBroker.release), and renders them again once a claim
 // before deleteAt clears releasedAt.
-let Unreleased = "${schema.spec.?\(R.release.releasedAt).orValue('') == ''}"
+let Unreleased = "${\(IsUnreleased)}"
+let IsUnreleased = "schema.spec.?\(R.release.releasedAt).orValue('') == ''"
 
 // NS is the CEL of the namespace the root made, by its child's id, so that
 // KRO makes each namespaced child after the Namespace.
@@ -152,6 +153,9 @@ _Resources: #Resources & {
 							labels: Istio.ambient & {
 								(R.namespaceLabel):  Name
 								"holos.run/project": Name
+								// Whether the root is released, which
+								// project-root-released selects by.
+								(R.releasedLabel): "${\(IsUnreleased) ? 'false' : 'true'}"
 							}
 							// Before the atespace on the way down: a deleted
 							// StaticSite holds the Namespace until holos-api
@@ -1158,6 +1162,61 @@ _Resources: #Resources & {
 		}]
 	}
 
+	// project-root-released refuses every write in the namespace of a
+	// released root, by whoever could have given themselves access there: the
+	// broker deletes the platform's own RoleBindings at the release
+	// (ProjectRoot.cut), and one that a person made by hand stays. It deletes
+	// nothing, so a claim before the root's deleteAt brings all of it back.
+	// The binding selects the namespaces by ProjectRoot.releasedLabel.
+	//
+	//   - A person, by the authenticator's prefix, oidc:, is refused every
+	//     create, update, delete and connect, which is kubectl exec, attach,
+	//     port-forward and proxy. The site's owners are let through, as the
+	//     platform's operators.
+	//   - A ServiceAccount is refused too, since a person who held admin may
+	//     hold a token of one, but for the platform's own, by their namespace,
+	//     and the workloads of the namespace itself, which keep running: a
+	//     token bound to a pod carries the pod's name.
+	//   - The cluster's own components, the nodes and the control plane, are
+	//     neither.
+	//
+	// Admission never sees a read.
+	ValidatingAdmissionPolicy: (R.policies.released): spec: {
+		// The namespaces of ServiceAccounts that are let through: the names
+		// no project may take (Projects.reserved), the platform's namespaces
+		// among them, and kube-*. ProjectRoot.reserved also has every
+		// ProjectClaim, whose ServiceAccounts are a project's.
+		let Platform = list.SortStrings([for N, _ in Projects.reserved {N}])
+		failurePolicy: "Fail"
+		matchConstraints: {
+			resourceRules: [{
+				apiGroups: ["*"]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE", "CONNECT"]
+				resources: ["*/*"]
+				// A namespace selector does not exclude a cluster-scoped
+				// object, so the scope does.
+				scope: "Namespaced"
+			}]
+			namespaceSelector: matchLabels: (R.releasedLabel): "true"
+		}
+		variables: [
+			{name: "user", expression: "request.userInfo.username"},
+			{name: "person", expression: "variables.user.startsWith('\(PA.usernamePrefix)') && !('\(D.deleters[0])' in request.userInfo.?groups.orValue([]))"},
+			// account is the namespace of the ServiceAccount that asks, or
+			// empty.
+			{name: "account", expression: "variables.user.startsWith('system:serviceaccount:') ? variables.user.split(':')[2] : ''"},
+			{name: "platform", expression: "variables.account.startsWith('kube-') || variables.account in \(json.Marshal(Platform))"},
+			{name: "workload", expression: "variables.account == request.namespace && 'authentication.kubernetes.io/pod-name' in request.userInfo.?extra.orValue({})"},
+		]
+		validations: [{
+			expression:        "!variables.person && (variables.account == '' || variables.platform || variables.workload)"
+			message:           "The project is released: nobody may change its namespace until it is claimed again."
+			messageExpression: "'released: project ' + request.namespace + ' is released, so ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' there. Claim the project again before its hold ends to change it.'"
+			reason:            "Forbidden"
+		}]
+	}
+
 	// project-root-pairing pairs a person with their project
 	// (Delegated_Writes interview Q2): in a namespace that carries a root, a
 	// person writes a contract kind only as an owner the root lists. RBAC
@@ -1256,7 +1315,7 @@ _Resources: #Resources & {
 
 	// Each policy has its binding, in the wave before the definition, so the
 	// policies hold before KRO serves the kind.
-	for P in [R.policies.writers, R.policies.names, R.policies.configMap, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
 		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: (P): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -1265,6 +1324,9 @@ _Resources: #Resources & {
 				validationActions: ["Deny"]
 				if P == R.policies.configMap {
 					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+				}
+				if P == R.policies.released {
+					matchResources: namespaceSelector: matchLabels: (R.releasedLabel): "true"
 				}
 				if P == R.policies.pairing {
 					matchResources: {
