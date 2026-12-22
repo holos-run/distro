@@ -153,6 +153,37 @@ RenderWorker: {
 		robots: [for T in targets for R in ["candidates-promote", "trusted-promote"] {"\(T)-\(R)"}]
 		// The cosign key, made by cosign generate-key-pair k8s://.
 		key: "promote-worker-key"
+
+		// github is the GitHub token the pins gate reads attestations with,
+		// for GitHub's higher rate limit alone: the attestations are public,
+		// and without a token GitHub takes 60 calls an hour from the
+		// cluster's address, which about three pushes to main spend. It is a
+		// token of a GitHub App of its own, installed on every repository of
+		// the organization, so an image published from another one needs no
+		// change here. It may read attestations and nothing else.
+		//
+		// The App's Secret, appSecret, is in the platform's management
+		// namespace (SecretsManager.platform), made by hand with the keys
+		// appId, installationId and privateKey (docs/render-worker.md,
+		// Making the GitHub App's Secret). A GithubAccessToken generator
+		// there mints the token every refresh into minted, and a scoped
+		// store copies it into the worker's namespace as secret, every
+		// copyRefresh. A token lives an hour, so the copy is never more than
+		// refresh plus copyRefresh old. The private key never leaves the
+		// management namespace, and a render Job gets neither.
+		github: {
+			appSecret:   "render-worker-github-app"
+			minted:      "render-worker-github-token"
+			secret:      "render-worker-github"
+			key:         "token"
+			store:       "render-worker-github"
+			refresh:     "30m"
+			copyRefresh: "5m"
+			permissions: {
+				attestations: "read"
+				metadata:     "read"
+			}
+		}
 		resources: {
 			requests: {cpu: "200m", memory: "256Mi"}
 			limits: memory: "2Gi"
