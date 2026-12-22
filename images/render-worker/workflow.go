@@ -32,6 +32,12 @@ const (
 	// maxRuns is how many commits one run of the workflow renders before
 	// it continues as new, which bounds its history.
 	maxRuns = 20
+
+	// settleWait is how long a request for the heads waits before the
+	// workflow reads them, so that a push to the distro and one to a site
+	// a few seconds apart make one render of both. Every promotion pays
+	// it, so it stays well under a minute.
+	settleWait = 20 * time.Second
 )
 
 // Error types an activity fails with. Each but ErrCopyFailed and
@@ -239,6 +245,10 @@ var (
 // replays on the code it ran.
 const siteVersion = "site-heads"
 
+// settleVersion marks the workflow's code that waits settleWait before it
+// reads the heads, so a run that started before it replays without the wait.
+const settleVersion = "settle-heads"
+
 // PromoteCluster renders a cluster at a commit on main and promotes it, then
 // does the same for the newest commit requested while it ran, until no
 // request is left. A burst of requests coalesces to one: a request for
@@ -249,7 +259,10 @@ const siteVersion = "site-heads"
 // and a site commit, and the heads are both main's heads: the ResolveHeads
 // activity reads them, and the site's head for a request that names a
 // distro commit alone, when the workflow gets to it, and a pair that is the
-// one just rendered is dropped. It fails, after the last commit, if that
+// one just rendered is dropped. A request for the heads waits settleWait
+// before they are read, and takes in what is requested meanwhile, so two
+// pushes close together are one render; a request that names a commit does
+// not wait. It fails, after the last commit, if that
 // commit was refused or failed, naming the gates or the error.
 func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	summary := Summary{Cluster: req.Cluster}
@@ -259,6 +272,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	logger := workflow.GetLogger(ctx)
 	signals := workflow.GetSignalChannel(ctx, SignalName)
 	withSite := workflow.GetVersion(ctx, siteVersion, workflow.DefaultVersion, 1) == 1
+	settles := workflow.GetVersion(ctx, settleVersion, workflow.DefaultVersion, 1) == 1
 
 	wanted, pending := Heads{Commit: req.Commit, Site: req.Site}, true
 	var done Heads // the pair the last attempt rendered
@@ -324,6 +338,12 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 		}
 		if runs == maxRuns {
 			return summary, workflow.NewContinueAsNewError(ctx, WorkflowName, Request{Cluster: req.Cluster, Commit: wanted.Commit, Site: wanted.Site})
+		}
+		if settles && wanted.Commit == "" {
+			if err := workflow.Sleep(ctx, settleWait); err != nil {
+				return summary, err
+			}
+			drain()
 		}
 		pending = false
 

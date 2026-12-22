@@ -341,6 +341,14 @@ just rendered is dropped, so a push to either repository renders once, and
 a push to the site alone renders the same distro commit with the new site
 commit.
 
+A request for the heads waits 20 seconds (`settleWait` in
+`images/render-worker/workflow.go`) before the workflow reads them, and takes
+in every request that arrives meanwhile. So when one change spans the distro
+and a site, merge both pull requests within a few seconds of each other: each
+cluster then renders and promotes both commits once. A second merge after the
+wait is a render of its own. Every promotion pays the wait, but for a start
+that names a commit, which does not wait.
+
 It ends when no request is left. It completes if the last commit was
 promoted or already promoted, and fails if the last commit was refused,
 naming the gates (`Refused`), or failed before `promote` decided (`Failed`).
@@ -602,7 +610,8 @@ container, the key, the host keys and the egress on 22, back until
 `pins.renderWorker` is 0.4.0 or later, the first image that reads a site, so
 a merge of the CUE before the pin moves changes nothing on shipyard. The
 workflow marks its site code with a version (`site-heads`), so a run that
-started on an older worker replays on the code it ran.
+started on an older worker replays on the code it ran. The wait before the
+heads are read has a version of its own (`settle-heads`), for the same reason.
 
 The new worker updates each `poll-main-<cluster>` schedule when it starts,
 to its interval and action, so a change to either reaches the schedule with
