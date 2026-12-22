@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 )
 
 const usage = `usage: verify-pins [-holos <dir>] [-deploy <dir>]
@@ -36,6 +37,18 @@ func (n failedError) Error() string {
 		return "1 check failed"
 	}
 	return fmt.Sprintf("%d checks failed", int(n))
+}
+
+// RateLimitedError is Verify's error when some checks failed, and every one
+// of them only because GitHub's rate limit was spent. It says nothing about
+// the images: the same check may pass from Until on.
+type RateLimitedError struct {
+	Failed int
+	Until  time.Time
+}
+
+func (e *RateLimitedError) Error() string {
+	return fmt.Sprintf("%v, on GitHub's rate limit alone, which is spent until %s", failedError(e.Failed), e.Until.UTC().Format(time.RFC3339))
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd commander, tags tagResolver, att attestationSource) error {
@@ -103,7 +116,8 @@ type Image struct {
 // Verify is verify-pins -holos holosDir -deploy deployDir: it checks every
 // cluster's pins in holosDir/pins and every reference in deployDir, a
 // directory per cluster, prints what verify-pins prints to stdout, and
-// returns the images that passed. It fails if any check fails. It needs cue
+// returns the images that passed. It fails if any check fails, with a
+// *RateLimitedError if GitHub's rate limit is all that failed. It needs cue
 // and gh on PATH and the network. gh needs no sign-in: the attestations are
 // read from GitHub's API without a token, or with GH_TOKEN where it is set.
 func Verify(ctx context.Context, holosDir, deployDir string, stdout io.Writer) ([]Image, error) {
@@ -115,6 +129,9 @@ func verify(ctx context.Context, holosDir, deployDir string, stdout io.Writer, c
 	failed, err := c.verifyAll(ctx, stdout, true)
 	if err != nil {
 		return nil, err
+	}
+	if failed > 0 && c.limited == failed {
+		return c.verified, &RateLimitedError{Failed: failed, Until: c.limitedUntil}
 	}
 	if failed > 0 {
 		return c.verified, failedError(failed)

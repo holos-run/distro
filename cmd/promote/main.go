@@ -84,7 +84,9 @@
 // gh on PATH and the network to ghcr.io and the GitHub API. It needs no
 // GitHub credential: it reads the attestations of the public repositories
 // it checks without a token, and gh verifies them offline. GH_TOKEN, where
-// set, only raises the API's rate limit. Commit signatures need gpg.
+// set, only raises the API's rate limit. Where that limit is all that refused
+// the promotion, the result's retryAt says when it is over. Commit signatures
+// need gpg.
 //
 // # The gates
 //

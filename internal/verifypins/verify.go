@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // commander runs a program in dir and returns its standard output. An error
@@ -50,6 +51,11 @@ type checker struct {
 
 	// verified collects the subjects that passed, for Verify.
 	verified []Image
+
+	// limited counts the checks that failed on GitHub's rate limit and on
+	// nothing else, and limitedUntil is the latest time one of them may pass.
+	limited      int
+	limitedUntil time.Time
 }
 
 var (
@@ -128,8 +134,14 @@ func (c *checker) verifyAll(ctx context.Context, stdout io.Writer, scan bool) (i
 	}
 	all := ss.sorted()
 	for _, s := range all {
-		if problems := c.check(ctx, s); len(problems) > 0 {
+		if problems, limit := c.check(ctx, s); len(problems) > 0 {
 			failed++
+			if limit != nil {
+				c.limited++
+				if limit.until.After(c.limitedUntil) {
+					c.limitedUntil = limit.until
+				}
+			}
 			fmt.Fprintln(stdout, s.failLine(problems))
 			continue
 		}
@@ -168,8 +180,9 @@ func ghVerifyArgs(s subject, bundle string) []string {
 	}
 }
 
-// check returns what is wrong with one image, nothing if it passes.
-func (c *checker) check(ctx context.Context, s subject) []string {
+// check returns what is wrong with one image, nothing if it passes, and the
+// rate limit if that is all that is wrong.
+func (c *checker) check(ctx context.Context, s subject) ([]string, *rateLimitError) {
 	var problems []string
 
 	tag := tagOf(s.version)
@@ -181,11 +194,15 @@ func (c *checker) check(ctx context.Context, s subject) []string {
 		problems = append(problems, fmt.Sprintf("%s:%s is %s, not this digest; pin the version's digest", s.image, tag, got))
 	}
 
+	var limit *rateLimitError
 	if err := c.verifyAttestation(ctx, s); err != nil {
+		if len(problems) == 0 {
+			errors.As(err, &limit)
+		}
 		problems = append(problems, fmt.Sprintf("no attestation of %s@%s by %s@%s on a GitHub-hosted runner: %v",
 			s.image, s.digest, s.signerWorkflow(), releaseRef, err))
 	}
-	return problems
+	return problems, limit
 }
 
 // verifyAttestation fetches the attestations the image's repository holds

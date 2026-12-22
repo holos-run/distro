@@ -142,17 +142,20 @@ func (p *promoter) logf(format string, args ...any) {
 // result is what promote writes to stdout, as JSON, whether it promoted or
 // refused.
 type result struct {
-	Cluster         string            `json:"cluster"`
-	Revision        string            `json:"revision"`
-	Tag             string            `json:"tag"`
-	Main            string            `json:"main"`
-	Builder         string            `json:"builder,omitempty"`
-	Promoted        bool              `json:"promoted"`
-	AlreadyPromoted bool              `json:"alreadyPromoted,omitempty"`
-	Last            *lastPromoted     `json:"last"`
-	Gates           []gateResult      `json:"gates"`
-	Components      *promotedArtifact `json:"components,omitempty"`
-	Apps            *promotedArtifact `json:"apps,omitempty"`
+	Cluster         string        `json:"cluster"`
+	Revision        string        `json:"revision"`
+	Tag             string        `json:"tag"`
+	Main            string        `json:"main"`
+	Builder         string        `json:"builder,omitempty"`
+	Promoted        bool          `json:"promoted"`
+	AlreadyPromoted bool          `json:"alreadyPromoted,omitempty"`
+	Last            *lastPromoted `json:"last"`
+	Gates           []gateResult  `json:"gates"`
+	// RetryAt is when the same promotion may pass, for a refusal by the pins
+	// gate alone that GitHub's rate limit alone caused.
+	RetryAt    *time.Time        `json:"retryAt,omitempty"`
+	Components *promotedArtifact `json:"components,omitempty"`
+	Apps       *promotedArtifact `json:"apps,omitempty"`
 }
 
 type gateResult struct {
@@ -305,8 +308,10 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	// The pins: verify-pins over the source commit's pins and the
 	// components artifact's files.
 	var images []verifypins.Image
+	var limit *verifypins.RateLimitedError
 	if candOK && revKnown {
 		images, err = p.checkPins(ctx, c, arts.comps())
+		errors.As(err, &limit)
 		gate(gatePins, err, fmt.Sprintf("verify-pins passed on %s's pins at %s and the components artifact", c.Cluster, short(c.Revision)))
 	} else {
 		skip(gatePins, "the candidate did not pass")
@@ -327,6 +332,10 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		}
 	}
 	if len(failed) > 0 {
+		if limit != nil && len(failed) == 1 {
+			until := limit.Until.UTC()
+			res.RetryAt = &until
+		}
 		return res, failed
 	}
 

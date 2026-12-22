@@ -39,7 +39,7 @@ func (c *checker) bump(ctx context.Context, stdout io.Writer, pin, version strin
 		return fmt.Errorf("resolving %s:%s: %w", comp.image, tag, err)
 	}
 	s := subject{component: comp, version: version, digest: digest, pinned: clusters}
-	if problems := c.check(ctx, s); len(problems) > 0 {
+	if problems, _ := c.check(ctx, s); len(problems) > 0 {
 		fmt.Fprintln(stdout, s.failLine(problems))
 		return fmt.Errorf("refusing to pin %s %s: %s", pin, version, problems[0])
 	}

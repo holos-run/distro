@@ -301,16 +301,17 @@ func (k *kubeJobs) render(ctx context.Context, req Request, site string, beat fu
 		return nil, err
 	}
 	base := "/apis/batch/v1/namespaces/" + k.namespace + "/jobs"
-	if err := k.call(ctx, http.MethodPost, base, job, nil); err != nil {
-		return nil, fmt.Errorf("creating the render job: %w", err)
-	}
 	// The Job and its pod go when the render is done, or given up on: the
-	// next render starts from nothing.
+	// next render starts from nothing. That includes a render given up on
+	// while the Job was being made, whose answer never came.
 	defer func() {
 		dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = k.call(dctx, http.MethodDelete, base+"/"+name+"?propagationPolicy=Background", nil, nil)
 	}()
+	if err := k.call(ctx, http.MethodPost, base, job, nil); err != nil {
+		return nil, fmt.Errorf("creating the render job: %w", err)
+	}
 	t := time.NewTicker(k.poll)
 	defer t.Stop()
 	for {
