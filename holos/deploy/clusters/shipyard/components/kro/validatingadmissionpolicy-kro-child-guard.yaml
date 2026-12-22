@@ -131,7 +131,7 @@ spec:
       label, so no instance of KRO owns it'''
     reason: Forbidden
   - expression: request.operation != 'UPDATE' || variables.release || variables.oldApplyset
-      == variables.applyset || variables.adopts
+      == variables.applyset
     messageExpression: '''KRO may not adopt '' + request.resource.resource + '' ''
       + (variables.namespaced ? variables.ns + ''/'' : '''') + request.name + '':
       it exists and does not carry the applyset.kubernetes.io/part-of label of the
@@ -227,7 +227,7 @@ spec:
       == ''ProjectRoot'' && variables.obj.metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'') || (variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == '''' && variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      != '''' && (request.operation != ''UPDATE'' || variables.adopts || (oldObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      != '''' && (request.operation != ''UPDATE'' || (oldObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       == ''ProjectRoot'' && oldObject.metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'' && oldObject.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == '''' && oldObject.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -236,7 +236,7 @@ spec:
       && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       && variables.obj.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      && (request.operation != ''UPDATE'' || variables.adopts || oldObject.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
+      && (request.operation != ''UPDATE'' || oldObject.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
       || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''keycloak.holos.run'' && request.resource.resource
@@ -274,11 +274,7 @@ spec:
       || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
       == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''-holos-broker-seed'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
-      == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
-      object.roleRef.name == ''holos-broker-seed'' && size(object.?subjects.orValue([]))
-      == 1 && object.subjects[0].kind == ''ServiceAccount'' && object.subjects[0].?namespace.orValue('''')
-      == ''holos-broker'' && object.subjects[0].name == ''holos-broker''))) || (variables.ns
+      + ''-holos-broker-seed'' && !(request.operation != ''DELETE'')) || (variables.ns
       == ''seabank-authenticator'' && (request.resource.group == ''authenticator.holos.run''
       && request.resource.resource == ''groupgrants'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''.delegated-writes'' && (!(request.operation != ''DELETE'') || (object.spec.?backendRef.?name.orValue('''')
@@ -333,16 +329,16 @@ spec:
       of its name, labelled console.holos.run/project-root; in that namespace its
       owner group\''s Group and GroupMembership of the realm\''s Instance, its RoleBinding
       of admin to the owner group alone, its RoleBinding of delegated-writes-contracts
-      to the writes impersonator alone, its RoleBinding of holos-broker-seed to the
-      platform broker alone and its ConfigMap project; its GroupGrant in seabank-authenticator
-      of its owner group alone for the Backend delegated-writes; its ResourceQuota
-      platform-quota-ask-site-owners and LimitRange platform-default there; its GroupGrant
-      project-<name> in seabank-authenticator of its owner group alone for the Backend
-      kubernetes; its kubectl identity ClusterRole of impersonate alone on its owners
-      and its owner group; its ReferenceGrant in keycloak from those two kinds there
-      to the realm\''s Instance; and its identity ClusterRole of impersonate:user-info
-      alone on its owners, its owner group and the delegated writes\'' userextras,
-      each named for the root, and each already the root\''s if it exists'''
+      to the writes impersonator alone and its ConfigMap project; its GroupGrant in
+      seabank-authenticator of its owner group alone for the Backend delegated-writes;
+      its ResourceQuota platform-quota-ask-site-owners and LimitRange platform-default
+      there; its GroupGrant project-<name> in seabank-authenticator of its owner group
+      alone for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
+      alone on its owners and its owner group; its ReferenceGrant in keycloak from
+      those two kinds there to the realm\''s Instance; and its identity ClusterRole
+      of impersonate:user-info alone on its owners, its owner group and the delegated
+      writes\'' userextras, each named for the root, and each already the root\''s
+      if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||
@@ -371,25 +367,20 @@ spec:
       == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
       == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
       != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      + '-delegated-writes')) && (object.roleRef.name != 'holos-broker-seed' || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      + '-delegated-writes'))) || (request.resource.resource == 'groupgrants' && (object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
       == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
       == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      + '-holos-broker-seed'))) || (request.resource.resource == 'groupgrants' &&
-      (object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot'
-      && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run'
-      && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != '') && request.name
-      in ['' + object.metadata.?labels[?'kro.run/instance-name'].orValue('') + '.delegated-writes',
-      'project-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('') +
-      '']) || (request.resource.resource != 'clusterroles' && request.resource.resource
+      != '') && request.name in ['' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '.delegated-writes', 'project-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '']) || (request.resource.resource != 'clusterroles' && request.resource.resource
       != 'rolebindings' && request.resource.resource != 'groupgrants')
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': only a ProjectRoot\''s identity ClusterRole
       may carry the label console.holos.run/aggregate-to-delegated-writes-identity,
       only its kubectl identity ClusterRole the label console.holos.run/aggregate-to-kubectl-identity,
-      only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts
-      or holos-broker-seed, and only a ProjectRoot may write a GroupGrant, its own'''
+      only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts,
+      and only a ProjectRoot may write a GroupGrant, its own'''
     reason: Forbidden
   - expression: '!(request.resource.group == '''' && request.resource.resource in
       [''resourcequotas'', ''limitranges'']) || (variables.obj.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
@@ -409,11 +400,11 @@ spec:
       or be aggregated'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
-      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","delegated-writes-contracts","holos-broker-seed"])
+      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","delegated-writes-contracts"])
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a RoleBinding KRO writes binds one of the
-      ClusterRoles admin, delegated-writes-contracts, holos-broker-seed alone'''
+      ClusterRoles admin, delegated-writes-contracts alone'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')
@@ -444,17 +435,3 @@ spec:
     name: ns
   - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"]}'
     name: platform
-  - expression: request.operation == 'UPDATE' && variables.oldApplyset == '' && ((request.resource.group
-      == '' && request.resource.resource == 'namespaces' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
-      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
-      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      == request.name && oldObject.metadata.?labels[?'console.holos.run/adopt'].orValue('')
-      == request.name) || (variables.namespaced && namespaceObject.metadata.?labels[?'console.holos.run/adopt'].orValue('')
-      == request.namespace && ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
-      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
-      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      == request.namespace) || (object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
-      == 'HolosAgent' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
-      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-namespace'].orValue('')
-      == request.namespace))))
-    name: adopts

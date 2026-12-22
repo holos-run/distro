@@ -17,7 +17,6 @@ rules:
   resourceNames:
   - admin
   - delegated-writes-contracts
-  - holos-broker-seed
   resources:
   - clusterroles
   verbs:
