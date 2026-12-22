@@ -1,7 +1,5 @@
 package holos
 
-import "list"
-
 // keycloak is the platform's one identity provider (interview Q11): Keycloak
 // 26.8.2, run by the Keycloak Operator (the keycloak-operator component) from
 // the Keycloak resource here, with its own one-instance CloudNativePG
@@ -44,24 +42,6 @@ let DB = "keycloak-db"
 // CloudNativePG leaves disabled by default.
 let Database = "keycloak"
 let Owner = "keycloak"
-
-// Registration is the rule that sends an MCP client's registration to the
-// Holos API (HolosAPI.registration, components/holos-api.cue) in place of the
-// server, on both Gateways, where the cluster runs the API. A POST alone:
-// any other request on the path goes on to Keycloak, or on the second
-// Gateway nowhere. The API's namespace grants the reference
-// (components/holos-api).
-let Registration = [if HolosAPI.enabled {
-	matches: [{
-		method: "POST"
-		path: {type: "Exact", value: HolosAPI.registration.keycloakPath}
-	}]
-	filters: [{
-		type: "URLRewrite"
-		urlRewrite: path: {type: "ReplaceFullPath", replaceFullPath: HolosAPI.registration.path}
-	}]
-	backendRefs: [{name: HolosAPI.server, namespace: HolosAPI.namespace, port: HolosAPI.port}]
-}]
 
 // Admin is the bootstrap admin's username. The operator's own default is
 // temp-admin, for an admin meant to be replaced by hand. This one is not: it
@@ -365,24 +345,24 @@ holos: spec: tasks: (#ResourcesTasks & {
 				// the one URL.
 				parentRefs: [IngressGateway.parentRef, if PublicNames.enabled {PublicNames.parentRef}]
 				hostnames: [IngressGateway.hosts.keycloak, if PublicNames.enabled {PublicNames.hosts.keycloak}]
-				rules: list.Concat([Registration, [{backendRefs: [{name: KC.service, port: KC.port}]}]])
+				rules: [{backendRefs: [{name: KC.service, port: KC.port}]}]
 			}
 		}
 
 		// What the second Gateway serves of Keycloak (PublicNames.paths), and
-		// nothing else but client registration, which the Holos API answers:
-		// not the sign-in page, the admin console, the admin API or the
-		// master realm.
+		// nothing else: not the sign-in page, the admin console, the admin
+		// API or the master realm. Client registration has a route of its
+		// own, to the Holos API (HolosAPI.registration).
 		if PublicNames.open {
 			HTTPRoute: "\(KC.name)-public": {
 				metadata: namespace: Namespace
 				spec: {
 					parentRefs: [PublicNames.gateway.#ParentRef & {sectionName: "keycloak"}]
 					hostnames: [PublicNames.hosts.keycloak]
-					rules: list.Concat([Registration, [{
+					rules: [{
 						matches: (PublicNames.#Matches & {service: "keycloak"}).out
 						backendRefs: [{name: KC.service, port: KC.port}]
-					}]])
+					}]
 				}
 			}
 		}

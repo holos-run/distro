@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1378d15cf5f8dcb536d7704cfd12fb04e780a135a788cd3954474a9ce7d6c6b3",
+  "tree": "d0f2f854ba8b6448c08d1f8c58128608a4be038a1981a5822a86659c6889131d",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -12150,7 +12150,7 @@
     {
       "path": "clusters/marina/components/keycloak/httproute-keycloak-public.yaml",
       "digest": {
-        "sha256": "047dc5cd6df86f29b25022501affe71caaaa196dc58e54ccd003cf2a51dcef81"
+        "sha256": "ccefa09eeed33472425186c7856ce7c9fc5ba9dc832104f56c77be1bdb9816f0"
       },
       "component": "marina:keycloak",
       "task": "marina:keycloak:slice"
@@ -12158,7 +12158,7 @@
     {
       "path": "clusters/marina/components/keycloak/httproute-keycloak.yaml",
       "digest": {
-        "sha256": "8af20b100ea484c681fa6b69fe2ec18e1d7436a1e18ac5a53bd0a0fecc8be31c"
+        "sha256": "6bdc51757920d4b39b1f40236b2cd508997746d64258648744e9466dfa2527c4"
       },
       "component": "marina:keycloak",
       "task": "marina:keycloak:slice"
