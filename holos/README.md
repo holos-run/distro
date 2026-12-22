@@ -7520,7 +7520,13 @@ the providers break a rule of `apps.#Check`.
   names `holos-broker`, each root also binds the broker's seeding role
   `holos-broker-seed` in its namespace (`<name>-holos-broker-seed`); `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
-  `project` in a namespace labelled as a root's. `project-root-pairing` lets a
+  `project` in a namespace labelled as a root's. `project-root-released`
+  holds where KRO labelled a root's namespace
+  `console.holos.run/released: "true"`, which it does while the root has
+  `releasedAt`: no person writes, or connects to a pod, there, whatever
+  RoleBinding they made by hand, nor does a ServiceAccount but the
+  platform's own and the namespace's running workloads; the site's owners
+  pass, and a read is never refused. `project-root-pairing` lets a
   person, a name with the `oidc:` prefix, write a contract kind in a
   namespace labelled as a root's only as an owner its ConfigMap `project`
   lists, read by `paramRef` and refused when it is missing; it goes by the

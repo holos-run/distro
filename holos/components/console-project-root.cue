@@ -68,7 +68,11 @@ import "list"
 // impersonator's identity grant; the broker deletes them itself at the
 // release, with the project agent, and KRO renders them again once a claim
 // before deleteAt clears
-// the release.
+// the release. A RoleBinding a person made by hand stays, so the definition
+// also labels the namespace as released (releasedLabel), where
+// project-root-released refuses every write by a person until the project is
+// claimed again. Admission never sees a read, so such a RoleBinding still
+// reads what it names until the namespace is deleted.
 //
 // A delegated write is an owner's alone (Delegated_Writes interview Q4): the
 // editors are in neither the writes impersonator's identity grant nor the
@@ -125,6 +129,11 @@ ProjectRoot: {
 	// and KRO's own instance labels on the Namespace say the same thing in
 	// labels no definition can set.
 	namespaceLabel: "console.holos.run/project-root"
+
+	// releasedLabel is the label of the Namespace a root makes that says
+	// whether the root is released, "true" or "false". The policy
+	// policies.released holds in the namespaces where it is "true".
+	releasedLabel: "console.holos.run/released"
 
 	// configMap is the ConfigMap in the root's namespace that describes the
 	// project, as a ProjectClaim's does (#ClaimRender, components/project):
@@ -383,6 +392,9 @@ ProjectRoot: {
 		// configMap lets only KRO write the ConfigMap project in a namespace
 		// that carries a root.
 		configMap: "project-root-configmap-guard"
+		// released refuses the writes of people, and of ServiceAccounts
+		// they could hold a token of, in a released root's namespace.
+		released: "project-root-released"
 		// pairing lets a person write a contract kind in a root's namespace
 		// only as one of its owners.
 		pairing: "project-root-pairing"
