@@ -56,7 +56,8 @@ Temporal: {
 	// images are the server, the distro's build, and the upstream admin
 	// tools and web UI, by index digest. Only the server is rebuilt, for its
 	// authorizer; what Temporal needs of the platform, the private root, each
-	// pod mounts.
+	// pod mounts. The web UI's version is the pin's own, not the chart's
+	// web.image.tag.
 	images: {
 		server: {
 			repository: "ghcr.io/holos-run/temporal-server"

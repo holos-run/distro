@@ -13,7 +13,7 @@ import (
 
 // memberClusterReads are the cluster-scoped, read-only APIs a member may call
 // with a namespace role and no system role. They are the ones temporalio/ui
-// 2.56.1 calls before it shows a namespace, in routes/(app)/+layout.ts:
+// 2.58.1 calls before it shows a namespace, in routes/(app)/+layout.ts:
 // ListNamespaces (fetchNamespaces, GET /api/v1/namespaces) and GetClusterInfo
 // (fetchCluster, GET /api/v1/cluster-info). Its third, GetSystemInfo
 // (fetchSystemInfo), is a health check the default authorizer always allows
