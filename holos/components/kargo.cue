@@ -4,7 +4,7 @@ package holos
 // planning project): one Kargo per cluster, which watches the cluster's own
 // registry and promotes what it finds into the cluster's own Argo CD by
 // digest. The names the kargo component and the private CA's entry for its
-// webhook share.
+// webhook share, and its web UI's.
 //
 // To bump a cluster, set its pins.kargo to the release's version, which the
 // chart's version and appVersion both are, the image's index digest and the
@@ -29,8 +29,9 @@ Kargo: {
 		tag?:       string
 	}
 
-	// namespace holds Kargo's controllers and webhook server, outside the
-	// mesh: the controller reaches the API server and the cluster's Quay
+	// namespace holds Kargo's controllers, webhook server and API server,
+	// outside the mesh, but for the API server's pod (api, below): the
+	// controller reaches the API server and the cluster's Quay
 	// through the ingress gateway, over TLS, and the API server reaches the
 	// webhook. release is the Helm release, which the chart names nothing
 	// after: its objects are kargo-<part> whatever the release is called.
@@ -59,6 +60,27 @@ Kargo: {
 		service:     "kargo-webhooks-server"
 		certificate: "kargo-webhooks-server"
 		secret:      "kargo-webhooks-server-cert"
+	}
+
+	// api is Kargo's API server, which serves the web UI at
+	// kargo.<ingressDomain>, a link on the start page. It names its Service,
+	// whose port 80 is the chart's, the pod's port, the public Keycloak
+	// client a person signs in through and its callback, the page the UI
+	// finishes the sign-in on, and admins, the group whose members are
+	// Kargo's admins, who may approve and promote Freight: the platform's
+	// owners, by full path as the groups claim has it. Nobody else is given a
+	// role, so Kargo refuses every request of anyone else who signs in.
+	api: {
+		service:  "kargo-api"
+		port:     80
+		podPort:  8080
+		clientId: "kargo"
+		admins:   Keycloak.groups.owners.path
+		if Takes.kargo {
+			host:     IngressGateway.hosts.kargo
+			url:      "https://\(host)"
+			callback: "\(url)/login"
+		}
 	}
 
 	// The versions, from the cluster's pin, which only a cluster that names

@@ -17,6 +17,3 @@ subjects:
 - kind: ServiceAccount
   name: kargo-admin
   namespace: kargo
-- kind: ServiceAccount
-  name: kargo-api
-  namespace: kargo

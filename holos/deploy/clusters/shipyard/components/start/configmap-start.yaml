@@ -19,6 +19,10 @@ data:
             url: https://hello.shipyard.bank.internal/
             description: An echo service, to check the path through the ingress gateway
             group: Platform
+          - title: Kargo
+            url: https://kargo.shipyard.bank.internal/
+            description: 'What has been promoted to the cluster, and what is waiting: approve and promote as a platform owner'
+            group: Platform
           - title: 'Keycloak: Bank of the Salish Sea'
             url: https://keycloak.shipyard.bank.internal/realms/default/account/
             description: 'Your own account in the platform''s realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself'

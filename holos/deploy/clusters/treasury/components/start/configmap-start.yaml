@@ -23,6 +23,10 @@ data:
             url: https://kagent.treasury.bank.internal/
             description: Agents that run on Agent Substrate
             group: Platform
+          - title: Kargo
+            url: https://kargo.treasury.bank.internal/
+            description: 'What has been promoted to the cluster, and what is waiting: approve and promote as a platform owner'
+            group: Platform
           - title: 'Keycloak: Bank of the Salish Sea'
             url: https://keycloak.treasury.bank.internal/realms/default/account/
             description: 'Your own account in the platform''s realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself'
