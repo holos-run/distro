@@ -162,8 +162,8 @@ jobs:
       # TestRouterAdmitsProxyClient runs here: it reads the committed render
       # and each cluster's vendored Substrate tree,
       # holos/vendor/substrate/<commit>.
-      # TestProviderInterface and TestSyncLevelHoles need cue alone, which this job has not got,
-      # so they are skipped here too and run in the Render job's rendertest step.
+      # TestProviderInterface needs cue alone, which this job has not got,
+      # so it is skipped here too and runs in the Render job's rendertest step.
       # cmd/render's TestSiteRender renders with the tools too, and is
       # skipped here; it runs in the Render job's site render step.
       - name: test
@@ -644,11 +644,16 @@ jobs:
       # one change at a time, a second document and a changed sha256 among
       # them, and checks that the component refuses each, with its sentence
       # (components/holos-agent).
+      #
+      # TestCapabilityAdmissionRefuses checks what the admission rule of a
+      # platform team's own capability does not take: a cluster with no
+      # holos-api, a kind of holos-api or of Kubernetes, and an exemption for
+      # a person (holos/components/capability-admission.cue).
 
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestSyncLevelHoles' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site
@@ -698,7 +703,10 @@ jobs:
       # (holos/components/console-project-root); and TestHolosBrokerRights
       # the platform broker's seeding Secret and the policy that holds its
       # patch of a Namespace to one label (holos/components/holos-broker).
-      # setup-envtest, at a
+      # TestCapabilityAdmission evaluates #CapabilityAdmission, the admission
+      # rule of a platform team's own capability, with cue, and checks who may
+      # make and change one in each state of the Capability
+      # (holos/components/capability-admission.cue). setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -709,7 +717,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
 
       # The gate on a change to the App's definition (holos/README.md,
       # Changing the App definition), against the definition in force: main
