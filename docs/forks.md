@@ -3,13 +3,12 @@
 docsite: false
 ---
 
-# The Substrate, kagent, flyctl and onyx-foss forks
+# The Substrate, kagent and onyx-foss forks
 
 The distro builds Agent Substrate and kagent from forks in the holos-run
-organization, not from the upstream repositories directly. The flyctl fork is
-the CLI a person runs against machines-api, and the platform builds nothing
-from it. The onyx-foss fork is the demo stack that fly deploys onto
-machines-api, and the platform builds nothing from it either. A fork gives the
+organization, not from the upstream repositories directly. The onyx-foss fork
+is the sample stack of the Holos API, and this repository builds nothing from
+it. A fork gives the
 distro a place to carry a change upstream has not taken yet, and a commit it controls
 for every pin.
 
@@ -17,7 +16,6 @@ for every pin.
 | --- | --- |
 | [holos-run/substrate](https://github.com/holos-run/substrate) | [agent-substrate/substrate](https://github.com/agent-substrate/substrate) |
 | [holos-run/kagent](https://github.com/holos-run/kagent) | [kagent-dev/kagent](https://github.com/kagent-dev/kagent) |
-| [holos-run/flyctl](https://github.com/holos-run/flyctl) | [superfly/flyctl](https://github.com/superfly/flyctl) |
 | [holos-run/onyx-foss](https://github.com/holos-run/onyx-foss) | [onyx-dot-app/onyx-foss](https://github.com/onyx-dot-app/onyx-foss) |
 
 The forks are public, since a fork of a public repository cannot be private.
@@ -29,7 +27,6 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
-| holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
 kagent has two rows because a kagent bump moves one cluster at a time:
@@ -37,9 +34,8 @@ every cluster pins `92142503` on `holos-2026-12-16`, and `c1dbae1b` on
 `holos-2026-11-25` was cartography's, the last cluster on it, which was
 destroyed on 2026-12-09, so no cluster pins it now.
 
-No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
-builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
-the demo's Onyx from, as What each fork carries says.
+No cluster pins a commit of onyx-foss. The onyx-foss row names the branch its
+images are built from, as What each fork carries says.
 
 The Substrate pin is upstream's release v1.1.0, `16a64bfc`, of 2026-12-15, on
 its `release-1.1` branch, with the three commits below. v1.1.0 is release
@@ -114,11 +110,8 @@ mount, and the branch a pull request to upstream starts from.
   default), so it refuses to restore a gVisor actor with a DurableDir from a
   MEMORY snapshot taken before the bump.
 
-  machines-api writes the sizes from the Machine's memory and `[mounts]`'
-  `initial_size` from v0.31.0 on. A cluster takes v0.31.0 or later only
-  together with this commit: on
-  `e54c359a` the sizes are ignored, and the release's `mount-memory` finding
-  says something that is not true there.
+  A caller that sets `size_bytes` needs this commit on its cluster: on
+  `e54c359a` the size is ignored.
 
   The gVisor worker pods keep no memory limit, as a second fence around the
   sandboxes. A limit would cover them, since each sandbox's cgroup is a child
@@ -168,14 +161,9 @@ mount, and the branch a pull request to upstream starts from.
   change is proposed upstream; the fork drops the commit once upstream takes
   it, and carries it through each rebase until then.
 
-  machines-api copies the proto from this commit, as `daccfce3` had it, from
-  `v0.32.0` on. A cluster takes the two together. An older ateapi refuses a rule
-  whose only effect is `set_headers`, and an older gateway ignores the field,
-  so a member's requests would go out with whatever value the actor sent. An
-  older machines-api's copy of the API reads the field as unknown and fails
-  its credential check closed on any policy that has it. Rolling Substrate
-  back while policies hold `set_headers` has the same effects, so remove
-  those rules first.
+  Nothing in this repository sets `set_headers` since machines-api, which
+  wrote it for the members of a set of apps, was removed on 2026-12-23. The
+  next rebase can drop this commit, unless something uses the field by then.
 
 - **The wakeup probe backs off.** `93bc4641`, on top of `3cf0b799`
   ([holos-run/substrate#1](https://github.com/holos-run/substrate/pull/1)).
@@ -229,94 +217,6 @@ The kagent fork carries three commits on top of upstream's v1.0.2 on
   `pins.kagent.authorizer` ([holos/README.md](../holos/README.md), The agent).
   The fork carries it until upstream takes an authorizer of its own.
 
-The flyctl fork carries eight commits on top of upstream `master` as of
-2026-12-09, `6b82b844086af9a3b8f0d62046e28e21328c5a98`, 10 commits past the tag
-v0.5.30. machines-api's tests pin a stock v0.5.19, so they do not cover this
-base:
-
-- **flyctl reads the app domain from `FLY_APP_DOMAIN`.** Upstream prints an
-  app's host as `<app>.fly.dev` wherever it names one: the `Hostname:` line
-  after `fly launch` creates an app, the Visit line of `fly launch` and
-  `fly deploy`, `fly apps open`, and the `APP_FQDN` and `APP_URL` the launch
-  scanners write. The commit reads the domain in one helper,
-  `appconfig.AppHostname`, with `fly.dev` when the variable is unset or
-  empty. `kubectl machines env` sets it to the cluster's app domain, such as
-  `app.shipyard.bank.internal`, so the fork's `fly launch` prints the app's
-  real URL. A stock flyctl ignores the variable and prints `fly.dev`, as
-  before. The same change is proposed upstream; the fork drops the commit once
-  upstream takes it.
-- **fly chooses the kind of app on a Holos platform.** `fly apps create` and
-  `fly launch` take `--kind`, `--param k=v` and `--root <app>`, sent as an
-  optional `holos` object on `POST /apps`, which machines-api 0.25.0 reads
-  against its AppKind records. fly.toml keeps them in a `[holos]` section,
-  with a comment saying only the holos-run fly reads it, and `fly deploy`
-  creates a missing app from it. `fly kinds list` and `fly kinds show <kind>`
-  read the platform's kinds from `/v1/kinds`. The new code is in
-  `internal/holos/`, `internal/command/kinds/`, `internal/appconfig/holos.go`
-  and `internal/command/launch/holos.go`, with one-line hooks in upstream's
-  files, so a rebase carries it easily. Nothing changes against Fly.io: the
-  `holos` object is left out when unset, and `fly launch` asks for kinds only
-  when a flag, a `[holos]` section, `FLY_FLAPS_BASE_URL` or
-  `FLY_APP_DOMAIN` is present. Upstream has no use for it, so it stays in
-  the fork.
-- **fly status and fly apps list show kinds and sets.** machines-api 0.41.0
-  adds an optional `holos` object to `GetApp` and `ListApps`: the app's
-  kind, the root of the set it joined and, in `GetApp` of a root, its
-  members. `fly status` shows them as Kind, Root and Members lines, each of
-  the layer's own apps marked `(layer)`, and `fly apps list` as KIND and
-  ROOT columns, with the same keys under `--json`. The code is in
-  `internal/holos/apps.go`, with small hooks in
-  `internal/command/status/machines.go` and `internal/command/apps/list.go`.
-  Against Fly.io nothing changes: `fly status` makes its extra `GetApp` and
-  `fly apps list` decodes `ListApps` itself, with flaps' retries, only when
-  `FLY_FLAPS_BASE_URL` or `FLY_APP_DOMAIN` is set, and the lines, columns
-  and keys appear only when the answer carries them. It stays in the fork.
-- **fly kinds list selects kinds by label.** `--selector`, or `-l`, takes a
-  Kubernetes label selector, such as `capability.holos.run/sets`, and the
-  table gets a Capabilities column. It stays in the fork.
-- **flyctl does not communicate with LaunchDarkly.** Upstream asks
-  LaunchDarkly for Fly.io's feature flags when a command runs, polls it every
-  30 seconds after that, and asks again when the agent builds a tunnel. Each
-  request carries the organization's and the user's numeric ids. The commit
-  leaves `evalURL` in `internal/launchdarkly/launchdarkly.go` empty, and
-  `updateFeatureFlags`, which every client goes through, sends nothing while
-  it is. Each flag then reads as the default its caller gives, as it does
-  upstream when LaunchDarkly is unreachable. `TestNoCommunicationByDefault`
-  fails if a rebase brings the URL back. It stays in the fork.
-- **fly mpg takes a Holos token on a Holos platform.** Every `fly mpg`
-  subcommand runs `requireMacaroonToken`, which refuses a token that is not a
-  Fly.io macaroon, so a Holos token stopped every one before it called
-  machines-api. The commit returns early from that check when
-  `holos.OnHolosPlatform()` is true, as the fork's other Holos changes test,
-  and refuses `fly mpg connect` and `fly mpg proxy` up front there, with a
-  sentence to attach the cluster to an app instead, since both need a
-  WireGuard network the platform does not offer. Against Fly.io the check is
-  unchanged. The code is in `internal/command/mpg/holos.go`, with a three-line
-  hook in `mpg.go` and one preparer added in `connect.go` and `proxy.go`.
-  `TestHolosTokenListsClusters` runs `fly mpg list` with a JWT against a test
-  server and fails if a rebase loses the hook. It is the first Holos change
-  that refuses something rather than adds it: a Fly.io user who sets
-  `FLY_FLAPS_BASE_URL` or `FLY_APP_DOMAIN` for another reason gets the
-  connect and proxy refusal. It stays in the fork.
-- Two small commits fix `fly kinds show`, which padded lines past the
-  terminal, and use the Onyx kinds' current names in examples and tests.
-
-The fork's `master` has no commits of its own. A rebase reads upstream's
-`master` directly, so the fork's can be behind it. Build the fork as upstream's
-release does:
-
-```sh
-git clone https://github.com/holos-run/flyctl  # checks out holos
-cd flyctl
-b=github.com/superfly/flyctl/internal/buildinfo
-CGO_ENABLED=0 go build -tags production -o ~/.local/bin/fly \
-  -ldflags "-X $b.buildVersion=0.5.30-holos.2 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
-```
-
-`fly version` then prints `v0.5.30-holos-2` and the fork's commit. The version
-is the newest upstream tag the branch contains, and the number of the fork's
-build on it.
-
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
 `WorkerAssignment.actor_execution_uid` and
@@ -343,44 +243,33 @@ rather than through `kagent install`.
 
 ### onyx-foss
 
-The onyx-foss fork is the demo's stand-in for a customer's stack: Onyx, an AI
+The onyx-foss fork is the sample of a customer's stack: Onyx, an AI
 assistant on FastAPI, PostgreSQL, Valkey and OpenSearch, from the
 `onyx-dot-app/onyx-foss` mirror, whose top-level `LICENSE` is MIT only. Its
 `main` is upstream's mirror. `holos`, first pushed as `holos-2026-12-04`,
 was cut from upstream `main` at `8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e`
 and carries the fork's commits on top. It carries:
 
-- **A compose and a fly.toml for fly**, in `deployment/fly/`: one for a
-  preview that holds its own data (kind `onyx-standalone-v2`, Onyx Lite) and one
-  for a preview that joins a persistence layer (kind `onyx-app`). They keep
-  the limits flyctl and machines-api set: one service with `build`, nginx named
-  `app` on port 80, upstreams on `127.0.0.1`, no files, healthchecks,
-  `depends_on`, `user` or interpolation, and at most 32 env entries a
-  container. `deployment/fly/README.md` counts the entries and lists the fly
-  secrets each preview needs.
-- **A workflow that builds two images**, `.github/workflows/holos-images.yml`,
-  on a push to `holos` or a `holos-*` branch: `ghcr.io/holos-run/onyx-nginx`,
-  nginx with Onyx's config rendered for `127.0.0.1`, and
-  `ghcr.io/holos-run/onyx-model-server`, the model server with CPU torch and
-  the default embedding model baked in. Each is tagged with the branch name and
-  `sha-<long sha>`. machines-api copies both into the app's Quay organization.
+- **Onyx on the Holos API**, in `deployment/holos/`: the kinds of its layers
+  and of its stack, and the sources of the images they run. Its `README.md`
+  says what each is, and how a pull request gets a preview.
+- **The workflows that build the images**, `.github/workflows/holos-images.yml`
+  on a push to `holos` or a `holos-*` branch, and one for the images of a pull
+  request. The images are in `ghcr.io/holos-run`.
 - **`SKIP_SETUP_ONYX_ON_STARTUP`**, which stops the api server from running
-  `setup_onyx` at start, so previews that share a persistence layer do not
-  race on its writes. The default is unchanged.
+  `setup_onyx` at start, so previews that share a layer do not race on its
+  writes. The default is unchanged.
 - **PostgreSQL over direct TLS**, the only way an actor reaches it:
   psycopg2-binary 2.9.11, whose libpq 17 takes `sslnegotiation=direct`, and
   ALPN `postgresql` on the SSLContext asyncpg gets with `direct_tls`.
-- **`DATABASE_URL` and `REDIS_URL`**, which `fly mpg attach`, `fly launch
-  --db=mpg` and `fly redis` give an app, read in `backend/onyx/configs/`
-  before the split settings. A URL with no TLS settings and a CA in
+- **`DATABASE_URL` and `REDIS_URL`**, read in `backend/onyx/configs/` before
+  the split settings. A URL with no TLS settings and a CA in
   `DATABASE_CA_PEM` (or the older `POSTGRES_CA_PEM`) gets `verify-full`, the
   CA written to a file and `sslnegotiation=direct`; `rediss://` with
-  `REDIS_CA_PEM` verifies against that CA. machines-api sets the CAs when an
-  app's secrets name a managed service.
+  `REDIS_CA_PEM` verifies against that CA.
 
-**The web image.** Holos does not build or publish the web image. A deploy names
-DanswerAI's `onyxdotapp/onyx-web-server` by digest, and machines-api copies it
-into the customer's own Quay organization. That image is built from
+**The web image.** Holos does not build the web image. A stack names
+DanswerAI's `onyxdotapp/onyx-web-server` by digest. That image is built from
 `onyx-dot-app/onyx`, not from the mirror, and is labelled
 `org.opencontainers.image.licenses=NOASSERTION`. It holds Enterprise Edition
 code, whose features may not be used outside personal development or testing
@@ -397,9 +286,8 @@ takes a manual run, but its job runs only when the ref is one of those, so a
 manual run from another branch builds nothing. The images have no attestations,
 unlike the [Images](#images) of the other forks.
 
-**Package visibility, once.** machines-api pulls `ghcr.io/holos-run/*`
-anonymously. After the workflow first publishes `onyx-nginx` and
-`onyx-model-server`, make each package public, as
+**Package visibility, once.** A cluster pulls `ghcr.io/holos-run/*`
+anonymously. After a workflow first publishes a package, make it public, as
 [Package visibility, once](#package-visibility-once) describes.
 
 **Upstream's workflows.** The fork keeps upstream's workflows unedited, so a
@@ -422,42 +310,6 @@ unsigned commits, which the ruleset's signed-commit rule refuses, and moves
 bypass actor, so pushing it needs an organization owner to add one, or to lift
 those two rules, for the push alone, or the rules revisited for this fork.
 
-A person deploys it with the fork's `fly`, from `backend/`, the build context.
-On a cluster with the `onyx-standalone-v2` kind, the preview gets its
-PostgreSQL as a Fly.io app does, from fly launch's Managed Postgres path:
-
-```sh
-git clone -b holos https://github.com/holos-run/onyx-foss
-cd onyx-foss/backend
-fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --copy-config \
-  --config ../deployment/fly/fly.standalone.toml --name <app>
-```
-
-Launch makes a Managed Postgres on the basic plan and sets `DATABASE_URL`;
-machines-api attaches it at the deploy and sets `DATABASE_CA_PEM`, from which
-the fork adds the TLS settings the URL lacks. The kind writes
-`USER_AUTH_SECRET` and `WEB_DOMAIN`, and no `POSTGRES_*`, so none is set by
-hand. A preview runs one Machine of 3 CPUs, the kind's cap and what the toml
-asks for, so deploy with `--ha=false`: two Machines would both migrate the
-app's one database. gutenberg-mcp and its egress to `gutendex.com` and
-`www.gutenberg.org` are deferred: no image of it is in an allowed registry.
-An AppKind lists plain egress from machines-api 0.35.0 (`egress`), so the
-hosts can follow the image.
-
-A preview that joins a persistence layer deploys from the same directory
-with `--config ../deployment/fly/fly.preview.toml`, after
-`fly apps create <app> --kind onyx-app --root <layer>`. The layer's
-three apps, `<layer>-rustfs`, `<layer>-opensearch` and
-`<layer>-background`, are the layer workflow's, of kind `onyx-data`, and
-deploy from `deployment/fly/layer-rustfs/`, `deployment/fly/layer-opensearch/`
-and `fly.layer-background.toml`, before any preview. Every member gets the
-layer's connection settings at boot from its `machines-api-set-secrets`,
-so none is set by hand. machines-api runs `<layer>-background` exactly while the layer has
-previews (`sets.runsWithMembers` on `onyx-data`, machines-api 0.36.0): it is
-suspended once the last preview has been gone for the idle window, five
-minutes, and resumed when a preview is created. `fly machine stop` holds it
-down for 30 minutes or until its next deploy.
-
 ## Branches
 
 Each fork has dated branches named `holos-<date>`, such as
@@ -468,25 +320,15 @@ and carries the distro's commits on top. Once pushed, it is never rewritten,
 force pushed or deleted, and no tag is moved to it. A rebase makes a new
 dated branch instead.
 
-In every fork but flyctl and onyx-foss, the newest dated branch is the
+In every fork but onyx-foss, the newest dated branch is the
 default branch, so a clone of the fork checks out what the distro builds.
 Those forks have no separate moving `holos` branch, because it would have to
 be rewritten at each rebase.
 
-The flyctl fork has one. Its default branch is `holos`, which always points at
-the same commit as the newest dated branch, so a person who builds `fly` uses
-one branch name across rebases. A rebase pushes the new dated branch first and
-then resets `holos` to it with a force push. The dated branches keep every
-commit `holos` pointed at from 2026-12-09 on. Pin a commit of a dated branch,
-never `holos`. After a rebase, update a clone with `git fetch` and
-`git reset --hard origin/holos`, which discards local changes, not with
-`git pull`.
-
-The onyx-foss fork's default branch is `holos` too, and it has no dated
+The onyx-foss fork's default branch is `holos`, and it has no dated
 branch: on 2026-12-11 its one dated branch, `holos-2026-12-04`, was renamed
 to `holos`, since the work on the demo runs over several days and the date
-read as stale. No cluster pins onyx-foss, and the layer workflow in
-holos-run/previews deploys by commit, so a commit of `holos` is the pin.
+read as stale. No cluster pins onyx-foss.
 
 ## Protection
 
@@ -500,13 +342,8 @@ has a repository ruleset on `refs/heads/holos-*` that:
 
 Pull requests are not required. Creating a new `holos-*` branch is allowed,
 which is how a rebase lands. Name a pull request's branch so that it does not
-start with `holos-`: the ruleset then refuses to delete it after the merge, a
-fork's images workflow builds it, and holos-run/previews accepts its commits as
-the onyx-foss fork's own.
-
-The pattern does not match flyctl's `holos` branch, which a rebase has to force
-push. Nothing on GitHub requires its commits to be signed. Push to it only a
-commit that is already on a dated branch, where the ruleset checked it.
+start with `holos-`: the ruleset then refuses to delete it after the merge, and
+a fork's images workflow builds it.
 
 onyx-foss's ruleset also names `refs/heads/holos`, its default branch, so
 `holos` there is protected like a dated branch, and a rebase of it needs a
@@ -635,66 +472,6 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
 
 The old dated branches stay as they are, so a pin to an older commit can
 still be fetched and rebuilt.
-
-### flyctl
-
-The fork's changes are a stack of patches on upstream's head: one signed commit
-per change, with a DCO sign-off and no merge commits. Each rebase carries the
-whole stack to a new dated branch, and `holos` follows it ([Branches](#branches)).
-
-1. Fetch both remotes, and cut the new dated branch from upstream's head:
-
-   ```sh
-   git remote add upstream https://github.com/superfly/flyctl  # once per clone
-   git fetch origin
-   git fetch upstream
-   git switch --no-track -c holos-<date> upstream/master
-   ```
-
-2. Bring the patches over, oldest first, and drop any upstream has since taken:
-
-   ```sh
-   git cherry-pick -S upstream/master..origin/holos
-   ```
-
-   When upstream's head breaks a patch, fix it in that patch's commit, not in a
-   new one. Upstream's own tests can do this: `internal/command/root` checks the
-   help of every command, the fork's included.
-
-3. Add a new patch, if there is one, on top with `git commit -s -S`. Keep its
-   hooks in upstream's files small, and give it a test that fails if a later
-   rebase loses it.
-
-4. Compare the old stack with the new one, check the signatures, then build and
-   test:
-
-   ```sh
-   git range-diff $(git merge-base upstream/master origin/holos)..origin/holos upstream/master..HEAD
-   git log --format='%h %G? %s' upstream/master..HEAD
-   go build ./...
-   go test ./...
-   ```
-
-   Some of the Rails tests in `scanner` fail on a machine without `rake`, on
-   upstream's head too.
-
-5. Push the dated branch, then reset `holos` to it. The lease refuses the push
-   if someone moved `holos` since the fetch in step 1:
-
-   ```sh
-   git push origin holos-<date>
-   git push --force-with-lease=holos:$(git rev-parse origin/holos) origin holos-<date>:holos
-   ```
-
-   The default branch stays `holos`.
-
-6. Update this document: the pin, the base and the patches in
-   [What each fork carries](#what-each-fork-carries), and the build's version.
-
-To add a patch between rebases, commit it on top of the newest dated branch and
-push that commit to the dated branch and then to `holos`. Both are fast
-forwards. Do not merge a pull request with a merge commit: step 2 cannot
-cherry-pick one.
 
 ## Images
 

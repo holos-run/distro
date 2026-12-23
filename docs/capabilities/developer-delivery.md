@@ -5,53 +5,53 @@ type: capabilities
 title: Developer delivery
 group: platform
 weight: 10
-outcome: A developer deploys an app and its previews with a stock command-line tool, inside the platform's guard rails.
+outcome: A developer publishes a site or runs a stack in their own project, with one call, inside the platform's guard rails.
 planned: false
 components:
-  - machines-api
+  - console-project-root
+  - kro
 projects:
-  - name: flyctl
-    url: https://github.com/holos-run/flyctl
-    note: The holos-run fork of the command-line tool, which talks to the platform's machines-api.
+  - name: kro
+    url: https://kro.run/
 vendors: []
 ---
 
 ## What it does
 
-A developer deploys an app with a familiar command-line tool, such as
-`fly launch` and `fly deploy`, on the company's own platform. Every deploy is
-held to limits the platform team writes down. People reach the app by their
-role in its project, after they sign in.
+A developer publishes a static site, or runs an app with its databases, in
+their own project on the company's own platform. They ask for it with one call
+to the Holos API, from Claude or from a program. Every call is held to limits
+the platform team writes down. People open the result by their role in its
+project, after they sign in.
 
 ## How Holos delivers it
 
-Holos renders machines-api, a server that answers the holos-run build of the
-fly command-line tool. A project opts in with one line in its CUE file, and
-the project then is the app: the app has the project's name, namespace and
-people. Its machines run in sandboxes, as agents do.
+A project is one record. The platform makes its namespace, its groups and its
+rights from that record, and removes them with it.
 
-The platform team writes the limits in CUE: a machine's CPUs and memory, how
-many machines an app may have, and the registry repository its image must
-come from. machines-api refuses an image from anywhere else. On a cluster
-that is not marked as production, it lets the size limits through and
-records each breach as a finding on the release.
+The Holos API is a server on each cluster. It is not in this distribution: a
+site adds it as a component of its own. The platform team offers each
+capability in CUE, such as static sites, and says which projects may use it. A
+developer asks the API which capabilities their project can use, and the API
+gives the reason when it refuses one.
 
-To open an app, a person signs in through Keycloak, and a proxy in front of
-the app checks their role. Viewers may read, editors
-and owners may change, and anyone else is refused with a request ID.
+A stack runs in a sandbox, as agents do. Its images come only from the
+registries that the platform team allows. A static site is a set of files, and
+the API holds the number of its files and their size.
 
-A change to the limits or to who may deploy is one commit that Argo CD syncs to each cluster
-only when a trusted key signed it.
+To open a site or a stack, a person signs in through Keycloak, and the
+platform checks their role in the project. Anyone else is refused.
+
+A change to the limits or to who may use a capability is one commit that Argo CD
+syncs to each cluster only when a trusted key signed it.
 
 ## Evidence
 
 What an auditor can read today:
 
-- The limits and each project's owners, editors and viewers, in git, with
-  the history of every change.
-- The findings machines-api records on a release that broke a limit.
-- The log of the proxy in front of the apps, which records every refused
-  request with its request ID.
+- The limits and the capabilities each cluster offers, in git, with the
+  history of every change.
+- The owners, editors and viewers of each project that is kept in git.
 - Argo CD's sync status for each Application, and the commit it synced.
 
 A contract that states each control and a schema for its evidence is planned:

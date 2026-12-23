@@ -139,8 +139,10 @@ named clients alone; the Decision stands for a person's token everywhere.
   mapper the controller's `Client` has (`spec.audiences`), with full scope
   off. Temporal is not a Holos service, and the Decision is not changed for
   Holos's own.
-- **machines-api's creator client** (Preview_Environments planning project,
-  interview Q25, the item the-previews-worker-creator). A persistence layer
+- **machines-api's creator client**, superseded on 2026-12-23, when
+  machines-api and this client were removed from the platform
+  (Preview_Environments planning project, interview Q25, the item
+  the-previews-worker-creator). A persistence layer
   belongs to the platform's workflow, which runs longer than a person's
   token lasts, so machines-api accepts one named platform client,
   `previews-worker`, as a creator: the confidential `Client` with a service

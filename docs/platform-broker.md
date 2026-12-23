@@ -29,8 +29,8 @@ error names what is missing.
 
 | Needs | Where you set it |
 |---|---|
-| The components `kro`, `console-project-root` and `app-definition` | the cluster's `components` in `holos/clusters.cue` |
-| `machines-api` and holos-controller 0.28.0 or later, which `app-definition` needs | `components`, and `pins.holosController` in `holos/pins/<cluster>.cue` |
+| The components `kro` and `console-project-root` | the cluster's `components` in `holos/clusters.cue` |
+| holos-controller 0.28.0 or later | `pins.holosController` in `holos/pins/<cluster>.cue` |
 | holos-authenticator 0.26.0 or later | `pins.holosAuthenticator` |
 | `delegatedWrites.enabled: true`, with the audience of your cluster | `holos/clusters.cue` |
 | The broker's version and digest | `pins.holosBroker` |

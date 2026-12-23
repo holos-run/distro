@@ -544,8 +544,8 @@ docker push quay.$domain/$claim/hello-worker:v1
 docker inspect --format '{{index .RepoDigests 0}}' quay.$domain/$claim/hello-worker:v1
 ```
 
-**Pulling.** A repository a push makes is private (`holos/README.md`, A claim
-opts in to the Machines API, A repository), and a pod pulls with no
+**Pulling.** A repository a push makes is private (`CREATE_PRIVATE_REPO_ON_PUSH`
+in Quay's configuration), and a pod pulls with no
 credential. Either:
 
 - Make the repository public, in its Settings in Quay's UI. A repository's

@@ -187,7 +187,7 @@ KRO writes the children. On a cluster that names `coder`,
 PersistentVolumeClaims and NetworkPolicies to KRO's children, for the
 instances of `OnyxWorkspace` in `workspaces.holos.run` alone: KRO's
 aggregated role covers them, and `kro-child-guard` matches every one KRO
-writes, whatever instance labels it carries, an App's included, refuses one
+writes, whatever instance labels it carries, refuses one
 whose instance is of any other kind, and holds each to the namespace of the
 instance that owns it. KRO reads the token Secret in `coder-agents` through
 its role on Secrets, and writes its copy as any child Secret. And
