@@ -126,6 +126,71 @@ Capabilities: {
 		}
 	}
 
+	// urls are the URLs of the workloads, https://<workload>.<project>.<zone>,
+	// which only a member of the project can open, after they sign in
+	// (a-url-behind-sign-in-for-a-workload). The controller's gate answers every
+	// host of the zone. It is a copy of holos-api's, which stays for the static
+	// sites (HolosAPI.gate), and shares nothing with it, so a sign-in at one is no
+	// sign-in at the other:
+	//
+	//   - zone: a zone of its own, whose label is reserved on every cluster
+	//     (Projects.reserved).
+	//   - signin: the zone's sign-in host, with a listener and a certificate of
+	//     its own on the ingress Gateway (components/ingress-gateway). Its
+	//     callback is the client's one redirect URI, since Keycloak takes no
+	//     wildcard in a redirect URI's host.
+	//   - client: a confidential Keycloak client, whose access token holds the
+	//     person's groups and lives lifespan. The gate then asks Keycloak again,
+	//     so lifespan is the longest that a role which was taken away still opens
+	//     a URL.
+	//   - secret: the client's, which holos-controller writes. sessionKeys: a
+	//     Secret that the platform generates once, whose key current seals and
+	//     opens the sessions, and previous only opens them.
+	//   - #Project: a project's part of the zone, on each claim in atespaces.
+	//
+	// Only one gate may wake and suspend an actor, or one would suspend what the
+	// other's person uses. So the zones and the actors of the two are disjoint:
+	// this gate reaches the actors in shim.hosts alone, and holos-api's those in
+	// HolosAPI.shim.hosts.
+	urls: {
+		enabled: controller.enabled
+
+		service: "capabilities-gate"
+		zone: {
+			label:  "workloads"
+			domain: "\(label).\(IngressGateway.domain)"
+		}
+		signin: {
+			label:       "signin"
+			host:        "\(label).\(zone.domain)"
+			callback:    "https://\(host)/oauth2/callback"
+			listener:    IngressGateway.listeners.workloads
+			certificate: "\(listener)-signin"
+		}
+		client:   "capabilities-gate"
+		lifespan: "5m"
+		secret: {
+			name: "capabilities-gate-client"
+			key:  "client-secret"
+			dir:  "/var/run/capabilities/gate-client"
+		}
+		sessionKeys: {
+			name: "capabilities-gate-session-keys"
+			keys: ["current", "previous"]
+			dir: "/var/run/capabilities/gate-session-keys"
+		}
+
+		let Domain = zone.domain
+		let Service = service
+		#Project: IngressGateway.#ProjectZone & {
+			listener: "name": IngressGateway.listeners.workloads
+			domain:    Domain
+			namespace: controller.namespace
+			service:   Service
+		}
+		allowedRoutes: (IngressGateway.#RoutesOf & {namespace: controller.namespace}).out
+	}
+
 	// shim is what keeps Substrate's shim off the controller's actors, as
 	// HolosAPI.shim does for holos-api's: a workload trusts the identity
 	// headers that its sign-in sets, and the shim would carry any that a caller

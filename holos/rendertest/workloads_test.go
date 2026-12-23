@@ -20,9 +20,17 @@ const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities
 //   - some claim's Atespace names it as an editor, and in each such claim the
 //     rule on Substrate's shim leaves workload-* out, and it is bound to its
 //     ClusterRole for a project's Secrets; in no other claim is it bound;
+//   - each such claim, and no other, has a part of the zone of the workloads'
+//     URLs, *.<claim>.workloads.<domain>: a listener that admits the routes of
+//     the namespace capabilities alone, and a route to the controller's gate;
 //   - in a site's render, which has the component, the shim's Gateway denies
 //     workload-*, whoever asks, the Deployment runs one replica and never two,
-//     and the logs' APIService names a Service of the controller's namespace.
+//     the logs' APIService names a Service of the controller's namespace, and
+//     the gate has a Keycloak client of its own, whose one redirect URI is on
+//     the zone's sign-in host;
+//   - the static sites' gate has another client and never names an actor
+//     workload-*. Each gate decides alone when its actors sleep, so an actor of
+//     both would be suspended while it is used.
 //
 // Without the first and the DENY, a person whose token the claim's rule admits
 // could reach a workload past its sign-in, with any X-Auth-Request-Email.
@@ -54,9 +62,23 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		edited := 0
 		for _, c := range claims {
 			name := strings.TrimPrefix(filepath.Base(c), "project-")
-			edits, bound, guarded := false, false, false
+			edits, bound, guarded, listens, routed := false, false, false, false, false
+			zone := "[*." + name + ".workloads." + cluster + "."
 			for _, o := range decodeAll(t, c) {
 				switch o["kind"] {
+				case "ListenerSet":
+					if field(o, "metadata", "name") == "workloads-project-"+name {
+						l := fmt.Sprint(field(o, "spec", "listeners"))
+						listens = strings.Contains(l, "values:[capabilities]") && strings.Contains(l, "hostname:"+zone[1:])
+					}
+				case "HTTPRoute":
+					hosts := fmt.Sprint(field(o, "spec", "hostnames"))
+					if strings.Contains(hosts, ".workloads.") {
+						routed = strings.HasPrefix(hosts, zone) && field(o, "metadata", "namespace") == "capabilities" &&
+							fmt.Sprint(field(o, "spec", "rules")) == "[map[backendRefs:[map[name:capabilities-gate port:80]]]]"
+					} else if field(o, "metadata", "namespace") == "capabilities" {
+						t.Errorf("%s: project-%s sends %s to the workloads' gate", cluster, name, hosts)
+					}
 				case "Atespace":
 					edits = strings.Contains(fmt.Sprint(field(o, "spec", "editors")), workloadsPrincipal)
 				case "RoleBinding":
@@ -72,8 +94,8 @@ func TestHolosAPIWorkloads(t *testing.T) {
 			if edits {
 				edited++
 			}
-			if edits != bound || edits != guarded {
-				t.Errorf("%s: in project-%s capabilities-controller edits the atespace %v, is bound to its role %v and has its actors left out on the shim %v, want all or none", cluster, name, edits, bound, guarded)
+			if edits != bound || edits != guarded || edits != listens || edits != routed {
+				t.Errorf("%s: in project-%s capabilities-controller edits the atespace %v, is bound to its role %v, has its actors left out on the shim %v, and its gate has a listener %v and a route %v, want all or none", cluster, name, edits, bound, guarded, listens, routed)
 			}
 		}
 		if edited == 0 {
@@ -82,7 +104,7 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		if site == "" {
 			continue
 		}
-		denied, one, logs := false, false, false
+		denied, one, logs, client := false, false, false, false
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
 			switch o["kind"] {
 			case "AuthorizationPolicy":
@@ -90,12 +112,23 @@ func TestHolosAPIWorkloads(t *testing.T) {
 					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-*]]]]]]"
 			case "Deployment":
 				one = fmt.Sprint(field(o, "spec", "replicas")) == "1" && field(o, "spec", "strategy", "type") == "Recreate"
+			case "Client":
+				uris := fmt.Sprint(field(o, "spec", "redirectUris"))
+				client = field(o, "spec", "clientId") == "capabilities-gate" && field(o, "spec", "ownAudience") == true &&
+					strings.HasPrefix(uris, "[https://signin.workloads."+cluster+".") && strings.HasSuffix(uris, "/oauth2/callback]") && !strings.Contains(uris, " ")
 			case "APIService":
 				logs = field(o, "spec", "service", "namespace") == "capabilities"
 			}
 		}
-		if !denied || !one || !logs {
-			t.Errorf("%s: capabilities renders the DENY of workload-* on the shim %v, one replica at a time %v and the logs' APIService %v, want all", cluster, denied, one, logs)
+		if !denied || !one || !logs || !client {
+			t.Errorf("%s: capabilities renders the DENY of workload-* on the shim %v, one replica at a time %v, the logs' APIService %v and the gate's client %v, want all", cluster, denied, one, logs, client)
+		}
+		for _, o := range decodeAll(t, filepath.Join(dir, "holos-api")) {
+			switch s := fmt.Sprint(o["spec"]); {
+			case o["kind"] == "Client" && (field(o, "spec", "clientId") == "capabilities-gate" || strings.Contains(s, ".workloads.")),
+				o["kind"] == "AuthorizationPolicy" && strings.Contains(s, "workload-"):
+				t.Errorf("%s: the %s %v of holos-api takes a part of the workloads' gate", cluster, o["kind"], field(o, "metadata", "name"))
+			}
 		}
 	}
 	if on == 0 {

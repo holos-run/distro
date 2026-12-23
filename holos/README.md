@@ -6448,7 +6448,8 @@ is then the only way from outside Substrate to a stack's actor:
   holos-api edits names them as `notHosts`. The workloads of
   `capabilities-controller`, `workload-*`, have a DENY of their own,
   `capabilities-actors-deny`
-  ([docs/project-capabilities.md](../docs/project-capabilities.md)).
+  ([docs/project-capabilities.md](../docs/project-capabilities.md)), and a
+  gate, a zone and a client of their own (`Capabilities.urls`).
 - **Who gets in.** A person with a verified email and a role in the
   stack's project: `get` on `stacks/api`, which the API's viewer role and
   up grant. The server strips every client copy of the identity headers

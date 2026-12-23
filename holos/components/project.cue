@@ -278,6 +278,11 @@ Projects: {
 		(HolosAPI.staticSites.zone.label):   true
 		(HolosAPI.staticSites.signin.label): true
 
+		// The zone's label of the workloads' URLs, in the same way
+		// (Capabilities.urls), and their sign-in host's.
+		(Capabilities.urls.zone.label):   true
+		(Capabilities.urls.signin.label): true
+
 		// The ingress Gateway's host labels, and the platform
 		// authenticator's, which has a listener of its own and so is not
 		// among them. They were reserved while a claim's app answered on a

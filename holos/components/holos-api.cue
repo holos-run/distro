@@ -820,68 +820,22 @@ HolosAPI: #HolosAPI
 			}
 		}
 
-		// #Project is a project's part of the zone. resource names its
-		// objects: the ListenerSet and the Certificate in the Gateway's
-		// namespace, the cluster-scoped CertificateRequestPolicy, and, after
-		// approver-policy:, its ClusterRole and ClusterRoleBinding. The
-		// prefix is neither project- nor ingress-project-
-		// (IngressGateway.#Claim.resource), so no two claims' objects meet.
-		// route names the HTTPRoute in holos-api's namespace, whose label
-		// projectLabel holos-api finds the projects to check by.
-		#Project: {
-			name:     string
-			hostname: "*.\(name).\(zone.domain)"
-			resource: "sites-project-\(name)"
-			route: {
-				"name": "sites-\(name)"
-				labels: "api.holos.run/static-sites-project": name
-			}
-			certificate: {
-				secretName: "\(resource)-tls"
-				privateKey: {
-					algorithm: "ECDSA"
-					size:      256
-				}
-				issuerRef: {
-					group: "cert-manager.io"
-					kind:  "ClusterIssuer"
-					name:  PrivateCA.issuer
-				}
-			}
-			listener: {
-				"name":     "sites"
-				"hostname": hostname
-				port:       443
-				protocol:   "HTTPS"
-				tls: {
-					mode: "Terminate"
-					certificateRefs: [{kind: "Secret", name: certificate.secretName}]
-				}
-				allowedRoutes: SiteRoutes
-			}
-			parentRef: {
-				group:       "gateway.networking.k8s.io"
-				kind:        "ListenerSet"
-				namespace:   IngressGateway.namespace
-				"name":      resource
-				sectionName: listener.name
-			}
+		// #Project is a project's part of the zone (IngressGateway.#ProjectZone),
+		// which goes to the actor plane, where the gate answers every host of
+		// the zone. holos-api finds the projects to check by the route's label.
+		#Project: IngressGateway.#ProjectZone & {
+			name: string
+			listener: "name": "sites"
+			domain:    SitesDomain
+			namespace: Namespace
+			service:   Actors.service
+			route: labels: "api.holos.run/static-sites-project": name
 		}
+		let SitesDomain = zone.domain
 
 		// allowedRoutes admits HTTPRoutes of holos-api's namespace alone, so
 		// no claim takes a site's name.
-		allowedRoutes: {
-			kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
-			namespaces: {
-				from: "Selector"
-				selector: matchExpressions: [{
-					key:      "kubernetes.io/metadata.name"
-					operator: "In"
-					values: [Namespace]
-				}]
-			}
-		}
-		let SiteRoutes = allowedRoutes
+		allowedRoutes: (IngressGateway.#RoutesOf & {namespace: Namespace}).out
 
 		registry: {
 			repository: "static-site-server"

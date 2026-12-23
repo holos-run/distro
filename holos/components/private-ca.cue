@@ -138,6 +138,12 @@ PrivateCA: requesters: {
 		_rendered: HolosAPI.staticSites.installed
 		dnsNames: [HolosAPI.staticSites.signin.host]
 	}
+	// The sign-in host of the workloads' URLs, on the listener workloads
+	// (Capabilities.urls), in the same way.
+	(IngressGateway.namespace): (Capabilities.urls.signin.certificate): {
+		_rendered: Capabilities.urls.enabled
+		dnsNames: [Capabilities.urls.signin.host]
+	}
 	// One wildcard per atespace of the platform's on the Substrate shim's
 	// Gateway (components/substrate-shim).
 	(AteGateway.namespace): {

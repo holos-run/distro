@@ -120,15 +120,17 @@ IngressGateway: {
 	// API's stacks' zone, holos-api's listener (HolosAPI.zone), and the
 	// Gateway has it only where holos-api's pin enables it; sites terminates
 	// TLS for the static sites' sign-in host alone (HolosAPI.staticSites),
-	// each project's own names being on a ListenerSet of the project's.
+	// each project's own names being on a ListenerSet of the project's;
+	// workloads does so for the workloads' URLs (Capabilities.urls).
 	listeners: {
-		https:  "https"
-		http:   "http"
-		ate:    "ate"
-		k8s:    "k8s"
-		apps:   "apps"
-		stacks: "stacks"
-		sites:  "sites"
+		https:     "https"
+		http:      "http"
+		ate:       "ate"
+		k8s:       "k8s"
+		apps:      "apps"
+		stacks:    "stacks"
+		sites:     "sites"
+		workloads: "workloads"
 	}
 
 	// providerZones are the listeners of the deployment providers' zones
@@ -273,6 +275,80 @@ IngressGateway: {
 			kind:        "ListenerSet"
 			namespace:   Self.namespace
 			name:        resource
+			sectionName: listener.name
+		}
+	}
+
+	// #RoutesOf is the allowedRoutes of a listener that takes HTTPRoutes from one
+	// of the platform's namespaces alone, so no claim takes a name on it.
+	#RoutesOf: {
+		namespace: string
+		out: {
+			kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
+			namespaces: {
+				from: "Selector"
+				selector: matchExpressions: [{
+					key:      "kubernetes.io/metadata.name"
+					operator: "In"
+					values: [namespace]
+				}]
+			}
+		}
+	}
+
+	// #ProjectZone is a project's part of a zone that a service of the platform
+	// answers, *.<project>.<zone>: the static sites' (HolosAPI.staticSites) and
+	// the workloads' URLs' (Capabilities.urls). It is a listener on the Gateway, a
+	// wildcard certificate and a route to the service, which the claim's own
+	// Application renders (components/project, claim.cue). A project has a DNS
+	// level of its own, so two projects never get one name.
+	//
+	// resource names its objects: the ListenerSet and the Certificate in the
+	// Gateway's namespace, the cluster-scoped CertificateRequestPolicy, and,
+	// after approver-policy:, its ClusterRole and ClusterRoleBinding. It starts
+	// with the listener's name, which is neither project nor ingress-project
+	// (#Claim.resource), so no two claims' objects meet. route names the
+	// HTTPRoute in the service's namespace.
+	#ProjectZone: {
+		name:      string
+		domain:    string
+		namespace: string
+		service:   string
+		hostname:  "*.\(name).\(domain)"
+		resource:  "\(listener.name)-project-\(name)"
+		route: {
+			"name": "\(listener.name)-\(name)"
+			labels: [string]: string
+		}
+		certificate: {
+			secretName: "\(resource)-tls"
+			privateKey: {
+				algorithm: "ECDSA"
+				size:      256
+			}
+			issuerRef: {
+				group: "cert-manager.io"
+				kind:  "ClusterIssuer"
+				name:  PrivateCA.issuer
+			}
+		}
+		let Routes = (Self.#RoutesOf & {"namespace": namespace}).out
+		listener: {
+			"name":     string
+			"hostname": hostname
+			port:       443
+			protocol:   "HTTPS"
+			tls: {
+				mode: "Terminate"
+				certificateRefs: [{kind: "Secret", name: certificate.secretName}]
+			}
+			allowedRoutes: Routes
+		}
+		parentRef: {
+			group:       "gateway.networking.k8s.io"
+			kind:        "ListenerSet"
+			"namespace": Self.namespace
+			"name":      resource
 			sectionName: listener.name
 		}
 	}
