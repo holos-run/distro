@@ -11,9 +11,9 @@ import (
 // TestStacksView checks, against a real API server, that a claim's owners
 // and editors on marina read the Holos API's Stacks in the claim's namespace
 // and change none, and that a claim's viewers read none. The rules come from
-// holos-api-stacks-view, which aggregates into admin, edit and view
-// (StacksView, components/project/stacks_view.cue), and which the
-// app-definition component renders. A claim's viewers are bound to nothing in
+// holos-api-stacks-reader, which aggregates into admin, edit and view
+// (StacksReader, components/console-project-root), and which the
+// console-project-root component renders. A claim's viewers are bound to nothing in
 // Kubernetes, so they read no Stack.
 //
 // The claims are hello-app, whose owners hold admin and editors edit, and
@@ -21,7 +21,7 @@ import (
 // kube-apiserver alone does not aggregate (the controller manager does), so
 // the test binds, in the claim's namespace, what each claim's role
 // aggregates: Kubernetes' own system:aggregate-to-<role>, and each committed
-// ClusterRole of the app-definition component labelled to aggregate into it.
+// ClusterRole of the console-project-root component labelled to aggregate into it.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
 func TestStacksView(t *testing.T) {
@@ -63,10 +63,10 @@ func TestStacksView(t *testing.T) {
 
 	// aggregated are the committed ClusterRoles each default role
 	// aggregates, by the label that names it.
-	const stacksView = "holos-api-stacks-view"
+	const stacksView = "holos-api-stacks-reader"
 	aggregated := map[string][]string{}
 	found := false
-	for _, o := range ofKind(committed(t, "app-definition"), "ClusterRole") {
+	for _, o := range ofKind(committed(t, "console-project-root"), "ClusterRole") {
 		labels, _ := meta(o)["labels"].(map[string]any)
 		created := false
 		for _, to := range []string{"admin", "edit", "view"} {
@@ -84,7 +84,7 @@ func TestStacksView(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("the app-definition component renders no ClusterRole %s", stacksView)
+		t.Fatalf("the console-project-root component renders no ClusterRole %s", stacksView)
 	}
 	for _, to := range []string{"admin", "edit", "view"} {
 		if !slices.Contains(aggregated[to], stacksView) {
@@ -112,7 +112,7 @@ func TestStacksView(t *testing.T) {
 
 	// Bind, in the claim's namespace, the ClusterRoles each member's role
 	// holds through aggregation: Kubernetes' own system:aggregate-to-<role>,
-	// and the app-definition component's labelled ones. admin aggregates
+	// and the console-project-root component's labelled ones. admin aggregates
 	// edit, which aggregates view.
 	chain := map[string][]string{"admin": {"admin", "edit", "view"}, "edit": {"edit", "view"}, "view": {"view"}}
 	for _, m := range members {

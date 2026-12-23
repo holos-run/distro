@@ -122,7 +122,7 @@ not marked, because its webhook asks what its writer may do.
 
 | What | Held by |
 |---|---|
-| Argo CD writes only the marked kinds in a project's namespace | The policy `app-argocd-namespace-guard` |
+| Argo CD writes only the marked kinds in a project's namespace | The policy `kro-argocd-namespace-guard` |
 | An Application syncs only the allowed repositories, into its own project's namespace, and only the marked kinds | The project's AppProject, which only KRO writes, and `kro-child-guard`, which pins its fields |
 | An Application outside `argocd` is in a project's namespace, names that project's AppProject, reads plain manifests, makes no Namespace and has no finalizer | The policy `project-root-applications` |
 | Argo CD writes nothing in a released project | The policy `project-root-git-writes` |

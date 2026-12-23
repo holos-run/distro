@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-backend-impersonation
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - authenticator.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - backends
+  validations:
+  - expression: '!has(object.spec) || !has(object.spec.impersonation)'
+    message: 'A Backend may not set spec.impersonation: each project''s impersonator
+      role names its people, and delegated impersonation would let a person act as
+      another.'
+    messageExpression: '''Backend '' + request.name + '' may not set spec.impersonation:
+      each project\''s impersonator role names its people, and delegated impersonation
+      would let a person act as another.'''
+    reason: Forbidden

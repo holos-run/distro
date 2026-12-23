@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "016bb2539e456ac0239bd436413910b00b1a849fd007666341585a602d1c89b2",
+  "tree": "27b4935f2c7946f0d57126639f503d44b20d85b650ccdb545b562d15ee30dda1",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7078,7 +7078,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "eec06ec07886ecbe2cb6cc1913d4adfc6a027f51b28a8d48e4ac645e6971082c"
+        "sha256": "492d7caa343f0dab2ed317df6233317a7926d6880d21d4b4aa671e303dc58ae8"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9636,6 +9636,14 @@
       "task": "marina:console-project-root:slice"
     },
     {
+      "path": "clusters/marina/components/console-project-root/clusterrole-holos-api-stacks-reader.yaml",
+      "digest": {
+        "sha256": "a589ab295db09ac750693e268f451098f1e50dfecd4234d97b78094a663774cb"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
       "path": "clusters/marina/components/console-project-root/clusterrole-project-applications-admin.yaml",
       "digest": {
         "sha256": "189681b0ea5cbebd7580e4f6eb7bed1423b188ee007e8d933664e92c99b02456"
@@ -9758,7 +9766,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "e3d82e974cd1eb52dd3de983bcba41bfaa441967b881d3b7787ec3fc716b6d59"
+        "sha256": "dc3ade9079e6bc7c062aec7533496bfe267349d74d712e72ebf48f5984a86293"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9774,7 +9782,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "045dcb51ec925aa5a6985d17515ec3ced3299b0157a53c66fe3dcc32e5ca6677"
+        "sha256": "1fadb548c32284444b23c5c3714d8e1c9a1d4017a654afc8159ff6a80b5ef0d4"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10638,7 +10646,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "f85215ea7d9bc406a02f06388d68de3bcc45c01e920b273c857ec2d9e3b50147"
+        "sha256": "657f89aceb40035a8b1d206793371c4c01b91a415c41b799e685919a1aea7988"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13172,6 +13180,38 @@
       "task": "marina:kro:slice"
     },
     {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "cbed952881fac33632887d56c93a370c5ad2a8fb0e60523ba54526212b7f9b6c"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
+      "digest": {
+        "sha256": "67c5d5ba0c8365f750cc5d0d114ac896c47764e1f559b0523de3fc711cf07966"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "8678faeeecc00deea3463dd80913a433b62c3082b873f19e2207f5c7e64c7476"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "a885ba50b7a8e6c479e133d7cd48fe0bc970fac49c2ece2439be93529d65e63a"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
         "sha256": "28e85a0f98deee9a6095f5e58c97045fb2dfd59914763aec14532d15c867e37a"
@@ -13204,9 +13244,49 @@
       "task": "marina:kro:slice"
     },
     {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "284bee1c7c88fe664022779d5ae38590035d727debbb1c1b797828e9798f6f73"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-lease-guard.yaml",
       "digest": {
         "sha256": "9880d3571ce5aa800cfc507ef2dcc4f48d4cf2bedafdaccca206433c1d3e453b"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "bf35f6d885a95c429f79203cd58e6a1c779e62f9c83f7d8df9821cfcf4df2a68"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-argocd-namespace-guard.yaml",
+      "digest": {
+        "sha256": "3b0a05bd2d36302809e6814321f5cf82b210eab1c504665254ab96eded8dce21"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "2d0c54e04bb756d9e867a60e7bfbc66a672f9047dd39d0f3fbf4b33d655ae938"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "96218347f07090a638477a2396d0e827d024039f7d350e5ce2bf1f08520fce80"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13239,6 +13319,14 @@
       "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-definition-guard.yaml",
       "digest": {
         "sha256": "0f84c1e71ad9aace7ca2a19281955dc2875075d09303dbd6b5aca5db027695dd"
+      },
+      "component": "marina:kro",
+      "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kro/validatingadmissionpolicybinding-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "70794d39b00a1ef614a89278aaa37c8056aa10f7d30baa24ae9d7169b6b4e186"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -20758,7 +20846,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "6ef9a1a1ad0372d082d539fa1b2408ec4c77caa967acad539ee91a174a90c8bc"
+        "sha256": "f337772ed3fa034f3ba41537a8d1739cf1901433a0416a28057051ebd7ce852f"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -21327,14 +21415,6 @@
       "path": "clusters/shipyard/components/argocd-apps/application-project-holos-run.yaml",
       "digest": {
         "sha256": "a12c609482d76d06d103cab6ccaa94428998cd23e07c616124e1db15d521e9c1"
-      },
-      "component": "shipyard:argocd-apps",
-      "task": "shipyard:argocd-apps:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/argocd-apps/application-project-previews.yaml",
-      "digest": {
-        "sha256": "4d8a516a3b16b3ddfa71fe3c29f7bfd1dddb970c45e550ec1980b2a9a83c7ad2"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -23030,7 +23110,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "8d539e7f40581be04efd1d67224c766b64a2631620263efa75cc62a718785844"
+        "sha256": "e1a4a350df1fbd3e5836b3eb7a0a91b230d89e31c6b0d452f8c173896e3069bb"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -23046,7 +23126,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "281534d23084761438bdedc2cbd17eb5862aa31fb77d0179bd7cbfc4a7519b51"
+        "sha256": "abb9db78349fbe3254d61655c8a7fd747292ba97f59da3ed922748bc375e234f"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -25524,6 +25604,38 @@
       "task": "shipyard:kro:slice"
     },
     {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "cbed952881fac33632887d56c93a370c5ad2a8fb0e60523ba54526212b7f9b6c"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
+      "digest": {
+        "sha256": "bb8fa208872101bc2ed55c7d2760941c40d232b6c4b5af532aa24e341017190f"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "a54b749c827bfc1f78ef0402fe2f6a345147828048acdf623b28c69869dfa16c"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "a885ba50b7a8e6c479e133d7cd48fe0bc970fac49c2ece2439be93529d65e63a"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
         "sha256": "1d1cb422a7b1e0c5625707f95cd71e54f5f67e72641300fd07ad2328220aac05"
@@ -25556,9 +25668,49 @@
       "task": "shipyard:kro:slice"
     },
     {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "284bee1c7c88fe664022779d5ae38590035d727debbb1c1b797828e9798f6f73"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-lease-guard.yaml",
       "digest": {
         "sha256": "9880d3571ce5aa800cfc507ef2dcc4f48d4cf2bedafdaccca206433c1d3e453b"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "bf35f6d885a95c429f79203cd58e6a1c779e62f9c83f7d8df9821cfcf4df2a68"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-argocd-namespace-guard.yaml",
+      "digest": {
+        "sha256": "3b0a05bd2d36302809e6814321f5cf82b210eab1c504665254ab96eded8dce21"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "2d0c54e04bb756d9e867a60e7bfbc66a672f9047dd39d0f3fbf4b33d655ae938"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "96218347f07090a638477a2396d0e827d024039f7d350e5ce2bf1f08520fce80"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -25591,6 +25743,14 @@
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-definition-guard.yaml",
       "digest": {
         "sha256": "0f84c1e71ad9aace7ca2a19281955dc2875075d09303dbd6b5aca5db027695dd"
+      },
+      "component": "shipyard:kro",
+      "task": "shipyard:kro:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/kro/validatingadmissionpolicybinding-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "70794d39b00a1ef614a89278aaa37c8056aa10f7d30baa24ae9d7169b6b4e186"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -26882,406 +27042,6 @@
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/application-previews.yaml",
-      "digest": {
-        "sha256": "caa03d142e19b4a3333eaa036e3120f52b7a8e1227eaf94f6f20aa2637ff7d7d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/appproject-previews.yaml",
-      "digest": {
-        "sha256": "68fbb22c796eb33bd22f8d86ec2aa972ce21e0994c54046501c61f804f7da9c6"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/atespace-previews.yaml",
-      "digest": {
-        "sha256": "0dcfa7f22348266280e3dcbda42bb547463cd4f604974a19698c0ff54d5a48f1"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/authorizationpolicy-project-previews.yaml",
-      "digest": {
-        "sha256": "4442ade8a8c16ac245baee4d1d20a68de8608d75a1102b6b07b825524c7e262e"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/certificate-ingress-project-previews.yaml",
-      "digest": {
-        "sha256": "25abecc3c96f4c99d56f213b58490c713d9b3ac71b83edebdbae52091e6f476a"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/certificate-previews-wildcard.yaml",
-      "digest": {
-        "sha256": "bbdcf08db38b769c647c3e3feefc2f51c176db0f179f39d526ff133308383bfa"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/certificaterequestpolicy-ingress-project-previews.yaml",
-      "digest": {
-        "sha256": "aed66d126c23def5d80b633b13f0397d459cac0ae8b80096a5cd00e6c2baacdf"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/certificaterequestpolicy-project-previews.yaml",
-      "digest": {
-        "sha256": "0d595b84eb8104e1b169a23cd9692d45facba356db0c4bd1880f467a41640065"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/client-previews-worker.yaml",
-      "digest": {
-        "sha256": "80c49f51bd709468dbdc333b8d072a17920889b89b35c81e5bd5f362c0889d2d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/client-temporal-worker-previews.yaml",
-      "digest": {
-        "sha256": "e291819861e41d5a672cb9ab24be69832b3fa540761611048ed0aef6e0cbd490"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrole-approver-policy:ingress-project-previews.yaml",
-      "digest": {
-        "sha256": "94b9305ff9d6653dbaf509d406081926b968090fd43c0db0a636eea4210a5af1"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrole-approver-policy:project-previews.yaml",
-      "digest": {
-        "sha256": "5f39e164be6c8e8ba9362d5cde9d628539e23a78a9199cc3a07f0080baf2bb6c"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrole-seabank-authenticator-impersonator-project-previews.yaml",
-      "digest": {
-        "sha256": "fba32a25098e7deaa33875c145a9f927a3267e04c80357ad93399d4071ce42ea"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrolebinding-approver-policy:ingress-project-previews.yaml",
-      "digest": {
-        "sha256": "95f203778b670dc781a9d3a22515180944f60ad48fa1682d643fe7f4b32042c6"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrolebinding-approver-policy:project-previews.yaml",
-      "digest": {
-        "sha256": "380822f8e7ce38aa511012352cf5632abfd6bf8b235985508fda84a3b50de71b"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/clusterrolebinding-seabank-authenticator-impersonator-project-previews.yaml",
-      "digest": {
-        "sha256": "5a7cf79891c53da471e2d192f8c43f3e6989670296ccaee4d55a61c358b579e6"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/configmap-temporal.yaml",
-      "digest": {
-        "sha256": "9110f1f57f2e40c56da0382b090f9911ed107527cb7149d902af43ab749753f9"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/configmap-treasury-root-ca.yaml",
-      "digest": {
-        "sha256": "dbd62302392035308726ced4ccaba21b5ea11bd5cf50ad4322f656f20c0c5a35"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/connection-temporal.yaml",
-      "digest": {
-        "sha256": "2f555d926fe05039fed540f8c3996224039671e18c3c8311a1219ac907885bdc"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/externalsecret-previews-temporal-token.yaml",
-      "digest": {
-        "sha256": "c68cf191c094123d03d6db8f7319bf7c5f44ce541e7753bb3e9c2494b63ec755"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/externalsecret-temporal-worker-previews-webhook.yaml",
-      "digest": {
-        "sha256": "64c8d6e8ba89249bdb198d06bdaf831fdeb52b54dc831df8a16a69ee2199f33c"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/group-previews-roles-editor.yaml",
-      "digest": {
-        "sha256": "f1c8e73273746bf0d25e0b4bd319bf7771b3761e631079bd1a159dd157a6a409"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/group-previews-roles-owner.yaml",
-      "digest": {
-        "sha256": "40952ecd570cda6c88fb2b1e3e44ae2bcd0f79fb791f6978e04d315f6b63cd33"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/group-previews-roles-viewer.yaml",
-      "digest": {
-        "sha256": "4281d6b34a7582e73b6702faa03a113705ee7b8953f83ea8627920e4941f571c"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/group-previews-temporal-workers.yaml",
-      "digest": {
-        "sha256": "22697c730d43a14ccbe86abe0a72f7b0572acc30b2bd8779d206f1497be0dc1b"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupattribute-previews-temporal-editor.yaml",
-      "digest": {
-        "sha256": "f027b71e8aea79ead63a61814746c54eb48ac5b86444e2b45e48c36d7820639d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupattribute-previews-temporal-owner.yaml",
-      "digest": {
-        "sha256": "d21f3795a5b0ce8bcd879b13ba52b1b8800e2f0241206c33505138c008ca5d9c"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupattribute-previews-temporal-viewer.yaml",
-      "digest": {
-        "sha256": "d3170ecd1d10827306b05581d13293885e4fa3429df740910dbd0cbaa006935d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupattribute-previews-temporal-workers-worker.yaml",
-      "digest": {
-        "sha256": "9ee41a9e474351d236c2ebc23d1b4a1df13ac0be009c68770d4f68b9105a623a"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupattribute-previews-temporal-workers-write.yaml",
-      "digest": {
-        "sha256": "898e80788036a4f561b1493d3fb92af4e0f3bd35099130c984fead17b1009382"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupgrant-project-previews.yaml",
-      "digest": {
-        "sha256": "8b995dc8dda14c635fb9d1f82afb9a59217bd3409d1a0d4bdcaa4bda776aff40"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupmembership-previews-roles-owner.yaml",
-      "digest": {
-        "sha256": "fc9cc23bf4bccccce3b6c71f02edbca81dabc46deec62bd42bd2a2de37e6061d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/groupmembership-previews-temporal-workers.yaml",
-      "digest": {
-        "sha256": "4a589f7deffceef6aba86ab60a1037cdd3cbbdf00189374bdeaa38b5623451bc"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/httproute-ate-previews.yaml",
-      "digest": {
-        "sha256": "e46ae60a8727e24eea3bbc3401b4bf3502613852fb55d2bb741d872e2d889139"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/limitrange-platform-default.yaml",
-      "digest": {
-        "sha256": "816ea3d4c0e68888767553b879c786383744a18d8d088d4d5426891a1ac4c206"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/listenerset-ingress-project-previews.yaml",
-      "digest": {
-        "sha256": "b481114ed82f9ca3a4c5fab9de5d90492535d5f7e3487ec327cae154b6e7f10f"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/listenerset-project-previews.yaml",
-      "digest": {
-        "sha256": "c4b15e9650588d100b7642d6d9a1d5f2055d5098aa37c0371f0b891b966a6964"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/namespace-previews.yaml",
-      "digest": {
-        "sha256": "48b3c2778f7702c67c7b9c336190e4c8ec6bb7f125c6a4b60ed514bd565443b1"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/organization-previews.yaml",
-      "digest": {
-        "sha256": "9998bb1f5cd00f732aa8934be39a4a274a389c3934de201380aa99905698c8ef"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/referencegrant-project-previews.yaml",
-      "digest": {
-        "sha256": "21677b24189c2f0c18967775c46fa928d94d05f7b6d65aa9299c89ef3a80c78d"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/resourcequota-platform-quota-ask-site-owners.yaml",
-      "digest": {
-        "sha256": "0c8f13d1fba0cb8c78681af9074f1c369f4d733f740caa3688722894a9a95458"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/role-previews-temporal-worker-reader.yaml",
-      "digest": {
-        "sha256": "3ce0468aef32bb9b8795cce7c4e1ea2730a1defa1a65317f66ae26b77848853a"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/rolebinding-previews-editors.yaml",
-      "digest": {
-        "sha256": "aa6f6db799363267937b4d146a99d93c7d4feda5b3c22dc3e327c51f394340e3"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/rolebinding-previews-owners.yaml",
-      "digest": {
-        "sha256": "91149d791d8600751c75cc76d57e152d826dc322ad2aeb58ebfa0c94fdf3279b"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/rolebinding-previews-temporal-worker-reader.yaml",
-      "digest": {
-        "sha256": "28c6ad2d4acb17b25dbe981f11ff8c3f560a4a254b6617a213a67b78f1e007b3"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/secretstore-temporal-worker.yaml",
-      "digest": {
-        "sha256": "92c9e20bec5d446027395896b8c70648f37b0d8c9fa723453af25d71f9ed8e09"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/serviceaccount-ate-client.yaml",
-      "digest": {
-        "sha256": "fc4b6c6b6f698f91fd6fd909c24a6dfd3099253f200869f57abf0a30e1d98c1a"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/serviceaccount-previews-temporal-worker-reader.yaml",
-      "digest": {
-        "sha256": "2b65d9a929d1cd666936a330e3f47ac26c71c2f4100a4f4cc16e33a28d1747dd"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/webhook-previews-temporal-token.yaml",
-      "digest": {
-        "sha256": "b6a6de4d7435e688e3196502b403e8dc24cf61bc65ee6c2a72da9996411fed0e"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
-      "digest": {
-        "sha256": "8b4e11191421328b85c9e20dff7b10a8cc2df246badb1cb33b7117c7ee26b609"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:slice"
     },
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/application-temporal-smoke.yaml",
@@ -30844,9 +30604,9 @@
       "task": "shipyard:temporal:slice"
     },
     {
-      "path": "clusters/shipyard/components/temporal/job-temporal-namespaces-601c87cd86.yaml",
+      "path": "clusters/shipyard/components/temporal/job-temporal-namespaces-9fabd18ed0.yaml",
       "digest": {
-        "sha256": "db0a5fb041f6de49f2dbc26dbd2b742695e843fe06adedb7d52f30333966e953"
+        "sha256": "715b95e37055677359c97a565585df6c8bafb13fd6c10e60e05841abcb904a58"
       },
       "component": "shipyard:temporal",
       "task": "shipyard:temporal:slice"
@@ -31170,14 +30930,6 @@
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:project-slice"
-    },
-    {
-      "path": "clusters/shipyard/projects/previews/configmap-project.yaml",
-      "digest": {
-        "sha256": "ba4b5a5c59163877201a3466cb2bb924e477ad28bca392afc2a03d8431bfaf99"
-      },
-      "component": "shipyard:project-previews",
-      "task": "shipyard:project-previews:project-slice"
     },
     {
       "path": "clusters/shipyard/projects/temporal-smoke/configmap-project.yaml",
@@ -36782,7 +36534,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "ef62d72be75afc0d3d454fffe1c2eaabeca9d3197bb19bb2bbd755c3e791eff1"
+        "sha256": "752866d1d3051c35fd92b1f0c0f1897895cce7ac58fb0222316f1d199e8ab894"
       },
       "component": "treasury:app-definition",
       "task": "treasury:app-definition:slice"
@@ -42028,6 +41780,30 @@
       "task": "treasury:kro:slice"
     },
     {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "cbed952881fac33632887d56c93a370c5ad2a8fb0e60523ba54526212b7f9b6c"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "a54b749c827bfc1f78ef0402fe2f6a345147828048acdf623b28c69869dfa16c"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "a885ba50b7a8e6c479e133d7cd48fe0bc970fac49c2ece2439be93529d65e63a"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
       "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
         "sha256": "a752518dc0390c4abcbfbb9a48e73710e0f5d0edbe2212811e4816b1c0e15d1d"
@@ -42060,9 +41836,41 @@
       "task": "treasury:kro:slice"
     },
     {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "c97d5d07efbf0de28c12b1b0fe13a7c35ceb3116f547827a46ebcb7abcbd4b35"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
       "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-lease-guard.yaml",
       "digest": {
         "sha256": "9880d3571ce5aa800cfc507ef2dcc4f48d4cf2bedafdaccca206433c1d3e453b"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicybinding-kro-argocd-guard.yaml",
+      "digest": {
+        "sha256": "bf35f6d885a95c429f79203cd58e6a1c779e62f9c83f7d8df9821cfcf4df2a68"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicybinding-kro-atespaces.yaml",
+      "digest": {
+        "sha256": "2d0c54e04bb756d9e867a60e7bfbc66a672f9047dd39d0f3fbf4b33d655ae938"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicybinding-kro-backend-impersonation.yaml",
+      "digest": {
+        "sha256": "96218347f07090a638477a2396d0e827d024039f7d350e5ce2bf1f08520fce80"
       },
       "component": "treasury:kro",
       "task": "treasury:kro:slice"
@@ -42095,6 +41903,14 @@
       "path": "clusters/treasury/components/kro/validatingadmissionpolicybinding-kro-definition-guard.yaml",
       "digest": {
         "sha256": "0f84c1e71ad9aace7ca2a19281955dc2875075d09303dbd6b5aca5db027695dd"
+      },
+      "component": "treasury:kro",
+      "task": "treasury:kro:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kro/validatingadmissionpolicybinding-kro-groupgrants.yaml",
+      "digest": {
+        "sha256": "70794d39b00a1ef614a89278aaa37c8056aa10f7d30baa24ae9d7169b6b4e186"
       },
       "component": "treasury:kro",
       "task": "treasury:kro:slice"

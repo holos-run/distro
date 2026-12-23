@@ -206,7 +206,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// Service's full name in that namespace alone. Only in a namespace of
 		// the kind, labelled with its product and with the instance kind KRO
 		// stamps on the Namespace a record of the kind made, which no
-		// definition can set and Argo CD may not write (app-argocd-guard),
+		// definition can set and Argo CD may not write (kro-argocd-guard),
 		// and only from those two namespaced Issuers. The CA's name
 		// constraints, which permit the service's host alone, are the
 		// definition's: approver-policy has no allowed field for them

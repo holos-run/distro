@@ -3486,7 +3486,7 @@ clusters of those names of the organization acme on the staging console, and
   and port 8444, takes a record whose `holos_purpose` is `contract-write` or
   `contract-delete` (`oidc.requiredClaims`). Its allowlist forwards a
   project's owner group, `oidc:/projects/<project>/roles/owner`, only by a
-  `GroupGrant` `<project>.delegated-writes`, which `app-groupgrants` admits
+  `GroupGrant` `<project>.delegated-writes`, which `kro-groupgrants` admits
   only with that one group, on a cluster that serves the `ProjectRoot`, and
   which each `ProjectRoot` renders for itself; its own `anyOf` is one group nobody carries, so the list is never empty.
 - **`delegated-first-write`**, on
@@ -3752,9 +3752,9 @@ is refused. Once `seabank-authenticator` has synced, a claim's owners and
 editors are refused in its namespace until its `project-<name>` syncs, and
 an App's creator until KRO has written the App's children; a site owner
 keeps `kubectl`, whose binding syncs with the `Backend`. The admission
-policy `app-groupgrants`, from `app-definition`, holds a claim's
+policy `kro-groupgrants`, from `kro`, holds a claim's
 `GroupGrant` to the groups under `/projects/<name>/` as it names them, so
-until `app-definition` has synced it refuses a claim's new `GroupGrant`,
+until `kro` has synced it refuses a claim's new `GroupGrant`,
 under `oidc:/projects/<name>/`: that `project-<name>` sync fails, and Argo CD
 retries it, backing off, ten times. Argo CD polls every 30 seconds
 (`timeout.reconciliation`, Argo CD, above), so left alone the whole move
@@ -7620,7 +7620,7 @@ the providers break a rule of `apps.#Check`.
   only a root's own `RoleBinding` bind `delegated-writes-contracts` or a
   role of the Holos API, and only a root write its two `GroupGrants`, are
   the `kro` component's, where KRO holds `bind` on those roles by name;
-  `app-argocd-namespace-guard` refuses Argo CD's write in a root's
+  `kro-argocd-namespace-guard` refuses Argo CD's write in a root's
   namespace, as in an App's, so a claim of the same name added later cannot
   write there. It admits the contract kinds their packages mark for git
   (`Contracts`, `git`), which a project's owners sync from a repository of
@@ -7769,12 +7769,19 @@ Machines service passes on:
 | `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind` label of an App, a Claim or a MachinesAPI and `kro.run/instance-group: machines.holos.run`, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
 | `app-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller | a create, change or delete of any object in a Namespace that carries an App's instance labels, with a message that names the App. It reads only the Namespace's labels, so it refuses nothing outside an App's Namespace. With `app-argocd-guard`, a CUE claim of an App's name never syncs (A claim's name and an App's, under Projects) |
 
-On every cluster that runs KRO, the kro component renders two more:
+On every cluster that runs KRO, the kro component renders these too:
 
 | Policy | Matches | Refuses |
 | --- | --- | --- |
 | `kro-definition-guard` | `resourcegraphdefinitions`, `graphrevisions` | a definition written by anyone but Argo CD, but for KRO changing its finalizers and its own keys and the garbage collector its finalizers: whoever writes one is in effect cluster-admin, as KRO holds `escalate` and `bind`; a GraphRevision written by anyone but KRO and, deleting one with its definition, the garbage collector |
 | `kro-cluster-binding-guard` | `clusterrolebindings` | a binding of the ClusterRole `admin` or `edit`, by anyone |
+| `kro-atespaces`, `kro-groupgrants` | `atespaces`, `groupgrants`, and their status | what `app-atespaces` and `app-groupgrants` refuse, above, on every cluster that serves the kind |
+| `kro-backend-impersonation` | `backends` | a Backend with `spec.impersonation` |
+| `kro-argocd-guard` | the kinds that KRO's instances have as children, written by Argo CD's application controller | a create, change or delete of an object that carries the labels of any KRO instance, before or after the write |
+| `kro-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller, on a cluster that serves the `ProjectRoot` | a write in the Namespace of a project root, except the kinds marked for the project's git |
+
+These five are in `components/kro/shared_guards.cue`. They hold the platform's
+own claims and project roots, so they do not depend on `app-definition`.
 
 A platform owner who writes an App by hand acts as the service:
 `kubectl --as=system:serviceaccount:machines-api:machines-api create -f app.yaml`.
@@ -10462,9 +10469,9 @@ component, marina, neither takes the other's.
   Namespace of its name exists, whatever made it (machines-api, Apps a person
   creates, above).
 - **A claim on an App's name.** Nothing in CUE knows the App, so the render
-  and its tests pass. `app-argocd-guard` refuses Argo CD's write to an object
+  and its tests pass. `kro-argocd-guard` refuses Argo CD's write to an object
   that carries KRO's instance labels of an App, and
-  `app-argocd-namespace-guard` its write of any object in an App's
+  `kro-argocd-namespace-guard` its write of any object in an App's
   Namespace. Argo CD on marina diffs server-side, sending each object to
   the API server as a dry run when it compares, so the refusal comes while
   `project-<name>` is compared, not synced: the Application reports a
@@ -10474,7 +10481,7 @@ component, marina, neither takes the other's.
   ```sh
   kubectl -n argocd get application project-<name> \
     -o jsonpath='{.status.conditions[?(@.type=="ComparisonError")].message}'
-  # ... ValidatingAdmissionPolicy 'app-argocd-guard' ... denied request:
+  # ... ValidatingAdmissionPolicy 'kro-argocd-guard' ... denied request:
   # Namespace <name> belongs to App <name>, which KRO manages; a CUE claim
   # of the same name cannot take it, and Argo CD may not update it. ...
   ```

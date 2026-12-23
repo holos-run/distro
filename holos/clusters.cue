@@ -635,7 +635,7 @@ import (
 	// names what the broker needs before it can do anything: kro and the
 	// root's definition, console-project-root, which make a claim's
 	// namespace; the authenticator's Backends of delegated writes, through
-	// which it writes as the person who claimed; and app-definition. Keycloak,
+	// which it writes as the person who claimed. Keycloak,
 	// holos-controller and Argo CD are beneath standard, so every cluster
 	// takes them, and they sync before the broker, which comes last of the
 	// platform's definitions in the registry (registry.cue).
@@ -643,7 +643,7 @@ import (
 	if list.Contains(components, "holos-broker") && pins.holosBroker == _|_ {
 		_holosBroker: "\(name) names holos-broker but sets no pins.holosBroker (pins/\(name).cue)"
 	}
-	if list.Contains(components, "holos-broker") for C in ["kro", "console-project-root", "app-definition"] if !list.Contains(components, C) {
+	if list.Contains(components, "holos-broker") for C in ["kro", "console-project-root"] if !list.Contains(components, C) {
 		_holosBroker: "\(name) names holos-broker but not \(C), which the broker needs (components/holos-broker.cue)"
 	}
 	if list.Contains(components, "holos-broker") && !delegatedWrites.enabled {
