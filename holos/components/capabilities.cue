@@ -184,6 +184,90 @@ Capabilities: {
 		}
 	}
 
+	// data are the servers of the databases and the caches, where the cluster names
+	// in-cluster as the provider of the capability (database-and-cache). Each
+	// Database and each Cache has one of its own, an ordinary pod in the project's
+	// namespace that does not sleep, with no backup.
+	//
+	//   - The controller writes an object of kind beside each, in a group apart from
+	//     the contract's, and copies its state and its connections back. A KRO
+	//     definition of the component expands it: a CloudNativePG Cluster or a
+	//     Valkey StatefulSet, with a certificate authority, the logins and a volume.
+	//     KRO makes the CRD of each kind that a definition names, so the contract's
+	//     own kind cannot be one: its checks would go.
+	//   - An object's name, and so the name of all that its definition makes, is
+	//     prefix and 16 digits of a hash of the project and the name (hashPattern),
+	//     so none is on the cluster twice. The certificate rules hold a request to
+	//     that shape. The prefixes are not holos-api's (HolosAPI.dataServices), which
+	//     go later, and nothing is shared with those.
+	//   - egressPrincipal is Substrate's egress gateway in the mesh. A server takes
+	//     connections from it and from its own namespace. It carries the actors of
+	//     every project, so it is not what keeps one project's out of another's: the
+	//     controller opens a way to a server for a workload of the same project
+	//     alone, and the server asks for a login over TLS.
+	//   - projects are the claims whose namespaces may have one.
+	//   - guard and kindsGuard are the policies that hold what KRO writes for them
+	//     (KRO.app.guard).
+	data: {
+		let Provided = {
+			for ID in ["databases", "caches"] {
+				(ID): [if Enabled if Cluster.capabilities.offered[ID] != _|_ {Cluster.capabilities.offered[ID].provider == "in-cluster"}, false][0]
+			}
+		}
+		enabled:     Provided.databases || Provided.caches
+		group:       "data.\(Capabilities.group)"
+		version:     "v1alpha1"
+		hashPattern: "[0-9a-f]{16}"
+		guard:       "\(KRO.release)-capabilities-guard"
+		kindsGuard:  "\(KRO.release)-capabilities-kinds-guard"
+
+		egressPrincipal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+
+		postgres: {
+			enabled:    Provided.databases
+			kind:       "PostgresDatabase"
+			plural:     "postgresdatabases"
+			definition: "capabilities-postgres-database"
+			prefix:     "db-"
+			port:       5432
+			database:   "app"
+			// admin owns the database and writer reads and writes its data. Neither
+			// is the server's superuser.
+			logins: ["admin", "writer"]
+			if enabled {
+				image:        "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.capabilities.postgresql)"
+				majorVersion: strings.Split(Cluster.pins.capabilities.postgresql, ".")[0]
+			}
+		}
+		valkey: {
+			enabled:    Provided.caches
+			kind:       "ValkeyCache"
+			plural:     "valkeycaches"
+			definition: "capabilities-valkey-cache"
+			prefix:     "kv-"
+			port:       6379
+			logins: ["default"]
+			// The valkey user of the alpine image.
+			uid: 999
+			if enabled {
+				image: "docker.io/valkey/valkey:\(Cluster.pins.capabilities.valkey.version)@\(Cluster.pins.capabilities.valkey.digest)"
+			}
+		}
+
+		kinds: [for X in [postgres, valkey] if X.enabled {X.kind}]
+		crds: [for X in [postgres, valkey] if X.enabled {"\(X.plural).\(group)"}]
+
+		projects: {
+			for ID, On in Provided if On {
+				let O = Cluster.capabilities.offered[ID]
+				for NAME, _ in clusterProjects[Cluster.name]
+				if O.access != "Limited" || list.Contains([if O.access == "Limited" for P in O.projects {P}], NAME) {
+					(NAME): true
+				}
+			}
+		}
+	}
+
 	// atespaces are the claims in which the controller makes actors, by name:
 	// those that the cluster offers workloads to. Take a project off the list
 	// after its workloads are deleted, since the controller can no longer reach
@@ -292,5 +376,28 @@ Capabilities: {
 			}
 		}
 		limits: Cluster.capabilities.limits
+	}
+}
+
+// The entry of the databases and the caches in KRO's guard (Capabilities.data):
+// the capabilities component renders the guard of their children, which are in the
+// namespace of a project, so KRO's child guard leaves them to it. It is no
+// deployment provider's, so KRO.guarded names it.
+if Capabilities.data.enabled {
+	KRO: app: guard: capabilities: {
+		component:   "capabilities"
+		policy:      Capabilities.data.guard
+		kindsPolicy: Capabilities.data.kindsGuard
+		group:       Capabilities.data.group
+		kinds:       Capabilities.data.kinds
+		platformResources: []
+		crds: Capabilities.data.crds
+		// What the definitions write of the kinds that belong to others
+		// (KRO.ownedChildren).
+		holds: {
+			"": ["serviceaccounts", if Capabilities.data.valkey.enabled {"persistentvolumeclaims"}]
+			if Capabilities.data.valkey.enabled {apps: ["statefulsets"]}
+			if ProjectRoot.sites.enabled {"cert-manager.io": ["certificates"]}
+		}
 	}
 }

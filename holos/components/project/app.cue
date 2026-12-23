@@ -1302,7 +1302,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						// graphs, which its own guard holds (KRO.app.guard).
 						{
 							name:       "not-an-app-child"
-							expression: "!(\(strings.Join([MG.child, for N, _ in ProviderPlatforms if N != "machinesAPI" if K.app.guard[N] != _|_ {K.app.guard[N].child}], " || ")))"
+							expression: "!(\(strings.Join([MG.child, for N, G in K.guards if N != "machinesAPI" {G.child}], " || ")))"
 						},
 						// Nor an owned kind's children by an instance of a kind
 						// that owns it, such as a HolosAgent's ServiceAccount,

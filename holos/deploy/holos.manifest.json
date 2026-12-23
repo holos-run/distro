@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "a2d0ead603ada9fab7ab8445b7c30f928b82b017e9ff48320095464eaee0d1e6",
+  "tree": "f78e846c22c0b95ce9f3822573168f0fc34ea3e5a2796a2739a85983156af45e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7262,7 +7262,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
-        "sha256": "26848364b55f68bc7ea4a9f42fe231a13f85a10832c252dc0ef66e9fd2b3ab1e"
+        "sha256": "ecc01782845f1c5de8af90272a267b1536620d3926dc4e45c5b199bbea61a288"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -13238,7 +13238,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "28e85a0f98deee9a6095f5e58c97045fb2dfd59914763aec14532d15c867e37a"
+        "sha256": "5fb3cc8a8047380acdfcdcf78c32cdebcd5fd19564e569218b1f61c12a69b120"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13254,7 +13254,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "ca4f2b95149ff2468136dbec44895edf8e1538c3735ebc663bb0a50e50f0506a"
+        "sha256": "f6faf47edba2527ade2a99092d02eda751c5985f73d1b4c856bd0db1ab59136a"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
