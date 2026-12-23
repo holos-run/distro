@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:54f4820fd765fa9cb4cdc86dd07c261d90b7cb693028b1614c335f467b63b6b9
-        console.holos.run/broker-version: v0.21.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:29d315c5e0db074cac0a38d4a29ab74e315d58315b295ba2bb9df034f80c1654
+        console.holos.run/broker-version: v0.22.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -48,6 +48,8 @@ spec:
                       value: "true"
                     - name: HOLOS_BROKER_RELEASE_KEY
                       value: MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ=
+                    - name: HOLOS_BROKER_GIT_PROJECTS_FILE
+                      value: /etc/holos-broker/git-projects/projects.json
                     - name: HOLOS_BROKER_SITES_NAMESPACE
                       value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
@@ -56,7 +58,7 @@ spec:
                       value: https://holos-api.marina.aavis.dev/mcp
                     - name: HOLOS_BROKER_CONNECTOR_CLOUD_REACHABLE
                       value: "true"
-                  image: ghcr.io/holos-run/holos-broker@sha256:54f4820fd765fa9cb4cdc86dd07c261d90b7cb693028b1614c335f467b63b6b9
+                  image: ghcr.io/holos-run/holos-broker@sha256:29d315c5e0db074cac0a38d4a29ab74e315d58315b295ba2bb9df034f80c1654
                   name: broker
                   resources:
                     limits:
@@ -82,6 +84,9 @@ spec:
                     - mountPath: /etc/holos-broker/ca
                       name: ca
                       readOnly: true
+                    - mountPath: /etc/holos-broker/git-projects
+                      name: git-projects
+                      readOnly: true
             securityContext:
                 fsGroup: 65532
                 fsGroupChangePolicy: OnRootMismatch
@@ -100,6 +105,9 @@ spec:
                           path: marina.crt
                     name: private-ca
                   name: ca
+                - configMap:
+                    name: holos-broker-git-projects
+                  name: git-projects
     volumeClaimTemplates:
         - metadata:
             labels:

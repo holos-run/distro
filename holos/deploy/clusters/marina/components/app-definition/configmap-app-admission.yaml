@@ -51,6 +51,7 @@ data:
     istio-system: the platform uses it for a namespace or another name of its own
     istiod: a component of the platform has it
     jeff: it is a person's username
+    joe-member: it is a person's username
     k8s: the platform serves a host of that name
     kagent: an atespace in Substrate has it
     kagent-crds: a component of the platform has it

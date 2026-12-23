@@ -3,6 +3,8 @@ kind: Namespace
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-3"
+        holos.run/description: Where the platform team tries a capability before every project can use it.
+        holos.run/display-name: Capability lab
     labels:
         ate.dev/api-access: "true"
         holos.run/project: capability-lab

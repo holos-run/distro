@@ -8,6 +8,13 @@ package projects
 // atespace, which holosAPI opts in to.
 projects: "capability-lab": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
-	owners: "jeff@bank.internal": _
+	displayName: "Capability lab"
+	description: "Where the platform team tries a capability before every project can use it."
+	owners: {
+		"jeff@bank.internal": _
+		// A test account of the staging console, so that a project claimed in
+		// git has an owner who can sign in there.
+		"joe-member@aavis.dev": _
+	}
 	holosAPI: true
 }
