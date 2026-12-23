@@ -7,21 +7,20 @@ import (
 )
 
 // start is the cluster's start page, at start.<ingressDomain>: one page of
-// links to what runs on the cluster, the platform's own services and the
-// live app, served by ghcr.io/holos-run/start (Cluster.pins.start) from
+// links to what runs on the cluster, the platform's own services, served by
+// ghcr.io/holos-run/start (Cluster.pins.start) from
 // holos-run/container-builder. It is laid out as hello is: an ambient
 // namespace, its own ServiceAccount, a Deployment and a Service, and a route
 // on the ingress Gateway's https listener.
 //
 // The page's data file is the ConfigMap start, rendered here from the
-// platform's own facts, the ingress Gateway's hosts (IngressGateway.hosts)
-// and the cluster's live layer (Cluster.liveLayer), so the page never names
-// a service the cluster does not route. The server reads the file again
-// every few seconds, so a change to the ConfigMap needs no restart of the
-// pod. The page is behind no sign-in, as the hostnames themselves are not:
-// it lists nothing a person on the network could not find from DNS, and no
-// address and no credential. Its certificate is the cluster's public root,
-// which is no secret either.
+// platform's own fact, the ingress Gateway's hosts (IngressGateway.hosts), so
+// the page never names a service the cluster does not route. The server reads
+// the file again every few seconds, so a change to the ConfigMap needs no
+// restart of the pod. The page is behind no sign-in, as the hostnames
+// themselves are not: it lists nothing a person on the network could not find
+// from DNS, and no address and no credential. Its certificate is the
+// cluster's public root, which is no secret either.
 //
 // Its commands are how a site owner gets the password they sign in to the
 // realm with: the rsync of the site's cluster state from its credentialHost,
@@ -122,10 +121,6 @@ StartPage: {
 			description: "The Holos API's ConnectRPC and MCP endpoint, for holos api and MCP clients"
 			listed:      false
 		}
-		"machines-api": {
-			title:       "Machines API"
-			description: "Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to"
-		}
 		quay: {
 			title:       "Quay"
 			description: "The cluster's container registry"
@@ -177,6 +172,7 @@ StartPage: {
 	// taken are the registry entries this cluster takes, and tabled the
 	// hosts with an entry in hosts.
 	let Taken = [for C in clusterRegistry[Cluster.name] {C.name}]
+
 	// URLOf is the base of a host's links: its public name's where the
 	// cluster has moved to it (IngressGateway.urls), since Keycloak's
 	// consoles sign in at the one URL Keycloak has.
@@ -212,18 +208,6 @@ StartPage: {
 			group: groups.platform
 		}],
 	])
-
-	// live is the link to the live Onyx app, <layer>-live, the
-	// onyx-live app of the cluster's live layer, in the apps' zone
-	// (MachinesAPI.appDomain), on a cluster that sets Cluster.liveLayer and
-	// runs the preview kinds (PersistenceLayer.enabled). Where it does not
-	// run them, the layer's live app cannot exist, so there is no link.
-	let Live = [if Cluster.liveLayer != _|_ if PersistenceLayer.enabled {
-		title:       "Onyx (live)"
-		description: "The live Onyx app, from the fork's default branch"
-		url:         "https://\(Cluster.liveLayer)-live.\(MachinesAPI.appDomain)/"
-		group:       groups.apps
-	}]
 
 	// commands get each owner's password on this cluster (Keycloak.users,
 	// components/keycloak.cue), each in a code block of its own on the page.
@@ -267,11 +251,11 @@ StartPage: {
 		cluster: Cluster.name
 		domain:  IngressGateway.domain
 		"groups": [groups.apps, groups.platform]
-		links: [for L in list.Concat([Live, list.Sort(Platform, {
+		links: [for L in list.Sort(Platform, {
 			x:    _
 			y:    _
 			less: strings.ToLower(x.title) < strings.ToLower(y.title)
-		})]) {
+		}) {
 			// Each field in a conditional, as CUE puts the fields of a
 			// conditional before the others, and the file reads best in
 			// the schema's order.

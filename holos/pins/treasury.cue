@@ -163,40 +163,6 @@ pins: treasury: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
-	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
-	// machines-api component runs it here. initDigest is the index digest of the same release's
-	// machines-init image, which every actor mounts; with it the server answers the Machine calls
-	// on Substrate. The release that answers each app's own name takes requestPath: true with
-	// its version, which puts the server on the apps' request path (pins.cue). The release that
-	// answers fly logs takes workerLogs: true with its version, which points the server at the
-	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
-	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
-	// which narrows the grant and drops the pod selector; cue vet refuses either without the
-	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
-	// secrets: true with its version and initDigest, which opens the server's secrets listener
-	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
-	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
-	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
-	// takes each together with its commit (docs/forks.md). 0.45.0 reads the DataServiceKinds,
-	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
-	// registers first; shipyard stays on 0.44.0. 0.46.0 attaches an app to the managed services
-	// its secrets name: their CA secrets and egress rules (holos-run/machines-api, README
-	// Attachments), with the patch on their records that distro #399 granted. 0.47.0 serves
-	// fly mpg users and fly mpg databases through a managed Postgres's spec.postgres.users and
-	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
-	// managed-postgres definition makes, grants and reports on in the same change. 0.48.0 answers
-	// stock fly redis with a managed Valkey (holos-run/machines-api, README fly redis), and reads
-	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
-	// lets a set member attach the root-less managed services its root's set secret names, when the
-	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
-	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it.
-	// 0.51.0 copies a set member's compose images once into its live root's organization, which
-	// the layer's members share, as marina has run it since 14 December.
-	machinesAPI: {
-		version: "0.43.0"
-		digest:  "sha256:568b4afc522c7cfe2a51a5af75d663325bba01a4b1daee64c6e2da58411adb1d"
-	}
-
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"

@@ -2,11 +2,10 @@ package pins
 
 // shipyard's versions, from marina's on 2026-11-30. Shipyard builds and
 // deploys the Holos software, so it keeps these pins of its own: a pin here
-// moves only after marina has run that version, KRO and machines-api above
-// all, which keeps the build cluster clear of the KRO work in progress on
-// marina (the Build_Cluster planning project, interview Q10). Its Talos and
-// Kubernetes versions are in its talosvm.json and clusters.cue (README.md,
-// Versions).
+// moves only after marina has run that version, KRO above all, which keeps the
+// build cluster clear of the KRO work in progress on marina (the Build_Cluster
+// planning project, interview Q10). Its Talos and Kubernetes versions are in
+// its talosvm.json and clusters.cue (README.md, Versions).
 pins: shipyard: {
 	approverPolicy: {
 		version: "v0.29.0"
@@ -153,26 +152,6 @@ pins: shipyard: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
-	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
-	// machines-api component runs it here. initDigest is the index digest of the same release's
-	// machines-init image, which every actor mounts; with it the server answers the Machine calls
-	// on Substrate. The release that answers each app's own name takes requestPath: true with
-	// its version, which puts the server on the apps' request path (pins.cue). The release that
-	// answers fly logs takes workerLogs: true with its version, which points the server at the
-	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
-	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
-	// which narrows the grant and drops the pod selector; cue vet refuses either without the
-	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
-	// secrets: true with its version and initDigest, which opens the server's secrets listener
-	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
-	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
-	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
-	// takes each together with its commit (docs/forks.md).
-	machinesAPI: {
-		version: "0.43.0"
-		digest:  "sha256:568b4afc522c7cfe2a51a5af75d663325bba01a4b1daee64c6e2da58411adb1d"
-	}
-
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
@@ -200,8 +179,8 @@ pins: shipyard: {
 	}
 
 	secretsManager: {
-		version:           "0.23.1"
-		digest:            "sha256:07402d4f19ce8b8d3dd8f551fbcc02a3e0f1b56fef7cf33ce6249468632e317f"
+		version: "0.23.1"
+		digest:  "sha256:07402d4f19ce8b8d3dd8f551fbcc02a3e0f1b56fef7cf33ce6249468632e317f"
 	}
 
 	start: {

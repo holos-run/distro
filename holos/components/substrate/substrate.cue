@@ -258,13 +258,13 @@ let ConfigHashes = {
 // exact match on the SPIFFE ID of a client's pod identity certificate: the
 // Substrate shim's gateway, through which people reach actors, kagent's
 // controller, kubectl ate proxy, and each enabled deployment provider's
-// Substrate identity, such as machines-api's where it is on the apps' request
-// path, and capabilities-controller's, which carries the requests to a
-// project's workloads (Capabilities.controller). The gateway's identity is AteGateway's
-// (components/substrate-shim.cue), the one its Deployment's certificate is
-// issued for and its Gateway's service account annotation names; the shared
-// ingress Gateway is not on the list. The unification below fails the render
-// should Istio's trust domain ever differ from the pod identity signer's.
+// Substrate identity, where it has one, and capabilities-controller's, which
+// carries the requests to a project's workloads (Capabilities.controller).
+// The gateway's identity is AteGateway's (components/substrate-shim.cue), the
+// one its Deployment's certificate is issued for and its Gateway's service
+// account annotation names; the shared ingress Gateway is not on the list.
+// The unification below fails the render should Istio's trust domain ever
+// differ from the pod identity signer's.
 //
 // kubectl ate proxy's identity, S.proxyClient, is on every cluster's list:
 // minting it takes create on PodCertificateRequests in ate-system, which
@@ -275,12 +275,11 @@ let ConfigHashes = {
 let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress, [if Capabilities.controller.enabled {Capabilities.controller.spiffeID}]])
 
 // ProviderIngress are the enabled deployment providers' identities on the
-// allowed list (#Platform.substrate.identity, providers/apps; ProviderPlatforms,
-// components/providers.cue), each a provider that forwards requests to its
-// apps' actors under its own pod certificate: machines-api's on a cluster
-// that puts it on the apps' request path (MachinesAPI.requestPath,
-// the-request-path-wake-and-idle-suspend). apps.#Check refuses two providers
-// that share one. A change to the list rolls the router.
+// allowed list (#Platform.substrate.identity, providers/apps;
+// ProviderPlatforms, components/providers.cue), each a provider that forwards
+// requests to its apps' actors under its own pod certificate. apps.#Check
+// refuses two providers that share one. A change to the list rolls the
+// router.
 let ProviderIngress = [for _, P in ProviderPlatforms if P.substrate.identity != _|_ {P.substrate.identity}]
 
 AteGateway: spiffeID: "spiffe://\(S.trustDomain)/ns/\(AteGateway.namespace)/sa/\(AteGateway.serviceAccount)"
@@ -550,12 +549,9 @@ let Patches = [
 	// kustomize drops (patchAtenetEgressInject), in emitEgressInjectFlags's
 	// order: each provider's name, address and server name, then the CA and
 	// client certificate every provider shares. The bundled one, and, where
-	// machines-api resolves the kinds' credentials
-	// (MachinesAPI.credentials), machines-api, which serves the URIs of its
-	// own host, machines.holos.run, with a servicedns certificate as the
-	// bundled one does; and, where holos-api serves the actors' credentials
-	// (HolosAPI.actors), holos-api, which serves the URIs of its own host,
-	// holos-api, the same way.
+	// holos-api serves the actors' credentials (HolosAPI.actors), holos-api,
+	// which serves the URIs of its own host, holos-api, with a servicedns
+	// certificate as the bundled one does.
 	(#ContainerPatch & {
 		kind:      "Deployment"
 		name:      "atenet-egress"

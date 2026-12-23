@@ -108,7 +108,6 @@ var syncChains = [][]string{
 	{"keycloak-realm", "quay", "kyverno", "kargo"},
 	{"quay", "holos-broker"},
 	// KRO and the definitions, before the claims.
-	{"kro", "machines-api", "app-definition", "holos-broker"},
 	{"kro", "console-project-root", "holos-broker"},
 	{"kro", "holos-agent"},
 	{"keycloak-realm", "temporal", "temporal-worker-controller"},
@@ -120,7 +119,7 @@ var syncChains = [][]string{
 // beforeClaims and afterClaims are the components on each side of every
 // claim's.
 var (
-	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "machines-api", "app-definition", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
+	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
 	afterClaims  = []string{"coder", "pr-previews", "kagent"}
 )
 

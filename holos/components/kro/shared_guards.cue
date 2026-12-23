@@ -68,8 +68,8 @@ _Resources: {
 			kind:       "Atespace"
 			reconciler: U.controller
 			// owners are ServiceAccounts in the namespace of the
-			// Atespace's name, and editors those, the Machines service
-			// where it runs, and the Holos API server in the Atespace of a CUE claim whose
+			// Atespace's name, and editors those and the Holos API server
+			// in the Atespace of a CUE claim whose
 			// atespace it edits (HolosAPI.atespaces) and in no other: own is
 			// the prefix of such a principal, compared as a string so
 			// that the name is never read as a pattern, and holosAPI the
@@ -108,13 +108,11 @@ _Resources: {
 			let CC = Capabilities.controller
 			let WED = [if CC.enabled {" || (p == '\(CC.principal)' && object.metadata.name in variables.workloads)"}, ""][0]
 			let WMSG = [if CC.enabled {" + (object.metadata.name in variables.workloads ? ' and \(CC.principal)' : '')"}, ""][0]
-			let MED = [if Takes["machines-api"] {"p == '\(MachinesAPI.principal)' || "}, ""][0]
-			let MMSG = [if Takes["machines-api"] {" and \(MachinesAPI.principal)"}, ""][0]
-			let ED = "(\(MED)(p == '\(HolosAPI.principal)' && \(EDITED))\(WED) || \(OWN))"
+			let ED = "((p == '\(HolosAPI.principal)' && \(EDITED))\(WED) || \(OWN))"
 			content: {
 				expression:        "object.spec.?owners.orValue([]).all(p, \(OWN)) && object.spec.?editors.orValue([]).all(p, \(ED))"
 				message:           "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the servers of the platform that edit the project's atespace."
-				messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those\(MMSG)' + (\(EDITED) ? ' and \(HolosAPI.principal)' : '')\(WMSG) + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
+				messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those' + (\(EDITED) ? ' and \(HolosAPI.principal)' : '')\(WMSG) + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
 			}
 			// KRO writes a console project's Atespace, which never adopts one
 			// it did not make; only a claim's,

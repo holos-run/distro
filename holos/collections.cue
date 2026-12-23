@@ -194,69 +194,10 @@ claimQuotaFigures: {
 	}
 }
 
-// claimMachinesAPI checks each claim that opts in to the Machines API
-// (#Project.machinesAPI) against each cluster the claim lands on, by cluster
-// and then project name, as claimSandboxClasses checks a sandbox class: the
-// claim's name where the claim and the cluster have what the opt-in needs, and
-// otherwise also a sentence naming the claim, the cluster and what is wrong,
-// which conflicts with the name and fails cue vet. It needs:
-//
-//   - substrate and substrate-shim on the cluster, which give a claim an
-//     atespace (AteGateway.servesClaims), since each Machine is an actor in it;
-//   - machines-api on the cluster, the server itself;
-//   - Quay on the cluster (#Cluster.registry), since the app's repository is a
-//     Quay Repository in the claim's organization;
-//   - ownerAccess admin on the claim, since minting the app's token is what
-//     deploys it, which a claim whose owners only view or edit would not give
-//     them.
-//
-// The project component folds the entry into the claim's name
-// (components/project), so the render fails on it too. A claim that does not
-// opt in is its name on every cluster.
-//
-//	claimMachinesAPI.treasury.checkout: conflicting values "claim checkout opts
-//	in to the Machines API, which needs ownerAccess admin and Substrate, the
-//	shim, machines-api and Quay on each of its clusters: cluster treasury does
-//	not take machines-api (clusters.cue)" and "checkout"
-claimMachinesAPI: {
-	for CLUSTER, PROJECTS in clusterProjects {
-		(CLUSTER): {
-			for NAME, P in PROJECTS {
-				(NAME): (#ClaimMachinesAPI & {cluster: CLUSTER, name: NAME, claim: P}).out
-			}
-		}
-	}
-}
-
-// #ClaimMachinesAPI is claimMachinesAPI's entry for one claim on one cluster,
-// out: the claim's name, or also the sentence that conflicts with it. The
-// placeholder's render folds it into the placeholder's name
-// (#ClaimPlaceholderRender, components/project/claim.cue), so the placeholder,
-// which opts in, refuses to render on a cluster that cannot run it.
-#ClaimMachinesAPI: {
-	cluster: string
-	name:    string
-	claim: {
-		ownerAccess: string
-		machinesAPI: bool
-		...
-	}
-	let C = clusters[cluster]
-	let MISSING = [for X in ["substrate", "substrate-shim", "machines-api"] if !list.Contains(C.components, X) {X}]
-	let PROBLEMS = [
-		if claim.ownerAccess != "admin" {"its ownerAccess is \(claim.ownerAccess), not admin"},
-		if len(MISSING) > 0 {"cluster \(cluster) does not take \(strings.Join(MISSING, ", "))"},
-		if C.variant.registry != "quay" {"cluster \(cluster) runs no Quay, its registry is \(C.variant.registry)"},
-	]
-	out: name
-	if claim.machinesAPI && len(PROBLEMS) > 0 {
-		out: "claim \(name) opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, projects/)"
-	}
-}
-
 // claimHolosAPI checks each claim that opts in to the Holos API's stacks
-// (#Project.holosAPI) against each cluster the claim lands on, as
-// claimMachinesAPI does: the claim's name, and otherwise also a sentence
+// (#Project.holosAPI) against each cluster the claim lands on, by cluster
+// and then project name, as claimSandboxClasses checks a sandbox class: the
+// claim's name, and otherwise also a sentence
 // naming the claim, the cluster and what is wrong. It needs substrate and
 // substrate-shim, which give a claim an atespace, holos-api, and the claims'
 // atespaces made by Atespace records alone (holosController.atespacesOnly),
@@ -315,7 +256,7 @@ claimKagent: {
 
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
-// claimMachinesAPI checks the Machines API: the claim's name where the cluster
+// claimHolosAPI checks the Holos API: the claim's name where the cluster
 // takes temporal and the name fits, and otherwise also a sentence naming the
 // claim, the cluster and what is wrong, which conflicts with the name and fails
 // cue vet. It needs:
@@ -358,13 +299,6 @@ claimTemporal: {
 // #TemporalClaimNameMax is the longest name of a claim that opts in to
 // Temporal (claimTemporal): 63 less create- and -namespace.
 #TemporalClaimNameMax: 46
-
-// #MachinesAPISecret is the name of the one Secret that holds an opted-in
-// claim's app secrets (MachinesAPI.appSecret, components/machines-api.cue).
-// It is here, in the root, because the claim's registry entry
-// (#ProjectRegistrations, below) names it too, for the field Argo CD ignores,
-// and the platform, which renders the registry, does not load components/.
-#MachinesAPISecret: "machines-api-secrets"
 
 // clusterPeople are the people each cluster has by themselves, by cluster name
 // and then email: the ones whose clusterSelector selects it, evaluated as a
@@ -426,9 +360,6 @@ claimMembers: {
 					for ROLE, MEMBERS in {owner: P.owners, editor: P.editors, viewer: P.viewers}
 					for EMAIL, _ in MEMBERS {
 						(EMAIL): EMAIL
-						if strings.HasSuffix(EMAIL, "@\(#ClaimPlaceholder.domain)") || strings.HasSuffix(EMAIL, ".\(#ClaimPlaceholder.domain)") {
-							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), whose domain is the placeholder claim's, \(#ClaimPlaceholder.domain), or under it (#ClaimPlaceholder, collections.cue), which no claim may name"
-						}
 						if people[EMAIL] == _|_ if clusters[CLUSTER].site.owners[EMAIL] == _|_ {
 							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), who is not in the people collection (people/) nor an owner of site \(clusters[CLUSTER].site.name)"
 						}
@@ -485,37 +416,6 @@ claimNames: {
 	}
 }
 
-// #ClaimPlaceholder is the placeholder claim: a name and an owner that pass
-// every check a claim's render makes of its name and its members, and that no
-// claim of the collection can take. The name is reserved
-// (Projects.#Unreserved, components/project.cue), the owner's username is
-// refused as anyone else's (Projects.#Person), and the owner's email is in
-// domain, which, with its subdomains, claimMembers refuses in a claim and
-// Projects.collected in the people collection. domain is under .invalid, which RFC 2606 reserves, so no
-// realm user has it.
-//
-// It is shaped as an App of machines.holos.run is (the Claim_Records_On_KRO
-// planning project): one owner, the creator, opted in to the Machines API,
-// with ownerAccess admin and no editors or viewers. Its render
-// (#ClaimPlaceholderRender, components/project/claim.cue) runs only in a test
-// (holos/rendertest, TestClaimPlaceholder), and the registry has no entry for
-// it, so it is in no cluster's deploy/ tree. The next step renders it into a
-// ResourceGraphDefinition and replaces name and the owner's username and
-// email with KRO expressions, so each is a string that occurs nowhere else in
-// the render, and none is a substring of another.
-#ClaimPlaceholder: {
-	name:   "app-placeholder"
-	domain: "placeholder.invalid"
-	owner: {
-		email:     "creator@\(domain)"
-		username:  "placeholder-creator"
-		firstName: "Placeholder"
-		lastName:  "Creator"
-	}
-	// #Outside is an email outside domain and its subdomains.
-	#Outside: !~"[@.]placeholder\\.invalid$"
-}
-
 // #ProjectRoles are the roles every project has a Keycloak group and a Quay
 // team for, in that order.
 #ProjectRoles: ["owner", "editor", "viewer"]
@@ -537,15 +437,14 @@ claimNames: {
 // Namespace. On these clusters edit also aggregates cert-manager's,
 // External Secrets' and, where it runs, KRO's edit roles, whose namespaced
 // kinds an editor may then write, and, where a cluster serves the Holos
-// API's Stacks, the read of them (StacksView, components/project), which
+// API's Stacks, the read of them (ProjectRoot.stacksReader, components/console-project-root), which
 // view and admin aggregate too, so the owners and editors read a claim's
 // stacks there and change none.
 //
 // edit, like admin, reads the namespace's Secrets, creates pods as any of its
 // ServiceAccounts and mints their tokens, so an editor with edit acts as each
 // of them: ate-client, so the claim's atespace is theirs as its owners'
-// (AteGateway.#Claimed admits the editor group), and, on a claim that opts
-// in to the Machines API, machines-api-app, so they deploy its app.
+// (AteGateway.#Claimed admits the editor group).
 #ProjectRoleAccess: {
 	ownerAccess: "admin" | "edit" | "view"
 	owner:       ownerAccess
@@ -642,25 +541,5 @@ claimNames: {
 		component: "project"
 		priority:  "optional"
 		parameters: project: NAME
-		// A claim that opts in to the Machines API renders the app's Secret
-		// with no data, and machines-api writes the data (components/project),
-		// with the two annotations where it keeps the secrets' version and
-		// each value's digest and times, so Argo CD neither reports them as a
-		// difference nor heals them away.
-		if projects[NAME].machinesAPI {
-			ignoreDifferences: [{
-				group:     ""
-				kind:      "Secret"
-				name:      #MachinesAPISecret
-				namespace: NAME
-				jsonPointers: [
-					"/data",
-					"/stringData",
-					"/metadata/annotations/machines.holos.run~1secrets-version",
-					"/metadata/annotations/machines.holos.run~1secrets",
-				]
-			}]
-			syncOptions: ["RespectIgnoreDifferences=true"]
-		}
 	},
 ]

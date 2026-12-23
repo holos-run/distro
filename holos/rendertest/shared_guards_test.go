@@ -10,7 +10,7 @@ import (
 // TestSharedGuards checks, against a real API server, the admission policies
 // of the kinds and namespaces KRO and Argo CD both write (SharedGuards,
 // components/kro/shared_guards.cue), from marina's committed render of the kro
-// component alone, with no app-definition:
+// component:
 //
 //   - kro-atespaces and kro-groupgrants: who writes an Atespace and a
 //     GroupGrant, and what each says;

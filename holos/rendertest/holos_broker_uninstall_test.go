@@ -28,16 +28,16 @@ import (
 // says in status.pendingMembers which of the project's people have no
 // Keycloak user yet, while the root stays ACTIVE.
 //
-// It needs what TestAppDefinitionUpgrade does, the controller of the image
+// It needs the controller of the image
 // the kro component runs and setup-envtest's binaries, and cue; without them
-// it skips, unless APP_UPGRADE_ENVTEST=1.
+// it skips, unless KRO_CONTROLLER_ENVTEST=1.
 func TestHolosBrokerUninstall(t *testing.T) {
 	need := func(format string, args ...any) {
 		t.Helper()
-		if os.Getenv(upgradeVar) == "1" {
-			t.Fatalf(upgradeVar+"=1 and "+format, args...)
+		if os.Getenv(kroControllerVar) == "1" {
+			t.Fatalf(kroControllerVar+"=1 and "+format, args...)
 		}
-		t.Skipf(format+" (set "+upgradeVar+"=1 to fail)", args...)
+		t.Skipf(format+" (set "+kroControllerVar+"=1 to fail)", args...)
 	}
 	assets := envtestAssets()
 	if assets == "" {

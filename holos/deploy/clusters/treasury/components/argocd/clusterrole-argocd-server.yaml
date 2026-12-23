@@ -56,7 +56,6 @@ rules:
   - ate.dev
   - authenticator.holos.run
   - keycloak.holos.run
-  - machines.holos.run
   - quay.holos.run
   - security.holos.run
   - substrate.holos.run

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "76dd9317db74b23635e5990f03fdd965635c25216c2b755ed03b75d7fe56809f",
+  "tree": "e75bc7180d4268e50364e70f1163a021539deae22b8c1b72b66de8b90de7a011",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -438,7 +438,7 @@
     {
       "path": "clusters/ate1/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
+        "sha256": "61fb99e7995de9b2e489df2f8c43d463e18a6caa0a0ccead551cc0dc815e075b"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -7614,7 +7614,7 @@
     {
       "path": "clusters/marina/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
+        "sha256": "61fb99e7995de9b2e489df2f8c43d463e18a6caa0a0ccead551cc0dc815e075b"
       },
       "component": "marina:argocd",
       "task": "marina:argocd:slice"
@@ -9390,7 +9390,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "ad78306911372cf6020f81a59cd0df9930c8fa22f5116a2a4c87f26ab18bc08b"
+        "sha256": "0a3220bf7069509c9acb988b4e64cb4fcba52831199de7d68f83dd2e6b0171ca"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9406,7 +9406,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "55141b6d5a8f008abdde812c5c65c8c57c0ba919c31d80688994810fb078a4ab"
+        "sha256": "caa28d6f8618f5a5be1ccd1bb672edd612d850031de6414fed3a0e214974b027"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10270,7 +10270,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "b9815211865a45cc454b8127d55af9af03315ad078d78a7c34442b205a893155"
+        "sha256": "fcc111029c0744c27dc5099670064aa7fc3ec06095929ec42787861b695aec95"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -19374,7 +19374,7 @@
     {
       "path": "clusters/shipyard/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
+        "sha256": "61fb99e7995de9b2e489df2f8c43d463e18a6caa0a0ccead551cc0dc815e075b"
       },
       "component": "shipyard:argocd",
       "task": "shipyard:argocd:slice"
@@ -20910,7 +20910,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "321f962fbf47d63badb3afa9416d5433416030ad79733e2c90dacb6086ff4910"
+        "sha256": "a1d4e3e71a0c3acaf835e5d9fab74c4e83352feb661481f5070e40d642a49454"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -20926,7 +20926,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "46f13c6cffe1f73f7e693c1818000de44f94acac2b6dd1529b91264291e9765e"
+        "sha256": "2c68f739a93fdce4f9754aa57b8f09e6720b9e81d7d19d1b39a04bb68343ddcb"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -34470,7 +34470,7 @@
     {
       "path": "clusters/treasury/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
+        "sha256": "61fb99e7995de9b2e489df2f8c43d463e18a6caa0a0ccead551cc0dc815e075b"
       },
       "component": "treasury:argocd",
       "task": "treasury:argocd:slice"

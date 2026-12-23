@@ -16,12 +16,12 @@ import (
 // console-project-root component renders. A claim's viewers are bound to nothing in
 // Kubernetes, so they read no Stack.
 //
-// The claims are hello-app, whose owners hold admin and editors edit, and
-// previews-team, whose ownerAccess is view, so both its roles hold view.
-// kube-apiserver alone does not aggregate (the controller manager does), so
-// the test binds, in the claim's namespace, what each claim's role
+// The claims are hello-two and choria, whose owners hold admin and editors
+// edit. kube-apiserver alone does not aggregate (the controller manager
+// does), so the test binds, in the claim's namespace, what each claim's role
 // aggregates: Kubernetes' own system:aggregate-to-<role>, and each committed
-// ClusterRole of the console-project-root component labelled to aggregate into it.
+// ClusterRole of the console-project-root component labelled to aggregate
+// into it.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
 func TestStacksView(t *testing.T) {
@@ -49,7 +49,7 @@ func TestStacksView(t *testing.T) {
 			"spec":     map[string]any{},
 		}
 	}
-	claims := []string{"hello-app", "previews-team"}
+	claims := []string{"hello-two", "choria"}
 	for _, ns := range append([]string{"other"}, claims...) {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
@@ -162,8 +162,8 @@ func TestStacksView(t *testing.T) {
 	}
 
 	// A claim's viewers are bound to nothing in Kubernetes.
-	viewer := asGroup("oidc:/projects/hello-app/roles/viewer")
-	if code, msg := s.call("GET", stacks("hello-app"), nil, &viewer, false); code != 403 {
-		t.Errorf("a viewer of hello-app may list Stacks: %d %s", code, msg)
+	viewer := asGroup("oidc:/projects/hello-two/roles/viewer")
+	if code, msg := s.call("GET", stacks("hello-two"), nil, &viewer, false); code != 403 {
+		t.Errorf("a viewer of hello-two may list Stacks: %d %s", code, msg)
 	}
 }

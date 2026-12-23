@@ -11,11 +11,9 @@ import (
 // server from the private holos-run/holos-api: one binary that serves the
 // holos.api.v1 services of holos-run/api over ConnectRPC, gRPC and gRPC-Web,
 // and MCP at /mcp, at https://holos-api.<ingressDomain>. It is a deployment
-// provider of its own, holosAPI (components/providers.cue), beside
-// machines-api and sharing nothing with it (interview Q20, Q22): its own
+// provider of its own, holosAPI (components/providers.cue; interview Q20, Q22), with its own
 // namespace, zone, gateway listener, certificate, Substrate identity, login
-// audience and Keycloak clients. It reads nothing of MachinesAPI, and
-// MachinesAPI nothing of it.
+// audience and Keycloak clients.
 //
 // This file is the provider's shape, which the other components read. The
 // component itself, components/holos-api/ with its onyx kinds, data service
@@ -262,9 +260,8 @@ HolosAPI: #HolosAPI
 	//     allowed list.
 	//
 	// No appNamespaces: a stack runs in its project's namespace, which the
-	// claim makes. No appKindType: its kinds are api.holos.run Kinds, not
-	// app kinds of the provider interface (Q22: it reuses none of
-	// machines-api's kinds).
+	// claim makes. Its kinds are api.holos.run Kinds, which the provider
+	// interface does not know.
 	let Namespace = namespace
 	let Audience = audience
 	let Principal = principal
@@ -287,7 +284,7 @@ HolosAPI: #HolosAPI
 	// instances (Holos_API, managed-postgres-and-valkey-on-namespaced-graphs,
 	// interview Q21, Q22): KRO ResourceGraphDefinitions the holos-api
 	// component renders (components/holos-api, graphs.cue), new and owned
-	// by holos-api, which write and extend nothing of machines-api's.
+	// by holos-api.
 	//
 	// A data service is a record, a PostgresInstance or a ValkeyInstance of
 	// api.holos.run in the project's namespace, from holos-api's CRDs, and a
@@ -424,7 +421,7 @@ HolosAPI: #HolosAPI
 
 	// graphs are the graph kinds the component's definitions make, the data
 	// services' and the Claude kinds', where either is on, and the write
-	// guard of their children (KRO.app.guard.holosAPI): guard and
+	// guard of their children (KRO.guard.holosAPI): guard and
 	// kindsGuard are its policies' names.
 	graphs: {
 		enabled: dataServices.enabled || claude.enabled
@@ -555,7 +552,7 @@ HolosAPI: #HolosAPI
 		claims: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.holosAPI {NAME}])
 		// No AuthorizationPolicy narrows who reaches the plane's port or
 		// the credentials port: Substrate's egress gateway, the one caller
-		// of both, is shared with machines-api and the Fly demo, and this
+		// of both, is shared with every other actor, and this
 		// work does not put it in the mesh (interview Q22). Both ports are
 		// reachable in the cluster; the plane checks each request's actor
 		// JWT, and the credential provider the gateway's exact pod identity
@@ -623,7 +620,7 @@ HolosAPI: #HolosAPI
 	//     log match and for StreamLayerLogs: holos-api's ClusterRole
 	//     holos-api-worker-logs (config/rbac), bound by a RoleBinding in the
 	//     workers' namespace alone. It reads every tenant's actors' output
-	//     there, as machines-api's grant does (MachinesAPI.workerLogs). The
+	//     there. The
 	//     worker pods have one container, worker, so the server takes no
 	//     --worker-log-container.
 	//   - kinds: the platform's layer kinds, Kinds in namespace, which Argo
@@ -677,9 +674,8 @@ HolosAPI: #HolosAPI
 	//     beside the claim's hosts.
 	//   - policy, a DENY on the shim's Gateway, where stacks are on, of
 	//     every host with these prefixes, in any atespace: holos-api takes
-	//     the prefixes in the shim. machines-api's actors are machine-<id>
-	//     and the platform's atespaces' are their own, so no app of the Fly
-	//     demo is named so.
+	//     the prefixes in the shim. No actor of the platform's own atespaces is named
+	//     so.
 	shim: {
 		hosts: ["stack-*", "layer-*", "site-*"]
 		policy: "\(Server)-actors-deny"
@@ -875,7 +871,7 @@ HolosAPI: #HolosAPI
 // graph, a project's, and none in holos-api's own namespace, so the entry
 // names no platform resources.
 if HolosAPI.graphs.enabled {
-	KRO: app: guard: holosAPI: {
+	KRO: guard: holosAPI: {
 		component:   "holos-api"
 		policy:      HolosAPI.graphs.guard
 		kindsPolicy: HolosAPI.graphs.kindsGuard

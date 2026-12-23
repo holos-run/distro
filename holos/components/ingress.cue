@@ -77,8 +77,7 @@ IngressGateway: {
 		kagent:   _
 		// Kargo's web UI (Kargo.api), where the cluster names kargo.
 		if Takes.kargo {kargo: _}
-		keycloak:       _
-		"machines-api": _
+		keycloak: _
 		// Coder, where the cluster names coder (Coder,
 		// components/coder.cue).
 		if Takes.coder {coder: _}
@@ -114,9 +113,7 @@ IngressGateway: {
 	// passes TLS through to the Substrate shim's Gateway (AteGateway), and the
 	// Gateway has it only on a cluster that names substrate-shim; k8s passes
 	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator);
-	// apps terminates TLS for the fly apps' zone, machines-api's listener
-	// (#Platform.gateway, ProviderZones), and the Gateway has it only on a
-	// cluster that names machines-api; stacks terminates TLS for the Holos
+	// stacks terminates TLS for the Holos
 	// API's stacks' zone, holos-api's listener (HolosAPI.zone), and the
 	// Gateway has it only where holos-api's pin enables it; sites terminates
 	// TLS for the static sites' sign-in host alone (HolosAPI.staticSites),
@@ -127,7 +124,6 @@ IngressGateway: {
 		http:      "http"
 		ate:       "ate"
 		k8s:       "k8s"
-		apps:      "apps"
 		stacks:    "stacks"
 		sites:     "sites"
 		workloads: "workloads"
@@ -164,8 +160,7 @@ IngressGateway: {
 	// which could take a path on Keycloak's or Argo CD's host, is not
 	// accepted: a claim's route is on its own zone (#Claim). A provider's
 	// apps' names are on a listener of its own, which admits the provider's
-	// namespace alone (providerZones), as machines-api's routes attach to it
-	// (MachinesAPI.parentRef). Only the platform writes a
+	// namespace alone (providerZones). Only the platform writes a
 	// Namespace: a claim's owner, admin in the namespace, may not change
 	// it, and a claim's AppProject syncs no cluster-scoped kind.
 	// holos/rendertest's TestSharedListenerNamespaces fails a render in

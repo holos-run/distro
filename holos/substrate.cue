@@ -111,8 +111,7 @@ Substrate: {
 	// their taint. holos-api's --worker-selector names its label
 	// (components/holos-api), which Substrate copies onto each worker, so
 	// every actor template the server makes lands on it. It has no kagent
-	// label: kagent runs nothing on it, and machines-api's Machines stay on
-	// the platform's pool. The count, the image and the resources are the
+	// label: kagent runs nothing on it. The count, the image and the resources are the
 	// cluster's (components/substrate.cue).
 	holosAPIPool: {
 		namespace: workerPool.namespace
