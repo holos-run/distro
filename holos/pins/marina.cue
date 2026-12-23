@@ -339,8 +339,8 @@ pins: marina: {
 		config:  "fb2c90f1a9e2af1818c1ea284cd7800bb696ca59"
 		enabled: true
 		worker: {
-			version: "fb2c90f"
-			digest:  "sha256:b04564c3f6b94752fc9faf47612a729b8617d9819ad94ea94e91cb633e76f94d"
+			version: "35999ea"
+			digest:  "sha256:f157cf2b5228749465cc3c4828c9e6d94f8d0eb6c4eca2b6b84a499bbd541af9"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
