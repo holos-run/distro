@@ -204,8 +204,10 @@ providers: holosAPI: capabilities: "static-sites": {
 ```
 
 A project that loses static sites keeps the sites it has. They stay up, and
-people can open, list and delete them and remove a viewer. A publish is
-refused, and the refusal names the `contact`.
+people can open, list and delete them and remove a viewer. A publish and one
+more viewer are refused, and the refusal names the reason, the `contact` and the
+next step. Any member of a project can ask Claude which capabilities the project
+may use.
 
 ## Turn them off
 
