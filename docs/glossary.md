@@ -108,7 +108,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 
 **component**
 : A directory under `holos/components/` that renders one set of manifests, synced by Argo CD as one
-  Application. `holos/registry.cue` lists them in sync order
+  Application. `holos/registry.cue` lists them in sync order, by level: those at one level sync together
   ([Components](../holos/README.md#components)).
 
 **stack**
@@ -118,8 +118,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   [variant](#sites-and-clusters) it is not on (`requires`): `ceph-csi-rbd` only where `storage`
   is `ceph`, `quay` only where `registry` is `quay`. So not every cluster takes Quay and Ceph.
   `requires` is not a level of the stack. "Above" only ever means further up the stack,
-  toward `optional`, never more important. Stack order is not sync order: the registry's order is,
-  and `hello`, `standard`, syncs before `ceph-csi-rbd`, `important`
+  toward `optional`, never more important. Stack order is not sync order: the registry's sync levels
+  are, and `secrets-manager`, `standard`, syncs before `kro`, `optional`
   ([The stack](../holos/README.md#the-stack)).
 
 **priority**

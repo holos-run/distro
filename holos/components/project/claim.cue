@@ -96,8 +96,8 @@ import (
 	let Labels = {"holos.run/project": NAME}
 
 	// ClaimWave is past the last wave of the cluster's platform
-	// components, the index of each in clusterRegistry (argocd-apps).
-	let ClaimWave = len(clusterRegistry[Cluster.name])
+	// components (clusterWaves, registry.cue).
+	let ClaimWave = clusterWaves[Cluster.name].last + 1
 
 	// Groups are the Keycloak groups of the roles (#ProjectRoleGroupPath),
 	// each with its Group resource's name, the path after projects/ with

@@ -573,6 +573,7 @@ func init() {
 		"security.holos.run":             {"ReferenceGrant"},
 		"security.istio.io":              {"AuthorizationPolicy", "RequestAuthentication"},
 		"storage.k8s.io":                 {"StorageClass"},
+		"substrate.holos.run":            {"Atespace"},
 		"trust.cert-manager.io":          {"Bundle"},
 	} {
 		for _, kind := range kinds {

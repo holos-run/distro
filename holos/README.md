@@ -925,7 +925,7 @@ version's digest, then writes the version and the digest into each cluster
 named, all or none, and checks the pins again:
 
 ```sh
-go run ./cmd/verify-pins bump holosController 0.24.1 marina
+go run ./cmd/verify-pins bump holosController 0.33.4 marina
 ```
 
 It does not vendor the release or render, so it does not read `deploy/`,
@@ -982,8 +982,9 @@ that arm, as a claim's `Organization` does.
 `clusterRegistry`, in `registry.cue`, is the result: the registry as each
 cluster takes it, keyed by cluster, in the registry's order.
 `platform/platform.cue` renders each cluster's list and `argocd-apps` makes
-its `Application`s from it, so a cluster's sync waves are indexes into its
-own list and an entry it does not take can never move them. It is a map in
+its `Application`s from it. The registry is a list of levels
+(`registryLevels`), and `clusterWaves`, beside it, is each entry's sync wave:
+its level's place among the levels the cluster takes an entry of. It is a map in
 the root files, not a filter on `Cluster`, because the platform instance does
 not load `components/component.cue`, where `Cluster` is defined, and never
 gets the `clusterName` tag: a filter on that would quietly read its default,
@@ -996,8 +997,9 @@ takes it.
 Nothing may depend on a component above it in the stack, further up toward
 `optional`: that is a layering violation
 ([glossary](../docs/glossary.md#the-platform)). Stack order is not sync
-order. The registry's order is the sync order, whatever the priorities, so
-`hello`, `standard`, syncs before `ceph-csi-rbd`, `important`.
+order. The registry's levels are the sync order, whatever the priorities, so
+`secrets-manager`, `standard`, syncs before `kro`, `optional`, and with
+`toolhive-operator`, `optional` too.
 
 Nothing at `standard` or beneath it renders for an optional entry the cluster
 does not name, either. An object that serves one stays in its component, so the
@@ -1191,7 +1193,7 @@ entries have no hand step.
 | `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
-| `seabank-controller` | The platform controller, holos-controller 0.24.1 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
+| `seabank-controller` | The platform controller, holos-controller at the cluster's pin from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its CRDs and the private root in its trust; no resources of its kinds |
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, a password for each person who signs in to it, the `User`s `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.22.0 from `holos-run/authenticator`, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
@@ -1346,8 +1348,8 @@ webhook's own pods can always be restarted, and no component's objects are
 matched by a webhook its own sync brings up.
 
 A cluster bootstraps with its webhooks failing closed. The root
-`Application` creates each component's `Application` in registry order and
-waits for it to be `Synced` and `Healthy` (Bootstrap Argo CD, below), so a
+`Application` creates the components' `Application`s a registry level at a
+time and waits for each level to be `Synced` and `Healthy` (Bootstrap Argo CD, below), so a
 webhook's pods are up before a later component writes an object it matches:
 cert-manager's and approver-policy's before `private-ca`'s issuers and
 policies, trust-manager's before `private-ca-bundle`, istiod's before
@@ -1797,9 +1799,15 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
 - `argocd-apps` is last; its own `Application` is the root, which syncs the
   directory the `Application`s are rendered to. A component added to the
   registry gets its `Application` from the merge alone, on each cluster that
-  takes it. Each `Application`'s sync wave is the component's index in its
-  cluster's own list, so an entry a cluster does not take never moves its
-  waves, and `argocd-cm` has the health check for `Application`s that Argo CD
+  takes it. The registry groups the components into levels
+  (`registryLevels`, `registry.cue`), each after what its components need,
+  and an `Application`'s sync wave is the place of its component's level
+  among those its cluster takes a component of (`clusterWaves`). So the
+  components of one level sync together, such as the claims, and a level a
+  cluster takes nothing of costs it no wave. A new entry goes at the first
+  level after what it needs; `rendertest` checks that a component's wave is
+  after that of each one whose namespace or kinds it uses.
+  `argocd-cm` has the health check for `Application`s that Argo CD
   dropped in 1.8. Argo CD's own health for an `Application` counts only the
   objects that exist, so one that has created only its namespace is `Healthy`;
   the check is `Healthy` only once the `Application` is also `Synced` to its
@@ -1810,10 +1818,11 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   which then retries from the first wave. A component that is done but never
   `Synced`, such as one with a diff that comes back after every sync, holds
   the root with no timeout. The waves order the root's own syncs: at bootstrap
-  it creates one `Application`, waits for it to be `Synced` and `Healthy`,
-  then creates the next, and every later sync of the root, such as a merge
-  that adds a component, walks the same waves, so it creates the new
-  `Application` only once every component ahead of it is `Synced` and
+  it creates the `Application`s of one level, waits for all of them to be
+  `Synced` and `Healthy`, then creates the next level's, and every later sync
+  of the root, such as a merge that adds a component or, on a cluster that
+  promotes, every promotion, walks the same waves, so it creates the new
+  `Application` only once every component at an earlier level is `Synced` and
   `Healthy`. They do not order the components themselves: once created, each
   `Application` polls `main` and syncs on its own, so a later merge syncs the
   components it touches in parallel, and a component whose dependency is not
@@ -2816,7 +2825,7 @@ unset u p
 The platform's realm is `default`, issuer
 `https://keycloak.treasury.bank.internal/realms/default`. It is not part of
 the brand: every distribution names its realm `default`, and the issuer's
-host tells them apart (ADR 0002). holos-controller 0.24.1, the platform
+host tells them apart (ADR 0002). holos-controller, the platform
 controller, has no kind for a realm, a client scope or a protocol mapper, nor a
 field for the device grant, so the realm comes in two halves (interview Q50):
 
@@ -2922,13 +2931,13 @@ curl -s --cacert root.pem -H "Authorization: Bearer $t" https://keycloak.$domain
 ```
 
 Two components. `seabank-controller`, from `components/holos-controller`,
-is the manager, holos-controller from `holos-run/controller` at tag
-`v0.24.1`: all eight CRDs (`keycloak.holos.run`,
+is the manager, holos-controller from `holos-run/controller` at the tag of
+the cluster's pin: all its CRDs (`keycloak.holos.run`,
 `quay.holos.run`, `security.holos.run`; the manager starts a controller for
 every kind) with `Prune=false,Delete=false`, its RBAC and its Deployment,
 vendored unmodified in `components/holos-controller/vendor/<version>/`, with the
-image set to `ghcr.io/holos-run/holos-controller:v0.24.1`
-pinned by digest. From 0.25.0, which marina pins, the release has a ninth
+image set to `ghcr.io/holos-run/holos-controller:v<version>`
+pinned by digest. From 0.25.0, the release has a ninth
 CRD, `substrate.holos.run`'s `Atespace`, and on a cluster whose claims get an
 atespace the manager runs its reconciler for `ate-system` (Checking a
 project, The Atespace beside the hook Job). The release names its namespace
@@ -9110,10 +9119,9 @@ cluster differs in four places, listed after the steps.
      #      components/keycloak-realm/ a Password and an ExternalSecret
      #      seabank-user-<username> for each member new to the cluster
      # changed: seabank-authenticator's Backend and impersonator ClusterRole,
-     #      and the sync wave, its index in the cluster's own list, of every
-     #      Application after the new one: argocd-apps' always, kagent-crds'
-     #      and kagent's on a cluster that takes them, and any other
-     #      project-* Application that sorts after it
+     #      and, where the claim is the first the cluster takes, the sync
+     #      wave of every Application after the claims' level: argocd-apps'
+     #      always, kagent-crds' and kagent's on a cluster that takes them
    ```
 
    A manifest of a kind a claim may not sync, of cluster scope, or naming
@@ -10942,8 +10950,8 @@ components by hand: `cilium`, `coredns`, `argocd` and the root
 `Application` with its `AppProject`. It also gets `management-namespaces`
 and the Ceph key in it (Storage, above), which no component renders. The
 root then creates the `Application` of every component the cluster takes,
-in registry order, waiting for each to be `Synced` and `Healthy` before the
-next, and takes over the hand-applied components as it goes. Apply from a
+a registry level at a time, waiting for each level to be `Synced` and
+`Healthy` before the next, and takes over the hand-applied components as it goes. Apply from a
 checkout of `main`, since that is what Argo CD will sync, and from this
 directory.
 
@@ -11046,8 +11054,8 @@ kubectl apply --server-side --field-manager=argocd-controller \
 kubectl -n argocd get applications -w
 ```
 
-The `Application`s appear one at a time in registry order, and each reaches
-`Synced` and `Healthy` within a few minutes. Every node, the control plane
+The `Application`s appear a level at a time, in the order of the registry's
+levels, and each reaches `Synced` and `Healthy` within a few minutes. Every node, the control plane
 included, turns `Ready` once its Cilium agent is up. Once
 `private-ca-bundle` is `Healthy`, restart the server so it reads the private
 root, which it needs to log in through Keycloak (Logging in, below): its
@@ -11083,8 +11091,8 @@ running Quay: once Quay's pod is up, run the steps under Bringing Quay up,
 and patch the workers' trust and restart them with `talosvm restart`
 (Trusting the root on the workers), both under Quay, above. Until then the
 credential's `ExternalSecret`, and so `quay`, is `Degraded`: the root's sync
-fails at `quay` and retries, and creates nothing after it until `quay` is
-`Healthy`.
+fails at `quay` and retries, and creates nothing at a later level until
+`quay` is `Healthy`.
 
 Last, on a cluster that takes it, comes `kagent`, which stays `Degraded`
 until the Anthropic key is in (Adding the Anthropic key, under kagent,
