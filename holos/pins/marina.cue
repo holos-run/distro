@@ -86,18 +86,19 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.19.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.20.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
 	// access to a released project, also what people granted by hand, and holds it until
 	// its hold ends, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, renews its
-	// identity before it expires, and sends the console only what its
-	// allowlist allows (components/holos-broker.cue).
+	// identity before it expires, reports what the cluster offers its
+	// projects, and sends the console only what its allowlist allows
+	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.19.0"
-		digest:  "sha256:afd2836a409fb8ba7af8cb4b0117582d16b9b21a078b3cbcf9113a7c909ec947"
+		version: "0.20.0"
+		digest:  "sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

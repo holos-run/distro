@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2d643ea2e1011a49f9a90409faba4986ff8323e012abd18a85bac72179d6f1e7",
+  "tree": "d77b4aaf9e573a1fa3a5401f0cbba6ada3e183fc0e144fe93745243cb3ddbbc5",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10500,6 +10500,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/role-holos-broker-capabilities.yaml",
+      "digest": {
+        "sha256": "69e527b854281e207fe9b60792a03ba50e8f7eda2bf38c379c7c4f613c406f62"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/role-holos-broker-emergency-update.yaml",
       "digest": {
         "sha256": "a938074e8865310d4fb586d0bb9feb6d17c8d997580cf927ab0f145a13a3ef0d"
@@ -10511,6 +10519,14 @@
       "path": "clusters/marina/components/holos-broker/role-holos-broker.yaml",
       "digest": {
         "sha256": "178054e7e87feacede7367fd45fa9471cd5a290a63c69c7a3d58bf861f4b1668"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/rolebinding-holos-broker-capabilities.yaml",
+      "digest": {
+        "sha256": "fe80331fad0b87d87420f5172e42d04556a141b54258b74a003718e7d0756833"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10550,7 +10566,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "3fc703f13c36a886696f381fb1dfa601ec3caecfda7290dfa8049ead9cb95900"
+        "sha256": "1b57d32398b38e1b6ac5c2415aa630479179251ce5a18b3de2c8c3302f2335dd"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"

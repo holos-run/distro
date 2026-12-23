@@ -92,6 +92,19 @@ broker: claimPolicy: {
 With no domain and no address, nobody may claim. Always change the policy in
 git: Argo CD puts back a change made with kubectl.
 
+Where the cluster runs the Holos API, the broker also tells the console [what
+the cluster offers its projects](#what-the-cluster-offers), and where the
+cluster's connector is. The address is the Holos API's own unless you set
+another. Say whether Claude's cloud can reach it. It cannot reach a name that
+only your network resolves, and the console then sends people to Claude Code:
+
+```cue
+broker: connector: {
+	url:            "https://holos-api.dev-east.example.com/mcp"
+	cloudReachable: true
+}
+```
+
 In `holos/pins/<cluster>.cue`, set the version and the digest of the broker's
 image. Each [release of holos-run/agent](https://github.com/holos-run/agent/releases)
 names the digest in its notes:
@@ -99,8 +112,8 @@ names the digest in its notes:
 ```cue
 holosAgent: version: "0.18.0"
 holosBroker: {
-	version: "0.19.0"
-	digest:  "sha256:afd2836a409fb8ba7af8cb4b0117582d16b9b21a078b3cbcf9113a7c909ec947"
+	version: "0.20.0"
+	digest:  "sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94"
 }
 ```
 
@@ -167,6 +180,7 @@ kubectl -n holos-broker get configmap holos-broker-status -o jsonpath='{.data.st
 | `Records` | `Handled` | The broker acted on every record the console sent. |
 | `ImagePinned` | `Pinned` | The broker runs the image git pins. `EmergencyUpdateOff` is healthy too, where you opted out. |
 | `Publishing` | `Allowed` | The allowlist denied no message since the broker started. |
+| `CapabilitiesReported` | `Reported` | The console has what the cluster offers its projects. `NoHolosAPI` is healthy too: the cluster runs no Holos API, and the console knows. |
 
 **2. The cluster's page in the console.** Under **Broker**, the state is
 **Managed**, the badge says **Connected**, and **Broker version** is the
@@ -199,6 +213,7 @@ cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: namespaces get,patch
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: rbac.authorization.k8s.io/clusterroles delete
+holos-api: api.holos.run/capabilities get,list,watch
 holos-broker: apps/statefulsets [holos-broker] get,patch
 holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch
 holos-broker: console.holos.run/claimpolicies get,list,watch
@@ -216,7 +231,8 @@ Admission policies hold four of these to less than RBAC can say:
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
-nothing. Where `constrainedImpersonation` is `false`, the broker may also
+nothing. The `holos-api` line is there only where the cluster runs the Holos
+API. Where `constrainedImpersonation` is `false`, the broker may also
 create roots.
 
 The broker makes a root as the person who claimed, through the
@@ -225,11 +241,12 @@ says how.
 
 ## What the broker sends to the console
 
-The broker sends three messages: the state of each project on the cluster,
-its answer to each request, and your claim policy. Each passes an allowlist
-that denies by default. The rules name each field, so a field they do not name
-does not leave the cluster. The text of a message is always one sentence of a
-fixed list. An error of the Kubernetes API or of KRO stays in the broker's
+The broker sends four messages: the state of each project on the cluster, its
+answer to each request, your claim policy, and each capability the cluster
+offers. Each passes an allowlist that denies by default. The rules name each
+field, so a field they do not name does not leave the cluster. The text of a
+message is always one sentence of a fixed list, but for the words you wrote to
+describe a capability. An error of the Kubernetes API or of KRO stays in the broker's
 log on the cluster. [The broker's
 document](https://github.com/holos-run/agent/blob/main/docs/broker.md#what-the-broker-sends)
 quotes the rules and the list, and says what the allowlist does not cover.
@@ -237,6 +254,27 @@ quotes the rules and the list, and says what the allowlist does not cover.
 The state of a project names, by email address, each person on the project
 who has no account on the cluster yet. Your claim policy includes
 `allowedDomains` and `allowedEmails`, which the console shows.
+
+### What the cluster offers
+
+Where the cluster runs the Holos API, the broker reads the `Capability`
+objects in the namespace `holos-api` and reports all of them, 200 at most, when
+one changes and once an hour. People and their Claude then find them in the
+console. This needs holos-broker 0.20.0 or later.
+
+| Leaves the cluster | Stays on the cluster |
+|---|---|
+| The ID, the display name, the description, the category and the contact | The instructions |
+| The access, and whether it is on by default | |
+| Whether it has instructions, so whether people use it with `kubectl` | |
+| Whether it is ready and enforced, with a reason of one word | The message of each condition, which can name hosts and projects |
+| For a limited one, or one that is off by default, the console's projects on this cluster that your lists name | The other names in your lists, such as a project claimed in Git. The console gets their number. |
+| The address of the cluster's connector, and whether Claude's cloud can reach it | |
+
+The console stops to say what the cluster offers when it has heard nothing for
+two hours.
+
+### A rule of your own
 
 **Add a rule of your own** with this site value, a CEL expression over
 `subject`, `message` and `fields`. A message leaves only when the broker's
@@ -256,7 +294,8 @@ kubectl -n holos-broker exec statefulset/holos-broker -- /holos-broker check-rul
 ```
 
 A rule denies a whole message and not one field of it, and the broker does
-not send a denied message again. The broker still does its work on the
+not send a denied message again. If it denies one capability, the broker sends
+none of them, since the console takes them only as a whole. The broker still does its work on the
 cluster, and the console does not learn of it. The broker logs each message
 that it sends or denies, and `deniedMessages` in its status counts the denied
 ones. A rule that does not compile denies every message.
@@ -476,12 +515,15 @@ Delete the broker's rights and its admission policies:
 ```bash
 kubectl delete clusterrolebinding holos-broker
 kubectl delete clusterrole holos-broker holos-broker-seed
+kubectl delete rolebinding,role -n holos-api holos-broker-capabilities
 kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
 kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
 ```
 
 If you opted out of the emergency update, `kubectl` says that the two objects
-named `holos-broker-emergency-update` are not found. That is correct.
+named `holos-broker-emergency-update` are not found. On a cluster without the
+Holos API it says the same of the two named `holos-broker-capabilities`. Both
+are correct.
 
 Delete the `ClaimPolicy` kind:
 
@@ -556,6 +598,8 @@ Install, step 5.
 | `ImagePinned` | `StatefulSetUnreadable` | The broker tries again. Read the log. |
 | `Publishing` | `PublishDenied` | The allowlist denied a message. The log names the message and the rule. Check your `publishRule`. If you have none, tell Holos. |
 | `Publishing` | `PublishRuleInvalid` | Your `publishRule` does not compile, so nothing is sent. Correct it in git. |
+| `CapabilitiesReported` | `CapabilitiesUnreadable` | Check the Role and the RoleBinding `holos-broker-capabilities` in the namespace `holos-api`. |
+| `CapabilitiesReported` | `CapabilitiesNotSent` | Look at `UplinkConnected` and `Publishing` first. The broker sends them once the uplink is back. |
 
 What the cluster's page says when the console refused the broker:
 

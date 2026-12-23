@@ -489,11 +489,21 @@ import (
 	//     broker's own rules allow a message first, so it narrows them and
 	//     never widens them. One that does not compile denies every message:
 	//     try it with "holos-broker check-rule" (docs/platform-broker.md).
+	//   - connector is the cluster's own connector, the MCP endpoint of its
+	//     Holos API, which the broker names to the console with what the
+	//     cluster offers its projects (HolosBroker.capabilities): url, the
+	//     Holos API's own address unless the platform sets another, and
+	//     cloudReachable, whether Claude's cloud can reach it. The console
+	//     tells people to use Claude Code where it cannot.
 	broker: {
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
 		emergencyUpdate: bool | *true
 		releaseKey?:     =~"^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$"
 		publishRule?:    string & strings.MinRunes(1)
+		connector: {
+			url?:           =~"^https://([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)*[a-z]([-a-z0-9]{0,61}[a-z0-9])?(:[1-9][0-9]{0,4})?(/[A-Za-z0-9._~/-]*)?$" & strings.MaxRunes(512)
+			cloudReachable: bool | *false
+		}
 		claimPolicy: {
 			allowedDomains: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *[]
 			allowedEmails: [...=~"^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"] | *[]
@@ -1370,7 +1380,7 @@ sites: garage: {
 	// garage's site directory sets the real ones (cmd/render --site-dir).
 	dns: forward: resolvers: *["192.0.2.53"] | [...string] // example; the garage sets it in holos-run/garage-site
 	ceph: {
-		fsid:     *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
+		fsid:                                                                              *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
 		monitors: *["192.0.2.61:6789", "192.0.2.62:6789", "192.0.2.63:6789"] | [...string] // example; the garage sets it in holos-run/garage-site
 	}
 }
@@ -1545,6 +1555,9 @@ clusters: marina: {
 			maxProjects:          20
 			hold:                 "1h"
 		}
+		// The Holos API has a public name, which the router lets Claude's
+		// cloud reach (publicNames, below).
+		connector: cloudReachable: true
 	}
 	// A project's owners may keep its contract instances in a public
 	// repository of holos-run (docs/project-git.md).

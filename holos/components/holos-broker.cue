@@ -1,6 +1,9 @@
 package holos
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // HolosBroker is the platform broker, the platform team's agent on a cluster
 // (the Platform_Broker_Agent planning project, sections 2 and 8): the second
@@ -52,6 +55,9 @@ import "strings"
 //     agent (release);
 //   - unless the platform opts out, the image of its own StatefulSet, for
 //     the emergency update (emergencyUpdate).
+//
+//   - where the cluster runs the Holos API, its Capability objects, read,
+//     in the Holos API's namespace and in no other (capabilities).
 //
 // A change of its rights is one here and one of the golden list.
 HolosBroker: {
@@ -107,7 +113,8 @@ HolosBroker: {
 	// the cluster trusts another key than Holos's release key to sign an
 	// emergency update, that key (Cluster.broker.releaseKey); and, where the
 	// platform has a rule of its own of what the broker sends to the console,
-	// that rule (Cluster.broker.publishRule). The broker
+	// that rule (Cluster.broker.publishRule); and, where the cluster runs the
+	// Holos API, the namespace and the connector of it (capabilities). The broker
 	// acts on claims and owner changes from 0.7.0, where the first four are
 	// set. That the platform opts out of the emergency update is no value the
 	// broker reads: it then holds no right to take one (emergencyUpdate).
@@ -122,6 +129,33 @@ HolosBroker: {
 		}
 		if Cluster.broker.publishRule != _|_ {
 			HOLOS_BROKER_PUBLISH_RULE: Cluster.broker.publishRule
+		}
+		if capabilities.enabled {
+			HOLOS_BROKER_HOLOS_API_NAMESPACE:       capabilities.namespace
+			HOLOS_BROKER_CONNECTOR_URL:             capabilities.connector.url
+			HOLOS_BROKER_CONNECTOR_CLOUD_REACHABLE: "\(capabilities.connector.cloudReachable)"
+		}
+	}
+
+	// capabilities is what the cluster offers its projects, the Capability
+	// objects of the Holos API, which the platform team commits
+	// (providers.holosAPI.capabilities, clusters.cue) and the broker, from
+	// 0.20.0, reports to the console (the Capability_Catalog planning
+	// project, section 7). It reads them in the Holos API's namespace alone,
+	// through the Role name there, which renders only where the cluster runs
+	// the Holos API: on any other, the broker finds no such kind and reports
+	// a cluster with no catalog.
+	capabilities: {
+		let V = strings.Split(version, ".")
+		enabled:   HolosAPI.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 20)
+		name:      "holos-broker-capabilities"
+		namespace: HolosAPI.namespace
+		group:     "api.holos.run"
+		resource:  "capabilities"
+		// connector is the cluster's own connector (Cluster.broker.connector).
+		connector: {
+			url: [if Cluster.broker.connector.url != _|_ {Cluster.broker.connector.url}, "\(HolosAPI.url)/mcp"][0]
+			cloudReachable: Cluster.broker.connector.cloudReachable
 		}
 	}
 

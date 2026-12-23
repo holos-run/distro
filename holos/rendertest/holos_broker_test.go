@@ -38,7 +38,8 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // project agent and of RoleBindings in each root's namespace, and of
 // ClusterRoles, which the policy holos-broker-release-deletes holds to the
 // owners' RoleBinding and the writes identity grant; and its own Secret,
-// its status ConfigMap and the ConfigMap of its placements; and, unless the
+// its status ConfigMap and the ConfigMap of its placements; and what the
+// cluster offers its projects, in the Holos API's namespace; and, unless the
 // cluster opts out of the emergency update, its own StatefulSet, whose image
 // alone the policy holos-broker-emergency-update lets it change, and the
 // events it records on it. The deny-all line is every authenticated account's, from private-ca:
@@ -55,6 +56,7 @@ var brokerRightsGolden = []string{
 	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
+	"holos-api: api.holos.run/capabilities get,list,watch",
 	"holos-broker: apps/statefulsets [holos-broker] get,patch",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
 	"holos-broker: console.holos.run/claimpolicies get,list,watch",
@@ -639,4 +641,69 @@ func TestHolosBrokerPublishRuleRender(t *testing.T) {
 			t.Errorf("err %v, want it refused with %q:\n%s", err, message, out)
 		}
 	})
+}
+
+// TestHolosBrokerCapabilitiesRender: the broker reads what the cluster offers
+// its projects, and names the cluster's connector, only where the cluster
+// runs the Holos API and the broker reports it; and a connector the broker
+// would refuse, and not start with, does not render.
+func TestHolosBrokerCapabilitiesRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		if os.Getenv(toolsVar) == "1" {
+			t.Fatalf("%s=1 but cue is not on PATH", toolsVar)
+		}
+		t.Skip("cue is not on PATH")
+	}
+	pins, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	if !pin.Match(pins) {
+		t.Fatal("pins/marina.cue has no pin of the broker")
+	}
+	const uri, reachable = "HOLOS_BROKER_CONNECTOR_URL", "HOLOS_BROKER_CONNECTOR_CLOUD_REACHABLE"
+	type render struct {
+		Enabled bool
+		Env     map[string]string
+	}
+	for name, tc := range map[string]struct {
+		cluster, broker, connector string
+		want                       map[string]string
+		refused                    bool
+	}{
+		"the Holos API's own address": {cluster: "marina", broker: "0.20.0", want: map[string]string{uri: "https://holos-api.marina.aavis.dev/mcp", reachable: "true"}},
+		"another address": {cluster: "marina", broker: "0.20.0", connector: `url: "https://holos.example.com:8443/api/mcp"`,
+			want: map[string]string{uri: "https://holos.example.com:8443/api/mcp", reachable: "true"}},
+		"a broker that does not report it": {cluster: "marina", broker: "0.19.0"},
+		"not https":                        {cluster: "marina", broker: "0.20.0", connector: `url: "http://holos.example.com/mcp"`, refused: true},
+		"an IP address":                    {cluster: "marina", broker: "0.20.0", connector: `url: "https://192.0.2.1/mcp"`, refused: true},
+		"a query":                          {cluster: "marina", broker: "0.20.0", connector: `url: "https://holos.example.com/mcp?a=b"`, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"pins/marina.cue": string(pin.ReplaceAll(pins, []byte(`${1}"`+tc.broker+`"`)))}
+			if tc.connector != "" {
+				files["connector_case.cue"] = "package holos\n\nclusters: marina: broker: connector: " + tc.connector + "\n"
+			}
+			out, err := run(module(t, files), "cue", "export", "-t", "clusterName="+tc.cluster, "-e",
+				`{enabled: HolosBroker.capabilities.enabled, env: HolosBroker.site}`, "./components/holos-broker", "--out", "json")
+			if tc.refused {
+				if err == nil || !strings.Contains(out, "connector.url") {
+					t.Errorf("err %v, want connector.url refused:\n%s", err, out)
+				}
+				return
+			}
+			var got render
+			if err == nil {
+				err = json.Unmarshal([]byte(out), &got)
+			}
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			if got.Enabled != (tc.want != nil) || got.Env[uri] != tc.want[uri] || got.Env[reachable] != tc.want[reachable] {
+				t.Errorf("got %+v, want %v", got, tc.want)
+			}
+		})
+	}
 }

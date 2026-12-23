@@ -113,6 +113,35 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
 	}
 
+	// What the cluster offers its projects, where it runs the Holos API: the
+	// broker reads the Capability objects in the Holos API's namespace, and
+	// nothing else there.
+	if B.capabilities.enabled {
+		Role: (B.capabilities.name): {
+			metadata: {
+				namespace: B.capabilities.namespace
+				labels:    B.labels
+			}
+			rules: [{
+				apiGroups: [B.capabilities.group]
+				resources: [B.capabilities.resource]
+				verbs: ["get", "list", "watch"]
+			}]
+		}
+		RoleBinding: (B.capabilities.name): {
+			metadata: {
+				namespace: B.capabilities.namespace
+				labels:    B.labels
+			}
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     B.capabilities.name
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+	}
+
 	// The emergency update, unless the platform opts out: the broker reads
 	// and patches its own StatefulSet, by its name, and records an event on
 	// it. The policy below holds the patch to the image.
@@ -169,9 +198,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 				// same is that the maps new and old hold the same keys and
 				// values but at the key but.
 				let same = {
-					new: string
-					old: string
-					but: string
+					new:  string
+					old:  string
+					but:  string
 					expr: "\(new).all(k, k == '\(but)' || (k in \(old) && \(new)[k] == \(old)[k])) && \(old).all(k, k in \(new))"
 				}
 				variables: [
