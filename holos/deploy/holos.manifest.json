@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "68e725714b8bd0b409552c07acc55077e4d37b5e4294082df10bab1967298d3b",
+  "tree": "6033cec02ae6a1a907d25b6bf7c471300b644033ad839c045b3df9f5316c0a35",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -846,7 +846,7 @@
     {
       "path": "clusters/ate1/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "a8e0687688f1933b653dd0e3d55a7d44bc59ae3c52d650dd2913747c2b95a57b"
+        "sha256": "313d57c72d2c4b595f5cec0a393e29c3e60faad7103e4e9b2af49ac15fbc3ce9"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -8022,7 +8022,7 @@
     {
       "path": "clusters/marina/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "a42d83001b0926e37ef0e3c672e833c6371edf060d9bcb110c0490cbd1971568"
+        "sha256": "967eb04e6d6a790555e3b249b0297486780ae9d2fc662416ffe8fe8e32fc36b3"
       },
       "component": "marina:argocd",
       "task": "marina:argocd:slice"
@@ -19830,7 +19830,7 @@
     {
       "path": "clusters/shipyard/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "908d6bf57120ee0f787fcf44a42eae2a6f9ba251dcb132cf424ed6e422c7a17f"
+        "sha256": "824d5d9a3b981439e6dc14af972729d20c0ee8492896071fc28a4e7c7f1effd5"
       },
       "component": "shipyard:argocd",
       "task": "shipyard:argocd:slice"
@@ -29254,7 +29254,7 @@
     {
       "path": "clusters/tidepool/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "130c82a1fd980f96c815b436e24774096416c4b7b83c72cf57742b1e28372ba2"
+        "sha256": "443b1de596dab829967b3481629551c4ad7d27430e112ad25d938dba7660e130"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -34926,7 +34926,7 @@
     {
       "path": "clusters/treasury/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "590596a521ef25b3f43d4c0c433c8cce0ce47b62fa1b113c3d6f2a732dddd7f5"
+        "sha256": "a82e60bf42655a8553539a926999d1f6bb78d308e7bb7ead69a51b5ab52d6f92"
       },
       "component": "treasury:argocd",
       "task": "treasury:argocd:slice"
