@@ -134,6 +134,14 @@ import (
 //
 //	crd/quay.holos.run_repositories.yaml              sha256:d0d567d2148efbc019fffa26ca6dbf69abf08a87631c43cdc5a0f98498ba1eca
 //
+// 0.33.5's are 0.33.4's but for one file: the GroupMembership's deletionPolicy
+// says a membership deleted after the ReferenceGrant for its Instance is
+// released without a cleanup, so one made by hand in a console project's
+// namespace does not hold the project's delete. There is no new kind and no
+// RBAC change:
+//
+//	crd/keycloak.holos.run_groupmemberships.yaml      sha256:10341d4bd96fbb2c62f4625b66b2d5deeacca57095ffd98b6249cd2f8bba3351
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
