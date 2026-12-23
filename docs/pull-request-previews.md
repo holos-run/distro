@@ -101,12 +101,89 @@ open: web
   `generated` for a password between two workloads. For any other secret, ask your
   platform team to list it, and take it with `{name: extra, source: <its name>}`
   under `secrets`.
-- **A recipe can have no database, no cache and no model yet.** The fields `shared`
-  and `modelAccess` are refused.
+- **A database, a cache, a bucket or a search index** goes in the part `shared`
+  ([Data that previews share](#data-that-previews-share)).
+- **A model** is `modelAccess: [{name: claude, modelProvider: anthropic}]`, and a
+  workload takes it with
+  `connections: [{name: model, from: {kind: ModelAccess, name: claude}}]` and the
+  keys `url` and `api-key`. It works where your project may use models.
 - **The disk is empty again** each time the containers start.
 - **Your app knows who the person is** from the headers `X-Auth-Request-Email` and
   `X-Auth-Request-Preferred-Username`. The platform takes such headers off what a
   browser sends.
+
+## Data that previews share
+
+A new database for each pull request would be slow, and most pull requests do not
+change the schema. So previews with the same version of the schema share one set of
+data. A pull request with a migration that is not merged gets a set of its own.
+
+Your platform team first says how many sets the repository may have. Then:
+
+1. **Let your build name the version of the schema**, in a label of an image that it
+   makes for each commit. Use the revision of the newest migration and a digest of all
+   of them, since a migration that someone edits keeps its revision:
+
+   ```bash
+   newest="$(ls migrations | sort | tail -1)"
+   schema="${newest%%_*}.$(cat migrations/* | sha256sum | cut -c1-16)"
+   docker build --label "run.holos.capabilities.schema=${schema}" -t "$image" .
+   ```
+
+   The platform reads the label. It runs nothing of the pull request to find the
+   version.
+
+2. **Add the shared part to the recipe**:
+
+   ```yaml
+   shared:
+     version: {commit: ghcr.io/example/app}
+     databases:
+       - {name: db, version: "18", size: 1Gi}
+     workloads:
+       - name: setup
+         containers:
+           - name: setup
+             image: {commit: ghcr.io/example/app}
+             command: [/bin/sh, -c, "/app/migrate && echo migrations are done && exec sleep infinity"]
+             cpu: 100m
+             memory: 128Mi
+             env:
+               - {name: DATABASE_URL, valueFrom: {connection: {name: db, key: uri}}}
+               - {name: DATABASE_CA, valueFrom: {connection: {name: db, key: ca.crt}}}
+         connections:
+           - {name: db, from: {kind: Database, name: db}, login: admin}
+         readiness:
+           log: {container: setup, pattern: migrations are done}
+           timeout: 10m
+   ```
+
+   `caches`, `buckets` and `searchIndexes` go beside `databases`.
+
+3. **Take the connection in the workloads of the preview**, with
+   `connections: [{name: db, from: {kind: Database, name: db}}]`.
+
+What to know:
+
+- **A workload with `login: admin` sets the data up.** It starts first, and the other
+  shared workloads start when it is ready. It must go on running when it is done, so
+  let a line of its log say that it is ready.
+- **A preview reads and writes data, and cannot change the schema.** Only
+  `shared.workloads` may have `login: admin`. Other previews see what yours writes.
+- **The database speaks TLS from the first byte.** The key `uri` says so, for libpq 17
+  or later, and the client must trust the certificate in the key `ca.crt`.
+- **The shared workloads run the commit that the data was made from**, which the
+  comment names. For pull requests without a migration it is a commit of the base
+  branch, so your change of a shared workload does not show.
+- **To ask for a set of your own**, such as to try a change of a shared workload, add
+  the number of your pull request: `shared: {pullRequest: 42, ...}`. It says nothing to
+  other pull requests, so it does no harm when it is merged. A change of anything else
+  in `shared` gives you a set of your own too.
+- **Build the images of the shared part for each pull request** that has a migration or
+  changes `shared`, since your own set runs them. Build the one of `version` for every
+  commit.
+- **The data can go at any time**, when nobody uses it for a while or when a part of it
+  breaks. The setup then makes it again, so let it make all that a preview needs.
 
 ## Check the recipe before you push
 
@@ -135,6 +212,9 @@ One comment appears within about a minute, and is edited in place:
 | waits for the images | Wait for your build. Look at it when it takes long |
 | found no images | The build failed, pushed another tag, or the image is not public. The preview looks again every five minutes |
 | waits for a free slot | Close a pull request that no longer needs its preview |
+| waits for its shared data | Wait. The first preview with a new schema takes some minutes longer |
+| waits for shared data, and names a limit | Close a pull request with a migration that no longer needs its preview. Its data goes some time later |
+| failed, since its shared data did not get ready | The setup failed three times. Read the status of the `SharedSet` that the comment names, and the log of its setup (below). Then push a new commit |
 | starts | Wait |
 | Open the preview | Open the link, and sign in. It sleeps when nobody uses it, and a request wakes it |
 | cannot start, the recipe is not right | Correct the field that it names, and push |
@@ -151,9 +231,13 @@ kubectl get hpreview
 kubectl get hpreview <source>-pr-<number> -o jsonpath='{.status.message}{"\n"}'
 ```
 
+`kubectl get hset` shows the sets of shared data, with their state, and
+`.status.message` says why one failed. Delete a set to start again with new data.
+
 The log of a workload is at the cluster too. The workload that the link opens has
 the name of the `Preview`, and another one has its own name behind it, such as
-`web-pr-42-api`:
+`web-pr-42-api`. A shared one has the name of its set before its own, and from the
+second try on the number of the try between them, such as `web-set-k3x9ab-2-setup`:
 
 ```bash
 kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<project>/workloads/<name>/log?container=<container>&tailLines=200"

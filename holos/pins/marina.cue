@@ -319,11 +319,11 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "4e417725bcac623e3433ba4513d1d68e76033bde"
+		config:  "0652c30549d42bc82ad96bf9eacb4b71b6730b34"
 		enabled: true
 		worker: {
-			version: "4e41772"
-			digest:  "sha256:725ffe9db4e0ec6103bd9663b55d31cad3ceb26b36891a3bbeb64de0e179ca99"
+			version: "0652c30"
+			digest:  "sha256:f811648a18199945dd91608bd85b83f945765c743b5556d4185bc8dbb6d4abad"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
