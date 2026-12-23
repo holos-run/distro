@@ -32,11 +32,15 @@ import (
 //     is refused.
 //   - A change is refused in the same cases, so what a project made keeps
 //     running as it is. A write that changes the metadata or the status alone
-//     always passes, so labels, finalizers and controllers go on. Without the
-//     object a change passes: the API server refuses a write whose parameter
-//     is missing before the rule can look at it, and a finalizer could then
-//     never be removed. So keep the object, with access Withdrawn, until
-//     nobody has one.
+//     passes, so labels, finalizers and controllers go on, and so does one that
+//     takes a finalizer off an object that is being deleted. Give each served
+//     version of a kind the same defaults: the API server fills in a default
+//     before it asks the rule, and a write through a version with one more
+//     changes the object.
+//   - Without the object a change passes: the API server refuses a write whose
+//     parameter is missing before the rule can look at it, and a finalizer
+//     could then never be removed. So keep the object, with access Withdrawn,
+//     until nobody has one.
 //   - A change of the scale subresource is a change. A write of the status
 //     subresource, a read and a delete are never refused.
 //   - A namespace with the project label of another, as the Secrets Manager
@@ -45,8 +49,10 @@ import (
 //     look at it.
 //
 // It holds for everyone, Argo CD and agents included: an instance held in Git
-// shows as a failed sync while it is frozen. exempt is for a controller that
-// writes the spec, or the scale, of an object that is there.
+// shows as a failed sync while it is frozen. exempt is for a controller of the
+// kind that writes the spec, or the scale, of an object that is there. Never
+// exempt one that writes what a project tells it to, such as the
+// HorizontalPodAutoscaler's: a project could scale a frozen object with it.
 //
 // holos-api reports the rule as the condition Enforced of the Capability. It
 // takes only this shape for it: no match conditions, since it cannot read
@@ -117,7 +123,8 @@ import (
 					// A capability that is being deleted is gone, as holos-api
 					// reads it.
 					{name: "gone", expression: "has(dyn(params).metadata.deletionTimestamp)"},
-					{name: "contact", expression: "params.?spec.?contact.orValue('') == '' ? 'your platform team' : params.spec.contact"},
+					// A message with a line break in it is not used.
+					{name: "contact", expression: "params.?spec.?contact.orValue('') == '' ? 'your platform team' : params.spec.contact.replace('\\n', ' ')"},
 					{name: "access", expression: "params.?spec.?access.orValue('')"},
 					{name: "available", expression: "variables.access == 'Open' || (variables.access == 'Limited' && variables.project in params.spec.?projects.orValue([]))"},
 					{name: "enabled", expression: "params.?spec.?enabledByDefault.orValue(true) || variables.project in params.spec.?enabledProjects.orValue([])"},
@@ -129,10 +136,16 @@ import (
 						"dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))",
 					], " && ")
 					},
+					// ending is whether a change lets an object that is being
+					// deleted go, by taking a finalizer off it. It passes
+					// whatever same says, since a version with a default of its
+					// own makes every write through it differ, and the delete
+					// would hang.
+					{name: "ending", expression: "has(dyn(oldObject).metadata.deletionTimestamp) && size(dyn(object).metadata.?finalizers.orValue([])) < size(dyn(oldObject).metadata.?finalizers.orValue([]))"},
 					// why says why the project may not use it, and is empty when
 					// it may.
 					{name: "why", expression: strings.Join([
-						"variables.gone ? 'the cluster does not offer it. Ask ' + variables.contact + '.'",
+						"variables.gone ? 'the cluster does not offer it. Ask your platform team.'",
 						"variables.access == 'Withdrawn' ? 'the platform team is taking it away. Ask ' + variables.contact + '.'",
 						"!variables.available ? 'it is limited to other projects. Ask ' + variables.contact + '.'",
 						"!variables.enabled ? 'it is not enabled for the project. An owner of the project enables it in the Holos console, or ask ' + variables.contact + '.'",
@@ -142,7 +155,7 @@ import (
 				]
 				validations: [{
 					expression: strings.Join([
-						"(request.operation == 'UPDATE' && (variables.gone || variables.same || request.userInfo.username in \(json.Marshal(EXEMPT))))",
+						"(request.operation == 'UPDATE' && (variables.gone || variables.same || variables.ending || request.userInfo.username in \(json.Marshal(EXEMPT))))",
 						"(variables.project == request.namespace && variables.why == '')",
 					], " || ")
 					message: "The project cannot use the capability \(CAPABILITY) on the cluster \(Cluster.name)."

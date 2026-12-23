@@ -88,7 +88,6 @@ func TestCapabilityAdmission(t *testing.T) {
 		v := spec["versions"].([]any)[0].(map[string]any)
 		schema["status"] = map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true}
 		v["schema"] = map[string]any{"openAPIV3Schema": map[string]any{"type": "object", "properties": schema}}
-		subresources["status"] = map[string]any{}
 		v["subresources"] = subresources
 		return o
 	}
@@ -102,17 +101,27 @@ func TestCapabilityAdmission(t *testing.T) {
 			"enabledProjects":  strs,
 			"contact":          str,
 		}},
-	}, map[string]any{}))
-	s.create(crd("example.com", "Widget", "widgets", map[string]any{
+	}, map[string]any{"status": map[string]any{}}))
+	widgets := crd("example.com", "Widget", "widgets", map[string]any{
 		"spec": map[string]any{"type": "object", "properties": map[string]any{
 			"replicas": map[string]any{"type": "integer"}, "color": str,
 		}},
-	}, map[string]any{"scale": map[string]any{"specReplicasPath": ".spec.replicas", "statusReplicasPath": ".status.replicas"}}))
-	// A kind with no spec: what it says is in a field of its own at the top.
+	}, map[string]any{"status": map[string]any{}, "scale": map[string]any{"specReplicasPath": ".spec.replicas", "statusReplicasPath": ".status.replicas"}})
+	// A second version with a default the stored one does not have, so every
+	// write through it changes the spec.
+	versions := widgets["spec"].(map[string]any)["versions"].([]any)
+	v2 := copyObject(versions[0].(map[string]any))
+	v2["name"], v2["storage"] = "v2", false
+	spec := v2["schema"].(map[string]any)["openAPIV3Schema"].(map[string]any)["properties"].(map[string]any)["spec"].(map[string]any)
+	spec["properties"].(map[string]any)["size"] = map[string]any{"type": "string", "default": "big"}
+	widgets["spec"].(map[string]any)["versions"] = append(versions, v2)
+	s.create(widgets)
+	// A kind with no spec, whose fields are at the top, and no status
+	// subresource, so its status is written with the rest.
 	s.create(crd("example.com", "Setting", "settings", map[string]any{
 		"data": map[string]any{"type": "object", "additionalProperties": str},
 	}, map[string]any{}))
-	for _, p := range []string{"/apis/api.holos.run/v1alpha1/capabilities", "/apis/example.com/v1alpha1/widgets", "/apis/example.com/v1alpha1/settings"} {
+	for _, p := range []string{"/apis/api.holos.run/v1alpha1/capabilities", "/apis/example.com/v1alpha1/widgets", "/apis/example.com/v2/widgets", "/apis/example.com/v1alpha1/settings"} {
 		waitFor(t, p+" to be served", func() bool {
 			code, _ := s.call("GET", p, nil, nil, false)
 			return code == 200
@@ -227,7 +236,7 @@ func TestCapabilityAdmission(t *testing.T) {
 		ask     = "Ask the widgets team."
 		limited = "it is limited to other projects. " + ask
 		off     = "it is not enabled for the project. An owner of the project enables it in the Holos console, or ask the widgets team."
-		gone    = "the cluster does not offer it. "
+		gone    = "the cluster does not offer it. Ask your platform team."
 		missing = "no params found" // The API server's own words.
 	)
 	for _, c := range []struct {
@@ -251,7 +260,8 @@ func TestCapabilityAdmission(t *testing.T) {
 			},
 			refused: map[string]string{"acme": limited}},
 		{name: "limited to none", frozen: true,
-			prepare: func() { offer(map[string]any{"contact": "the widgets team", "access": "Limited"}) },
+			// A message holds no line break, and this contact has one.
+			prepare: func() { offer(map[string]any{"contact": "the\nwidgets team", "access": "Limited"}) },
 			refused: map[string]string{"acme": limited, "other": limited}},
 		{name: "off by default", frozen: true,
 			prepare: func() {
@@ -271,6 +281,7 @@ func TestCapabilityAdmission(t *testing.T) {
 				"other": "the platform team is taking it away. Ask your platform team."}},
 		{name: "being deleted",
 			prepare: func() {
+				offer(map[string]any{"contact": "the widgets team"})
 				o := s.get(capability)
 				meta(o)["finalizers"] = []any{"example.com/hold"}
 				if code, msg := s.call("PUT", objectPath(capability, true), o, nil, false); code != 200 {
@@ -343,6 +354,9 @@ func TestCapabilityAdmission(t *testing.T) {
 				check(p+": the controller scales", scale(p, controller), "")
 				status := s.get(widget(p, "made"))
 				status["status"] = map[string]any{"replicas": 1}
+				check(p+": the status of a kind with no status subresource is written", change(setting(p, "made"), ann, func(o map[string]any) {
+					o["status"] = map[string]any{"phase": "Ready"}
+				}), "")
 				check(p+": the status is written", write("PUT", objectPath(widget(p, "made"), true)+"/status", status, ann), "")
 			}
 
@@ -389,9 +403,25 @@ func TestCapabilityAdmission(t *testing.T) {
 			if code, msg := s.call("DELETE", objectPath(o, true), nil, &ann, false); code != 200 {
 				t.Fatalf("delete: %d %s", code, msg)
 			}
+			// Through the version whose default changes the spec, as a
+			// person, whom nothing exempts.
+			o["apiVersion"] = "example.com/v2"
 			held := s.get(o)
+			if c.name == "frozen" {
+				paint(held)
+				if msg := write("PUT", objectPath(o, true), held, ann); !strings.Contains(msg, c.want) {
+					t.Errorf("a change of the spec while it is being deleted: %q, want %q", msg, c.want)
+				}
+				// The default alone does so too, which shows that it is there.
+				held = s.get(o)
+				setLabel(held, "a", "b")
+				if msg := write("PUT", objectPath(o, true), held, ann); !strings.Contains(msg, c.want) {
+					t.Errorf("a label through the version with a default: %q, want %q", msg, c.want)
+				}
+				held = s.get(o)
+			}
 			delete(meta(held), "finalizers")
-			if code, msg := s.call("PUT", objectPath(o, true), held, &controller, false); code != 200 {
+			if code, msg := s.call("PUT", objectPath(o, true), held, &ann, false); code != 200 {
 				t.Fatalf("remove the finalizer: %d %s", code, msg)
 			}
 			if code, _ := s.call("GET", objectPath(o, true), nil, nil, false); code != 404 {

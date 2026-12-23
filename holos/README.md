@@ -6494,11 +6494,18 @@ everyone, Argo CD and agents included:
   is then refused with the API server's own words, `no params found`.
 - **A frozen object held in Git** shows as a failed sync when its manifest
   changes.
-- **A controller that writes the spec or the scale** of the kind's objects
-  needs its ServiceAccount in `exempt`, such as
-  `system:serviceaccount:kube-system:horizontal-pod-autoscaler`. It may change
-  what is there, and make nothing new where the project may not. A controller
-  that writes the status and finalizers alone needs nothing.
+- **The kind's own controller, if it writes the spec or the scale** of its
+  objects, needs its ServiceAccount in `exempt`, such as
+  `system:serviceaccount:widgets:widgets-controller`. It may change what is
+  there, and make nothing new where the project may not. A controller that
+  writes the status and finalizers alone needs nothing. Do not exempt one that
+  does what a project's object tells it, such as the HorizontalPodAutoscaler's:
+  the project could then scale a frozen object. Autoscaling stops while a
+  project is frozen.
+- **Give each served version of the kind the same defaults.** The API server
+  fills a default in before it asks the rule, so a write of a label through a
+  version with one more default changes the spec, and is refused while the
+  project is frozen. The end of a delete passes all the same.
 - **A project is a namespace whose `holos.run/project` label is its own
   name.** A namespace with the label of another, such as the Secrets Manager's,
   is refused. The rule does not look at a namespace with no such label, which
