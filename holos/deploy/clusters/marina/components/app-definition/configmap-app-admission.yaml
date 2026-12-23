@@ -13,6 +13,8 @@ data:
     ateone: a project claim of the platform has it
     bob: it is a person's username
     candidates: the platform uses it for a namespace or another name of its own
+    capabilities: a component of the platform has it
+    capability-lab: a project claim of the platform has it
     carol: it is a person's username
     ceph-csi-rbd: a component of the platform has it
     cert-manager: a component of the platform has it
@@ -80,6 +82,7 @@ data:
     private-ca-bundle: a component of the platform has it
     priya-raman: it is a person's username
     project-ateone: a component of the platform has it
+    project-capability-lab: a component of the platform has it
     project-checkout: a component of the platform has it
     project-choria: a component of the platform has it
     project-hello-app: a component of the platform has it

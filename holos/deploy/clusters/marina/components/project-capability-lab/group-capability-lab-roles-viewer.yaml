@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: capability-lab
+    name: capability-lab-roles-viewer
+    namespace: capability-lab
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/capability-lab/roles/viewer

@@ -47,7 +47,7 @@ spec:
           name: finalizersOnly
         - expression: '''user:system:serviceaccount:'' + object.metadata.name + '':'''
           name: own
-        - expression: '["choria","hello-app","hello-two","practice-manager","previews-team","tax-assistant"]'
+        - expression: '["capability-lab","choria","hello-app","hello-two","practice-manager","previews-team","tax-assistant"]'
           name: holosAPI
         - expression: object.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('') != '' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-namespace'].orValue('') == '' && object.metadata.?labels[?'kro.run/instance-name'].orValue('') == object.metadata.name
           name: ofRoot

@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: capability-lab
+    name: ingress-project-capability-lab
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.capability-lab.marina.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: ingress-project-capability-lab-tls

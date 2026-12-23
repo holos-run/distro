@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: capability-lab
+    name: capability-lab
+    namespace: capability-lab
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+capability-lab@bank.internal
+    name: capability-lab
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/capability-lab/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/capability-lab/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/capability-lab/roles/viewer
+          repositoryPermission: read
+          role: member

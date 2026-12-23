@@ -53,6 +53,60 @@ import (
 	#ID: ID
 }
 
+// #ProjectCapabilities are the capabilities that a project uses with an object
+// of its own (Capabilities, components/capabilities.cue), as a cluster has them.
+//
+//   - offered are the ones that the platform's owner offers, by ID, each with
+//     who may use it and whom to ask. What it is comes from its definition. One
+//     that is not offered can be made by nobody.
+//   - limits are the most that one object may ask for, and hold for everyone
+//     who writes one, with kubectl, in Git or through a controller.
+#ProjectCapabilities: {
+	offered: [ID=or(#CapabilityIDs)]: {
+		// provider is what makes the objects real on the cluster. This is the
+		// place where a platform engineer picks one. none makes nothing: an
+		// object is checked and kept, and no more. The item that brings a
+		// provider adds its name here.
+		provider: "none"
+
+		// access is Limited unless it is set, so that a capability is offered to
+		// nobody by mistake. The rest means what it does in #Capability.
+		access: *"Limited" | "Open" | "Withdrawn"
+		if access == "Limited" {
+			projects: [...#DNSLabel]
+		}
+		enabledByDefault: bool | *true
+		if !enabledByDefault {
+			enabledProjects: [...#DNSLabel]
+		}
+		contact!: strings.MaxRunes(253)
+	}
+
+	limits: {
+		// workload are the limits of one Workload: the containers, and their CPU
+		// and memory together; the starts of the images that they may run, each up
+		// to a slash; and the hosts outside the cluster that they may reach.
+		workload: {
+			containers: int & >=1 & <=16
+			cpu:        =~"^[1-9][0-9]*m?$"
+			memory:     #Quantity
+			imagePrefixes: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([a-z0-9][-._a-z0-9]*/)*$"]
+			hosts: [...=~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?[.])+[a-z]([-a-z0-9]*[a-z0-9])?$"]
+		}
+		// The most storage of one Database and of one SearchIndex, and the most
+		// memory of one Cache.
+		database: size:    #Quantity
+		searchIndex: size: #Quantity
+		cache: memory:     #Quantity
+		// modelAccess are the model providers that a project may use.
+		modelAccess: modelProviders: [...#DNSLabel]
+	}
+
+	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
+	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
+}
+
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
 // adding a cluster starts with a new entry here (README.md, "Adding a
@@ -308,6 +362,11 @@ import (
 	// changes one. Remove the entry when no project uses it.
 	providers: holosAPI: capabilities: [ID=_]: #Capability
 	providers: holosAPI: capabilities: [ID=_]: _id: ID
+
+	// capabilities are the capabilities that a project uses with an object of
+	// its own, such as a Database (#ProjectCapabilities, above). A cluster whose
+	// pin enables the component capabilities sets them.
+	capabilities?: #ProjectCapabilities
 
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of
@@ -664,6 +723,21 @@ import (
 	_holosAPI: "names holos-api exactly where its pin enables it, with its image, Quay, kro and a holos-controller that adds an audience"
 	if list.Contains(components, "holos-api") != HAP {
 		_holosAPI: "\(name) names holos-api, or its pin holosAPI.enabled is true, but not both: name it exactly where the pin enables it (clusters.cue, pins/\(name).cue)"
+	}
+
+	// A cluster names capabilities exactly where its pin enables it
+	// (Capabilities, components/capabilities.cue), and then runs holos-api,
+	// which has the Capability kind, and sets what it offers and its limits.
+	let CAP = [if pins.capabilities != _|_ {pins.capabilities.enabled}, false][0]
+	_capabilities: "names capabilities exactly where its pin enables it, with holos-api, an offer and limits"
+	if list.Contains(components, "capabilities") != CAP {
+		_capabilities: "\(name) names capabilities, or its pin capabilities.enabled is true, but not both: name it exactly where the pin enables it (clusters.cue, pins/\(name).cue)"
+	}
+	if CAP && !HAP {
+		_capabilities: "\(name) enables capabilities, which needs holos-api, whose kind Capability says who may use one: enable it (pins/\(name).cue)"
+	}
+	if CAP != (capabilities != _|_) {
+		_capabilities: "\(name) sets capabilities, what it offers and its limits, or its pin capabilities.enabled is true, but not both (clusters.cue, pins/\(name).cue)"
 	}
 
 	// Each check below is under if HAP alone, not HAP && ...: CUE does not
@@ -1521,6 +1595,9 @@ clusters: marina: {
 		"coder",
 		// The Holos API, where its pin enables it (pins/marina.cue).
 		if pin.pins.marina.holosAPI.enabled {"holos-api"},
+		// What a project asks for with an object of its own, where its pin
+		// enables it (components/capabilities.cue, pins/marina.cue).
+		if pin.pins.marina.capabilities.enabled {"capabilities"},
 		// The PR previews controller, where its pin is set
 		// (components/pr-previews.cue, pins/marina.cue).
 		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
@@ -1623,6 +1700,36 @@ clusters: marina: {
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
+	// The capabilities that a project uses with an object of its own
+	// (docs/project-capabilities.md). Nothing makes one yet, so each is limited
+	// to the project that they are tried in, until its milestone is accepted
+	// (Capabilities_And_Controls).
+	capabilities: {
+		offered: {
+			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
+				(ID): {
+					access: "Limited"
+					projects: ["capability-lab"]
+					contact: "the platform team"
+				}
+			}
+		}
+		// Room for Onyx, the largest app that they are written for: five
+		// containers, 2 CPUs and 8 GiB in one workload.
+		limits: {
+			workload: {
+				containers: 8
+				cpu:        "4"
+				memory:     "10Gi"
+				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
+				hosts: ["holos.run"]
+			}
+			database: size:    "20Gi"
+			cache: memory:     "1Gi"
+			searchIndex: size: "10Gi"
+			modelAccess: modelProviders: ["anthropic"]
+		}
+	}
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
 	providers: holosAPI: sitePageData: ["m10-seed"]

@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "32"
+    labels:
+        holos.run/project: capability-lab
+    name: capability-lab
+    namespace: argocd
+spec:
+    destination:
+        namespace: capability-lab
+        server: https://kubernetes.default.svc
+    project: capability-lab
+    source:
+        path: holos/deploy/clusters/marina/projects/capability-lab
+        repoURL: https://github.com/holos-run/distro.git
+        targetRevision: main
+    syncPolicy:
+        automated:
+            prune: true
+            selfHeal: true
+        retry:
+            backoff:
+                duration: 5s
+                factor: 2
+                maxDuration: 3m
+            limit: 10
+        syncOptions:
+            - ServerSideApply=true
