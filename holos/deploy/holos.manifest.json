@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "378b0d17b65ef56ee15713c63ffce0739a892d7ab9d31ed1a722640bf2050f5f",
+  "tree": "fc3f1c864d5638748dcb55a01ddc563f1d845a5101854d917d1283d7ea7ea835",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10550,7 +10550,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "748279c5f8963f00c8cd282e5bf1ad758f1bf4e662dbdb6bf7f1e2f1f40e1775"
+        "sha256": "3fc703f13c36a886696f381fb1dfa601ec3caecfda7290dfa8049ead9cb95900"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -26942,7 +26942,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "9bd7e718fa1f9634cc414b6f1a22ca577bb4bc1295233e9480727116dd4af38c"
+        "sha256": "f95c071b06bc0766d22f9931ee6c64187b75ea5e61529460a63f605c660f39fd"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"

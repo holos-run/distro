@@ -81,23 +81,23 @@ pins: marina: {
 	}
 
 	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
-	// v0.18.0, the agent the broker seeds in each claim, which renews its
-	// identity before it expires and sends only what its allowlist allows
-	// (components/holos-agent.cue).
+	// v0.18.0. Brokers before 0.19.0 seeded one in each claim, and a release
+	// deletes it. It renews its identity before it expires and sends only
+	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.18.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.19.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
-	// viewers, name and description, writes each claim's HolosAgent
-	// and seeds its provisioning Secret, removes everyone's access to a
-	// released project, also what people granted by hand, and holds it until
+	// viewers, name and description, makes no project agent and deletes
+	// the one an older broker made at the release, removes everyone's
+	// access to a released project, also what people granted by hand, and holds it until
 	// its hold ends, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, renews its
 	// identity before it expires, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.18.0"
-		digest:  "sha256:7237c5f74261627e827436beaf2fb32aee699d01d143e11544c7fac3f06d3e81"
+		version: "0.19.0"
+		digest:  "sha256:afd2836a409fb8ba7af8cb4b0117582d16b9b21a078b3cbcf9113a7c909ec947"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -277,17 +277,18 @@ pins: marina: {
 	// namespace's annotations. From 551307a only a role in a site's project,
 	// or a place on the site's list, opens the site, for the platform's
 	// owners too. From e47c4c9 it has an MCP client renew a token from
-	// before a person's role changed. Its config/ and its uploads are
-	// 82e528b's, so that commit's config and site server stay.
+	// before a person's role changed. From 6f08e4f a Capability says who may
+	// use it, how and what it offers, which needs that commit's config/. Its
+	// uploads are 82e528b's, so that commit's site server stays.
 	holosAPI: {
-		config:  "82e528b3d522e2df7b56169475622afbbdcb331c"
+		config:  "6f08e4f1801d2ec29ec9dafe546e8b80202c6f66"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "e47c4c9"
-		digest:  "sha256:9039fe345255b158eeaf3eab6e7da9327407318c887db99897a4ec8ec3916a79"
+		version: "6f08e4f"
+		digest:  "sha256:4e7b67cacaa4b4901e4450cb0437f33221451e2f55fda83b2f79125bf0a4300f"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

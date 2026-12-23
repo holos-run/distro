@@ -10937,10 +10937,18 @@ kubectl -n kube-system rollout status deploy/cilium-operator
 kubectl apply --server-side --field-manager=argocd-controller -f $d/coredns/
 kubectl -n kube-system rollout status deploy/coredns
 
-# The namespace first: kubectl applies a directory's files in name order.
+# The namespace and the CRDs first: kubectl applies a directory's files in name
+# order, and the default AppProject needs its kind. Argo CD's server makes that
+# AppProject itself where it finds none, so the second apply takes it over.
 kubectl apply --server-side --field-manager=argocd-controller -f $d/argocd/namespace-argocd.yaml
-kubectl apply --server-side --field-manager=argocd-controller -f $d/argocd/
-kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io
+for f in $d/argocd/customresourcedefinition-*.yaml; do
+  kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+done
+# kubectl wait fails at once on a CRD that has no conditions yet: try it again.
+until kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io; do
+  sleep 2
+done
+kubectl apply --server-side --field-manager=argocd-controller --force-conflicts -f $d/argocd/
 kubectl -n argocd rollout status deploy/argocd-repo-server
 kubectl -n argocd rollout status sts/argocd-application-controller
 

@@ -127,6 +127,21 @@ let ContainerSecurity = {
 	}]
 }
 
+// Spread has the scheduler prefer the node with the fewest pods of app: up
+// to four renders run at once, and a node with all of them has no CPU or
+// memory left for anything else on it. A preference and not a rule, since a
+// cluster can have fewer free nodes than renders, and the promote worker's
+// node counts as one a render could go to.
+#Spread: {
+	A=app: string
+	out: [{
+		maxSkew:           1
+		topologyKey:       "kubernetes.io/hostname"
+		whenUnsatisfiable: "ScheduleAnyway"
+		labelSelector: matchLabels: {app: A}
+	}]
+}
+
 // RenderJob is the template of a render Job. The worker sets its name and
 // labels, and its container's args: render --cluster <c> --commit <sha>,
 // and --site-commit <sha> for a target with a site. For such a target the
@@ -151,6 +166,7 @@ let RenderJob = {
 				restartPolicy:                "Never"
 				securityContext:              PodSecurity
 				affinity: (#Apart & {app: P.name}).out
+				topologySpreadConstraints: (#Spread & {app: J.name}).out
 				if Sites {
 					initContainers: [{
 						name:  "site"

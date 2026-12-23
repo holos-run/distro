@@ -195,8 +195,12 @@ RenderWorker: {
 		name: "render-worker-render"
 		// Each target's candidates push robot.
 		robots: [for T in targets {"\(T)-candidates-render"}]
+		// The memory request is what a render uses at its peak, 3 to 4 GiB,
+		// so the scheduler never puts on a node more renders than it has
+		// memory for: with 1Gi, four went to one 16 GiB node, which ran out
+		// and stopped answering (2026-12-22).
 		resources: {
-			requests: {cpu: "500m", memory: "1Gi"}
+			requests: {cpu: "1", memory: "4Gi"}
 			limits: memory: "6Gi"
 		}
 		// A render that runs longer is killed, its pod with it.
