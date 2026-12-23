@@ -10,3 +10,8 @@ spec:
   - autoPromotionEnabled: false
     stageSelector:
       name: ate1
+  webhookReceivers:
+  - name: quay
+    quay:
+      secretRef:
+        name: kargo-receiver

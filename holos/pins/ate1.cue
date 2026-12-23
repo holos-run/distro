@@ -64,8 +64,8 @@ pins: ate1: {
 	}
 
 	holosController: {
-		version:       "0.32.0"
-		digest:        "sha256:548f311a07c5e5d52165a082b47155ce2542b4a884502ecbca1f0ef3f99a3f2e"
+		version:       "0.33.4"
+		digest:        "sha256:d759634061c4759aaeeff5013e43a4081795d2a8f447c6e24ca296aee7167d11"
 		atespacesOnly: true
 	}
 

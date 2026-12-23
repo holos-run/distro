@@ -10,3 +10,8 @@ spec:
   - autoPromotionEnabled: true
     stageSelector:
       name: shipyard
+  webhookReceivers:
+  - name: quay
+    quay:
+      secretRef:
+        name: kargo-receiver

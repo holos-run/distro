@@ -11,3 +11,7 @@ spec:
     name: apps
     organizationRef: trusted
     visibility: private
+    webhook:
+        urlSecretRef:
+            key: url
+            name: kargo-receiver-url

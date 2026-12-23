@@ -111,8 +111,8 @@ pins: marina: {
 	}
 
 	holosController: {
-		version:       "0.32.1"
-		digest:        "sha256:4d6e07d0c5356d0d54580bdbebc2dbdd2e3dba72f4f9633b973c8931bd2ba989"
+		version:       "0.33.4"
+		digest:        "sha256:d759634061c4759aaeeff5013e43a4081795d2a8f447c6e24ca296aee7167d11"
 		atespacesOnly: true
 	}
 
@@ -278,17 +278,19 @@ pins: marina: {
 	// or a place on the site's list, opens the site, for the platform's
 	// owners too. From e47c4c9 it has an MCP client renew a token from
 	// before a person's role changed. From 6f08e4f a Capability says who may
-	// use it, how and what it offers, which needs that commit's config/. Its
-	// uploads are 82e528b's, so that commit's site server stays.
+	// use it, how and what it offers, which needs that commit's config/. From
+	// 331fa28 it answers for each project which capabilities it may use, for
+	// whom the roles read capabilities/api. Its uploads are 82e528b's, so
+	// that commit's site server stays.
 	holosAPI: {
-		config:  "6f08e4f1801d2ec29ec9dafe546e8b80202c6f66"
+		config:  "331fa289094ec870a18d3899870c65f49926f79e"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "6f08e4f"
-		digest:  "sha256:4e7b67cacaa4b4901e4450cb0437f33221451e2f55fda83b2f79125bf0a4300f"
+		version: "331fa28"
+		digest:  "sha256:bbb275e45865395de2d38786ea7b96ccfe256237e6e0d693c2633466328b6194"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

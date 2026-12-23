@@ -23,6 +23,10 @@ spec:
                     - ""
                     - --appendonly
                     - "no"
+                    - --maxmemory
+                    - 96mb
+                    - --maxmemory-policy
+                    - volatile-lru
                   image: docker.io/library/redis:8.6.8-alpine@sha256:7d8d9a58ab3ef32025b06c9f9aeb273d0fb82a79f13d63658e7d7e56ee2f032c
                   livenessProbe:
                     tcpSocket:
