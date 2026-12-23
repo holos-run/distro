@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "37c253847deaf942db764a1a14426d6a732ee774bdb49d8278f108740c3500a7",
+  "tree": "85edd20131700a2eb6064f2583642b5019cce255b50dbae9a874df4fdd8f936c",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18030,7 +18030,7 @@
     {
       "path": "clusters/marina/components/seabank-controller/customresourcedefinition-groupmemberships.keycloak.holos.run.yaml",
       "digest": {
-        "sha256": "19ce409d1d587d37e3ae1cf2464f2fb0f29f16f0bd6c2ae7477e1b43afb1d498"
+        "sha256": "dd3948feb1aa5a5b7fb10a7982c65e59e58cbf4527aa50f477fde97d26d73c5b"
       },
       "component": "marina:seabank-controller",
       "task": "marina:seabank-controller:slice"
@@ -18086,7 +18086,7 @@
     {
       "path": "clusters/marina/components/seabank-controller/deployment-seabank-controller-manager.yaml",
       "digest": {
-        "sha256": "263687b7b5eab8d7c76b0d929db027f080c0313713dfd80eaf6565cb4fbacdb7"
+        "sha256": "ebef0664d96c199c9b9977d5705ad7c9de6042cd42ce54236d17cabd9b633a70"
       },
       "component": "marina:seabank-controller",
       "task": "marina:seabank-controller:slice"
