@@ -925,7 +925,7 @@ version's digest, then writes the version and the digest into each cluster
 named, all or none, and checks the pins again:
 
 ```sh
-go run ./cmd/verify-pins bump holosController 0.32.1 marina
+go run ./cmd/verify-pins bump holosController 0.33.4 marina
 ```
 
 It does not vendor the release or render, so it does not read `deploy/`,
