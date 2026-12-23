@@ -232,6 +232,7 @@ func TestHolosBrokerRights(t *testing.T) {
 		return map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": md}
 	}
 	s.create(namespace(brokerNamespace, nil, nil))
+	s.create(namespace("holos-api", nil, nil))
 	s.create(namespace("acme", map[string]any{projectRootLabel: "acme"}, nil))
 	s.create(namespace("by-hand", nil, nil))
 	s.create(namespace("tracked", nil, map[string]any{"argocd.argoproj.io/tracking-id": "x:/Namespace:/tracked"}))
@@ -301,6 +302,17 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker reads the adoption marker of any namespace", 404, "GET", cms("by-hand")+"/holos-project-adoption", nil, "", "")
 	expect("the broker lists the ConfigMaps of a namespace", 403, "GET", cms("by-hand"), nil, "", "")
 	expect("the broker reads holos-agent-status in a namespace with no root", 403, "GET", cms("by-hand")+"/holos-agent-status", nil, "", "")
+
+	// What the cluster offers, read in the Holos API's namespace alone. This
+	// API server does not serve the kind, so what the broker may read is not
+	// found.
+	capabilities := func(ns string) string { return "/apis/api.holos.run/v1alpha1/namespaces/" + ns + "/capabilities" }
+	expect("the broker lists the capabilities", 404, "GET", capabilities("holos-api"), nil, "", "")
+	expect("the broker watches the capabilities", 404, "GET", capabilities("holos-api")+"?watch=true", nil, "", "")
+	expect("the broker deletes a capability", 403, "DELETE", capabilities("holos-api")+"/x", nil, "", "")
+	expect("the broker lists the capabilities of another namespace", 403, "GET", capabilities("by-hand"), nil, "", "")
+	expect("the broker lists the capabilities of the cluster", 403, "GET", "/apis/api.holos.run/v1alpha1/capabilities", nil, "", "")
+	expect("the broker reads a Secret of the Holos API", 403, "GET", secrets("holos-api")+"/x", nil, "", "")
 
 	// The mark, and nothing else of a Namespace.
 	label := func(v any) map[string]any {
