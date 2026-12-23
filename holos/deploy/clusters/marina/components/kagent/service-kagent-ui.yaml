@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
-    helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
+    app.kubernetes.io/version: 0.0.0-holos.20261223.30aa55b
+    helm.sh/chart: kagent-0.0.0-holos.20261223.30aa55b
   name: kagent-ui
   namespace: kagent
 spec:

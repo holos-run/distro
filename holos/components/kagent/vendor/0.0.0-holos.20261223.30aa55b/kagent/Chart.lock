@@ -1,0 +1,9 @@
+dependencies:
+- name: kagent-tools
+  repository: oci://ghcr.io/kagent-dev/tools/helm
+  version: 0.3.2
+- name: oauth2-proxy
+  repository: https://oauth2-proxy.github.io/manifests
+  version: 10.7.4
+digest: sha256:d99a6695b4789645771cb9ab103a5d2ebff94494f519e1b2b02ce11f6d171805
+generated: "2026-12-23T10:54:04.827708699Z"
