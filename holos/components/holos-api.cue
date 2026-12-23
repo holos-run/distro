@@ -777,7 +777,8 @@ HolosAPI: #HolosAPI
 	// capabilities are the specs of the Capability objects of the namespace,
 	// by name: what the platform's owner offers on the cluster
 	// (providers.holosAPI.capabilities, clusters.cue), and for static-sites
-	// the words and the resource that are the same on every cluster.
+	// the words, the resource, and how the console lists and shares a site,
+	// which are the same on every cluster unless it says its own.
 	capabilities: {
 		if enabled {
 			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): (#CapabilitySpecOf & {in: C}).out}
@@ -787,6 +788,32 @@ HolosAPI: #HolosAPI
 					description: *"Publish a site at a private address that the project's people, and the people they add, can open." | string
 					category:    *"publishing" | string
 					resources: [{group: "api.holos.run", resource: "staticsites"}]
+					lists: *[{
+						group:    "api.holos.run"
+						resource: "staticsites"
+						columns: [
+							{label: "Site", path: "metadata.name", linkPath: "status.uri", format: "Text"},
+							{label: "Address", path: "status.uri", linkPath: "status.uri", format: "Text"},
+							{label: "State", path: "status.state", format: "Text"},
+							{label: "Published by", path: "status.page.publisher", format: "Text"},
+							{label: "Published", path: "status.page.publishTime", format: "Time"},
+							{label: "Shared with", path: "spec.viewers", format: "Count"},
+							{label: "Shared for a time", path: "spec.temporaryViewers", format: "Count"},
+						]
+					}] | [...]
+					forms: *[{
+						name:     "share"
+						title:    "Share a site"
+						group:    "api.holos.run"
+						resource: "staticsites"
+						action:   "Change"
+						fields: [{
+							label: "Email addresses"
+							help:  "Who can open the site besides the members of the project. Each person needs an account on the platform with this address. No invitation is sent, so send them the site's address."
+							input: "EmailList"
+							path:  "spec.viewers"
+						}]
+					}] | [...]
 				}
 			}
 		}
