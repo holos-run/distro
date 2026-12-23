@@ -284,7 +284,9 @@ pins: marina: {
 	// project's sites may keep data in the browser (sitePageData,
 	// clusters.cue). From 8531b86 a site is up to 10 MiB, may come as a zip
 	// file, and its page loads its own files. A large site's actor runs the
-	// site server with that commit's flags, so both pins move to it.
+	// site server with that commit's flags, so both pins move to it. From
+	// d416e11 a record's update time moves when a change only removes
+	// something; its config/ and site server are 8531b86's.
 	holosAPI: {
 		config:  "8531b86d71b8780782a9dd0d302201794d71f14a"
 		enabled: true
@@ -292,8 +294,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "8531b86"
-		digest:  "sha256:8e448a108da458aaec15c49ce803022cb64050e4ba0a85878816d1be55e2fb51"
+		version: "d416e11"
+		digest:  "sha256:54554bed52bd26a504345774c6cf8651425eaa383318fc1cfb908b71c4fd2bb0"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
