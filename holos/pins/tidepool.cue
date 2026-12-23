@@ -61,12 +61,12 @@ pins: tidepool: {
 	}
 
 	istio: {
-		version: "1.31.5"
+		version: "1.32.2"
 		digests: {
-			pilot:         "sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
-			proxyv2:       "sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
-			"install-cni": "sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
-			ztunnel:       "sha256:d2275a43de4c945af5fb0358e217d10cbe63c4b521224f487fa34fd9337e7b29"
+			pilot:         "sha256:7cb5829019fb2deca57842492375d535e8b1167a2885e9de56c63b061f7d1e5c"
+			proxyv2:       "sha256:20152bbfbfb0f07f1c7f97d9ad3ef3d8989ecf9dc25b6ce4ce0b1da7af391d65"
+			"install-cni": "sha256:b0bd3cd19a21eddb8c776d7a7f79d00eec00c71a78e4b996d7f6147f4e01e419"
+			ztunnel:       "sha256:11bcd50b992c7ef3b446d356b8b0b39259cd7e3c046e21eb3a63f204e2d6c538"
 		}
 	}
 

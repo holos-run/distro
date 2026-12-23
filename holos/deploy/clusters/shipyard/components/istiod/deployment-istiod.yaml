@@ -16,8 +16,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: istiod-1.31.5
+    app.kubernetes.io/version: "1.32.2"
+    helm.sh/chart: istiod-1.32.2
 spec:
   replicas: 1
   strategy:
@@ -41,8 +41,8 @@ spec:
         app.kubernetes.io/managed-by: "Helm"
         app.kubernetes.io/instance: "istiod"
         app.kubernetes.io/part-of: "istio"
-        app.kubernetes.io/version: "1.31.5"
-        helm.sh/chart: istiod-1.31.5
+        app.kubernetes.io/version: "1.32.2"
+        helm.sh/chart: istiod-1.32.2
       annotations:
         prometheus.io/port: "15014"
         prometheus.io/scrape: "true"
@@ -51,10 +51,11 @@ spec:
       tolerations:
         - key: "cni.istio.io/not-ready"
           operator: "Exists"
+      terminationGracePeriodSeconds: 30
       serviceAccountName: istiod
       containers:
         - name: discovery
-          image: "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
+          image: "docker.io/istio/pilot:1.32.2-distroless@sha256:7cb5829019fb2deca57842492375d535e8b1167a2885e9de56c63b061f7d1e5c"
           args:
           - "discovery"
           - --monitoringAddr=:15014
@@ -129,11 +130,6 @@ spec:
             value: "false"
           - name: CLUSTER_ID
             value: "Kubernetes"
-          - name: GOMAXPROCS
-            valueFrom:
-              resourceFieldRef:
-                resource: limits.cpu
-                divisor: "1"
           - name: PLATFORM
             value: ""
           resources:

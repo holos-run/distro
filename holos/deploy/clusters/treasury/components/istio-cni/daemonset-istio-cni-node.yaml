@@ -25,8 +25,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istio-cni"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: cni-1.31.5
+    app.kubernetes.io/version: "1.32.2"
+    helm.sh/chart: cni-1.32.2
     
 spec:
   selector:
@@ -46,8 +46,8 @@ spec:
         app.kubernetes.io/managed-by: "Helm"
         app.kubernetes.io/instance: "istio-cni"
         app.kubernetes.io/part-of: "istio"
-        app.kubernetes.io/version: "1.31.5"
-        helm.sh/chart: cni-1.31.5
+        app.kubernetes.io/version: "1.32.2"
+        helm.sh/chart: cni-1.32.2
         
       annotations:
         sidecar.istio.io/inject: "false"
@@ -61,7 +61,7 @@ spec:
         # Required for Kubernetes 1.29 which does not support setting appArmorProfile in the
         # securityContext which is otherwise preferred.
         container.apparmor.security.beta.kubernetes.io/install-cni: unconfined
-        checksum/cni-config: a549e75421de2cc3750c3e3e7fc67a314bd7abd1932b55e6c75b7f97e31e657e
+        checksum/cni-config: deae0d03d8d58f47f0570b54f525717b47ac47843a3be20e8ea22c7c44087043
         # Custom annotations
     spec:
       nodeSelector:
@@ -90,7 +90,7 @@ spec:
         # This container installs the Istio CNI binaries
         # and CNI network config file on each node.
         - name: install-cni
-          image: "docker.io/istio/install-cni:1.31.5-distroless@sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
+          image: "docker.io/istio/install-cni:1.32.2-distroless@sha256:b0bd3cd19a21eddb8c776d7a7f79d00eec00c71a78e4b996d7f6147f4e01e419"
           ports:
           - containerPort: 15014
             name: metrics
@@ -157,11 +157,6 @@ spec:
               valueFrom:
                 resourceFieldRef:
                   resource: limits.memory
-                  divisor: "1"
-            - name: GOMAXPROCS
-              valueFrom:
-                resourceFieldRef:
-                  resource: limits.cpu
                   divisor: "1"
             - name: POD_NAME
               valueFrom:

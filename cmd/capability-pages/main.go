@@ -1,4 +1,7 @@
-// Command capability-pages writes the front matter of each capability's page,
+// Command capability-pages writes the front matter of each page of the
+// foundation, what capabilities and controls stand on. It, holos/capabilities
+// and docs/capabilities keep the name the list had before, and "capability"
+// in this package means a part of the foundation. It writes
 // docs/capabilities/<slug>.md, from the capability data in
 // holos/capabilities/. go generate runs it, from the directive in
 // holos/generate.go:
@@ -8,7 +11,7 @@
 // It reads pages, the front matter of each capability, with
 // cue export ./capabilities -e pages in holos/, and writes it above the prose
 // of the page, which it keeps as it is. holos.run publishes each page at
-// /capabilities/<slug>/ under the docsite contract
+// /foundation/<slug>/ under the docsite contract
 // (https://github.com/holos-run/holos.run/blob/main/docs/contract.md), which names the keys a capability page
 // must have.
 //

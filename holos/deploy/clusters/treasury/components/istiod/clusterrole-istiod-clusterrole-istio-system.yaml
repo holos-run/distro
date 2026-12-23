@@ -13,8 +13,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: istiod-1.31.5
+    app.kubernetes.io/version: "1.32.2"
+    helm.sh/chart: istiod-1.32.2
 rules:
   # sidecar injection controller
   - apiGroups: ["admissionregistration.k8s.io"]
@@ -89,6 +89,7 @@ rules:
     verbs: ["get", "watch", "list"]
   - apiGroups: ["gateway.networking.x-k8s.io"]
     resources:
+    - xbackends/status
     - xbackendtrafficpolicies/status
     verbs: ["update", "patch"]
   - apiGroups: ["gateway.networking.k8s.io"]

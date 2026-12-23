@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b40d49e4aaf458e291e31c05bf89578044b2989b4f8f8d58337d3c1b76b541fd",
+  "tree": "68e725714b8bd0b409552c07acc55077e4d37b5e4294082df10bab1967298d3b",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2478,7 +2478,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
-        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+        "sha256": "508bb3708ba9e964046138944032db2803fdc877c51b2cf2871a0b21e994457e"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2486,7 +2486,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
       "digest": {
-        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+        "sha256": "3d46f811f0721041a7a07a25545e614b6abcea71b900091d7a43d678f311f9a5"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2494,7 +2494,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
       "digest": {
-        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+        "sha256": "77ee5c009e1830a3fc838058ac980413615367f17ecefc7c9fd4d552af481ff8"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2502,7 +2502,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
       "digest": {
-        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+        "sha256": "f0cb1d5def7845baa804a6c5dda0d7e13bf0fe88d944a566148a8c4e7b751946"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2510,7 +2510,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+        "sha256": "8fed670843117451134942f33ea1c5e6c3e1cd2c6dfe692e794856b533f1e83f"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2518,7 +2518,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
       "digest": {
-        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+        "sha256": "ee489f33c8fca4134f3b59d2a78bf3ebbb3cc463ac0f0cdc5cac2cae2fa22004"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2526,7 +2526,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+        "sha256": "1009a5e37f18157f9b1a781f2d73e6a1fa51bbfae07323fb31431dce7bde61eb"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2534,7 +2534,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+        "sha256": "6d767309fac4bd451649e61c810796b75b951fe6ee749da4b4668144f293e32e"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2542,7 +2542,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
       "digest": {
-        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+        "sha256": "0dc9c6f87ffdfcbe962cc64ab058faec0f1540fefda7e7dee9c38b9b33eb1f69"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2550,7 +2550,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
       "digest": {
-        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+        "sha256": "b9672ede2b7f05f42afb39e29c7e42901cb3be713e6249df7a08fadfbaf2d6b8"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2558,7 +2558,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+        "sha256": "40366cc3af75d1061a485f15734567caf9fd94eeaaa8514ddb5f836eb5f208e9"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2566,7 +2566,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
       "digest": {
-        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+        "sha256": "6bd223d904a88f709abf1a1e25bc8424230f27f19f11e1d6776b41e8d8a51b06"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2574,7 +2574,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+        "sha256": "7a7c2c30473e8d4f08f7734b5846fbce1096867420a5f1d59ce18b0803756ee2"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2582,7 +2582,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+        "sha256": "d83373009220360f14314b301eb21f5dea265bd86cc9184896a16e759a716fbe"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2590,7 +2590,7 @@
     {
       "path": "clusters/ate1/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
       "digest": {
-        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+        "sha256": "16b0ab79b113aff30c78aa7b1c635b930a2a099f12708af54a48bc274efd8e3f"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2606,7 +2606,7 @@
     {
       "path": "clusters/ate1/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
       "digest": {
-        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+        "sha256": "3d9fb826cb7e069717b24099028edce2c3576d6018ca98dc4e2a8e030302b220"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2614,7 +2614,7 @@
     {
       "path": "clusters/ate1/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
       "digest": {
-        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+        "sha256": "222010bb83c6b99aa1721244f3ed94b93ca7e70b7140d9c0d69b4eaabdea18bf"
       },
       "component": "ate1:istio-base",
       "task": "ate1:istio-base:slice"
@@ -2622,7 +2622,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2630,7 +2630,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2638,7 +2638,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2646,7 +2646,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2654,7 +2654,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2662,7 +2662,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2670,7 +2670,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "55b0dfa575c2df185d87a926367625e0ebe7787cab481b86f4cecbbe19069a7a"
+        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2678,7 +2678,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "9bb38bbb71b73ca7c80a5bfcd828f969ef2097319553e643ea97d334baaf8e32"
+        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2686,7 +2686,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2694,7 +2694,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+        "sha256": "0f00e2a61d16ca2e2fba46d29ffb9d0e49a86134fe1a26dc7cf8b87cad4f46a0"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2702,7 +2702,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+        "sha256": "ffbe536956b01728726b7d5595b7ca494e7824ed8a22725fa89c18f5ef1d8da9"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2710,7 +2710,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+        "sha256": "20f6e8e4f62fd03d1b05be2bd408de57e588aad91768655fa516e07a18d7448f"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2718,7 +2718,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+        "sha256": "ce941c06149dd178b88bdb6d870ad028c59f5cde43413d04011462a8280c4699"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2726,7 +2726,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+        "sha256": "87e2bb74103c0e519efcdf994f646b267636d9b326cdfb74cb555e960bcb4ad8"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2734,7 +2734,7 @@
     {
       "path": "clusters/ate1/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+        "sha256": "633ef220600d8f7e1e67c48e1581c13f66f130bb5444793bdc047ef5a2453cbd"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2742,7 +2742,7 @@
     {
       "path": "clusters/ate1/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+        "sha256": "536e57aecc15cfdb383f0786f13b28ab29260447cabc10ff790b996ec2e05f79"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2750,7 +2750,7 @@
     {
       "path": "clusters/ate1/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2758,7 +2758,7 @@
     {
       "path": "clusters/ate1/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3ce1e730acec6df647b622482719c209c430a95dba1c1f306a92b1b606d2d96"
+        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2766,7 +2766,7 @@
     {
       "path": "clusters/ate1/components/istiod/deployment-istiod.yaml",
       "digest": {
-        "sha256": "4a3f07672576f53486415a57b6b7b7de3d916e173b5c3fd7dfe22858e13e3264"
+        "sha256": "c68cf6a759c9f594b5318de8812ca4f0f93153e00e3def123f30eb1d7bbd522f"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2774,7 +2774,7 @@
     {
       "path": "clusters/ate1/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+        "sha256": "fc09034d59f2dbc1d69274c868bbd09bbb8980849b71240224f4ecbd6b78b9b7"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2782,7 +2782,7 @@
     {
       "path": "clusters/ate1/components/istiod/role-istiod.yaml",
       "digest": {
-        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+        "sha256": "b41fb8336236ddb41fbd6fa18ab27aa6a022656b17b94eaf26129592e8e6870e"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2790,7 +2790,7 @@
     {
       "path": "clusters/ate1/components/istiod/rolebinding-istiod.yaml",
       "digest": {
-        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+        "sha256": "07d9cec4ec3ff14bcab8c617eabf5c9fc552992d415634498c01d5929e236a58"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2798,7 +2798,7 @@
     {
       "path": "clusters/ate1/components/istiod/service-istiod.yaml",
       "digest": {
-        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+        "sha256": "bcc8a7a0c0a357bfb2629c78bdcb8b4ddf921bdba9f4930492f45e6b594b5a00"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2806,7 +2806,7 @@
     {
       "path": "clusters/ate1/components/istiod/serviceaccount-istiod.yaml",
       "digest": {
-        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+        "sha256": "98b2ef0d4056fbc99feda95e9d1e79ca9db73a9a1aff32e7b0dc9ae709dd4728"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2814,7 +2814,7 @@
     {
       "path": "clusters/ate1/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
       "digest": {
-        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+        "sha256": "4b52098a01586917b93b1f5caf5ee6e0e62d7150f05f00d34af3477a9b39db88"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -7014,7 +7014,7 @@
     {
       "path": "clusters/ate1/components/ztunnel/daemonset-ztunnel.yaml",
       "digest": {
-        "sha256": "aa0f084e631a6929279b7e8a0c54def0628fbd3b7b52baff27edb2176b4d8696"
+        "sha256": "72fa564eb2523a25b0241c84eacf4eb7208f2f3dc09299ecbadf848de7814922"
       },
       "component": "ate1:ztunnel",
       "task": "ate1:ztunnel:slice"
@@ -7022,7 +7022,7 @@
     {
       "path": "clusters/ate1/components/ztunnel/serviceaccount-ztunnel.yaml",
       "digest": {
-        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+        "sha256": "f677f2d9ffba8cc8882ba5addc329df09196a6bef49aa38f0d12c8c502a9d047"
       },
       "component": "ate1:ztunnel",
       "task": "ate1:ztunnel:slice"
@@ -21702,7 +21702,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
-        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+        "sha256": "508bb3708ba9e964046138944032db2803fdc877c51b2cf2871a0b21e994457e"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21710,7 +21710,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
       "digest": {
-        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+        "sha256": "3d46f811f0721041a7a07a25545e614b6abcea71b900091d7a43d678f311f9a5"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21718,7 +21718,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
       "digest": {
-        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+        "sha256": "77ee5c009e1830a3fc838058ac980413615367f17ecefc7c9fd4d552af481ff8"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21726,7 +21726,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
       "digest": {
-        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+        "sha256": "f0cb1d5def7845baa804a6c5dda0d7e13bf0fe88d944a566148a8c4e7b751946"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21734,7 +21734,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+        "sha256": "8fed670843117451134942f33ea1c5e6c3e1cd2c6dfe692e794856b533f1e83f"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21742,7 +21742,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
       "digest": {
-        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+        "sha256": "ee489f33c8fca4134f3b59d2a78bf3ebbb3cc463ac0f0cdc5cac2cae2fa22004"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21750,7 +21750,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+        "sha256": "1009a5e37f18157f9b1a781f2d73e6a1fa51bbfae07323fb31431dce7bde61eb"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21758,7 +21758,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+        "sha256": "6d767309fac4bd451649e61c810796b75b951fe6ee749da4b4668144f293e32e"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21766,7 +21766,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
       "digest": {
-        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+        "sha256": "0dc9c6f87ffdfcbe962cc64ab058faec0f1540fefda7e7dee9c38b9b33eb1f69"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21774,7 +21774,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
       "digest": {
-        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+        "sha256": "b9672ede2b7f05f42afb39e29c7e42901cb3be713e6249df7a08fadfbaf2d6b8"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21782,7 +21782,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+        "sha256": "40366cc3af75d1061a485f15734567caf9fd94eeaaa8514ddb5f836eb5f208e9"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21790,7 +21790,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
       "digest": {
-        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+        "sha256": "6bd223d904a88f709abf1a1e25bc8424230f27f19f11e1d6776b41e8d8a51b06"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21798,7 +21798,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+        "sha256": "7a7c2c30473e8d4f08f7734b5846fbce1096867420a5f1d59ce18b0803756ee2"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21806,7 +21806,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+        "sha256": "d83373009220360f14314b301eb21f5dea265bd86cc9184896a16e759a716fbe"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21814,7 +21814,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
       "digest": {
-        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+        "sha256": "16b0ab79b113aff30c78aa7b1c635b930a2a099f12708af54a48bc274efd8e3f"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21830,7 +21830,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
       "digest": {
-        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+        "sha256": "3d9fb826cb7e069717b24099028edce2c3576d6018ca98dc4e2a8e030302b220"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21838,7 +21838,7 @@
     {
       "path": "clusters/shipyard/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
       "digest": {
-        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+        "sha256": "222010bb83c6b99aa1721244f3ed94b93ca7e70b7140d9c0d69b4eaabdea18bf"
       },
       "component": "shipyard:istio-base",
       "task": "shipyard:istio-base:slice"
@@ -21846,7 +21846,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21854,7 +21854,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21862,7 +21862,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21870,7 +21870,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21878,7 +21878,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21886,7 +21886,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21894,7 +21894,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "55b0dfa575c2df185d87a926367625e0ebe7787cab481b86f4cecbbe19069a7a"
+        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21902,7 +21902,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "9bb38bbb71b73ca7c80a5bfcd828f969ef2097319553e643ea97d334baaf8e32"
+        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21910,7 +21910,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -21918,7 +21918,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+        "sha256": "0f00e2a61d16ca2e2fba46d29ffb9d0e49a86134fe1a26dc7cf8b87cad4f46a0"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21926,7 +21926,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+        "sha256": "ffbe536956b01728726b7d5595b7ca494e7824ed8a22725fa89c18f5ef1d8da9"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21934,7 +21934,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+        "sha256": "20f6e8e4f62fd03d1b05be2bd408de57e588aad91768655fa516e07a18d7448f"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21942,7 +21942,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+        "sha256": "ce941c06149dd178b88bdb6d870ad028c59f5cde43413d04011462a8280c4699"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21950,7 +21950,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+        "sha256": "87e2bb74103c0e519efcdf994f646b267636d9b326cdfb74cb555e960bcb4ad8"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21958,7 +21958,7 @@
     {
       "path": "clusters/shipyard/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+        "sha256": "633ef220600d8f7e1e67c48e1581c13f66f130bb5444793bdc047ef5a2453cbd"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21966,7 +21966,7 @@
     {
       "path": "clusters/shipyard/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+        "sha256": "536e57aecc15cfdb383f0786f13b28ab29260447cabc10ff790b996ec2e05f79"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21974,7 +21974,7 @@
     {
       "path": "clusters/shipyard/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21982,7 +21982,7 @@
     {
       "path": "clusters/shipyard/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3ce1e730acec6df647b622482719c209c430a95dba1c1f306a92b1b606d2d96"
+        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21990,7 +21990,7 @@
     {
       "path": "clusters/shipyard/components/istiod/deployment-istiod.yaml",
       "digest": {
-        "sha256": "4a3f07672576f53486415a57b6b7b7de3d916e173b5c3fd7dfe22858e13e3264"
+        "sha256": "c68cf6a759c9f594b5318de8812ca4f0f93153e00e3def123f30eb1d7bbd522f"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -21998,7 +21998,7 @@
     {
       "path": "clusters/shipyard/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+        "sha256": "fc09034d59f2dbc1d69274c868bbd09bbb8980849b71240224f4ecbd6b78b9b7"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -22006,7 +22006,7 @@
     {
       "path": "clusters/shipyard/components/istiod/role-istiod.yaml",
       "digest": {
-        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+        "sha256": "b41fb8336236ddb41fbd6fa18ab27aa6a022656b17b94eaf26129592e8e6870e"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -22014,7 +22014,7 @@
     {
       "path": "clusters/shipyard/components/istiod/rolebinding-istiod.yaml",
       "digest": {
-        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+        "sha256": "07d9cec4ec3ff14bcab8c617eabf5c9fc552992d415634498c01d5929e236a58"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -22022,7 +22022,7 @@
     {
       "path": "clusters/shipyard/components/istiod/service-istiod.yaml",
       "digest": {
-        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+        "sha256": "bcc8a7a0c0a357bfb2629c78bdcb8b4ddf921bdba9f4930492f45e6b594b5a00"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -22030,7 +22030,7 @@
     {
       "path": "clusters/shipyard/components/istiod/serviceaccount-istiod.yaml",
       "digest": {
-        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+        "sha256": "98b2ef0d4056fbc99feda95e9d1e79ca9db73a9a1aff32e7b0dc9ae709dd4728"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -22038,7 +22038,7 @@
     {
       "path": "clusters/shipyard/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
       "digest": {
-        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+        "sha256": "4b52098a01586917b93b1f5caf5ee6e0e62d7150f05f00d34af3477a9b39db88"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -28422,7 +28422,7 @@
     {
       "path": "clusters/shipyard/components/ztunnel/daemonset-ztunnel.yaml",
       "digest": {
-        "sha256": "aa0f084e631a6929279b7e8a0c54def0628fbd3b7b52baff27edb2176b4d8696"
+        "sha256": "72fa564eb2523a25b0241c84eacf4eb7208f2f3dc09299ecbadf848de7814922"
       },
       "component": "shipyard:ztunnel",
       "task": "shipyard:ztunnel:slice"
@@ -28430,7 +28430,7 @@
     {
       "path": "clusters/shipyard/components/ztunnel/serviceaccount-ztunnel.yaml",
       "digest": {
-        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+        "sha256": "f677f2d9ffba8cc8882ba5addc329df09196a6bef49aa38f0d12c8c502a9d047"
       },
       "component": "shipyard:ztunnel",
       "task": "shipyard:ztunnel:slice"
@@ -30678,7 +30678,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
-        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+        "sha256": "508bb3708ba9e964046138944032db2803fdc877c51b2cf2871a0b21e994457e"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30686,7 +30686,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
       "digest": {
-        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+        "sha256": "3d46f811f0721041a7a07a25545e614b6abcea71b900091d7a43d678f311f9a5"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30694,7 +30694,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
       "digest": {
-        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+        "sha256": "77ee5c009e1830a3fc838058ac980413615367f17ecefc7c9fd4d552af481ff8"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30702,7 +30702,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
       "digest": {
-        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+        "sha256": "f0cb1d5def7845baa804a6c5dda0d7e13bf0fe88d944a566148a8c4e7b751946"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30710,7 +30710,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+        "sha256": "8fed670843117451134942f33ea1c5e6c3e1cd2c6dfe692e794856b533f1e83f"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30718,7 +30718,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
       "digest": {
-        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+        "sha256": "ee489f33c8fca4134f3b59d2a78bf3ebbb3cc463ac0f0cdc5cac2cae2fa22004"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30726,7 +30726,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+        "sha256": "1009a5e37f18157f9b1a781f2d73e6a1fa51bbfae07323fb31431dce7bde61eb"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30734,7 +30734,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+        "sha256": "6d767309fac4bd451649e61c810796b75b951fe6ee749da4b4668144f293e32e"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30742,7 +30742,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
       "digest": {
-        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+        "sha256": "0dc9c6f87ffdfcbe962cc64ab058faec0f1540fefda7e7dee9c38b9b33eb1f69"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30750,7 +30750,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
       "digest": {
-        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+        "sha256": "b9672ede2b7f05f42afb39e29c7e42901cb3be713e6249df7a08fadfbaf2d6b8"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30758,7 +30758,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+        "sha256": "40366cc3af75d1061a485f15734567caf9fd94eeaaa8514ddb5f836eb5f208e9"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30766,7 +30766,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
       "digest": {
-        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+        "sha256": "6bd223d904a88f709abf1a1e25bc8424230f27f19f11e1d6776b41e8d8a51b06"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30774,7 +30774,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+        "sha256": "7a7c2c30473e8d4f08f7734b5846fbce1096867420a5f1d59ce18b0803756ee2"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30782,7 +30782,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+        "sha256": "d83373009220360f14314b301eb21f5dea265bd86cc9184896a16e759a716fbe"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30790,7 +30790,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
       "digest": {
-        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+        "sha256": "16b0ab79b113aff30c78aa7b1c635b930a2a099f12708af54a48bc274efd8e3f"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30806,7 +30806,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
       "digest": {
-        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+        "sha256": "3d9fb826cb7e069717b24099028edce2c3576d6018ca98dc4e2a8e030302b220"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30814,7 +30814,7 @@
     {
       "path": "clusters/tidepool/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
       "digest": {
-        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+        "sha256": "222010bb83c6b99aa1721244f3ed94b93ca7e70b7140d9c0d69b4eaabdea18bf"
       },
       "component": "tidepool:istio-base",
       "task": "tidepool:istio-base:slice"
@@ -30822,7 +30822,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30830,7 +30830,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30838,7 +30838,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30846,7 +30846,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30854,7 +30854,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30862,7 +30862,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30870,7 +30870,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "4e93668c5633f0c7d89f17c73e9de26e7c8ad4a7819905fcfcfcd8c403806da8"
+        "sha256": "0ea1cf5104ab71a22dfcfaef6cf774cd7601f48f217a421e8b3557bbed35f640"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30878,7 +30878,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "d9b8886d0d6cca204f891c03e50148d3f47a60d10e19ea5143aae424ca8edd8e"
+        "sha256": "54f2fa26070cee8d4c43570a0ca574309ff36bc813d5bf0b77c0203626dedcda"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30886,7 +30886,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -30894,7 +30894,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+        "sha256": "0f00e2a61d16ca2e2fba46d29ffb9d0e49a86134fe1a26dc7cf8b87cad4f46a0"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30902,7 +30902,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+        "sha256": "ffbe536956b01728726b7d5595b7ca494e7824ed8a22725fa89c18f5ef1d8da9"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30910,7 +30910,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+        "sha256": "20f6e8e4f62fd03d1b05be2bd408de57e588aad91768655fa516e07a18d7448f"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30918,7 +30918,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+        "sha256": "ce941c06149dd178b88bdb6d870ad028c59f5cde43413d04011462a8280c4699"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30926,7 +30926,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+        "sha256": "87e2bb74103c0e519efcdf994f646b267636d9b326cdfb74cb555e960bcb4ad8"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30934,7 +30934,7 @@
     {
       "path": "clusters/tidepool/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+        "sha256": "633ef220600d8f7e1e67c48e1581c13f66f130bb5444793bdc047ef5a2453cbd"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30942,7 +30942,7 @@
     {
       "path": "clusters/tidepool/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+        "sha256": "536e57aecc15cfdb383f0786f13b28ab29260447cabc10ff790b996ec2e05f79"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30950,7 +30950,7 @@
     {
       "path": "clusters/tidepool/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30958,7 +30958,7 @@
     {
       "path": "clusters/tidepool/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "4320490e90e24ba638bb51d5ab8f59265037cceaf424a792784599064cecbb33"
+        "sha256": "b2e8f1dc5cf0ff5434a6d4a01d6ba755433947549d09281002d2a28dbf4921c1"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30966,7 +30966,7 @@
     {
       "path": "clusters/tidepool/components/istiod/deployment-istiod.yaml",
       "digest": {
-        "sha256": "607e1f060116a4e8b562054881ec0f4cd83459db1424399bb72e64070271e8c3"
+        "sha256": "d04855329d97de25ce520f485efd1302ab27b5a0b2cffe2076890e7fbb531bbc"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30974,7 +30974,7 @@
     {
       "path": "clusters/tidepool/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+        "sha256": "fc09034d59f2dbc1d69274c868bbd09bbb8980849b71240224f4ecbd6b78b9b7"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30982,7 +30982,7 @@
     {
       "path": "clusters/tidepool/components/istiod/role-istiod.yaml",
       "digest": {
-        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+        "sha256": "b41fb8336236ddb41fbd6fa18ab27aa6a022656b17b94eaf26129592e8e6870e"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30990,7 +30990,7 @@
     {
       "path": "clusters/tidepool/components/istiod/rolebinding-istiod.yaml",
       "digest": {
-        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+        "sha256": "07d9cec4ec3ff14bcab8c617eabf5c9fc552992d415634498c01d5929e236a58"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -30998,7 +30998,7 @@
     {
       "path": "clusters/tidepool/components/istiod/service-istiod.yaml",
       "digest": {
-        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+        "sha256": "bcc8a7a0c0a357bfb2629c78bdcb8b4ddf921bdba9f4930492f45e6b594b5a00"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -31006,7 +31006,7 @@
     {
       "path": "clusters/tidepool/components/istiod/serviceaccount-istiod.yaml",
       "digest": {
-        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+        "sha256": "98b2ef0d4056fbc99feda95e9d1e79ca9db73a9a1aff32e7b0dc9ae709dd4728"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -31014,7 +31014,7 @@
     {
       "path": "clusters/tidepool/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
       "digest": {
-        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+        "sha256": "4b52098a01586917b93b1f5caf5ee6e0e62d7150f05f00d34af3477a9b39db88"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -33974,7 +33974,7 @@
     {
       "path": "clusters/tidepool/components/ztunnel/daemonset-ztunnel.yaml",
       "digest": {
-        "sha256": "68478a56b9144bcc2985e7b881daf6a2a877c369ae16963af508046ac2bfb66f"
+        "sha256": "45e13a521c098c823fb101827b1009c571506d9a6da81f375ba43ea312b2b5f9"
       },
       "component": "tidepool:ztunnel",
       "task": "tidepool:ztunnel:slice"
@@ -33982,7 +33982,7 @@
     {
       "path": "clusters/tidepool/components/ztunnel/serviceaccount-ztunnel.yaml",
       "digest": {
-        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+        "sha256": "f677f2d9ffba8cc8882ba5addc329df09196a6bef49aa38f0d12c8c502a9d047"
       },
       "component": "tidepool:ztunnel",
       "task": "tidepool:ztunnel:slice"
@@ -36566,7 +36566,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
-        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+        "sha256": "508bb3708ba9e964046138944032db2803fdc877c51b2cf2871a0b21e994457e"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36574,7 +36574,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
       "digest": {
-        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+        "sha256": "3d46f811f0721041a7a07a25545e614b6abcea71b900091d7a43d678f311f9a5"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36582,7 +36582,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
       "digest": {
-        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+        "sha256": "77ee5c009e1830a3fc838058ac980413615367f17ecefc7c9fd4d552af481ff8"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36590,7 +36590,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
       "digest": {
-        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+        "sha256": "f0cb1d5def7845baa804a6c5dda0d7e13bf0fe88d944a566148a8c4e7b751946"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36598,7 +36598,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+        "sha256": "8fed670843117451134942f33ea1c5e6c3e1cd2c6dfe692e794856b533f1e83f"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36606,7 +36606,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
       "digest": {
-        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+        "sha256": "ee489f33c8fca4134f3b59d2a78bf3ebbb3cc463ac0f0cdc5cac2cae2fa22004"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36614,7 +36614,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+        "sha256": "1009a5e37f18157f9b1a781f2d73e6a1fa51bbfae07323fb31431dce7bde61eb"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36622,7 +36622,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+        "sha256": "6d767309fac4bd451649e61c810796b75b951fe6ee749da4b4668144f293e32e"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36630,7 +36630,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
       "digest": {
-        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+        "sha256": "0dc9c6f87ffdfcbe962cc64ab058faec0f1540fefda7e7dee9c38b9b33eb1f69"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36638,7 +36638,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
       "digest": {
-        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+        "sha256": "b9672ede2b7f05f42afb39e29c7e42901cb3be713e6249df7a08fadfbaf2d6b8"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36646,7 +36646,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+        "sha256": "40366cc3af75d1061a485f15734567caf9fd94eeaaa8514ddb5f836eb5f208e9"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36654,7 +36654,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
       "digest": {
-        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+        "sha256": "6bd223d904a88f709abf1a1e25bc8424230f27f19f11e1d6776b41e8d8a51b06"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36662,7 +36662,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+        "sha256": "7a7c2c30473e8d4f08f7734b5846fbce1096867420a5f1d59ce18b0803756ee2"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36670,7 +36670,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+        "sha256": "d83373009220360f14314b301eb21f5dea265bd86cc9184896a16e759a716fbe"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36678,7 +36678,7 @@
     {
       "path": "clusters/treasury/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
       "digest": {
-        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+        "sha256": "16b0ab79b113aff30c78aa7b1c635b930a2a099f12708af54a48bc274efd8e3f"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36694,7 +36694,7 @@
     {
       "path": "clusters/treasury/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
       "digest": {
-        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+        "sha256": "3d9fb826cb7e069717b24099028edce2c3576d6018ca98dc4e2a8e030302b220"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36702,7 +36702,7 @@
     {
       "path": "clusters/treasury/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
       "digest": {
-        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+        "sha256": "222010bb83c6b99aa1721244f3ed94b93ca7e70b7140d9c0d69b4eaabdea18bf"
       },
       "component": "treasury:istio-base",
       "task": "treasury:istio-base:slice"
@@ -36710,7 +36710,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36718,7 +36718,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36726,7 +36726,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36734,7 +36734,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36742,7 +36742,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36750,7 +36750,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36758,7 +36758,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "55b0dfa575c2df185d87a926367625e0ebe7787cab481b86f4cecbbe19069a7a"
+        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36766,7 +36766,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "9bb38bbb71b73ca7c80a5bfcd828f969ef2097319553e643ea97d334baaf8e32"
+        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36774,7 +36774,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -36782,7 +36782,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+        "sha256": "0f00e2a61d16ca2e2fba46d29ffb9d0e49a86134fe1a26dc7cf8b87cad4f46a0"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36790,7 +36790,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+        "sha256": "ffbe536956b01728726b7d5595b7ca494e7824ed8a22725fa89c18f5ef1d8da9"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36798,7 +36798,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+        "sha256": "20f6e8e4f62fd03d1b05be2bd408de57e588aad91768655fa516e07a18d7448f"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36806,7 +36806,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+        "sha256": "ce941c06149dd178b88bdb6d870ad028c59f5cde43413d04011462a8280c4699"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36814,7 +36814,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+        "sha256": "87e2bb74103c0e519efcdf994f646b267636d9b326cdfb74cb555e960bcb4ad8"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36822,7 +36822,7 @@
     {
       "path": "clusters/treasury/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+        "sha256": "633ef220600d8f7e1e67c48e1581c13f66f130bb5444793bdc047ef5a2453cbd"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36830,7 +36830,7 @@
     {
       "path": "clusters/treasury/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+        "sha256": "536e57aecc15cfdb383f0786f13b28ab29260447cabc10ff790b996ec2e05f79"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36838,7 +36838,7 @@
     {
       "path": "clusters/treasury/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36846,7 +36846,7 @@
     {
       "path": "clusters/treasury/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3ce1e730acec6df647b622482719c209c430a95dba1c1f306a92b1b606d2d96"
+        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36854,7 +36854,7 @@
     {
       "path": "clusters/treasury/components/istiod/deployment-istiod.yaml",
       "digest": {
-        "sha256": "4a3f07672576f53486415a57b6b7b7de3d916e173b5c3fd7dfe22858e13e3264"
+        "sha256": "c68cf6a759c9f594b5318de8812ca4f0f93153e00e3def123f30eb1d7bbd522f"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36862,7 +36862,7 @@
     {
       "path": "clusters/treasury/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+        "sha256": "fc09034d59f2dbc1d69274c868bbd09bbb8980849b71240224f4ecbd6b78b9b7"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36870,7 +36870,7 @@
     {
       "path": "clusters/treasury/components/istiod/role-istiod.yaml",
       "digest": {
-        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+        "sha256": "b41fb8336236ddb41fbd6fa18ab27aa6a022656b17b94eaf26129592e8e6870e"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36878,7 +36878,7 @@
     {
       "path": "clusters/treasury/components/istiod/rolebinding-istiod.yaml",
       "digest": {
-        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+        "sha256": "07d9cec4ec3ff14bcab8c617eabf5c9fc552992d415634498c01d5929e236a58"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36886,7 +36886,7 @@
     {
       "path": "clusters/treasury/components/istiod/service-istiod.yaml",
       "digest": {
-        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+        "sha256": "bcc8a7a0c0a357bfb2629c78bdcb8b4ddf921bdba9f4930492f45e6b594b5a00"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36894,7 +36894,7 @@
     {
       "path": "clusters/treasury/components/istiod/serviceaccount-istiod.yaml",
       "digest": {
-        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+        "sha256": "98b2ef0d4056fbc99feda95e9d1e79ca9db73a9a1aff32e7b0dc9ae709dd4728"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -36902,7 +36902,7 @@
     {
       "path": "clusters/treasury/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
       "digest": {
-        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+        "sha256": "4b52098a01586917b93b1f5caf5ee6e0e62d7150f05f00d34af3477a9b39db88"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -42782,7 +42782,7 @@
     {
       "path": "clusters/treasury/components/ztunnel/daemonset-ztunnel.yaml",
       "digest": {
-        "sha256": "aa0f084e631a6929279b7e8a0c54def0628fbd3b7b52baff27edb2176b4d8696"
+        "sha256": "72fa564eb2523a25b0241c84eacf4eb7208f2f3dc09299ecbadf848de7814922"
       },
       "component": "treasury:ztunnel",
       "task": "treasury:ztunnel:slice"
@@ -42790,7 +42790,7 @@
     {
       "path": "clusters/treasury/components/ztunnel/serviceaccount-ztunnel.yaml",
       "digest": {
-        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+        "sha256": "f677f2d9ffba8cc8882ba5addc329df09196a6bef49aa38f0d12c8c502a9d047"
       },
       "component": "treasury:ztunnel",
       "task": "treasury:ztunnel:slice"

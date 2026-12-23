@@ -28,8 +28,8 @@ components, rendered and synced like every other change.
 
 ## Evidence
 
-None yet from this capability. The other capabilities leave the evidence
+None yet from this part. The other parts of the foundation leave the evidence
 their pages list, such as the git history of signed changes and Argo CD's
 sync status. A contract that states each control and a schema for its
 evidence is planned too:
-[Controls contract and evidence](/capabilities/controls-and-evidence/).
+[Controls contract and evidence](controls-and-evidence.md).
