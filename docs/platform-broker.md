@@ -270,6 +270,7 @@ console. This needs holos-broker 0.20.0 or later.
 | The ID, the display name, the description, the category and the contact | The instructions |
 | The access, and whether it is on by default | |
 | Whether it has instructions, so whether people use it with `kubectl` | |
+| Its lists and forms, which say how the console shows and changes what a project made: labels, help texts, and the names of kinds and fields (holos-broker 0.24.0 or later) | The objects a project made, and each value in them |
 | Whether it is ready and enforced, with a reason of one word | The message of each condition, which can name hosts and projects |
 | For a limited one, or one that is off by default, the console's projects on this cluster that your lists name | The other names in your lists, such as a project claimed in Git. The console gets their number. |
 | The address of the cluster's connector, and whether Claude's cloud can reach it | |

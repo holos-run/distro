@@ -24,6 +24,11 @@ import (
 //     header, that says how to use it with kubectl.
 //   - resources are the kinds it offers, which are what is limited and
 //     counted. They are custom resources in a project's namespace.
+//   - lists and forms say how the Holos console shows what a project made with
+//     it, and how a person makes or changes such an object. Each names one of
+//     resources. A path is the names of the fields to one field, with a dot
+//     between them. A form has no rule for a value: the API server decides
+//     whether one is right.
 #Capability: {
 	_id:          #ID
 	displayName?: strings.MaxRunes(63)
@@ -48,7 +53,37 @@ import (
 		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
 		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
 	}]
+	lists?: [...{
+		group!:    string
+		resource!: string
+		columns!: [_, ...] & [...{
+			label!: strings.MinRunes(1) & strings.MaxRunes(63)
+			path!:  =~"^(metadata[.](name|creationTimestamp)|(spec|status)([.]\(Field))+)$"
+			// linkPath is the field with the https address the value links to.
+			linkPath?: =~"^(spec|status)([.]\(Field))+$"
+			// Time is for a field with a time, and Count for one with a list,
+			// whose number of entries is shown.
+			format: *"Text" | "Time" | "Count"
+		}]
+	}]
+	forms?: [...{
+		name!:     ID
+		title!:    strings.MinRunes(1) & strings.MaxRunes(63)
+		group!:    string
+		resource!: string
+		action!:   "Create" | "Change"
+		fields!: [_, ...] & [...{
+			label!: strings.MinRunes(1) & strings.MaxRunes(63)
+			help?:  strings.MaxRunes(512)
+			input!: "Text" | "Choice" | "Number" | "YesNo" | "EmailList"
+			path!:  =~"^(metadata[.]name|spec([.]\(Field))+)$"
+			if input == "Choice" {
+				choices!: [_, ...] & [...{value!: string | int, label?: strings.MaxRunes(63)}]
+			}
+		}]
+	}]
 
+	let Field = "[A-Za-z][A-Za-z0-9_-]*"
 	let ID = =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
 	#ID: ID
 }

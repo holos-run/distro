@@ -208,7 +208,8 @@ import (
 }
 
 // #CapabilitySpecOf is what a cluster says of a capability (in) as the spec of
-// its Capability (out): the same, without a list of projects that is empty.
+// its Capability (out): the same, without a list of projects, of lists or of
+// forms that is empty.
 //
 // An apply that writes an empty list leaves it on the object with no owner, so
 // no later apply takes it away. The Holos API's definition refuses a list that
@@ -218,7 +219,7 @@ import (
 // one, since access and enabledByDefault are always written.
 #CapabilitySpecOf: {
 	in: {...}
-	let Lists = ["projects", "enabledProjects"]
+	let Lists = ["projects", "enabledProjects", "lists", "forms"]
 	out: {
 		for K, V in in if !list.Contains(Lists, K) {(K): V}
 		for K in Lists if in[K] != _|_ if len(in[K]) > 0 {(K): in[K]}

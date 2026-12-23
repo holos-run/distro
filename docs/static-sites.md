@@ -119,6 +119,24 @@ layer secrets in the claim's namespace, and its bucket endpoint.
 The labels `sites` and `signin` are reserved: no claim on any cluster can take
 either name.
 
+## How the console shows them
+
+The `Capability` object says how the Holos console shows what a project made.
+For static sites the distro gives it both parts, so a cluster has nothing to
+set (`HolosAPI.capabilities` in `holos/components/holos-api.cue`):
+
+- `lists` has one table of the project's sites: the name and the address, the
+  state, who published it and when, and how many people it is shared with, for
+  good and for a time.
+- `forms` has one form, **Share a site**, with one input for email addresses. It
+  sets `spec.viewers`.
+
+Each column and each input names one field of the `StaticSite`, such as
+`status.page.publisher`. The API server takes a path that names no field, and
+the console then shows nothing there. The render tests check each path against
+the definition. To show other columns on a cluster, set the whole list on the
+capability in `holos/clusters.cue`.
+
 ## Check that they work
 
 ```bash

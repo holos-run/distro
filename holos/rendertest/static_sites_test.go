@@ -174,6 +174,7 @@ func TestHolosAPIStaticSites(t *testing.T) {
 		}
 		var args []string
 		signin, offered := false, false
+		var capability, crd map[string]any
 		for _, o := range decodeAll(t, api) {
 			switch str(o["kind"]) {
 			case "Deployment":
@@ -182,12 +183,17 @@ func TestHolosAPIStaticSites(t *testing.T) {
 				}
 			case "HTTPRoute":
 				signin = signin || slices.Contains(strs(obj(o["spec"])["hostnames"]), "signin."+domain)
+			case "CustomResourceDefinition":
+				if meta(o, "name") == "staticsites.api.holos.run" {
+					crd = o
+				}
 			case "Capability":
 				if meta(o, "name") != "static-sites" || meta(o, "namespace") != "holos-api" {
 					continue
 				}
 				offered = true
 				spec := obj(o["spec"])
+				capability = spec
 				res := list(spec["resources"])
 				if str(spec["access"]) == "" || spec["enabledByDefault"] == nil || str(spec["displayName"]) == "" ||
 					len(res) != 1 || str(obj(res[0])["group"]) != "api.holos.run" || str(obj(res[0])["resource"]) != "staticsites" {
@@ -205,5 +211,60 @@ func TestHolosAPIStaticSites(t *testing.T) {
 			t.Errorf("%s: no route takes signin.%s to holos-api", cluster, domain)
 		}
 		t.Logf("%s: the capability static-sites is offered: %v", cluster, offered)
+		if offered {
+			checkViews(t, cluster, capability, crd)
+		}
+	}
+}
+
+// checkViews checks that static sites have a list and a form, and that each
+// path in them names a field of the definition of StaticSite of the type the
+// console expects there. The API server takes a path that names no field, and
+// the console then shows nothing.
+func checkViews(t *testing.T, cluster string, spec, crd map[string]any) {
+	t.Helper()
+	str := func(v any) string { s, _ := v.(string); return s }
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	versions := list(obj(crd["spec"])["versions"])
+	if len(versions) != 1 {
+		t.Errorf("%s: the definition of StaticSite has %d versions, want 1", cluster, len(versions))
+		return
+	}
+	root := obj(obj(obj(versions[0])["schema"])["openAPIV3Schema"])
+	check := func(what, path, kind string) {
+		if path == "metadata.name" {
+			return
+		}
+		field := root
+		for name := range strings.SplitSeq(path, ".") {
+			field = obj(obj(field["properties"])[name])
+		}
+		got := str(field["type"])
+		if str(field["format"]) == "date-time" {
+			got = "time"
+		}
+		if got != kind {
+			t.Errorf("%s: %s of static sites names %s, which is of type %q in the definition of StaticSite, want %q", cluster, what, path, got, kind)
+		}
+	}
+	lists, forms := list(spec["lists"]), list(spec["forms"])
+	if len(lists) == 0 || len(forms) == 0 {
+		t.Errorf("%s: static sites have %d lists and %d forms, want one of each", cluster, len(lists), len(forms))
+	}
+	for _, l := range lists {
+		for _, c := range list(obj(l)["columns"]) {
+			c := obj(c)
+			check("a column", str(c["path"]), map[string]string{"Text": "string", "Time": "time", "Count": "array"}[str(c["format"])])
+			if link := str(c["linkPath"]); link != "" {
+				check("a link", link, "string")
+			}
+		}
+	}
+	for _, f := range forms {
+		for _, d := range list(obj(f)["fields"]) {
+			d := obj(d)
+			check("an input", str(d["path"]), map[string]string{"Text": "string", "Number": "integer", "YesNo": "boolean", "EmailList": "array"}[str(d["input"])])
+		}
 	}
 }

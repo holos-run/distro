@@ -9,7 +9,7 @@ import (
 )
 
 // TestCapabilitySpecHasNoEmptyList checks that the spec of a Capability never
-// has an empty list of projects, in the two places that make one. An apply
+// has an empty list of projects, of lists or of forms, in the two places that make one. An apply
 // leaves such a list on the object with no owner. Once the capability becomes
 // Open or on by default, the API server refuses each later apply, and Argo CD
 // shows Synced (#CapabilitySpecOf).
@@ -36,6 +36,8 @@ func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
 clusters: marina: providers: holosAPI: capabilities: "spec-case": {
 	access:           "Limited"
 	enabledByDefault: false
+	lists: []
+	forms: []
 	instructions:     "---\nname: spec-case\ndescription: A test.\n---\n"
 }
 `,
@@ -61,8 +63,10 @@ clusters: marina: providers: holosAPI: capabilities: "spec-case": {
 			if got := fmt.Sprint(spec["projects"]); got != tc.projects {
 				t.Errorf("projects is %s, want %s", got, tc.projects)
 			}
-			if got, ok := spec["enabledProjects"]; ok {
-				t.Errorf("enabledProjects is %v, want none", got)
+			for _, field := range []string{"enabledProjects", "lists", "forms"} {
+				if got, ok := spec[field]; ok {
+					t.Errorf("%s is %v, want none", field, got)
+				}
 			}
 		})
 	}
