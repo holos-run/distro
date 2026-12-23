@@ -1,0 +1,33 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: capability-lab
+    name: project-capability-lab
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.marina.aavis.dev/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.capability-lab.ate.marina.bank.internal'
+                    - '*.capability-lab.ate.marina.bank.internal:443'
+                notHosts:
+                    - stack-*
+                    - layer-*
+                    - site-*
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/capability-lab/roles/editor
+                - /projects/capability-lab/roles/owner
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate

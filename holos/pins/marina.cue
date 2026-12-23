@@ -332,6 +332,14 @@ pins: marina: {
 		}
 	}
 
+	// The kinds of holos-run/capabilities, what a project asks for with an
+	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
+	// clusters.cue says who may use each, and the limits.
+	capabilities: {
+		config:  "ce281228496c8b3487d4613466a989efd114a048"
+		enabled: true
+	}
+
 	machinesAPI: {
 		version:       "0.51.0"
 		digest:        "sha256:35b0197adc0cda54135d4e111d5aba5f58fc6a4ddce5c12c4a65841deba4bdfc"

@@ -1,0 +1,13 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: capability-lab
+    name: project-capability-lab
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - oidc:/projects/capability-lab/roles/editor
+        - oidc:/projects/capability-lab/roles/owner

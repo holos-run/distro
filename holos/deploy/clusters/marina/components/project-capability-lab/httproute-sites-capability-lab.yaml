@@ -1,0 +1,21 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    labels:
+        api.holos.run/static-sites-project: capability-lab
+        holos.run/project: capability-lab
+    name: sites-capability-lab
+    namespace: holos-api
+spec:
+    hostnames:
+        - '*.capability-lab.sites.marina.bank.internal'
+    parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: ListenerSet
+          name: sites-project-capability-lab
+          namespace: istio-ingress
+          sectionName: sites
+    rules:
+        - backendRefs:
+            - name: holos-api-actors
+              port: 80

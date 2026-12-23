@@ -846,6 +846,17 @@ import (
 		impersonation?: bool
 	}
 
+	// capabilities is the commit of the private holos-run/capabilities whose
+	// config/ the component capabilities vendors (components/capabilities.cue):
+	// the kinds of capabilities.holos.run, their roles, their rules and the
+	// definition of each capability. enabled turns the component on: the
+	// cluster then names capabilities, and needs holos-api. Optional, as only a
+	// cluster that runs it pins it.
+	capabilities?: {
+		config:  #Commit
+		enabled: bool
+	}
+
 	// trustManager is the chart's version, its image's, and the public CA
 	// package its Bundles can include.
 	trustManager: {

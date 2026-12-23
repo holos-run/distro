@@ -179,6 +179,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   `holos/capabilities/` and nothing in a cluster holds it ([Capabilities](capabilities/README.md)).
   A capability *of a cluster* is what one cluster offers to its projects, such as static sites. The
   platform team registers it in Git, `providers: holosAPI: capabilities` in `holos/clusters.cue`,
+  or `capabilities: offered` for one that a project uses with an object of its own
+  ([Capabilities that a project uses with an object](project-capabilities.md)),
   which renders a `Capability` object of `api.holos.run/v1alpha1`. The object says which projects
   it is available to and whether it is on by default, and the cluster enforces that. A document
   that can mean either says which.

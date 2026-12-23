@@ -668,6 +668,19 @@ registryLevels: [
 		{name: "holos-api", priority: "optional", siteOnly: true},
 	],
 	[
+		// capabilities is what a project asks the cluster for with an object of
+		// its own (the site's components/capabilities, Capabilities_And_Controls):
+		// the CRDs of capabilities.holos.run, the project roles that may write
+		// them, the admission rules of who may use each and of the cluster's
+		// limits, and the Capability of each that the cluster offers. A
+		// Capability is a kind of holos-api's, so it comes after it. Its
+		// directory is the garage site's, private, and the module keeps its shape
+		// (components/capabilities.cue). Only a cluster whose pin enables it names
+		// it (clusters.cue). It is alone at its level, as a siteOnly entry must be
+		// (_siteOnlyLevels).
+		{name: "capabilities", priority: "optional", siteOnly: true},
+	],
+	[
 		// holos-broker is the platform broker, the platform team's agent on the
 		// cluster (components/holos-broker): its namespace, StatefulSet,
 		// ServiceAccount, its rights, its egress policy, the ClaimPolicy kind and
