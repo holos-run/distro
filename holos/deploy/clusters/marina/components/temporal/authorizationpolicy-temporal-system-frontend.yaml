@@ -1,0 +1,31 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: temporal-system-frontend
+  namespace: temporal-system
+spec:
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/temporal-system/sa/temporal-system-frontend
+        - cluster.local/ns/temporal-system/sa/temporal-system-internal-frontend
+        - cluster.local/ns/temporal-system/sa/temporal-system-history
+        - cluster.local/ns/temporal-system/sa/temporal-system-matching
+        - cluster.local/ns/temporal-system/sa/temporal-system-worker
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/istio-ingress/sa/ingress-gateway
+        - cluster.local/ns/temporal-system/sa/temporal-system-web
+    to:
+    - operation:
+        ports:
+        - "7233"
+        - "7243"
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+      app.kubernetes.io/instance: temporal-system
+      app.kubernetes.io/name: temporal

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  labels:
+    app.kubernetes.io/part-of: seabank-previews
+    kubernetes.io/metadata.name: seabank-previews
+    pod-security.kubernetes.io/enforce: restricted
+  name: seabank-previews

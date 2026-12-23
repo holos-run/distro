@@ -1,0 +1,25 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: temporal-system-ui
+  namespace: temporal-system
+spec:
+  audiences:
+  - temporal-system
+  clientId: temporal-system-ui
+  description: Temporal web UI
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  redirectUris:
+  - https://temporal-system.marina.bank.internal/auth/sso/callback
+  secretRef:
+    key: client-secret
+    name: temporal-system-ui-oidc
+  type: confidential
+  userAttributeClaims:
+  - aggregate: true
+    attribute: temporal-system-permissions
+    claim: permissions
+    multivalued: true

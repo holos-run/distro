@@ -15,14 +15,31 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// temporalCluster is the one cluster that takes temporal, and temporalClaim
+// temporalCluster is the one cluster whose Temporal serves the projects, and temporalClaim
 // the claim TestClaimTemporal adds to a copy of the collection, never to the
 // tree, since a real claim on shipyard would make a Temporal namespace nobody
 // asked for.
 const (
 	temporalCluster = "shipyard"
 	temporalClaim   = "temporal-test"
+
+	// temporalSystemCluster runs the system instance (#Cluster.temporal,
+	// clusters.cue), named temporalSystem, which serves no project, and
+	// temporalPreviews is the platform's Temporal namespace there.
+	temporalSystemCluster = "marina"
+	temporalSystem        = "temporal-system"
+	temporalPreviews      = "seabank-previews"
 )
+
+// temporalInstance is the name of cluster's Temporal, which its objects, its
+// hosts, its clients and its audience are named after (Temporal.id,
+// components/temporal.cue).
+func temporalInstance(cluster string) string {
+	if cluster == temporalSystemCluster {
+		return temporalSystem
+	}
+	return "temporal"
+}
 
 // temporalObject is a rendered object, decoded as a map, with the file it is in.
 type temporalObject struct {
@@ -102,7 +119,7 @@ func namespaceJobs(t *testing.T, objects []temporalObject) map[string][]string {
 	t.Helper()
 	jobs := map[string][]string{}
 	for _, o := range objects {
-		if o.kind() != "Job" || !strings.HasPrefix(o.name(), "temporal-namespace") {
+		if o.kind() != "Job" || !strings.Contains(o.name(), "-namespaces-") {
 			continue
 		}
 		var names []string
@@ -123,6 +140,7 @@ func namespaceJobs(t *testing.T, objects []temporalObject) map[string][]string {
 // Deployments' wave. With no claims there is no Job.
 func checkNamespaceJob(t *testing.T, cluster string, objects []temporalObject, claims []string) {
 	t.Helper()
+	id := temporalInstance(cluster)
 	jobs := namespaceJobs(t, objects)
 	if len(claims) == 0 {
 		if len(jobs) > 0 {
@@ -140,14 +158,14 @@ func checkNamespaceJob(t *testing.T, cluster string, objects []temporalObject, c
 		if got := jobs[o.name()]; !slices.Equal(got, claims) {
 			t.Errorf("%s: Job %s makes %v, want %v", cluster, o.name(), got, claims)
 		}
-		if !regexp.MustCompile(`^temporal-namespaces-[0-9a-f]{10}$`).MatchString(o.name()) {
-			t.Errorf("%s: namespace Job is %s, want temporal-namespaces-<hash>", cluster, o.name())
+		if !regexp.MustCompile(`^` + id + `-namespaces-[0-9a-f]{10}$`).MatchString(o.name()) {
+			t.Errorf("%s: namespace Job is %s, want %s-namespaces-<hash>", cluster, o.name(), id)
 		}
 		if v := tdig(o.obj, "spec", "ttlSecondsAfterFinished"); v != nil {
 			t.Errorf("%s: Job %s has ttlSecondsAfterFinished %v, want none", cluster, o.name(), v)
 		}
-		if v := tstr(tdig(o.obj, "spec", "template", "spec", "serviceAccountName")); v != "temporal-namespaces" {
-			t.Errorf("%s: Job %s runs as %q, want temporal-namespaces", cluster, o.name(), v)
+		if v := tstr(tdig(o.obj, "spec", "template", "spec", "serviceAccountName")); v != id+"-namespaces" {
+			t.Errorf("%s: Job %s runs as %q, want %s-namespaces", cluster, o.name(), v, id)
 		}
 		if v := tstr(tdig(o.obj, "metadata", "annotations", "argocd.argoproj.io/sync-wave")); v != "2" {
 			t.Errorf("%s: Job %s is in wave %q, want 2, after the Deployments", cluster, o.name(), v)
@@ -162,7 +180,7 @@ func checkNamespaceJob(t *testing.T, cluster string, objects []temporalObject, c
 		inits, _ := tdig(o.obj, "spec", "template", "spec", "initContainers").([]any)
 		for _, c := range inits {
 			for _, e := range tdig(c, "env").([]any) {
-				if tstr(tdig(e, "name")) == "TEMPORAL_ADDRESS" && tstr(tdig(e, "value")) != "temporal-internal-frontend:7236" {
+				if tstr(tdig(e, "name")) == "TEMPORAL_ADDRESS" && tstr(tdig(e, "value")) != id+"-internal-frontend:7236" {
 					t.Errorf("%s: Job %s reaches %s, want the internal frontend", cluster, o.name(), tstr(tdig(e, "value")))
 				}
 			}
@@ -369,6 +387,14 @@ func TestClaimTemporalRender(t *testing.T) {
 				}
 			}
 		}
+		// The system instance serves no claim, and makes the namespace of
+		// the platform's workflows.
+		if cluster == temporalSystemCluster {
+			if len(opted) > 0 {
+				t.Errorf("%s: claims %v opt in to the system instance, which serves no project", cluster, opted)
+			}
+			opted = append(opted, temporalPreviews)
+		}
 		slices.Sort(opted)
 		checkNamespaceJob(t, cluster, readTemporalObjects(t, temporal), opted)
 	}
@@ -422,6 +448,9 @@ func TestClaimTemporal(t *testing.T) {
 		{name: "not opted in on shipyard", claim: temporalClaim, cluster: temporalCluster},
 		{name: "opted in on treasury", claim: temporalClaim, cluster: "treasury", optIn: true,
 			message: "claim " + temporalClaim + " " + prefix + `cluster treasury does not take temporal (clusters.cue, projects/)`},
+		{name: "opted in on marina, the system instance", claim: temporalClaim, cluster: temporalSystemCluster, optIn: true,
+			message: "claim " + temporalClaim + " " + prefix + `cluster marina runs the system Temporal instance, which serves no project (clusters.cue, projects/)`},
+		{name: "not opted in on marina", claim: temporalClaim, cluster: temporalSystemCluster},
 		{name: "not opted in on treasury", claim: temporalClaim, cluster: "treasury"},
 		{name: "name too long", claim: long, cluster: temporalCluster, optIn: true,
 			message: "claim " + long + " " + prefix + `its name is 47 characters (clusters.cue, projects/)`},
@@ -488,6 +517,69 @@ func TestClaimTemporal(t *testing.T) {
 			slices.Sort(claims)
 			checkNamespaceJob(t, tc.cluster, readTemporalObjects(t, filepath.Join(base, "temporal")), claims)
 		})
+	}
+}
+
+// TestTemporalSystemInstance checks the committed system instance: its tokens'
+// audience and permissions attribute are its own, on the server, on both
+// clients and on the platform's worker; the public frontend admits the
+// gateway, the web UI and the server's own services alone; and the platform's
+// owners read it, and nobody else holds a permission but the worker.
+func TestTemporalSystemInstance(t *testing.T) {
+	components := filepath.Join("..", "deploy", "clusters", temporalSystemCluster, "components")
+	objects := readTemporalObjects(t, filepath.Join(components, "temporal"))
+	objects = append(objects, readTemporalObjects(t, filepath.Join(components, twcComponent))...)
+	const attribute = temporalSystem + "-permissions"
+	clients, server := []string{}, false
+	values := map[string]string{}
+	for _, o := range objects {
+		switch {
+		case o.kind() == "Client":
+			clients = append(clients, o.name())
+			if got := fmt.Sprint(tdig(o.obj, "spec", "audiences")); got != "["+temporalSystem+"]" {
+				t.Errorf("Client %s audiences %s, want [%s]", o.name(), got, temporalSystem)
+			}
+			if got := fmt.Sprint(tdig(o.obj, "spec", "userAttributeClaims")); !strings.Contains(got, "attribute:"+attribute+" ") {
+				t.Errorf("Client %s userAttributeClaims %s, want the attribute %s", o.name(), got, attribute)
+			}
+		case o.kind() == "GroupAttribute":
+			if got := tstr(tdig(o.obj, "spec", "key")); got != attribute {
+				t.Errorf("GroupAttribute %s key %q, want %s", o.name(), got, attribute)
+			}
+			values[tstr(tdig(o.obj, "spec", "value"))] = tstr(tdig(o.obj, "spec", "groupRef", "name"))
+		case o.kind() == "ConfigMap" && o.name() == temporalSystem+"-config":
+			server = strings.Contains(fmt.Sprint(o.obj["data"]), "audience: "+temporalSystem+"\n")
+		case o.kind() == "AuthorizationPolicy" && o.name() == temporalSystem+"-frontend":
+			rules, _ := tdig(o.obj, "spec", "rules").([]any)
+			for _, r := range rules {
+				from, _ := tdig(r, "from").([]any)
+				if len(from) == 0 {
+					t.Errorf("AuthorizationPolicy %s has a rule that admits every pod", o.name())
+				}
+				for _, f := range from {
+					for _, p := range strs(tdig(f, "source", "principals")) {
+						if !strings.Contains(p, "/ns/"+temporalSystem+"/sa/") && !strings.Contains(p, "/ns/istio-ingress/sa/") {
+							t.Errorf("AuthorizationPolicy %s admits %s", o.name(), p)
+						}
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(clients)
+	if want := []string{temporalSystem, temporalSystem + "-ui", "temporal-worker-" + temporalPreviews}; !slices.Equal(clients, want) {
+		t.Errorf("Clients %v, want %v", clients, want)
+	}
+	if !server {
+		t.Errorf("the server's configuration does not check the audience %s", temporalSystem)
+	}
+	want := map[string]string{
+		"temporal-system:read":       "platform-owners",
+		temporalPreviews + ":worker": temporalPreviews + "-temporal-workers",
+		temporalPreviews + ":write":  temporalPreviews + "-temporal-workers",
+	}
+	if fmt.Sprint(values) != fmt.Sprint(want) {
+		t.Errorf("permissions %v, want %v", values, want)
 	}
 }
 

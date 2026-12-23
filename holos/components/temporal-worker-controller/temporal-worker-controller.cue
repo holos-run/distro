@@ -16,6 +16,10 @@ import "encoding/yaml"
 // v1.15.0). Its ClusterRole, the chart's, gets, lists and watches every
 // Secret and ConfigMap in the cluster and writes Deployments in every
 // namespace, as the chart renders it without rbac.restrictWatchNamespaces.
+// With the system instance (Temporal.system) it is a Role in each namespace of
+// K.watched instead, and the component renders those namespaces, each with its
+// worker's Temporal identity, token and Connection. The WorkerDeployment is the
+// component's whose image it runs (Capabilities.worker).
 //
 // Outside the mesh, as the other webhooks are, and restricted: the image is
 // distroless, runs as 65532 and needs no capability. It reaches the API
@@ -40,7 +44,9 @@ let EndUserRole = "\(K.release)-\(NS)-"
 // Connection, ClusterConnection or the deprecated TemporalConnection, gets
 // a label (TemporalWorkerController.platformKinds), so no claim's people can
 // change where a worker dials or with which token.
-let Aggregated = {
+//
+// The system instance has none of them: its kinds are the platform's alone.
+let Aggregated = {if !Temporal.system {
 	for KIND in ["workerdeployment", "workerresourcetemplate"] {
 		"\(EndUserRole)\(KIND)-editor-role": {
 			"rbac.authorization.k8s.io/aggregate-to-admin": "true"
@@ -52,7 +58,14 @@ let Aggregated = {
 			"rbac.authorization.k8s.io/aggregate-to-view": "true"
 		}
 	}
-}
+}}
+
+// Workers are the platform's workers of the system instance, each a
+// Temporal.#Claim with what its workers are.
+let Workers = [if Temporal.system {
+	claim:       Temporal.previews
+	description: "The platform's Temporal workers that make the previews of pull requests"
+}]
 
 // A cluster that names the component sets its pin (clusters.cue); the
 // component renders only where it is set, so cue vet, which evaluates it for
@@ -87,8 +100,8 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 		// the patches below aggregate.
 		rbac: {
 			create: true
-			restrictWatchNamespaces: []
-			createEndUserRoles: true
+			restrictWatchNamespaces: K.watched
+			createEndUserRoles:      !Temporal.system
 		}
 
 		// The optional WorkerDeployment webhook stays off (the chart's
@@ -134,6 +147,69 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 				}
 				issuerRef: PrivateCA.issuerRef
 			}
+		}
+
+		// The namespace of each of the platform's workers (Workers),
+		// restricted, with its Temporal identity and token
+		// (#WorkerIdentity) and the grant in keycloak that lets them name
+		// the Instance, as the render worker's, and the Connection its
+		// WorkerDeployment names, as a claim's (components/project).
+		for W in Workers {
+			let C = W.claim
+			let WNS = C.name
+			let Labels = {"app.kubernetes.io/part-of": WNS}
+			Namespace: (WNS): metadata: {
+				labels: Labels & {"pod-security.kubernetes.io/enforce": "restricted"}
+				annotations: "argocd.argoproj.io/sync-wave": "-2"
+			}
+			(#WorkerIdentity & {
+				claim:       C
+				namespace:   WNS
+				labels:      Labels
+				description: W.description
+			}).resources
+			ReferenceGrant: (WNS): {
+				apiVersion: "security.holos.run/v1alpha1"
+				metadata: {
+					namespace: PlatformController.instance.namespace
+					labels:    Labels
+					annotations: "argocd.argoproj.io/sync-wave": "-1"
+				}
+				spec: {
+					from: [for KIND in ["Client", "Group", "GroupMembership", "GroupAttribute"] {
+						group:     "keycloak.holos.run"
+						kind:      KIND
+						namespace: WNS
+					}]
+					to: [{
+						group: "keycloak.holos.run"
+						kind:  "Instance"
+						name:  PlatformController.instance.name
+					}]
+				}
+			}
+			Connection: (C.connection): {
+				metadata: {
+					namespace: WNS
+					labels:    Labels
+				}
+				spec: {
+					hostPort: C.address
+					apiKeySecretRef: {
+						name: C.token.secret
+						key:  C.token.key
+					}
+					tls: caCertSecretRef: name: C.token.secret
+				}
+			}
+		}
+
+		// The pull robot's Secret, which quay's Organization of the
+		// capabilities' images writes into the worker's namespace
+		// (Capabilities.registry).
+		if Capabilities.registry.pull != _|_ {
+			let P = Capabilities.registry.pull
+			ReferenceGrant: (P.name): (#RobotGrant & {secret: {namespace: P.namespace, name: P.name}}).grant
 		}
 	}
 

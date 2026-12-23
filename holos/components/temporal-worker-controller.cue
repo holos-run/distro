@@ -12,6 +12,13 @@ import "strings"
 // versions, draining and sunset) through the claim's Connection, which the
 // platform renders and the claim's people cannot write.
 //
+// Where the cluster's Temporal is the system instance (Temporal.system), the
+// controller serves the platform's workers alone. It then watches only their
+// namespaces (watched), and holds no right on a Secret or a Deployment
+// elsewhere; no role lets a claim's people write or read its kinds; and they
+// are no contract kinds. The component renders each of those namespaces too,
+// with the worker's identity and Connection.
+//
 // To bump a cluster, set its pins.temporalWorkerController to the release's
 // version, the two charts' version, which they number apart from the
 // release, the image's index digest and the charts' digests, re-read the
@@ -58,6 +65,9 @@ TemporalWorkerController: {
 	release:        "temporal-worker-controller"
 	serviceAccount: "\(release)-service-account"
 
+	// watched are the namespaces the controller watches, or none for every one.
+	watched: [if Temporal.system {Temporal.previews.name}]
+
 	// webhook is the webhook's Service, by the name the API server dials,
 	// the Certificate the chart's configurations take their caBundle from
 	// (cert-manager's inject-ca-from), named as the chart names its own, and
@@ -96,9 +106,9 @@ TemporalWorkerController: {
 
 // A WorkerDeployment and a WorkerResourceTemplate are contract kinds
 // (Contracts, components/console-project-root.cue) where the cluster runs
-// the controller: the chart's editor role of each aggregates into admin
-// (components/temporal-worker-controller).
-if Cluster.pins.temporalWorkerController != _|_ {
+// the controller for its projects: the chart's editor role of each aggregates
+// into admin (components/temporal-worker-controller).
+if Cluster.pins.temporalWorkerController != _|_ && Cluster.temporal.instance == "shared" {
 	for KIND, R in {WorkerDeployment: "workerdeployments", WorkerResourceTemplate: "workerresourcetemplates"} {
 		Contracts: (KIND): {
 			group:     TemporalWorkerController.group

@@ -91,10 +91,17 @@ IngressGateway: {
 		// (components/start).
 		start: _
 		// Temporal's web UI and its frontend's gRPC, where the cluster
-		// names temporal (components/temporal.cue).
+		// names temporal, under the names of the instance it runs
+		// (Temporal.hostLabels, components/temporal.cue).
 		if Takes.temporal {
-			temporal:        _
-			"temporal-grpc": _
+			if Cluster.temporal.instance == "shared" {
+				temporal:        _
+				"temporal-grpc": _
+			}
+			if Cluster.temporal.instance == "system" {
+				"temporal-system":      _
+				"temporal-system-grpc": _
+			}
 		}
 		toolhive: _
 		// The render worker's push webhook (RenderWorker.hook), where the

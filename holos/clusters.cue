@@ -651,6 +651,25 @@ import (
 		_temporal: "\(name) names temporal but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
 	}
 
+	// temporal is what the cluster's Temporal is for (Temporal,
+	// components/temporal.cue), where it names the component.
+	//
+	//   - shared serves the projects, each of which may opt in to a Temporal
+	//     namespace of its own (#Project.temporal), and the platform's workers.
+	//   - system is the system instance: the platform's workflows alone run in
+	//     it, such as those of holos-run/capabilities (Capabilities_And_Controls).
+	//     No project may opt in, and no project's people may call it. Its
+	//     namespace, host names, clients, token audience and permissions
+	//     attribute are its own, so a shared one can come beside it later, and
+	//     neither accepts a token of the other.
+	//
+	// It is chosen once: the two have different names, so a change makes a new,
+	// empty server.
+	temporal: instance: *"shared" | "system"
+	if temporal.instance == "system" && !list.Contains(components, "temporal") {
+		_temporal: "\(name) sets temporal.instance to system but does not name temporal (clusters.cue)"
+	}
+
 	// A cluster that names render-worker names temporal, whose namespace Job
 	// makes the worker's Temporal namespace, and sets pins.renderWorker
 	// (components/render-worker.cue).
@@ -738,6 +757,10 @@ import (
 	}
 	if CAP != (capabilities != _|_) {
 		_capabilities: "\(name) sets capabilities, what it offers and its limits, or its pin capabilities.enabled is true, but not both (clusters.cue, pins/\(name).cue)"
+	}
+
+	if CAP if pins.capabilities.worker != _|_ if temporal.instance != "system" || !list.Contains(components, "temporal-worker-controller") {
+		_capabilities: "\(name) sets pins.capabilities.worker, which needs the system Temporal instance and temporal-worker-controller: set temporal.instance to system (clusters.cue)"
 	}
 
 	// Each check below is under if HAP alone, not HAP && ...: CUE does not
@@ -1588,6 +1611,11 @@ clusters: marina: {
 		"app-definition",
 		// The platform broker (components/holos-broker.cue).
 		"holos-broker",
+		// The system Temporal instance, and the controller that releases the
+		// platform's workers on it (temporal.instance, below).
+		"temporal",
+		"temporal-worker-controller-crds",
+		"temporal-worker-controller",
 		"kyverno",
 		"kargo",
 		// Coder, whose workspaces run on the workspace pool
@@ -1602,6 +1630,10 @@ clusters: marina: {
 		// (components/pr-previews.cue, pins/marina.cue).
 		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
 	]
+	// Its Temporal runs the workflows of the platform's capabilities, and
+	// serves no project (Capabilities_And_Controls,
+	// the-platforms-own-temporal-on-marina).
+	temporal: instance: "system"
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
 	// The delegated writes' Backends: marina is the cluster marina of the

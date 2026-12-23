@@ -1,0 +1,28 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  labels:
+    app.kubernetes.io/part-of: seabank-previews
+  name: temporal-worker-seabank-previews
+  namespace: seabank-previews
+spec:
+  accessTokenLifespan: 15m
+  audiences:
+  - temporal-system
+  clientId: temporal-worker-seabank-previews
+  description: The platform's Temporal workers that make the previews of pull requests
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  secretRef:
+    key: client-secret
+    name: temporal-worker-seabank-previews-oidc
+  serviceAccounts: true
+  standardFlow: false
+  type: confidential
+  userAttributeClaims:
+  - aggregate: true
+    attribute: temporal-system-permissions
+    claim: permissions
+    multivalued: true

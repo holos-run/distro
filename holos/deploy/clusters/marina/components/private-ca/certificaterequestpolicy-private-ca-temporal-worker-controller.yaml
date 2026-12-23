@@ -1,0 +1,19 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+    name: private-ca-temporal-worker-controller
+spec:
+    allowed:
+        dnsNames:
+            required: true
+            values:
+                - temporal-worker-controller-webhook-service.temporal-worker-controller.svc
+        isCA: false
+    selector:
+        issuerRef:
+            group: cert-manager.io
+            kind: ClusterIssuer
+            name: private-ca
+        namespace:
+            matchNames:
+                - temporal-worker-controller

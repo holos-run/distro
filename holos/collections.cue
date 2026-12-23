@@ -321,7 +321,8 @@ claimKagent: {
 // cue vet. It needs:
 //
 //   - temporal on the cluster, which makes the claim's Temporal namespace and
-//     whose server checks the tokens the claim's roles and worker carry;
+//     whose server checks the tokens the claim's roles and worker carry, and
+//     which is not the system instance (#Cluster.temporal), the platform's own;
 //   - a name of at most 46 characters: the namespace Job (components/temporal)
 //     makes each namespace in an init container named
 //     create-<claim>-namespace, and a container's name is a DNS label of at
@@ -342,6 +343,7 @@ claimTemporal: {
 				let C = clusters[CLUSTER]
 				let PROBLEMS = [
 					if !list.Contains(C.components, "temporal") {"cluster \(CLUSTER) does not take temporal"},
+					if C.temporal.instance == "system" {"cluster \(CLUSTER) runs the system Temporal instance, which serves no project"},
 					if len(NAME) > #TemporalClaimNameMax {"its name is \(len(NAME)) characters"},
 				]
 				(NAME): NAME

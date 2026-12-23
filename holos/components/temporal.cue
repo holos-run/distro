@@ -25,6 +25,16 @@ import (
 // access token alone: an ID token, such as kubectl's, names its own client in
 // aud and is refused.
 //
+// A cluster's Temporal is one of two instances (#Cluster.temporal,
+// clusters.cue). shared, the default, serves the claims that opt in and the
+// platform's workers. system is the platform's own: it has no claim, and its
+// name, id, is in its namespace, its hosts, its clients, the audience its
+// tokens carry and the attribute its permissions are read from, so a shared
+// one can come beside it on the cluster, and a token of one is refused by the
+// other. Nobody but the platform's owners and its workers holds a permission
+// on it, so its frontend refuses every call of a claim's people, and the web UI
+// shows them nothing.
+//
 // To bump a cluster, set its pins.temporal to the chart's version, its
 // appVersion, the UI's release that the chart's web.image.tag names, the
 // three images' index digests at their tags and the database's tag, re-read the chart's values.yaml and templates against the component's
@@ -39,6 +49,13 @@ import (
 // <version>-holos.<n>, and its digest; the admin tools and the UI stay
 // upstream's, tagged with version and ui.
 Temporal: {
+	// system is whether this is the system instance, and id the instance's
+	// name, which the rest is named after. The system instance's is also what
+	// Temporal calls the namespace of its own workflows (systemNamespace),
+	// which no claim may be named, so its Kubernetes namespace is no claim's.
+	system: Cluster.temporal.instance == "system"
+	id: [if system {"temporal-system"}, "temporal"][0]
+
 	// version is the server's release, the chart's appVersion, which is the
 	// admin tools' tag too.
 	version?: string
@@ -76,8 +93,8 @@ Temporal: {
 	// namespace holds the server, its database and its admin tools, in the
 	// mesh. release is the Helm release, which the chart names everything
 	// after: temporal-<service>.
-	namespace: "temporal"
-	release:   "temporal"
+	namespace: id
+	release:   id
 
 	// services are the server's services, each a Deployment of its own. The
 	// internal frontend serves the server's own worker service and the
@@ -98,7 +115,7 @@ Temporal: {
 
 	// frontend is the public frontend's Service, its gRPC port and its HTTP
 	// API port, on both of which every call's token is checked, and host its
-	// public name, temporal-grpc.<ingressDomain>, where a GRPCRoute on the
+	// public name, <id>-grpc.<ingressDomain>, where a GRPCRoute on the
 	// ingress gateway's HTTPS listener sends gRPC to port: the address the
 	// temporal CLI and a worker outside the cluster dial on 443, with TLS
 	// and a token.
@@ -108,11 +125,11 @@ Temporal: {
 		httpPort: 7243
 		address:  "\(service).\(namespace).svc:\(port)"
 		if Takes.temporal {
-			host: IngressGateway.hosts["temporal-grpc"]
+			host: IngressGateway.hosts["\(id)-grpc"]
 		}
 	}
 
-	// web is the web UI, temporalio/ui's server, at temporal.<ingressDomain>
+	// web is the web UI, temporalio/ui's server, at <id>.<ingressDomain>
 	// behind the gateway, on its plain HTTP port. It signs a person in
 	// through the confidential client clients.web, does the code exchange
 	// itself, and sends the person's access token to the frontend with every
@@ -123,7 +140,7 @@ Temporal: {
 		service: "\(release)-web"
 		port:    8080
 		if Takes.temporal {
-			host:     IngressGateway.hosts.temporal
+			host:     IngressGateway.hosts[id]
 			url:      "https://\(host)"
 			callback: "\(url)/auth/sso/callback"
 		}
@@ -139,8 +156,8 @@ Temporal: {
 	// UI's, confidential. Each puts authorization.audience in the access
 	// token's aud, and the group attribute in its permissions claim.
 	clients: {
-		cli: "temporal"
-		web: "temporal-ui"
+		cli: id
+		web: "\(id)-ui"
 	}
 
 	// internalFrontend is the internal frontend's Service and gRPC port. It
@@ -177,9 +194,9 @@ Temporal: {
 	// systemNamespace the name Temporal gives its system role's entries.
 	authorization: {
 		jwks:             "\(Keycloak.issuer)/protocol/openid-connect/certs"
-		audience:         "temporal"
+		audience:         id
 		permissionsClaim: "permissions"
-		attribute:        "temporal-permissions"
+		attribute:        "\(id)-permissions"
 		systemNamespace:  "temporal-system"
 	}
 
@@ -191,8 +208,8 @@ Temporal: {
 	// (#Project.temporal), sorted, each a Temporal namespace of its own name,
 	// which the namespace Job makes (components/temporal). claimTemporal
 	// (collections.cue) refuses a claim that opts in on a cluster without
-	// temporal, so on such a cluster this list is read by nothing that
-	// renders.
+	// temporal, or with the system instance, so on such a cluster this list is
+	// read by nothing that renders, or empty.
 	claims: list.SortStrings([for NAME, C in clusterProjects[Cluster.name] if C.temporal {NAME}])
 
 	// platform are the Temporal namespaces of the platform's own workers,
@@ -203,13 +220,24 @@ Temporal: {
 	// meet. Its identity is #WorkerIdentity's, as a claim's workers'.
 	platform: [
 		if Takes["render-worker"] {Promotion.worker.namespace},
+		if system {previews.name},
 	]
+
+	// previews is the Temporal identity and namespace, a claim's in shape, of
+	// the workflows that make a preview of a pull request, on the system
+	// instance: the worker of holos-run/capabilities (Capabilities.worker). The
+	// temporal-worker-controller component renders the Kubernetes namespace of
+	// the same name, the identity and the Connection.
+	previews: #Claim & {
+		name: "\(Brand.slug)-previews"
+		worker: group: path: "platform/previews/temporal/workers"
+	}
 
 	// namespaces are every Temporal namespace the namespace Job makes, sorted: the
 	// claims' and the platform's.
 	namespaces: list.SortStrings(list.Concat([claims, platform]))
 
-	// retention is how long a claim's namespace keeps a closed workflow's
+	// retention is how long a namespace keeps a closed workflow's
 	// history: Temporal's own default, and the chart's for its example
 	// namespace. The namespace Job sets it only when it creates the
 	// namespace, so a change here reaches only namespaces made after it.

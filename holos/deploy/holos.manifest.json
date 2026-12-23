@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e708f4dec2d6841dd79e459de298379fa639c474b4acc095014c2979864d3cad",
+  "tree": "12cf2c4cc8cb60d24d9199e128a1537f37cfaa0e5ec3096ffc0c691adfe58fb5",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7078,7 +7078,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "1ee322da52c12daf3e478a35aac0976601fc7e32d8addba94fb16dd153db1dc9"
+        "sha256": "45618b4f7f675acebda3f2016943955bd693bfde00d085799a3431835c038063"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -7887,6 +7887,30 @@
       "path": "clusters/marina/components/argocd-apps/application-substrate.yaml",
       "digest": {
         "sha256": "72b04890d7dbb37c3f083b62c63b7667bec8045a978d78b55fe83843f305caaf"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-temporal-worker-controller-crds.yaml",
+      "digest": {
+        "sha256": "a8586b122e5d26c6b715b912a365be15dd2ee9a2b6725cf16f3cbf485da1644b"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-temporal-worker-controller.yaml",
+      "digest": {
+        "sha256": "c900305259b7c7fcfc0138ad69083f03edb8aca7b50e6a67efb8e753131e261a"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-temporal.yaml",
+      "digest": {
+        "sha256": "f171887d739e25bce4ae9eddc5525a680407560756b9fe8f48848c9c8e6d2da1"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:slice"
@@ -9734,7 +9758,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "7222847b066b87d9c1f8da72f80597b20cd701d0e55cd40da555a4ce6167ad17"
+        "sha256": "775e125f908be6746cc91b132f388679adbbc5b32cd814b370962092c4681be7"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9750,7 +9774,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "70cf6aa97f3af4e8b3fad898d70c2d810ff23a22676d153d8a78801f69da2070"
+        "sha256": "3c6d10fbb4bfdcd82c8747eb3816bdc120cbde7bd61fee797861be53f7bad716"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10614,7 +10638,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "d8311bfd53806bd57fabec22170746923ae2bc51bcfbf9eef52be43620b13761"
+        "sha256": "ecdaf00fae8f9b696c16cb6756762875bff00e2ac14894d7b93e409dfec4731b"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14548,6 +14572,14 @@
       "task": "marina:private-ca:slice"
     },
     {
+      "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-temporal-worker-controller.yaml",
+      "digest": {
+        "sha256": "a2021e49e2660447caea3df5d08bcd60774a0d280c6ac562aaa55a34c78bd51d"
+      },
+      "component": "marina:private-ca",
+      "task": "marina:private-ca:slice"
+    },
+    {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-trust-manager-webhook.yaml",
       "digest": {
         "sha256": "d0d95b6b52764bad5eef8ae3f6c5d47983a19d7edbb31f95679dd5d3cfb6cb73"
@@ -14574,7 +14606,7 @@
     {
       "path": "clusters/marina/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "2d33d33d4591497decbe48539c026d89e401ee814b8ed90debea90af31531025"
+        "sha256": "ccb4a2066400cf443abf37870131b2328a1c6e603fad99c10c91ef05a132b1ef"
       },
       "component": "marina:private-ca",
       "task": "marina:private-ca:slice"
@@ -17452,6 +17484,14 @@
       "task": "marina:quay:slice"
     },
     {
+      "path": "clusters/marina/components/quay/organization-capabilities.yaml",
+      "digest": {
+        "sha256": "c0ea1274626069c107afd17127393fb899c7da96933d95aaea5103172d073b77"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
       "path": "clusters/marina/components/quay/organization-demo.yaml",
       "digest": {
         "sha256": "8a866508ba0078d9973486b53ea18ba156bfa410689fd9a7b83ce2c40e3a4d6d"
@@ -17524,6 +17564,14 @@
       "task": "marina:quay:slice"
     },
     {
+      "path": "clusters/marina/components/quay/referencegrant-capabilities-push.yaml",
+      "digest": {
+        "sha256": "da182ec02f02a67b49789b459b52a7e4534529383cb3b5ed951910df2aaff497"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
       "path": "clusters/marina/components/quay/referencegrant-holos-api-push.yaml",
       "digest": {
         "sha256": "357ef31479f97a47be8519224006d34e46c3244e045790c7894e3d832a7830a8"
@@ -17575,6 +17623,14 @@
       "path": "clusters/marina/components/quay/repository-candidates-components.yaml",
       "digest": {
         "sha256": "f702df77587a1254878e94d29d9971c440c83f963c0970860afa510d52d61719"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-worker.yaml",
+      "digest": {
+        "sha256": "fb83ea8ae35fbb9d5280c38876a3f45031856a6e0b8442cdc17e8019dbba30aa"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -18542,7 +18598,7 @@
     {
       "path": "clusters/marina/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "1868595614f28bb23b61e83951eb669f759b194a7eedb2b90ca39137cdb3a300"
+        "sha256": "e77fa050aaf48760f211c0270383c573d64e3969b7970da0b38c912c6f6eae12"
       },
       "component": "marina:start",
       "task": "marina:start:slice"
@@ -19434,6 +19490,646 @@
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-clusterconnections.temporal.io.yaml",
+      "digest": {
+        "sha256": "31e58d050b19730498b166fee962e3a40ab2b536c1c260fbb3a9c8f9092cd8a7"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-connections.temporal.io.yaml",
+      "digest": {
+        "sha256": "6b92d980c654e51094393942036ba69783823683f68755ba840dd680f18c1735"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-temporalconnections.temporal.io.yaml",
+      "digest": {
+        "sha256": "edd72e3c8c0d57a0bee8445b6edf2049bb23681bceca18b210154a28054513e0"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-temporalworkerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "15706aaf6eee8150469dc633738244867684665276d9c23b59fd93e4b0a3493d"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "6d8976cf5ce9b5766dd4a8eeb23fc2ed9c01cb3f2ce638c63f3cebcb0c547a21"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-workerresourcetemplates.temporal.io.yaml",
+      "digest": {
+        "sha256": "72187af159cd7752578514e69ff3c30a8a1dd7b2a386a39b50ee54670da2c647"
+      },
+      "component": "marina:temporal-worker-controller-crds",
+      "task": "marina:temporal-worker-controller-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/certificate-temporal-worker-controller-serving-cert.yaml",
+      "digest": {
+        "sha256": "a9b7cf6269f3a5f48669a8f0d09cca853197bf837d7050f1c0c0916719cbfe0c"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/client-temporal-worker-seabank-previews.yaml",
+      "digest": {
+        "sha256": "14f7af7cb777116f8b0661e078aa77db6b8dd0ad2d5f4403fbbf4c0da35e87a2"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/clusterrole-temporal-worker-controller-temporal-worker-controller-manager-cluster-role.yaml",
+      "digest": {
+        "sha256": "cc7a0126f8c799512dafd3db012bc484ae0d666e4e0c89515a31dcc277286a2f"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/clusterrolebinding-temporal-worker-controller-temporal-worker-controller-manager-cluster-rolebinding.yaml",
+      "digest": {
+        "sha256": "d0c6a67503183685c7a446a1b495fa223d77d1a35d7581a9d13caba13775808c"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/connection-temporal.yaml",
+      "digest": {
+        "sha256": "3728e1356d565b36b54826e133086cfafba9447d16efaf903f593c17bfc272c3"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/deployment-temporal-worker-controller-manager.yaml",
+      "digest": {
+        "sha256": "7062f9c91b74dc51768f804e44d195b20d8a987bf4581470332353d53722bb61"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/externalsecret-seabank-previews-temporal-token.yaml",
+      "digest": {
+        "sha256": "f6c08faf2e1a88d169e9d521f5cd14f39bcfd667a8042d9a5e2f0cd530bf10fc"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/externalsecret-temporal-worker-seabank-previews-webhook.yaml",
+      "digest": {
+        "sha256": "4ecea3a5e1e7499db974c8c2a74fc6bd6c99f550f82e8a5e59d6a6ab075861a6"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/group-seabank-previews-temporal-workers.yaml",
+      "digest": {
+        "sha256": "151089d648fd7c2d0569910fad244243f9c3038272f5d40677d0e0fda2153e31"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/groupattribute-seabank-previews-temporal-workers-worker.yaml",
+      "digest": {
+        "sha256": "9b93186b7ae6a2158c8d1aabb68d78af7649ffab9f448ae6f0633e6eb19fc2e1"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/groupattribute-seabank-previews-temporal-workers-write.yaml",
+      "digest": {
+        "sha256": "1e8085c4c2f35611716bf0cac97bd192d375a8da4008a256ef96595140464616"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/groupmembership-seabank-previews-temporal-workers.yaml",
+      "digest": {
+        "sha256": "88bbc37794e0168bf53b36caa4f16d2ed6e01b81ef56e24aad39c94154668397"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/namespace-seabank-previews.yaml",
+      "digest": {
+        "sha256": "9804ea7a82d01ddcbc4c18cabb7faabf3cc82f63aee733d629f79175186689e6"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/namespace-temporal-worker-controller.yaml",
+      "digest": {
+        "sha256": "c9e8ec410f936ed6ee6687fbf697548d277b06107e520221ea80210c748ac3bd"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/referencegrant-capabilities-pull.yaml",
+      "digest": {
+        "sha256": "1642069c302f9d82db8e91990570053efe93e1cdc47ff05d4dde5756071bc689"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/referencegrant-seabank-previews.yaml",
+      "digest": {
+        "sha256": "2bc4922286e1e6af8a102eb6be5a6756dcd66d31f7648aab6042f3c011f84a29"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/role-seabank-previews-temporal-worker-reader.yaml",
+      "digest": {
+        "sha256": "4833f250a0b91b3fef017024d93bd98249ebcf50a69eae29441f4c4b9b5d0b12"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/role-temporal-worker-controller-leader-election-role.yaml",
+      "digest": {
+        "sha256": "eb8570806762707f3c4a6e83ae7a850f08b2afe627f024473c3494fa80a6c59f"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/role-temporal-worker-controller-temporal-worker-controller-manager-role.yaml",
+      "digest": {
+        "sha256": "d4ef22b6c4b87b1b35bdebab49a75059cbdc8589e47af4afdc89240e09170545"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/rolebinding-seabank-previews-temporal-worker-reader.yaml",
+      "digest": {
+        "sha256": "d2cf49543a775a33dbcdb569d0acaba8ec40bc4563e56a59a896cd34b1b2ca3a"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/rolebinding-temporal-worker-controller-leader-election-rolebinding.yaml",
+      "digest": {
+        "sha256": "9a497bc5a1a6934312e24aa89037b7d5eca9541c7fd2adf5a1906210e778738a"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/rolebinding-temporal-worker-controller-temporal-worker-controller-manager-rolebinding.yaml",
+      "digest": {
+        "sha256": "4006e9af6ba673817cd2b825cadb70529f149a1804117c6698e86b1634ca6a36"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/secretstore-temporal-worker.yaml",
+      "digest": {
+        "sha256": "c26f4a64162206af3a811409d929e5d7ee38b0e784c5beb9f9756d088ee44784"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/service-temporal-worker-controller-webhook-service.yaml",
+      "digest": {
+        "sha256": "46a78e99a0d2719b69058b2b6364bb59d246dfedbe99228f1a0e5c9e2c310bca"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/serviceaccount-seabank-previews-temporal-worker-reader.yaml",
+      "digest": {
+        "sha256": "a0c4cdbd0aa292a0b07f56a93f584f465468d68ce1efcaef2204215cc4ee38fd"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/serviceaccount-temporal-worker-controller-service-account.yaml",
+      "digest": {
+        "sha256": "39bd63aba8582bd6762157993fb50240b6ae3662245ffb2151283f7ccc1c8df3"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/validatingwebhookconfiguration-temporal-worker-controller-wrt-validating-webhook-configuration.yaml",
+      "digest": {
+        "sha256": "b0ba19f4d8723654a45c6bba261f49247f4fb55adb3cc965fadff50c2b37b05a"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/webhook-seabank-previews-temporal-token.yaml",
+      "digest": {
+        "sha256": "0b86040acca46590355ea88fd8cbf705f1ae369db5185a2b1e45b02bbc046c1b"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-frontend.yaml",
+      "digest": {
+        "sha256": "d645229bd324019d03b9778d239d2d6ca9183c80dbe84b1139de9bd85a70f039"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-history.yaml",
+      "digest": {
+        "sha256": "2b90e610c4ab73499f1c80c39b4e238bd2d629944c95624a0c1f6ea6033315b1"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-internal-frontend.yaml",
+      "digest": {
+        "sha256": "4ec9fee466149f454a2575a0550a24c2350c040dea01d76338456d8948a93115"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-matching.yaml",
+      "digest": {
+        "sha256": "32ad3355d97b315d63a96bc218d9f7981540a18912fb862752c4a2bcf848c7d0"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-web.yaml",
+      "digest": {
+        "sha256": "9607919e06191c389520ec06bf5e4fc425af64bdda7d3d08c2e7b94e0b1a32a6"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/authorizationpolicy-temporal-system-worker.yaml",
+      "digest": {
+        "sha256": "e0f7aa0b79578991c879d058df39c249f2eb3e7777957798ffbc2bfc038d003b"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/client-temporal-system-ui.yaml",
+      "digest": {
+        "sha256": "e6dc2d008fcfdb21d177d981e995bb8869127409c04a7bc889cbb19aeab8619a"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/client-temporal-system.yaml",
+      "digest": {
+        "sha256": "2a9af366de854f24e33900ff8a0cf090cb00ca3f928e97ccc1a079d76128461f"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/cluster-temporal-system-db.yaml",
+      "digest": {
+        "sha256": "253e051fc26de9ccbc09f13b2697928b760f5594336b8045fe1c0928f8da73f8"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/configmap-temporal-system-config.yaml",
+      "digest": {
+        "sha256": "e8d99437784689b03dd6e362d246bbf64455b6366e82cdef301f20e171db9a07"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/configmap-temporal-system-dynamic-config.yaml",
+      "digest": {
+        "sha256": "3da7707f60728e7c9a57cf157831c9fc18725c9ca6dbed9430c2a31055306c4a"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/database-temporal-visibility.yaml",
+      "digest": {
+        "sha256": "38d3c8bcdcf0ca48e1afab3dc796afd8c67da41caaaa17ee59bc1e8da7e88be4"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-admintools.yaml",
+      "digest": {
+        "sha256": "a272bc6b3f8fbe9699d14d46aa31907c55267836c24b15ffc61e552f21784e5a"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-frontend.yaml",
+      "digest": {
+        "sha256": "6c5bd8ebf504bcf830a60cef988da6f00c0500d557afdd06d362270d2a112c39"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-history.yaml",
+      "digest": {
+        "sha256": "6f4a22f96ef22d426e204f7e279e28f70546a99ca364d81d140e1fe67583656c"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-internal-frontend.yaml",
+      "digest": {
+        "sha256": "8a1147b3d1330b13ea8430149c2761f0e127d6731346ff4603320d7b915e7344"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-matching.yaml",
+      "digest": {
+        "sha256": "79128b52b06c4c5d5868ac400a392c524bedb1bb7423c6c0766bb6369be579d7"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-web.yaml",
+      "digest": {
+        "sha256": "aeb30eb2c49733e222ae43b2a98479fd240eeee250ceb3f83b1176272b3b7988"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/deployment-temporal-system-worker.yaml",
+      "digest": {
+        "sha256": "8278074eb0c527b5fd9c1c0897e142d66af9508a6f9281cfb0ad1dad467a5043"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/externalsecret-temporal-system-db.yaml",
+      "digest": {
+        "sha256": "4168f3cb8d2a1946715795b24f8f2d108e9e4e0de4277b9e58709cff513cdc6f"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/groupattribute-platform-owners-system-read.yaml",
+      "digest": {
+        "sha256": "9b06eb981e69b9ee703b96e452040068ef5d42a8cf7409caaa7393d66f1de69e"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/grpcroute-temporal-system-frontend.yaml",
+      "digest": {
+        "sha256": "f9dfb529f826dc13e041e7790c7b3e74d3f9084d3fb447e3b7d06691753eb985"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/httproute-temporal-system-web.yaml",
+      "digest": {
+        "sha256": "ec71726f230a2f708e0be9e8b49cfa49523c74e8b8458e66700d2e894ffa071c"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/job-temporal-system-namespaces-0d6ed55c0e.yaml",
+      "digest": {
+        "sha256": "fb57cb9a0207f3edbd34094ad5c8735575674551ef889018c217410b312980f9"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/job-temporal-system-schema-fc711e3c3e.yaml",
+      "digest": {
+        "sha256": "96320bad5f6ec5cbb2a76817cefc845ed176257971d92866f7ff213496c9b713"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/namespace-temporal-system.yaml",
+      "digest": {
+        "sha256": "55d25a52268f71522b2d88c426d5f1a29ea1a8f7bf70e49a75011b1d4056e243"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/password-temporal-system-db.yaml",
+      "digest": {
+        "sha256": "49318a37b689ea454eb7d79f84c164fc43ff7d33c956a7b61402ea5159b52d0a"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/referencegrant-temporal-system-clients.yaml",
+      "digest": {
+        "sha256": "77f1110949a2aa0c170186d94c062e7bedc5e3bcbc7a4470fb54bff59a6cedc4"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/referencegrant-temporal-system-groupattributes.yaml",
+      "digest": {
+        "sha256": "e5455e03d206d985c374914f8fd349e654e8a6cc873db4190430994079d50364"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-frontend-headless.yaml",
+      "digest": {
+        "sha256": "06588967505aaf50c2c5f340ec9de6fbb28dbec145b11a0e18c936d19c013852"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-frontend.yaml",
+      "digest": {
+        "sha256": "67243b7e134c45d35ebe24bf1ccefcb9666cb253b4f80b0c8310b18ac3418a5b"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-history-headless.yaml",
+      "digest": {
+        "sha256": "1e1dea275266bfd64326e52ee7232a7aac5b13438de1f8c17da252e83b47dfd2"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-internal-frontend-headless.yaml",
+      "digest": {
+        "sha256": "2b2bb17e209cff75f020d962a70bd022120bef772cbd5260f14785e5188aca3f"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-internal-frontend.yaml",
+      "digest": {
+        "sha256": "71a09bf489b271e0eb1bfeb4f4a3389aa38895e4321c2c357334a93060079c96"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-matching-headless.yaml",
+      "digest": {
+        "sha256": "fda1be8fa174c1098d3b827a44e6cd1e76450a4e4cb6758b594dcad757ebaacf"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-web.yaml",
+      "digest": {
+        "sha256": "9fe4d06e51eb51e1d7200ba95ad6ca7c3a4a2b9e2121ec6d6e960ef17b92c477"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/service-temporal-system-worker-headless.yaml",
+      "digest": {
+        "sha256": "bcb265c9971e0b41cfd7d68236dd29624592dbbefd5ce573d905dd8d1a6c9c4c"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-admintools.yaml",
+      "digest": {
+        "sha256": "e95b2add6eedb97ad0eb3df0e85495ebe0406be0b83d90efb0a11126f429e6e1"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-frontend.yaml",
+      "digest": {
+        "sha256": "930262a8cadb3764fbb95a4dcc11af75799daeeb9ccc6f171cda224b877f913b"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-history.yaml",
+      "digest": {
+        "sha256": "d29401861dbd2edc307fb7906a8eaf40e34a93fb738580d73a522c36e59f6682"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-internal-frontend.yaml",
+      "digest": {
+        "sha256": "e6efbceb712b0a60fad07f70e07f47349924d0f8ff9dc1782f0f3a54962f07a2"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-matching.yaml",
+      "digest": {
+        "sha256": "ac1697a4388e5cbffdc1efe79831c352bec0d4a54ca5a812e3cabb0705adb506"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-namespaces.yaml",
+      "digest": {
+        "sha256": "14fecd0f67ccfb4740bd47f8804dfd7fa15aee5c8dea08cbfbb1572818add195"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-schema.yaml",
+      "digest": {
+        "sha256": "cd39aa15738d2c084eb5d656e540791ef422382061c2869c8a1c52db3f8664ed"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-web.yaml",
+      "digest": {
+        "sha256": "7ef85e05ac1326a3929e3dc2ba8915d351f16ad9fe151a35e48e7e73ee7db028"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal/serviceaccount-temporal-system-worker.yaml",
+      "digest": {
+        "sha256": "4cdb1d23e1fa52bee1a952ce409a7f6aceffae76b395c2ec3f3bd99734143ecf"
+      },
+      "component": "marina:temporal",
+      "task": "marina:temporal:slice"
     },
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-embeddingservers.toolhive.stacklok.dev.yaml",

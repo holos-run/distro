@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: capabilities-capabilities-worker
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The image capabilities-worker of holos-run/capabilities, private (Capabilities.registry, components/capabilities.cue).
+    name: capabilities-worker
+    organizationRef: capabilities
+    visibility: private

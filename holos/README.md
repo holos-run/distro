@@ -1207,9 +1207,9 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api-release, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
-| `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
-| `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
+| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina, in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
+| `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
+| `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -7298,7 +7298,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   and no person with a role in its namespace through the record.
 - **Where it is.** The project component renders the confidential `Client`
   `previews-worker` in the namespace of the workflows' static claim
-  `previews` on shipyard, the one cluster that runs Temporal
+  `previews` on shipyard, the one cluster that runs Temporal for claims
   (`components/project/claim.cue`): a service account, no standard flow,
   full scope off, the audience `machines-api` and a 15 minute access
   token. holos-controller's `Client` has no fields for the direct access
@@ -8223,9 +8223,10 @@ lose.
 ### Temporal
 
 Temporal (temporalio/server) runs durable workflows for the software the
-build cluster makes (the Temporal planning project). Only shipyard takes it:
-a cluster names `temporal` and pins `temporal` (`pins/shipyard.cue`), and cue
-vet refuses the name without the pin or with a holos-controller older than
+build cluster makes (the Temporal planning project). shipyard takes it for its
+claims, and marina for the platform's own workflows alone (The system
+instance, below): a cluster names `temporal` and pins `temporal`
+(`pins/shipyard.cue`), and cue vet refuses the name without the pin or with a holos-controller older than
 0.29.0, whose `GroupAttribute` the component renders. `Temporal`
 (`components/temporal.cue`) holds the chart, the images, the names, the
 clients and what a token is checked against; the `temporal` component
@@ -8401,6 +8402,41 @@ private CA, The realm and Logging in with kubectl.
   needs: the two its own Makefile's `start-temporal-server` sets, at
   v1.15.0 (Temporal's worker controller, below).
 
+#### The system instance
+
+A cluster sets `temporal: instance: "system"` (`clusters.cue`) where its
+Temporal runs the platform's own workflows and serves no project. marina does,
+for the workflows of the platform's capabilities. It differs from the shared
+one, the default, in this:
+
+- **Its own names.** `temporal-system` in place of `temporal` is its
+  namespace, its hosts (`temporal-system.$domain` and
+  `temporal-system-grpc.$domain`), its Keycloak clients, the audience its
+  tokens carry and, as `temporal-system-permissions`, the attribute its
+  permissions are read from (`Temporal.id`, `components/temporal.cue`). So a
+  shared instance can come beside it on the cluster, and neither accepts a
+  token of the other. The two names make two servers: do not change
+  `instance` on a cluster that runs one.
+- **No project.** `claimTemporal` refuses a claim that opts in there. A
+  person who is no platform owner can sign in to the web UI, and their token
+  holds no permission, so the server refuses every call and the UI shows no
+  workflow. The public frontend's `AuthorizationPolicy` admits the ingress
+  gateway, the web UI and the server alone, so no pod of a claim's reaches it
+  directly.
+- **The previews' namespace.** The namespace Job makes one Temporal namespace,
+  `seabank-previews` (`Temporal.previews`). The `temporal-worker-controller`
+  component renders the Kubernetes namespace of the same name, with the
+  worker's one identity, its token and its `Connection`. The controller
+  watches that namespace alone, holds its rights on Secrets and Deployments
+  there and nowhere else, and adds nothing to a claim's roles.
+- **Releases of the worker.** The worker is versioned. The controller starts
+  each new image beside the old one, and an open run stays on the version it
+  started with until it closes (Temporal's worker controller, below).
+- **Sizes chosen on purpose.** 512 history shards, which cannot change once
+  the server has started, and a database volume of 10Gi, which can grow and
+  not shrink. A closed run is kept for 3 days: the custom resource whose
+  workflow it was is the record, and not Temporal.
+
 #### Checking Temporal
 
 ```sh
@@ -8464,7 +8500,8 @@ with worker versioning: a person writes a `WorkerDeployment`, and each change
 of its pod template becomes a new version, a `Deployment` of its own, which
 the controller registers with Temporal, ramps to and makes current by the
 rollout strategy, and scales down and deletes once its pinned workflows have
-drained. Only shipyard takes it: a cluster names
+drained. shipyard takes it for its claims, and marina for the platform's own
+workers (The system instance, above): a cluster names
 `temporal-worker-controller-crds` and `temporal-worker-controller` and pins
 `temporalWorkerController` (`pins/shipyard.cue`), and cue vet refuses either
 name without the other, the controller without `temporal`, either without
@@ -9996,7 +10033,7 @@ projects: "my-project": {
 No claim may be named `temporal-system`, on any cluster: Temporal reads a
 permission on that namespace as a role over the whole server
 (`Projects.reserved`, `components/project.cue`). Each cluster it lands on
-must take `temporal`, which only shipyard does, and
+must take `temporal` as the shared instance, which only shipyard does, and
 its name must be at most 46 characters, so that the namespace Job's
 container, `create-<name>-namespace`, fits a container name's 63. Anything
 else fails `cue vet` at `claimTemporal` (`collections.cue`), and the claim's

@@ -605,11 +605,12 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// -1, so it is there before the Organization asks for it. Not the
 		// ones into Kargo's shared namespace and Kyverno's, which the kargo
 		// and kyverno components render, nor holos-api's pull Secret's, which
-		// the holos-api component renders: each namespace is theirs, and a
+		// the holos-api component renders, nor the previews' worker's, which
+		// temporal-worker-controller does: each namespace is theirs, and a
 		// grant here would fail this sync on a new cluster until the
 		// component, later in the stack, made it.
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Kargo.sharedNamespace && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace {
+		if S.namespace != Kargo.sharedNamespace && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 
@@ -660,6 +661,25 @@ holos: spec: tasks: (#ResourcesTasks & {
 					description:     "The static site server's image, public so atelet can pull it anonymously (HolosAPI.staticSites, components/holos-api.cue)."
 					deletionPolicy:  "Orphan"
 					credentialsSecretRef: name: Q.credentials.controller
+				}
+			}
+		}
+
+		// The capabilities' repositories, private, one for each image
+		// (Capabilities.registry), Orphan as the others are.
+		if Capabilities.registry.rendered {
+			let CR = Capabilities.registry
+			for _, R in CR.repositories {
+				Repository: "\(CR.org)-\(R)": {
+					metadata: namespace: NS
+					spec: {
+						organizationRef: CR.org
+						name:            R
+						visibility:      "private"
+						description:     "The image \(R) of holos-run/capabilities, private (Capabilities.registry, components/capabilities.cue)."
+						deletionPolicy:  "Orphan"
+						credentialsSecretRef: name: Q.credentials.controller
+					}
 				}
 			}
 		}

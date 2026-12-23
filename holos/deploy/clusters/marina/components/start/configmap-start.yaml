@@ -55,6 +55,10 @@ data:
             url: https://secrets.marina.bank.internal/
             description: The platform's secrets and who may read them
             group: Platform
+          - title: Temporal (system)
+            url: https://temporal-system.marina.bank.internal/
+            description: The platform's own workflows, for the platform's owners
+            group: Platform
           - title: ToolHive
             url: https://toolhive.marina.bank.internal/
             description: The MCP servers for agents, and the commands that connect a client to one

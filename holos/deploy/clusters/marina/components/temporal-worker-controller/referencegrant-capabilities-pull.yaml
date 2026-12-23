@@ -1,0 +1,16 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: capabilities-pull
+  namespace: seabank-previews
+spec:
+  from:
+  - group: quay.holos.run
+    kind: Organization
+    namespace: quay
+  to:
+  - group: ""
+    kind: Secret
+    name: capabilities-pull
