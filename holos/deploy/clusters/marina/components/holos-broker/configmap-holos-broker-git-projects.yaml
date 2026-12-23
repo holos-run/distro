@@ -1,0 +1,64 @@
+apiVersion: v1
+data:
+    projects.json: |-
+        {
+          "projects": [
+            {
+              "displayName": "Capability lab",
+              "description": "Where the platform team tries a capability before every project can use it.",
+              "id": "capability-lab",
+              "owners": [
+                "jeff@bank.internal",
+                "joe-member@aavis.dev"
+              ],
+              "editors": [],
+              "viewers": []
+            },
+            {
+              "id": "choria",
+              "owners": [
+                "ri.pienaar@bank.internal"
+              ],
+              "editors": [],
+              "viewers": [
+                "sam.okafor@bank.internal"
+              ]
+            },
+            {
+              "id": "hello-two",
+              "owners": [
+                "jeff@bank.internal"
+              ],
+              "editors": [],
+              "viewers": []
+            },
+            {
+              "id": "practice-manager",
+              "owners": [
+                "owen.brandt@bank.internal"
+              ],
+              "editors": [],
+              "viewers": []
+            },
+            {
+              "displayName": "Tax assistant",
+              "description": "Answers questions about taxes. Each pull request gets a preview for its product owner to review.",
+              "id": "tax-assistant",
+              "owners": [
+                "dana.whitfield@bank.internal"
+              ],
+              "editors": [
+                "lee.chen@bank.internal",
+                "priya.raman@bank.internal"
+              ],
+              "viewers": []
+            }
+          ]
+        }
+kind: ConfigMap
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-git-projects
+    namespace: holos-broker

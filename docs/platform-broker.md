@@ -244,12 +244,12 @@ says how.
 
 ## What the broker sends to the console
 
-The broker sends four messages: the state of each project on the cluster, its
-answer to each request, your claim policy, and each capability the cluster
-offers. Each passes an allowlist that denies by default. The rules name each
+The broker sends five messages: the state of each project on the cluster, its
+answer to each request, your claim policy, each capability the cluster
+offers, and the projects claimed in Git. Each passes an allowlist that denies by default. The rules name each
 field, so a field they do not name does not leave the cluster. The text of a
 message is always one sentence of a fixed list, but for the words you wrote to
-describe a capability. An error of the Kubernetes API or of KRO stays in the broker's
+describe a capability or a project claimed in Git. An error of the Kubernetes API or of KRO stays in the broker's
 log on the cluster. [The broker's
 document](https://github.com/holos-run/agent/blob/main/docs/broker.md#what-the-broker-sends)
 quotes the rules and the list, and says what the allowlist does not cover.
@@ -276,6 +276,50 @@ console. This needs holos-broker 0.20.0 or later.
 
 The console stops to say what the cluster offers when it has heard nothing for
 two hours.
+
+### The projects claimed in Git
+
+The projects your team claims in Git (`holos/projects/`) are not claimed
+through the console. The broker reports the ones of its cluster, so that the
+console shows them too, marked **From Git**. This needs holos-broker 0.22.0 or
+later.
+
+- **What it sends.** The project's ID, its `displayName` and `description`, and
+  the email addresses of its owners, editors and viewers. It sends all of them
+  within about two minutes of a sync that changes one, and once an hour.
+- **Who sees it.** Each member of the console's organization sees the project
+  and its owners. Only the project's owners, and the organization's, see the
+  editors and viewers.
+- **Who is an owner.** The console knows an owner by the email address of their
+  account, once it is verified. An owner with no account is shown, and can do
+  nothing in the console.
+- **Where it changes.** In Git alone. The console shows the project and its
+  members and cannot change them.
+- **A project with the same ID in the console** is another project. The console
+  shows both and does not join them.
+
+The broker reads the projects from the ConfigMap `holos-broker-git-projects`,
+which the package renders from the claims, and needs no right for it. A project
+claimed with an `App` object is not a claim in Git, so it is not reported.
+
+To keep the projects claimed in Git from the console, set this. The broker then
+reports that you withhold them, and the console drops the ones it had:
+
+```cue
+broker: reportGitProjects: false
+```
+
+To say what a project is for, set both fields in its claim. They also go on its
+namespace, as [the annotations of a project claimed in the
+console](#the-projects-name-and-description) do:
+
+```cue
+projects: "tax-assistant": {
+	displayName: "Tax assistant"
+	description: "Answers questions about taxes."
+	owners: "dana@example.com": _
+}
+```
 
 ### A rule of your own
 

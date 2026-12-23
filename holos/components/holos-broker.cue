@@ -135,6 +135,9 @@ HolosBroker: {
 		if Cluster.broker.publishRule != _|_ {
 			HOLOS_BROKER_PUBLISH_RULE: Cluster.broker.publishRule
 		}
+		if gitProjects.enabled {
+			HOLOS_BROKER_GIT_PROJECTS_FILE: gitProjects.file
+		}
 		if sites.enabled {
 			HOLOS_BROKER_SITES_NAMESPACE: sites.namespace
 		}
@@ -164,6 +167,39 @@ HolosBroker: {
 		connector: {
 			url: [if Cluster.broker.connector.url != _|_ {Cluster.broker.connector.url}, "\(HolosAPI.url)/mcp"][0]
 			cloudReachable: Cluster.broker.connector.cloudReachable
+		}
+	}
+
+	// gitProjects are the projects claimed in git on the cluster
+	// (clusterProjects, collections.cue), which the broker, from 0.22.0,
+	// reports to the console with their members, so that the console shows
+	// them and knows their owners (the Capability_Catalog planning project,
+	// show-projects-claimed-in-git-with-their-owners). The render writes them to
+	// the ConfigMap name, which the broker's pod mounts, so the broker reads
+	// what git says and needs no right on the cluster for it. A platform that
+	// withholds them (Cluster.broker.reportGitProjects) renders that word and
+	// none of them. A claim made as an App object is not in git's collection,
+	// so not here.
+	gitProjects: {
+		let V = strings.Split(version, ".")
+		enabled: strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 22
+		name:    "holos-broker-git-projects"
+		key:     "projects.json"
+		dir:     "/etc/holos-broker/git-projects"
+		file:    "\(dir)/\(key)"
+		report: {
+			if !Cluster.broker.reportGitProjects {withheld: true}
+			if Cluster.broker.reportGitProjects {
+				let P = clusterProjects[Cluster.name]
+				projects: [for NAME in list.SortStrings([for NAME, _ in P {NAME}]) {
+					id: NAME
+					if P[NAME].displayName != _|_ {displayName: P[NAME].displayName}
+					if P[NAME].description != _|_ {description: P[NAME].description}
+					owners: list.SortStrings([for EMAIL, _ in P[NAME].owners {EMAIL}])
+					editors: list.SortStrings([for EMAIL, _ in P[NAME].editors {EMAIL}])
+					viewers: list.SortStrings([for EMAIL, _ in P[NAME].viewers {EMAIL}])
+				}]
+			}
 		}
 	}
 
