@@ -207,9 +207,9 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 		// The pull robot's Secret, which quay's Organization of the
 		// capabilities' images writes into the worker's namespace
 		// (Capabilities.registry).
-		if Capabilities.registry.pull != _|_ {
-			let P = Capabilities.registry.pull
-			ReferenceGrant: (P.name): (#RobotGrant & {secret: {namespace: P.namespace, name: P.name}}).grant
+		if Capabilities.registry.pulls.worker != _|_ {
+			let R = Capabilities.registry
+			ReferenceGrant: (R.pullSecret): (#RobotGrant & {secret: {namespace: R.pulls.worker, name: R.pullSecret}}).grant
 		}
 	}
 

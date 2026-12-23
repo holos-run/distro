@@ -67,7 +67,13 @@ import (
 		// place where a platform engineer picks one. none makes nothing: an
 		// object is checked and kept, and no more. The item that brings a
 		// provider adds its name here.
-		provider: "none"
+		//
+		//   - workloads: agent-substrate runs each Workload as one actor
+		//     (Capabilities.controller), and needs pins.capabilities.controller.
+		provider: *"none" | "agent-substrate"
+		if ID != "workloads" {
+			provider: "none"
+		}
 
 		// access is Limited unless it is set, so that a capability is offered to
 		// nobody by mistake. The rest means what it does in #Capability.
@@ -761,6 +767,21 @@ import (
 
 	if CAP if pins.capabilities.worker != _|_ if temporal.instance != "system" || !list.Contains(components, "temporal-worker-controller") {
 		_capabilities: "\(name) sets pins.capabilities.worker, which needs the system Temporal instance and temporal-worker-controller: set temporal.instance to system (clusters.cue)"
+	}
+
+	// The provider of workloads and its image go together, and the actors need
+	// Substrate, its shim, whose rules keep a person from going around a
+	// workload's sign-in, and claims whose atespace comes from an Atespace
+	// record alone, since only the record names the controller as an editor.
+	if CAP {
+		let WP = [if capabilities.offered.workloads != _|_ {capabilities.offered.workloads.provider}, "none"][0]
+		let ONLY = [if pins.holosController.atespacesOnly != _|_ {pins.holosController.atespacesOnly}, false][0]
+		if (WP == "agent-substrate") != (pins.capabilities.controller != _|_) {
+			_capabilities: "\(name) sets the provider of workloads to agent-substrate, or pins capabilities.controller, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if pins.capabilities.controller != _|_ if !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
+			_capabilities: "\(name) sets pins.capabilities.controller, which needs substrate, substrate-shim and holosController.atespacesOnly (clusters.cue, pins/\(name).cue)"
+		}
 	}
 
 	// Each check below is under if HAP alone, not HAP && ...: CUE does not
@@ -1733,9 +1754,9 @@ clusters: marina: {
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
 	// The capabilities that a project uses with an object of its own
-	// (docs/project-capabilities.md). Nothing makes one yet, so each is limited
-	// to the project that they are tried in, until its milestone is accepted
-	// (Capabilities_And_Controls).
+	// (docs/project-capabilities.md). Each is limited to the project that they
+	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
+	// Workloads run on Agent Substrate, and nothing makes the others yet.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1745,6 +1766,7 @@ clusters: marina: {
 					contact: "the platform team"
 				}
 			}
+			workloads: provider: "agent-substrate"
 		}
 		// Room for Onyx, the largest app that they are written for: five
 		// containers, 2 CPUs and 8 GiB in one workload.

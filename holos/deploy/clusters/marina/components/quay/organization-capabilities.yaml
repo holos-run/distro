@@ -16,6 +16,9 @@ spec:
             - format: DockerConfigJSON
               name: capabilities-pull
               namespace: seabank-previews
+            - format: DockerConfigJSON
+              name: capabilities-pull
+              namespace: capabilities
         - name: push
           role: write
           secrets:

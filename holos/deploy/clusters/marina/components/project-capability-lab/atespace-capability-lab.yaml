@@ -10,5 +10,6 @@ spec:
     deletionPolicy: Orphan
     editors:
         - user:system:serviceaccount:holos-api:holos-api
+        - user:system:serviceaccount:capabilities:capabilities-controller
     owners:
         - user:system:serviceaccount:capability-lab:ate-client

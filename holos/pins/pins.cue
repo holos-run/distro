@@ -859,6 +859,10 @@ import (
 		// in the cluster's own Quay (Capabilities.registry). Unset, no worker
 		// runs. It needs the system Temporal instance (clusters.cue).
 		worker?: #Image
+		// controller is the image of capabilities-controller, which makes the
+		// workloads real on Agent Substrate, in the same Quay. Unset, nothing
+		// does. It needs Substrate and its shim (clusters.cue).
+		controller?: #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

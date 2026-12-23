@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "12cf2c4cc8cb60d24d9199e128a1537f37cfaa0e5ec3096ffc0c691adfe58fb5",
+  "tree": "bd7fb984a474da273a2277080c4db3d209ef51e30973602d1ceb940b2a311f41",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7182,7 +7182,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "2be368f7d482cba35a04d621509349eb16e91b8b0442dd5ab068a962ec1986e0"
+        "sha256": "dc4fc9fff6ac9d2f0918b9b98bd5e15bb9ebdc3f054eb20d4993a3fb5cf8c34d"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -14516,6 +14516,14 @@
       "task": "marina:private-ca:slice"
     },
     {
+      "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-capabilities.yaml",
+      "digest": {
+        "sha256": "dd13319361e419d9c175e57a51c291db793e714a3d7266f79443cb2e361f292b"
+      },
+      "component": "marina:private-ca",
+      "task": "marina:private-ca:slice"
+    },
+    {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-cnpg-system.yaml",
       "digest": {
         "sha256": "73b13bcdc3e616b353cfab560d31733eae9b00081bad9c1a7de3610e682a5d40"
@@ -14606,7 +14614,7 @@
     {
       "path": "clusters/marina/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "ccb4a2066400cf443abf37870131b2328a1c6e603fad99c10c91ef05a132b1ef"
+        "sha256": "928ede096bce480b7026772e8977b0820d4c47f8afaf5fb2e2f0817b00732d55"
       },
       "component": "marina:private-ca",
       "task": "marina:private-ca:slice"
@@ -14654,7 +14662,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/atespace-capability-lab.yaml",
       "digest": {
-        "sha256": "d27c33ce1776b211b86484af71b9852f8c4d0262e8b9723190d9881beadbf2a5"
+        "sha256": "0b8cedf6da1de8dadee8e54b7d2e184d01a4531097c257454f5bf8bf85131b5a"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -14662,7 +14670,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/authorizationpolicy-project-capability-lab.yaml",
       "digest": {
-        "sha256": "fec401c7b947594ab0ae543d5c350397e788cd915e60c932bdcd3bb36b26859b"
+        "sha256": "393f78b8217a9bd73aed172de3835e66ef0f505a950ec95e19aaf850fab1acc5"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -14895,6 +14903,14 @@
       "path": "clusters/marina/components/project-capability-lab/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
         "sha256": "01ea9951a0cb9a77db84cd9a16ed2662d34549595d4bbbaa9fcffd6512192b33"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-capabilities-controller-project.yaml",
+      "digest": {
+        "sha256": "83495ba5bb8c1a39906560bfc0d1a38b32586c47d0e4f246d8215302016c1fc5"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -17486,7 +17502,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "c0ea1274626069c107afd17127393fb899c7da96933d95aaea5103172d073b77"
+        "sha256": "90a97f96f9dbcba12d1eb80b4043fc5576081e82ccc4b57481757e28d15cbed4"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17623,6 +17639,14 @@
       "path": "clusters/marina/components/quay/repository-candidates-components.yaml",
       "digest": {
         "sha256": "f702df77587a1254878e94d29d9971c440c83f963c0970860afa510d52d61719"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-controller.yaml",
+      "digest": {
+        "sha256": "2635c90249f704001ad83fbbb4e00b383b21408cd8b16a4ad4e3ba331681785a"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -18950,7 +18974,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "8ac9134d2a38d3bc51d3406c3cf591ac55a4eebd7c16bf13038c07ff961a2105"
+        "sha256": "df15b6416e87fc369f07fea4fed839a1ceac314658ad05e37034527c9e634c1b"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"

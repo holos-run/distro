@@ -1,5 +1,7 @@
 package holos
 
+import "list"
+
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
 // model, or a preview of a pull request (the Capabilities_And_Controls planning
@@ -24,17 +26,24 @@ Capabilities: {
 	// holos-run/capabilities (Quay.organizations, components/quay.cue), as
 	// holos-api's is (HolosAPI.registry). push writes, and its credential goes
 	// to the management project, for whoever pushes. pull reads, and is the
-	// imagePullSecret of the worker, in the worker's namespace, which the
-	// temporal-worker-controller component renders on the system instance.
+	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
+	// the worker's, which the temporal-worker-controller component renders on
+	// the system instance, and the controller's.
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
-		repositories: worker: "capabilities-worker"
+		repositories: {
+			worker:     "capabilities-worker"
+			controller: "capabilities-controller"
+		}
 		pushSecret: "\(org)-push"
-		if rendered && Temporal.system && Takes["temporal-worker-controller"] {
-			pull: {
-				namespace: Temporal.previews.name
-				name:      "\(org)-pull"
+		pullSecret: "\(org)-pull"
+		pulls: {
+			if rendered && Temporal.system && Takes["temporal-worker-controller"] {
+				worker: Temporal.previews.name
+			}
+			if rendered && controller.enabled {
+				"controller": controller.namespace
 			}
 		}
 	}
@@ -51,6 +60,82 @@ Capabilities: {
 				image:    "\(Quay.host)/\(registry.org)/\(registry.repositories.worker):\(W.version)@\(W.digest)"
 			}
 		}
+	}
+
+	// controller is capabilities-controller, which makes a Workload real as one
+	// Agent Substrate actor, where the pin names its image
+	// (run-a-workload-on-agent-substrate). It has an identity of its own in
+	// Kubernetes and at Substrate, apart from holos-api's, since holos-api's
+	// layers and stacks, which it takes the place of, are removed later.
+	//
+	//   - namespace: its own, the component's name, which no project may take.
+	//     The Services by which a project's workloads name one another are there
+	//     too.
+	//   - principal and spiffeID: how Substrate's API and its router know it.
+	//     Each claim in atespaces names principal as an editor of its atespace
+	//     (components/project), and the router's allowed list has spiffeID
+	//     (components/substrate).
+	//   - logs: the workloads' logs, an API of the cluster that the API server
+	//     passes on (an APIService), so a member reads them with their own
+	//     rights in the project, and the certificate it serves
+	//     (PrivateCA.requesters).
+	let Enabled = enabled
+	let Registry = registry
+	controller: {
+		enabled: [if Enabled {Cluster.pins.capabilities.controller != _|_}, false][0]
+
+		name:      "capabilities-controller"
+		namespace: "capabilities"
+		principal: "user:system:serviceaccount:\(namespace):\(name)"
+		spiffeID:  "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(name)"
+
+		// projectRole is the ClusterRole of holos-run/capabilities that reads
+		// and writes the Secrets a workload uses, bound to the controller in the
+		// namespace of each claim in atespaces and nowhere else.
+		projectRole: "\(name)-project"
+
+		logs: {
+			group:       "logs.\(Capabilities.group)"
+			version:     "v1alpha1"
+			service:     "\(name)-logs"
+			certificate: service
+			dnsNames: [
+				"\(service).\(namespace).svc",
+				"\(service).\(namespace).svc.\(Cluster.network.dnsDomain)",
+			]
+		}
+
+		if enabled {
+			let C = Cluster.pins.capabilities.controller
+			image: "\(Quay.host)/\(Registry.org)/\(Registry.repositories.controller):\(C.version)@\(C.digest)"
+		}
+	}
+
+	// atespaces are the claims in which the controller makes actors, by name:
+	// those that the cluster offers workloads to. Take a project off the list
+	// after its workloads are deleted, since the controller can no longer reach
+	// their actors then. Where workloads are open or withdrawn it is every
+	// claim, since a withdrawn capability keeps what runs.
+	atespaces: {
+		if controller.enabled {
+			let O = Cluster.capabilities.offered.workloads
+			for NAME, _ in clusterProjects[Cluster.name]
+			if O.access != "Limited" || list.Contains([if O.access == "Limited" for P in O.projects {P}], NAME) {
+				(NAME): true
+			}
+		}
+	}
+
+	// shim is what keeps Substrate's shim off the controller's actors, as
+	// HolosAPI.shim does for holos-api's: a workload trusts the identity
+	// headers that its sign-in sets, and the shim would carry any that a caller
+	// wrote. Every actor that the controller makes has one of the prefixes.
+	// policy is a DENY on the shim's Gateway of every host with them, in any
+	// atespace, and the rule of each claim in atespaces names them as notHosts.
+	// The prefixes are not holos-api's, so the rule stays when holos-api's go.
+	shim: {
+		hosts: ["workload-*"]
+		policy: "capabilities-actors-deny"
 	}
 
 	if enabled {

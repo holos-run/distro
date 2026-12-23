@@ -743,10 +743,16 @@ func TestHolosAPIShim(t *testing.T) {
 		for _, c := range claims {
 			name := strings.TrimPrefix(filepath.Base(c), "project-")
 			in := false
+			want := want
 			var allow map[string]any
 			for _, o := range decodeAll(t, c) {
 				if str(o["kind"]) == "Atespace" && slices.Contains(strs(obj(o["spec"])["editors"]), "user:system:serviceaccount:holos-api:holos-api") {
 					in = true
+				}
+				// A claim that may make workloads leaves their actors out too
+				// (TestHolosAPIWorkloads).
+				if str(o["kind"]) == "Atespace" && slices.Contains(strs(obj(o["spec"])["editors"]), workloadsPrincipal) {
+					want = append(slices.Clone(want), "workload-*")
 				}
 				if str(o["kind"]) == "AuthorizationPolicy" && str(obj(o["metadata"])["name"]) == "project-"+name &&
 					str(obj(o["metadata"])["namespace"]) == "substrate-shim" {

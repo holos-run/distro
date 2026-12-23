@@ -6445,7 +6445,10 @@ is then the only way from outside Substrate to a stack's actor:
   `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
   the shim's Gateway, `holos-api-actors-deny`, refuses every `stack-*`,
   `layer-*` and `site-*` host there, and the rule of each claim whose atespace
-  holos-api edits names them as `notHosts`.
+  holos-api edits names them as `notHosts`. The workloads of
+  `capabilities-controller`, `workload-*`, have a DENY of their own,
+  `capabilities-actors-deny`
+  ([docs/project-capabilities.md](../docs/project-capabilities.md)).
 - **Who gets in.** A person with a verified email and a role in the
   stack's project: `get` on `stacks/api`, which the API's viewer role and
   up grant. The server strips every client copy of the identity headers

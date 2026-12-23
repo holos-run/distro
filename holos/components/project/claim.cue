@@ -148,6 +148,17 @@ import (
 	// placeholder an App is made from, never has it.
 	let HolosAPIEdits = P.holosAPI || HolosAPI.atespaces[NAME] != _|_
 
+	// WorkloadsEdit is whether capabilities-controller makes the claim's
+	// workloads (Capabilities.atespaces), and so edits its atespace too.
+	let WorkloadsEdit = Capabilities.atespaces[NAME] != _|_
+
+	// GuardedActors are the names of the actors that are reached through a
+	// sign-in, or not at all, so the claim's rule on the shim leaves them out.
+	let GuardedActors = [
+		if HolosAPIEdits for H in HolosAPI.shim.hosts {H},
+		if WorkloadsEdit for H in Capabilities.shim.hosts {H},
+	]
+
 	// Zone is the claim's zone on the ingress Gateway, *.<project>.<domain>
 	// (IngressGateway.#Claim), which every claim has.
 	let IG = IngressGateway
@@ -807,6 +818,29 @@ import (
 			}
 		}
 
+		// The right of capabilities-controller in the namespace of a claim that
+		// may make workloads: to read the Secrets that a workload names, and to
+		// make the ones that it has generated.
+		if WorkloadsEdit {
+			let C = Capabilities.controller
+			RoleBinding: "\(NAME)-\(C.projectRole)": {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     C.projectRole
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      C.name
+					namespace: C.namespace
+				}]
+			}
+		}
+
 		// The owners' and the editors' kubectl sign-in as objects of the
 		// claim's own, where the authenticator's pin gate is on
 		// (PlatformAuthenticator.groupGrants), in place of an entry in the two
@@ -1001,11 +1035,13 @@ import (
 						// has static sites (HolosAPI.atespaces), each apart from
 						// the other. claimHolosAPI, folded into NAME, has
 						// refused the opt-in where this record is not the only
-						// writer of the policy.
-						if OptedIn || HolosAPIEdits {
+						// writer of the policy. capabilities-controller's
+						// too, where the claim may make workloads.
+						if OptedIn || HolosAPIEdits || WorkloadsEdit {
 							editors: [
 								if OptedIn {MA.principal},
 								if HolosAPIEdits {HolosAPI.principal},
+								if WorkloadsEdit {Capabilities.controller.principal},
 							]
 						}
 
@@ -1147,15 +1183,16 @@ import (
 					// A claim whose atespace holos-api edits admits none of
 					// holos-api's actors (HolosAPI.shim): a stack and a
 					// static site are reached through the gate alone, and a
-					// layer holds the owner's credentials.
+					// layer holds the owner's credentials. Nor any of
+					// capabilities-controller's (Capabilities.shim).
 					let R = ShimAtespace.rule
 					rules: [
-						if !HolosAPIEdits {R},
-						if HolosAPIEdits {
+						if len(GuardedActors) == 0 {R},
+						if len(GuardedActors) > 0 {
 							from: R.from
 							to: [{operation: {
 								hosts:    R.to[0].operation.hosts
-								notHosts: HolosAPI.shim.hosts
+								notHosts: GuardedActors
 							}}]
 							when: R.when
 						},

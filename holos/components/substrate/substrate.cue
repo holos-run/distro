@@ -259,7 +259,8 @@ let ConfigHashes = {
 // Substrate shim's gateway, through which people reach actors, kagent's
 // controller, kubectl ate proxy, and each enabled deployment provider's
 // Substrate identity, such as machines-api's where it is on the apps' request
-// path. The gateway's identity is AteGateway's
+// path, and capabilities-controller's, which carries the requests to a
+// project's workloads (Capabilities.controller). The gateway's identity is AteGateway's
 // (components/substrate-shim.cue), the one its Deployment's certificate is
 // issued for and its Gateway's service account annotation names; the shared
 // ingress Gateway is not on the list. The unification below fails the render
@@ -271,7 +272,7 @@ let ConfigHashes = {
 // admins and Argo CD's application controller, that is, whatever merges to
 // main, hold it (substrate.cue, proxyClient). Without it the router refuses the client's
 // certificate, and kubectl ate proxy fails with "tls: unknown certificate".
-let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress])
+let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress, [if Capabilities.controller.enabled {Capabilities.controller.spiffeID}]])
 
 // ProviderIngress are the enabled deployment providers' identities on the
 // allowed list (#Platform.substrate.identity, providers/apps; ProviderPlatforms,
