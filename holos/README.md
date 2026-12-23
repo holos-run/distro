@@ -6460,9 +6460,55 @@ them):
   (`HolosAPI.atespaces`), whether or not the claim sets `holosAPI: true`.
 - **The shim.** `site-*` joins `stack-*` and `layer-*` in the DENY policy and
   the claims' `notHosts`, so a page is reached through the gate alone.
-- **The offer.** `providers: holosAPI: capabilities: ["static-sites"]` in
+- **The offer.** `providers: holosAPI: capabilities: "static-sites": {}` in
   `clusters.cue` renders the Capability `static-sites` in `holos-api`, whose
   Ready condition says whether static sites would work.
+
+#### The admission rule of your own capability
+
+A capability the platform team built is used with `kubectl`, so holos-api is
+not there to ask whether a project may use it. `#CapabilityAdmission`
+(`components/capability-admission.cue`) makes a rule that the API server asks
+in its place, a `ValidatingAdmissionPolicy` with two bindings. Add it to the
+component that installs the kinds, and not to what registers the capability in
+`clusters.cue`, so the rule stays when the registration goes:
+
+```cue
+_Resources: #Resources & (#CapabilityAdmission & {
+	capability: "widgets"
+	resources: [{group: "example.com", resource: "widgets"}]
+}).out
+```
+
+The Capability object says who may use it, and the rule holds that for
+everyone, Argo CD and agents included:
+
+| A project may | Available and enabled | Not available, not enabled, or withdrawn | Object deleted |
+| --- | --- | --- | --- |
+| make a new one | yes | no | no |
+| change or scale one | yes | no | yes |
+| change its metadata or status, or delete it | yes | yes | yes |
+
+- **Keep the object until nobody has one.** Without it the rule cannot stop a
+  change. Set `access: "Withdrawn"` first, and remove the entry last. A create
+  is then refused with the API server's own words, `no params found`.
+- **A frozen object held in Git** shows as a failed sync when its manifest
+  changes.
+- **A controller that writes the spec or the scale** of the kind's objects
+  needs its ServiceAccount in `exempt`, such as
+  `system:serviceaccount:kube-system:horizontal-pod-autoscaler`. It may change
+  what is there, and make nothing new where the project may not. A controller
+  that writes the status and finalizers alone needs nothing.
+- **A project is a namespace whose `holos.run/project` label is its own
+  name.** A namespace with the label of another, such as the Secrets Manager's,
+  is refused. The rule does not look at a namespace with no such label, which
+  is the platform team's.
+- **Each change of the rule needs a look at `Enforced`.** holos-api sets that
+  condition of the Capability when the rule covers each of its resources. It
+  does not read the rule's expressions.
+
+rendertest's `TestCapabilityAdmission` checks each cell of the table in a real
+API server.
 
 ### machines-api
 

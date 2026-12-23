@@ -1,0 +1,184 @@
+package holos
+
+import (
+	"encoding/json"
+	"strings"
+)
+
+// #CapabilityAdmission is the admission rule of a capability the platform
+// team built (the Capability_Catalog planning project), whose kinds people,
+// agents and Argo CD write with the Kubernetes API: one
+// ValidatingAdmissionPolicy and its two bindings, which hold what the
+// Capability object says of who may use it. holos-api asks the same question
+// for the kinds that only it writes, such as StaticSite, which need no rule.
+//
+// It is part of what installs the kinds, and not of what registers the
+// capability (providers.holosAPI.capabilities, clusters.cue), so the rule
+// stays when the registration goes. The component that installs the kinds adds
+// out to its resources:
+//
+//	_Resources: #Resources & (#CapabilityAdmission & {
+//		capability: "widgets"
+//		resources: [{group: "example.com", resource: "widgets"}]
+//	}).out
+//
+// What it holds, for each project, a namespace whose holos.run/project label
+// is its own name:
+//
+//   - A create is refused unless the capability is available to the project
+//     and enabled for it: the access is Open, or Limited with the project in
+//     projects, and it is on by default or the project is in enabledProjects.
+//     Without the object, or once the object is being deleted, every create
+//     is refused.
+//   - A change is refused in the same cases, so what a project made keeps
+//     running as it is. A write that changes the metadata or the status alone
+//     always passes, so labels, finalizers and controllers go on. Without the
+//     object a change passes: the API server refuses a write whose parameter
+//     is missing before the rule can look at it, and a finalizer could then
+//     never be removed. So keep the object, with access Withdrawn, until
+//     nobody has one.
+//   - A change of the scale subresource is a change. A write of the status
+//     subresource, a read and a delete are never refused.
+//   - A namespace with the project label of another, as the Secrets Manager
+//     and the data services make, is no project, and is refused the same. One
+//     with no such label belongs to the platform team, and the rule does not
+//     look at it.
+//
+// It holds for everyone, Argo CD and agents included: an instance held in Git
+// shows as a failed sync while it is frozen. exempt is for a controller that
+// writes the spec, or the scale, of an object that is there.
+//
+// holos-api reports the rule as the condition Enforced of the Capability. It
+// takes only this shape for it: no match conditions, since it cannot read
+// them; a binding by the object's name, with parameterNotFoundAction Deny for
+// a create; and the scale covered. It does not read the CEL.
+#CapabilityAdmission: {
+	// capability is the ID of the capability, the Capability's name.
+	capability: strings.MaxRunes(63) & =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+	// resources are the kinds it holds, each namespaced: the resources of
+	// the Capability.
+	resources: [_, ...] & [...{
+		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$" & !=HolosAPI.group
+		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+	}]
+	// exempt are the ServiceAccounts that may change an object whatever the
+	// capability says, for a controller that writes its own objects' spec.
+	// They may not create one where a project may not.
+	exempt: [...=~"^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"]
+
+	// policy is the policy's name, and the start of its bindings' names.
+	policy: "capability-\(capability)"
+
+	let CAPABILITY = capability
+	let KINDS = resources
+	let EXEMPT = exempt
+	let POLICY = policy
+	let LABEL = "holos.run/project"
+	let WAVE = {"argocd.argoproj.io/sync-wave": "-1"}
+
+	// The refusal's words are holos-api's (capabilityRefusal,
+	// internal/provider/holos/capabilityaccess.go of holos-run/holos-api),
+	// which the console says too: a change here is a change there.
+	let CANNOT = " cannot use the capability \(CAPABILITY) on the cluster \(Cluster.name): "
+
+	// Rules match the operations on the kinds and, for a change, on their
+	// scale.
+	let Rules = {
+		operations: [...string]
+		scale: bool
+		out: [for R in KINDS {
+			apiGroups: [R.group]
+			apiVersions: ["*"]
+			"operations": operations
+			"resources": [R.resource, if scale {"\(R.resource)/scale"}]
+			scope: "Namespaced"
+		}]
+	}
+	let Projects = {matchExpressions: [{key: LABEL, operator: "Exists"}]}
+
+	// out are the rule's objects, in the wave before the kinds, so it holds
+	// before a kind it matches is served.
+	out: {...}
+	if !HolosAPI.enabled {
+		out: "the admission rule of the capability \(CAPABILITY) needs holos-api, which holds the Capability it reads, and the cluster \(Cluster.name) does not run it: without its kind every write is refused (pins/\(Cluster.name).cue)"
+	}
+	out: {
+		ValidatingAdmissionPolicy: (POLICY): {
+			metadata: annotations: WAVE
+			spec: {
+				failurePolicy: "Fail"
+				paramKind: {apiVersion: "\(HolosAPI.group)/v1alpha1", kind: "Capability"}
+				matchConstraints: {
+					namespaceSelector: Projects
+					resourceRules: (Rules & {operations: ["CREATE", "UPDATE"], scale: true}).out
+				}
+				variables: [
+					{name: "project", expression: "namespaceObject.metadata.?labels[?'\(LABEL)'].orValue('')"},
+					// A capability that is being deleted is gone, as holos-api
+					// reads it.
+					{name: "gone", expression: "has(dyn(params).metadata.deletionTimestamp)"},
+					{name: "contact", expression: "params.?spec.?contact.orValue('') == '' ? 'your platform team' : params.spec.contact"},
+					{name: "access", expression: "params.?spec.?access.orValue('')"},
+					{name: "available", expression: "variables.access == 'Open' || (variables.access == 'Limited' && variables.project in params.spec.?projects.orValue([]))"},
+					{name: "enabled", expression: "params.?spec.?enabledByDefault.orValue(true) || variables.project in params.spec.?enabledProjects.orValue([])"},
+					// same is whether a change leaves all but the metadata and
+					// the status as it was: every field at the top, since a
+					// kind need not have a spec.
+					{name: "same", expression: strings.Join([
+						"dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k]))",
+						"dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))",
+					], " && ")
+					},
+					// why says why the project may not use it, and is empty when
+					// it may.
+					{name: "why", expression: strings.Join([
+						"variables.gone ? 'the cluster does not offer it. Ask ' + variables.contact + '.'",
+						"variables.access == 'Withdrawn' ? 'the platform team is taking it away. Ask ' + variables.contact + '.'",
+						"!variables.available ? 'it is limited to other projects. Ask ' + variables.contact + '.'",
+						"!variables.enabled ? 'it is not enabled for the project. An owner of the project enables it in the Holos console, or ask ' + variables.contact + '.'",
+						"''",
+					], " : ")
+					},
+				]
+				validations: [{
+					expression: strings.Join([
+						"(request.operation == 'UPDATE' && (variables.gone || variables.same || request.userInfo.username in \(json.Marshal(EXEMPT))))",
+						"(variables.project == request.namespace && variables.why == '')",
+					], " || ")
+					message: "The project cannot use the capability \(CAPABILITY) on the cluster \(Cluster.name)."
+					messageExpression: strings.Join([
+						"variables.project == request.namespace",
+						" ? 'The project ' + variables.project + '\(CANNOT)' + variables.why",
+						" : 'The namespace ' + request.namespace + '\(CANNOT)it is not a project. Use the namespace of a project.'",
+					], "")
+					reason: "Forbidden"
+				}]
+			}
+		}
+		// Two bindings, since what a missing object means is a binding's to
+		// say: it refuses a create, and passes a change.
+		ValidatingAdmissionPolicyBinding: {
+			for B in [
+				{name: "create", operations: ["CREATE"], scale: false, missing: "Deny"},
+				{name: "change", operations: ["UPDATE"], scale: true, missing: "Allow"},
+			] {
+				"\(POLICY)-\(B.name)": {
+					metadata: annotations: WAVE
+					spec: {
+						policyName: POLICY
+						validationActions: ["Deny"]
+						matchResources: {
+							namespaceSelector: Projects
+							resourceRules: (Rules & {operations: B.operations, scale: B.scale}).out
+						}
+						paramRef: {
+							name:                    CAPABILITY
+							namespace:               HolosAPI.namespace
+							parameterNotFoundAction: B.missing
+						}
+					}
+				}
+			}
+		}
+	}
+}
