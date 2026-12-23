@@ -288,8 +288,8 @@ later.
   the email addresses of its owners, editors and viewers. It sends all of them
   within about two minutes of a sync that changes one, and once an hour.
 - **Who sees it.** Each member of the console's organization sees the project
-  and its owners. Only the project's owners, and the organization's, see the
-  editors and viewers.
+  and its owners. Only the project's owners, the organization's owners and the
+  staff of Holos see the editors and viewers.
 - **Who is an owner.** The console knows an owner by the email address of their
   account, once it is verified. An owner with no account is shown, and can do
   nothing in the console.
