@@ -780,7 +780,7 @@ HolosAPI: #HolosAPI
 	// the words and the resource that are the same on every cluster.
 	capabilities: {
 		if enabled {
-			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): C}
+			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): (#CapabilitySpecOf & {in: C}).out}
 			if staticSites.offered {
 				"static-sites": {
 					displayName: *"Static sites" | string

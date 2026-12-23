@@ -1,0 +1,69 @@
+package rendertest
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+// TestCapabilitySpecHasNoEmptyList checks that the spec of a Capability never
+// has an empty list of projects, in the two places that make one. An apply
+// leaves such a list on the object with no owner. Once the capability becomes
+// Open or on by default, the API server refuses each later apply, and Argo CD
+// shows Synced (#CapabilitySpecOf).
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run cue", toolsVar)
+	}
+	clusters, err := os.ReadFile("../clusters.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each capability that marina limits to capability-lab, off by default.
+	const limited = `projects: ["capability-lab"]
+					contact: "the platform team"`
+	if n := strings.Count(string(clusters), limited); n != 1 {
+		t.Fatalf("clusters.cue limits marina's capabilities in %d places, want 1", n)
+	}
+	files := map[string]string{
+		"clusters.cue": strings.Replace(string(clusters), limited, limited+"\nenabledByDefault: false", 1),
+		"capability_spec_case.cue": `package holos
+
+clusters: marina: providers: holosAPI: capabilities: "spec-case": {
+	access:           "Limited"
+	enabledByDefault: false
+	instructions:     "---\nname: spec-case\ndescription: A test.\n---\n"
+}
+`,
+	}
+	for _, tc := range []struct{ expr, id, projects string }{
+		{"Capabilities.offered", "caches", "[capability-lab]"},
+		{"HolosAPI.capabilities", "spec-case", "<nil>"},
+	} {
+		t.Run(tc.expr, func(t *testing.T) {
+			t.Parallel()
+			out, err := run(module(t, files), "cue", "export", "-t", "clusterName=marina", "-e", tc.expr, "./components", "--out", "json")
+			var specs map[string]map[string]any
+			if err == nil {
+				err = json.Unmarshal([]byte(out), &specs)
+			}
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			spec := specs[tc.id]
+			if spec["access"] != "Limited" || spec["enabledByDefault"] != false {
+				t.Errorf("the spec does not say its access and its default: %v", spec)
+			}
+			if got := fmt.Sprint(spec["projects"]); got != tc.projects {
+				t.Errorf("projects is %s, want %s", got, tc.projects)
+			}
+			if got, ok := spec["enabledProjects"]; ok {
+				t.Errorf("enabledProjects is %v, want none", got)
+			}
+		})
+	}
+}
