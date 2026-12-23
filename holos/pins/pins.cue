@@ -612,6 +612,11 @@ import (
 		// (Capabilities.buckets), docker.io/rustfs/rustfs's tag and index digest,
 		// set exactly where in-cluster is the provider of buckets (clusters.cue).
 		rustfs?: #Image
+		// opensearch is the image of each search index (Capabilities.search),
+		// docker.io/opensearchproject/opensearch's tag and index digest, set exactly
+		// where in-cluster is the provider of search-indexes (clusters.cue). A new
+		// one starts each search index again on its files.
+		opensearch?: #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA
