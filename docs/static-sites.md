@@ -14,7 +14,7 @@ A static site is an HTML page, or a whole folder of pages with their styles,
 scripts and images, that Claude publishes through the cluster's
 Holos API, at `https://<site>.<project>.sites.<ingress domain>`. The project's
 owners and editors publish, all its members open every site, and a site can
-name more people by email. Once a cluster offers static sites, every project
+name more people by email, for good or until a time. Once a cluster offers static sites, every project
 claimed in Git on it has them (`holos/projects/`), with no step of its own. A
 project claimed through the console has them too, from its `ProjectRoot`. An
 app of the Machines service never does.
@@ -224,6 +224,25 @@ not show in the browser's address bar, holos-api does not log it, and the page
 does not send it to another service as a referrer. The scripts of the page can
 read it. If you log the requests of the ingress Gateway, leave out the paths under
 `/.holos/open/`.
+
+### Share a site for a limited time
+
+An owner or an editor asks Claude to share a site with a person by email, such as
+"share this with noor@example.com until Friday". The end is optional. Without one,
+the person can open the site until somebody removes them. To change the end,
+share the site with the same person again. A share with no end then makes the
+access lasting.
+
+holos-api compares the end with its clock at each request, so the access ends on
+time, for a page that is open too. What the browser shows already stays until the
+reader leaves it or loads it again. The person then gets "This site is not shared
+with you". Ask Claude who can open the site to see each person and when their
+access ends.
+
+A platform owner with no role in the project gives themselves access in the same
+way, and decides for how long.
+
+An end is for a person on a site's own list. A role in the project has none.
 
 ### A site that grows
 
