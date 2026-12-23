@@ -331,7 +331,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// root's, to report DELETED once it is gone, and one made by hand that a
 	// claim adopts, with the marker ConfigMap in it, by its name. It patches
 	// Namespaces, which namespaceLabel, below, holds to the one label key
-	// that marks a namespace for adoption, and deletes ClusterRoles, which
+	// that marks a namespace for adoption and to what the owners of a project
+	// claimed in Git enabled, and deletes ClusterRoles, which
 	// release, below, holds to a released project's writes identity grant.
 	ClusterRole: (B.role): {
 		metadata: labels: B.labels
@@ -469,6 +470,11 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// hand carries none of those. The broker marks one when an owner
 	// confirmed the hand over and it holds the marker (B.adoptMarker), and
 	// kro-child-guard then lets KRO take it over (components/kro).
+	//
+	// Beside the label it lets the broker write the two annotations of what
+	// the project's owners enabled (ProjectRoot.enabledCapabilities), on the
+	// namespace of a project claimed in Git alone: one whose
+	// holos.run/project label is its own name, and which no root made.
 	ValidatingAdmissionPolicy: (B.namespaceLabel): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -484,28 +490,40 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			let OL = "oldObject.metadata.?labels.orValue({})"
 			let A = B.adoptLabel
 
-			// changed is whether the request sets, changes or takes away
-			// the label.
-			variables: [{name: "changed", expression: "('\(A)' in \(L)) != ('\(A)' in \(OL)) || \(L)[?'\(A)'].orValue('') != \(OL)[?'\(A)'].orValue('')"}]
+			let AN = "object.metadata.?annotations.orValue({})"
+			let OAN = "oldObject.metadata.?annotations.orValue({})"
+			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation])
+
+			variables: [
+				// changed is whether the request sets, changes or takes away
+				// the label.
+				{name: "changed", expression: "('\(A)' in \(L)) != ('\(A)' in \(OL)) || \(L)[?'\(A)'].orValue('') != \(OL)[?'\(A)'].orValue('')"},
+				// git is whether the namespace is a project's that Git claims.
+				{name: "git", expression: "request.operation == 'UPDATE' && \(OL)[?'holos.run/project'].orValue('') == request.name && !('\(PR.namespaceLabel)' in \(OL))"},
+			]
 			validations: [
 				{
 					expression:        "request.operation == 'UPDATE' && request.?subResource.orValue('') == ''"
-					messageExpression: "'The platform broker may not ' + request.operation.lowerAscii() + ' Namespace ' + request.name + (request.?subResource.orValue('') != '' ? '/' + request.subResource : '') + ': it changes one label of a Namespace, and nothing else'"
+					messageExpression: "'The platform broker may not ' + request.operation.lowerAscii() + ' Namespace ' + request.name + (request.?subResource.orValue('') != '' ? '/' + request.subResource : '') + ': it changes one label of a Namespace, or what the owners of a project claimed in Git enabled, and nothing else'"
 					reason:            "Forbidden"
 				},
 				{
 					expression: strings.Join([
 						"object.spec == oldObject.spec",
-						for F in ["annotations"] {
-							"object.metadata.?\(F).orValue({}) == oldObject.metadata.?\(F).orValue({})"
-						},
+						"\(AN).all(k, k in \(CHOICES) || (k in \(OAN) && \(OAN)[k] == \(AN)[k]))",
+						"\(OAN).all(k, k in \(CHOICES) || k in \(AN))",
 						for F in ["finalizers", "ownerReferences"] {
 							"object.metadata.?\(F).orValue([]) == oldObject.metadata.?\(F).orValue([])"
 						},
 						"\(L).all(k, k == '\(A)' || (k in \(OL) && \(OL)[k] == \(L)[k]))",
 						"\(OL).all(k, k == '\(A)' || k in \(L))",
 					], " && ")
-					messageExpression: "'The platform broker may change only the label \(A) of Namespace ' + request.name + ', and nothing else of it'"
+					messageExpression: "'The platform broker may change only the label \(A) of Namespace ' + request.name + ', and what its owners enabled, and nothing else of it'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "variables.git || \(CHOICES).all(k, \(AN)[?k] == \(OAN)[?k])"
+					messageExpression: "'The platform broker may not say what the owners of Namespace ' + request.name + ' enabled: it is not the namespace of a project claimed in Git'"
 					reason:            "Forbidden"
 				},
 				{
@@ -587,6 +605,49 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
 			policyName: B.adoptGuard
+			validationActions: ["Deny"]
+		}
+	}
+
+	// choicesGuard holds who sets, changes or takes away what a project's
+	// owners enabled (ProjectRoot.enabledCapabilities) on a Namespace: KRO, from
+	// the root, on a root's own, and the broker, which namespaceLabel holds
+	// to the namespace of a project claimed in Git. The site's owners are
+	// refused too: they enable a capability for a project in its Capability,
+	// in Git.
+	ValidatingAdmissionPolicy: (B.choicesGuard): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [""]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE"]
+				resources: ["namespaces", "namespaces/status", "namespaces/finalize"]
+			}]
+			let EC = PR.enabledCapabilities
+			let Same = {
+				key: string
+				out: "object.metadata.?annotations[?'\(key)'] == (request.operation == 'CREATE' ? optional.none() : oldObject.metadata.?annotations[?'\(key)'])"
+			}
+			matchConditions: [{
+				name:       "changed"
+				expression: "!(\((Same & {key: EC.annotation}).out) && \((Same & {key: EC.revisionAnnotation}).out))"
+			}]
+			validations: [{
+				expression: strings.Join([
+					"request.userInfo.username == '\(B.username)'",
+					"(request.userInfo.username == '\(KRO.admission.users.kro)' && object.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == request.name && \((Same & {key: EC.revisionAnnotation}).out))",
+				], " || ")
+				messageExpression: "'Only the platform broker, or KRO on the namespace of a project root, may set, change or take away what the owners of Namespace ' + request.name + ' enabled: an owner of the project enables a capability in the Holos console, and a platform owner in its Capability, in Git'"
+				reason:            "Forbidden"
+			}]
+		}
+	}
+	ValidatingAdmissionPolicyBinding: (B.choicesGuard): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		spec: {
+			policyName: B.choicesGuard
 			validationActions: ["Deny"]
 		}
 	}

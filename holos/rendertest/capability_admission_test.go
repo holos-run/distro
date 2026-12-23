@@ -134,11 +134,17 @@ func TestCapabilityAdmission(t *testing.T) {
 		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}},
 	})
 	// acme and other are projects. borrowed carries acme's label, as the
-	// Secrets Manager's namespace for acme does, and platform none.
-	for ns, project := range map[string]string{"holos-api": "", "acme": "acme", "other": "other", "borrowed": "acme", "platform": ""} {
+	// Secrets Manager's namespace for acme does, and platform none. The owners
+	// of chosen enabled the capability, and those of acme two others whose
+	// names have its own in them.
+	chose := map[string]string{"chosen": "gadgets,widgets", "acme": "my-widgets,widgets-two"}
+	for ns, project := range map[string]string{"holos-api": "", "acme": "acme", "other": "other", "chosen": "chosen", "borrowed": "acme", "platform": ""} {
 		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}}
 		if project != "" {
 			setLabel(o, "holos.run/project", project)
+		}
+		if v := chose[ns]; v != "" {
+			meta(o)["annotations"] = map[string]any{"holos.run/enabled-capabilities": v}
 		}
 		s.create(o)
 	}
@@ -154,7 +160,7 @@ func TestCapabilityAdmission(t *testing.T) {
 			"data":     map[string]any{"color": "red"}}
 	}
 	// What each namespace has from before the rule.
-	for _, ns := range []string{"acme", "other", "borrowed", "platform"} {
+	for _, ns := range []string{"acme", "other", "chosen", "borrowed", "platform"} {
 		s.create(widget(ns, "made"))
 		s.create(setting(ns, "made"))
 	}
@@ -253,16 +259,18 @@ func TestCapabilityAdmission(t *testing.T) {
 			prepare: func() {
 				offer(map[string]any{"contact": "the widgets team", "access": "Limited", "projects": []any{"acme"}})
 			},
-			refused: map[string]string{"other": limited}},
+			refused: map[string]string{"other": limited, "chosen": limited}},
 		{name: "limited to a thousand projects", frozen: true,
 			prepare: func() {
 				offer(map[string]any{"contact": "the widgets team", "access": "Limited", "projects": append(many[:999:999], "other")})
 			},
-			refused: map[string]string{"acme": limited}},
+			refused: map[string]string{"acme": limited, "chosen": limited}},
 		{name: "limited to none", frozen: true,
 			// A message holds no line break, and this contact has one.
 			prepare: func() { offer(map[string]any{"contact": "the\nwidgets team", "access": "Limited"}) },
-			refused: map[string]string{"acme": limited, "other": limited}},
+			refused: map[string]string{"acme": limited, "other": limited, "chosen": limited}},
+		// The project of enabledProjects and the one whose owners enabled it
+		// have it.
 		{name: "off by default", frozen: true,
 			prepare: func() {
 				offer(map[string]any{"contact": "the widgets team", "enabledByDefault": false, "enabledProjects": []any{"other"}})
@@ -273,12 +281,12 @@ func TestCapabilityAdmission(t *testing.T) {
 			prepare: func() {
 				offer(map[string]any{"contact": "the widgets team", "access": "Limited", "projects": []any{"other"}, "enabledByDefault": false, "enabledProjects": []any{"acme"}})
 			},
-			refused: map[string]string{"acme": limited, "other": off}},
+			refused: map[string]string{"acme": limited, "other": off, "chosen": limited}},
 		{name: "withdrawn", frozen: true,
 			prepare: func() { offer(map[string]any{"access": "Withdrawn"}) },
 			refused: map[string]string{
 				"acme":  "the platform team is taking it away. Ask your platform team.",
-				"other": "the platform team is taking it away. Ask your platform team."}},
+				"other": "the platform team is taking it away. Ask your platform team.", "chosen": "the platform team is taking it away. Ask your platform team."}},
 		{name: "being deleted",
 			prepare: func() {
 				offer(map[string]any{"contact": "the widgets team"})
@@ -291,7 +299,7 @@ func TestCapabilityAdmission(t *testing.T) {
 					t.Fatalf("delete the capability: %d %s", code, msg)
 				}
 			},
-			refused: map[string]string{"acme": gone, "other": gone}},
+			refused: map[string]string{"acme": gone, "other": gone, "chosen": gone}},
 		{name: "deleted",
 			prepare: func() {
 				o := s.get(capability)
@@ -300,13 +308,13 @@ func TestCapabilityAdmission(t *testing.T) {
 					t.Fatalf("let the capability go: %d %s", code, msg)
 				}
 			},
-			refused: map[string]string{"acme": missing, "other": missing}},
+			refused: map[string]string{"acme": missing, "other": missing, "chosen": missing}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.prepare()
 			// The API server reads the Capability from a watch.
 			waitFor(t, "the rule to see the capability", func() bool {
-				for _, p := range []string{"acme", "other"} {
+				for _, p := range []string{"acme", "other", "chosen"} {
 					if msg := create(widget(p, "new"), ann); (msg == "") != (c.refused[p] == "") || !strings.Contains(msg, c.refused[p]) {
 						return false
 					}
@@ -325,7 +333,7 @@ func TestCapabilityAdmission(t *testing.T) {
 					t.Errorf("%s: refused with %q; want %q", what, got, want)
 				}
 			}
-			for _, p := range []string{"acme", "other"} {
+			for _, p := range []string{"acme", "other", "chosen"} {
 				no := c.refused[p]
 				if no != "" && no != missing {
 					no = "The project " + p + " cannot use the capability widgets on the cluster marina: " + no

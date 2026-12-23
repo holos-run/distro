@@ -262,7 +262,7 @@ capability in `holos/clusters.cue` change that:
 | `access` | `"Open"`, every project, unless set. `"Limited"`, the projects in `projects`. `"Withdrawn"`, none. |
 | `projects` | the IDs of the projects, only with `"Limited"`. An empty list is no project. |
 | `enabledByDefault` | `true` unless set. With `false`, only the projects in `enabledProjects` have it. |
-| `enabledProjects` | the IDs of the projects you turn it on for, only with `enabledByDefault: false`. It makes nothing available to a project that `access` leaves out. |
+| `enabledProjects` | the IDs of the projects you turn it on for, only with `enabledByDefault: false`. An owner of a project can also [enable it in the console](platform-broker.md#what-the-projects-owners-enabled). It makes nothing available to a project that `access` leaves out. |
 
 ```cue
 providers: holosAPI: capabilities: "static-sites": {

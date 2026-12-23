@@ -15,7 +15,8 @@ import "list"
 //     select the namespaces that carry a root by, in the mesh as a
 //     ProjectClaim's (Istio.ambient), labelled holos.run/project with
 //     the root's name, and annotated with the project's name and description
-//     (details);
+//     (details) and the capabilities its owners enabled
+//     (enabledCapabilities);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole
 //     admin and of the editor group to edit; the viewer group is bound to
@@ -288,6 +289,25 @@ ProjectRoot: {
 	details: {
 		displayName: {field: "displayName", annotation: "holos.run/display-name", max: 63}
 		description: {field: "description", annotation: "holos.run/description", max: 500}
+	}
+
+	// enabledCapabilities are the capabilities that the project's owners
+	// enabled on this cluster in the console (Capability_Catalog,
+	// a-project-owner-enables-a-capability), which the platform broker writes
+	// from the console's owner-change record, as the details, and which the
+	// definition writes to the root's namespace as one annotation, joined with
+	// commas. Neither makes a capability available: the Capability still says
+	// which projects may use it. holos-api and #CapabilityAdmission read the
+	// annotation. A project claimed in Git has no root: the broker writes the
+	// annotation on its namespace itself, with the revision it came from
+	// beside it. HolosBroker.choicesGuard holds who writes the two. max is the
+	// most a record lists, and pattern the ID of a capability.
+	enabledCapabilities: {
+		field:              "enabledCapabilities"
+		annotation:         "holos.run/enabled-capabilities"
+		revisionAnnotation: "console.holos.run/enabled-capabilities-revision"
+		max:                200
+		pattern:            "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
 	}
 
 	// maxOwners is the most owners a root lists, and maxMembers the most

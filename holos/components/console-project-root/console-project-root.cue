@@ -121,6 +121,11 @@ _Resources: #Resources & {
 					// create. The Namespace carries both as annotations.
 					(R.details.displayName.field): #"string | maxLength=\#(R.details.displayName.max) description="The project's name for people, one line: set by the platform broker alone, from the console.""#
 					(R.details.description.field): #"string | maxLength=\#(R.details.description.max) description="What the project is for, in its owners' words: set by the platform broker alone, from the console.""#
+					// What the project's owners enabled
+					// (ProjectRoot.enabledCapabilities), which only the
+					// platform broker writes, and none on create. The
+					// Namespace carries it as an annotation.
+					(R.enabledCapabilities.field): #"[]string | maxItems=\#(R.enabledCapabilities.max) description="The IDs of the capabilities that the project's owners enabled on this cluster, sorted, each once: set by the platform broker alone, from the console.""#
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
 					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
@@ -167,6 +172,10 @@ _Resources: #Resources & {
 								// people and the agents that read the cluster,
 								// and empty where the console holds none.
 								for DETAIL in R.details {(DETAIL.annotation): "${schema.spec.?\(DETAIL.field).orValue('')}"}
+
+								// What its owners enabled, for holos-api and
+								// the admission rules of the capabilities.
+								(R.enabledCapabilities.annotation): "${schema.spec.?\(R.enabledCapabilities.field).orValue([]).join(',')}"
 
 								// Before the atespace on the way down: a
 								// deleted StaticSite holds the Namespace until
@@ -940,7 +949,8 @@ _Resources: #Resources & {
 	//     owner;
 	//   - only the platform broker, as itself, changes its owners, editors,
 	//     viewers and ownersRevision, its name and description
-	//     (ProjectRoot.details), and its release fields
+	//     (ProjectRoot.details), what its owners enabled
+	//     (ProjectRoot.enabledCapabilities), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -952,7 +962,7 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     name or description, no release field, no
+	//     name or description, no enabled capability, no release field, no
 	//     finalizer, no owner reference and none of KRO's labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
@@ -969,7 +979,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1080,7 +1090,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1093,6 +1103,14 @@ _Resources: #Resources & {
 				expression:        "!variables.write || variables.members.all(e, e.matches('\(R.emailPattern)'))"
 				message:           "Each owner, editor and viewer of a \(R.kind) is an email address in lower case."
 				messageExpression: "'The member ' + variables.members.filter(e, !e.matches('\(R.emailPattern)'))[0] + ' of ' + variables.what + ' is not an email address in lower case.'"
+				reason:            "Invalid"
+			},
+			// A comma in one would make two of it in the annotation.
+			{
+				let Enabled = "object.spec.?\(R.enabledCapabilities.field).orValue([])"
+				expression:        "!variables.write || \(Enabled).all(c, c.matches('\(R.enabledCapabilities.pattern)'))"
+				message:           "Each enabled capability of a \(R.kind) is the ID of one."
+				messageExpression: "'The enabled capability ' + \(Enabled).filter(c, !c.matches('\(R.enabledCapabilities.pattern)'))[0] + ' of ' + variables.what + ' is not the ID of a capability.'"
 				reason:            "Invalid"
 			},
 			// Each list, then between the lists: one search of every member

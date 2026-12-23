@@ -45,13 +45,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -118,7 +118,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -595,6 +595,24 @@ func TestProjectRootPolicies(t *testing.T) {
 		o["spec"].(map[string]any)[f] = "x"
 		do("a root created with "+f, "POST", o, false, ann, "a root is created", false)
 	}
+	// What the owners enabled, which the broker alone writes too.
+	withEnabled := func(ids ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["enabledCapabilities"] = ids
+		return o
+	}
+	most := []any{}
+	for i := range 200 {
+		most = append(most, fmt.Sprintf("a-capability-with-a-name-as-long-as-the-name-of-one-can-be-%04d", i))
+	}
+	do("the broker sets the enabled capabilities at the same revision", "PUT", withEnabled("cache", "database"), true, broker, "", false)
+	do("the broker enables the most capabilities", "PUT", withEnabled(most...), true, broker, "", false)
+	do("the broker enables two in one", "PUT", withEnabled("cache,database"), true, broker, "is not the ID of a capability", false)
+	do("an owner enables a capability", "PUT", withEnabled("database"), true, annOwner, "Only the platform broker may change", false)
+	do("KRO enables a capability", "PUT", withEnabled("database"), true, asKRO, "KRO may change only", false)
+	enabledRoot := root("other", "ann@example.com")
+	enabledRoot["spec"].(map[string]any)["enabledCapabilities"] = []any{"database"}
+	do("a root created with an enabled capability", "POST", enabledRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)

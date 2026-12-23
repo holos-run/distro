@@ -229,7 +229,7 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
-| Patch Namespaces | the label `console.holos.run/adopt` |
+| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities` and `console.holos.run/enabled-capabilities-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
@@ -446,6 +446,33 @@ both too. Change them in the console: KRO puts back a change made on the
 namespace. They need holos-agent and holos-broker 0.17.0 or later. The
 broker's messages to the console never hold either.
 
+## What the project's owners enabled
+
+A capability that you offer with `enabledByDefault: false` is off for a project
+until you list the project in `enabledProjects`, or an owner of the project
+enables it. The owner does that in the console, for each cluster of the project,
+and can turn it off again. An owner cannot enable a capability that `access`
+leaves the project out of, nor turn off one that is on by default or that you
+enabled.
+
+The broker writes the choice to the root as `spec.enabledCapabilities`, and KRO
+writes it to the project's namespace as the annotation
+`holos.run/enabled-capabilities`, with a comma between two. A project claimed in
+Git has no root, so the broker writes the annotation itself, and only for a
+person whom the claim names as an owner. The Holos API and the admission rule of
+the capability read the annotation. To see what the owners of a project named
+`demo` enabled:
+
+```bash
+kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/enabled-capabilities}'
+```
+
+An admission policy, `holos-broker-enabled-capabilities`, refuses a change of the
+annotation by anyone else, also by you: enable a capability for a project in the
+capability's `enabledProjects`, in Git. When an owner turns a capability off,
+what the project made with it keeps running, and nobody makes or changes one.
+This needs holos-broker 0.23.0 or later.
+
 ## What a release does
 
 | When | What happens |
@@ -564,8 +591,8 @@ kubectl delete clusterrolebinding holos-broker
 kubectl delete clusterrole holos-broker holos-broker-seed
 kubectl delete rolebinding,role -n holos-api holos-broker-capabilities
 kubectl delete rolebinding,role -n istio-ingress holos-broker-sites-secrets
-kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
-kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
+kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-broker-emergency-update holos-broker-enabled-capabilities holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
+kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-enabled-capabilities holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
 ```
 
 If you opted out of the emergency update, `kubectl` says that the two objects
