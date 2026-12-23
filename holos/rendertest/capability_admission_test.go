@@ -61,7 +61,7 @@ func capabilityRule(t *testing.T, rule, cluster string) ([]map[string]any, error
 // The Capability's CRD is a stand-in with the fields the rule reads and the
 // defaults of the real one, which is holos-api's and private. No component
 // uses the definition yet, so the test evaluates it with cue, which CI's
-// Render job has beside the API server.
+// Admission policies job has beside the API server.
 func TestCapabilityAdmission(t *testing.T) {
 	assets := envtestAssets()
 	_, cueErr := exec.LookPath("cue")
@@ -442,6 +442,7 @@ func TestCapabilityAdmissionRefuses(t *testing.T) {
 		t.Skipf("set %s=1 to evaluate the CUE", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	for _, c := range []struct{ name, cluster, old, new, want string }{
 		{"as it is", "marina", "", "", ""},
 		{"no holos-api", "ate1", "", "", "the cluster ate1 does not run it"},

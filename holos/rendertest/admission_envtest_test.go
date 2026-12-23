@@ -19,12 +19,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 // envtestVar makes TestAdmissionPolicies a failure rather than a skip when the
-// API server's binaries are missing, as CI's Render job sets it.
+// API server's binaries are missing, as CI's Admission policies job sets it.
 const envtestVar = "ADMISSION_ENVTEST"
 
 // envtestAssets is the directory holding etcd and kube-apiserver:
@@ -63,14 +64,26 @@ type apiServer struct {
 	client *http.Client
 }
 
+// usedPorts are the ports freePort has returned, so that tests in parallel,
+// which start their servers some time after they ask, never get the same one.
+var usedPorts sync.Map
+
+// freePort is a free port on 127.0.0.1 that no other test of this run has.
 func freePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := l.Addr().(*net.TCPAddr).Port
+		l.Close()
+		if _, used := usedPorts.LoadOrStore(port, true); !used {
+			return port
+		}
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	t.Fatal("no free port on 127.0.0.1 in 100 tries")
+	return 0
 }
 
 // startAPIServer starts etcd and kube-apiserver from assets, with RBAC, a
@@ -477,7 +490,7 @@ func app(name string) map[string]any {
 //
 // It needs etcd and kube-apiserver: KUBEBUILDER_ASSETS, or setup-envtest's
 // default store. Without them it skips, unless ADMISSION_ENVTEST=1, which CI's
-// Render job sets.
+// Admission policies job sets.
 func TestAdmissionPolicies(t *testing.T) {
 	assets := envtestAssets()
 	if assets == "" {

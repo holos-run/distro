@@ -32,6 +32,7 @@ func TestPRPreviewsRender(t *testing.T) {
 		t.Skipf("set %s=1 to run the pinned render, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 
 	def := filepath.Join("components", "pr-previews.cue")
 	src, err := os.ReadFile(filepath.Join("..", def))

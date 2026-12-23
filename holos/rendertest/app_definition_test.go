@@ -410,6 +410,7 @@ func TestAppDefinition(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	dir := module(t, map[string]string{
 		filepath.Join("projects", fixtureFile): fixtureClaim,
 		filepath.Join("projects", plainFile):   plainClaim,
@@ -1034,6 +1035,7 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	dir := module(t, nil)
 	component := renderAppDefinition(t, dir)
 	_, ids, byKey := evalApp(t, component, map[string]string{

@@ -162,6 +162,7 @@ func TestHolosAgentDefinitionCheck(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 
 	pins, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
 	if err != nil {

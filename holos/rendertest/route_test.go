@@ -426,6 +426,7 @@ func TestClaimRoute(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	const route = `route: {host: "web", service: "web", port: 80}`
 	service := strings.ReplaceAll(manifestsService, "manifests-test", routeClaim)
 	proxyLabelled := strings.ReplaceAll(manifestsProxy, "name: proxy", "name: impostor")

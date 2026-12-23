@@ -11,7 +11,7 @@ import (
 )
 
 // toolsVar is the environment variable that runs TestClaimSandboxClass,
-// TestSiteData and TestClusterVariants, which CI's Render job sets: that job has cue, holos and helm
+// TestSiteData and TestClusterVariants, which CI's Render tests job sets: that job has cue, holos and helm
 // on PATH, which the tests need and the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"
 
@@ -135,7 +135,7 @@ func run(dir string, args ...string) (string, error) {
 // TestClaimSandboxClass checks that a claim may ask only for a sandbox class
 // each of its clusters runs (claimSandboxClasses, collections.cue): microvm on
 // treasury, which runs gVisor alone, fails cue vet at the root, which CI's
-// Render job runs first, and holos's render of the claim's own component,
+// Render job runs too, and holos's render of the claim's own component,
 // project-<claim>, with the claim, the class and the cluster in the message.
 // The render is holos's, not cue export's: cue fails on an error anywhere in
 // the instance, holos only on one in what it renders, so only holos shows that
@@ -143,7 +143,7 @@ func run(dir string, args ...string) (string, error) {
 // the class, both pass, as they do for a claim on treasury that says
 // nothing and so takes gvisor.
 //
-// It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, and then
+// It runs only with RENDERTEST_TOOLS=1, which CI's Render tests job sets, and then
 // fails without cue or holos; without the
 // variable it is skipped, as in CI's Go job, which has none of them.
 func TestClaimSandboxClass(t *testing.T) {
@@ -151,6 +151,7 @@ func TestClaimSandboxClass(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)`
 	for _, tc := range []struct {
 		name    string

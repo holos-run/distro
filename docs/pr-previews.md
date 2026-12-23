@@ -262,7 +262,7 @@ make, paging of GitHub's lists and of `ListStacks`, and poll mode finding
 and previewing pull requests; and the token file's transport, which reads
 the file for every request and refuses to send one with an empty file.
 
-The Render job's rendertest step runs `TestPRPreviewsRender`
+CI's Render tests job runs `TestPRPreviewsRender`
 (`holos/rendertest/pr_previews_test.go`), which renders the component in a
 copy of the module with marina's pin set: the flags of the one replica in
 poll mode, its security context, no route, the NetworkPolicy, the client's

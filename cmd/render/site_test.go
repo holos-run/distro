@@ -13,7 +13,7 @@ import (
 )
 
 // toolsVar is the environment variable that runs TestSiteRender, which CI's
-// Render job sets, as it does for holos/rendertest: that job has cue, holos,
+// Site render job sets, as its Render tests job does for holos/rendertest: they have cue, holos,
 // helm and kubectl, which the test needs and the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"
 
@@ -142,12 +142,13 @@ func gitStatus(t *testing.T) string {
 //
 // Each checks that git status is as it was.
 //
-// It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, with the
+// It runs only with RENDERTEST_TOOLS=1, which CI's Site render job sets, with the
 // tools tools.sh installed; without it, it is skipped, as in CI's Go job.
 func TestSiteRender(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
 		t.Skipf("set %s=1 to run it, with the tools holos/tools.sh installs", toolsVar)
 	}
+	t.Parallel()
 	before := gitStatus(t)
 	holos := filepath.Join("..", "..", "holos")
 	render := func(t *testing.T, site, out string) (string, error) {
@@ -159,6 +160,7 @@ func TestSiteRender(t *testing.T) {
 	}
 
 	t.Run("renders outside the checkout", func(t *testing.T) {
+		t.Parallel()
 		out := filepath.Join(t.TempDir(), "out")
 		log, err := render(t, siteDir(t, "", ""), out)
 		if err != nil {
@@ -184,6 +186,7 @@ func TestSiteRender(t *testing.T) {
 	})
 
 	t.Run("refuses an out in the checkout", func(t *testing.T) {
+		t.Parallel()
 		out := filepath.Join(holos, "deploy", "site")
 		log, err := render(t, siteDir(t, "", ""), out)
 		if err == nil || !strings.Contains(err.Error(), "is in the git checkout") {
@@ -198,6 +201,7 @@ func TestSiteRender(t *testing.T) {
 	})
 
 	t.Run("fails on a value left out", func(t *testing.T) {
+		t.Parallel()
 		out := filepath.Join(t.TempDir(), "out")
 		log, err := render(t, siteDir(t, "serviceAccountIssuer", ""), out)
 		if err == nil || !strings.Contains(err.Error(), "1 example value in the render of "+siteCluster) {
@@ -213,6 +217,7 @@ func TestSiteRender(t *testing.T) {
 	})
 
 	t.Run("maps a conflict to the site's file", func(t *testing.T) {
+		t.Parallel()
 		site := siteDir(t, "", `clusters: "`+siteCluster+`": production: "yes"`+"\n")
 		log, err := render(t, site, filepath.Join(t.TempDir(), "out"))
 		if err == nil {
@@ -239,6 +244,7 @@ func TestSiteRender(t *testing.T) {
 	// module, a copy, and never in holos/. It pulls from the chart's
 	// repository, so it runs only with RENDERTEST_PULL=1 too.
 	t.Run("pulls a chart outside the checkout", func(t *testing.T) {
+		t.Parallel()
 		if os.Getenv(pullVar) != "1" {
 			t.Skipf("set %s=1 to run it, with the network", pullVar)
 		}

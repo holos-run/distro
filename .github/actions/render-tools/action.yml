@@ -1,0 +1,37 @@
+name: Render tools
+description: Installs the tools the render runs and the Go toolchain, for the jobs of ci.yaml that render or test the render.
+
+# A job checks the repository out first, since this action is in it.
+runs:
+  using: composite
+  steps:
+    # The tools the render runs, at the versions deploy/ is rendered with,
+    # each checked against its published SHA-256: holos, which runs helm
+    # for the charts and kubectl's kustomize for the patches, and cue for
+    # `cue vet`. holos/tools.sh holds the versions and the checksums, and
+    # is what a person runs in a clone (docs/getting-started.md), so the
+    # pins are in one place. It installs into .tools/bin in the checkout,
+    # which git ignores, and that directory goes first on PATH: the
+    # runner's own helm and kubectl, if it has any, could render a chart
+    # or a kustomization differently.
+    - name: install holos, helm, kubectl and cue
+      shell: bash
+      run: |
+        holos/tools.sh
+        holos/tools.sh bin >> "${GITHUB_PATH}"
+
+    # The tests and contract-check are Go programs in this module, so the
+    # jobs need the Go job's toolchain too, set up the same way.
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    - name: versions
+      shell: bash
+      run: |
+        holos --version
+        helm version --short
+        kubectl version --client
+        cue version | head -1
+        go version

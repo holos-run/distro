@@ -410,6 +410,7 @@ func TestClaimTemporal(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	const prefix = `opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: `
 	long := "temporal-" + strings.Repeat("x", 38) // 47 characters
 	for _, tc := range []struct {
