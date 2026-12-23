@@ -802,8 +802,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// Out, the broker reaches DNS through Cilium's proxy, so each name below
 	// resolves to what it may reach; the console, where it enrolls and the
 	// uplink, by name, on 443; the Kubernetes API; and the two Backends of
-	// delegated writes on the authenticator's Gateway, each on its own port.
-	// Nothing else.
+	// delegated writes on the authenticator's Gateway, each on its own port;
+	// and, where the cluster takes the forms of the console, the forms'
+	// Backend there and the Holos API (B.forms). Nothing else.
 	CiliumNetworkPolicy: "\(B.name)-egress": {
 		metadata: {
 			namespace: NS
@@ -832,7 +833,21 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						"k8s:io.kubernetes.pod.namespace":        PA.namespace
 						"gateway.networking.k8s.io/gateway-name": PA.gateway.name
 					}}]
-					toPorts: [{ports: [for W in [PA.delegatedWrites.writes, PA.delegatedWrites.firstWrite] {port: "\(W.port)", protocol: "TCP"}]}]
+					toPorts: [{ports: [for W in [PA.delegatedWrites.writes, PA.delegatedWrites.firstWrite, if B.forms.enabled {PA.formChanges.writes}] {port: "\(W.port)", protocol: "TCP"}]}]
+				},
+				// The Holos API through the ingress gateway, by its TLS server
+				// name alone. Cilium sends a connection to the gateway's load
+				// balancer address from inside the cluster to the gateway's
+				// pods, so a name's rule does not admit it.
+				if B.forms.enabled {
+					toEndpoints: [{matchLabels: {
+						"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
+						"gateway.networking.k8s.io/gateway-name": IngressGateway.name
+					}}]
+					toPorts: [{
+						ports: [{port: "443", protocol: "TCP"}]
+						serverNames: [B.forms.host]
+					}]
 				},
 			]
 		}

@@ -32,10 +32,11 @@ func treasuryPins(t *testing.T, version string) string {
 }
 
 // TestDelegatedWritesBackends renders the authenticator of marina, which has
-// the delegated writes on (PlatformAuthenticator.delegatedWrites,
-// components/holos-authenticator), and checks the two Backends, their
-// listeners, that each NetworkPolicy admits only the broker's pods to its port, and that
-// the Secrets Manager's leaves every port but the four restricted ones open.
+// the delegated writes and the forms on (PlatformAuthenticator.delegatedWrites
+// and formChanges, components/holos-authenticator), and checks the four
+// Backends, their listeners, that each NetworkPolicy admits to its port only the
+// pods of the one workload that presents records there, and that the Secrets
+// Manager's leaves every port but the six restricted ones open.
 // cue vet refuses the switch on an older pin and with the example audience,
 // on a copy of treasury.
 //
@@ -85,10 +86,18 @@ func TestDelegatedWritesBackends(t *testing.T) {
 			host     string
 			port     int
 			purposes []any
-			anyOf    []any
+			// anyOf is nil for the forms' Backends alone: an empty list
+			// forwards every group that a record names.
+			anyOf any
+			// from is the namespace, and the app name, of the pods that may
+			// reach the Backend.
+			from  string
+			extra []string
 		}{
-			"delegated-writes":      {"k8s-delegated-writes.seabank-authenticator.svc", 8444, []any{"contract-write", "contract-delete"}, []any{"oidc:/platform/delegated/nobody"}},
-			"delegated-first-write": {"k8s-delegated-first-write.seabank-authenticator.svc", 8445, []any{"first-write"}, []any{"oidc:/projects/claimers"}},
+			"delegated-writes":      {"k8s-delegated-writes.seabank-authenticator.svc", 8444, []any{"contract-write", "contract-delete"}, []any{"oidc:/platform/delegated/nobody"}, "holos-broker", nil},
+			"delegated-first-write": {"k8s-delegated-first-write.seabank-authenticator.svc", 8445, []any{"first-write"}, []any{"oidc:/projects/claimers"}, "holos-broker", nil},
+			"delegated-form-writes": {"k8s-delegated-form-writes.seabank-authenticator.svc", 8447, []any{"form-write"}, nil, "holos-broker", nil},
+			"delegated-site-writes": {"k8s-delegated-site-writes.seabank-authenticator.svc", 8448, []any{"form-write"}, nil, "holos-api", []string{"api.holos.run/client"}},
 		}
 		gateway := findKind(t, docs, "Gateway", "k8s")
 		listeners := map[string]map[string]any{}
@@ -122,7 +131,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 				keys = append(keys, x.(map[string]any)["key"].(string))
 			}
 			sort.Strings(keys)
-			if want := []string{"delegated.holos.run/kind", "delegated.holos.run/name", "delegated.holos.run/project", "delegated.holos.run/request-id"}; !reflect.DeepEqual(keys, want) {
+			if want := append(append([]string{}, want.extra...), "delegated.holos.run/kind", "delegated.holos.run/name", "delegated.holos.run/project", "delegated.holos.run/request-id"); !reflect.DeepEqual(keys, want) {
 				t.Errorf("Backend %s: extra keys %v, want %v", name, keys, want)
 			}
 
@@ -142,14 +151,14 @@ func TestDelegatedWritesBackends(t *testing.T) {
 			peer := from[0].(map[string]any)
 			ns := peer["namespaceSelector"].(map[string]any)["matchLabels"].(map[string]any)["kubernetes.io/metadata.name"]
 			pods := peer["podSelector"].(map[string]any)["matchLabels"].(map[string]any)["app.kubernetes.io/name"]
-			if len(from) != 1 || ns != "holos-broker" || pods != "holos-broker" || len(ports) != 1 || ports[0].(map[string]any)["port"] != want.port {
-				t.Errorf("NetworkPolicy %s: from %v ports %v, want the broker's pods to %d alone", name, from, ports, want.port)
+			if len(from) != 1 || ns != want.from || pods != want.from || len(ports) != 1 || ports[0].(map[string]any)["port"] != want.port {
+				t.Errorf("NetworkPolicy %s: from %v ports %v, want the pods of %s to %d alone", name, from, ports, want.from, want.port)
 			}
 			findKind(t, docs, "AuthorizationPolicy", name)
 			findKind(t, docs, "ServiceAccount", name)
 		}
 
-		// Every port but 8443 to 8446 open to every source.
+		// Every port but 8443 to 8448 open to every source.
 		smb := findKind(t, docs, "NetworkPolicy", "secrets-manager")
 		ingress := smb["spec"].(map[string]any)["ingress"].([]any)
 		open := ingress[len(ingress)-1].(map[string]any)
@@ -158,7 +167,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 		}
 		want := []any{
 			map[string]any{"port": 1, "endPort": 8442, "protocol": "TCP"},
-			map[string]any{"port": 8447, "endPort": 65535, "protocol": "TCP"},
+			map[string]any{"port": 8449, "endPort": 65535, "protocol": "TCP"},
 		}
 		if !reflect.DeepEqual(open["ports"], want) {
 			t.Errorf("NetworkPolicy secrets-manager: open ports %v, want %v", open["ports"], want)

@@ -1,0 +1,13 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: delegated-form-writers
+spec:
+  paramRef:
+    name: project
+    parameterNotFoundAction: Allow
+  policyName: delegated-form-writers
+  validationActions:
+  - Deny

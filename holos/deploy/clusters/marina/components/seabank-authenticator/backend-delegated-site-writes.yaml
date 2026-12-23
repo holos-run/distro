@@ -1,0 +1,42 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: Backend
+metadata:
+  name: delegated-site-writes
+  namespace: seabank-authenticator
+spec:
+  groupMapping:
+    noneOf:
+    - oidc:/platform/owners
+    - oidc:/projects/claimers
+  groupsHeaderSeparator: '|'
+  host: k8s-delegated-site-writes.seabank-authenticator.svc
+  oidc:
+    clientID: organizations/acme/clusters/marina
+    extra:
+    - key: delegated.holos.run/project
+      valueClaim: holos_project
+    - key: delegated.holos.run/kind
+      valueClaim: holos_kind
+    - key: delegated.holos.run/name
+      valueClaim: holos_name
+    - key: delegated.holos.run/request-id
+      valueClaim: holos_request_id
+    - key: api.holos.run/client
+      valueClaim: holos_purpose
+    groupsClaim: groups
+    groupsPrefix: 'oidc:'
+    issuerURL: https://console.stage.holos.run
+    lowercaseGroups: true
+    lowercaseUsername: true
+    requireEmailVerified: true
+    requiredClaims:
+    - claim: holos_purpose
+      values:
+      - form-write
+    usernameClaim: email
+    usernamePrefix: 'oidc:'
+  requirePrefix: true
+  server:
+    url: https://kubernetes.default.svc
+  serviceAccountRef:
+    name: delegated-site-writes

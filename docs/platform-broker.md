@@ -46,6 +46,8 @@ Three more things the render does not check:
   each root as itself, and the audit log names the broker and not the person.
 - **The network.** The broker opens TCP 443 to the console, to
   `enroll.holos.build` and to `uplink.holos.build`. It takes no connection in.
+  Inside the cluster it also reaches the authenticator, and the Holos API where
+  the cluster takes changes from the console's forms.
 
 ### 2. Register the cluster in the console
 
@@ -244,7 +246,9 @@ create roots.
 
 The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)
-says how.
+says how. The same holds for a change that a person makes with a form in the
+console, such as sharing a static site (holos-broker 0.26.0 or later): the
+broker has no right of its own to make it, so no line above names one.
 
 ## What the broker sends to the console
 

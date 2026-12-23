@@ -59,10 +59,12 @@ the console.
 2. Find the API server's audit events with that id. On Talos the audit log
    is `/var/log/audit/kube/` on each control plane node, read with
    `talosctl read`. In each event:
-   - `user` is one of the two impersonator accounts:
+   - `user` is one of the impersonator accounts:
      `system:serviceaccount:seabank-authenticator:delegated-writes` for a
-     contract write or delete, or `delegated-first-write` for the claim of a
-     project;
+     contract write or delete, `delegated-first-write` for the claim of a
+     project, `delegated-form-writes` for a change that the person filled in in
+     a form of the console, or `delegated-site-writes` for a static site that
+     they shared with one;
    - `impersonatedUser.username` is the person, `oidc:<email>`;
    - `impersonatedUser.extra` holds the record's project, kind, name and
      request id.
@@ -73,6 +75,28 @@ the console.
 Talos keeps about 1 GiB of rotated audit files on each control plane node.
 On a busy cluster that is days, not weeks. If "who made this" must be
 answerable weeks later, ship the audit logs off the cluster.
+
+A change of a form leaves an annotation only on an object that it made,
+`console.holos.run/request-id`. For every other one, find the audit events of the
+object with `user` one of the two form accounts.
+
+## Changes that people make with a form
+
+An owner or an editor of a project can change what a capability made with a form
+of the console, such as sharing a static site. The platform team decides which
+forms there are: they are in the `Capability` objects of the cluster
+(`providers.holosAPI.capabilities`).
+
+- The broker takes a change only when the cluster's own `Capability` has the
+  form, and the form has the field.
+- An admission policy, `delegated-form-writers`, refuses it when the person is no
+  longer an owner or an editor of the project.
+- Whether the project may use the capability is for the kind's own admission rule
+  to say, as for
+  every other write ([Capabilities of a project](project-capabilities.md)).
+- The person needs the right to write the kind in their project, as with
+  `kubectl`.
+- A form creates and changes objects. It never deletes one.
 
 ## When delegated writes stop
 
@@ -86,6 +110,7 @@ symptom below names the side that owns it.
 | A Backend shows `Programmed=False`, reason `DiscoveryFailed`, and every record is refused at its host | The authenticator's pods cannot reach the console's host on 443 | Allow egress from the authenticator's namespace to the console's host on 443 |
 | Every record is refused, and the authenticator logs `wrong_audience` | The cluster's `delegatedWrites.audience` is not the identifier the console issued for the cluster | Set it to the identifier the console's Cluster page shows, `organizations/<organization>/clusters/<cluster>` |
 | kubectl and the Secrets Manager stop too | The authenticator is down, and every Backend with it | Bring the authenticator back. Its Deployment is in `seabank-authenticator` |
+| The console says that the cluster's broker takes no changes from forms | The broker is older than 0.26.0, or the Holos API's pin does not set `forms` | Move the pins of both |
 | Records are refused as `token_expired` or not yet valid, though fresh | A node's clock is off by minutes | Fix the node's time sync. A record lives 10 minutes, with a minute of skew |
 
 The authenticator logs each refusal at its default level as

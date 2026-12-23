@@ -322,6 +322,73 @@ PlatformAuthenticator: {
 			purposes: ["first-write"]
 		}
 	}
+
+	// formChanges are the two Backends of the changes that people make in the
+	// Holos Console with the forms of a capability (the Capability_Catalog
+	// planning project, a-form-writes-to-the-cluster-as-the-person). A form's
+	// record is a delegation record of the purpose form-write. It names one
+	// object, and the owner or the editor group of its project, where a record
+	// of delegatedWrites names the owner group alone, so each Backend is a new
+	// one with an impersonator of its own, and delegatedWrites is as it was.
+	//
+	//   - writes takes the record from the broker, for a kind that the broker
+	//     writes itself: create, get and patch of the kinds that a form names
+	//     (kinds), and of no other.
+	//   - sites takes it from the Holos API, which alone writes StaticSite: the
+	//     broker presents the record to the Holos API, which makes its checks
+	//     and writes the site as the person: update of staticsites alone. It
+	//     stamps the user extra that the writers' policy of api.holos.run asks
+	//     for, as holosAPI does.
+	//
+	// Each impersonator may name any person and any group with the prefix. What
+	// holds them to a project is policy, two admission policies: the person must
+	// be an owner or an editor in the ConfigMap project of the namespace, and
+	// the object must be the one the record names. So a person that the project
+	// no longer lists is refused, though their record is still good.
+	//
+	// enabled is where the cluster has delegated writes, constrained
+	// impersonation and the Holos API's Backend, a broker that takes forms, from
+	// 0.26.0, and a Holos API whose pin says that it takes a form's record
+	// (holosAPI.forms, pins/pins.cue). That Holos API reads the console's keys
+	// over HTTPS, so its CA file must hold the root of the console's certificate:
+	// the private CA's bundle holds a public one where PublicNames is enabled.
+	//
+	// kinds are the kinds that the forms of the cluster's capabilities name
+	// (HolosAPI.capabilities), by group and resource, but the ones of
+	// api.holos.run, which the Holos API alone writes, and the contract kinds
+	// (Contracts), which only a project's owners write.
+	formChanges: {
+		let V = strings.Split(Cluster.pins.holosBroker.version, ".")
+		enabled: [if delegatedWrites.enabled if Cluster.constrainedImpersonation if holosAPI.enabled if HolosBroker.enabled
+			if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 26
+			if Cluster.pins.holosAPI.forms != _|_ {Cluster.pins.holosAPI.forms}, false][0]
+
+		writes: #DelegatedBackend & {
+			backend: "delegated-form-writes"
+			port:    8447
+			purposes: ["form-write"]
+		}
+		sites: #DelegatedBackend & {
+			backend: "delegated-site-writes"
+			port:    8448
+			purposes: ["form-write"]
+		}
+
+		policy: {
+			object: "delegated-form-writes"
+			member: "delegated-form-writers"
+		}
+		site: {group: "api.holos.run", resource: "staticsites"}
+		kinds: {
+			for _, C in HolosAPI.capabilities if C.forms != _|_ {
+				for F in C.forms if F.group != site.group
+				if !list.Contains([for K in Contracts {"\(K.group)/\(K.resource)"}], "\(F.group)/\(F.resource)") {
+					(F.group): (F.resource): true
+				}
+			}
+		}
+	}
+
 	// holosAPI is the Backend of the Holos API (HolosAPI, the
 	// Delegated_Writes planning project, moving the Holos API to
 	// impersonation), whose server writes the records a request names as

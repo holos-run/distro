@@ -1,6 +1,7 @@
 package holos
 
 import (
+	"encoding/json"
 	"encoding/yaml"
 	"list"
 )
@@ -56,13 +57,54 @@ let SMB = HA.secretsManager
 let DW = HA.delegatedWrites
 let DN = DelegatedWrites
 let HAB = HA.holosAPI
+let FC = HA.formChanges
 
 // DWB are the delegated writes' Backends where the cluster has them, by
-// their names in PlatformAuthenticator.delegatedWrites.
+// their names in PlatformAuthenticator.delegatedWrites, and the forms', formWrites
+// and siteWrites (PlatformAuthenticator.formChanges), each with what differs:
+// the groups it forwards, the extras it stamps and the pods it admits.
 let DWB = {
+	let Record = [for X, C in DN.claims {key: X, valueClaim: C}]
+	let Owners = (HA.#Group & {claim: Keycloak.groups.owners.path}).out
+	let Broker = {
+		namespace: DN.broker.namespace
+		labels:    DN.broker.labels
+	}
 	if DW.enabled {
-		writes:     DW.writes
-		firstWrite: DW.firstWrite
+		writes: DW.writes & {
+			groups: {
+				anyOf: [DN.nobody]
+				noneOf: list.SortStrings([Owners, DN.claimers])
+			}
+			extra: Record
+			from:  Broker
+		}
+		firstWrite: DW.firstWrite & {
+			groups: {
+				anyOf: [DN.claimers]
+				noneOf: [Owners]
+			}
+			extra: Record
+			from:  Broker
+		}
+	}
+	if FC.enabled {
+		// A form's record names one group, its project's owners or editors,
+		// which the console wrote. No list of projects is kept here: the
+		// impersonators' few rights and the policy below hold the write.
+		formWrites: FC.writes & {
+			groups: noneOf: list.SortStrings([Owners, DN.claimers])
+			extra: Record
+			from:  Broker
+		}
+		siteWrites: FC.sites & {
+			groups: noneOf: list.SortStrings([Owners, DN.claimers])
+			extra: list.Concat([Record, [{key: HAB.extra.key, valueClaim: "holos_purpose"}]])
+			from: {
+				namespace: HolosAPI.namespace
+				labels: "app.kubernetes.io/name": HolosAPI.server
+			}
+		}
 	}
 }
 
@@ -356,7 +398,7 @@ holos: spec: tasks: (#FileTasks & {
 			subjects: [{
 				apiGroup: "rbac.authorization.k8s.io"
 				kind:     "Group"
-				name:     (HA.#Group & {claim: Keycloak.groups.owners.path}).out
+				name: (HA.#Group & {claim: Keycloak.groups.owners.path}).out
 			}]
 		}
 
@@ -692,7 +734,7 @@ holos: spec: tasks: (#FileTasks & {
 			}
 		}
 
-		for K, B in DWB {
+		for _, B in DWB {
 			// The Backend's impersonator. No ClusterRole here: its
 			// constrained grants are the console-project-root component's
 			// (DelegatedWrites.roles), and on a cluster that does not name
@@ -705,8 +747,9 @@ holos: spec: tasks: (#FileTasks & {
 			// email_verified true, and the group oidc:<group>, with
 			// requirePrefix refusing a name without its prefix.
 			// requiredClaims takes a record of this Backend's purposes
-			// alone. The group allowlist is never empty, since an empty one
-			// forwards every group a record names: the writes Backend
+			// alone. An empty group allowlist forwards every group a record
+			// names, so it is never empty but for the forms', whose
+			// impersonators and policy hold them instead (DWB): the writes Backend
 			// forwards a project's owner group only by the GroupGrant
 			// <project>.delegated-writes (components/project/app_admission.cue)
 			// beside an entry that names nobody, and the first-write Backend
@@ -728,16 +771,10 @@ holos: spec: tasks: (#FileTasks & {
 						groupsClaim:    "groups"
 						OIDCNames
 						requiredClaims: [{claim: "holos_purpose", values: B.purposes}]
-						extra: [for X, C in DN.claims {key: X, valueClaim: C}]
+						extra: B.extra
 					}
-					requirePrefix: true
-					groupMapping: {
-						anyOf: [[if K == "writes" {DN.nobody}, DN.claimers][0]]
-						noneOf: list.SortStrings([
-							(HA.#Group & {claim: Keycloak.groups.owners.path}).out,
-							if K == "writes" {DN.claimers},
-						])
-					}
+					requirePrefix:         true
+					groupMapping:          B.groups
 					groupsHeaderSeparator: Separator
 					serviceAccountRef: name: B.impersonator
 				}
@@ -769,7 +806,8 @@ holos: spec: tasks: (#FileTasks & {
 			}
 
 			// A record is a bearer token for 10 minutes, so only the
-			// broker's pods may present one at the Backend's port. The
+			// broker's pods, and at the sites' Backend the Holos API's alone,
+			// may present one at the Backend's port. The
 			// Secrets Manager's policy leaves every other port open and
 			// this one closed (OpenPorts).
 			NetworkPolicy: (B.backend): {
@@ -779,8 +817,8 @@ holos: spec: tasks: (#FileTasks & {
 					policyTypes: ["Ingress"]
 					ingress: [{
 						from: [{
-							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": DN.broker.namespace
-							podSelector: matchLabels: DN.broker.labels
+							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": B.from.namespace
+							podSelector: matchLabels: B.from.labels
 						}]
 						ports: [{port: B.port, protocol: "TCP"}]
 					}]
@@ -800,6 +838,154 @@ holos: spec: tasks: (#FileTasks & {
 					}, {
 						to: [{operation: {notHosts: Hosts, ports: ["\(B.port)"]}}]
 					}]
+				}
+			}
+		}
+
+		// The rights of the forms' two impersonators (FC), all constrained:
+		// whom each may name, and on what it may act as them. The person's
+		// own rights decide too.
+		if FC.enabled {
+			let Identity = {
+				extras: [...string]
+				out: [{
+					apiGroups: ["authentication.k8s.io"]
+					resources: ["users", "groups"]
+					verbs: ["impersonate:user-info"]
+				}, {
+					apiGroups: ["authentication.k8s.io"]
+					resources: [for X in extras {"userextras/\(X)"}]
+					verbs: ["impersonate:user-info"]
+				}]
+			}
+			ClusterRole: (FC.writes.impersonator): rules: list.Concat([
+				(Identity & {extras: DN.extras}).out,
+				[for G in list.SortStrings([for G, _ in FC.kinds {G}]) {
+					apiGroups: [G]
+					resources: list.SortStrings([for R, _ in FC.kinds[G] {R}])
+					verbs: [for V in ["create", "get", "patch"] {"impersonate-on:user-info:\(V)"}]
+				}],
+			])
+			ClusterRole: (FC.sites.impersonator): rules: list.Concat([
+				(Identity & {extras: list.Concat([DN.extras, [HAB.extra.key]])}).out,
+				[{
+					apiGroups: [FC.site.group]
+					resources: [FC.site.resource]
+					verbs: ["impersonate-on:user-info:update"]
+				}],
+			])
+			for A in [FC.writes.impersonator, FC.sites.impersonator] {
+				ClusterRoleBinding: (A): {
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     A
+					}
+					subjects: [{
+						kind:      "ServiceAccount"
+						name:      A
+						namespace: NS
+					}]
+				}
+			}
+
+			// Two policies hold a write that carries a record's extras, and no
+			// other. FC.policy.object holds it to the one object the record
+			// names, in the namespace of a project. FC.policy.member holds the
+			// person to the owners and editors that the project lists now, in the
+			// ConfigMap project of its namespace, which a console project and one
+			// claimed in Git both have. RBAC decides by the group, which the
+			// record says; the list decides whether that is still so.
+			//
+			// The record's kind is the plural name of the kind, as a form names
+			// it. A record of delegatedWrites carries the same extras and can
+			// name none of these kinds.
+			let Kinds = [
+				{group: FC.site.group, resource: FC.site.resource},
+				for G in list.SortStrings([for G, _ in FC.kinds {G}]) for R in list.SortStrings([for R, _ in FC.kinds[G] {R}]) {
+					{group: G, resource: R}
+				},
+			]
+			let Matches = [for K in Kinds {
+				apiGroups: [K.group]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE"]
+				resources: [K.resource]
+				scope: "Namespaced"
+			}]
+			let Delegated = [{
+				name:       "delegated"
+				expression: "\(json.Marshal(DN.extras)).exists(k, k in request.userInfo.?extra.orValue({}))"
+			}]
+			ValidatingAdmissionPolicy: (FC.policy.object): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					failurePolicy: "Fail"
+					matchConstraints: resourceRules: Matches
+					matchConditions: Delegated
+					variables: [for V, X in {project: "project", kind: "kind", name: "name"} {
+						name:       V
+						expression: "request.userInfo.extra[?'delegated.holos.run/\(X)'].orValue([]).join(',')"
+					}]
+					validations: [{
+						expression:        "variables.project == request.namespace && variables.kind == request.resource.resource && variables.name == request.name"
+						message:           "A change of a form is for the one object its record names."
+						messageExpression: "'form: the record is for ' + variables.kind + ' ' + variables.project + '/' + variables.name + ', not ' + request.resource.resource + ' ' + request.namespace + '/' + request.name + '.'"
+						reason:            "Forbidden"
+					}, {
+						expression:        "namespaceObject.metadata.?labels['holos.run/project'].orValue('') == request.namespace"
+						message:           "A form changes only what is in the namespace of a project."
+						messageExpression: "'form: the namespace ' + request.namespace + ' is not a project.'"
+						reason:            "Forbidden"
+					}]
+				}
+			}
+			ValidatingAdmissionPolicyBinding: (FC.policy.object): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					policyName: FC.policy.object
+					validationActions: ["Deny"]
+				}
+			}
+			ValidatingAdmissionPolicy: (FC.policy.member): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					failurePolicy: "Fail"
+					paramKind: {apiVersion: "v1", kind: "ConfigMap"}
+					matchConstraints: resourceRules: Matches
+					matchConditions: Delegated
+					// An owner's record needs an owner, so somebody who became an
+					// editor does not keep an owner's rights.
+					variables: [{
+						name:       "lists"
+						expression: "request.userInfo.groups.exists(g, g == '\(HA.groupsPrefix)/projects/' + request.namespace + '/roles/owner') ? ['owners'] : ['owners', 'editors']"
+					}, {
+						name:       "members"
+						expression: "variables.lists.map(l, params.?data[?l].orValue('').split('\\n')).flatten().filter(e, e != '').map(e, '\(HA.usernamePrefix)' + e.lowerAscii())"
+					}]
+					validations: [{
+						expression:        "request.userInfo.username in variables.members"
+						message:           "Only an owner or an editor of the project may change what it made with a form."
+						messageExpression: "'form: ' + request.userInfo.username + ' is not an owner or an editor of project ' + request.namespace + ' with the role of the record.'"
+						reason:            "Forbidden"
+					}]
+				}
+			}
+			// The API server finds the ConfigMap before it reads the policy's
+			// conditions, so what a binding does without one, it does to
+			// everyone: it must be Allow, or no controller could write such an
+			// object in a namespace without the ConfigMap, or take its finalizer
+			// off while the namespace is deleted. The broker reads the list for
+			// itself, and refuses without one.
+			ValidatingAdmissionPolicyBinding: (FC.policy.member): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					policyName: FC.policy.member
+					validationActions: ["Deny"]
+					paramRef: {
+						name:                    ProjectRoot.configMap
+						parameterNotFoundAction: "Allow"
+					}
 				}
 			}
 		}
@@ -904,7 +1090,7 @@ holos: spec: tasks: (#FileTasks & {
 					ingress: [{
 						from: [{
 							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": HolosAPI.namespace
-							podSelector: matchLabels: "app.kubernetes.io/name": HolosAPI.server
+							podSelector: matchLabels: "app.kubernetes.io/name":            HolosAPI.server
 						}]
 						ports: [{port: HAB.port, protocol: "TCP"}]
 					}]
