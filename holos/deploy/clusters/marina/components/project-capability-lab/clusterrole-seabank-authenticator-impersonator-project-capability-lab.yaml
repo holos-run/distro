@@ -9,6 +9,7 @@ rules:
         - ""
       resourceNames:
         - oidc:jeff@bank.internal
+        - oidc:joe-member@aavis.dev
       resources:
         - users
       verbs:

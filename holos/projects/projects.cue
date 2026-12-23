@@ -86,6 +86,9 @@ import (
 // requires: starting with a letter, at most 63.
 #ServiceName: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
 
+// #Text is one line of words.
+#Text: =~"^[^[:cntrl:]]+$"
+
 // #Email is the shape of a member's key: a non-empty local part, an @ and a
 // dotted domain, in lower case. It is not RFC 5322; it exists to refuse an
 // empty key or a bare username at render, before it becomes a Keycloak
@@ -202,6 +205,16 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// AppProject, Application, Quay organization and group paths are all
 	// named exactly this, with nothing added or derived.
 	name: #Name
+
+	// displayName and description say what the project is for, in plain
+	// words: the platform writes them to the project's namespace as the
+	// annotations holos.run/display-name and holos.run/description, as KRO
+	// does for a project claimed in the console, and the platform broker
+	// reports them to the console (HolosBroker.gitProjects,
+	// components/holos-broker.cue). One line each, no longer than the console
+	// takes.
+	displayName?: #Text & strings.MaxRunes(63)
+	description?: #Text & strings.MaxRunes(500)
 
 	// metadata.labels are the claim's labels, under Kubernetes' rules for a
 	// label, for what comes to select claims. holos.run/project-name is set from

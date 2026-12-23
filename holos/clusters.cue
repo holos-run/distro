@@ -596,7 +596,13 @@ import (
 	//     Holos API's own address unless the platform sets another, and
 	//     cloudReachable, whether Claude's cloud can reach it. The console
 	//     tells people to use Claude Code where it cannot.
+	//   - reportGitProjects is whether the broker tells the console of the
+	//     projects claimed in git on the cluster (holos/projects): their
+	//     names, their descriptions and their members' email addresses,
+	//     from the broker's 0.22.0 (HolosBroker.gitProjects). On unless the
+	//     platform turns it off, and the console then drops the ones it had.
 	broker: {
+		reportGitProjects: bool | *true
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
 		emergencyUpdate: bool | *true
 		releaseKey?:     =~"^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$"

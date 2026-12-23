@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "27b4935f2c7946f0d57126639f503d44b20d85b650ccdb545b562d15ee30dda1",
+  "tree": "a2d0ead603ada9fab7ab8445b7c30f928b82b017e9ff48320095464eaee0d1e6",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7078,7 +7078,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "492d7caa343f0dab2ed317df6233317a7926d6880d21d4b4aa671e303dc58ae8"
+        "sha256": "63da7d48dc856aec7272b932b215b0a0e930cc87faaa72052860a363eb4d71eb"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9766,7 +9766,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "dc3ade9079e6bc7c062aec7533496bfe267349d74d712e72ebf48f5984a86293"
+        "sha256": "b19afc93632b8a88be895bd86dd55dc5f2434e24e502ae2f2e885115f0ad8412"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9782,7 +9782,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "1fadb548c32284444b23c5c3714d8e1c9a1d4017a654afc8159ff6a80b5ef0d4"
+        "sha256": "7fe2ae54fcc81dcb0d91624709f3de754fc4012a92386e799ea5d65505918e9d"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10500,6 +10500,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/configmap-holos-broker-git-projects.yaml",
+      "digest": {
+        "sha256": "78e41f4d452f2331370894a1d64fb94c958b3504fac87bce03e29e223f0153fa"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-placements.yaml",
       "digest": {
         "sha256": "4aa503f74553ded5396f7c3e6746a3109000c464e3e15f68d9751a64c34ea87b"
@@ -10622,7 +10630,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "81e0c405f763f7cbd9ea25953f8432666793c87d215cbe5dd83844cd5ee4e810"
+        "sha256": "693d1d7430e029a78b5eee8549f9f8f7edea8796812e0daaf16c9a060a715fab"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10646,7 +10654,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "657f89aceb40035a8b1d206793371c4c01b91a415c41b799e685919a1aea7988"
+        "sha256": "3f0ab87b8e6fff94a584ecaccde79347561c2cf2fb3c6182402e2d964ba3b0b9"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -12716,6 +12724,14 @@
       "task": "marina:keycloak-realm:slice"
     },
     {
+      "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-joe-member.yaml",
+      "digest": {
+        "sha256": "1413216e6314dc7859d8a787cef0e7ce85517420b76b518cff337a7fce59a280"
+      },
+      "component": "marina:keycloak-realm",
+      "task": "marina:keycloak-realm:slice"
+    },
+    {
       "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-lee-chen.yaml",
       "digest": {
         "sha256": "cca512868cce676be4310665666055906fc623fd391acb2eec01ea7c398ad427"
@@ -12831,6 +12847,14 @@
       "path": "clusters/marina/components/keycloak-realm/password-seabank-user-jeff.yaml",
       "digest": {
         "sha256": "199604e3abb505945a681e28e5bfdbfbc5490a4ed62edd0a678515845d169a0e"
+      },
+      "component": "marina:keycloak-realm",
+      "task": "marina:keycloak-realm:slice"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/password-seabank-user-joe-member.yaml",
+      "digest": {
+        "sha256": "6040d1a1ea85ba8641abe805ad62b9877ef11c196d0be487f40f71952b4458bf"
       },
       "component": "marina:keycloak-realm",
       "task": "marina:keycloak-realm:slice"
@@ -14870,7 +14894,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/clusterrole-seabank-authenticator-impersonator-project-capability-lab.yaml",
       "digest": {
-        "sha256": "52781345e6129c4e811ca7b36340c6703fe071caab327d74659d09e2a022b02d"
+        "sha256": "4af391b8283c5a84bd63c709c0215cc1d067a7bb8a9533b719b406aaf324bfa9"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -14950,7 +14974,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/groupmembership-capability-lab-roles-owner.yaml",
       "digest": {
-        "sha256": "b5b2b42a6b8a451eca09df83767bf830d5b7d9bbe0573bef85e839f1d664a96e"
+        "sha256": "ec16d9ccd400735dc22e8691b97939c3f7be0bf7ac737aff2754c851940ecd96"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -15022,7 +15046,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/namespace-capability-lab.yaml",
       "digest": {
-        "sha256": "6c401147fe6d9609fd2809d9b3782f9ff5454690de1d0f79f4d5483bcfcae6c6"
+        "sha256": "f61a11e5d50890a4e7535ccd6ff40d20b0e1d70abb94b586457261f301b23b1c"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -15038,7 +15062,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/referencegrant-project-capability-lab.yaml",
       "digest": {
-        "sha256": "b434b0c70ad8babf3c177b723ee592f744268be725ef657ec65e01517461a7b8"
+        "sha256": "b2b1569dabf0f8564a9b0f26298a6b3ab1f9cc77d4888115fb31475d8c6c9e9b"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -15119,6 +15143,14 @@
       "path": "clusters/marina/components/project-capability-lab/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "3c701a10ececf1719772d6841744a0b07d844ec265cb5a55aa1d02d2667f5a63"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-capability-lab/user-joe-member.yaml",
+      "digest": {
+        "sha256": "c678b91213327c5b76c718e77ebea0ad4142fc1792b4c45c5501a2d13045d326"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -17422,7 +17454,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/namespace-tax-assistant.yaml",
       "digest": {
-        "sha256": "22f3e0ce376a2b35ae4e4eabd6685b22872cf5446a137d60eed3dab3f93ec35a"
+        "sha256": "aaf08843477c636d46f54de21519c90badbddee14ca4c135248e4dfbc8b3560b"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -20742,7 +20774,7 @@
     {
       "path": "clusters/marina/projects/capability-lab/configmap-project.yaml",
       "digest": {
-        "sha256": "95c2817bdc2fd484d8409b19f0260a621257191ea50fcf8f7def2669e4871c9a"
+        "sha256": "0c635e8554095541a1205c218fedf6094c0a593a2957166eb6e046932e0f0997"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:project-slice"
@@ -20846,7 +20878,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "f337772ed3fa034f3ba41537a8d1739cf1901433a0416a28057051ebd7ce852f"
+        "sha256": "6c4ace362bee3f2c1803abc8553f539882d475ccf70e1b7a47b98246e84ea4b4"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -36534,7 +36566,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "752866d1d3051c35fd92b1f0c0f1897895cce7ac58fb0222316f1d199e8ab894"
+        "sha256": "b5b3eee419975607636994a4712b8a29e690cc43f0dac47a289e9d0f5fcfbcb0"
       },
       "component": "treasury:app-definition",
       "task": "treasury:app-definition:slice"

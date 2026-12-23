@@ -8890,6 +8890,12 @@ Q66), and on any other cluster it renders nothing:
 - **The namespace** `<name>`, in ambient, labeled `holos.run/project: <name>`,
   with the platform's `ResourceQuota` and `LimitRange` in it, from the
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
+  Where the claim has a `displayName` or a `description`, the namespace has it
+  as the annotation `holos.run/display-name` or `holos.run/description`.
+- **The console**, on a cluster with the platform broker: the claim's ID, name,
+  description and members, in the ConfigMap `holos-broker-git-projects`, which
+  the broker reports unless the cluster sets `broker.reportGitProjects: false`
+  (`docs/platform-broker.md`, The projects claimed in Git).
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and
   `viewer`; a `User` for each owner, editor and viewer who is neither one of
   the platform's people (`Keycloak.users`, the site's owners, such as `jeff`)

@@ -435,7 +435,11 @@ import (
 		// other and to the gateway over ztunnel's mutual TLS.
 		Namespace: (NAME): metadata: {
 			labels: Istio.ambient & Labels
-			annotations: "argocd.argoproj.io/sync-wave": "-3"
+			annotations: {
+				"argocd.argoproj.io/sync-wave": "-3"
+				if P.displayName != _|_ {"holos.run/display-name": P.displayName}
+				if P.description != _|_ {"holos.run/description": P.description}
+			}
 		}
 
 		// The namespace's quota and the container defaults that let a pod
