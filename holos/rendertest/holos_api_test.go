@@ -62,8 +62,7 @@ func TestSiteOnlyNotCommitted(t *testing.T) {
 // cluster that renders holos-api: each grants verbs on the API's virtual
 // subresources alone, <resource>/api in api.holos.run, which no object has,
 // so binding one to a claim's viewer or editor group (components/project)
-// gives the group nothing in Kubernetes, which TestClaimMachinesAPIRender
-// takes as given. Each lets a member read the capabilities for their project,
+// gives the group nothing in Kubernetes. Each lets a member read the capabilities for their project,
 // and none reads a Capability itself, which holds the list of the projects it is
 // limited to. A cluster that renders no holos-api has nothing to check.
 //
@@ -752,7 +751,7 @@ func TestHolosAPIShim(t *testing.T) {
 				// A claim that may make workloads leaves their actors out too
 				// (TestHolosAPIWorkloads).
 				if str(o["kind"]) == "Atespace" && slices.Contains(strs(obj(o["spec"])["editors"]), workloadsPrincipal) {
-					want = append(slices.Clone(want), "workload-*")
+					want = append(slices.Clone(want), "workload-*", "capability-*")
 				}
 				if str(o["kind"]) == "AuthorizationPolicy" && str(obj(o["metadata"])["name"]) == "project-"+name &&
 					str(obj(o["metadata"])["namespace"]) == "substrate-shim" {

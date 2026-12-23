@@ -22,8 +22,8 @@ projects: "` + name + `": {
 
 // TestClaimReservedNames checks that a claim may not take a name an app would
 // answer on beside the platform's services (Projects.reserved,
-// components/project.cue): every key of IngressGateway.hosts, such as secrets
-// and machines-api, k8s, the platform authenticator's host, and api, the
+// components/project.cue): every key of IngressGateway.hosts, such as secrets,
+// k8s, the platform authenticator's host, and api, the
 // label of marina's named API endpoint, api.marina.bank.internal, fail the
 // render of the claim's component with the name in the message, as does a
 // name reserved before, keycloak, and Temporal's system namespace,
@@ -47,7 +47,7 @@ func TestClaimReservedNames(t *testing.T) {
 		{name: "secrets", fails: true},
 		{name: "hello", fails: true},
 		{name: "start", fails: true},
-		{name: "machines-api", fails: true},
+		{name: "holos-api", fails: true},
 		{name: "k8s", fails: true},
 		{name: "api", fails: true},
 		// api is reserved on every cluster, not only where the issuer is a

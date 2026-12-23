@@ -44,7 +44,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **treasury**
 : The garage's first Talos cluster, rebuilt on 2026-12-12 for the demos: one control plane node
   and three general workers of 32 GiB, whose disks are on SSD. It takes marina's demo stack,
-  Substrate, kagent, ToolHive, machines-api and KRO. Its API endpoint is a name,
+  Substrate, kagent, ToolHive and KRO. Its API endpoint is a name,
   `api.treasury.bank.internal`.
 
 **ate1**

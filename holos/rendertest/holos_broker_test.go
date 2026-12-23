@@ -488,8 +488,8 @@ func TestHolosBrokerRights(t *testing.T) {
 	refused := map[string]string{
 		"the platform's wildcard":                     certificate("wildcard-tls", "wildcard"),
 		"the sites' sign-in host":                     certificate("sites-signin-tls", "sites-signin"),
-		"a claim's zone":                              certificate("ingress-project-hello-app-tls", "ingress-project-hello-app"),
-		"the sites of a project claimed in git":       certificate("sites-project-hello-app-tls", "sites-project-hello-app"),
+		"a claim's zone":                              certificate("ingress-project-hello-two-tls", "ingress-project-hello-two"),
+		"the sites of a project claimed in git":       certificate("sites-project-hello-two-tls", "sites-project-hello-two"),
 		"another Certificate, under a project's name": certificate("sites-project-other-tls", "wildcard"),
 		"no Certificate, under a project's name":      certificate("sites-project-by-hand-tls", ""),
 	}
@@ -754,6 +754,113 @@ func TestHolosBrokerCapabilitiesRender(t *testing.T) {
 			}
 			if got.Enabled != (tc.want != nil) || got.Env[uri] != tc.want[uri] || got.Env[reachable] != tc.want[reachable] {
 				t.Errorf("got %+v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestHolosBrokerGitProjectsRender: the broker gets the claims of its own
+// cluster with their members, or only the word that the platform withholds
+// them, and a broker that does not report them gets nothing.
+func TestHolosBrokerGitProjectsRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		if os.Getenv(toolsVar) == "1" {
+			t.Fatalf("%s=1 but cue is not on PATH", toolsVar)
+		}
+		t.Skip("cue is not on PATH")
+	}
+	pins, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	if !pin.Match(pins) {
+		t.Fatal("pins/marina.cue has no pin of the broker")
+	}
+	const (
+		variable = "HOLOS_BROKER_GIT_PROJECTS_FILE"
+		name     = "holos-broker-git-projects"
+		claims   = `package projects
+
+projects: "render-case": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	displayName: "Render case"
+	description: "Says \"so\"."
+	owners: {"carol@bank.internal": _, "alice@bank.internal": _}
+	viewers: "bob@bank.internal": _
+}
+projects: "render-elsewhere": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "shipyard"
+	owners: "alice@bank.internal": _
+}
+`
+	)
+	for _, tc := range []struct {
+		name, broker, site string
+		withheld, enabled  bool
+	}{
+		{name: "reported", broker: "0.22.0", enabled: true},
+		{name: "withheld", broker: "0.22.0", site: "package holos\n\nclusters: marina: broker: reportGitProjects: false\n", withheld: true, enabled: true},
+		{name: "a broker that does not report them", broker: "0.21.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{
+				"pins/marina.cue":          string(pin.ReplaceAll(pins, []byte(`${1}"`+tc.broker+`"`))),
+				"projects/render_case.cue": claims,
+			}
+			if tc.site != "" {
+				files["git_projects_case.cue"] = tc.site
+			}
+			out, err := run(module(t, files), "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks.resources.resources", "./components/holos-broker", "--out", "json")
+			var objects map[string]map[string]any
+			if err == nil {
+				err = json.Unmarshal([]byte(out), &objects)
+			}
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			pod := fmt.Sprint(objects["StatefulSet"]["holos-broker"])
+			if strings.Contains(pod, variable) != tc.enabled || strings.Contains(pod, "configMap:map[name:"+name+"]") != tc.enabled || strings.Contains(pod, "mountPath:/etc/holos-broker/git-projects") != tc.enabled {
+				t.Errorf("the pod, want the file %t: %s", tc.enabled, pod)
+			}
+			data, _ := field(objects["ConfigMap"][name], "data", "projects.json").(string)
+			if !tc.enabled {
+				if _, ok := objects["ConfigMap"][name]; ok {
+					t.Errorf("rendered %s", data)
+				}
+				return
+			}
+			var got struct {
+				Withheld bool
+				Projects []struct {
+					ID, DisplayName, Description string
+					Owners, Editors, Viewers     []string
+				}
+			}
+			if err := json.Unmarshal([]byte(data), &got); err != nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			if tc.withheld {
+				if !got.Withheld || got.Projects != nil || strings.Contains(data, "@") {
+					t.Errorf("got %s, want only that they are withheld", data)
+				}
+				return
+			}
+			found := false
+			for _, p := range got.Projects {
+				if p.ID == "render-elsewhere" {
+					t.Error("reports a claim of another cluster")
+				}
+				if p.ID == "render-case" {
+					found = true
+					if want := `{render-case Render case Says "so". [alice@bank.internal carol@bank.internal] [] [bob@bank.internal]}`; fmt.Sprint(p) != want {
+						t.Errorf("got %v, want %s", p, want)
+					}
+				}
+			}
+			if !found || got.Withheld {
+				t.Errorf("got %s", data)
 			}
 		})
 	}

@@ -15,8 +15,10 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**Workloads and previews of pull requests have a provider**, on marina, in
-`capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**Workloads, databases, caches, buckets and previews of pull requests have a provider**, on
+marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+[Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
+[Buckets in the cluster](#buckets-in-the-cluster),
 [Previews of pull requests](#previews-of-pull-requests)). An object of another
 kind is checked and kept, and stays without a state.
 
@@ -75,6 +77,7 @@ everyone who writes one, a controller and Argo CD too.
 | `workload.imagePrefixes` | the starts of the images that a Workload may run. With none, it runs none |
 | `workload.hosts` | the hosts outside the cluster that it may reach |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory |
+| `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
 | `modelAccess.modelProviders` | the model providers that a project may use |
 
 A refusal says the limit. A smaller limit stops nothing that is there: a write
@@ -108,7 +111,7 @@ What it changes in each claim that workloads are offered to:
 | --- | --- |
 | The controller is an editor of the claim's atespace | to make the actors |
 | It may read, make and change the Secrets of the claim's namespace | to give a workload its secrets, and to keep the ones it generates |
-| The claim's rule on the shim leaves out `workload-*` | so that nobody reaches a workload past its sign-in |
+| The claim's rule on the shim leaves out `workload-*` and `capability-*` | so that nobody reaches a workload past its sign-in, or the store of the buckets past the controller |
 | A listener, a certificate and a route for `*.<project>.workloads.<ingress domain>` | to give each workload a URL |
 
 The policy `capabilities-actors-deny` on the shim's Gateway refuses the same
@@ -164,6 +167,97 @@ kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<projec
 | `Failed` | the state's reason and message on the Workload, then its log |
 | `kubectl get apiservice v1alpha1.logs.capabilities.holos.run` is not `Available` | the controller's pod, and its Certificate `capabilities-controller-logs`. Until it is back, no log can be read, and a namespace that is deleted waits. |
 
+## Databases and caches in the cluster
+
+With `provider: "in-cluster"`, each `Database` is a PostgreSQL server of its own
+and each `Cache` a Valkey server of its own, as an ordinary pod in the namespace
+of its project. Neither sleeps. **Neither has a backup**, and the capability's
+description says so: use them for data that can be made again, such as a
+preview's.
+
+To turn them on:
+
+1. Set `capabilities.postgresql` and `capabilities.valkey` in the cluster's pin
+   to the images of the servers.
+2. Set `provider` of `databases` and of `caches` to `in-cluster`. The render
+   refuses one without the other, and a cluster without
+   `capabilities-controller` and KRO. A database also needs CloudNativePG.
+
+`capabilities-controller` writes a `PostgresDatabase` or a `ValkeyCache` of
+`data.capabilities.holos.run` beside each object, and copies its state and its
+connections back. KRO expands that object into the server, its volume, its
+certificate authority and its logins. The names are a prefix and a hash of the
+project and the name, such as `db-` and 16 digits. The policy
+`kro-capabilities-guard` holds what KRO writes for them.
+
+| Connection | What it may do |
+| --- | --- |
+| `admin` of a Database | owns the database `app`, and changes its schema. It is not the server's superuser. |
+| `writer` of a Database | reads and writes the data in what `admin` makes. It cannot make, change or drop a table. |
+| `default` of a Cache | all but the server's own administration |
+
+**Who can reach one.** A workload reaches a server by naming the connection in
+its spec, and the controller opens the way for a workload of the same project
+alone. A pod of the project's namespace can reach it too, and a pod of any other
+namespace is refused. Each server asks for its login, over TLS alone.
+
+**Size.** The size of a Database can grow and cannot shrink. Its size also sets
+the most connections that its workloads may have, all together: 100, and 10 more
+for each GiB over 10, up to 500. `.status.maxConnections`
+shows the number, and so does `kubectl get -o wide`. A change of the size, or of a cache's memory, restarts the server. A
+cache keeps what is in it over a restart, but for the last second. When it is
+full it refuses a write, and removes nothing by itself, since it is a queue too.
+
+**A delete removes the data**, with the volume. The delete waits until the server
+is gone.
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| A database or a cache has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
+| It stays in `Creating`, or is `Failed` | the state's message, then `kubectl -n <project> describe postgresdatabases,valkeycaches` |
+| KRO may not write a child | the message names the policy. `kro-capabilities-guard` takes the children of the two definitions alone. |
+| A new version of PostgreSQL is needed | A new major version does not move the databases that are there. Do not change it while there is one. |
+
+## Buckets in the cluster
+
+With `provider: "in-cluster"`, all the buckets of a project are in one store, a
+RustFS that `capabilities-controller` runs as the actor `capability-buckets` in
+the project's atespace. The first `Bucket` makes the store, and it goes with the
+last one. **There is no backup**, and the capability's description says so.
+
+To turn them on, set `capabilities.rustfs` in the cluster's pin to the image, and
+`provider` of `buckets` to `in-cluster`. The render refuses one without the
+other, and a cluster without `capabilities-controller`. `limits.bucketStore.size`
+is the room of a store. Each project with a bucket then takes that much memory of
+the workers, and 512Mi more, while its store is awake.
+
+**Who can reach one.** Each bucket has a user of its own and an address of its own
+inside the cluster. A workload reaches it by naming the connection in its spec. The
+controller lets a workload with that connection through to that bucket alone, and
+the store asks for the login of the bucket's user. There is no public address, and
+a pod of the project cannot reach a bucket. The project gets no key of the store
+itself: that one is the Secret `bucket-store-<project>` in the namespace
+`capabilities`.
+
+**Sleep, and what a fault costs.** The store sleeps when nobody uses it for five
+minutes, and the next request wakes it. The files are saved at that moment. If the
+store crashes while it is awake, it goes back to what was saved last, and each of
+its buckets has the condition `DataLost` with the time.
+
+The Holos API has buckets of its own, with another store, the actor `rustfs`. A
+project may have both.
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| A bucket has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
+| `Creating`, `StoreStarting` | the message, then whether Substrate's workers have room for the store |
+| `Failed`, `StoreCrashed` | the store crashed twice in ten minutes. It is tried again by itself |
+| `Failed`, `StoreKeyMissing` | the Secret `bucket-store-<project>` is gone. No new key opens the store: delete all the buckets of the project and make them again, without their files |
+
 ## Previews of pull requests
 
 With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app
@@ -205,5 +299,6 @@ spec:
 EOF
 ```
 
-The first is made. The second is refused, with the reason. A size over the
-limit is refused too.
+The first is accepted. The second is refused, with the reason. A size over the
+limit is refused too. Without `--dry-run=server`, the first is `Ready` in about a
+minute, with its connections in `.status.connections`.

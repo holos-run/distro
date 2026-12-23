@@ -18,12 +18,11 @@ const crdOnlySuffix = "-crds"
 
 // componentProblems returns what is wrong with the rendered components under
 // root, deploy/clusters: every component directory but those named
-// *-crds holds at least one object that is not a CustomResourceDefinition,
-// and a machines-api directory holds the machines-api Deployment.
+// *-crds holds at least one object that is not a CustomResourceDefinition.
 //
 // An error in a component's CUE resources can make the render drop them
 // without failing, leaving only the files the component vendors, such as
-// machines-api's CRDs; Argo CD would then prune the rest from the cluster.
+// holos-controller's CRDs; Argo CD would then prune the rest from the cluster.
 func componentProblems(t *testing.T, root string) []string {
 	t.Helper()
 	dirs, err := filepath.Glob(filepath.Join(root, "*", "components", "*"))
@@ -36,7 +35,6 @@ func componentProblems(t *testing.T, root string) []string {
 	var problems []string
 	for _, dir := range dirs {
 		objects := 0 // not CustomResourceDefinitions
-		names := map[string]bool{}
 		files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -62,16 +60,12 @@ func componentProblems(t *testing.T, root string) []string {
 				if o.Kind != "" && o.Kind != "CustomResourceDefinition" {
 					objects++
 				}
-				names[o.Kind+"/"+o.Metadata.Name] = true
 			}
 		}
 		rel, _ := filepath.Rel(root, dir)
 		name := filepath.Base(dir)
 		if !strings.HasSuffix(name, crdOnlySuffix) && objects == 0 {
 			problems = append(problems, rel+" renders no object but CustomResourceDefinitions")
-		}
-		if name == "machines-api" && !names["Deployment/machines-api"] {
-			problems = append(problems, rel+" renders no machines-api Deployment")
 		}
 	}
 	return problems
@@ -84,13 +78,13 @@ func TestEveryComponentRendersItsObjects(t *testing.T) {
 	}
 }
 
-// TestComponentProblemsFindsADroppedRender checks the check: a machines-api
+// TestComponentProblemsFindsADroppedRender checks the check: a kargo
 // directory left with only its CRDs, as a dropped resources generator leaves
 // it, is reported, and a *-crds component is not.
 func TestComponentProblemsFindsADroppedRender(t *testing.T) {
 	root := t.TempDir()
-	crd := "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: machines.machines.holos.run\n"
-	for _, dir := range []string{"machines-api", "kagent-crds"} {
+	crd := "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: stages.kargo.akuity.io\n"
+	for _, dir := range []string{"kargo", "kagent-crds"} {
 		path := filepath.Join(root, "marina", "components", dir)
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
@@ -101,8 +95,7 @@ func TestComponentProblemsFindsADroppedRender(t *testing.T) {
 	}
 	got := strings.Join(componentProblems(t, root), "\n")
 	for _, want := range []string{
-		"marina/components/machines-api renders no object but CustomResourceDefinitions",
-		"marina/components/machines-api renders no machines-api Deployment",
+		"marina/components/kargo renders no object but CustomResourceDefinitions",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("problems %q lack %q", got, want)

@@ -499,7 +499,7 @@ does not have. The variable is a Go duration, read by the node agent in
 also re-enrols such a pod, with no setting, when its IPs change. This reads
 as the fix for this bug.
 
-Every cluster runs 1.31.5 with the interval at `1m`, set as the istio-cni
+Every cluster runs 1.31.5 or later with the interval at `1m`, set as the istio-cni
 chart's `env` (`holos/components/istio-cni`). Marina took it first. On
 2026-12-03 three of its workers were rebooted with `talosctl reboot`, with no
 cordon and no `talosvm restart`. After marina-general-1's reboot, istio-cni's

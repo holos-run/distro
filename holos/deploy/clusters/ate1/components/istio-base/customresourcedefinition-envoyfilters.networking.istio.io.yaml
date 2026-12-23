@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/instance: istio-base
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/part-of: istio
-    app.kubernetes.io/version: 1.31.5
-    helm.sh/chart: base-1.31.5
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: base-1.32.2
   name: envoyfilters.networking.istio.io
 spec:
   group: networking.istio.io
@@ -147,6 +147,10 @@ spec:
                                   type: string
                                 transportProtocol:
                                   description: Applies only to `SIDECAR_INBOUND` context.
+                                  type: string
+                                transportSocket:
+                                  description: If non-empty, the name of the transport
+                                    socket the filter chain is configured with.
                                   type: string
                               type: object
                             listenerFilter:

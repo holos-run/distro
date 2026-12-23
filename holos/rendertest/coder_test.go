@@ -379,7 +379,7 @@ func TestCoderWorkspaceWriters(t *testing.T) {
 		}
 	}
 	waitFor(t, "kro-child-guard to hold", func() bool {
-		o := pod(coderWorkspaceNamespace, "App", "machines.holos.run")
+		o := pod(coderWorkspaceNamespace, "Widget", "example.com")
 		code, msg := s.call("POST", objectPath(o, false), o, &asKRO, true)
 		return code == 403 && strings.Contains(msg, "'kro-child-guard'")
 	})
@@ -396,30 +396,8 @@ func TestCoderWorkspaceWriters(t *testing.T) {
 		}
 	}
 	podCheck("KRO writes an OnyxWorkspace's pod", pod(coderWorkspaceNamespace, coderWorkspaceKind, coderWorkspaceGroup), "")
-	podCheck("KRO writes an App's pod", pod(coderWorkspaceNamespace, "App", "machines.holos.run"), "only the children of an OnyxWorkspace in workspaces.holos.run")
 	podCheck("KRO writes another kind's pod", pod(coderWorkspaceNamespace, "Widget", "example.com"), "only the children of an OnyxWorkspace in workspaces.holos.run")
 	podCheck("KRO writes an OnyxWorkspace's pod in another namespace", pod("other-claim", coderWorkspaceKind, coderWorkspaceGroup), "is not the namespace of the instance")
-}
-
-// coderWorkspaceChildKinds are the kinds of the Coder workspace's children,
-// group/plural, from marina's committed ResourceGraphDefinition
-// onyx-workspace.
-func coderWorkspaceChildKinds(t *testing.T) []string {
-	t.Helper()
-	rgd := findKind(t, committed(t, "coder"), "ResourceGraphDefinition", "onyx-workspace")
-	var out []string
-	for _, r := range field(rgd, "spec", "resources").([]any) {
-		tpl, ok := r.(map[string]any)["template"].(map[string]any)
-		if !ok {
-			continue
-		}
-		group, _, found := strings.Cut(tpl["apiVersion"].(string), "/")
-		if !found {
-			group = ""
-		}
-		out = append(out, group+"/"+plural(tpl["kind"].(string)))
-	}
-	return out
 }
 
 // deploy0 is coderd's Deployment.

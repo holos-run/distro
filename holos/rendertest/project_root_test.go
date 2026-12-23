@@ -327,8 +327,8 @@ func TestProjectRootRender(t *testing.T) {
 	}
 }
 
-// TestProjectRootPolicies runs marina's committed KRO policies, kro-app-guard
-// and kro-app-kinds-guard, and the console-project-root component's policies in a
+// TestProjectRootPolicies runs marina's committed KRO policies and the
+// console-project-root component's policies in a
 // real kube-apiserver, where everyone is cluster-admin, so admission alone
 // refuses:
 //
@@ -398,12 +398,6 @@ func TestProjectRootPolicies(t *testing.T) {
 	for _, o := range kroObjs {
 		switch o["kind"] {
 		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
-			policies = append(policies, o)
-		}
-	}
-	for _, o := range committed(t, "app-definition") {
-		switch meta(o)["name"] {
-		case "kro-app-guard", "kro-app-kinds-guard":
 			policies = append(policies, o)
 		}
 	}
@@ -526,7 +520,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("a root of a component's name", "POST", root("argocd", "ann@example.com"), false, ann, "is taken by the platform", false)
 	do("a root of the broker's namespace", "POST", root("holos-broker", "ann@example.com"), false, ann, "is taken by the platform", false)
 	do("a root named claimers", "POST", root("claimers", "ann@example.com"), false, ann, "is taken by the platform", false)
-	do("a root of a ProjectClaim's name", "POST", root("hello-app", "ann@example.com"), false, ann, "is taken by the platform", false)
+	do("a root of a ProjectClaim's name", "POST", root("hello-two", "ann@example.com"), false, ann, "is taken by the platform", false)
 	do("a root of a name with two dashes", "POST", root("a--b", "ann@example.com"), false, ann, "is not a project name", false)
 	do("a root of one character", "POST", root("a", "ann@example.com"), false, ann, "characters long", false)
 
@@ -985,8 +979,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"Atespace another project's account owns", children + " | is an owner", changed("atespace", func(_, spec map[string]any) {
 			spec["owners"] = []any{"user:system:serviceaccount:other:ate-client"}
 		})},
-		{"Atespace the Machines service edits too", children, changed("atespace", func(_, spec map[string]any) {
-			spec["editors"] = append(spec["editors"].([]any), "user:system:serviceaccount:machines-api:machines-api")
+		{"Atespace another ServiceAccount edits too", children + " | is an editor", changed("atespace", func(_, spec map[string]any) {
+			spec["editors"] = append(spec["editors"].([]any), "user:system:serviceaccount:other:other")
 		})},
 		{"Atespace that adopts", children + " | KRO may not write Atespace", changed("atespace", func(_, spec map[string]any) { spec["adopt"] = true })},
 		{"Certificate of another name", children, changed("sitesCertificate", func(o, _ map[string]any) { meta(o)["name"] = "ingress-wildcard" })},
@@ -1038,7 +1032,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	// What a site's actor needs, of any other kind of instance, is refused,
 	// and holos-api edits no atespace but a root's own or a claim's.
 	for _, id := range []string{"atespace", "sitesCertificate", "sitesListener", "sitesRoute"} {
-		do("KRO writes another instance's "+id, "POST", child(rendered(id), "Widget", "acme"), false, asKRO, "only the children of a ProjectRoot in console.holos.run | only the children of an App, a Claim or a MachinesAPI | holos-api:holos-api is an editor", false)
+		do("KRO writes another instance's "+id, "POST", child(rendered(id), "Widget", "acme"), false, asKRO, "only the children of a ProjectRoot in console.holos.run | holos-api:holos-api is an editor", false)
 	}
 	const editor = "user:system:serviceaccount:holos-api:holos-api is an editor"
 	do("Argo CD writes an Atespace holos-api edits for no claim", "POST", rendered("atespace"), false, asArgoCD, editor, false)
@@ -1051,12 +1045,12 @@ func TestProjectRootPolicies(t *testing.T) {
 	foreignRoute := rendered("sitesRoute")
 	s.create(foreignRoute)
 	do("KRO adopts an HTTPRoute of a root's name", "PUT", ofRoot(s.get(foreignRoute)), true, asKRO, "does not carry the applyset.kubernetes.io/part-of label", false)
-	do("KRO deletes an HTTPRoute that is no instance's", "DELETE", foreignRoute, true, asKRO, "no instance of KRO owns it | only the children of an App, a Claim or a MachinesAPI", false)
+	do("KRO deletes an HTTPRoute that is no instance's", "DELETE", foreignRoute, true, asKRO, "no instance of KRO owns it", false)
 
 	// A GroupMembership of any other instance, in its own namespace.
 	gm := child(kc("GroupMembership", "acme-roles-owner"), "HolosAgent", "acme")
 	setLabel(gm, "kro.run/instance-namespace", "acme")
-	do("KRO writes another instance's GroupMembership", "POST", gm, false, asKRO, "only the children of a ProjectRoot in console.holos.run | only the children of an App, a Claim or a MachinesAPI", false)
+	do("KRO writes another instance's GroupMembership", "POST", gm, false, asKRO, "only the children of a ProjectRoot in console.holos.run", false)
 
 	// Only a root's own children of the grants: another instance's
 	// ClusterRole may not carry the label that aggregates into the writes

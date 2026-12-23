@@ -32,7 +32,7 @@ var projectKinds = []string{
 // TestClaimAppProjectKinds checks the committed tree's AppProject of every
 // claim on every cluster: its namespaceResourceWhitelist is projectKinds, with
 // no blacklist and no cluster-scoped kind. So no claim may sync a Secret, a
-// Gateway API or Istio kind, a Role, or machines-api's Release and Machine.
+// Gateway API or Istio kind, or a Role.
 func TestClaimAppProjectKinds(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*", "appproject-*.yaml"))
 	if err != nil {

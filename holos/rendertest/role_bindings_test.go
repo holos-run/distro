@@ -14,14 +14,14 @@ import (
 var editorAccess = map[string]string{"admin": "edit", "edit": "edit", "view": "view"}
 
 // editorSample is a claim of the collection that names an editor, and the
-// editor's username and email: hello-app on marina names
-// ri.pienaar@bank.internal (projects/hello-app.cue), whose username is
-// ri-pienaar.
+// editor's username and email: tax-assistant on marina names
+// lee.chen@bank.internal (projects/tax-assistant.cue), whose username is
+// lee-chen.
 const (
 	editorSampleCluster  = "marina"
-	editorSampleClaim    = "hello-app"
-	editorSampleUsername = "ri-pienaar"
-	editorSampleEmail    = "ri.pienaar@bank.internal"
+	editorSampleClaim    = "tax-assistant"
+	editorSampleUsername = "lee-chen"
+	editorSampleEmail    = "lee.chen@bank.internal"
 )
 
 // TestClaimRoleBindings checks, in the committed tree, every claim on every

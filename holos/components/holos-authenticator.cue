@@ -108,7 +108,7 @@ PlatformAuthenticator: {
 	// with.
 	usernamePrefix: "oidc:"
 	groupsPrefix:   "oidc:"
-	usernameClaim:  [if oidcNames.released {"email"}, "preferred_username"][0]
+	usernameClaim: [if oidcNames.released {"email"}, "preferred_username"][0]
 
 	// oidcNames is the pin gate for those names. released is whether the
 	// pinned release has oidc.requireEmailVerified, oidc.lowercaseUsername,
@@ -118,11 +118,10 @@ PlatformAuthenticator: {
 	// oidc:<username> to oidc:<email>, and every group, from its path to
 	// oidc:<path>, in one render but not in one sync: the names are in
 	// several Argo CD Applications, which sync each on its own, the
-	// authenticator's, each claim's project-<name>, app-definition, and the
-	// children KRO writes of each App from it. Until each has synced, a
+	// authenticator's, and each claim's project-<name>. Until each has synced, a
 	// person whose binding is in one not yet synced is refused, and the old
 	// kro-groupgrants policy refuses a claim's new GroupGrant until
-	// app-definition has synced (README.md, holos-authenticator, Bumping to
+	// kro has synced (README.md, holos-authenticator, Bumping to
 	// 0.25.0, which gives the order to sync them in). Everywhere else the
 	// names are as before.
 	oidcNames: {
@@ -138,13 +137,14 @@ PlatformAuthenticator: {
 	#User: {
 		username: string
 		email:    string
-		out:      [if oidcNames.released {usernamePrefix + strings.ToLower(email)}, usernamePrefix + username][0]
+		out: [if oidcNames.released {usernamePrefix + strings.ToLower(email)}, usernamePrefix + username][0]
 	}
+
 	// #Group is the Kubernetes group a realm group is forwarded as: claim
 	// is its full path, as the groups claim carries it.
 	#Group: {
 		claim: string
-		out:   [if oidcNames.released {groupsPrefix + strings.ToLower(claim)}, claim][0]
+		out: [if oidcNames.released {groupsPrefix + strings.ToLower(claim)}, claim][0]
 	}
 
 	// users are the users (#User) the kubectl Backend's impersonator may

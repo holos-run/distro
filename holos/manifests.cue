@@ -59,21 +59,20 @@ import (
 //     fails on it.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
-// manifests are in a public repository; the platform's Secrets Manager holds a
-// claim's secrets. Role and RoleBinding, since the claim's RBAC is the
+// manifests are in a public repository; the platform's Secrets Manager holds
+// a claim's secrets. Role and RoleBinding, since the claim's RBAC is the
 // platform's. Istio's AuthorizationPolicy and RequestAuthentication: an ALLOW
-// policy of the owner's would open the claim's workloads around the proxy
-// the claim's route puts in front of them, and a
-// RequestAuthentication's jwksUri makes istiod fetch any URL. Every kind of
-// the Gateway API and of Istio's networking, extensions and telemetry groups,
-// and Ingress: the platform renders a claim's route, and a route on the shared
-// listener could take another's hostname. Substrate's WorkerPool, whose
-// workers run privileged. Argo CD's kinds, holos-controller's, and
-// machines-api's Release and Machine, which are the platform's or the
-// server's to make. DaemonSet, whose size is the cluster's and not the
-// claim's; PodDisruptionBudget, which could hold a node's drain; Pod and
-// ReplicaSet, which the controllers make (#ProjectVisibleKinds); Endpoints
-// and EndpointSlice, which would put any address behind a Service.
+// policy of the owner's would open the claim's workloads around the proxy the
+// claim's route puts in front of them, and a RequestAuthentication's jwksUri
+// makes istiod fetch any URL. Every kind of the Gateway API and of Istio's
+// networking, extensions and telemetry groups, and Ingress: the platform
+// renders a claim's route, and a route on the shared listener could take
+// another's hostname. Substrate's WorkerPool, whose workers run privileged.
+// Argo CD's kinds and holos-controller's, which are the platform's to make.
+// DaemonSet, whose size is the cluster's and not the claim's;
+// PodDisruptionBudget, which could hold a node's drain; Pod and ReplicaSet,
+// which the controllers make (#ProjectVisibleKinds); Endpoints and
+// EndpointSlice, which would put any address behind a Service.
 #ProjectKinds: {
 	Deployment: group:              "apps"
 	StatefulSet: group:             "apps"
@@ -188,7 +187,6 @@ import (
 		"keycloak.holos.run":        "holos-controller's kinds are the platform's"
 		"quay.holos.run":            "holos-controller's kinds are the platform's"
 		"security.holos.run":        "holos-controller's kinds are the platform's"
-		"machines.holos.run":        "machines-api's kinds are the server's"
 	}
 }
 

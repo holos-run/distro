@@ -86,6 +86,9 @@ import (
 // requires: starting with a letter, at most 63.
 #ServiceName: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
 
+// #Text is one line of words.
+#Text: =~"^[^[:cntrl:]]+$"
+
 // #Email is the shape of a member's key: a non-empty local part, an @ and a
 // dotted domain, in lower case. It is not RFC 5322; it exists to refuse an
 // empty key or a bare username at render, before it becomes a Keycloak
@@ -203,6 +206,16 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// named exactly this, with nothing added or derived.
 	name: #Name
 
+	// displayName and description say what the project is for, in plain
+	// words: the platform writes them to the project's namespace as the
+	// annotations holos.run/display-name and holos.run/description, as KRO
+	// does for a project claimed in the console, and the platform broker
+	// reports them to the console (HolosBroker.gitProjects,
+	// components/holos-broker.cue). One line each, no longer than the console
+	// takes.
+	displayName?: #Text & strings.MaxRunes(63)
+	description?: #Text & strings.MaxRunes(500)
+
 	// metadata.labels are the claim's labels, under Kubernetes' rules for a
 	// label, for what comes to select claims. holos.run/project-name is set from
 	// name, as #Cluster sets holos.run/cluster-name, so any claim can be named
@@ -247,28 +260,10 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 		sandboxClass: *"gvisor" | "microvm"
 	}
 
-	// machinesAPI opts the claim in to the Machines API, machines-api, which
-	// answers a stock fly CLI for the claim's app: the app is the claim, by
-	// its name (the Machines_Service_On_Marina planning project, section 4).
-	// False by default, so a claim that says nothing renders as before. Each
-	// Machine is a Substrate actor in the claim's atespace, the one runtime
-	// there is (runtime, above). A claim that opts in needs ownerAccess admin,
-	// since minting the app's token is what deploys it, and each cluster it
-	// lands on must run Substrate, the shim, machines-api and Quay; otherwise
-	// it fails cue vet and the render with a sentence naming the claim, the
-	// cluster and what is wrong (claimMachinesAPI, collections.cue). The
-	// project component renders the rest (components/project): the app's
-	// ServiceAccount and its Secret, the server's grants in the namespace and
-	// the atespace, and a public Quay repository named for the app. The
-	// server's own kinds are off every claim's list of kinds
-	// (#ProjectKinds, manifests.cue), so only the server writes them.
-	machinesAPI: *false | true
-
 	// holosAPI opts the claim in to the Holos API's stacks
 	// (components/holos-api.cue, the Holos_API planning project): holos-api's
 	// ServiceAccount becomes editor of the claim's atespace,
-	// so it can make the stacks' actors there. It is apart from machinesAPI
-	// and reads nothing of it. False by default. Each cluster the claim lands
+	// so it can make the stacks' actors there. False by default. Each cluster the claim lands
 	// on must run Substrate, the shim and holos-api, with the claims'
 	// atespaces made by Atespace records alone (holosController.atespacesOnly);
 	// otherwise it fails cue vet and the render with a sentence naming the

@@ -372,7 +372,7 @@ jobs:
     #
     # What else renders or tests the render is in five jobs beside this one,
     # each on its own runner so that none waits for another: Render tests,
-    # Site render, Artifact render, Admission policies and App definition.
+    # Site render, Artifact render, Admission policies and KRO controller.
     # Each reads holos/deploy as committed, where it reads it, which this job
     # proves is the render. A pull request is ready to merge when all six
     # pass.
@@ -581,17 +581,10 @@ jobs:
       #
       # TestClaimReservedNames runs here too. It checks that a claim may not
       # take a name an app answers on beside the platform's services: every
-      # IngressGateway.hosts key, such as secrets and machines-api, k8s, the
+      # IngressGateway.hosts key, such as secrets, k8s, the
       # platform authenticator's host, and api, marina's API endpoint, fail
       # the render of the claim's component, and a free name renders (README.md, Adding a project). Its
       # claim is in a copy of the module too.
-      #
-      # TestClaimMachinesAPI runs here too. It checks that a claim may opt in
-      # to the Machines API only with ownerAccess admin and on a cluster that
-      # runs Substrate, the shim, machines-api and Quay: one on treasury, one
-      # on tidepool and one with ownerAccess edit fail cue vet and the render
-      # of its component, with the claim and what is wrong in the message,
-      # and one on marina renders. Its claim is in a copy of the module too.
       #
       # TestClaimTemporal runs here too. It checks that a claim opted in to
       # Temporal on shipyard renders its roles, its worker client, group and
@@ -626,19 +619,14 @@ jobs:
       # kubectl ate proxy presents at the cluster's pin, read from the
       # cluster's vendored Substrate tree.
       #
-      # TestProviderInterface runs here too. It vets toy providers and toy
-      # kinds against the provider interface, holos/providers/apps, which the
+      # TestProviderInterface runs here too. It vets toy providers against
+      # the provider interface, holos/providers/apps, which the
       # root package imports (holos/components/providers.cue), and checks
       # what its closed definitions and #Check refuse. It needs cue
       # alone; its toy package is in a copy of the module too.
       # TestKROProviderGuard renders the kro component in a copy of the
       # module with a second provider, and checks it refuses a guard entry
       # whose component the cluster does not name.
-      # TestAppKindLabels checks the label keys of every AppKind the fresh
-      # render holds: each kind's capability labels and its provider label
-      # (holos/components/app-kinds.cue). TestMachinesAPIKindsNamespace
-      # renders the AppKinds in machines-api's namespace and cluster-scoped,
-      # whichever the pinned release takes.
       # TestSecretsManagerRBACRender renders the secrets-manager,
       # management-namespaces and authenticator components for tidepool, in
       # a copy of the module, pinned to the first Secrets Manager release with
@@ -670,7 +658,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -777,15 +765,15 @@ jobs:
       # The tools holos/tools.sh installs, first on PATH, and Go.
       - uses: ./.github/actions/render-tools
 
-      # holos/rendertest's TestAdmissionPolicies runs the admission policies of
-      # marina's render, the app-definition and kro components', in a real
-      # kube-apiserver and etcd, and sends each policy a write it admits and
-      # one it refuses, as the identities that write on marina, and every
+      # holos/rendertest's TestAdmissionPolicies and TestSharedGuards run the
+      # admission policies of the kro component, from marina's render, in a
+      # real kube-apiserver and etcd, and send each policy a write it admits
+      # and one it refuses, as the identities that write on marina, and every
       # Atespace, GroupGrant, Backend, ClusterRoleBinding,
       # ResourceGraphDefinition and Namespace of marina's render as Argo CD
-      # writes it (holos/components/project/app_admission.cue), and the coder
+      # writes it (holos/components/kro); TestCoderWorkspaceWriters the coder
       # component's onyx-workspace-writers policy; TestStacksView checks the
-      # claims' read of Stacks (holos/components/project/stacks_view.cue)
+      # claims' read of Stacks (holos/components/console-project-root)
       # there too, and TestHolosAgentWriters KRO's writes of a HolosAgent's
       # children and an owner's of a HolosAgent
       # (holos/components/holos-agent.cue); TestProjectRootPolicies the
@@ -810,12 +798,12 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
 
-  app-definition:
-    name: App definition
-    # The App's definition in a real KRO, against main's. See the Go job's
-    # comments on RUNNER_LABELS, which apply here unchanged.
+  kro-controller:
+    name: KRO controller
+    # The render in a real KRO. See the Go job's comments on RUNNER_LABELS,
+    # which apply here unchanged.
     runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
     timeout-minutes: 10
     steps:
@@ -835,30 +823,18 @@ jobs:
       # The tools holos/tools.sh installs, first on PATH, and Go.
       - uses: ./.github/actions/render-tools
 
-      # The gate on a change to the App's definition (holos/README.md,
-      # Changing the App definition), against the definition in force: main
-      # for a pull request, and the commit main was at before a push.
-      # TestAppDefinitionGate compares the two definitions' children and
-      # schemas, and fails on a child removed or renamed that
-      # holos/components/project/app_removals.yaml does not list, and on a
-      # field removed, retyped or newly required.
-      # TestAppDefinitionUpgrade applies this commit's definition to a real
-      # KRO, the controller of the image marina's kro component runs, read
-      # from registry.k8s.io by its digest, against setup-envtest's
-      # kube-apiserver with marina's CRDs, RBAC and admission policies, that
-      # holds an App made from main's definition, and sees the App return to
-      # ACTIVE; it takes about a minute. It runs on every change, not only
-      # one to the definition: a CRD of a child's kind, KRO's pin or a
-      # policy can break an App too. APP_UPGRADE_ENVTEST=1 makes anything
-      # missing a failure rather than a skip.
       # TestHolosBrokerUninstall takes the platform broker off marina's
-      # render under the same KRO, and sees a project's root stay ACTIVE and
-      # still be deleted whole (docs/platform-broker.md, Uninstall).
+      # render under a real KRO, the controller of the image marina's kro
+      # component runs, read from registry.k8s.io by its digest, against
+      # setup-envtest's kube-apiserver, and sees a project's root stay ACTIVE
+      # and still be deleted whole (docs/platform-broker.md, Uninstall). It
+      # runs on every change: a CRD of a child's kind, KRO's pin or a policy
+      # can break a root too. KRO_CONTROLLER_ENVTEST=1 makes anything missing
+      # a failure rather than a skip.
       #
       # The controller binary the test extracts is cached by the digest of
       # the image this commit pins, the key, and restored from any earlier
-      # digest, since main's KRO, which the test runs first, may be the one
-      # before. The test re-hashes a cached binary against the sum it
+      # digest. The test re-hashes a cached binary against the sum it
       # recorded beside it, and reads the image again on a mismatch.
       - name: KRO's image digest
         id: kro
@@ -873,17 +849,13 @@ jobs:
           key: kro-controller-${{ runner.os }}-${{ runner.arch }}-${{ steps.kro.outputs.digest }}
           restore-keys: kro-controller-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: App definition gate and upgrade
+      - name: rendertest
         env:
-          APP_UPGRADE_ENVTEST: "1"
-          BASE: ${{ github.event_name == 'push' && github.event.before || github.base_ref }}
+          KRO_CONTROLLER_ENVTEST: "1"
         run: |
-          git fetch --no-tags --depth=1 origin "${BASE}"
-          APP_DEFINITION_BASE="$(git rev-parse FETCH_HEAD)"
-          export APP_DEFINITION_BASE
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade|TestHolosBrokerUninstall' ./holos/rendertest
+          go test -count=1 -v -run TestHolosBrokerUninstall ./holos/rendertest
 
   docs:
     name: Docs

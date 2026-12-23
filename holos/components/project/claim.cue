@@ -5,23 +5,16 @@ import (
 	"list"
 	"strings"
 
-	proj "go.holos.run/distro/holos/projects"
 )
 
 // #ClaimRender renders every object of one claim from three things: its name
 // and its claim (#Project), its members as the people resolve them, and the
 // cluster's data (Cluster, and the platform's definitions in components/). The
 // project component (components/project) gives it a claim of the collection,
-// projects.<claim>, and its tasks are that component's tasks. A test
-// (holos/rendertest, TestClaimPlaceholder) gives it the placeholder claim
-// (#ClaimPlaceholderRender, below), which no cluster renders, so that the
-// next step of the Claim_Records_On_KRO planning project can render a
-// ResourceGraphDefinition from the same definitions and replace the
-// placeholder's name and owner with KRO expressions.
+// projects.<claim>, and its tasks are that component's tasks.
 //
 // Every string of the claim's objects that holds its name or an owner is built
-// here from name and members alone, so the placeholder's appears wherever a
-// real claim's would. What a claim's render reads from beyond the claim, its
+// here from name and members alone. What a claim's render reads from beyond the claim, its
 // members and the cluster is passed in as an input, and listed:
 //
 //   - members: each member's username, email and account, resolved against
@@ -44,24 +37,6 @@ import (
 // v0.15: a let that a file there does not use, such as one in a branch of
 // this definition no instance takes, left keycloak-realm's interpolations
 // non-concrete on treasury, though cue export of the same instance was right.
-//
-// app.cue, beside this file, renders the App kind's ResourceGraphDefinition
-// from this definition (the next step). What it reckons with:
-//
-//   - It renders from components/project/, as a component instance of this
-//     directory or a file beside this one, until holos's CUE is past that
-//     bug.
-//   - KRO reads ${...} in a child's strings as an expression. The atespace
-//     Job's scripts (SetupScript, MachinesScript) hold
-//     'authorization: Bearer ${ATE_TOKEN}' for grpcurl's -expand-headers. On
-//     marina, PlatformController.atespaces.only is set and the Job is not
-//     rendered, but on a cluster where it is, the string collides with KRO's
-//     syntax and needs escaping or the Atespace alone.
-//   - The name's checks do not survive the placeholder's replacement: the
-//     #Name pattern and its 54 characters, Projects.#Unreserved's reserved
-//     names (the platform's, every username on the cluster), and the
-//     collection's checks the project component folds into the name. They
-//     move into the App CRD's validation or an admission check.
 #ClaimRender: {
 	// name is the claim's name, already checked, and claim the claim.
 	name:  string
@@ -108,7 +83,7 @@ import (
 			let G = #ProjectRoleGroupPath & {project: NAME, role: ROLE}
 			(ROLE): G & {
 				resource: "\(NAME)-roles-\(ROLE)"
-				subject:  (PlatformAuthenticator.#Group & {claim: G.claim}).out
+				subject: (PlatformAuthenticator.#Group & {claim: G.claim}).out
 			}
 		}
 	}
@@ -144,8 +119,7 @@ import (
 	let AG = AteGateway
 
 	// HolosAPIEdits is whether holos-api edits the claim's atespace
-	// (HolosAPI.atespaces). A claim outside the collection, such as the
-	// placeholder an App is made from, never has it.
+	// (HolosAPI.atespaces).
 	let HolosAPIEdits = P.holosAPI || HolosAPI.atespaces[NAME] != _|_
 
 	// WorkloadsEdit is whether capabilities-controller makes the claim's
@@ -213,10 +187,6 @@ import (
 	// a claim on the name of an atespace Substrate already has inherits it, with
 	// its actors and whatever policy it has, which may not bind ProjectClient
 	// (README.md, Projects). Anything else fails the Job, and with it the sync.
-	//
-	// On a cluster that runs machines-api the policy is the one exception
-	// (MachinesScript, below): it is also changed when it disagrees with the claim
-	// about the Machines API.
 	let SetupScript = """
 		set -eu
 		ATE_TOKEN=$(cat \(SetupDir)/token)
@@ -238,88 +208,9 @@ import (
 		call CreateAtespaceAccessPolicy '\(json.Marshal(SetupPolicy))'
 		"""
 
-	// MachinesScript is SetupScript on a cluster that runs machines-api
-	// (Takes["machines-api"]), where a claim opts in to the Machines API
-	// (#Project.machinesAPI) or out of it after its atespace was made. The
-	// atespace is made as before. The policy is read: one that does not exist is
-	// created as rendered, and one that names the server's ServiceAccount
-	// (MachinesAPI.principal) in any binding when the claim has not opted in, or
-	// does not name it as editor when the claim has, is replaced with the rendered one (SetupPolicy), with the
-	// uid and version the API returned, which an update must name. A policy that already
-	// agrees with the claim is left alone, so what an owner added through the API
-	// stays until the claim opts in or out, and an update that races another
-	// change fails on the version and fails the Job. 69 is NotFound. The requests
-	// are in the environment (MachinesEnv), and the API's JSON is read with sed,
-	// since the image has no jq.
-	let MachinesScript = """
-		set -eu
-		ATE_TOKEN=$(cat \(SetupDir)/token)
-		export ATE_TOKEN
-
-		rpc() {
-		  grpcurl -cacert \(SetupDir)/ca.pem -max-time 30 \\
-		    -expand-headers -H 'authorization: Bearer ${ATE_TOKEN}' \\
-		    -d "$2" \(S.api.host):\(S.api.port) \(S.api.service)/"$1"
-		}
-
-		uid() { printf '%s\\n' "$1" | sed -n 's/.*"uid": *"\\([^"]*\\)".*/\\1/p' | head -n 1; }
-		version() { printf '%s\\n' "$1" | sed -n 's/.*"version": *"\\([0-9]*\\)".*/\\1/p' | head -n 1; }
-
-		status=0
-		rpc CreateAtespace "$CREATE_ATESPACE" >/dev/null || status=$?
-		case "$status" in
-		0) echo "CreateAtespace: created" ;;
-		70) echo "CreateAtespace: already exists" ;;
-		*) exit "$status" ;;
-		esac
-
-		status=0
-		policy=$(rpc GetAtespaceAccessPolicy "$POLICY_REF") || status=$?
-		case "$status" in
-		0)
-		  # Opted in: the server must be editor. Not opted in: it must be in no
-		  # binding at all.
-		  if [ "$OPTED_IN" = true ]; then
-		    found=$(printf '%s\\n' "$policy" | sed -n '/"role": *"editor"/,/]/p')
-		  else
-		    found=$policy
-		  fi
-		  named=false
-		  if printf '%s\\n' "$found" | grep -qF "\\"$SERVICE\\""; then named=true; fi
-		  if [ "$named" = "$OPTED_IN" ]; then
-		    echo "access policy: agrees with the claim (machinesAPI: $OPTED_IN)"
-		  else
-		    rpc UpdateAtespaceAccessPolicy "$(printf "$UPDATE_POLICY" "$(uid "$policy")" "$(version "$policy")")" >/dev/null
-		    echo "access policy: updated (machinesAPI: $OPTED_IN)"
-		  fi
-		  ;;
-		69)
-		  rpc CreateAtespaceAccessPolicy "$CREATE_POLICY" >/dev/null
-		  echo "access policy: created"
-		  ;;
-		*) exit "$status" ;;
-		esac
-		"""
-
-	// OptedIn is whether the claim opts in to the Machines API. claimMachinesAPI,
-	// folded into NAME, has already refused it on a cluster without Substrate, the
-	// shim or machines-api.
-	let OptedIn = P.machinesAPI
-	let MA = MachinesAPI
-
-	// Robot is whether the claim's Organization declares machines-api's push
-	// robot (MachinesAPI.registryFront): an opted-in claim on a cluster whose
-	// pins turn the registry front on. RobotSecret is its Secret's name in
-	// machines-api's namespace, which the server reads.
-	let Robot = OptedIn && MA.registryFront.enabled
-	let RobotSecret = "\(MA.registryFront.secretPrefix)\(NAME)"
-
 	// SetupPolicy is the CreateAtespaceAccessPolicy request: a policy's name is
 	// always default, and its members are principals as kubectl ate's manifests
-	// write them, with the user: prefix. ProjectClient owns the atespace, and on a
-	// claim that opts in to the Machines API the server's ServiceAccount is editor,
-	// which covers templates, actors and egress policies, and is no owner of this
-	// atespace or of any other (interview Q6).
+	// write them, with the user: prefix. ProjectClient owns the atespace.
 	let SetupPolicy = {
 		atespace: name: NAME
 		accessPolicy: {
@@ -327,23 +218,9 @@ import (
 			bindings: [{
 				role: "owner"
 				members: ["user:\(ProjectClient)"]
-			}, if OptedIn {
-				role: "editor"
-				members: [MA.principal]
 			}]
 		}
 	}
-
-	// MachinesEnv is MachinesScript's. UPDATE_POLICY is a printf format, for the
-	// uid and version only the API knows.
-	let MachinesEnv = [
-		{name: "SERVICE", value: MA.principal},
-		{name: "OPTED_IN", value: "\(OptedIn)"},
-		{name: "CREATE_ATESPACE", value: json.Marshal({atespace: metadata: name: NAME})},
-		{name: "POLICY_REF", value: json.Marshal({atespace: name: NAME, name: "default"})},
-		{name: "CREATE_POLICY", value: json.Marshal(SetupPolicy)},
-		{name: "UPDATE_POLICY", value: json.Marshal(SetupPolicy & {accessPolicy: metadata: {uid: "%s", version: "%s"}})},
-	]
 
 	// OwnManifests are the claim's own manifests, the plain YAML in
 	// projects/<claim>/ (projectManifests, manifests.cue), as resources of the
@@ -379,8 +256,7 @@ import (
 
 	// Impersonation are the claim's own workloads that would pass for an object
 	// of PlatformResources in the namespace, by the manifest's key: one that runs
-	// as the ServiceAccount ate-client, or machines-api's app account, or whose
-	// pods carry the labels one of their selectors selects
+	// as the ServiceAccount ate-client, or whose pods carry the labels one of their selectors selects
 	// (#ManifestImpersonation, manifests.cue). Each fails the render with the
 	// sentence as the object's name, as above. The route's policy
 	// in front of the workload (ClaimRoute.upstreamPolicy) is left out: it selects
@@ -435,7 +311,11 @@ import (
 		// other and to the gateway over ztunnel's mutual TLS.
 		Namespace: (NAME): metadata: {
 			labels: Istio.ambient & Labels
-			annotations: "argocd.argoproj.io/sync-wave": "-3"
+			annotations: {
+				"argocd.argoproj.io/sync-wave": "-3"
+				if P.displayName != _|_ {"holos.run/display-name": P.displayName}
+				if P.description != _|_ {"holos.run/description": P.description}
+			}
 		}
 
 		// The namespace's quota and the container defaults that let a pod
@@ -657,55 +537,6 @@ import (
 							Projects.teams[ROLE] & {oidcGroup: Groups[ROLE].claim}
 						},
 					]
-					// machines-api's push credential for the app
-					// (MachinesAPI.registryFront), where the claim opts in
-					// and the cluster's pins turn the front on: a robot of
-					// this organization with write on its repositories,
-					// whose Secret holos-controller writes into
-					// machines-api's namespace under RobotGrant, below.
-					if Robot {
-						robot: {
-							name: MA.registryFront.robot
-							role: MA.registryFront.role
-							secretRef: {
-								namespace: MA.namespace
-								name:      RobotSecret
-							}
-						}
-					}
-				}
-			}
-
-			// The grant that lets this claim's Organization, and no other,
-			// write its robot's Secret into machines-api's namespace, by
-			// that one name: holos-controller writes a robot Secret only
-			// where a grant there names it, from Organization in the
-			// claim's namespace, and here the grant authorizes a write, not
-			// a read. One for each claim, since a grant with two claims in
-			// from would let either write the other's Secret. With the
-			// claim, so removing the claim withdraws it and the controller
-			// deletes the Secret and regenerates the token. Wave -1, so it
-			// is there before the Organization asks for it.
-			if Robot {
-				ReferenceGrant: (RobotSecret): {
-					apiVersion: "security.holos.run/v1alpha1"
-					metadata: {
-						namespace: MA.namespace
-						labels:    Labels
-						annotations: "argocd.argoproj.io/sync-wave": "-1"
-					}
-					spec: {
-						from: [{
-							group:     "quay.holos.run"
-							kind:      "Organization"
-							namespace: NAME
-						}]
-						to: [{
-							group: ""
-							kind:  "Secret"
-							name:  RobotSecret
-						}]
-					}
 				}
 			}
 		}
@@ -722,8 +553,7 @@ import (
 		// its ServiceAccounts and mints their tokens, so an editor acts as
 		// each of them, as an owner can: ate-client, so editors are owners of
 		// the claim's atespace in effect, which the shim's policy admits them
-		// to (ShimAtespace), and, on a claim that opts in to the Machines API,
-		// machines-api-app, so editors deploy its app. The editor group
+		// to (ShimAtespace). The editor group
 		// is bound whether or not the claim names an editor, as its Group
 		// is made either way. The viewer group is bound to nothing.
 		//
@@ -768,9 +598,7 @@ import (
 		// object has, so a viewer gains nothing on the namespace itself: only
 		// holos-api's access reviews read them. The subject is the group as
 		// holos-authenticator forwards it (Groups), which the server's
-		// review names in the same spelling (HolosAPI.oidc). machines-api's
-		// App graph omits them (AppDifferences, app.cue): it holds nothing
-		// of the Holos API's (Holos_API interview Q22).
+		// review names in the same spelling (HolosAPI.oidc).
 		if HolosAPI.enabled {
 			let APIRole = HolosAPI.#RoleOf & {ownerAccess: P.ownerAccess}
 			for ROLE in #ProjectRoles {
@@ -940,48 +768,6 @@ import (
 			}
 		}
 
-		// The app's objects of its own in machines-api's namespace, on a claim
-		// that opts in to the Machines API, where its pin gate is on
-		// (MachinesAPI.claimObjects), in place of an entry in a shared object
-		// there, which a claim's object cannot append to (MachinesAPIClaims,
-		// components/machines-api-claims.cue):
-		//
-		//   - the label on the Namespace, by which the server finds its apps
-		//     (claimObjects.appLabel); an owner's admin cannot edit the
-		//     Namespace, and the claim's own AppProject has no cluster kinds;
-		//   - with appRoles, the app's sign-in, moved here from the machines-api
-		//     component unchanged in name and content, and the waypoint's check
-		//     of the app's host, an AuthorizationPolicy and a
-		//     RequestAuthentication app-<claim>;
-		//   - with registryFront, the server's get on the claim's robot Secret,
-		//     a Role and RoleBinding machines-api-robots-<claim>.
-		//
-		// The objects this step adds carry the claim's Labels. The sign-in keeps
-		// the machines-api component's names and content, so its move changes
-		// only the Application its tracking-id names; that component put a
-		// Prune=false guard on them beforehand, so the move cannot delete them
-		// (PruneGuard, components/machines-api). The shared Role, the shared
-		// policy's rules and the shared audiences keep this claim's entries,
-		// so turning the gate on refuses nothing, until the pin
-		// machinesAPI.claimObjectsOnly takes them out in a change of its own
-		// (MachinesAPI.claimObjects.only,
-		// the-shared-entries-and-the-hook-job-removed).
-		if OptedIn && MA.claimObjects.enabled {
-			let MC = #MachinesAPIClaim & {app: NAME}
-			Namespace: (NAME): metadata: labels: (MA.claimObjects.appLabel): "true"
-			if MA.appRoles.enabled {
-				MC.signin
-				for KIND, OBJS in MC.policy for N, OBJ in OBJS {
-					(KIND): (N): OBJ & {metadata: labels: Labels}
-				}
-			}
-			if Robot {
-				for KIND, OBJS in MC.robot for N, OBJ in OBJS {
-					(KIND): (N): OBJ & {metadata: labels: Labels}
-				}
-			}
-		}
-
 		// Everything of the atespace, on a cluster that serves it
 		// (AteGateway.servesClaims). Elsewhere the claim is the objects
 		// outside this block, which need nothing of Substrate or the shim.
@@ -1013,21 +799,14 @@ import (
 			if !PlatformController.atespaces.only {
 				Job: "atespace-\(NAME)": (#AteAPIJob & {
 					labels: Labels
-					if Takes["machines-api"] {
-						script: MachinesScript
-						env:    MachinesEnv
-					}
-					if !Takes["machines-api"] {
-						script: SetupScript
-					}
+					script: SetupScript
 				}).job
 			}
 
 			// The atespace and its access policy as an Atespace, which the
 			// platform controller reconciles, where the pin gate is on
 			// (PlatformController.atespaces): the policy's owner is
-			// ProjectClient, and machines-api's ServiceAccount is editor where
-			// the claim opts in, as SetupPolicy has them. The controller creates
+			// ProjectClient, as SetupPolicy has it. The controller creates
 			// the atespace or adopts the one the Job made, adds a binding the
 			// spec names that is missing, and leaves what an owner added. In
 			// Substrate's namespace, which a claim's owner cannot write, since an
@@ -1038,12 +817,9 @@ import (
 			// Ready on the cluster, and leaves the render with the pin
 			// holosController.atespacesOnly, set in a change of its own
 			// (the-shared-entries-and-the-hook-job-removed). While both run they
-			// agree on the policy, so neither undoes the other: the Job replaces
-			// the policy only where it disagrees with the claim about the
-			// Machines API, and the controller then finds every binding it
-			// names. Without the Job, nothing takes machines-api's binding out
-			// of the policy of a claim that opts out after opting in: the
-			// controller adds a missing binding and leaves the rest.
+			// agree on the policy, so neither undoes the other: the Job makes
+			// the policy once, and the controller adds a missing binding and
+			// leaves the rest.
 			if PlatformController.atespaces.enabled {
 				Atespace: (NAME): {
 					metadata: {
@@ -1052,17 +828,14 @@ import (
 					}
 					spec: {
 						owners: ["user:\(ProjectClient)"]
-						// machines-api's ServiceAccount where the claim opts in
-						// to the Machines API, and holos-api's where it opts in
-						// to the Holos API (#Project.holosAPI) or the cluster
-						// has static sites (HolosAPI.atespaces), each apart from
-						// the other. claimHolosAPI, folded into NAME, has
+						// holos-api's ServiceAccount where the claim opts in to
+						// the Holos API (#Project.holosAPI) or the cluster has
+						// static sites (HolosAPI.atespaces). claimHolosAPI, folded into NAME, has
 						// refused the opt-in where this record is not the only
 						// writer of the policy. capabilities-controller's
 						// too, where the claim may make workloads.
-						if OptedIn || HolosAPIEdits || WorkloadsEdit {
+						if HolosAPIEdits || WorkloadsEdit {
 							editors: [
-								if OptedIn {MA.principal},
 								if HolosAPIEdits {HolosAPI.principal},
 								if WorkloadsEdit {Capabilities.controller.principal},
 							]
@@ -1224,222 +997,6 @@ import (
 			}
 		}
 
-		// What a claim that opts in to the Machines API stands for
-		// (#Project.machinesAPI), beside the server's editor binding in
-		// the atespace's policy (SetupPolicy, above). Its AppProject refuses
-		// the server's kinds, Release and Machine, as every claim's does, since
-		// neither is on its list (below). The app is the claim, by its name.
-		if OptedIn {
-			// The app's deploy account, the one ServiceAccount the server
-			// takes a token for (interview Q26): `kubectl machines token`
-			// asks the TokenRequest API for one with the server's audience,
-			// and the token's namespace is the app it may act on. No pod
-			// runs as it, and it holds no grant: the server acts under its
-			// own account.
-			ServiceAccount: (MA.appServiceAccount): metadata: {
-				namespace: NAME
-				labels:    Labels
-			}
-
-			// Who may mint that token: the owner group, by this grant.
-			// Being able to mint it is the proof of ownership (the
-			// project's section 3). The owners' admin may well include it,
-			// but this grant names the one account, so it does not rest on
-			// what the built-in roles aggregate. The editors' edit
-			// (#ProjectRoleAccess) mints any ServiceAccount's token in the
-			// namespace, and runs pods as any of them, so an editor can mint
-			// this one too, and deploy the app: edit is meant to write the
-			// namespace's workloads, and no role that creates pods there
-			// can be kept from a ServiceAccount there. The viewer group is
-			// bound to nothing in Kubernetes, so a viewer cannot.
-			Role: "\(MA.server)-token": {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				rules: [{
-					apiGroups: [""]
-					resources: ["serviceaccounts/token"]
-					resourceNames: [MA.appServiceAccount]
-					verbs: ["create"]
-				}]
-			}
-			RoleBinding: "\(MA.server)-token": {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     "\(MA.server)-token"
-				}
-				subjects: [{
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Group"
-					name:     Groups.owner.subject
-				}]
-			}
-
-			// The app's one Secret, which holds its secrets (the project's
-			// section 8), rendered here, Opaque and with no data, so that it
-			// exists before the server first writes to it and the server
-			// needs no create. A create of Secrets cannot be confined to a
-			// name, since the name is in the body, nor to a type: with one,
-			// the server could make this Secret a
-			// kubernetes.io/service-account-token for ate-client and read
-			// back a token that owns the atespace. A Secret's type is
-			// immutable, so update and patch cannot do that to this one.
-			// machines-api writes the data; the claim's registry entry has
-			// Argo CD ignore it (#ProjectRegistrations, collections.cue),
-			// and server-side apply, with no data in the manifest, leaves
-			// the server's fields alone. Prune=false,Delete=false, so
-			// opting out or removing the claim leaves the app's secrets,
-			// as the generated Secrets are left (#GeneratedSecret).
-			Secret: (MA.appSecret): {
-				apiVersion: "v1"
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-					annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
-				}
-				type: "Opaque"
-			}
-
-			// The server's access to the namespace, and to no other: its
-			// Release and Machine objects, get, update and patch of the
-			// app's one Secret by name, and get of the app's ServiceAccount
-			// by name, whose UID the server compares with the UID a token
-			// carries, so a token of an account deleted or created again is
-			// refused (machines-api's internal/server/account.go). No create,
-			// list or delete of Secrets, and no list or watch of
-			// ServiceAccounts.
-			Role: (MA.server): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				rules: [
-					{
-						apiGroups: [MA.group]
-						resources: MA.resources
-						verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-					},
-					{
-						apiGroups: [MA.group]
-						resources: [for R in MA.resources {"\(R)/status"}]
-						verbs: ["get", "update", "patch"]
-					},
-					{
-						apiGroups: [""]
-						resources: ["secrets"]
-						resourceNames: [MA.appSecret]
-						verbs: ["get", "update", "patch"]
-					},
-					{
-						apiGroups: [""]
-						resources: ["serviceaccounts"]
-						resourceNames: [MA.appServiceAccount]
-						verbs: ["get"]
-					},
-					// The repositories the image copy makes in the claim's
-					// organization, public, beside the claim's own
-					// (MachinesAPI.imageCopy): get and create, never update
-					// or delete.
-					if MA.imageCopy.enabled && Quay.enabled {
-						apiGroups: ["quay.holos.run"]
-						resources: ["repositories"]
-						verbs: ["get", "create"]
-					},
-					// The app's data services, the Services the server
-					// writes tls_passthrough rules for, and their
-					// EndpointSlices, whose writer it checks
-					// (MachinesAPI.dataServices): get and list, never a
-					// write. A list cannot be confined to names.
-					if MA.dataServices.enabled {
-						apiGroups: [""]
-						resources: ["services"]
-						verbs: ["get", "list"]
-					},
-					if MA.dataServices.enabled {
-						apiGroups: ["discovery.k8s.io"]
-						resources: ["endpointslices"]
-						verbs: ["list"]
-					},
-				]
-			}
-
-			// The data ports of the namespace answer Substrate's egress
-			// gateway, which relays Machines' TLS to data services, and
-			// the namespace's own workloads, such as a CNPG Cluster's
-			// replicas (MachinesAPI.dataServices): ztunnel refuses them to
-			// the pods of every other namespace, and to every plaintext
-			// caller. It cannot tell one actor from another: the gateway's
-			// identity carries every atespace's actors, so an actor of any
-			// atespace whose egress policy names a data service of this
-			// namespace passes it, and only the data service's own TLS and
-			// credentials stand in its way. A deny on the data ports alone,
-			// so the CNPG operator's plaintext calls to an instance's
-			// status port, and every other port, are as before.
-			if MA.dataServices.enabled {
-				AuthorizationPolicy: (MA.dataServices.policy): {
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-					}
-					spec: {
-						action: "DENY"
-						rules: [{
-							from: [{source: {
-								notPrincipals: [MA.dataServices.egressPrincipal]
-								notNamespaces: [NAME]
-							}}]
-							to: [{operation: ports: [for DP in MA.dataServices.ports {"\(DP)"}]}]
-						}]
-					}
-				}
-			}
-			RoleBinding: (MA.server): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     MA.server
-				}
-				subjects: [{
-					kind:      "ServiceAccount"
-					name:      MA.server
-					namespace: MA.namespace
-				}]
-			}
-
-			// The app's repository in the claim's organization, named for
-			// the app. Public, since atelet pulls anonymously, and a
-			// repository Quay makes on a push is private. Orphan, as the
-			// organization is, so opting out or removing the claim leaves
-			// the images in Quay. claimMachinesAPI has already refused a
-			// claim that opts in on a cluster without Quay.
-			if Quay.enabled {
-				Repository: (NAME): {
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-					}
-					spec: {
-						name:            NAME
-						organizationRef: NAME
-						visibility:      "public"
-						description:     "The app \(NAME), which machines-api deploys."
-						deletionPolicy:  "Orphan"
-						credentialsSecretRef: name: Quay.credentials.controller
-					}
-				}
-			}
-		}
-
 		// The claim's zone on the ingress Gateway, *.<claim>.<domain>
 		// (IngressGateway.claimed), which every claim has, with a route or
 		// without. The pattern is the atespace's on the shim, above, in
@@ -1538,8 +1095,7 @@ import (
 		//     that may make them (Capabilities.urls).
 		//
 		// The same five objects as the claim's own zone, above, for the same
-		// reasons, and the route, in the service's namespace, to its gate. Not on
-		// a claim outside the collection, so an App has none.
+		// reasons, and the route, in the service's namespace, to its gate.
 		for Part in [
 			if HolosAPI.staticSites.projects[NAME] != _|_ {HolosAPI.staticSites.#Project & {name: NAME}},
 			if WorkloadsEdit {Capabilities.urls.#Project & {name: NAME}},
@@ -1953,137 +1509,6 @@ import (
 			}
 		}
 
-		// The creator client previews-worker (MachinesAPI.creatorClient,
-		// the Preview_Environments planning project, interview Q25): in
-		// the workflows' static claim's namespace on the one cluster it
-		// names, the confidential client with a service account, which
-		// gets an access token for itself with the client credentials
-		// grant, as a Temporal worker's does. Full scope off and the
-		// audience machines-api, the login client's, so the token's aud is
-		// machines-api alone and its azp previews-worker, which
-		// machines-api tells from a person's by azp. No redirect and no
-		// standard flow: it signs nobody in. The controller generates the
-		// secret once and delivers it to <client>-oidc here, owned by the
-		// Client, so the claim's workers alone mint its token. An exception
-		// to ADR 0002, beside Temporal's (Amendment, 2026-12-05).
-		let CC = MachinesAPI.creatorClient
-		if NAME == CC.claim && Cluster.name == CC.cluster {
-			Client: (CC.name): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					clientId:        CC.name
-					type:            "confidential"
-					description:     "The layer workflows' identity at machines-api, from the project \(NAME)"
-					instanceRef:     PlatformController.instance
-					standardFlow:    false
-					serviceAccounts: true
-					secretRef: {
-						name: "\(CC.name)-oidc"
-						key:  "client-secret"
-					}
-					fullScopeAllowed:    false
-					accessTokenLifespan: CC.lifespan
-					audiences: [CC.audience]
-				}
-			}
-
-			// The layer workflows' worker (MachinesAPI.creatorClient.worker):
-			// the root of the cluster whose machines-api takes the client,
-			// which the worker trusts for that address alone, and the
-			// WorkerDeployment, which the claim's people, with view, cannot
-			// write. It runs under the worker controller with the claim's
-			// Connection, reads its Temporal token from the file the
-			// controller mounts, and mints its machines-api token from the
-			// client's Secret, mounted as a directory. fly writes its state
-			// to /tmp, an emptyDir, and the root file system is read-only.
-			let W = CC.worker
-			if P.temporal && Takes["temporal-worker-controller"] {
-				ConfigMap: (W.caConfigMap): {
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-					}
-					data: "ca.crt": ClusterRoots[W.target]
-				}
-				WorkerDeployment: (W.name): {
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-					}
-					spec: {
-						replicas: 1
-						workerOptions: {
-							connectionRef: name: (Temporal.#Claim & {name: NAME}).connection
-							temporalNamespace: NAME
-						}
-						rollout: strategy: "AllAtOnce"
-						// A build is pinned to its version and runs for up to
-						// a few hours; the old version's pod stays until its
-						// runs close, then 15 minutes, so a rollout costs the
-						// quota one extra pod for that long.
-						sunset: {
-							scaledownDelay: "15m"
-							deleteDelay:    "24h"
-						}
-						template: {
-							metadata: labels: app: W.name
-							spec: {
-								automountServiceAccountToken: false
-								securityContext: {
-									runAsNonRoot: true
-									runAsUser:    65532
-									fsGroup:      65532
-									seccompProfile: type: "RuntimeDefault"
-								}
-								containers: [{
-									name:  "worker"
-									image: W.image
-									env: [
-										{name: "PREVIEWS_MACHINES_API", value: "https://\(W.host)"},
-										{name: "PREVIEWS_MACHINES_CA_FILE", value: "/etc/previews/\(W.target)-ca/ca.crt"},
-										{name: "PREVIEWS_ORG", value: W.org},
-										{name: "PREVIEWS_APP_DOMAIN", value: W.appDomain},
-										{name: "PREVIEWS_TOKEN_URL", value: "\(CC.issuer)/protocol/openid-connect/token"},
-										{name: "PREVIEWS_CLIENT_ID", value: CC.name},
-										{name: "PREVIEWS_CLIENT_SECRET_FILE", value: "/etc/previews/oidc/client-secret"},
-										{name: "PREVIEWS_WORK_DIR", value: "/tmp/previews"},
-									]
-									resources: {
-										requests: {cpu: "100m", memory: "256Mi"}
-										limits: {cpu: "1", memory: "1Gi"}
-									}
-									securityContext: {
-										allowPrivilegeEscalation: false
-										readOnlyRootFilesystem:   true
-										runAsGroup:               65532
-										capabilities: drop: ["ALL"]
-									}
-									volumeMounts: [
-										{name: "oidc", mountPath: "/etc/previews/oidc", readOnly: true},
-										{name: "target-ca", mountPath: "/etc/previews/\(W.target)-ca", readOnly: true},
-										{name: "tmp", mountPath: "/tmp"},
-									]
-								}]
-								volumes: [
-									// 0440: the file is root's, its group the pod's
-									// fsGroup, 65532, which the worker runs as, so
-									// the worker reads it and nothing else may.
-									// 0400 would leave it to root alone: the
-									// kubelet does not chown a secret to runAsUser.
-									{name: "oidc", secret: {secretName: "\(CC.name)-oidc", defaultMode: 0o440, items: [{key: "client-secret", path: "client-secret"}]}},
-									{name: "target-ca", configMap: name: W.caConfigMap},
-									{name: "tmp", emptyDir: sizeLimit: "2Gi"},
-								]
-							}
-						}
-					}
-				}
-			}
-		}
-
 		// The project's AppProject. Its Application may sync only from
 		// the cluster's repository, at commits signed as the platform's
 		// are where the cluster has keys (Cluster.source), into
@@ -2104,12 +1529,11 @@ import (
 		// any group in the realm; the Gateway API's and Istio's networking
 		// kinds, since a route on the ingress Gateway's shared listener, which
 		// admits routes from every namespace, could take a path on any
-		// hostname, another claim's app's among them (MachinesAPI.requestPath),
+		// hostname,
 		// and a ServiceEntry or VirtualService is exported to the whole mesh;
 		// Istio's extensions and telemetry kinds, which act on the proxies,
 		// Substrate's WorkerPool, whose
-		// workers run privileged; Argo CD's kinds; and machines-api's Release
-		// and Machine, which only the server writes. The claim's own
+		// workers run privileged; and Argo CD's kinds. The claim's own
 		// manifests are checked against #ProjectKinds at the render
 		// (claimManifests), so this is what enforces a list in the cluster, for
 		// whatever reaches the Application past the render.
@@ -2202,17 +1626,9 @@ import (
 	// something to be Synced and Healthy with, and the claim's own
 	// manifests, from projects/<claim>/ (OwnManifests, below).
 	//
-	// On a claim that opts in to the Machines API it also tells `kubectl
-	// machines` (holos-run/machines-api) where the service is, so the owner
-	// types an app's name and nothing else: machinesAPIURL, the one base URL
-	// of every plane flyctl calls; machinesAPIOrganization, the slug of the
-	// server's one organization, for FLY_ORG; and machinesAPIAudience and
-	// machinesAPIServiceAccount, the audience and the account the plugin asks
-	// the TokenRequest API for; and, with the server on the apps' request
-	// path, machinesAPIAppDomain, the domain an app answers in, for
-	// `kubectl machines proxy`. On a cluster whose registry is plain it
-	// names the registry the claim's images are under. The owners are admin
-	// in the namespace, so they can read it; nothing in it is secret.
+	// On a cluster whose registry is plain it names the registry the claim's
+	// images are under. The owners are admin in the namespace, so they can read
+	// it; nothing in it is secret.
 	own: #Resources & OwnManifests & {
 		ConfigMap: project: {
 			metadata: {
@@ -2238,18 +1654,6 @@ import (
 				if PlainRegistry.enabled {
 					registry: PlainRegistry.host
 				}
-				if OptedIn {
-					machinesAPIURL:            MA.url
-					machinesAPIOrganization:   MA.organization
-					machinesAPIAudience:       MA.audience
-					machinesAPIServiceAccount: MA.appServiceAccount
-					// The domain the app answers in, <app>.<domain>, for
-					// `kubectl machines proxy`, once the server is on the
-					// request path.
-					if MA.requestPath {
-						machinesAPIAppDomain: MA.appDomain
-					}
-				}
 			}
 		}
 	}
@@ -2264,64 +1668,4 @@ import (
 		directory: Directory
 		resources: own
 	}).tasks
-}
-
-// #ClaimPlaceholderRender is #ClaimRender's input for the placeholder claim
-// (#ClaimPlaceholder, collections.cue) on this cluster. Its name and its owner
-// pass the checks a claim of the collection passes for its own: the name is a
-// #Name, and is free of every reserved name but its own (Projects.#Available);
-// the claim is a #Project; the owner's username and email are a #Username and
-// an #Email, and the username is no service user's (Projects.#PersonName,
-// every check of Projects.#Person but the refusal of this username). The name
-// also carries the Machines API's check (#ClaimMachinesAPI, collections.cue),
-// so the placeholder, which opts in, refuses to render on a cluster without
-// Substrate, the shim, machines-api and Quay. The owner is neither one of the
-// site's owners nor in the people collection, so the claim renders their User,
-// whose passwordSecretRef names seabank-user-<username>, the Secret
-// keycloak-realm generates for a member of a claim of the collection. It
-// generates none for the placeholder, which is outside the collection, so no
-// cluster has that Secret. It has no manifests of its own.
-//
-// What a claim's render reads from the rest of the collection is no part of
-// this, and #ClaimRender's input manifests says what that is.
-//
-// #creatorKnown makes the owner a person the platform knows, as an App's
-// creator is (#AppDefinition, app.cue): someone with a login on the cluster,
-// whose User is keycloak-realm's, so the claim renders no User of its own and
-// its ReferenceGrant names no password Secret. holos-controller finds a member
-// by email. It is false for the test of the placeholder itself.
-#ClaimPlaceholderRender: {
-	#creatorKnown: *false | bool
-	let PH = #ClaimPlaceholder
-	let OWNER = PH.owner
-	let CLAIM = claim
-	name: PH.name & proj.#Name & Projects.#Available & (#ClaimMachinesAPI & {
-		cluster: Cluster.name
-		"name":  PH.name
-		"claim": {ownerAccess: CLAIM.ownerAccess, machinesAPI: CLAIM.machinesAPI}
-	}).out
-	claim: proj.#Project & {
-		"name": PH.name
-		clusterSelector: matchLabels: "holos.run/cluster-name": Cluster.name
-		owners: (OWNER.email): username:                        OWNER.username
-		machinesAPI: true
-	}
-	members: {
-		owner: (OWNER.email): {
-			username: OWNER.username & proj.#Username & Projects.#PersonName
-			email:    OWNER.email & proj.#Email
-			platform: false
-			person:   #creatorKnown
-			account: {
-				username:  OWNER.username
-				email:     OWNER.email
-				firstName: OWNER.firstName
-				lastName:  OWNER.lastName
-				secret:    "\(Brand.slug)-user-\(OWNER.username)"
-			}
-		}
-		editor: {}
-		viewer: {}
-	}
-	manifests: {}
 }

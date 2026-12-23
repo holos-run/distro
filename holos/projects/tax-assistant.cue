@@ -11,6 +11,8 @@ package projects
 // away (practice-manager.cue). The names are invented.
 projects: "tax-assistant": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	displayName: "Tax assistant"
+	description: "Answers questions about taxes. Each pull request gets a preview for its product owner to review."
 	owners: "dana.whitfield@bank.internal": _
 	editors: {
 		"priya.raman@bank.internal": _

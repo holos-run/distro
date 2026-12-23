@@ -74,14 +74,24 @@ import (
 		//     the Temporal worker (Capabilities.previews). It needs
 		//     pins.capabilities.worker, workloads with a provider, and previews,
 		//     below.
-		provider: *"none" | "agent-substrate" | "temporal"
+		//   - databases, caches: in-cluster gives each a server of its own in the
+		//     project's namespace, with no backup (Capabilities.data). It needs
+		//     pins.capabilities.controller, kro, and the image of the server,
+		//     pins.capabilities.postgresql or valkey.
+		//   - buckets: in-cluster gives each project one store for its buckets, an
+		//     actor on Agent Substrate, with no backup (Capabilities.buckets). It
+		//     needs pins.capabilities.controller and rustfs.
+		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
 		if ID == "pull-request-previews" {
 			provider: "none" | "temporal"
 		}
-		if !list.Contains(["workloads", "pull-request-previews"], ID) {
+		if list.Contains(["databases", "caches", "buckets"], ID) {
+			provider: "none" | "in-cluster"
+		}
+		if !list.Contains(["workloads", "pull-request-previews", "databases", "caches", "buckets"], ID) {
 			provider: "none"
 		}
 
@@ -140,6 +150,9 @@ import (
 		database: size:    #Quantity
 		searchIndex: size: #Quantity
 		cache: memory:     #Quantity
+		// The room of all the buckets of one project together. Their store holds it
+		// in memory, and takes 512Mi more.
+		bucketStore: size: #Quantity | *"1Gi"
 		// modelAccess are the model providers that a project may use.
 		modelAccess: modelProviders: [...#DNSLabel]
 	}
@@ -287,15 +300,6 @@ import (
 	// order (clusterRegistry, registry.cue).
 	components: [...or(#OptionalComponents)]
 
-	// production is whether the cluster is a production landing zone. It is
-	// the switch machines-api's guard rails read (MachinesAPI.rules): on a
-	// production landing zone every rule refuses, and on one that is not, a
-	// rule marked to admit lets the deploy through and writes what it found
-	// on the Release (the Machines_Service_On_Marina project's section 9,
-	// interview Q3). Production unless a cluster says otherwise, so a rule
-	// is never loosened by leaving the field out.
-	production: bool | *true
-
 	// promotion.enforce is whether the check before the sync refuses on a
 	// cluster that promotes (Promotion.policy, components/promotion.cue), or
 	// only warns and records. It defaults to refusing, so the check is never
@@ -347,43 +351,12 @@ import (
 	// components/providers.cue; providers/apps), each read by that provider
 	// alone. A provider is enabled on a cluster that names its component.
 	//
-	// machinesAPI, machines-api's:
-	//
-	//   - organizationMembers are the people who are members of
-	//     machines-api's one organization on the cluster
-	//     (MachinesAPI.organization), by email: each may sign in with
-	//     `kubectl machines login` and create apps of their own
-	//     (MachinesAPI.login). The members are the realm's group
-	//     /platform/members (Keycloak.groups.members), rendered from this
-	//     list, so adding a member is a commit. Each must be a person with a
-	//     login on the cluster (Projects.accounts): a site's owner, or a
-	//     person of the people collection the cluster has. None unless a
-	//     cluster names them.
-	//   - apps caps the apps of machines-api's organization on the cluster
-	//     (MachinesAPI.appRecords): perMember the apps one member may have
-	//     created, and total the organization's, each counting until it is
-	//     gone. From the release that reads the kinds of app (AppKinds,
-	//     components/app-kinds.cue), the records of every kind count toward
-	//     total, and those of a kind that says so toward perMember. machines
-	//     are the Machine caps of machines-api's default kind of app, app
-	//     (AppKinds, components/app-kinds.cue), which machines-api's rules
-	//     carry for every app not made from a kind: 2 CPUs and 2048 MB a
-	//     Machine, and 4 Machines an app, unless the cluster's claims are too
-	//     small for one (the kind's quota must admit one of its Machines).
-	//     imageCopy is machines-api's copy of a compose container's image
-	//     into the app's own Quay organization (MachinesAPI.imageCopy): from,
-	//     the registries it copies from, each a host and an optional path
-	//     matched on a path boundary, Docker Hub as docker.io; maxMB, the
-	//     largest image it copies; and timeoutSeconds, the longest one
-	//     image's copy may take. An AppKind's registries add to from for its
-	//     apps (AppKinds, components/app-kinds.cue).
 	// providers.holosAPI.credentials are the platform secrets this cluster
 	// holds of those holos-api gives the kinds as credentials
 	// (HolosAPI.actors.credentials, components/holos-api.cue), each with the
 	// projects whose actors may be given it: holos-api copies only these
 	// into its namespace and names only these to its credential provider,
 	// so a cluster without one renders no copy that could never be ready.
-	// Apart from machinesAPI's list, which it does not read.
 	providers: holosAPI: credentials: [string]: [...string]
 
 	// providers.holosAPI.capabilities are the capabilities the platform's
@@ -417,40 +390,6 @@ import (
 	// project keep none.
 	providers: holosAPI: sitePageData: *[] | ["*"] | [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
 
-	providers: machinesAPI: {
-		organizationMembers: [EMAIL=string]: {}
-		apps: {
-			perMember: int & >=0 | *3
-			total:     int & >=0 | *25
-			machines: {
-				cpus:     int & >=1 | *2
-				memoryMB: int & >=256 | *2048
-				count:    int & >=2 | *4
-			}
-			imageCopy: {
-				from: [...#CopySource] | *["ghcr.io/holos-run", "docker.io/onyxdotapp"]
-				maxMB:          int & >=1 | *4096
-				timeoutSeconds: int & >=30 | *600
-			}
-			// platformSecrets are the platform secrets this cluster holds
-			// of those the kinds' credentials may name
-			// (MachinesAPI.credentials.platformSecrets): machines-api copies
-			// only these, so a cluster without one renders no copy that
-			// could never be ready.
-			platformSecrets: [...string] | *[]
-		}
-	}
-
-	// liveLayer is the persistence layer whose live Onyx app,
-	// <layer>-live, the cluster's start page links to (components/start),
-	// such as onyx-6fb7: the layer the previews' workflow made last, whose
-	// live app runs Onyx from the head of the fork's default branch
-	// (PersistenceLayer.live). The page links it only where the cluster
-	// runs the preview kinds (PersistenceLayer.enabled). When a new layer
-	// replaces the old, a pull request moves it. Unset, the start page has
-	// no live app.
-	liveLayer?: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(58)
-
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
 	// --sandbox-classes, on a cluster that names substrate. gvisor is always one:
 	// the platform's pool is gVisor (Substrate.workerPool), and so is every
@@ -469,9 +408,8 @@ import (
 	// A cluster that names kro sets the pin it runs, pins.kro, a platform
 	// pin of its own, not a provider's: without it the component has no
 	// image to run. KRO is never in the platform base, so a cluster takes it
-	// by naming it, with or without machines-api. A pin with no component is
-	// only a version, as every pin of an optional component is on a cluster
-	// that does not name it.
+	// by naming it. A pin with no component is only a version, as every pin
+	// of an optional component is on a cluster that does not name it.
 	_kroPinned: "names kro with its pin"
 	if list.Contains(components, "kro") && pins.kro == _|_ {
 		_kroPinned: "\(name) names kro but sets no pins.kro (pins/\(name).cue)"
@@ -596,7 +534,13 @@ import (
 	//     Holos API's own address unless the platform sets another, and
 	//     cloudReachable, whether Claude's cloud can reach it. The console
 	//     tells people to use Claude Code where it cannot.
+	//   - reportGitProjects is whether the broker tells the console of the
+	//     projects claimed in git on the cluster (holos/projects): their
+	//     names, their descriptions and their members' email addresses,
+	//     from the broker's 0.22.0 (HolosBroker.gitProjects). On unless the
+	//     platform turns it off, and the console then drops the ones it had.
 	broker: {
+		reportGitProjects: bool | *true
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]
 		emergencyUpdate: bool | *true
 		releaseKey?:     =~"^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$"
@@ -756,23 +700,8 @@ import (
 		}
 	}
 
-	// A cluster that names app-definition names kro, which expands its Apps,
-	// and machines-api, whose claim objects an App's children are
-	// (components/project/app.cue).
-	//
-	// It also runs holos-controller 0.28.0 or later, whose Atespace refuses an
-	// existing atespace it did not make unless spec.adopt is set: before that
-	// release, an App named for another's atespace, such as the platform's
-	// demo, would take it over and, with its deletionPolicy Delete, delete it
-	// with the App.
-	_appDefinition: "names app-definition with kro, machines-api and a holos-controller that refuses an atespace it did not make"
+	// The parts of the cluster's holos-controller version, for the checks below.
 	let HCV = strings.Split(pins.holosController.version, ".")
-	if list.Contains(components, "app-definition") && !(list.Contains(components, "kro") && list.Contains(components, "machines-api")) {
-		_appDefinition: "\(name) names app-definition but not both kro and machines-api (clusters.cue)"
-	}
-	if list.Contains(components, "app-definition") && !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 28) {
-		_appDefinition: "\(name) names app-definition but runs holos-controller \(pins.holosController.version), whose Atespace adopts an atespace it did not make: pin 0.28.0 or later (pins/\(name).cue)"
-	}
 
 	// A cluster names holos-api exactly where its pin enables it
 	// (HolosAPI, components/holos-api.cue), so the pin is the one switch,
@@ -818,6 +747,28 @@ import (
 		if pins.capabilities.controller != _|_ if !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
 			_capabilities: "\(name) sets pins.capabilities.controller, which needs substrate, substrate-shim and holosController.atespacesOnly (clusters.cue, pins/\(name).cue)"
 		}
+
+		// The provider of the databases and of the caches, and the image of each.
+		let Provider = {for ID in ["databases", "caches"] {
+			(ID): [if capabilities.offered[ID] != _|_ {capabilities.offered[ID].provider}, "none"][0]
+		}}
+		if (Provider.databases == "in-cluster") != (pins.capabilities.postgresql != _|_) {
+			_capabilities: "\(name) sets the provider of databases to in-cluster, or pins capabilities.postgresql, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if (Provider.caches == "in-cluster") != (pins.capabilities.valkey != _|_) {
+			_capabilities: "\(name) sets the provider of caches to in-cluster, or pins capabilities.valkey, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if Provider.databases == "in-cluster" || Provider.caches == "in-cluster" if pins.capabilities.controller == _|_ || !list.Contains(components, "kro") {
+			_capabilities: "\(name) sets the provider of databases or of caches to in-cluster, which needs pins.capabilities.controller and kro (clusters.cue, pins/\(name).cue)"
+		}
+
+		let BP = [if capabilities.offered.buckets != _|_ {capabilities.offered.buckets.provider}, "none"][0]
+		if (BP == "in-cluster") != (pins.capabilities.rustfs != _|_) {
+			_capabilities: "\(name) sets the provider of buckets to in-cluster, or pins capabilities.rustfs, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if BP == "in-cluster" if pins.capabilities.controller == _|_ {
+			_capabilities: "\(name) sets the provider of buckets to in-cluster, which needs pins.capabilities.controller (clusters.cue, pins/\(name).cue)"
+		}
 	}
 
 	// Each check below is under if HAP alone, not HAP && ...: CUE does not
@@ -855,36 +806,6 @@ import (
 	}
 	if !SITES && len(providers.holosAPI.sitePageData) > 0 {
 		_holosAPI: "\(name) lets the pages of static sites keep data (providers.holosAPI.sitePageData), but nothing installs static sites: set holosAPI.staticSites (pins/\(name).cue)"
-	}
-
-	// A cluster that runs machines-api 0.13.0 or later sets
-	// pins.machinesAPI.claimObjectsOnly. From 0.13.0 the server finds its
-	// apps by the watch of the Namespaces labelled machines.holos.run/app
-	// alone, with no list to fall back to. The labels and the watch's grant
-	// render from 0.12.0 (MachinesAPI.claimObjects), in other Applications
-	// than the server's, and claimObjectsOnly is set only once they are
-	// verified on the cluster, so a cluster cannot jump past 0.12.0 to a
-	// release that would refuse every app until the claims sync.
-	let MAV = strings.Split(pins.machinesAPI.version, ".")
-	_machinesWatchOnly: "names machines-api with its apps' labels verified"
-	if list.Contains(components, "machines-api") && (strconv.Atoi(MAV[0]) > 0 || strconv.Atoi(MAV[1]) >= 13) &&
-		[if pins.machinesAPI.claimObjectsOnly != _|_ {pins.machinesAPI.claimObjectsOnly}, false][0] != true {
-		_machinesWatchOnly: "\(name) runs machines-api \(pins.machinesAPI.version), which finds its apps by the labelled Namespaces alone, but sets no pins.machinesAPI.claimObjectsOnly: run 0.12.0 first, verify the claims' objects, and set it (pins/\(name).cue)"
-	}
-
-	// region is the cluster's one region, which machines-api serves
-	// (MachinesAPI.region): the region fly launch places a new app in and
-	// every Machine reports, and the only one a Machine may name. code is
-	// what flyctl and fly.toml's primary_region name, a code of its own
-	// rather than the cluster's name, so it stays the same if the cluster is
-	// renamed or rebuilt; it need not be a Fly.io region, since flyctl holds
-	// no list of them. Avoid a Fly.io region flyctl retires, which it
-	// replaces with another before it asks. name is what fly launch prints.
-	// A cluster on a cloud can later set the cloud's region. None unless a
-	// cluster sets one, and then machines-api names no region.
-	region?: {
-		code!: =~"^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$"
-		name!: =~"^[[:print:]]{1,64}$"
 	}
 
 	// ingressDomain is the zone the cluster's hostnames are in: every
@@ -1311,7 +1232,7 @@ import (
 		// (Substrate.workerPool). A worker reports its pod's limits as its
 		// capacity, and Substrate books each actor's limits against it.
 		// Unset, the pod has no limit and reports its node's allocatable,
-		// such as 3950m on a 4-CPU node, which two 2-CPU Machines do not
+		// such as 3950m on a 4-CPU node, which two 2-CPU actors do not
 		// fit. Set to the node's CPUs, a worker books them all, and the pod
 		// requests 100m, since a limit above allocatable with no request is
 		// a request of the limit, which the scheduler cannot place.
@@ -1320,7 +1241,7 @@ import (
 		// worker of the platform's gVisor WorkerPool, and of every claim's
 		// copy of it (Substrate.workerPool). Unset, the pod has neither,
 		// so a worker reports its node's whole allocatable memory as its
-		// capacity, less the 64 MiB it keeps, and books Machines into
+		// capacity, less the 64 MiB it keeps, and books actors into
 		// memory other pods on the node already use; and with no request
 		// it is the first pod the kubelet evicts under memory pressure,
 		// with every actor on it. Set, the scheduler sets the memory aside
@@ -1374,9 +1295,9 @@ import (
 	// admin of the namespace, may read and not change. A cluster that states
 	// nothing renders the garage's figures.
 	//
-	// Machines and a claim's actors run in a worker pool's namespace,
-	// ate-workers, not in the claim's, so these bound what runs in the
-	// claim's namespace: its own manifests and its route's sign-in proxy.
+	// A claim's actors run in a worker pool's namespace, ate-workers, not in
+	// the claim's, so these bound what runs in the claim's namespace: its own
+	// manifests and its route's sign-in proxy.
 	claimQuota: {
 		// default is the ResourceQuota's figures for a claim that asks for
 		// none (#Project.quota), and for each figure a claim leaves out.
@@ -1546,9 +1467,9 @@ sites: garage: {
 // for the demos: its nodes' disks are on each host's SSD pool, not the
 // spinning disks under every other cluster's (diskStorage in its
 // talosvm.json), and it takes marina's demo stack, Substrate, kagent,
-// ToolHive, machines-api and KRO, and Kyverno and Kargo, through which it
-// starts to promote from its own trusted organization, as marina and
-// shipyard do (the Private_Site_Overlay planning project,
+// ToolHive and KRO, and Kyverno and Kargo, through which it starts to promote
+// from its own trusted organization, as marina and shipyard do (the
+// Private_Site_Overlay planning project,
 // cut-treasury-over-to-its-trusted-artifact).
 clusters: treasury: {
 	site: sites.garage
@@ -1560,12 +1481,10 @@ clusters: treasury: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
-		"app-definition",
 		"kyverno",
 		"kargo",
 	]
@@ -1580,29 +1499,6 @@ clusters: treasury: {
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// It is not a production landing zone: machines-api admits the guard
-	// rails marked to admit and writes their findings on the Release.
-	production: false
-	// Its one region, which machines-api serves: tre, a code of its own,
-	// which is no Fly.io region.
-	region: {
-		code: "tre"
-		name: "Treasury, garage"
-	}
-	// The members of machines-api's organization: the site's owner and the
-	// people of previews-team, who join the layer the previews-worker makes.
-	providers: machinesAPI: organizationMembers: {
-		"jeff@bank.internal": {}
-		"ri.pienaar@bank.internal": {}
-		"sam.okafor@bank.internal": {}
-	}
-	// marina's caps, so the demos fit when they move here: a plain app, a
-	// standalone preview, a persistence layer, two previews of it and the
-	// layer's three apps, with room for the next layer.
-	providers: machinesAPI: apps: perMember: 10
-	// The platform project holds the Anthropic key, which the preview kinds'
-	// credential names.
-	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
 	// defaults, apart from marina's and shipyard's: the garage's site
@@ -1632,16 +1528,14 @@ clusters: treasury: {
 // marina is the third garage cluster, in slot 3, its nodes on the k8s vnet
 // from its apiServer address, the slot's first: marina-cp-1 there,
 // marina-general-1 to -3 on the next three, one worker on each R620, and the
-// microvm pool's marina-microvm-1 and -2 on the two after those, on
-// <proxmox host b> and <proxmox host c>, and the workspace pool's
-// marina-workspace-1, 8 CPUs and 32 GiB on <proxmox host b>, on the next,
-// tainted holos.run/workload=workspace:NoSchedule, which keeps all but the
-// heavy development workspaces of the AI-native lifecycle demo, and the
-// node agents that tolerate it, off it. It takes the third block of the
-// ingress range and every optional component, and shares only the site with
-// the other garage clusters. It is the first whose endpoint is a name. It took
-// machines-api first, which is proved here before shipyard runs a release of
-// it (the Machines_Service_On_Marina planning project), and takes Kargo first,
+// microvm pool's marina-microvm-1 and -2 on the two after those, on <proxmox
+// host b> and <proxmox host c>, and the workspace pool's marina-workspace-1,
+// 8 CPUs and 32 GiB on <proxmox host b>, on the next, tainted
+// holos.run/workload=workspace:NoSchedule, which keeps all but the heavy
+// development workspaces of the AI-native lifecycle demo, and the node agents
+// that tolerate it, off it. It takes the third block of the ingress range and
+// every optional component, and shares only the site with the other garage
+// clusters. It is the first whose endpoint is a name. It takes Kargo first,
 // where promotion by digest is proved before shipyard moves (the
 // Attested_Promotion planning project).
 clusters: marina: {
@@ -1657,7 +1551,6 @@ clusters: marina: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
@@ -1665,7 +1558,6 @@ clusters: marina: {
 		// The ProjectRoot kind of console projects
 		// (components/console-project-root.cue).
 		"console-project-root",
-		"app-definition",
 		// The platform broker (components/holos-broker.cue).
 		"holos-broker",
 		// The system Temporal instance, and the controller that releases the
@@ -1751,35 +1643,6 @@ clusters: marina: {
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// It is not a production landing zone: machines-api admits the guard
-	// rails marked to admit and writes their findings on the Release.
-	production: false
-	// Its one region, which machines-api serves: mar, a code of its own,
-	// which is no Fly.io region.
-	region: {
-		code: "mar"
-		name: "Marina, garage"
-	}
-	// The members of machines-api's organization: the site's owner, the
-	// owner of choria, and sam.okafor, an editor of previews-team, who makes
-	// the second developer's preview (Preview_Environments,
-	// milestone-two-previews-share-a-persistence-layer).
-	providers: machinesAPI: organizationMembers: {
-		"jeff@bank.internal": {}
-		"ri.pienaar@bank.internal": {}
-		"sam.okafor@bank.internal": {}
-	}
-	// The Preview_Environments run makes, for one member, a plain app and
-	// a standalone preview (milestone 1), then a persistence layer and two
-	// previews of it (milestone 2), and, until the layer's own kind counts
-	// them toward no member, the layer's three apps as App records too:
-	// eight. Two more leave room for a new layer of the next schema while
-	// the old one is retired: perMember is 10. Two members at 10 stay under
-	// total, 25.
-	providers: machinesAPI: apps: perMember: 10
-	// The platform project holds the Anthropic key, which the preview kinds'
-	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
-	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// holos-api gives the same platform secret to its own kinds, from a
 	// copy of its own.
 	// hello-two, the first claim that opted in to holos-api, whose project the
@@ -1792,7 +1655,9 @@ clusters: marina: {
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
-	// Workloads run on Agent Substrate, and nothing makes the others yet.
+	// Workloads run on Agent Substrate, and so does the store of a project's
+	// buckets. A database or a cache is a server in the project's namespace.
+	// Nothing makes the others yet.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1804,6 +1669,9 @@ clusters: marina: {
 			}
 			workloads: provider:               "agent-substrate"
 			"pull-request-previews": provider: "temporal"
+			databases: provider:               "in-cluster"
+			caches: provider:                  "in-cluster"
+			buckets: provider:                 "in-cluster"
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a
@@ -1831,6 +1699,7 @@ clusters: marina: {
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"
+			bucketStore: size: "1Gi"
 			searchIndex: size: "10Gi"
 			modelAccess: modelProviders: ["anthropic"]
 		}
@@ -1838,9 +1707,6 @@ clusters: marina: {
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
 	providers: holosAPI: sitePageData: ["m10-seed"]
-	// The persistence layer whose live Onyx app the start page links to:
-	// onyx-6fb7-live (components/start).
-	liveLayer: "onyx-6fb7"
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
 	// defaults: the garage's site directory sets the real ones
@@ -1861,10 +1727,7 @@ clusters: marina: {
 		user: "marina"
 	}
 	// Each gVisor worker books its general node's 4 CPUs, not the 3950m
-	// allocatable, so a worker holds two 2-CPU Machines: a persistence
-	// layer and two Onyx previews fit its three workers with room for a
-	// wake (Preview_Environments,
-	// marina-has-room-for-a-layer-and-two-previews).
+	// allocatable, so a worker holds two 2-CPU actors.
 	sizing: gvisorWorkerCPU: "4"
 	// ORDER: resize marina's general nodes to 32 GiB (talosvm.json, then
 	// talosvm resize and a power-cycle of each, providers/talos/README.md,
@@ -1874,15 +1737,11 @@ clusters: marina: {
 	// Each gVisor worker requests and is limited to 16448Mi of its general
 	// node's 32 GiB, about 31 GiB allocatable, so it books only memory the
 	// node has set aside for it, and no node takes two. It reports the
-	// limit less the 64 MiB it keeps, 16384 MiB, so every pair of 2-CPU
-	// Machines fits one worker, two 8192 MB previews included: the layer's
-	// background, OpenSearch and RustFS (6144, 5120 and 2048 MB) and two
-	// previews, 29696 MB of 49152, fit three workers in any order
-	// (Preview_Environments,
+	// limit less the 64 MiB it keeps, 16384 MiB (Preview_Environments,
 	// gvisor-workers-book-memory-their-node-does-not-have).
 	sizing: gvisorWorkerMemory: "16448Mi"
 	// holos-api's actors, its projects' RustFS, layers and stacks, run on a
-	// gVisor pool of their own, so neither they nor the Machines on the
+	// gVisor pool of their own, so neither they nor the actors on the
 	// platform's pool take the other's room. Two workers on the holos-api
 	// pool's two nodes, of 8 CPUs and 32 GiB, about 30.8 GiB allocatable:
 	// each books its node's 8 CPUs and 24Gi, which leaves the node agents
@@ -1908,24 +1767,22 @@ clusters: marina: {
 
 // shipyard is the fourth garage cluster, in slot 4, its nodes on the k8s vnet
 // from its apiServer address, the slot's first: shipyard-cp-1 there,
-// shipyard-general-1 to -3 on the next three, one worker on each R620, and the
-// microvm pool's shipyard-microvm-1 and -2 on the two after those, on
+// shipyard-general-1 to -3 on the next three, one worker on each R620, and
+// the microvm pool's shipyard-microvm-1 and -2 on the two after those, on
 // <proxmox host b> and <proxmox host c>, where builds run in microVMs. It
 // takes the fourth block of the ingress range. It is where the Holos software
 // is built and deployed, apart from the KRO work on marina (the Build_Cluster
 // planning project), so its pins follow marina's only after marina has run
-// them (pins/shipyard.cue).
-// It takes Substrate, machines-api, KRO, Temporal and Temporal's worker
-// controller, and the render worker, which renders and promotes marina's
-// artifacts and its own (the Attested_Promotion planning project), with
-// Kyverno and Kargo, through which it promotes its own, and no kagent and no
-// ToolHive.
+// them (pins/shipyard.cue). It takes Substrate, KRO, Temporal and Temporal's
+// worker controller, and the render worker, which renders and promotes
+// marina's artifacts and its own (the Attested_Promotion planning project),
+// with Kyverno and Kargo, through which it promotes its own, and no kagent
+// and no ToolHive.
 clusters: shipyard: {
 	site: sites.garage
 	components: [
 		"substrate",
 		"substrate-shim",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
@@ -1933,7 +1790,6 @@ clusters: shipyard: {
 		// The ProjectRoot kind of console projects, which the platform
 		// broker makes (components/console-project-root.cue).
 		"console-project-root",
-		"app-definition",
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
@@ -1981,17 +1837,6 @@ clusters: shipyard: {
 	kubernetesVersion: "1.37.3"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// It is a production landing zone, since it builds the software Holos
-	// releases: machines-api's guard rails refuse every rule here. Its one
-	// organization member is the site's owner.
-	production: true
-	providers: machinesAPI: organizationMembers: "jeff@bank.internal": {}
-	// Its one region, which machines-api serves: gar, a code of its own,
-	// which is no Fly.io region. Without one, fly launch cannot place an app.
-	region: {
-		code: "gar"
-		name: "Shipyard, garage"
-	}
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
 	// defaults, apart from marina's: the garage's site directory sets the
@@ -2227,14 +2072,6 @@ clusters: tidepool: {
 	// worker has spare, and rests the platform on the kubelet evicting the
 	// claim's pods first, which use more than they request; or a lower
 	// waypoint limit in istiod's values.
-	// Its claims' default quota, 1 CPU and 1 GiB of memory limits, admits
-	// no Machine of 2 CPUs and 2048 MB, so the default kind's Machines are
-	// one CPU and 1024 MB here (AppKinds, components/app-kinds.cue).
-	// tidepool runs no machines-api, so nothing deploys one.
-	providers: machinesAPI: apps: machines: {
-		cpus:     1
-		memoryMB: 1024
-	}
 	claimQuota: {
 		default: {
 			"requests.cpu":    "1"
@@ -2254,11 +2091,3 @@ clusters: tidepool: {
 		}
 	}
 }
-
-// #CopySource is a registry machines-api may copy an image from
-// (MachinesAPI.imageCopy, and an AppKind's registries): a dotted DNS host,
-// whose last label starts with a letter, so no IP address, with an optional
-// port and path, and never localhost or a name under .svc, .cluster.local or
-// .internal, which name the cluster's own services. machines-api checks the
-// same (holos-run/machines-api, server.CopySourceProblem).
-#CopySource: string & =~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([-a-z0-9._/]*[a-z0-9])?)?$" & !~"^[^/:]*\\.(svc|cluster\\.local|internal)(:[0-9]+)?(/|$)"

@@ -6,10 +6,6 @@ rules:
     - apiGroups:
         - policy.cert-manager.io
       resourceNames:
-        - managed-postgres-ca
-        - managed-postgres-server
-        - managed-valkey-ca
-        - managed-valkey-server
         - private-ca-ate-system
         - private-ca-cnpg-system
         - private-ca-external-secrets

@@ -10,40 +10,34 @@ import (
 )
 
 // delegatedWritesFixture is a root file the test adds to a copy of the
-// module: it turns marina's delegated writes on with audience, which is CUE
-// and may be empty for the default, the example.
-func delegatedWritesFixture(audience string) string {
-	s := "package holos\n\nclusters: marina: delegatedWrites: enabled: true\n"
-	if audience != "" {
-		s += "clusters: marina: delegatedWrites: audience: " + audience + "\n"
-	}
-	return s
-}
+// module: it turns on the delegated writes of treasury, which has them off,
+// with the default audience, the example.
+const delegatedWritesFixture = "package holos\n\nclusters: treasury: delegatedWrites: enabled: true\n"
 
-// marinaPins returns marina's pins with holos-authenticator at version.
-func marinaPins(t *testing.T, version string) string {
+// treasuryPins returns treasury's pins with holos-authenticator at version.
+func treasuryPins(t *testing.T, version string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	data, err := os.ReadFile(filepath.Join("..", "pins", "treasury.cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(data)
 	i := strings.Index(s, "holosAuthenticator: {")
 	if i < 0 {
-		t.Fatal("pins/marina.cue has no holosAuthenticator")
+		t.Fatal("pins/treasury.cue has no holosAuthenticator")
 	}
 	j := i + strings.Index(s[i:], "version:")
 	k := j + strings.Index(s[j:], "\n")
 	return s[:j] + `version: "` + version + `"` + s[k:]
 }
 
-// TestDelegatedWritesBackends turns on the delegated writes' Backends on a
-// copy of marina with holos-authenticator 0.26.0 and a console audience
-// (PlatformAuthenticator.delegatedWrites, components/holos-authenticator),
-// renders the authenticator, and checks the two Backends, their listeners,
-// that each NetworkPolicy admits only the broker's pods to its port, and that
-// the Secrets Manager's leaves every port but the three restricted ones open.
-// cue vet refuses the switch on an older pin and with the example audience.
+// TestDelegatedWritesBackends renders the authenticator of marina, which has
+// the delegated writes on (PlatformAuthenticator.delegatedWrites,
+// components/holos-authenticator), and checks the two Backends, their
+// listeners, that each NetworkPolicy admits only the broker's pods to its port, and that
+// the Secrets Manager's leaves every port but the four restricted ones open.
+// cue vet refuses the switch on an older pin and with the example audience,
+// on a copy of treasury.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestDelegatedWritesBackends(t *testing.T) {
@@ -51,34 +45,31 @@ func TestDelegatedWritesBackends(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
-	const audience = "organizations/fixture/clusters/marina"
+	const audience = "organizations/acme/clusters/marina"
 
 	t.Run("refused on 0.25.1", func(t *testing.T) {
 		dir := module(t, map[string]string{
-			"delegated-writes-test.cue": delegatedWritesFixture(`"` + audience + `"`),
+			"delegated-writes-test.cue": delegatedWritesFixture,
 		})
 		out, err := run(dir, "cue", "vet", ".")
-		if want := "marina sets delegatedWrites.enabled but runs holos-authenticator 0.25.1"; err == nil || !strings.Contains(out, want) {
+		if want := "treasury sets delegatedWrites.enabled but runs holos-authenticator 0.25.1"; err == nil || !strings.Contains(out, want) {
 			t.Fatalf("cue vet = %v, want a refusal with %q:\n%s", err, want, out)
 		}
 	})
 
 	t.Run("refused with the example audience", func(t *testing.T) {
 		dir := module(t, map[string]string{
-			"delegated-writes-test.cue":         delegatedWritesFixture(""),
-			filepath.Join("pins", "marina.cue"): marinaPins(t, "0.26.0"),
+			"delegated-writes-test.cue":           delegatedWritesFixture,
+			filepath.Join("pins", "treasury.cue"): treasuryPins(t, "0.26.0"),
 		})
 		out, err := run(dir, "cue", "vet", ".")
-		if want := "marina sets delegatedWrites.enabled with the example audience organizations/example/clusters/marina"; err == nil || !strings.Contains(out, want) {
+		if want := "treasury sets delegatedWrites.enabled with the example audience organizations/example/clusters/treasury"; err == nil || !strings.Contains(out, want) {
 			t.Fatalf("cue vet = %v, want a refusal with %q:\n%s", err, want, out)
 		}
 	})
 
-	t.Run("renders on 0.26.0", func(t *testing.T) {
-		dir := module(t, map[string]string{
-			"delegated-writes-test.cue":         delegatedWritesFixture(`"` + audience + `"`),
-			filepath.Join("pins", "marina.cue"): marinaPins(t, "0.26.0"),
-		})
+	t.Run("renders on marina", func(t *testing.T) {
+		dir := module(t, nil)
 		out := t.TempDir()
 		for _, args := range [][]string{
 			{"cue", "vet", "."},
@@ -109,7 +100,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 			b := findKind(t, docs, "Backend", name)
 			spec := b["spec"].(map[string]any)
 			oidc := spec["oidc"].(map[string]any)
-			if spec["host"] != want.host || oidc["clientID"] != audience || oidc["issuerURL"] != "https://console.holos.build" {
+			if spec["host"] != want.host || oidc["clientID"] != audience || oidc["issuerURL"] != "https://console.stage.holos.run" {
 				t.Errorf("Backend %s: host %v, clientID %v, issuerURL %v", name, spec["host"], oidc["clientID"], oidc["issuerURL"])
 			}
 			if spec["requirePrefix"] != true || oidc["requireEmailVerified"] != true || oidc["usernameClaim"] != "email" {
@@ -158,7 +149,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 			findKind(t, docs, "ServiceAccount", name)
 		}
 
-		// Every port but 8443, 8444 and 8445 open to every source.
+		// Every port but 8443 to 8446 open to every source.
 		smb := findKind(t, docs, "NetworkPolicy", "secrets-manager")
 		ingress := smb["spec"].(map[string]any)["ingress"].([]any)
 		open := ingress[len(ingress)-1].(map[string]any)
@@ -167,7 +158,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 		}
 		want := []any{
 			map[string]any{"port": 1, "endPort": 8442, "protocol": "TCP"},
-			map[string]any{"port": 8446, "endPort": 65535, "protocol": "TCP"},
+			map[string]any{"port": 8447, "endPort": 65535, "protocol": "TCP"},
 		}
 		if !reflect.DeepEqual(open["ports"], want) {
 			t.Errorf("NetworkPolicy secrets-manager: open ports %v, want %v", open["ports"], want)

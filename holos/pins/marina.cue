@@ -86,7 +86,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.21.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.22.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -95,11 +95,12 @@ pins: marina: {
 	// certificate, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, renews its
 	// identity before it expires, reports what the cluster offers its
-	// projects, and sends the console only what its allowlist allows
+	// projects and the projects claimed in git, and sends the console only
+	// what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.21.0"
-		digest:  "sha256:54f4820fd765fa9cb4cdc86dd07c261d90b7cb693028b1614c335f467b63b6b9"
+		version: "0.22.0"
+		digest:  "sha256:29d315c5e0db074cac0a38d4a29ab74e315d58315b295ba2bb9df034f80c1654"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -119,12 +120,12 @@ pins: marina: {
 	}
 
 	istio: {
-		version: "1.31.5"
+		version: "1.32.2"
 		digests: {
-			pilot:         "sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
-			proxyv2:       "sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
-			"install-cni": "sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
-			ztunnel:       "sha256:d2275a43de4c945af5fb0358e217d10cbe63c4b521224f487fa34fd9337e7b29"
+			pilot:         "sha256:7cb5829019fb2deca57842492375d535e8b1167a2885e9de56c63b061f7d1e5c"
+			proxyv2:       "sha256:20152bbfbfb0f07f1c7f97d9ad3ef3d8989ecf9dc25b6ce4ce0b1da7af391d65"
+			"install-cni": "sha256:b0bd3cd19a21eddb8c776d7a7f79d00eec00c71a78e4b996d7f6147f4e01e419"
+			ztunnel:       "sha256:11bcd50b992c7ef3b446d356b8b0b39259cd7e3c046e21eb3a63f204e2d6c538"
 		}
 	}
 
@@ -221,37 +222,6 @@ pins: marina: {
 		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
 	}
 
-	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
-	// machines-api component runs it here. initDigest is the index digest of the same release's
-	// machines-init image, which every actor mounts; with it the server answers the Machine calls
-	// on Substrate. The release that answers each app's own name takes requestPath: true with
-	// its version, which puts the server on the apps' request path (pins.cue). The release that
-	// answers fly logs takes workerLogs: true with its version, which points the server at the
-	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
-	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
-	// which narrows the grant and drops the pod selector; cue vet refuses either without the
-	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
-	// secrets: true with its version and initDigest, which opens the server's secrets listener
-	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
-	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
-	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
-	// takes each together with its commit (docs/forks.md). 0.45.0 reads the DataServiceKinds,
-	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
-	// registers first; shipyard stays on 0.44.0. 0.46.0 attaches an app to the managed services
-	// its secrets name: their CA secrets and egress rules (holos-run/machines-api, README
-	// Attachments), with the patch on their records that distro #399 granted. 0.47.0 serves
-	// fly mpg users and fly mpg databases through a managed Postgres's spec.postgres.users and
-	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
-	// managed-postgres definition makes, grants and reports on in the same change. 0.48.0 answers
-	// stock fly redis with a managed Valkey (holos-run/machines-api, README fly redis), and reads
-	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
-	// lets a set member attach the root-less managed services its root's set secret names, when the
-	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
-	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it. 0.49.1 holds a new app's create
-	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina. 0.51.0
-	// copies a set member's compose images once into its live root's organization, which the
-	// layer's members share, so a preview's first deploy finds them there (Thomson_Reuters_Demo,
-	// copy-a-preview-kinds-images-once-for-each-layer). Marina takes it before treasury.
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
 	// in-the-distro), on, from its image in marina's Quay, the private
 	// organization holos-api the pin makes; config is the same commit's
@@ -297,8 +267,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "5ce75d0"
-		digest:  "sha256:e2d9638fe961fb405b41ba2b52dcd18540660eb31ddb17cd1faf3daba641202a"
+		version:       "5ce75d0"
+		digest:        "sha256:e2d9638fe961fb405b41ba2b52dcd18540660eb31ddb17cd1faf3daba641202a"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -336,65 +306,28 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "fb2c90f1a9e2af1818c1ea284cd7800bb696ca59"
+		config:  "31180787eaf882d403b76c14341ecc386c3177b4"
 		enabled: true
 		worker: {
-			version: "35999ea"
-			digest:  "sha256:f157cf2b5228749465cc3c4828c9e6d94f8d0eb6c4eca2b6b84a499bbd541af9"
+			version: "8e0bcca"
+			digest:  "sha256:03c6648abdd45b05b8ca523d51ac5873da943aac34adadec4e9d10ea65a00fdf"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "ae12794"
-			digest:  "sha256:e4edc2445f16f5aea12b7d9a0dcc02c0df1df80f3d1d2d2c3b1cfdf987292453"
+			version: "3118078"
+			digest:  "sha256:70f7d28a3082f1733959f537daf110fc83a19d726cb6049caf54ba6f833dc3cd"
 		}
-	}
-
-	machinesAPI: {
-		version:       "0.51.0"
-		digest:        "sha256:35b0197adc0cda54135d4e111d5aba5f58fc6a4ddce5c12c4a65841deba4bdfc"
-		initDigest:    "sha256:d5650cccb517a4c19645b67dc4a3422b2cb4725608d387a65529de54fc32cc40"
-		requestPath:   true
-		workerLogs:    true
-		workerPools:   true
-		secrets:       true
-		registryFront: true
-		login:         true
-		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
-		webView:       true
-		appRoles:      true
-		// Sets of related claims (MachinesAPI.sets): the set's Service and
-		// each member's policy on the waypoint, from 0.33.0.
-		sets: true
-		// The creator client previews-worker of shipyard's realm, the layer
-		// workflow's identity (MachinesAPI.creatorClient), from 0.34.0.
-		creatorClient: true
-		// Members that serve their root's other members, the root's set
-		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
-		// 0.35.0: the onyx-root-v2, onyx-data and onyx-app kinds.
-		setApps: true
-		// A persistence layer's previews get credentials scoped to its
-		// data, and only its own apps the owner's
-		// (MachinesAPI.ownerSetSecrets), from 0.42.0.
-		ownerSetSecrets: true
-		// The layer's background runs exactly while the layer has
-		// previews (MachinesAPI.memberWorkers), from 0.36.0.
-		memberWorkers: true
-		// The claims' own objects were verified here on 2026-11-30, so the
-		// shared entries and MACHINES_API_APPS go (pins.cue).
-		claimObjectsOnly: true
-		// The managed Postgres's image (DataServices.postgres,
-		// components/data-services.cue): CloudNativePG 1.30.1's default,
-		// PostgreSQL 18.6, as keycloak's, quay's and substrate's here, which
-		// the onyx-foss fork's drivers reach with direct TLS
-		// (Preview_Environments, the-onyx-standalone-kind).
+		// The servers of the databases and the caches: the images of holos-api's
+		// data services, above.
 		postgresql: "18.6-system-trixie"
-		// The managed Valkey's image (DataServices.valkey,
-		// components/data-services.cue): 8.1, which the TLS passthrough
-		// proof ran (Preview_Environments,
-		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
 		valkey: {
 			version: "8.1.12-alpine"
 			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
+		// The store of each project's buckets: holos-api's RustFS, above.
+		rustfs: {
+			version: "1.0.4"
+			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
 		}
 	}
 

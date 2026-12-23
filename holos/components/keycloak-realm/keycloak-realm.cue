@@ -14,9 +14,9 @@ import (
 // because holos-controller 0.24.1, the platform controller, has no kind for
 // a realm, a client scope or a protocol mapper, and no field for the device
 // grant (interview Q50). holos-controller 0.26.0's Client has the device
-// grant, a token lifespan and an audience mapper, which machines-api's login
-// client uses (MachinesAPI.login), whose ID is the provider's login audience
-// (#Platform.login, providers/apps); kubectl's client stays in the import:
+// grant, a token lifespan and an audience mapper, for a client whose ID is
+// a provider's login audience (#Platform.login, providers/apps); kubectl's
+// client stays in the import:
 //
 //   - A KeycloakRealmImport creates the realm with what the controller cannot
 //     reconcile: the groups client scope, the kubectl, argocd and

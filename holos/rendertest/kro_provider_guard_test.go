@@ -8,13 +8,13 @@ import (
 )
 
 // TestKROProviderGuard checks that the kro component refuses to render where
-// an enabled provider has an entry in KRO.app.guard and the cluster does not
+// an enabled provider has an entry in KRO.guard and the cluster does not
 // name the component that renders the entry's policies (UnguardedProviders,
 // components/kro): the child guard would leave that provider's compositions'
 // children to a guard that is not there. It adds a second provider, other,
 // to marina in a copy of the module, with a guard entry whose component is
 // render-worker, which marina does not name, and expects the render to fail with
-// the sentence; and with app-definition, which marina names, expects it to
+// the sentence; and with console-project-root, which marina names, expects it to
 // render, with other's children left out of kro-child-guard.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
@@ -29,7 +29,7 @@ func TestKROProviderGuard(t *testing.T) {
 
 AllProviders: other: platform: namespace: "other"
 ProviderEnabled: other: true
-KRO: app: guard: other: {
+KRO: guard: other: {
 	component:   "` + component + `"
 	policy:      "kro-other-guard"
 	kindsPolicy: "kro-other-kinds-guard"
@@ -51,14 +51,14 @@ KRO: app: guard: other: {
 		if err == nil {
 			t.Fatalf("the kro component rendered with a guard entry whose component marina does not name:\n%s", out)
 		}
-		const want = "KRO.app.guard holds an entry for the provider other whose component"
+		const want = "KRO.guard holds an entry for the provider other whose component"
 		if !strings.Contains(out, want) {
 			t.Errorf("the render failed without %q:\n%s", want, out)
 		}
 	})
 
 	t.Run("rendered", func(t *testing.T) {
-		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("app-definition")})
+		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("console-project-root")})
 		if out, err := render(dir); err != nil {
 			t.Fatalf("holos render component kro: %v:\n%s", err, out)
 		}

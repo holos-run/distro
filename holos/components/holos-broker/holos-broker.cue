@@ -72,6 +72,19 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		labels:    B.labels
 	}
 
+	// The projects claimed in git, which the broker reports to the console and
+	// reads as a file. The kubelet brings a change to the pod, so the broker
+	// does not restart for one.
+	if B.gitProjects.enabled {
+		ConfigMap: (B.gitProjects.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			data: (B.gitProjects.key): json.Indent(json.Marshal(B.gitProjects.report), "", "  ")
+		}
+	}
+
 	// In its own namespace the broker reads and deletes its provisioning
 	// Secret, reads and patches its status and its placements, and reads
 	// its claim policy.
@@ -796,6 +809,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							{name: "state", mountPath: B.dataDir, subPath: "data"},
 							{name: "tmp", mountPath: "/tmp"},
 							{name: "ca", mountPath: B.ca, readOnly: true},
+							if B.gitProjects.enabled {
+								{name: "git-projects", mountPath: B.gitProjects.dir, readOnly: true}
+							},
 						]
 					}]
 					volumes: [
@@ -804,6 +820,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							name: PrivateCA.bundle
 							items: [{key: PrivateCA.bundleKey, path: "\(Cluster.name).crt"}]
 						}},
+						if B.gitProjects.enabled {
+							{name: "git-projects", configMap: name: B.gitProjects.name}
+						},
 					]
 				}
 			}

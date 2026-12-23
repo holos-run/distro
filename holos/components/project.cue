@@ -107,13 +107,7 @@ Projects: {
 	// platform's own credential a kubectl user. A viewer gets neither and is
 	// refused all the same: a service user is not a person, and no claim has
 	// a reason to put the platform's credential in its groups.
-	#Person: #PersonName & !=#ClaimPlaceholder.owner.username
-
-	// #PersonName is every check of #Person but the placeholder owner's own
-	// username (#ClaimPlaceholder, collections.cue), which no member or
-	// person may have and which the placeholder's render passes
-	// (#ClaimPlaceholderRender, components/project/claim.cue).
-	#PersonName: !~"^service-account-" & and([for U, P in people if P.service {!=U}])
+	#Person: !~"^service-account-" & and([for U, P in people if P.service {!=U}])
 
 	// collected are the people of the collection this cluster has, by email,
 	// which keycloak-realm renders a User for. Each is checked as the project
@@ -126,8 +120,7 @@ Projects: {
 	// them, and a claim can name them without it. Nor may a person have the
 	// name of one of Quay's organizations, on any cluster, since Quay's users
 	// and organizations share a namespace and their first login there would
-	// collide with it. Nor may a person's email be in the placeholder's
-	// reserved domain (#ClaimPlaceholder, collections.cue).
+	// collide with it.
 	collected: {
 		for EMAIL, P in clusterPeople[Cluster.name] {
 			(EMAIL): {
@@ -135,7 +128,7 @@ Projects: {
 				and([for U, O in people if O.platform {!=U}]) &
 				and([for NAME, _ in Quay.organizations {!=NAME}])
 				username: USERNAME
-				email:    EMAIL & people[USERNAME].email & #ClaimPlaceholder.#Outside
+				email:    EMAIL & people[USERNAME].email
 			}
 		}
 	}
@@ -258,14 +251,13 @@ Projects: {
 		(AteGateway.label): true
 
 		// Each deployment provider's zone's label, for the same reason: a
-		// claim named app would have the fly apps' listener's hostname,
-		// *.app.<ingressDomain> (IngressGateway.providerZones), on the same
+		// claim named stacks would have the stacks' listener's hostname,
+		// *.stacks.<ingressDomain> (IngressGateway.providerZones), on the same
 		// port. And each provider's own namespace, where its server runs,
 		// which a claim's namespace of the name would be (apps.#Check,
 		// reserved). Every provider the distro defines, from its #Platform
 		// (AllProviderPlatforms, components/providers.cue), whether or not
-		// the cluster enables it, as these were before the provider
-		// interface.
+		// the cluster enables it.
 		for _, P in AllProviderPlatforms {
 			if P.gateway != _|_ {(P.gateway.zone): true}
 			if P.namespace != _|_ {(P.namespace): true}
@@ -289,9 +281,7 @@ Projects: {
 		// name beside the platform's services, <claim>.<ingressDomain>
 		// (the-request-path-wake-and-idle-suspend, Machines_Service_On_Marina),
 		// where a claim named secrets or k8s would have taken the Secrets
-		// Manager's host or the Kubernetes API's. An app now answers in its
-		// own zone, <claim>.app.<ingressDomain> (MachinesAPI.domain), so that
-		// collision is gone; they stay reserved, so that no project's name
+		// Manager's host or the Kubernetes API's. That collision is gone; they stay reserved, so that no project's name
 		// reads as a platform service's. The label is read from each
 		// hostname, <label>.<ingressDomain>, not taken as the key: under CUE
 		// v0.18.0 a loop over the keys alone, the first to evaluate hosts,
@@ -341,19 +331,12 @@ Projects: {
 		}
 	}
 
-	#Unreserved: #Available & !=#ClaimPlaceholder.name
-
-	// #Available is every name check of #Unreserved but the placeholder's own
-	// (#ClaimPlaceholder, collections.cue), which no claim of the collection
-	// may take and which the placeholder's render passes
-	// (#ClaimPlaceholderRender, components/project/claim.cue).
-	#Available: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}]) & and([for P in _providerPrefixes {!~"^\(P)"}])
+	#Unreserved: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}]) & and([for P in _providerPrefixes {!~"^\(P)"}])
 
 	// _providerPrefixes are every provider's app namespace prefix but the
 	// empty one (#Platform.appNamespaces, apps.#Check.prefixes): a claim
 	// whose name starts with one could have the namespace of one of that
-	// provider's apps. machines-api's apps have none, so there are none
-	// yet.
+	// provider's apps. No provider has one yet.
 	_providerPrefixes: [for _, P in AllProviderPlatforms if P.appNamespaces != _|_ if P.appNamespaces.prefix != "" {P.appNamespaces.prefix}]
 }
 
@@ -462,7 +445,7 @@ ClaimRoute: {
 		parentRef: Zone.parentRef
 		// client is the proxy's public Keycloak client. The realm's client
 		// IDs are one namespace: the prefix project- is reserved, so no
-		// claim's name is one, and machines-api-<claim> is another prefix.
+		// claim's name is one.
 		client: "project-\(project)"
 		// principal is the proxy's mesh identity, which the workload's
 		// policy admits.

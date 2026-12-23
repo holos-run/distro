@@ -141,10 +141,8 @@ import (
 	// claim that opts in to Temporal renders (components/project).
 	// Namespaced too.
 	Connection?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
-	// Its WorkerDeployment, v1alpha1, which the platform renders for the
-	// layer workflows' worker in the creator client's claim
-	// (MachinesAPI.creatorClient.worker, components/project). Namespaced
-	// too.
+	// Its WorkerDeployment, v1alpha1, a worker it rolls out by version, such
+	// as the capabilities worker (Capabilities). Namespaced too.
 	WorkerDeployment?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
@@ -170,11 +168,6 @@ import (
 
 	// Istio's ServiceEntry, at the version Istio 1.31 stores. Namespaced too.
 	ServiceEntry?: [_]: {apiVersion: "networking.istio.io/v1", metadata: {...}, ...}
-
-	// The EnvoyFilter that gives machines-api's waypoint its refusal with a
-	// request ID and its access log, at the one version Istio 1.31 serves
-	// (components/machines-api). Namespaced too.
-	EnvoyFilter?: [_]: {apiVersion: "networking.istio.io/v1alpha3", metadata: {...}, ...}
 
 	// holos-authenticator's Backend, authenticator.holos.run/v1alpha1, the
 	// one version its vendored CRD serves (components/holos-authenticator).
@@ -227,16 +220,8 @@ import (
 	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 
 	// KRO's ResourceGraphDefinition, the version KRO 0.10 serves
-	// (components/kro), such as the App kind's (components/project/app.cue).
-	// Cluster-scoped; metadata is opened for its labels.
+	// (components/kro). Cluster-scoped; metadata is opened for its labels.
 	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}
-
-	// machines-api's AppKind, v1alpha1, from 0.24.0, which registers a kind
-	// of app (AppKinds, components/app-kinds.cue). Namespaced from 0.44.0,
-	// and cluster-scoped before it (MachinesAPI.appKinds.namespaced), so the
-	// object names its namespace itself; metadata is opened for that and for
-	// its sync option.
-	AppKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// holos-api's Kind, v1alpha1, the one version its CRD serves
 	// (components/holos-api): a kind of layer or stack, such as the
@@ -253,12 +238,6 @@ import (
 	// repository to a project for the previews of its pull requests
 	// (Capabilities.previews). Namespaced.
 	PreviewSource?: [_]: {apiVersion: "capabilities.holos.run/v1alpha1", metadata: {...}, ...}
-
-	// machines-api's DataServiceKind, v1alpha1, from 0.45.0, which registers
-	// a kind of managed data service (DataServices,
-	// components/data-services.cue). Namespaced, in the server's own
-	// namespace; metadata is opened for that and for its sync option.
-	DataServiceKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// The Gateway API's ListenerSet has no generated CUE schema here; this
 	// entry pins the version the v1.6.3 CRD serves (components/gateway-api)

@@ -10,7 +10,7 @@ import (
 // TestSharedGuards checks, against a real API server, the admission policies
 // of the kinds and namespaces KRO and Argo CD both write (SharedGuards,
 // components/kro/shared_guards.cue), from marina's committed render of the kro
-// component alone, with no app-definition:
+// component:
 //
 //   - kro-atespaces and kro-groupgrants: who writes an Atespace and a
 //     GroupGrant, and what each says;
@@ -76,6 +76,21 @@ func TestSharedGuards(t *testing.T) {
 	notAdopting["spec"].(map[string]any)["adopt"] = false
 	delete(notAdopting["spec"].(map[string]any), "editors")
 	s.create(notAdopting)
+	// The Atespaces of two claims taken out of Git, which still name an editor
+	// that only a claim in Git may have. One is being deleted.
+	removed := copyObject(notAdopting)
+	meta(removed)["name"] = "removed"
+	meta(removed)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
+	removed["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:removed:ate-client"}
+	removed["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:holos-api:holos-api"}
+	s.create(removed)
+	left := copyObject(removed)
+	meta(left)["name"] = "left"
+	left["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:left:ate-client"}
+	s.create(left)
+	if code, msg := s.call("DELETE", objectPath(removed, true), nil, nil, false); code >= 300 {
+		t.Fatalf("delete the Atespace removed: %d %s", code, msg)
+	}
 	rootNS := asRootChild(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "acme"}}, "acme")
 	s.create(rootNS)
 
@@ -195,6 +210,12 @@ func TestSharedGuards(t *testing.T) {
 	upd = current(atespace)
 	upd["spec"].(map[string]any)["deletionPolicy"] = "Delete"
 	check(write{name: "holos-controller changes an Atespace's spec", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	upd = current(removed)
+	delete(meta(upd), "finalizers")
+	check(write{name: "holos-controller lets go of a removed claim's Atespace", as: asController, method: "PUT", obj: upd})
+	upd = current(left)
+	delete(meta(upd), "finalizers")
+	check(write{name: "holos-controller changes the finalizers of an Atespace that is not being deleted", as: asController, method: "PUT", obj: upd, refuse: "holos-api:holos-api is an editor"})
 	st := current(atespace)
 	st["status"] = map[string]any{"observedGeneration": 1}
 	check(write{name: "holos-controller writes an Atespace's status", as: asController, method: "PUT", obj: st, path: statusPath(atespace)})

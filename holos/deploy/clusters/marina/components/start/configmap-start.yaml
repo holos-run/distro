@@ -7,10 +7,6 @@ data:
           - Apps
           - Platform
         links:
-          - title: Onyx (live)
-            url: https://onyx-6fb7-live.app.marina.bank.internal/
-            description: The live Onyx app, from the fork's default branch
-            group: Apps
           - title: Argo CD
             url: https://argocd.marina.bank.internal/
             description: The platform's Applications and their sync status
@@ -42,10 +38,6 @@ data:
           - title: 'Keycloak: master realm'
             url: https://keycloak.marina.aavis.dev/admin/master/console/
             description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
-            group: Platform
-          - title: Machines API
-            url: https://machines-api.marina.bank.internal/
-            description: Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to
             group: Platform
           - title: Quay
             url: https://quay.marina.bank.internal/
