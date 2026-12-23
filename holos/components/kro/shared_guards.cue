@@ -211,7 +211,10 @@ _Resources: {
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "request.operation == 'DELETE' || variables.status || (\(P.content.expression))"
+					// Not where the reconciler lets go of an object being
+					// deleted: the claim is off the lists by then, so its own
+					// editors would hold the finalizer for good.
+					expression:        "request.operation == 'DELETE' || variables.status || (variables.finalizersOnly && has(object.metadata.deletionTimestamp)) || (\(P.content.expression))"
 					message:           P.content.message
 					messageExpression: P.content.messageExpression
 					reason:            "Invalid"
