@@ -28,6 +28,6 @@ governance, risk and compliance, with OSCAL as an export, or OSCAL alone.
 
 ## Evidence
 
-None yet. Until the contract exists, each capability page lists the evidence
-the platform leaves today, such as the git history of signed changes and
-Argo CD's sync status.
+None yet. Until the contract exists, the page of each part of the foundation
+lists the evidence the platform leaves today, such as the git history of
+signed changes and Argo CD's sync status.

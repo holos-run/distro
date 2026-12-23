@@ -1,9 +1,12 @@
-// Package capabilities is the capability data of the holos.run website: what
-// the distribution does for a platform, the distro components that deliver
+// Package capabilities is the foundation as the holos.run website lists it.
+// The website calls it Foundation, and keeps the word capability for what a
+// platform team offers its projects (docs/capabilities/README.md). In this
+// package a capability is a part of the foundation: what the distribution
+// does for a platform, the distro components that deliver
 // it, the upstream projects and the vendors who build it. pages, in
 // pages.cue, is the front matter of each docs/capabilities/<slug>.md, which
 // go generate ./... writes (cmd/capability-pages) and holos.run publishes at
-// /capabilities/<slug>/ under the docsite contract.
+// /foundation/<slug>/ under the docsite contract.
 //
 //	cd holos && cue vet -c ./capabilities
 //	cd holos && cue export ./capabilities -e pages --out json
