@@ -12,8 +12,8 @@ Istio: {
 
 	// version is the release of all four charts, from
 	// oci://ghcr.io/istio/release/charts, and of the images. It is of the
-	// minor the gateway-api component's CRDs match. 1.31 lists Kubernetes 1.32
-	// to 1.36; the Substrate spike ran it on 1.37.
+	// minor the gateway-api component's CRDs match, or the next. 1.31 lists
+	// Kubernetes 1.32 to 1.36, and 1.32 lists 1.33 to 1.37.
 	version: Pins.version
 
 	// images are the ambient profile's distroless images on docker.io/istio,

@@ -1176,7 +1176,7 @@ entries have no hand step.
 | `private-ca` | The self-signed bootstrap `Issuer`, the root `Certificate`, the `private-ca` `ClusterIssuer`, and the `CertificateRequestPolicy`s and RBAC that approve every certificate request but a claim's wildcard, which renders its own |
 | `trust-manager` | trust-manager v0.26.0 from Jetstack's OCI chart, in `cert-manager`, with its `Bundle` CRD and its webhook |
 | `private-ca-bundle` | The `private-ca` `Bundle`: the root as ConfigMap `private-ca`, key `ca.crt`, in every namespace |
-| `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins (1.31.5), the `istio-system` namespace (privileged) and the default revision's validating webhook |
+| `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins, the `istio-system` namespace (privileged) and the default revision's validating webhook |
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
 | `ztunnel` | Ambient's node proxy on every worker |
@@ -1981,7 +1981,8 @@ label. The images are pinned by digest.
 
 ### Istio
 
-Istio in ambient mode (interview Q16), 1.31.5 on every cluster, from the charts at
+Istio in ambient mode (interview Q16), 1.32.2 on marina and 1.31.5 on every
+other cluster, from the charts at
 `oci://ghcr.io/istio/release/charts`, in four components applied in this
 order: `istio-base` (the CRDs and the `istio-system` namespace), `istiod`,
 `istio-cni` and `ztunnel`. The release and the images, pinned by digest, are the
@@ -2001,7 +2002,7 @@ workload's mesh identity is
   values carry what Istio needs (see Cilium above) and
   `cilium-resources` admits the kubelet probes ambient SNATs to
   169.254.7.127.
-- On 1.31.5 or later, istio-cni-node runs with
+- On 1.31.5 or later, and 1.32.1 or later, istio-cni-node runs with
   `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL=1m`, set through the chart's `env`.
   A pod that outlives its node's reboot gets a new network namespace, and
   istio-cni's startup reconcile fails with `can't find netns for pod`. 1.31.5
@@ -2017,6 +2018,15 @@ workload's mesh identity is
   `principals` and `notPrincipals` entry is an exact identity in
   `cluster.local`. Marina ran its `notPrincipals` policies on 1.31.5 before
   the other clusters moved.
+- From 1.32.2 ztunnel enforces a `DENY` policy that names HTTP attributes on
+  its L4 attributes alone, which denies more than the policy says. Every such
+  policy here targets a Gateway, whose Envoy evaluates it as written, so give
+  a new one a `targetRefs` too. 1.32.2 also enforces a policy with an empty
+  `selector: {}`, which earlier releases ignored. No policy here has one.
+- Istio 1.32 is built against Gateway API v1.7. It runs on the pinned v1.6.3
+  CRDs, since the least version it accepts of each kind did not rise from
+  1.31. The CRDs move after Istio, in a change of their own, because their
+  safe-upgrades policy refuses a move back to an older bundle.
 - istiod runs one replica without the chart's `HorizontalPodAutoscaler`:
   there is no metrics server, and Argo CD reports an autoscaler that cannot
   read metrics as `Degraded`.
@@ -6149,7 +6159,7 @@ is installed by hand for each cluster ([The mesh repair
 timer](../providers/talos/README.md#the-mesh-repair-timer)), and is the repair
 for a reboot that no one drives. Istio's own repair controller covers only
 pods with a sidecar. Istio 1.31.5 adds `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
-the fix in `istio-cni-node` itself. Every cluster runs 1.31.5 with it set
+the fix in `istio-cni-node` itself. Every cluster runs 1.31.5 or later with it set
 to `1m` (Istio, above). On marina, on 2026-12-03, it re-enrolled a pod that a
 worker's reboot had left outside the mesh, a second after the failure, with
 nothing done by hand. So the check and the timer are now a second line of
