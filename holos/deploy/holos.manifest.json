@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "9c3dc2800cdf4bdf1414722e94e2bd75df2e4a9d3cdc61023462cfcb22098b97",
+  "tree": "b40d49e4aaf458e291e31c05bf89578044b2989b4f8f8d58337d3c1b76b541fd",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10254,7 +10254,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "693d1d7430e029a78b5eee8549f9f8f7edea8796812e0daaf16c9a060a715fab"
+        "sha256": "1a1b1f9cb8cb177aacc9e4f2af167cc4ec1fa0c21a5f680f29fa20a5b52acd14"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"

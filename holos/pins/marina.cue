@@ -86,7 +86,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.22.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.23.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -95,12 +95,13 @@ pins: marina: {
 	// certificate, adopts a namespace made by hand on proof, takes an
 	// emergency update of its own image signed offline, renews its
 	// identity before it expires, reports what the cluster offers its
-	// projects and the projects claimed in git, and sends the console only
+	// projects and the projects claimed in git, takes which capabilities a
+	// project's owners enabled, and sends the console only
 	// what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.22.0"
-		digest:  "sha256:29d315c5e0db074cac0a38d4a29ab74e315d58315b295ba2bb9df034f80c1654"
+		version: "0.23.0"
+		digest:  "sha256:74f89f321df8b99959103a8cd8ae649e438f78ca0473970d620329f120f4952c"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -260,6 +261,8 @@ pins: marina: {
 	// d416e11 a record's update time moves when a change only removes
 	// something. From 5ce75d0 a site is shared with a person until a time,
 	// which needs that commit's config/; its site server is 8531b86's.
+	// From 2dbfaf2 it counts a capability that a project's owners enabled as
+	// one the project may use; its config/ is 5ce75d0's.
 	holosAPI: {
 		config:  "5ce75d0f173f457146b749af4623d5d0dcb6b633"
 		enabled: true
@@ -267,8 +270,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version:       "5ce75d0"
-		digest:        "sha256:e2d9638fe961fb405b41ba2b52dcd18540660eb31ddb17cd1faf3daba641202a"
+		version:       "2dbfaf2"
+		digest:        "sha256:7deb4906fcb0d708a04b236be3830085ca36cb57518007f2ed00c7beb0d931b5"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
