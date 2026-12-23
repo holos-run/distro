@@ -224,6 +224,8 @@ components read of it and nothing more:
 - **Its registry entry**, marked `siteOnly: true`
   ([`holos/registry.cue`](../holos/registry.cue)), so a cluster names it in
   its `components`, its pin turns it on, and its sync wave holds its place.
+  It is alone at its level of the registry, which `cue vet` checks, so the
+  wave is its own.
   A render with no site directory renders neither the component nor its
   Application, so the committed render holds no file of it.
 - **The provider's shape** the other components read, such as `HolosAPI` in

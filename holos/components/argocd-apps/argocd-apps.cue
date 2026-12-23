@@ -83,15 +83,15 @@ holos: spec: tasks: (#ResourcesTasks & {
 			}
 		}
 
-		// The sync wave is the index in this cluster's own list, so an entry
-		// it does not take can never move its waves. Nothing else reads the
-		// index.
+		// The sync wave is the place of the entry's level among those this
+		// cluster takes an entry of (clusterWaves, registry.cue), so the
+		// Applications of one level sync together.
 		//
 		// A render of the cluster's artifacts holds no root Application,
 		// this component's own (Sync.root): bootstrap applies it. A site's
 		// own component has one only where the site adds it (Rendered,
 		// registry.cue), at the wave it holds either way.
-		for WAVE, C in clusterRegistry[Cluster.name]
+		for C in clusterRegistry[Cluster.name]
 		if Rendered[C.name]
 		if Source.root || C.component != "argocd-apps" {
 			// The broker's Application leaves an emergency image alone, unless
@@ -120,7 +120,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 			Application: (C.name): {
 				metadata: {
 					namespace: ArgoCD.namespace
-					annotations: "argocd.argoproj.io/sync-wave": "\(WAVE)"
+					annotations: "argocd.argoproj.io/sync-wave": "\(clusterWaves[Cluster.name].waves[C.name])"
 				}
 				spec: {
 					project: ArgoCD.project

@@ -2,24 +2,50 @@ package holos
 
 import "list"
 
-// registry lists the platform's components in sync order. Each has a level in
-// the stack, its priority (#Registration), and a cluster takes the stack up to
+// registry lists the platform's components in sync order: the levels of
+// registryLevels, below, end to end. Each has a priority, its place in the
+// stack (#Registration), and a cluster takes the stack up to
 // standard, the optional entries it names (#Cluster.components, clusters.cue),
 // and the claims that select it (collections.cue), but
 // for an entry that requires an arm of a union the cluster is not on, such as
 // ceph-csi-rbd on a cluster whose storage is localPath (requires).
 // clusterRegistry, below, is that list for each cluster:
 // platform/platform.cue renders it, and every entry in it gets an Argo CD
-// Application (components/argocd-apps) whose sync wave is its index there,
-// not here. The waves order the root Application's own syncs: when a cluster
-// is bootstrapped it creates one Application, waits for it to be Synced and
-// Healthy (argocd-cm's health check for Applications, components/argocd), then
-// creates the next, and a later sync of the root, such as one adding a
-// component, walks the same waves. Once created, each Application polls main
-// and syncs on its own, so a later merge syncs the components it touches in
-// parallel, and a component whose dependency is not ready yet relies on its
-// sync retry. The order is also the order to apply components by hand in.
+// Application (components/argocd-apps). The order is also the order to apply
+// components by hand in.
 registry: [...#Registration]
+registry: list.Concat(registryLevels)
+
+// registryLevels is the registry by sync level: a list of levels, each a list
+// of the entries that sync together. An entry comes at a level after every
+// entry it needs, and the comment on each says what those are. Entries at one
+// level need nothing of each other, and their order within it means nothing.
+//
+// An Application's sync wave is its level's place among the levels its cluster
+// takes an entry of (clusterWaves, below). The waves order the root
+// Application's own syncs: when a cluster is bootstrapped it creates the
+// Applications of one level, waits for all of them to be Synced and Healthy
+// (argocd-cm's health check for Applications, components/argocd), then
+// creates the next level's. Every later sync of the root walks the same waves,
+// and on a cluster that promotes (Promotion, components/promotion.cue) every
+// promotion is one, since it moves every Application to a new digest: a level
+// costs it several seconds whether or not anything in it changed, and an entry
+// more at a level costs next to nothing. So put a new entry at the first level
+// after what it needs, and make a level of its own only where none fits. On a
+// cluster that syncs from git each Application, once created, polls main and
+// syncs on its own, so a later merge syncs the components it touches in
+// parallel, and a component whose dependency is not ready yet relies on its
+// sync retry.
+//
+// An entry that is not Healthy holds back the levels after its own, and none
+// of the entries beside it.
+//
+// rendertest's sync level tests check the committed render of every cluster:
+// a component that renders an object of a kind, or in a namespace, that
+// another component makes comes at a later wave than that component. What a
+// component needs that its manifests do not show, such as a running webhook,
+// only the comments say.
+registryLevels: [...[...#Registration]]
 
 // #Registration is one component in the registry.
 #Registration: {
@@ -38,8 +64,9 @@ registry: [...#Registration]
 	// never names clusters; only a claim does, by label. Nothing may depend on
 	// a component above it in the stack, further up toward optional: that is
 	// a layering violation (docs/glossary.md). Stack order is not sync order:
-	// the registry's order is, so hello, standard, syncs before ceph-csi-rbd,
-	// important.
+	// the registry's levels are (registryLevels), so secrets-manager,
+	// standard, syncs before kro, optional, and with toolhive-operator,
+	// optional too.
 	//
 	// It has no default (Second_Cluster interview Q19): a forgotten field
 	// that defaulted to optional would render nowhere with every check
@@ -77,12 +104,15 @@ registry: [...#Registration]
 	// module's: its CUE, and every other file of it, are in the site
 	// directory's cue/components/<component>/, which cmd/render --site-dir
 	// adds to the module (docs/sites.md, A site's own component). Its entry
-	// stays here, so a cluster names it and its sync wave holds its place,
+	// stays here, alone at its level, so a cluster names it and its sync wave
+	// holds its place,
 	// and what other components render for it reads only the module's
 	// part, such as HolosAPI (components/holos-api.cue). The platform
 	// renders it, and argocd-apps gives it an Application, only where the
 	// site lists it in site: components (Rendered, below): a render with no
-	// site renders neither, and leaves its wave unused.
+	// site renders neither, and leaves its wave unused: that hole in the
+	// committed render's waves is how promote knows that the cluster takes
+	// the entry, and at which wave (cmd/promote, A site's own components).
 	siteOnly: *false | true
 }
 
@@ -101,6 +131,15 @@ site: components: *[] | [...string]
 _siteComponents: {
 	for N in site.components {
 		"site: components names \(N), which is no siteOnly entry of the registry (registry.cue)": len([for C in registry if C.name == N && C.siteOnly {C}]) == 1 & true
+	}
+}
+
+// _siteOnlyLevels checks that a siteOnly entry is alone at its level. Beside
+// another entry it would leave no wave unused in the committed render, and
+// promote would refuse the site's render of it.
+_siteOnlyLevels: {
+	for L in registryLevels for C in L if C.siteOnly {
+		"registry.cue: \(C.name) is siteOnly, so it must be alone at its level": len(L) == 1 & true
 	}
 }
 
@@ -133,9 +172,7 @@ Rendered: {
 // ones those the cluster names and the claims that select it (clusterProjects,
 // collections.cue), less any
 // entry that requires an arm of a union the cluster is not on
-// (#Registration.requires). A cluster's sync
-// waves are indexes into its own list, so an entry it does not take can never
-// move them, and components/argocd-apps is the only place that reads the index.
+// (#Registration.requires).
 //
 // It is a map in the root, not a filter on Cluster, because the platform reads
 // it too: Cluster is defined in components/component.cue, which the platform
@@ -156,498 +193,579 @@ clusterRegistry: {
 	}
 }
 
-registry: [
-	// cilium is the CNI and kube-proxy replacement. Nothing else gets a pod
-	// address until it is up.
-	{name: "cilium", priority: "required"},
-	// cilium-resources holds the Cilium custom resources: the LB IPAM pools,
-	// the L2 announcement policy and the ambient kubelet probe policy. The
-	// operator registers their CRDs when it starts, after cilium is synced,
-	// so the dry run Argo CD makes before applying skips kinds it cannot
-	// find yet.
-	{
-		name:     "cilium-resources"
-		priority: "required"
-		syncOptions: ["SkipDryRunOnMissingResource=true"]
-	},
-	// coredns replaces the CoreDNS Talos deploys, to own the Corefile.
-	{name: "coredns", priority: "required"},
-	// argocd syncs everything from git, itself included. It needs pod
-	// networking and DNS to reach GitHub, and nothing else, so it comes
-	// straight after them.
-	{name: "argocd", priority: "required"},
-	// gateway-api is the Gateway API CRDs, standard channel, at the release
-	// Istio supports, installed ahead of Istio.
-	{name: "gateway-api", priority: "important"},
-	// cert-manager, its CRDs and its webhook.
-	{name: "cert-manager", priority: "important"},
-	// approver-policy approves cert-manager's CertificateRequests by policy,
-	// in place of cert-manager's own approver: its CertificateRequestPolicy
-	// CRD, its controller and its webhook. It needs only cert-manager's
-	// CRDs, whose requests it watches.
-	{name: "approver-policy", priority: "important"},
-	// private-ca is the bootstrap Issuer, the root, the ClusterIssuer and the
-	// CertificateRequestPolicies that let them sign. It needs cert-manager's
-	// CRDs established and its controller running, and approver-policy's
-	// CRD, so it comes after both.
-	{name: "private-ca", priority: "important"},
-	// trust-manager, its Bundle CRD and its webhook. Its webhook certificate
-	// is a cert-manager Certificate, so it comes after cert-manager.
-	{name: "trust-manager", priority: "important"},
-	// private-ca-bundle is the Bundle that copies the root into every
-	// namespace. It needs trust-manager's CRD and the root's Secret.
-	{name: "private-ca-bundle", priority: "important"},
-	// istio-base is Istio's CRDs and the istio-system namespace, ahead of
-	// everything else of Istio's.
-	{name: "istio-base", priority: "important"},
-	// istiod is the mesh's control plane. It mounts the private-ca
-	// ConfigMap, so it comes after private-ca-bundle.
-	{name: "istiod", priority: "important"},
-	// istio-cni and ztunnel are the ambient node agents. Both wait on istiod
-	// for their configuration and certificates.
-	{name: "istio-cni", priority: "important"},
-	{name: "ztunnel", priority: "important"},
-	// cloudnative-pg is the CloudNativePG operator, its CRDs and its
-	// webhooks; each consumer writes its own Cluster. Its webhook
-	// certificate is a cert-manager Certificate from the private-ca
-	// ClusterIssuer, so it comes after private-ca.
-	{name: "cloudnative-pg", priority: "important"},
-	// external-secrets is the External Secrets operator, its CRDs and its
-	// webhook; components generate their own secrets with it
-	// (#GeneratedSecret). Its webhook certificate is a cert-manager
-	// Certificate from the private-ca ClusterIssuer, so it comes after
-	// private-ca.
-	{name: "external-secrets", priority: "important"},
-	// management-namespaces is the Secrets Manager's management organization
-	// and project, seabank-org-platform and seabank-prj-platform
-	// (<slug>-org-platform and <slug>-prj-platform, Brand), and the
-	// RoleBinding that grants the server's secrets verbs in the project. A
-	// consumer of a platform secret renders its per-namespace store's Role
-	// and RoleBinding into the project, so every consumer comes after
-	// this component, which needs nothing before it. It comes straight after
-	// external-secrets, whose CRDs every store needs, so any component after
-	// that can write one; it is not part of external-secrets, a chart whose
-	// artifact drops invalid resources silently, nor of secrets-manager,
-	// which comes too late.
-	{name: "management-namespaces", priority: "important"},
-	// ingress-gateway is the ingress Gateway, its wildcard certificate and
-	// the routes of components that come before it. It needs the Gateway API
-	// CRDs, the private-ca ClusterIssuer and istiod's istio GatewayClass.
-	{name: "ingress-gateway", priority: "important"},
-	// hello is the ambient echo service behind the gateway. It needs the node
-	// agents and the Gateway.
-	{name: "hello", priority: "standard"},
-	// start is the cluster's start page behind the gateway, a link to each
-	// host of the gateway's (components/start). It needs what hello needs,
-	// the node agents and the Gateway, and nothing of the services it links
-	// to, whose hosts it reads from the CUE alone.
-	{name: "start", priority: "standard"},
-	// ceph-csi-rbd is the Ceph RBD driver and the default StorageClass,
-	// ceph-rbd, on a cluster whose storage is ceph. It needs pod networking,
-	// the CRDs of external-secrets and the management namespace, where
-	// bootstrap writes its key by hand and from which its ExternalSecret
-	// copies it; it comes ahead of every component that claims a volume.
-	{name: "ceph-csi-rbd", priority: "important", requires: storage: "ceph"},
-	// local-path is the node-local StorageClass, on every cluster: the
-	// fallback, not the default, where storage is ceph, and the default where
-	// it is localPath (Storage, components/storage.cue). It too comes ahead of
-	// every component that claims a volume.
-	{name: "local-path", priority: "important"},
-	{name: "metrics-server", priority: "important"},
-	// rustfs is the S3 store, RustFS standalone. It claims a volume of the
-	// default class and generates its keys with ExternalSecrets, so it comes
-	// after the storage entries and external-secrets; its Job registers the
-	// consumers' buckets and users once RustFS is up.
-	{name: "rustfs", priority: "standard"},
-	// keycloak-operator is the Keycloak Operator, its CRDs and the keycloak
-	// namespace. It needs only the mesh's node agents.
-	{name: "keycloak-operator", priority: "standard"},
-	// keycloak is the identity provider: its CloudNativePG cluster, its
-	// generated Secrets, the Keycloak resource and its route. It needs the
-	// CRDs of cloudnative-pg, external-secrets and keycloak-operator, a
-	// ceph-rbd volume and the Gateway, so it comes after all of them.
-	{name: "keycloak", priority: "standard"},
-	// <slug>-controller is the platform controller, the software
-	// holos-controller, from the holos-controller component
-	// (PlatformController, components/keycloak.cue, which builds the same
-	// name). It reconciles the realm's groups, memberships, users and
-	// clients from keycloak.holos.run resources: its CRDs, its RBAC and its
-	// manager. It needs only the mesh; its credential and resources are
-	// keycloak-realm's, after it, so its CRDs are established first.
-	{
-		name:      "\(Brand.slug)-controller"
-		priority:  "standard"
-		component: "holos-controller"
-	},
-	// keycloak-realm is the realm default: the KeycloakRealmImport and its
-	// generated Secrets, the platform controller's credential, the Instance, the
-	// platform's groups and memberships, the Users of the people collection, and
-	// the PostSync Job that writes
-	// the private root into the Instance's caBundle (interview Q52). Argo CD
-	// ignores the field it writes, which no render carries. The names are
-	// PlatformController.instance's (components/keycloak.cue), which the
-	// platform, rendering from here, does not load.
-	{
-		name:     "keycloak-realm"
-		priority: "standard"
-		ignoreDifferences: [{
-			group:     "keycloak.holos.run"
-			kind:      "Instance"
-			name:      "default"
-			namespace: "keycloak"
-			jsonPointers: ["/spec/caBundle"]
-		}]
-	},
-	// <slug>-authenticator is the platform authenticator, the software
-	// holos-authenticator, from the holos-authenticator component
-	// (PlatformAuthenticator, components/holos-authenticator.cue, which
-	// builds the same name): the Kubernetes API at k8s.<domain> behind a
-	// Keycloak login: its Backend CRD, the manager and its RBAC, the
-	// impersonator and its grants, the Backend, and its own Gateway behind
-	// the ingress Gateway's k8s listener, with the ext_authz policy, the
-	// Lua and the TLS to the API server (components/holos-authenticator).
-	// It needs istiod's extension provider, the k8s listener of
-	// ingress-gateway, the private-ca ClusterIssuer and ConfigMap, and
-	// Keycloak's issuer, so it comes after them. It comes straight after
-	// keycloak-realm, whose users and groups it impersonates; its Backend
-	// is a kind it installs, so the dry run skips it until the CRD is
-	// established.
-	{
-		name:      "\(Brand.slug)-authenticator"
-		priority:  "standard"
-		component: "holos-authenticator"
-		syncOptions: ["SkipDryRunOnMissingResource=true"]
-	},
-	// secrets-manager is the Bank of the Salish Sea Secrets Manager
-	// (Brand.name): its Deployment, RBAC and route, and the platform
-	// controller Client it logs in through, with the ReferenceGrant that
-	// lets the Client name the Instance in keycloak. It needs the Client
-	// CRD from the platform controller and the Instance from
-	// keycloak-realm, so it comes after both. Its HTTPRoute is in its own
-	// namespace, on the HTTPS listener, which takes routes from every
-	// namespace, so it need not come before ingress-gateway. A consumer of a
-	// platform secret need not come after it, only after
-	// management-namespaces; but the secret must exist before the
-	// consumer's ExternalSecret syncs, and it is made through this
-	// component's UI, so on a new cluster a component earlier than this one
-	// cannot get a platform secret by itself. The Ceph key is the exception:
-	// bootstrap writes it with kubectl, before Argo CD.
-	{name: "secrets-manager", priority: "standard"},
-	// headlamp is Headlamp, the cluster's web UI (components/headlamp.cue):
-	// its Deployment, kubeconfig and route, and the platform controller
-	// Client it logs in through, with the ReferenceGrant that lets the
-	// Client name the Instance in keycloak. It needs the Client CRD from the
-	// platform controller and the Instance from keycloak-realm, and sends
-	// every request through the authenticator, so it comes after all three.
-	// Nothing needs it.
-	{name: "headlamp", priority: "standard"},
-	// toolhive-crds is ToolHive's CRDs, from its toolhive-operator-crds
-	// chart, which Argo CD neither prunes nor deletes; toolhive-operator is
-	// its operator, which watches them, in toolhive-system; and toolhive is
-	// the one MCP server, in its own namespace, with its OIDC and Cedar
-	// configs, NetworkPolicies and route (components/toolhive.cue). The MCP
-	// server needs Keycloak's realm, whose ID tokens it checks, the ingress
-	// Gateway and trust-manager's private-ca bundle, and nothing after
-	// them needs it. They come straight after secrets-manager, ahead of
-	// substrate, quay and kagent, so a bootstrap holding at any of their
-	// hand steps has ToolHive up already.
-	{name: "toolhive-crds", priority: "optional"},
-	{name: "toolhive-operator", priority: "optional"},
-	{name: "toolhive", priority: "optional"},
-	// substrate is Agent Substrate's control plane, rendered from the fork's
-	// install tree in vendor/substrate/<commit> (components/substrate.cue):
-	// its CRDs, the pod
-	// certificate controller, the API server, the IdP, the controller, the
-	// router, the egress gateway, the credential provider, atelet, its
-	// CloudNativePG cluster and role Job, its generated passwords, the copy
-	// of the RustFS keys, and the gVisor WorkerPool. It needs the CRDs of
-	// cloudnative-pg, external-secrets and cert-manager, the private-ca
-	// ClusterIssuer and the private-ca ConfigMap, a ceph-rbd volume, and the
-	// bucket and keys from rustfs, so it comes after all of them; it reads
-	// no platform secret, so it needs nothing of management-namespaces or
-	// secrets-manager. Its WorkerPool and SandboxConfig are kinds whose CRDs
-	// it installs, so the dry run skips them until they are established.
-	//
-	// It cannot be Healthy on a new cluster by itself: until the key pools
-	// are created by hand with ate-setup (README.md, Substrate), the pods
-	// that project them wait in ContainerCreating. It comes before quay,
-	// which waits on a step by hand too, because its step needs only the
-	// namespaces this sync creates and takes a minute, where quay's needs
-	// Quay up and Keycloak; neither needs the other, and the demo actor's
-	// image, which needs both, is pushed by hand afterwards.
-	{
-		name:     "substrate"
-		priority: "optional"
-		syncOptions: ["SkipDryRunOnMissingResource=true"]
-	},
-	// substrate-shim is the Istio shim in front of Substrate's router: its
-	// own Gateway with a listener and certificate per atespace, behind the
-	// ingress Gateway's ate listener, the Keycloak token and group policy,
-	// the Lua that sets the actor from the host, and the mutual TLS to the
-	// router. It needs the Gateway API CRDs, istiod, the private-ca
-	// ClusterIssuer, ingress-gateway's ate listener, and substrate: its
-	// gateway's pods project a certificate from Substrate's pod identity
-	// signer, which waits on substrate's key pools, and its HTTPRoutes are
-	// in substrate's namespace. So it comes straight after substrate.
-	{name: "substrate-shim", priority: "optional"},
-	// quay is the registry, on a cluster whose registry is quay: its
-	// CloudNativePG cluster, Redis, the Quay
-	// Deployment and route, its Keycloak Client, the copies of the RustFS
-	// keys and of holos-controller's Quay credential, and on a cluster that
-	// names substrate, the demo Organization and Repository holos-controller
-	// makes in it. It needs the CRDs of
-	// cloudnative-pg, external-secrets and holos-controller, the Instance
-	// from keycloak-realm, the bucket and keys from rustfs and the
-	// management namespace. It comes after secrets-manager, last of the
-	// platform's own components, because it cannot be Healthy on a new
-	// cluster by itself: the credential's ExternalSecret reports Degraded
-	// until cmd/quay-bootstrap is run against the running Quay and writes
-	// the platform secret it copies (README.md, Quay). Anything after it
-	// waits on that by hand at a bootstrap: the projects, whose Quay
-	// organizations need that credential anyway, and kagent, which waits on
-	// a step of its own, and comes after them for that reason.
-	{name: "quay", priority: "standard", requires: registry: "quay"},
-	// kro is KRO (components/kro): its CRDs, its controller with aggregated
-	// roles for the kinds of its children alone, and the admission policy
-	// that holds its writes to the objects its instances own and the
-	// namespaces they may write in. It needs nothing but the API server,
-	// and comes before machines-api, whose Role for the platform's names is
-	// in KRO's namespace, and so before the claims, whose records are to be
-	// its instances (the Claim_Records_On_KRO planning project). Only a cluster that names it, with its pin, takes it.
-	{name: "kro", priority: "optional"},
-	// machines-api is the server that answers a stock fly CLI
-	// (components/machines-api): its namespace, ServiceAccount, Deployment,
-	// Service and route. It needs the mesh, the ingress Gateway, whose
-	// HTTPS listener takes routes from every namespace, and, on a cluster
-	// that takes kro, KRO's namespace, where its Role for the platform's
-	// names is. It comes
-	// straight before the claims, since a claim that opts in grants its
-	// ServiceAccount access to the claim's namespace and atespace
-	// (a-claim-opts-in-to-the-machines-api). Only a cluster that names it
-	// takes it.
-	{name: "machines-api", priority: "optional"},
-	// app-definition is the ResourceGraphDefinition of the App kind, an app of
-	// the Machines service as a record, which KRO expands into what a claim
-	// that opts in to the Machines API stands for (components/project/app.cue,
-	// rendered from the project component's directory with the parameter
-	// app), with KRO's aggregated roles for the App and its children's kinds
-	// and the write guard that holds those children to what the definition
-	// renders. It needs kro and machines-api, and everything a claim needs,
-	// as the claims after it do, so it comes straight after machines-api.
-	// Only a cluster that names it, with kro and machines-api, takes it.
-	{name: "app-definition", component: "project", priority: "optional", parameters: app: "definition"},
-	// temporal is the Temporal server (components/temporal): temporalio's
-	// chart with its server's services, the internal frontend and the admin
-	// tools, its own CloudNativePG cluster with the default and visibility
-	// databases, the schema Job, the mesh policy that holds the internal
-	// frontend to the server and its admin Jobs, and the GroupAttribute
-	// that grants the platform's owners its system role. It needs
-	// CloudNativePG, External Secrets, the mesh, trust-manager's private-ca
-	// bundle, Keycloak's realm, whose keys it checks every token against,
-	// and holos-controller's GroupAttribute. It comes after kro and
-	// app-definition and before the claims, which are to opt in to a
-	// Temporal namespace of their own. Only a cluster that names it, with
-	// its pin, takes it.
-	{name: "temporal", priority: "optional"},
-	// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
-	// from its own OCI chart, which Argo CD neither prunes nor deletes. It
-	// needs nothing, and comes straight after temporal and before the
-	// claims, each of which, where it opts in to Temporal, renders a
-	// Connection of its kinds.
-	{name: "temporal-worker-controller-crds", priority: "optional"},
-	// temporal-worker-controller is temporalio's worker controller
-	// (components/temporal-worker-controller): its controller, which rolls
-	// out a claim's WorkerDeployments as versioned Deployments and drives
-	// Temporal's worker deployment versioning, its webhook with a serving
-	// certificate from the private CA, and the aggregated roles that let a
-	// claim's owners and editors write its tenant kinds. It needs the CRDs,
-	// cert-manager, the private-ca ClusterIssuer and its policy, and the
-	// temporal server, whose public gRPC address its Connections dial, so it
-	// comes straight after them and before the claims. Only a cluster that
-	// names it, with temporal, its CRDs and its pin, takes it.
-	{name: "temporal-worker-controller", priority: "optional"},
-	// render-worker is the render worker on the build cluster
-	// (components/render-worker.cue): its namespace, its Temporal identity
-	// and token, and its two Deployments, which render and promote the
-	// target clusters' artifacts (the Attested_Promotion planning project).
-	// It needs temporal, whose namespace Job makes its Temporal namespace,
-	// holos-controller's Client and its Instance, External Secrets and
-	// trust-manager's bundle, so it comes straight after the Temporal
-	// components. Only a cluster that names it, with temporal and its pin,
-	// takes it.
-	{name: "render-worker", priority: "optional"},
-	// kyverno is Kyverno's admission controller (components/kyverno): its
-	// CRDs, which Argo CD neither prunes nor deletes, and the webhook it
-	// registers itself; on a cluster that promotes, also the check before
-	// the sync (Promotion.policy): the ValidatingAdmissionPolicy on every
-	// Application's source, at a wave before the chart, so the shape rules
-	// hold before the webhook exists, and the ImageValidatingPolicy on its
-	// digest, at a wave after it, with trusted+sync's credential in its
-	// namespace under its own ReferenceGrant. It needs quay, whose
-	// Organization writes that credential, and trust-manager's private-ca
-	// bundle, through which it trusts the cluster's Quay. It comes before
-	// kargo, whose Stage's promotions the policies check, and before the
-	// claims, whose Applications they check too. Only a cluster that names
-	// it, with its pin, takes it; a cluster that promotes must
-	// (clusters.cue).
-	{name: "kyverno", priority: "optional"},
-	// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
-	// neither prunes nor deletes, its controllers, its webhook server with a
-	// serving certificate from the private CA, its API server, which serves
-	// the web UI, with its route and Keycloak client, and the Role that lets
-	// its controller patch Argo CD's Applications. It needs the ingress
-	// gateway, holos-controller's Client and the Instance from
-	// keycloak-realm, cert-manager, the
-	// private-ca ClusterIssuer and its policy, trust-manager's private-ca
-	// bundle, through which it trusts the cluster's Quay, and Argo CD, whose
-	// Applications it promotes into. Nothing the platform renders needs it
-	// yet, so it comes after the optional controllers and before the claims
-	// (the Attested_Promotion planning project). Only a cluster that names
-	// it, with its pin, takes it. On a cluster that promotes, it also holds
-	// the cluster's own Kargo Project (Promotion.kargo), whose
-	// ProjectConfig's autoPromotionEnabled the rollback's freeze turns off
-	// by hand (docs/bootstrap-and-break-glass.md, Rollback): self-heal
-	// leaves that field alone, and so does any sync of kargo, so a freeze
-	// holds until it is lifted by hand. The expression names one field of
-	// each entry, but with RespectIgnoreDifferences Argo CD keeps the live
-	// value of the whole promotionPolicies array, so a rendered change to
-	// any entry of it is not applied to a ProjectConfig that exists: apply
-	// it by hand, or delete the array live and let kargo sync it. The rest
-	// of the ProjectConfig is the render's.
-	{
-		name:     "kargo"
-		priority: "optional"
-		ignoreDifferences: [{
-			group: "kargo.akuity.io"
-			kind:  "ProjectConfig"
-			jqPathExpressions: [".spec.promotionPolicies[].autoPromotionEnabled"]
-		}]
-		syncOptions: ["RespectIgnoreDifferences=true"]
-	},
-	// holos-api is the Holos API server (the site's components/holos-api): its
-	// namespace, Deployment, Service, ServiceAccount and route, the
-	// api.holos.run CRDs and their writers' admission policy, its RBAC and
-	// the API's viewer, editor and admin ClusterRoles, its Keycloak clients
-	// and the pull robot's ReferenceGrant. It needs holos-controller's
-	// Client and the Instance from keycloak-realm, quay, whose Organization
-	// delivers its pull credential, trust-manager's private-ca bundle, the
-	// ingress gateway, whose stacks listener it is the provider of, and kro,
-	// which its admission policy names, and it comes before the claims,
-	// whose RoleBindings name its ClusterRoles and whose atespaces may make
-	// it an editor. Only a cluster whose pin enables it names it
-	// (clusters.cue). Its directory is the garage site's, private
-	// (siteOnly): the module keeps only the provider's shape, HolosAPI
-	// (components/holos-api.cue), which the other components read, so the
-	// committed render holds no file of it, and the site's render adds them.
-	{name: "holos-api", priority: "optional", siteOnly: true},
-	// holos-agent is the ResourceGraphDefinition of the namespaced kind
-	// HolosAgent (components/holos-agent), vendored from a release of
-	// holos-run/agent, which KRO expands into the Machine Room agent in the
-	// instance's namespace. KRO's roles for the kind and the guard of its
-	// children are the kro component's (components/holos-agent.cue). It needs
-	// kro, and comes before the claims, whose own manifests may hold a
-	// HolosAgent. A cluster names it where it names kro, with its pin.
-	{name: "holos-agent", priority: "optional"},
-	// console-project-root is the ResourceGraphDefinition of the cluster-scoped
-	// kind ProjectRoot, the root of a console project (components/console-project-root),
-	// which KRO expands into the project's namespace, its owner group and
-	// binding, its ConfigMap project and the writes impersonator's identity
-	// grant, and the policies of who writes a root and which names it takes.
-	// KRO's roles for the kind and the guard of its children are the kro
-	// component's (components/console-project-root.cue). It needs kro, and
-	// holos-controller's CRDs and the realm's Instance for its Keycloak
-	// group.
-	// Not project-root: project-<name> is a ProjectClaim's component.
-	{name: "console-project-root", priority: "optional"},
-	// holos-broker is the platform broker, the platform team's agent on the
-	// cluster (components/holos-broker): its namespace, StatefulSet,
-	// ServiceAccount, its rights, its egress policy, the ClaimPolicy kind and
-	// the cluster's claim policy, and the empty Secret its enrollment token
-	// is applied to by hand. Argo CD owns that Secret and ignores its data,
-	// so the token a Cluster Admin applies is neither shown as a difference
-	// nor emptied by a sync (Platform_Broker_Agent interview Q19). It needs
-	// kro, the root's definition, console-project-root, whose roots it
-	// changes and whose children bind its seeding role, the authenticator's
-	// Backends of delegated writes and app-definition, which the cluster's
-	// check holds it to (clusters.cue), so it comes after them. Its
-	// Application also ignores what the broker's emergency update owns of its
-	// StatefulSet, the image, unless the cluster opts out
-	// (HolosBroker.emergencyUpdate, components/argocd-apps).
-	{
-		name:     "holos-broker"
-		priority: "optional"
-		ignoreDifferences: [{
-			group:     ""
-			kind:      "Secret"
-			name:      "holos-broker-provisioning"
-			namespace: "holos-broker"
-			jsonPointers: ["/data", "/stringData"]
-		}]
-		syncOptions: ["RespectIgnoreDifferences=true"]
-	},
-	// The ProjectClaim collection's components, project-<name>, one per
-	// claim in projects/ (collections.cue), on the clusters the claim
-	// selects, each the project's namespace,
-	// Keycloak groups, users and memberships, Quay organization, RBAC,
-	// Argo CD AppProject and Application, and on a cluster that names
-	// substrate and substrate-shim, Substrate atespace with its route through
-	// the shim (components/project). They need
-	// holos-controller's CRDs, the Instance from keycloak-realm, Quay's
-	// credential from quay, and holos-authenticator, whose allowlist names
-	// their owners. Where they render, their atespace Jobs need substrate's
-	// API server and the NetworkPolicy that admits them, their ListenerSets
-	// the shim's Gateway from substrate-shim, and their wildcards the
-	// ClusterIssuer from private-ca and approver-policy to approve their own
-	// policies. So they come after all of them.
-	for R in #ProjectRegistrations {R},
-	// coder is upstream Coder's Community edition (components/coder): coderd,
-	// its one-instance CloudNativePG cluster, its Keycloak Client and route,
-	// the ResourceGraphDefinition of the namespaced OnyxWorkspace kind, which
-	// KRO expands into a workspace's pod, volume and NetworkPolicy, KRO's
-	// role for that kind, the kind's writers' admission policy and its
-	// viewers' role, and the provisioner's Role in the workspace claim's
-	// namespace. It needs CloudNativePG, External Secrets, the mesh, the
-	// ingress Gateway, trust-manager's private-ca bundle, holos-controller's
-	// Client and the Instance from keycloak-realm, kro, and the workspace
-	// claim's namespace, so it comes straight after the claims. Only a
-	// cluster that names it, with kro and its pin, takes it.
-	{name: "coder", priority: "optional"},
-	// pr-previews is the PR previews controller (components/pr-previews):
-	// its namespace, Deployment, NetworkPolicy, Keycloak Client and the
-	// memberships that make it an editor of the previews' project, and its
-	// GitHub App installation token, minted in the platform's management
-	// namespace and copied into its own. It needs External Secrets,
-	// trust-manager's private-ca bundle, holos-controller's kinds and the
-	// Instance from keycloak-realm, holos-api, and the previews' claim,
-	// whose editor group it joins, so it comes after the claims. Only a
-	// cluster that pins it names it (clusters.cue).
-	{name: "pr-previews", priority: "optional"},
-	// kagent-crds is kagent's CRDs, from the fork's kagent-crds chart, which
-	// Argo CD neither prunes nor deletes. It needs nothing, but comes
-	// straight before kagent, whose chart writes objects of its kinds.
-	{name: "kagent-crds", priority: "optional"},
-	// kagent is kagent on Substrate (components/kagent): the fork's chart,
-	// with its controller, UI, tool server and oauth2-proxy, and beside it
-	// the namespace, the Keycloak Client, the role Job and its passwords in
-	// Substrate's namespace, the connection strings, the copy of the
-	// Anthropic key, the placeholder WorkerPool, the NetworkPolicies and the
-	// route. It needs substrate's database, router, API server and worker
-	// pool, which already trust its controller and carry its labels,
-	// substrate-shim, which serves the kagent atespace, the Client CRD from
-	// holos-controller and the Instance from keycloak-realm, the management
-	// namespace, and kagent-crds.
-	//
-	// It cannot be Healthy on a new cluster by itself: the Anthropic key's
-	// ExternalSecret reports Degraded until the key is written by hand,
-	// through the Secrets Manager, as the platform secret anthropic-api-key
-	// (README.md, kagent). So it comes after everything it needs and after
-	// quay and the projects, which need nothing of it: at a bootstrap only
-	// the root Application's own sync waits on the key, as it already waits
-	// on quay's step.
-	{name: "kagent", priority: "optional"},
-	// argocd-apps is the platform AppProject and the Application of every
-	// component the cluster takes, its own included: its Application is the
-	// root Application. It is last, so the root syncs every other Application
-	// before it waits on itself.
-	{name: "argocd-apps", priority: "required"},
+// clusterWaves is the sync wave of each entry a cluster takes, by cluster and
+// entry name: the place of the entry's level among the levels the cluster takes
+// an entry of, from 0. So the waves have no gap, but for a siteOnly entry's
+// where no site renders it, and a level the cluster takes nothing of does not
+// move them. components/argocd-apps writes them. last is the last wave.
+clusterWaves: {
+	for NAME, TAKEN in clusterRegistry {
+		let Names = {for C in TAKEN {(C.name): true}}
+		let Levels = [
+			for L in registryLevels
+			let In = [for C in L if Names[C.name] != _|_ {C.name}]
+			if len(In) > 0 {In},
+		]
+		(NAME): {
+			last: len(Levels) - 1
+			waves: {
+				for WAVE, L in Levels for N in L {(N): WAVE}
+			}
+		}
+	}
+}
+
+registryLevels: [
+	[
+		// cilium is the CNI and kube-proxy replacement. Nothing else gets a pod
+		// address until it is up.
+		{name: "cilium", priority: "required"},
+	],
+	[
+		// cilium-resources holds the Cilium custom resources: the LB IPAM pools,
+		// the L2 announcement policy and the ambient kubelet probe policy. The
+		// operator registers their CRDs when it starts, after cilium is synced,
+		// so the dry run Argo CD makes before applying skips kinds it cannot
+		// find yet.
+		{
+			name:     "cilium-resources"
+			priority: "required"
+			syncOptions: ["SkipDryRunOnMissingResource=true"]
+		},
+		// coredns replaces the CoreDNS Talos deploys, to own the Corefile.
+		{name: "coredns", priority: "required"},
+	],
+	[
+		// argocd syncs everything from git, itself included. It needs pod
+		// networking and DNS to reach GitHub, and nothing else, so it comes
+		// straight after them.
+		{name: "argocd", priority: "required"},
+	],
+	[
+		// gateway-api is the Gateway API CRDs, standard channel, at the release
+		// Istio supports, installed ahead of Istio.
+		{name: "gateway-api", priority: "important"},
+		// cert-manager, its CRDs and its webhook.
+		{name: "cert-manager", priority: "important"},
+	],
+	[
+		// approver-policy approves cert-manager's CertificateRequests by policy,
+		// in place of cert-manager's own approver: its CertificateRequestPolicy
+		// CRD, its controller and its webhook. It needs only cert-manager's
+		// CRDs, whose requests it watches.
+		{name: "approver-policy", priority: "important"},
+	],
+	[
+		// private-ca is the bootstrap Issuer, the root, the ClusterIssuer and the
+		// CertificateRequestPolicies that let them sign. It needs cert-manager's
+		// CRDs established and its controller running, and approver-policy's
+		// CRD, so it comes after both.
+		{name: "private-ca", priority: "important"},
+	],
+	[
+		// trust-manager, its Bundle CRD and its webhook. Its webhook certificate
+		// is a cert-manager Certificate, so it comes after cert-manager.
+		{name: "trust-manager", priority: "important"},
+	],
+	[
+		// private-ca-bundle is the Bundle that copies the root into every
+		// namespace. It needs trust-manager's CRD and the root's Secret.
+		{name: "private-ca-bundle", priority: "important"},
+		// istio-base is Istio's CRDs and the istio-system namespace, ahead of
+		// everything else of Istio's.
+		{name: "istio-base", priority: "important"},
+	],
+	[
+		// istiod is the mesh's control plane. It mounts the private-ca
+		// ConfigMap, so it comes after private-ca-bundle.
+		{name: "istiod", priority: "important"},
+	],
+	[
+		// istio-cni and ztunnel are the ambient node agents. Both wait on istiod
+		// for their configuration and certificates.
+		{name: "istio-cni", priority: "important"},
+	],
+	[
+		{name: "ztunnel", priority: "important"},
+	],
+	[
+		// cloudnative-pg is the CloudNativePG operator, its CRDs and its
+		// webhooks; each consumer writes its own Cluster. Its webhook
+		// certificate is a cert-manager Certificate from the private-ca
+		// ClusterIssuer, so it comes after private-ca.
+		{name: "cloudnative-pg", priority: "important"},
+		// external-secrets is the External Secrets operator, its CRDs and its
+		// webhook; components generate their own secrets with it
+		// (#GeneratedSecret). Its webhook certificate is a cert-manager
+		// Certificate from the private-ca ClusterIssuer, so it comes after
+		// private-ca.
+		{name: "external-secrets", priority: "important"},
+		// management-namespaces is the Secrets Manager's management organization
+		// and project, seabank-org-platform and seabank-prj-platform
+		// (<slug>-org-platform and <slug>-prj-platform, Brand), and the
+		// RoleBinding that grants the server's secrets verbs in the project. A
+		// consumer of a platform secret renders its per-namespace store's Role
+		// and RoleBinding into the project, so every consumer comes after
+		// this component, which needs nothing before it. It comes straight after
+		// external-secrets, whose CRDs every store needs, so any component after
+		// that can write one; it is not part of external-secrets, a chart whose
+		// artifact drops invalid resources silently, nor of secrets-manager,
+		// which comes too late.
+		{name: "management-namespaces", priority: "important"},
+	],
+	[
+		// ingress-gateway is the ingress Gateway, its wildcard certificate and
+		// the routes of components that come before it. It needs the Gateway API
+		// CRDs, the private-ca ClusterIssuer and istiod's istio GatewayClass.
+		{name: "ingress-gateway", priority: "important"},
+	],
+	[
+		// hello is the ambient echo service behind the gateway. It needs the node
+		// agents and the Gateway.
+		{name: "hello", priority: "standard"},
+		// start is the cluster's start page behind the gateway, a link to each
+		// host of the gateway's (components/start). It needs what hello needs,
+		// the node agents and the Gateway, and nothing of the services it links
+		// to, whose hosts it reads from the CUE alone.
+		{name: "start", priority: "standard"},
+		// ceph-csi-rbd is the Ceph RBD driver and the default StorageClass,
+		// ceph-rbd, on a cluster whose storage is ceph. It needs pod networking,
+		// the CRDs of external-secrets and the management namespace, where
+		// bootstrap writes its key by hand and from which its ExternalSecret
+		// copies it; it comes ahead of every component that claims a volume.
+		{name: "ceph-csi-rbd", priority: "important", requires: storage: "ceph"},
+		// local-path is the node-local StorageClass, on every cluster: the
+		// fallback, not the default, where storage is ceph, and the default where
+		// it is localPath (Storage, components/storage.cue). It too comes ahead of
+		// every component that claims a volume.
+		{name: "local-path", priority: "important"},
+		{name: "metrics-server", priority: "important"},
+	],
+	[
+		// rustfs is the S3 store, RustFS standalone. It claims a volume of the
+		// default class and generates its keys with ExternalSecrets, so it comes
+		// after the storage entries and external-secrets; its Job registers the
+		// consumers' buckets and users once RustFS is up.
+		{name: "rustfs", priority: "standard"},
+		// keycloak-operator is the Keycloak Operator, its CRDs and the keycloak
+		// namespace. It needs only the mesh's node agents.
+		{name: "keycloak-operator", priority: "standard"},
+	],
+	[
+		// keycloak is the identity provider: its CloudNativePG cluster, its
+		// generated Secrets, the Keycloak resource and its route. It needs the
+		// CRDs of cloudnative-pg, external-secrets and keycloak-operator, a
+		// ceph-rbd volume and the Gateway, so it comes after all of them.
+		{name: "keycloak", priority: "standard"},
+	],
+	[
+		// <slug>-controller is the platform controller, the software
+		// holos-controller, from the holos-controller component
+		// (PlatformController, components/keycloak.cue, which builds the same
+		// name). It reconciles the realm's groups, memberships, users and
+		// clients from keycloak.holos.run resources: its CRDs, its RBAC and its
+		// manager. It needs only the mesh; its credential and resources are
+		// keycloak-realm's, after it, so its CRDs are established first.
+		{
+			name:      "\(Brand.slug)-controller"
+			priority:  "standard"
+			component: "holos-controller"
+		},
+	],
+	[
+		// keycloak-realm is the realm default: the KeycloakRealmImport and its
+		// generated Secrets, the platform controller's credential, the Instance, the
+		// platform's groups and memberships, the Users of the people collection, and
+		// the PostSync Job that writes
+		// the private root into the Instance's caBundle (interview Q52). Argo CD
+		// ignores the field it writes, which no render carries. The names are
+		// PlatformController.instance's (components/keycloak.cue), which the
+		// platform, rendering from here, does not load.
+		{
+			name:     "keycloak-realm"
+			priority: "standard"
+			ignoreDifferences: [{
+				group:     "keycloak.holos.run"
+				kind:      "Instance"
+				name:      "default"
+				namespace: "keycloak"
+				jsonPointers: ["/spec/caBundle"]
+			}]
+		},
+	],
+	[
+		// <slug>-authenticator is the platform authenticator, the software
+		// holos-authenticator, from the holos-authenticator component
+		// (PlatformAuthenticator, components/holos-authenticator.cue, which
+		// builds the same name): the Kubernetes API at k8s.<domain> behind a
+		// Keycloak login: its Backend CRD, the manager and its RBAC, the
+		// impersonator and its grants, the Backend, and its own Gateway behind
+		// the ingress Gateway's k8s listener, with the ext_authz policy, the
+		// Lua and the TLS to the API server (components/holos-authenticator).
+		// It needs istiod's extension provider, the k8s listener of
+		// ingress-gateway, the private-ca ClusterIssuer and ConfigMap, and
+		// Keycloak's issuer, so it comes after them. It comes straight after
+		// keycloak-realm, whose users and groups it impersonates; its Backend
+		// is a kind it installs, so the dry run skips it until the CRD is
+		// established.
+		{
+			name:      "\(Brand.slug)-authenticator"
+			priority:  "standard"
+			component: "holos-authenticator"
+			syncOptions: ["SkipDryRunOnMissingResource=true"]
+		},
+		// toolhive-crds is ToolHive's CRDs, from its toolhive-operator-crds
+		// chart, which Argo CD neither prunes nor deletes; toolhive-operator is
+		// its operator, which watches them, in toolhive-system; and toolhive is
+		// the one MCP server, in its own namespace, with its OIDC and Cedar
+		// configs, NetworkPolicies and route (components/toolhive.cue). The MCP
+		// server needs Keycloak's realm, whose ID tokens it checks, the ingress
+		// Gateway and trust-manager's private-ca bundle, and nothing after
+		// them needs it. Each comes a level after the one it needs, and
+		// toolhive no later than substrate, so a bootstrap holding at the hand
+		// steps of substrate, quay or kagent has ToolHive up already.
+		{name: "toolhive-crds", priority: "optional"},
+	],
+	[
+		// secrets-manager is the Bank of the Salish Sea Secrets Manager
+		// (Brand.name): its Deployment, RBAC and route, and the platform
+		// controller Client it logs in through, with the ReferenceGrant that
+		// lets the Client name the Instance in keycloak. It needs the Client
+		// CRD from the platform controller and the Instance from
+		// keycloak-realm, so it comes after both. Its HTTPRoute is in its own
+		// namespace, on the HTTPS listener, which takes routes from every
+		// namespace, so it need not come before ingress-gateway. A consumer of a
+		// platform secret need not come after it, only after
+		// management-namespaces; but the secret must exist before the
+		// consumer's ExternalSecret syncs, and it is made through this
+		// component's UI, so on a new cluster a component earlier than this one
+		// cannot get a platform secret by itself. The Ceph key is the exception:
+		// bootstrap writes it with kubectl, before Argo CD.
+		{name: "secrets-manager", priority: "standard"},
+		// headlamp is Headlamp, the cluster's web UI (components/headlamp.cue):
+		// its Deployment, kubeconfig and route, and the platform controller
+		// Client it logs in through, with the ReferenceGrant that lets the
+		// Client name the Instance in keycloak. It needs the Client CRD from the
+		// platform controller and the Instance from keycloak-realm, and sends
+		// every request through the authenticator, so it comes after all three.
+		// Nothing needs it.
+		{name: "headlamp", priority: "standard"},
+		{name: "toolhive-operator", priority: "optional"},
+	],
+	[
+		{name: "toolhive", priority: "optional"},
+		// substrate is Agent Substrate's control plane, rendered from the fork's
+		// install tree in vendor/substrate/<commit> (components/substrate.cue):
+		// its CRDs, the pod
+		// certificate controller, the API server, the IdP, the controller, the
+		// router, the egress gateway, the credential provider, atelet, its
+		// CloudNativePG cluster and role Job, its generated passwords, the copy
+		// of the RustFS keys, and the gVisor WorkerPool. It needs the CRDs of
+		// cloudnative-pg, external-secrets and cert-manager, the private-ca
+		// ClusterIssuer and the private-ca ConfigMap, a ceph-rbd volume, and the
+		// bucket and keys from rustfs, so it comes after all of them; it reads
+		// no platform secret, so it needs nothing of management-namespaces or
+		// secrets-manager. Its WorkerPool and SandboxConfig are kinds whose CRDs
+		// it installs, so the dry run skips them until they are established.
+		//
+		// It cannot be Healthy on a new cluster by itself: until the key pools
+		// are created by hand with ate-setup (README.md, Substrate), the pods
+		// that project them wait in ContainerCreating. It comes a level
+		// before quay, which waits on a step by hand too, because its step needs only the
+		// namespaces this sync creates and takes a minute, where quay's needs
+		// Quay up and Keycloak; neither needs the other, and the demo actor's
+		// image, which needs both, is pushed by hand afterwards.
+		{
+			name:     "substrate"
+			priority: "optional"
+			syncOptions: ["SkipDryRunOnMissingResource=true"]
+		},
+	],
+	[
+		// substrate-shim is the Istio shim in front of Substrate's router: its
+		// own Gateway with a listener and certificate per atespace, behind the
+		// ingress Gateway's ate listener, the Keycloak token and group policy,
+		// the Lua that sets the actor from the host, and the mutual TLS to the
+		// router. It needs the Gateway API CRDs, istiod, the private-ca
+		// ClusterIssuer, ingress-gateway's ate listener, and substrate: its
+		// gateway's pods project a certificate from Substrate's pod identity
+		// signer, which waits on substrate's key pools, and its HTTPRoutes are
+		// in substrate's namespace. So it comes straight after substrate.
+		{name: "substrate-shim", priority: "optional"},
+		// quay is the registry, on a cluster whose registry is quay: its
+		// CloudNativePG cluster, Redis, the Quay
+		// Deployment and route, its Keycloak Client, the copies of the RustFS
+		// keys and of holos-controller's Quay credential, and on a cluster that
+		// names substrate, the demo Organization and Repository holos-controller
+		// makes in it. It needs the CRDs of
+		// cloudnative-pg, external-secrets and holos-controller, the Instance
+		// from keycloak-realm, the bucket and keys from rustfs and the
+		// management namespace. It cannot be Healthy on a new
+		// cluster by itself: the credential's ExternalSecret reports Degraded
+		// until cmd/quay-bootstrap is run against the running Quay and writes
+		// the platform secret it copies (README.md, Quay). The levels after
+		// its own wait on that by hand at a bootstrap: the projects, whose Quay
+		// organizations need that credential anyway, and kagent, which waits on
+		// a step of its own, and comes after them for that reason.
+		{name: "quay", priority: "standard", requires: registry: "quay"},
+		// kro is KRO (components/kro): its CRDs, its controller with aggregated
+		// roles for the kinds of its children alone, and the admission policy
+		// that holds its writes to the objects its instances own and the
+		// namespaces they may write in. It needs nothing but the API server,
+		// and comes before machines-api, whose Role for the platform's names is
+		// in KRO's namespace, and so before the claims, whose records are to be
+		// its instances (the Claim_Records_On_KRO planning project). Only a cluster that names it, with its pin, takes it.
+		{name: "kro", priority: "optional"},
+	],
+	[
+		// machines-api is the server that answers a stock fly CLI
+		// (components/machines-api): its namespace, ServiceAccount, Deployment,
+		// Service and route. It needs the mesh, the ingress Gateway, whose
+		// HTTPS listener takes routes from every namespace, and, on a cluster
+		// that takes kro, KRO's namespace, where its Role for the platform's
+		// names is. It comes
+		// before the claims, since a claim that opts in grants its
+		// ServiceAccount access to the claim's namespace and atespace
+		// (a-claim-opts-in-to-the-machines-api). Only a cluster that names it
+		// takes it.
+		{name: "machines-api", priority: "optional"},
+		// temporal is the Temporal server (components/temporal): temporalio's
+		// chart with its server's services, the internal frontend and the admin
+		// tools, its own CloudNativePG cluster with the default and visibility
+		// databases, the schema Job, the mesh policy that holds the internal
+		// frontend to the server and its admin Jobs, and the GroupAttribute
+		// that grants the platform's owners its system role. It needs
+		// CloudNativePG, External Secrets, the mesh, trust-manager's private-ca
+		// bundle, Keycloak's realm, whose keys it checks every token against,
+		// and holos-controller's GroupAttribute. It comes
+		// before the claims, which are to opt in to a
+		// Temporal namespace of their own. Only a cluster that names it, with
+		// its pin, takes it.
+		{name: "temporal", priority: "optional"},
+		// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
+		// from its own OCI chart, which Argo CD neither prunes nor deletes. It
+		// needs nothing, and comes before the controller and the
+		// claims, each of which, where it opts in to Temporal, renders a
+		// Connection of its kinds.
+		{name: "temporal-worker-controller-crds", priority: "optional"},
+		// kyverno is Kyverno's admission controller (components/kyverno): its
+		// CRDs, which Argo CD neither prunes nor deletes, and the webhook it
+		// registers itself; on a cluster that promotes, also the check before
+		// the sync (Promotion.policy): the ValidatingAdmissionPolicy on every
+		// Application's source, at a wave before the chart, so the shape rules
+		// hold before the webhook exists, and the ImageValidatingPolicy on its
+		// digest, at a wave after it, with trusted+sync's credential in its
+		// namespace under its own ReferenceGrant. It needs quay, whose
+		// Organization writes that credential, and trust-manager's private-ca
+		// bundle, through which it trusts the cluster's Quay. It comes before
+		// kargo, whose Stage's promotions the policies check, and before the
+		// claims, whose Applications they check too. Only a cluster that names
+		// it, with its pin, takes it; a cluster that promotes must
+		// (clusters.cue).
+		{name: "kyverno", priority: "optional"},
+		// holos-agent is the ResourceGraphDefinition of the namespaced kind
+		// HolosAgent (components/holos-agent), vendored from a release of
+		// holos-run/agent, which KRO expands into the Machine Room agent in the
+		// instance's namespace. KRO's roles for the kind and the guard of its
+		// children are the kro component's (components/holos-agent.cue). It needs
+		// kro, and comes before the claims, whose own manifests may hold a
+		// HolosAgent. A cluster names it where it names kro, with its pin.
+		{name: "holos-agent", priority: "optional"},
+		// console-project-root is the ResourceGraphDefinition of the cluster-scoped
+		// kind ProjectRoot, the root of a console project (components/console-project-root),
+		// which KRO expands into the project's namespace, its owner group and
+		// binding, its ConfigMap project and the writes impersonator's identity
+		// grant, and the policies of who writes a root and which names it takes.
+		// KRO's roles for the kind and the guard of its children are the kro
+		// component's (components/console-project-root.cue). It needs kro, and
+		// holos-controller's CRDs and the realm's Instance for its Keycloak
+		// group.
+		// Not project-root: project-<name> is a ProjectClaim's component.
+		{name: "console-project-root", priority: "optional"},
+	],
+	[
+		// app-definition is the ResourceGraphDefinition of the App kind, an app of
+		// the Machines service as a record, which KRO expands into what a claim
+		// that opts in to the Machines API stands for (components/project/app.cue,
+		// rendered from the project component's directory with the parameter
+		// app), with KRO's aggregated roles for the App and its children's kinds
+		// and the write guard that holds those children to what the definition
+		// renders. It needs kro and machines-api, and everything a claim needs,
+		// as the claims after it do, so it comes straight after machines-api.
+		// Only a cluster that names it, with kro and machines-api, takes it.
+		{name: "app-definition", component: "project", priority: "optional", parameters: app: "definition"},
+		// temporal-worker-controller is temporalio's worker controller
+		// (components/temporal-worker-controller): its controller, which rolls
+		// out a claim's WorkerDeployments as versioned Deployments and drives
+		// Temporal's worker deployment versioning, its webhook with a serving
+		// certificate from the private CA, and the aggregated roles that let a
+		// claim's owners and editors write its tenant kinds. It needs the CRDs,
+		// cert-manager, the private-ca ClusterIssuer and its policy, and the
+		// temporal server, whose public gRPC address its Connections dial, so it
+		// comes straight after them and before the claims. Only a cluster that
+		// names it, with temporal, its CRDs and its pin, takes it.
+		{name: "temporal-worker-controller", priority: "optional"},
+		// render-worker is the render worker on the build cluster
+		// (components/render-worker.cue): its namespace, its Temporal identity
+		// and token, and its two Deployments, which render and promote the
+		// target clusters' artifacts (the Attested_Promotion planning project).
+		// It needs temporal, whose namespace Job makes its Temporal namespace,
+		// holos-controller's Client and its Instance, External Secrets and
+		// trust-manager's bundle, so it comes straight after the Temporal
+		// components. Only a cluster that names it, with temporal and its pin,
+		// takes it.
+		{name: "render-worker", priority: "optional"},
+		// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
+		// neither prunes nor deletes, its controllers, its webhook server with a
+		// serving certificate from the private CA, its API server, which serves
+		// the web UI, with its route and Keycloak client, and the Role that lets
+		// its controller patch Argo CD's Applications. It needs the ingress
+		// gateway, holos-controller's Client and the Instance from
+		// keycloak-realm, cert-manager, the
+		// private-ca ClusterIssuer and its policy, trust-manager's private-ca
+		// bundle, through which it trusts the cluster's Quay, and Argo CD, whose
+		// Applications it promotes into. Nothing the platform renders needs it
+		// yet (the Attested_Promotion planning project). Only a cluster that names
+		// it, with its pin, takes it. On a cluster that promotes, it also holds
+		// the cluster's own Kargo Project (Promotion.kargo), whose
+		// ProjectConfig's autoPromotionEnabled the rollback's freeze turns off
+		// by hand (docs/bootstrap-and-break-glass.md, Rollback): self-heal
+		// leaves that field alone, and so does any sync of kargo, so a freeze
+		// holds until it is lifted by hand. The expression names one field of
+		// each entry, but with RespectIgnoreDifferences Argo CD keeps the live
+		// value of the whole promotionPolicies array, so a rendered change to
+		// any entry of it is not applied to a ProjectConfig that exists: apply
+		// it by hand, or delete the array live and let kargo sync it. The rest
+		// of the ProjectConfig is the render's.
+		{
+			name:     "kargo"
+			priority: "optional"
+			ignoreDifferences: [{
+				group: "kargo.akuity.io"
+				kind:  "ProjectConfig"
+				jqPathExpressions: [".spec.promotionPolicies[].autoPromotionEnabled"]
+			}]
+			syncOptions: ["RespectIgnoreDifferences=true"]
+		},
+	],
+	[
+		// holos-api is the Holos API server (the site's components/holos-api): its
+		// namespace, Deployment, Service, ServiceAccount and route, the
+		// api.holos.run CRDs and their writers' admission policy, its RBAC and
+		// the API's viewer, editor and admin ClusterRoles, its Keycloak clients
+		// and the pull robot's ReferenceGrant. It needs holos-controller's
+		// Client and the Instance from keycloak-realm, quay, whose Organization
+		// delivers its pull credential, trust-manager's private-ca bundle, the
+		// ingress gateway, whose stacks listener it is the provider of, and kro,
+		// which its admission policy names, and it comes before the claims,
+		// whose RoleBindings name its ClusterRoles and whose atespaces may make
+		// it an editor. Only a cluster whose pin enables it names it
+		// (clusters.cue). It is alone at its level, as a siteOnly entry must be
+		// (_siteOnlyLevels). Its directory is the garage site's, private
+		// (siteOnly): the module keeps only the provider's shape, HolosAPI
+		// (components/holos-api.cue), which the other components read, so the
+		// committed render holds no file of it, and the site's render adds them.
+		{name: "holos-api", priority: "optional", siteOnly: true},
+	],
+	[
+		// holos-broker is the platform broker, the platform team's agent on the
+		// cluster (components/holos-broker): its namespace, StatefulSet,
+		// ServiceAccount, its rights, its egress policy, the ClaimPolicy kind and
+		// the cluster's claim policy, and the empty Secret its enrollment token
+		// is applied to by hand. Argo CD owns that Secret and ignores its data,
+		// so the token a Cluster Admin applies is neither shown as a difference
+		// nor emptied by a sync (Platform_Broker_Agent interview Q19). It needs
+		// kro, the root's definition, console-project-root, whose roots it
+		// changes and whose children bind its seeding role, the authenticator's
+		// Backends of delegated writes and app-definition, which the cluster's
+		// check holds it to (clusters.cue), so it comes after them. Its
+		// Application also ignores what the broker's emergency update owns of its
+		// StatefulSet, the image, unless the cluster opts out
+		// (HolosBroker.emergencyUpdate, components/argocd-apps).
+		{
+			name:     "holos-broker"
+			priority: "optional"
+			ignoreDifferences: [{
+				group:     ""
+				kind:      "Secret"
+				name:      "holos-broker-provisioning"
+				namespace: "holos-broker"
+				jsonPointers: ["/data", "/stringData"]
+			}]
+			syncOptions: ["RespectIgnoreDifferences=true"]
+		},
+	],
+	[
+		// The ProjectClaim collection's components, project-<name>, one per
+		// claim in projects/ (collections.cue), on the clusters the claim
+		// selects, each the project's namespace,
+		// Keycloak groups, users and memberships, Quay organization, RBAC,
+		// Argo CD AppProject and Application, and on a cluster that names
+		// substrate and substrate-shim, Substrate atespace with its route through
+		// the shim (components/project). They need
+		// holos-controller's CRDs, the Instance from keycloak-realm, Quay's
+		// credential from quay, and holos-authenticator, whose allowlist names
+		// their owners. Where they render, their atespace Jobs need substrate's
+		// API server and the NetworkPolicy that admits them, their ListenerSets
+		// the shim's Gateway from substrate-shim, and their wildcards the
+		// ClusterIssuer from private-ca and approver-policy to approve their own
+		// policies. So they come after all of them.
+		for R in #ProjectRegistrations {R},
+	],
+	[
+		// coder is upstream Coder's Community edition (components/coder): coderd,
+		// its one-instance CloudNativePG cluster, its Keycloak Client and route,
+		// the ResourceGraphDefinition of the namespaced OnyxWorkspace kind, which
+		// KRO expands into a workspace's pod, volume and NetworkPolicy, KRO's
+		// role for that kind, the kind's writers' admission policy and its
+		// viewers' role, and the provisioner's Role in the workspace claim's
+		// namespace. It needs CloudNativePG, External Secrets, the mesh, the
+		// ingress Gateway, trust-manager's private-ca bundle, holos-controller's
+		// Client and the Instance from keycloak-realm, kro, and the workspace
+		// claim's namespace, so it comes straight after the claims. Only a
+		// cluster that names it, with kro and its pin, takes it.
+		{name: "coder", priority: "optional"},
+		// pr-previews is the PR previews controller (components/pr-previews):
+		// its namespace, Deployment, NetworkPolicy, Keycloak Client and the
+		// memberships that make it an editor of the previews' project, and its
+		// GitHub App installation token, minted in the platform's management
+		// namespace and copied into its own. It needs External Secrets,
+		// trust-manager's private-ca bundle, holos-controller's kinds and the
+		// Instance from keycloak-realm, holos-api, and the previews' claim,
+		// whose editor group it joins, so it comes after the claims. Only a
+		// cluster that pins it names it (clusters.cue).
+		{name: "pr-previews", priority: "optional"},
+		// kagent-crds is kagent's CRDs, from the fork's kagent-crds chart, which
+		// Argo CD neither prunes nor deletes. It needs nothing, and comes
+		// a level before kagent, whose chart writes objects of its kinds.
+		{name: "kagent-crds", priority: "optional"},
+	],
+	[
+		// kagent is kagent on Substrate (components/kagent): the fork's chart,
+		// with its controller, UI, tool server and oauth2-proxy, and beside it
+		// the namespace, the Keycloak Client, the role Job and its passwords in
+		// Substrate's namespace, the connection strings, the copy of the
+		// Anthropic key, the placeholder WorkerPool, the NetworkPolicies and the
+		// route. It needs substrate's database, router, API server and worker
+		// pool, which already trust its controller and carry its labels,
+		// substrate-shim, which serves the kagent atespace, the Client CRD from
+		// holos-controller and the Instance from keycloak-realm, the management
+		// namespace, and kagent-crds.
+		//
+		// It cannot be Healthy on a new cluster by itself: the Anthropic key's
+		// ExternalSecret reports Degraded until the key is written by hand,
+		// through the Secrets Manager, as the platform secret anthropic-api-key
+		// (README.md, kagent). So it comes after everything it needs and after
+		// quay and the projects, which need nothing of it: at a bootstrap only
+		// the root Application's own sync waits on the key, as it already waits
+		// on quay's step.
+		{name: "kagent", priority: "optional"},
+	],
+	[
+		// argocd-apps is the platform AppProject and the Application of every
+		// component the cluster takes, its own included: its Application is the
+		// root Application. It is last, so the root syncs every other Application
+		// before it waits on itself.
+		{name: "argocd-apps", priority: "required"},
+	],
 ]
