@@ -406,7 +406,7 @@ Capabilities: {
 		offered: {
 			for ID, O in Cluster.capabilities.offered {
 				(ID): {
-					for K, V in O if K != "provider" {(K): V}
+					for K, V in (#CapabilitySpecOf & {in: O}).out if K != "provider" {(K): V}
 				}
 			}
 		}
