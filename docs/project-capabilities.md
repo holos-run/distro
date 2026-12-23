@@ -15,8 +15,9 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**Workloads and previews of pull requests have a provider**, on marina, in
-`capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**Workloads, databases, caches and previews of pull requests have a provider**, on
+marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+[Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
 [Previews of pull requests](#previews-of-pull-requests)). An object of another
 kind is checked and kept, and stays without a state.
 
@@ -164,6 +165,59 @@ kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<projec
 | `Failed` | the state's reason and message on the Workload, then its log |
 | `kubectl get apiservice v1alpha1.logs.capabilities.holos.run` is not `Available` | the controller's pod, and its Certificate `capabilities-controller-logs`. Until it is back, no log can be read, and a namespace that is deleted waits. |
 
+## Databases and caches in the cluster
+
+With `provider: "in-cluster"`, each `Database` is a PostgreSQL server of its own
+and each `Cache` a Valkey server of its own, as an ordinary pod in the namespace
+of its project. Neither sleeps. **Neither has a backup**, and the capability's
+description says so: use them for data that can be made again, such as a
+preview's.
+
+To turn them on:
+
+1. Set `capabilities.postgresql` and `capabilities.valkey` in the cluster's pin
+   to the images of the servers.
+2. Set `provider` of `databases` and of `caches` to `in-cluster`. The render
+   refuses one without the other, and a cluster without
+   `capabilities-controller` and KRO. A database also needs CloudNativePG.
+
+`capabilities-controller` writes a `PostgresDatabase` or a `ValkeyCache` of
+`data.capabilities.holos.run` beside each object, and copies its state and its
+connections back. KRO expands that object into the server, its volume, its
+certificate authority and its logins. The names are a prefix and a hash of the
+project and the name, such as `db-` and 16 digits. The policy
+`kro-capabilities-guard` holds what KRO writes for them.
+
+| Connection | What it may do |
+| --- | --- |
+| `admin` of a Database | owns the database `app`, and changes its schema. It is not the server's superuser. |
+| `writer` of a Database | reads and writes the data in what `admin` makes. It cannot make, change or drop a table. |
+| `default` of a Cache | all but the server's own administration |
+
+**Who can reach one.** A workload reaches a server by naming the connection in
+its spec, and the controller opens the way for a workload of the same project
+alone. A pod of the project's namespace can reach it too, and a pod of any other
+namespace is refused. Each server asks for its login, over TLS alone.
+
+**Size.** The size of a Database can grow and cannot shrink. Its size also sets
+the most connections that its workloads may have, all together: 100, and 10 more
+for each GiB over 10, up to 500. `.status.maxConnections`
+shows the number, and so does `kubectl get -o wide`. A change of the size, or of a cache's memory, restarts the server. A
+cache keeps what is in it over a restart, but for the last second. When it is
+full it refuses a write, and removes nothing by itself, since it is a queue too.
+
+**A delete removes the data**, with the volume. The delete waits until the server
+is gone.
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| A database or a cache has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
+| It stays in `Creating`, or is `Failed` | the state's message, then `kubectl -n <project> describe postgresdatabases,valkeycaches` |
+| KRO may not write a child | the message names the policy. `kro-capabilities-guard` takes the children of the two definitions alone. |
+| A new version of PostgreSQL is needed | A new major version does not move the databases that are there. Do not change it while there is one. |
+
 ## Previews of pull requests
 
 With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app
@@ -205,5 +259,6 @@ spec:
 EOF
 ```
 
-The first is made. The second is refused, with the reason. A size over the
-limit is refused too.
+The first is accepted. The second is refused, with the reason. A size over the
+limit is refused too. Without `--dry-run=server`, the first is `Ready` in about a
+minute, with its connections in `.status.connections`.

@@ -774,10 +774,10 @@ _Resources: #Resources & {
 	][0]
 }
 
-// UnguardedProviders are the enabled providers with an entry in KRO.guard
+// UnguardedProviders are the names in KRO.guarded with an entry in KRO.guard
 // whose component, which renders the entry's policies, the cluster does not
 // name: the tasks are refused while there is one.
-let UnguardedProviders = [for N, _ in ProviderPlatforms if K.guard[N] != _|_ if ![if Takes[K.guard[N].component] != _|_ {Takes[K.guard[N].component]}, false][0] {N}]
+let UnguardedProviders = [for N, _ in K.guarded if K.guard[N] != _|_ if ![if Takes[K.guard[N].component] != _|_ {Takes[K.guard[N].component]}, false][0] {N}]
 
 // Adopts is the CEL that also admits an adoption (the variable adopts), on a
 // cluster that takes the platform broker, and nothing on any other.

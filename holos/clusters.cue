@@ -74,14 +74,21 @@ import (
 		//     the Temporal worker (Capabilities.previews). It needs
 		//     pins.capabilities.worker, workloads with a provider, and previews,
 		//     below.
-		provider: *"none" | "agent-substrate" | "temporal"
+		//   - databases, caches: in-cluster gives each a server of its own in the
+		//     project's namespace, with no backup (Capabilities.data). It needs
+		//     pins.capabilities.controller, kro, and the image of the server,
+		//     pins.capabilities.postgresql or valkey.
+		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
 		if ID == "pull-request-previews" {
 			provider: "none" | "temporal"
 		}
-		if !list.Contains(["workloads", "pull-request-previews"], ID) {
+		if list.Contains(["databases", "caches"], ID) {
+			provider: "none" | "in-cluster"
+		}
+		if !list.Contains(["workloads", "pull-request-previews", "databases", "caches"], ID) {
 			provider: "none"
 		}
 
@@ -733,6 +740,20 @@ import (
 		}
 		if pins.capabilities.controller != _|_ if !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
 			_capabilities: "\(name) sets pins.capabilities.controller, which needs substrate, substrate-shim and holosController.atespacesOnly (clusters.cue, pins/\(name).cue)"
+		}
+
+		// The provider of the databases and of the caches, and the image of each.
+		let Provider = {for ID in ["databases", "caches"] {
+			(ID): [if capabilities.offered[ID] != _|_ {capabilities.offered[ID].provider}, "none"][0]
+		}}
+		if (Provider.databases == "in-cluster") != (pins.capabilities.postgresql != _|_) {
+			_capabilities: "\(name) sets the provider of databases to in-cluster, or pins capabilities.postgresql, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if (Provider.caches == "in-cluster") != (pins.capabilities.valkey != _|_) {
+			_capabilities: "\(name) sets the provider of caches to in-cluster, or pins capabilities.valkey, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if Provider.databases == "in-cluster" || Provider.caches == "in-cluster" if pins.capabilities.controller == _|_ || !list.Contains(components, "kro") {
+			_capabilities: "\(name) sets the provider of databases or of caches to in-cluster, which needs pins.capabilities.controller and kro (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -1620,7 +1641,8 @@ clusters: marina: {
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
-	// Workloads run on Agent Substrate, and nothing makes the others yet.
+	// Workloads run on Agent Substrate, and a database or a cache is a server in
+	// the project's namespace. Nothing makes the others yet.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1632,6 +1654,8 @@ clusters: marina: {
 			}
 			workloads: provider:               "agent-substrate"
 			"pull-request-previews": provider: "temporal"
+			databases: provider:               "in-cluster"
+			caches: provider:                  "in-cluster"
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a

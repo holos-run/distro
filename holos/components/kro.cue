@@ -285,7 +285,8 @@ KRO: {
 	// compositions, and child is CEL true of a write to one of their
 	// children (#CompositionChild), which the kro component's child guard
 	// leaves to the provider's own (components/kro). The kro component
-	// reads an entry for each enabled provider alone (ProviderPlatforms).
+	// reads an entry for each enabled provider, and the capabilities'
+	// (guarded).
 	//
 	// component is the component that renders policy and kindsPolicy,
 	// from this entry, so their names are the entry's. The kro component
@@ -321,18 +322,26 @@ KRO: {
 		child: (#CompositionChild & {kinds: Kinds, group: Group}).out
 	}
 
-	// guards are the entries of guard this cluster reads, each enabled
-	// provider's (ProviderPlatforms), by the provider's name. A site's own
-	// component reads them too, such as holos-api's kinds guard, which
+	// guarded are the names of the entries of guard this cluster reads: each
+	// enabled provider's (ProviderPlatforms), and capabilities, the databases' and
+	// the caches' (Capabilities.data), which is no deployment provider.
+	guarded: {
+		for N, _ in ProviderPlatforms {(N): true}
+		if Capabilities.data.enabled {capabilities: true}
+	}
+
+	// guards are the entries of guard this cluster reads (guarded), by name. A
+	// site's own component reads them too, such as holos-api's kinds guard, which
 	// leaves the children of every other entry's compositions to that
 	// entry's own guard (docs/sites.md, A site's own component).
-	guards: {for N, _ in ProviderPlatforms if guard[N] != _|_ {(N): guard[N]}}
+	guards: {for N, _ in guarded if guard[N] != _|_ {(N): guard[N]}}
 
 	// providerCRDs are the CRDs KRO generates for the enabled providers' own
 	// compositions, such as holos-api's data service graphs
-	// (HolosAPI.dataServices), from their guard entries. kro-crd-guard
+	// (HolosAPI.dataServices), and for the capabilities', from their guard
+	// entries. kro-crd-guard
 	// (components/kro) admits them.
-	providerCRDs: list.Concat([for N, _ in ProviderPlatforms if guard[N] != _|_ {guard[N].crds}])
+	providerCRDs: list.Concat([for N, _ in guarded if guard[N] != _|_ {guard[N].crds}])
 }
 
 // #OwnedChild is CEL that is true of a write of a child of a resource of

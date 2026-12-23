@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "0b3886913efec0c7f9dc1d543d9b6daebbc3bea2c62768559db50f12f16df6e6",
+  "tree": "7298a719586fd2cf72dfd219613f84aec9788fa17f6a92626d6645888904c9e2",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -12854,7 +12854,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "dbe96c5fe43a4a14968b77c42c03ea55e635ec79598ebd207d7351e92a6b2c28"
+        "sha256": "2f847b765d1d423240a338a16c78b999ac96414d73cd2fa94ab9a082b4a31675"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -12870,7 +12870,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "ff7ef1da956bf14bdda78ff00ed91abf682d9309e2460caa3a5c7e982cd6c4f1"
+        "sha256": "5e43ccc24a5d5101e98553c664ac9820000b8a50061eeab76119f6da80a4f865"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"

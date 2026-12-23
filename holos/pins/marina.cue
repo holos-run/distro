@@ -306,16 +306,23 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "fb2c90f1a9e2af1818c1ea284cd7800bb696ca59"
+		config:  "8e0bcca195b2d3a4a1f990c98932ad3af840b5b5"
 		enabled: true
 		worker: {
-			version: "35999ea"
-			digest:  "sha256:f157cf2b5228749465cc3c4828c9e6d94f8d0eb6c4eca2b6b84a499bbd541af9"
+			version: "8e0bcca"
+			digest:  "sha256:03c6648abdd45b05b8ca523d51ac5873da943aac34adadec4e9d10ea65a00fdf"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "ae12794"
-			digest:  "sha256:e4edc2445f16f5aea12b7d9a0dcc02c0df1df80f3d1d2d2c3b1cfdf987292453"
+			version: "8e0bcca"
+			digest:  "sha256:0a610992b95b2d569b710b187fb3e376c400b3a55c9e69256505257d69faf022"
+		}
+		// The servers of the databases and the caches: the images of holos-api's
+		// data services, above.
+		postgresql: "18.6-system-trixie"
+		valkey: {
+			version: "8.1.12-alpine"
+			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
 		}
 	}
 
