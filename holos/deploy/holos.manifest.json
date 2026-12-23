@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7298a719586fd2cf72dfd219613f84aec9788fa17f6a92626d6645888904c9e2",
+  "tree": "0a544c944d47e060cd661193e88ca2193a0d71325e9bc668f34e1294e6a05df2",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10526,7 +10526,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
-        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+        "sha256": "7ff5797247f6f2313a16fe8b0a440424399742b9cc186e4e0bbc462851d455c2"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10534,7 +10534,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
       "digest": {
-        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+        "sha256": "750b04cca69d1af30566c0d7685ae2aae9aabc85bf494ac6710b7c3d3e0d566e"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10542,7 +10542,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
       "digest": {
-        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+        "sha256": "93d50ebbeef1b257b51e8150239ed663f6d24871cefd7c1c130292e74e6f1df3"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10550,7 +10550,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
       "digest": {
-        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+        "sha256": "b48fd30160f7984fb1b870e39cce7658dea66bd078541e994a5b268b218eeae8"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10558,7 +10558,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+        "sha256": "a7cb967b674e6c83857de008b1755617f75a24dfa882f517486d381b477ba163"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10566,7 +10566,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
       "digest": {
-        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+        "sha256": "f1764e763e38c3dd966c6fa79a61615edc3e1bd923445a2ac6456d4dc72288c9"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10574,7 +10574,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
       "digest": {
-        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+        "sha256": "0bc783e3e10eab80829267ee7b03de347a3fe054213e8ec08c28db75c454e225"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10582,7 +10582,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+        "sha256": "5195b4730c1f279336fe3832f9e1f2dbc83d67bf51f7fd5ba2ae508ec6679d65"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10590,7 +10590,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
       "digest": {
-        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+        "sha256": "c87388617a51b39e62d26b3c1c09e928f634f6aca85ca873b117c4181335253d"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10598,7 +10598,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
       "digest": {
-        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+        "sha256": "9e4c9baa5c9542233a126c4b1b36076087994d89ba9101d00c6a91cd409224b1"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10606,7 +10606,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+        "sha256": "f2c0987a6d7c517c16c722136d83ea625139a9136e6e4f7dd95302859dd7f393"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10614,7 +10614,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
       "digest": {
-        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+        "sha256": "86c2372a0a84df70ece1d4670e890b82f151d3f5598479ed0285f5c0f008374c"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10622,7 +10622,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
       "digest": {
-        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+        "sha256": "796ee832bbc76b22884e1adaa04bf82542394bd2dbc7b2e6f0c3f1770c331792"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10630,7 +10630,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
       "digest": {
-        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+        "sha256": "a71c5f1b4a3f34d67fc9364d1940f06142c13a4fabc1e591bb44c602d902b002"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10638,7 +10638,7 @@
     {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
       "digest": {
-        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+        "sha256": "bd21abb2becc28e52981bd16b7b16f1d6d8fb2e55b453ab6f82b9a454201f04b"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10654,7 +10654,7 @@
     {
       "path": "clusters/marina/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
       "digest": {
-        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+        "sha256": "4fe5af9e175a532f085886aeb44bb38edb36072c6a4770730b6834edfb9300c9"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10662,7 +10662,7 @@
     {
       "path": "clusters/marina/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
       "digest": {
-        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+        "sha256": "d156fef17ab66ca48bdc37dd7373c4a7e74958d9697085a3b160e6a1ba1ff747"
       },
       "component": "marina:istio-base",
       "task": "marina:istio-base:slice"
@@ -10670,7 +10670,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+        "sha256": "fd31036df31519f41aeea2f2739ca73ad687203be0608586e76cb5d1a557e6ce"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10678,7 +10678,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+        "sha256": "c0cfee2853708e6ca6d26400df5d38ca294ff8bd2e66bbb19fe8e919cd85704b"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10686,7 +10686,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+        "sha256": "f1c761a0094f58c24ac872993c8b0f0f5bd7625d9741c8d39f278beebd9d3e6e"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10694,7 +10694,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+        "sha256": "7beaa8d74fa22c227f774ee1d09162e6ad4c045e70433b2b0455a3897029b6d1"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10702,7 +10702,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+        "sha256": "252ffdf60686538aa7a738ac14f55f2b2a06c172a404d746a3a9c686e84307bd"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10710,7 +10710,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+        "sha256": "4f5edaac29eb4b944e1fe536dd39b3b5f51be8a5ce6542b7ca7a01f2488b0557"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10718,7 +10718,7 @@
     {
       "path": "clusters/marina/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "55b0dfa575c2df185d87a926367625e0ebe7787cab481b86f4cecbbe19069a7a"
+        "sha256": "c3062b6a6522fc0eb5fbaf34f3f71778a04d4d4e2167ae69f9c55451dc14d66d"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10726,7 +10726,7 @@
     {
       "path": "clusters/marina/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "9bb38bbb71b73ca7c80a5bfcd828f969ef2097319553e643ea97d334baaf8e32"
+        "sha256": "59321338267974fa802316da57a843c481feac096a82ed365cbef398337b49a8"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10734,7 +10734,7 @@
     {
       "path": "clusters/marina/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+        "sha256": "7131111bec6b98def595fe0919dac68437dcbc0fc886f6acf01a5e4612de198a"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -10742,7 +10742,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+        "sha256": "0e2f1b3d7e28140c89cbc23838f93290ac7ad34c195f1487f668a848e393395e"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10750,7 +10750,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+        "sha256": "26f0c301cd1f38c5842301da5ed442e2231d1bfe41a39dc02f67c5b241d0a83f"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10758,7 +10758,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+        "sha256": "ee86131f69c0eb7d1c5d814caf8b8703d8cf71f966c51f5e7d6fe3e96ebcaa70"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10766,7 +10766,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+        "sha256": "a823ae008999288fef9fecf4381608f1f3e18567380b464fb04163c650163f73"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10774,7 +10774,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
       "digest": {
-        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+        "sha256": "d9020b5cc480bbe42b0bb08d34a00ac576d1e453a116ea9a2fe406f911a6826a"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10782,7 +10782,7 @@
     {
       "path": "clusters/marina/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
       "digest": {
-        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+        "sha256": "d872bdfc15fb9a280f06c40c5f148ba5d52cc1717c8966093925a8abf7030e6b"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10790,7 +10790,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+        "sha256": "c759e11935500302edfa915b970b783275f1fe01c43890da35d2f184079f800f"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10798,7 +10798,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "77a283e194c55e706d1bd8deae44efcee204f6b3df9773e0dbc2751014a4f493"
+        "sha256": "67f6a67c2bbcbc52fb3a260976c8da9b4bf243c180e24af47167d1da92e96cc3"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10806,7 +10806,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "b5c4fb4e4fb1f0cf94fa9504e2052949e6695c03a193517b2d7be37e67d8357b"
+        "sha256": "2558f857301e8e9828380b5eec5eeddcf0c84234d815a039c3cc3e54cd0e2512"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10814,7 +10814,7 @@
     {
       "path": "clusters/marina/components/istiod/deployment-istiod.yaml",
       "digest": {
-        "sha256": "4a3f07672576f53486415a57b6b7b7de3d916e173b5c3fd7dfe22858e13e3264"
+        "sha256": "d406bd31ad7548ab670fb0af919ac1357f74dcdfbc011a257beb9136b504bc2a"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10822,7 +10822,7 @@
     {
       "path": "clusters/marina/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
       "digest": {
-        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+        "sha256": "4399e3423e3fb03d99d03dbf7b38013283b0df76b81377082d9df697ca4ebc53"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10830,7 +10830,7 @@
     {
       "path": "clusters/marina/components/istiod/role-istiod.yaml",
       "digest": {
-        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+        "sha256": "86be2e53cb5986e6c37955c28590cbaaa888ca68f6f40b53c4c4c6a642a950ee"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10838,7 +10838,7 @@
     {
       "path": "clusters/marina/components/istiod/rolebinding-istiod.yaml",
       "digest": {
-        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+        "sha256": "a85a0e251fd9e5b7975fb003ee16d5ca74514c2dc2daa2fadbd7154f10d1bdfd"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10846,7 +10846,7 @@
     {
       "path": "clusters/marina/components/istiod/service-istiod.yaml",
       "digest": {
-        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+        "sha256": "91a72366a663ebdcb53bad82753f6a65933f3240e08dde851ddf39219554a15f"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10854,7 +10854,7 @@
     {
       "path": "clusters/marina/components/istiod/serviceaccount-istiod.yaml",
       "digest": {
-        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+        "sha256": "d6be5514e487c4343279bb26c13bf90adeacbd8bb8557d9ca792e481a6b203c5"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -10862,7 +10862,7 @@
     {
       "path": "clusters/marina/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
       "digest": {
-        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+        "sha256": "ed1b4c69c944d78df6a98cdc604d006bd9b7f62fc312d3e0590cc301081eb210"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -18838,7 +18838,7 @@
     {
       "path": "clusters/marina/components/ztunnel/daemonset-ztunnel.yaml",
       "digest": {
-        "sha256": "aa0f084e631a6929279b7e8a0c54def0628fbd3b7b52baff27edb2176b4d8696"
+        "sha256": "dfdbb3be6128426c2833658193c885491cecf5cced1b016380292a4a39c5ed0a"
       },
       "component": "marina:ztunnel",
       "task": "marina:ztunnel:slice"
@@ -18846,7 +18846,7 @@
     {
       "path": "clusters/marina/components/ztunnel/serviceaccount-ztunnel.yaml",
       "digest": {
-        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+        "sha256": "13bc0e9a28d91d4213805f0d4cc5185f7435007e24dd4acf15d6527d86172ef5"
       },
       "component": "marina:ztunnel",
       "task": "marina:ztunnel:slice"

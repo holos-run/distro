@@ -15,8 +15,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: istiod-1.31.5
+    app.kubernetes.io/version: "1.31.6"
+    helm.sh/chart: istiod-1.31.6
 data:
   original-values: |-
     {
@@ -29,10 +29,10 @@ data:
       },
       "global": {
         "proxy": {
-          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
+          "image": "docker.io/istio/proxyv2:1.31.6-distroless@sha256:067b10a2d2c99ddd58062d0e9b0128570666465c05a96b93fb71257651187df0"
         }
       },
-      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
+      "image": "docker.io/istio/pilot:1.31.6-distroless@sha256:a2e9b6f7db2cb0d7c49744b2e04fc26409940665eedc9846b65aaa64f6d0db9a",
       "meshConfig": {
         "extensionProviders": [
           {
@@ -176,7 +176,7 @@ data:
           "excludeIPRanges": "",
           "excludeInboundPorts": "",
           "excludeOutboundPorts": "",
-          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1",
+          "image": "docker.io/istio/proxyv2:1.31.6-distroless@sha256:067b10a2d2c99ddd58062d0e9b0128570666465c05a96b93fb71257651187df0",
           "includeIPRanges": "*",
           "includeInboundPorts": "*",
           "includeOutboundPorts": "",
@@ -218,7 +218,7 @@ data:
         "sts": {
           "servicePort": 0
         },
-        "tag": "1.31.5",
+        "tag": "1.31.6",
         "trustBundleName": "",
         "variant": "distroless",
         "waypoint": {
@@ -239,7 +239,7 @@ data:
         }
       },
       "hub": "",
-      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
+      "image": "docker.io/istio/pilot:1.31.6-distroless@sha256:a2e9b6f7db2cb0d7c49744b2e04fc26409940665eedc9846b65aaa64f6d0db9a",
       "initContainers": [],
       "ipFamilies": [],
       "ipFamilyPolicy": "",

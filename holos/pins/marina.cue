@@ -120,12 +120,12 @@ pins: marina: {
 	}
 
 	istio: {
-		version: "1.31.5"
+		version: "1.31.6"
 		digests: {
-			pilot:         "sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
-			proxyv2:       "sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
-			"install-cni": "sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
-			ztunnel:       "sha256:d2275a43de4c945af5fb0358e217d10cbe63c4b521224f487fa34fd9337e7b29"
+			pilot:         "sha256:a2e9b6f7db2cb0d7c49744b2e04fc26409940665eedc9846b65aaa64f6d0db9a"
+			proxyv2:       "sha256:067b10a2d2c99ddd58062d0e9b0128570666465c05a96b93fb71257651187df0"
+			"install-cni": "sha256:d8ff4a011e25aece70d51668de49d0640329ea8aa7f8980756bdbdb703b12c3b"
+			ztunnel:       "sha256:ef6968bc7526e67ad4b17d03cd1db10ad8bd93ed60234b5b6187ae42033f9154"
 		}
 	}
 

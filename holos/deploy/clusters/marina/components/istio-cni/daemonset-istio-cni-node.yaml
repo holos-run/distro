@@ -25,8 +25,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istio-cni"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: cni-1.31.5
+    app.kubernetes.io/version: "1.31.6"
+    helm.sh/chart: cni-1.31.6
     
 spec:
   selector:
@@ -46,8 +46,8 @@ spec:
         app.kubernetes.io/managed-by: "Helm"
         app.kubernetes.io/instance: "istio-cni"
         app.kubernetes.io/part-of: "istio"
-        app.kubernetes.io/version: "1.31.5"
-        helm.sh/chart: cni-1.31.5
+        app.kubernetes.io/version: "1.31.6"
+        helm.sh/chart: cni-1.31.6
         
       annotations:
         sidecar.istio.io/inject: "false"
@@ -61,7 +61,7 @@ spec:
         # Required for Kubernetes 1.29 which does not support setting appArmorProfile in the
         # securityContext which is otherwise preferred.
         container.apparmor.security.beta.kubernetes.io/install-cni: unconfined
-        checksum/cni-config: a549e75421de2cc3750c3e3e7fc67a314bd7abd1932b55e6c75b7f97e31e657e
+        checksum/cni-config: f3d9146c0389f97c431b9a038bd4e02b373b0d7f79f3f8c5aefac7d43f9a9192
         # Custom annotations
     spec:
       nodeSelector:
@@ -90,7 +90,7 @@ spec:
         # This container installs the Istio CNI binaries
         # and CNI network config file on each node.
         - name: install-cni
-          image: "docker.io/istio/install-cni:1.31.5-distroless@sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
+          image: "docker.io/istio/install-cni:1.31.6-distroless@sha256:d8ff4a011e25aece70d51668de49d0640329ea8aa7f8980756bdbdb703b12c3b"
           ports:
           - containerPort: 15014
             name: metrics
