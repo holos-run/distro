@@ -132,6 +132,17 @@ holos: spec: tasks: (#HelmTasks & {
 		redisSecretInit: image: tag: ArgoCDImage
 		redis: image: tag:           "\(Pins.redis.version)@\(Pins.redis.digest)"
 
+		// The application controller syncs every Application and runs the Lua
+		// health checks, which Argo CD stops after 1 second of wall time. A
+		// check that goes over fails the comparison, and the root's sync
+		// starts again from its first wave. With no request the pod is
+		// BestEffort, which has the lowest CPU weight on its node, so a busy
+		// node can hold a check past the limit. The request is above the
+		// controller's average on the garage, 0.4 CPU on marina on
+		// 2026-12-23. It has no limit, which would throttle the bursts of a
+		// refresh, up to 2.5 CPU.
+		controller: resources: requests: cpu: "500m"
+
 		// Login is through Keycloak, the realm's argocd client, and the
 		// local admin, whose initial password the server generates into
 		// Secret argocd-initial-admin-secret, stays until the milestone's
