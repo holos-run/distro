@@ -61,11 +61,11 @@ pins: shipyard: {
 	// (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.19.0
+	// The platform broker's image, from holos-run/agent's v0.20.0
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.19.0"
-		digest:  "sha256:afd2836a409fb8ba7af8cb4b0117582d16b9b21a078b3cbcf9113a7c909ec947"
+		version: "0.20.0"
+		digest:  "sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
