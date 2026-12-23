@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "393af278aca415ea95bbd99d4903a6f24b6ac8941f5c2913c10db9c8f2e76f85",
+  "tree": "016bb2539e456ac0239bd436413910b00b1a849fd007666341585a602d1c89b2",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -14967,6 +14967,14 @@
       "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-capabilities-controller-project.yaml",
       "digest": {
         "sha256": "83495ba5bb8c1a39906560bfc0d1a38b32586c47d0e4f246d8215302016c1fc5"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-capabilities-worker-project.yaml",
+      "digest": {
+        "sha256": "b83113a6714127db31f9e6b5982629a2165dd008bca6b415390517d9e6b7a9f3"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"

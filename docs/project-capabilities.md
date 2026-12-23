@@ -15,9 +15,10 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**Only workloads have a provider yet**, on marina, in `capability-lab` alone
-([Workloads on Agent Substrate](#workloads-on-agent-substrate)). An object of
-another kind is checked and kept, and stays without a state.
+**Workloads and previews of pull requests have a provider**, on marina, in
+`capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+[Previews of pull requests](#previews-of-pull-requests)). An object of another
+kind is checked and kept, and stays without a state.
 
 | Capability | Kind | Short name |
 | --- | --- | --- |
@@ -162,6 +163,14 @@ kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<projec
 | The browser finds no certificate or no page for the URL | `kubectl -n istio-ingress get listenerset,certificate workloads-project-<project>` |
 | `Failed` | the state's reason and message on the Workload, then its log |
 | `kubectl get apiservice v1alpha1.logs.capabilities.holos.run` is not `Available` | the controller's pod, and its Certificate `capabilities-controller-logs`. Until it is back, no log can be read, and a namespace that is deleted waits. |
+
+## Previews of pull requests
+
+With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app
+for each pull request of the repositories under `capabilities: previews`.
+[Connect a repository](pull-request-preview-sources.md) is the page for the
+platform team, and [Write a recipe](pull-request-previews.md) the one for the
+people who work on the app.
 
 ## Update the version
 

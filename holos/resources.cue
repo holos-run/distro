@@ -249,6 +249,11 @@ import (
 	// (HolosAPI.staticSites). Namespaced, in holos-api's namespace.
 	Capability?: [_]: {apiVersion: "api.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// The PreviewSource of holos-run/capabilities, v1alpha1, which connects a
+	// repository to a project for the previews of its pull requests
+	// (Capabilities.previews). Namespaced.
+	PreviewSource?: [_]: {apiVersion: "capabilities.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// machines-api's DataServiceKind, v1alpha1, from 0.45.0, which registers
 	// a kind of managed data service (DataServices,
 	// components/data-services.cue). Namespaced, in the server's own

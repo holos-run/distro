@@ -1,6 +1,9 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
@@ -108,6 +111,76 @@ Capabilities: {
 		if enabled {
 			let C = Cluster.pins.capabilities.controller
 			image: "\(Quay.host)/\(Registry.org)/\(Registry.repositories.controller):\(C.version)@\(C.digest)"
+		}
+	}
+
+	// previews make a running copy of an app for each pull request of a
+	// repository (the-preview-workflow-for-a-small-app): the worker, on the
+	// system instance of Temporal, runs a workflow for each Preview, which makes
+	// Workloads and nothing else. It is on where the cluster names temporal as the
+	// provider of pull-request-previews. It shares nothing with the older
+	// pr-previews (components/pr-previews.cue).
+	//
+	//   - The cluster takes no request from GitHub. The worker asks GitHub for the
+	//     pull requests each minute.
+	//   - serviceAccount: the worker's identity in Kubernetes, in its own
+	//     namespace. role lets it find the sources, on the whole cluster, and
+	//     projectRole lets it make previews and workloads, in the namespace of
+	//     each project in projects and nowhere else (components/project). It holds
+	//     no right to a Secret of a project.
+	//   - token: a token of the App's installation, for the repositories of the
+	//     sources alone. It is minted in the platform's management namespace from
+	//     appSecret, which the platform's owner makes by hand with the keys appId,
+	//     installationId and privateKey, every refresh. A scoped store copies it
+	//     into the worker's namespace every copyRefresh. It lives an hour, so the
+	//     copy is always good. The key never leaves the management namespace.
+	//   - sources: the PreviewSource objects, by project and name. A name is there once
+	//     on a cluster.
+	previews: {
+		enabled: [if Enabled for ID, O in Cluster.capabilities.offered if ID == "pull-request-previews" {O.provider == "temporal"}, false][0]
+
+		serviceAccount: "capabilities-worker"
+		role:           "capabilities-worker"
+		projectRole:    "\(role)-project"
+
+		projects: [string]: true
+		if enabled {
+			// A cluster without the pin of the worker or without the provider of the
+			// workloads has nothing that could run a preview.
+			namespace:  Temporal.previews.name
+			_workloads: Cluster.capabilities.offered.workloads.provider & "agent-substrate"
+
+			sources: Cluster.capabilities.previews.projects
+			// No two projects have a source of one name, since the rendered file of
+			// an object has its name and not its namespace.
+			_projectOf: {for P, S in sources for N, _ in S {(N): P}}
+			for P, _ in sources {
+				projects: (P): true
+			}
+
+			app: Cluster.capabilities.previews.app
+			bot: "\(app)[bot]"
+			token: {
+				appSecret:   "\(app)-github-app"
+				minted:      "\(app)-github-token"
+				secret:      "\(app)-github"
+				store:       secret
+				key:         "token"
+				dir:         "/var/run/capabilities/github"
+				refresh:     "30m"
+				copyRefresh: "5m"
+				permissions: {
+					contents:      "read"
+					metadata:      "read"
+					pull_requests: "write"
+				}
+				// An installation is of one owner, so every source has it.
+				let Repos = [for _, S in sources for _, V in S {strings.Split(strings.TrimPrefix(V.repository, "https://github.com/"), "/")}]
+				for R in Repos {
+					owner: R[0]
+				}
+				repositories: list.SortStrings([for N, _ in {for R in Repos {(R[1]): true}} {N}])
+			}
 		}
 	}
 
