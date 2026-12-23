@@ -584,6 +584,12 @@ registryLevels: [
 		// comes straight after them and before the claims. Only a cluster that
 		// names it, with temporal, its CRDs and its pin, takes it.
 		{name: "temporal-worker-controller", priority: "optional"},
+		// agentgateway is the model gateway (components/agentgateway): its
+		// Deployment and configuration, and the keys of the model providers. It
+		// serves the capability model-access. It needs External Secrets, the mesh,
+		// and substrate, whose issuer and egress gateway it trusts. Only a cluster
+		// that names it, with its pin, takes it.
+		{name: "agentgateway", priority: "optional"},
 		// render-worker is the render worker on the build cluster
 		// (components/render-worker.cue): its namespace, its Temporal identity
 		// and token, and its two Deployments, which render and promote the

@@ -119,7 +119,10 @@ import (
 		//   - search-indexes: in-cluster gives each an OpenSearch of its own, an
 		//     actor on Agent Substrate, with no backup (Capabilities.search). It
 		//     needs pins.capabilities.controller and opensearch.
-		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster"
+		//   - model-access: agentgateway gives a project the use of a model through
+		//     a gateway that holds the key (AgentGateway). It needs the component
+		//     agentgateway, pins.capabilities.controller, and models, below.
+		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
@@ -130,7 +133,7 @@ import (
 			provider: "none" | "in-cluster"
 		}
 		if ID == "model-access" {
-			provider: "none"
+			provider: "none" | "agentgateway"
 		}
 
 		// access is Limited unless it is set, so that a capability is offered to
@@ -172,6 +175,23 @@ import (
 		}
 	}
 
+	// models are the model providers of model-access, by name, and the projects
+	// that may use each, with the models that each may use. The key of a provider is a
+	// Secret of the platform's (AgentGateway.providers), and no project gets it.
+	models: {
+		providers: [or(#ModelProviders)]: projects: [#DNSLabel]: [_, ...] & [...=~"^[a-z0-9][-.a-z0-9]*$"]
+
+		// limits are what one project may use in a minute, of all its models
+		// together, and are the same for every project. The gateway counts them,
+		// and answers 429 over a limit. An answer's tokens are counted after it, so
+		// one long answer can go over.
+		limits: {
+			requestsPerMinute: int & >=1 | *60
+			tokensPerMinute:   int & >=1 | *200000
+		}
+	}
+
+	let Models = models
 	limits: {
 		// workload are the limits of one Workload: the containers, and their CPU
 		// and memory together; the starts of the images that they may run, each up
@@ -192,13 +212,15 @@ import (
 		// The room of all the buckets of one project together. Their store holds it
 		// in memory, and takes 512Mi more.
 		bucketStore: size: #Quantity | *"1Gi"
-		// modelAccess are the model providers that a project may use.
-		modelAccess: modelProviders: [...#DNSLabel]
+		// modelAccess are the model providers that a ModelAccess may name: those
+		// that a project may use (models).
+		modelAccess: modelProviders: [for P, V in Models.providers if len(V.projects) > 0 {P}]
 	}
 
 	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
 	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
+	#ModelProviders: ["anthropic"]
 }
 
 // Sites and clusters are the platform's per-site and per-cluster data. A
@@ -452,6 +474,17 @@ import (
 	_kroPinned: "names kro with its pin"
 	if list.Contains(components, "kro") && pins.kro == _|_ {
 		_kroPinned: "\(name) names kro but sets no pins.kro (pins/\(name).cue)"
+	}
+
+	// A cluster names agentgateway exactly where it sets its pin, and then the
+	// gateway serves the capability model-access and nothing else
+	// (components/agentgateway.cue).
+	_agentgateway: "names agentgateway exactly where it sets its pin, with capabilities"
+	if list.Contains(components, "agentgateway") != (pins.agentgateway != _|_) {
+		_agentgateway: "\(name) names agentgateway, or sets pins.agentgateway, but not both (clusters.cue, pins/\(name).cue)"
+	}
+	if list.Contains(components, "agentgateway") && !list.Contains(components, "capabilities") {
+		_agentgateway: "\(name) names agentgateway, which serves the capability model-access: name capabilities too (clusters.cue)"
 	}
 
 	// A cluster that names coder sets the pin it runs, pins.coder
@@ -815,6 +848,14 @@ import (
 		}
 		if SP == "in-cluster" if pins.capabilities.controller == _|_ {
 			_capabilities: "\(name) sets the provider of search-indexes to in-cluster, which needs pins.capabilities.controller (clusters.cue, pins/\(name).cue)"
+		}
+
+		let MP = [if capabilities.offered["model-access"] != _|_ {capabilities.offered["model-access"].provider}, "none"][0]
+		if (MP == "agentgateway") != list.Contains(components, "agentgateway") {
+			_capabilities: "\(name) sets the provider of model-access to agentgateway, or names the component agentgateway, but not both (clusters.cue)"
+		}
+		if MP == "agentgateway" if pins.capabilities.controller == _|_ || len(capabilities.limits.modelAccess.modelProviders) == 0 {
+			_capabilities: "\(name) sets the provider of model-access to agentgateway, which needs pins.capabilities.controller and a project in capabilities.models (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -1622,6 +1663,9 @@ clusters: marina: {
 		// What a project asks for with an object of its own, where its pin
 		// enables it (components/capabilities.cue, pins/marina.cue).
 		if pin.pins.marina.capabilities.enabled {"capabilities"},
+		// The model gateway, which has the keys of the model providers
+		// (components/agentgateway.cue).
+		"agentgateway",
 		// The PR previews controller, where its pin is set
 		// (components/pr-previews.cue, pins/marina.cue).
 		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
@@ -1704,7 +1748,8 @@ clusters: marina: {
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
 	// Workloads run on Agent Substrate, and so do the store of a project's
 	// buckets and each search index. A database or a cache is a server in the
-	// project's namespace. Nothing makes model access yet.
+	// project's namespace. A model is used through agentgateway, and claude-haiku-5-5
+	// is the least costly one.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1720,6 +1765,14 @@ clusters: marina: {
 			caches: provider:                  "in-cluster"
 			buckets: provider:                 "in-cluster"
 			"search-indexes": provider:        "in-cluster"
+			"model-access": provider:          "agentgateway"
+		}
+		models: {
+			providers: anthropic: projects: "capability-lab": ["claude-haiku-5-5"]
+			limits: {
+				requestsPerMinute: 60
+				tokensPerMinute:   200000
+			}
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a
@@ -1749,7 +1802,6 @@ clusters: marina: {
 			cache: memory:     "1Gi"
 			bucketStore: size: "1Gi"
 			searchIndex: size: "10Gi"
-			modelAccess: modelProviders: ["anthropic"]
 		}
 	}
 	// The console project the page data is tried in (Static_Sites,

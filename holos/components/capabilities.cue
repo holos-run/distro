@@ -301,6 +301,26 @@ Capabilities: {
 		}
 	}
 
+	// modelAccess is the use of the model providers, where the cluster names
+	// agentgateway as the provider of the capability (modelaccess-with-agentgateway).
+	// The gateway holds the keys (AgentGateway, components/agentgateway.cue). access
+	// is what the controller reads: the gateway's host, and the models of each project
+	// by provider. The gateway holds the same list, and refuses a project that is
+	// not on it whatever the controller says.
+	modelAccess: {
+		enabled: [if Enabled if Cluster.capabilities.offered["model-access"] != _|_ {Cluster.capabilities.offered["model-access"].provider == "agentgateway"}, false][0]
+		if enabled {
+			access: {
+				host: AgentGateway.host
+				providers: {
+					for P in Cluster.capabilities.limits.modelAccess.modelProviders {
+						(P): projects: Cluster.capabilities.models.providers[P].projects
+					}
+				}
+			}
+		}
+	}
+
 	// atespaces are the claims in which the controller makes actors, by name:
 	// those that the cluster offers workloads to, or buckets or search indexes where
 	// it makes them. Take a project off the list after what it has of these is
@@ -411,6 +431,7 @@ Capabilities: {
 			}
 		}
 		limits: Cluster.capabilities.limits
+		models: Cluster.capabilities.models
 	}
 }
 

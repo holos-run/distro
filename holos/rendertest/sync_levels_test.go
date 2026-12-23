@@ -104,6 +104,7 @@ var syncChains = [][]string{
 	{"keycloak-realm", "toolhive"},
 	{"toolhive-crds", "toolhive-operator", "toolhive"},
 	{"rustfs", "substrate", "substrate-shim", "kagent"},
+	{"external-secrets", "substrate", "agentgateway"},
 	// The registry, the check before the sync, then the promotions.
 	{"keycloak-realm", "quay", "kyverno", "kargo"},
 	{"quay", "holos-broker"},

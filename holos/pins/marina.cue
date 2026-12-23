@@ -2,6 +2,14 @@ package pins
 
 // marina's versions.
 pins: marina: {
+	// agentgateway 1.8.1, the latest release on 2026-12-23. Before a new version,
+	// run holos/rendertest's TestAgentGatewayRefusals with it
+	// (docs/project-capabilities.md, Models through a gateway).
+	agentgateway: {
+		version: "v1.8.1"
+		digest:  "sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695"
+	}
+
 	approverPolicy: {
 		version: "v0.29.0"
 		digest:  "sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3"
@@ -311,16 +319,16 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "853d306971db7532b66d1b2d93e89873b0fddff7"
+		config:  "4e417725bcac623e3433ba4513d1d68e76033bde"
 		enabled: true
 		worker: {
-			version: "8e0bcca"
-			digest:  "sha256:03c6648abdd45b05b8ca523d51ac5873da943aac34adadec4e9d10ea65a00fdf"
+			version: "4e41772"
+			digest:  "sha256:725ffe9db4e0ec6103bd9663b55d31cad3ceb26b36891a3bbeb64de0e179ca99"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "853d306"
-			digest:  "sha256:8c504da9ac7c26407b0992a4bfa584e802f9e736395cbee01a6f58b796778eb3"
+			version: "4e41772"
+			digest:  "sha256:4dcfabc47472229f0e920e15c109707615e481cd164fbc58e579a127d8f97b2d"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.

@@ -1,0 +1,19 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: agentgateway
+    namespace: agentgateway
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/ate-system/sa/atenet-egress
+          to:
+            - operation:
+                ports:
+                    - "8080"
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: agentgateway
