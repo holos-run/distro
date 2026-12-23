@@ -306,7 +306,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "2886d56ace630c4475e391f144dc9e0c260dd1f3"
+		config:  "31180787eaf882d403b76c14341ecc386c3177b4"
 		enabled: true
 		worker: {
 			version: "8e0bcca"
@@ -314,8 +314,8 @@ pins: marina: {
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "2886d56"
-			digest:  "sha256:fc6cf9766fee76b1d1a2cde631af2a1d496a2ea510effcb6ce417b1f17f30ecd"
+			version: "3118078"
+			digest:  "sha256:70f7d28a3082f1733959f537daf110fc83a19d726cb6049caf54ba6f833dc3cd"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
@@ -323,6 +323,11 @@ pins: marina: {
 		valkey: {
 			version: "8.1.12-alpine"
 			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
+		// The store of each project's buckets: holos-api's RustFS, above.
+		rustfs: {
+			version: "1.0.4"
+			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
 		}
 	}
 
