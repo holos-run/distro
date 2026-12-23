@@ -15,8 +15,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.5"
-    helm.sh/chart: istiod-1.31.5
+    app.kubernetes.io/version: "1.32.2"
+    helm.sh/chart: istiod-1.32.2
 data:
   original-values: |-
     {
@@ -29,10 +29,10 @@ data:
       },
       "global": {
         "proxy": {
-          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
+          "image": "docker.io/istio/proxyv2:1.32.2-distroless@sha256:20152bbfbfb0f07f1c7f97d9ad3ef3d8989ecf9dc25b6ce4ce0b1da7af391d65"
         }
       },
-      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
+      "image": "docker.io/istio/pilot:1.32.2-distroless@sha256:7cb5829019fb2deca57842492375d535e8b1167a2885e9de56c63b061f7d1e5c",
       "meshConfig": {
         "extensionProviders": [
           {
@@ -155,7 +155,7 @@ data:
           "excludeIPRanges": "",
           "excludeInboundPorts": "",
           "excludeOutboundPorts": "",
-          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1",
+          "image": "docker.io/istio/proxyv2:1.32.2-distroless@sha256:20152bbfbfb0f07f1c7f97d9ad3ef3d8989ecf9dc25b6ce4ce0b1da7af391d65",
           "includeIPRanges": "*",
           "includeInboundPorts": "*",
           "includeOutboundPorts": "",
@@ -197,7 +197,7 @@ data:
         "sts": {
           "servicePort": 0
         },
-        "tag": "1.31.5",
+        "tag": "1.32.2",
         "trustBundleName": "",
         "variant": "distroless",
         "waypoint": {
@@ -218,7 +218,7 @@ data:
         }
       },
       "hub": "",
-      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
+      "image": "docker.io/istio/pilot:1.32.2-distroless@sha256:7cb5829019fb2deca57842492375d535e8b1167a2885e9de56c63b061f7d1e5c",
       "initContainers": [],
       "ipFamilies": [],
       "ipFamilyPolicy": "",
@@ -302,6 +302,7 @@ data:
         "injectedAnnotations": {},
         "neverInjectSelector": [],
         "reinvocationPolicy": "Never",
+        "revisionLabelPrecedence": "namespace",
         "rewriteAppHTTPProbe": true,
         "templates": {}
       },
@@ -324,6 +325,7 @@ data:
           }
         }
       },
+      "terminationGracePeriodSeconds": 30,
       "tolerations": [],
       "topologySpreadConstraints": [],
       "traceSampling": 1,

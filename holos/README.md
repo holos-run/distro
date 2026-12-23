@@ -1981,8 +1981,7 @@ label. The images are pinned by digest.
 
 ### Istio
 
-Istio in ambient mode (interview Q16), 1.32.2 on marina and 1.31.5 on every
-other cluster, from the charts at
+Istio in ambient mode (interview Q16), 1.32.2 on every cluster, from the charts at
 `oci://ghcr.io/istio/release/charts`, in four components applied in this
 order: `istio-base` (the CRDs and the `istio-system` namespace), `istiod`,
 `istio-cni` and `ztunnel`. The release and the images, pinned by digest, are the
