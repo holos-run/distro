@@ -35,10 +35,6 @@ data:
             url: https://keycloak.treasury.bank.internal/admin/master/console/
             description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
             group: Platform
-          - title: Machines API
-            url: https://machines-api.treasury.bank.internal/
-            description: Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to
-            group: Platform
           - title: Quay
             url: https://quay.treasury.bank.internal/
             description: The cluster's container registry

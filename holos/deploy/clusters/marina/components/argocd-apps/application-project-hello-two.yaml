@@ -8,16 +8,6 @@ metadata:
 spec:
     destination:
         server: https://kubernetes.default.svc
-    ignoreDifferences:
-        - group: ""
-          jsonPointers:
-            - /data
-            - /stringData
-            - /metadata/annotations/machines.holos.run~1secrets-version
-            - /metadata/annotations/machines.holos.run~1secrets
-          kind: Secret
-          name: machines-api-secrets
-          namespace: hello-two
     project: platform
     source:
         path: holos/deploy/clusters/marina/components/project-hello-two
@@ -35,5 +25,4 @@ spec:
             limit: 10
         syncOptions:
             - ServerSideApply=true
-            - RespectIgnoreDifferences=true
             - SkipDryRunOnMissingResource=true

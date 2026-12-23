@@ -25,18 +25,6 @@ data:
               ]
             },
             {
-              "id": "hello-app",
-              "owners": [
-                "jeff@bank.internal"
-              ],
-              "editors": [
-                "ri.pienaar@bank.internal"
-              ],
-              "viewers": [
-                "sam.okafor@bank.internal"
-              ]
-            },
-            {
               "id": "hello-two",
               "owners": [
                 "jeff@bank.internal"
@@ -51,18 +39,6 @@ data:
               ],
               "editors": [],
               "viewers": []
-            },
-            {
-              "id": "previews-team",
-              "owners": [
-                "jeff@bank.internal"
-              ],
-              "editors": [
-                "sam.okafor@bank.internal"
-              ],
-              "viewers": [
-                "ri.pienaar@bank.internal"
-              ]
             },
             {
               "displayName": "Tax assistant",

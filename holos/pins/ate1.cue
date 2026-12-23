@@ -160,13 +160,6 @@ pins: ate1: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
-	// The machines-api release that version names maps each Machine onto a Substrate actor. This
-	// cluster does not take the component, so nothing renders it.
-	machinesAPI: {
-		version: "0.43.0"
-		digest:  "sha256:568b4afc522c7cfe2a51a5af75d663325bba01a4b1daee64c6e2da58411adb1d"
-	}
-
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"

@@ -34,15 +34,6 @@ package holos
 //     oauth2-proxy of its own in front of the workload, the proxy's public
 //     Keycloak client, and the mesh policy that admits the gateway alone to
 //     the proxy and the proxy alone to the workload (Route, below).
-//   - where it opts in to the Machines API (#Project.machinesAPI), the app's
-//     deploy ServiceAccount, machines-api's grants in the namespace and the
-//     atespace, a public Quay repository named for the app (OptedIn, below),
-//     and the service's URL, organization, audience and token account in
-//     its ConfigMap project, for kubectl machines; and, where machines-api's
-//     pin gate is on (MachinesAPI.claimObjects), the app label on its
-//     Namespace and the app's objects of its own in machines-api's
-//     namespace: its sign-in, the waypoint's check of its host and the
-//     server's get on its robot Secret.
 //   - where it opts in to Temporal (#Project.temporal), the Temporal roles of
 //     its groups, its workers' confidential client, group and membership,
 //     the token External Secrets refreshes from that client, and the
@@ -90,10 +81,8 @@ ProjectName: string | *"" @tag(project)
 // that sentence, binding or no binding. Every NAME below is under
 // ProjectName != "", so cue vet never looks up the empty name.
 //
-// It is also the claim's entry in claimMachinesAPI (collections.cue), which
-// conflicts in the same way for a claim that opts in to the Machines API on a
-// cluster that does not run Substrate, the shim and machines-api, and in
-// claimTemporal (collections.cue), which conflicts for a claim that opts in to
+// It is also the claim's entry in claimTemporal (collections.cue), which
+// conflicts in the same way for a claim that opts in to
 // Temporal on a cluster that does not take temporal, or whose name is too long
 // for the namespace Job.
 //
@@ -111,7 +100,7 @@ ProjectName: string | *"" @tag(project)
 // conflicts with a sentence when a person on the cluster has the claim's name
 // as their username. Projects.#Unreserved refuses that name too, with only a
 // bound, so the sentence comes ahead of it to say why.
-let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimHolosAPI[Cluster.name][ProjectName] & claimKagent[Cluster.name][ProjectName] & claimTemporal[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimHolosAPI[Cluster.name][ProjectName] & claimKagent[Cluster.name][ProjectName] & claimTemporal[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Claimed is the claim's map of each role (#ProjectRoles).
@@ -152,26 +141,15 @@ let Members = {
 	}
 }
 
-// PlaceholderTag renders the placeholder claim (#ClaimPlaceholderRender,
-// claim.cue) in place of a claim of the collection, with
-// -t placeholder=true and no project. Only a test does
-// (holos/rendertest, TestClaimPlaceholder): the registry has no entry for it,
-// so it is in no cluster's deploy/ tree.
-PlaceholderTag: string | *"" @tag(placeholder)
-
 // The claim's objects (#ClaimRender, claim.cue), from its name, the claim, its
 // members, and the input that a claim's render reads from beyond the claim
 // and the cluster: its own manifests (projectManifests, manifests.cue).
 if ProjectName != "" {
 	let R = #ClaimRender & {
-		name:    NAME
-		claim:   P
-		members: Members
+		name:      NAME
+		claim:     P
+		members:   Members
 		manifests: projectManifests[NAME]
 	}
 	holos: spec: tasks: R.tasks
-}
-
-if ProjectName == "" && PlaceholderTag == "true" {
-	holos: spec: tasks: (#ClaimRender & #ClaimPlaceholderRender).tasks
 }

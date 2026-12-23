@@ -34,7 +34,7 @@ let NS = K.namespace
 holos: spec: tasks: {
 	if !ProvidersChecked {"providers-check": ProvidersFailure}
 	if len(UnguardedProviders) > 0 {"guard-check":
-		"KRO.app.guard holds an entry for the provider \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave the provider's compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
+		"KRO.guard holds an entry for the provider \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave the provider's compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
 	}
 	if ProvidersChecked && len(UnguardedProviders) == 0 {(#HelmTasks & {
 		namespace: NS
@@ -197,9 +197,8 @@ _Resources: #Resources & {
 			expression: "request.userInfo.username == '\(K.username)'"
 		},
 			// The children of each enabled provider's compositions, such as
-			// machines-api's App, Claim and MachinesAPI on a cluster that
-			// takes the app-definition component, are held by that
-			// provider's own guard (KRO.app.guard), to exactly what each
+			// holos-api's data service graphs, are held by that
+			// provider's own guard (KRO.guard), to exactly what each
 			// definition renders, and not by this one, whose namespaces and
 			// labels they would fail.
 			// The kinds of KRO.ownedChildren stay under this guard even
@@ -318,24 +317,17 @@ _Resources: #Resources & {
 			// A child in a namespace is in its instance's own namespace,
 			// or is of a resource its platform namespace takes: the
 			// instance's own is the one a namespaced instance is in,
-			// which KRO labels its children with, a Namespace the same
-			// instance made, which carries the instance's applyset label,
-			// or, with the app-definition component, a Namespace its
-			// ancestors made: the one the Claim of its own composition made
-			// (#ClaimMade, components/kro.cue), so that a kind's own
-			// resources, such as a database, live in the namespace its Claim
-			// made (Preview_Environments, interview Q24). Each decides by
-			// who made the namespace, from labels only KRO writes, and never
-			// by a namespace a field names.
+			// which KRO labels its children with, or a Namespace the same
+			// instance made, which carries the instance's applyset label.
+			// Each decides by who made the namespace, from labels only KRO
+			// writes, and never by a namespace a field names.
 			{
-				expression: strings.Join(list.Concat([[
+				expression: strings.Join([
 					"!variables.namespaced",
 					"(variables.ns in variables.platform && request.resource.resource in variables.platform[variables.ns])",
 					"(!(variables.ns in variables.platform) && variables.obj.metadata.?labels[?'\(K.instanceNamespaceLabel)'].orValue('') == variables.ns)",
 					"(!(variables.ns in variables.platform) && namespaceObject.metadata.?labels[?'\(K.applysetLabel)'].orValue('') == variables.owner)",
-				], [if K.app.enabled {
-					"(!(variables.ns in variables.platform) && \((#ClaimMade & {labels: "variables.ownerLabels"}).out))"
-				}]]), " || ")
+				], " || ")
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': ' + (variables.ns in variables.platform ? 'a child in the platform namespace ' + variables.ns + ' may only be one of ' + variables.platform[variables.ns].join(', ') : 'namespace ' + variables.ns + ' is not the namespace of the instance, nor one the Claim of its composition made, nor a platform namespace')"#
 				reason:            "Forbidden"
 			},
@@ -590,10 +582,8 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a ClusterRole KRO writes may not aggregate or be aggregated'"#
 				reason:            "Forbidden"
 			},
-			// A child RoleBinding binds one of KRO.bindable alone. With the
-			// app-definition component KRO holds bind on every role, for the
-			// App's bindings, which its own guard holds to the roles the
-			// definition renders; without it KRO holds bind on these by name.
+			// A child RoleBinding binds one of KRO.bindable alone, the roles
+			// KRO holds bind on by name.
 			{
 				expression: strings.Join([
 					"request.operation == 'DELETE'",
@@ -643,21 +633,12 @@ _Resources: #Resources & {
 				reason:            "Forbidden"
 			},
 			// The CRDs KRO generates are the ones the platform's definitions
-			// name. With the app-definition component, the definitions of the App,
-			// of the two compositions it nests and of the other kinds of app
-			// (KRO.app.others) are the only ones (app_admission.cue holds who
-			// writes one), beside those of another enabled provider's own
-			// compositions (KRO.generatedCRDs), and so theirs are the only
-			// CRDs KRO generates. The platform's own definitions beside them,
-			// such as the Coder workspace's (KRO.platformCRDs), add theirs.
+			// name: those of the enabled providers' own compositions
+			// (KRO.providerCRDs), and the platform's own beside them, such
+			// as the Coder workspace's (KRO.platformCRDs).
 			{
-				let CRDs = list.Concat([[if K.app.enabled for C in K.app.crds {C}], K.providerCRDs, K.platformCRDs])
-				let Kinds = [
-					if !K.app.enabled {"the data services"},
-					if len(K.app.others) == 0 && len(K.app.services) == 0 {"the App kind and the compositions it nests"},
-					if len(K.app.services) == 0 {"the kinds of app and the compositions they nest"},
-					"the kinds of app and the compositions they nest, and of the kinds of managed data service",
-				][0]
+				let CRDs = list.Concat([K.providerCRDs, K.platformCRDs])
+				let Kinds = "the data services"
 				let What = [
 					if len(K.platformCRDs) > 0 {"\(Kinds), and of the platform definitions beside them"},
 					Kinds,
@@ -775,7 +756,7 @@ _Resources: #Resources & {
 }
 
 // #LeftToGuard is CEL that is true of a write that kro-child-guard leaves to
-// a provider's own guard (KRO.app.guard): a child of one of its
+// a provider's own guard (KRO.guard): a child of one of its
 // compositions, of any resource but one of KRO.ownedChildren the entry does
 // not hold. An entry for a provider the cluster does not enable is never
 // read (KRO.guards).
@@ -793,10 +774,10 @@ _Resources: #Resources & {
 	][0]
 }
 
-// UnguardedProviders are the names in KRO.guarded with an entry in KRO.app.guard
+// UnguardedProviders are the names in KRO.guarded with an entry in KRO.guard
 // whose component, which renders the entry's policies, the cluster does not
 // name: the tasks are refused while there is one.
-let UnguardedProviders = [for N, _ in K.guarded if K.app.guard[N] != _|_ if ![if Takes[K.app.guard[N].component] != _|_ {Takes[K.app.guard[N].component]}, false][0] {N}]
+let UnguardedProviders = [for N, _ in K.guarded if K.guard[N] != _|_ if ![if Takes[K.guard[N].component] != _|_ {Takes[K.guard[N].component]}, false][0] {N}]
 
 // Adopts is the CEL that also admits an adoption (the variable adopts), on a
 // cluster that takes the platform broker, and nothing on any other.

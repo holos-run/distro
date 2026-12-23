@@ -92,7 +92,7 @@ let ServerActionGroups = [
 	"cilium.io", "postgresql.cnpg.io", "k8s.keycloak.org",
 	"argoproj.io", "kargo.akuity.io", "kro.run", "internal.kro.run",
 	"api.kagent.dev", "toolhive.stacklok.dev", "ate.dev",
-	"authenticator.holos.run", "keycloak.holos.run", "machines.holos.run",
+	"authenticator.holos.run", "keycloak.holos.run",
 	"quay.holos.run", "security.holos.run", "substrate.holos.run",
 	// The worker controller's, on shipyard: a claim's WorkerDeployments
 	// and Connections.

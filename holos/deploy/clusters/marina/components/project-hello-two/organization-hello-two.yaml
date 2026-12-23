@@ -11,12 +11,6 @@ spec:
     deletionPolicy: Orphan
     email: quay+hello-two@bank.internal
     name: hello-two
-    robot:
-        name: machines_api
-        role: write
-        secretRef:
-            name: robot-hello-two
-            namespace: machines-api
     syncedTeams:
         - name: platformowners
           oidcGroup: /platform/owners

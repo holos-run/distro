@@ -21,13 +21,6 @@ spec:
       in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
       && request.resource.resource in ["listenersets","httproutes"]))) || (((request.operation
       == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["App","LayerApp","OnyxPreview","OnyxLive","OnyxStandaloneV2","PersistenceLayerV2","Claim","MachinesAPI","ManagedPostgres","ManagedValkey"]
-      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''machines.holos.run'') && !((request.resource.group == '''' && request.resource.resource
-      in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
-      && request.resource.resource in ["networkpolicies"]) || (request.resource.group
-      == ''argoproj.io'' && request.resource.resource in ["appprojects"]))) || (((request.operation
-      == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''api.holos.run'') && !((request.resource.group == '''' && request.resource.resource
@@ -207,14 +200,7 @@ spec:
       in variables.platform[variables.ns]) || (!(variables.ns in variables.platform)
       && variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == variables.ns) || (!(variables.ns in variables.platform) && namespaceObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')
-      == variables.owner) || (!(variables.ns in variables.platform) && (namespaceObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')
-      != '''' && namespaceObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      == ''Claim'' && namespaceObject.metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''machines.holos.run'' && variables.ownerLabels[?''kro.run/instance-group''].orValue('''')
-      == ''machines.holos.run'' && variables.ownerLabels[?''kro.run/instance-namespace''].orValue('''')
-      == '''' && variables.ownerLabels[?''kro.run/instance-name''].orValue('''') !=
-      '''' && namespaceObject.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      == variables.ownerLabels[?''kro.run/instance-name''].orValue('''')))'
+      == variables.owner)'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': '' + (variables.ns in variables.platform
@@ -675,11 +661,11 @@ spec:
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')
-      || k == 'ate.dev/api-access' || k == 'machines.holos.run/app'))
+      || k == 'ate.dev/api-access'))
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a Namespace KRO writes may not carry the
-      labels pod-security.kubernetes.io/*, ate.dev/api-access, machines.holos.run/app'''
+      labels pod-security.kubernetes.io/*, ate.dev/api-access'''
     reason: Forbidden
   variables:
   - expression: 'request.operation == ''DELETE'' ? oldObject : object'
@@ -700,7 +686,7 @@ spec:
     name: namespaced
   - expression: 'variables.namespaced ? request.namespace : '''''
     name: ns
-  - expression: '{"machines-api":["configmaps"],"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"],"argocd":["appprojects"],"ate-system":["atespaces"],"istio-ingress":["certificates","listenersets"],"holos-api":["httproutes"]}'
+  - expression: '{"keycloak":["referencegrants"],"seabank-authenticator":["groupgrants"],"argocd":["appprojects"],"ate-system":["atespaces"],"istio-ingress":["certificates","listenersets"],"holos-api":["httproutes"]}'
     name: platform
   - expression: request.operation == 'UPDATE' && variables.oldApplyset == '' && ((request.resource.group
       == '' && request.resource.resource == 'namespaces' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('')

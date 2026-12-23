@@ -41,26 +41,25 @@ spec:
     reason: Forbidden
   - expression: request.operation == 'DELETE' || variables.status || (object.spec.?owners.orValue([]).all(p,
       (p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')))
-      && object.spec.?editors.orValue([]).all(p, (p == 'user:system:serviceaccount:machines-api:machines-api'
-      || (p == 'user:system:serviceaccount:holos-api:holos-api' && object.metadata.name
-      in variables.holosAPI) || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')))))
+      && object.spec.?editors.orValue([]).all(p, ((p == 'user:system:serviceaccount:holos-api:holos-api'
+      && object.metadata.name in variables.holosAPI) || (p.startsWith(variables.own)
+      && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')))))
     message: An Atespace's owners are ServiceAccounts in the namespace of its name,
       and its editors those and the servers of the platform that edit the project's
       atespace.
     messageExpression: '''Atespace '' + request.name + '' may name as owners only
       the ServiceAccounts of namespace '' + object.metadata.name + '', and as editors
-      those and user:system:serviceaccount:machines-api:machines-api'' + (object.metadata.name
-      in variables.holosAPI ? '' and user:system:serviceaccount:holos-api:holos-api''
+      those'' + (object.metadata.name in variables.holosAPI ? '' and user:system:serviceaccount:holos-api:holos-api''
       : '''') + ''; '' + object.spec.?owners.orValue([]).filter(p, !(p.startsWith(variables.own)
       && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$''))).map(p,
       p + '' is an owner'').join('', '') + (object.spec.?owners.orValue([]).exists(p,
       !(p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'')))
-      && object.spec.?editors.orValue([]).exists(p, !(p == ''user:system:serviceaccount:machines-api:machines-api''
-      || (p == ''user:system:serviceaccount:holos-api:holos-api'' && object.metadata.name
-      in variables.holosAPI) || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$''))))
-      ? '', '' : '''') + object.spec.?editors.orValue([]).filter(p, !(p == ''user:system:serviceaccount:machines-api:machines-api''
-      || (p == ''user:system:serviceaccount:holos-api:holos-api'' && object.metadata.name
-      in variables.holosAPI) || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'')))).map(p,
+      && object.spec.?editors.orValue([]).exists(p, !((p == ''user:system:serviceaccount:holos-api:holos-api''
+      && object.metadata.name in variables.holosAPI) || (p.startsWith(variables.own)
+      && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$''))))
+      ? '', '' : '''') + object.spec.?editors.orValue([]).filter(p, !((p == ''user:system:serviceaccount:holos-api:holos-api''
+      && object.metadata.name in variables.holosAPI) || (p.startsWith(variables.own)
+      && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'')))).map(p,
       p + '' is an editor'').join('', '') + ''.'''
     reason: Invalid
   - expression: request.operation == 'DELETE' || variables.status || (variables.user

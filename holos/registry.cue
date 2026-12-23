@@ -511,24 +511,13 @@ registryLevels: [
 		// kro is KRO (components/kro): its CRDs, its controller with aggregated
 		// roles for the kinds of its children alone, and the admission policy
 		// that holds its writes to the objects its instances own and the
-		// namespaces they may write in. It needs nothing but the API server,
-		// and comes before machines-api, whose Role for the platform's names is
-		// in KRO's namespace, and so before the claims, whose records are to be
-		// its instances (the Claim_Records_On_KRO planning project). Only a cluster that names it, with its pin, takes it.
+		// namespaces they may write in. It needs nothing but the API server, and
+		// comes before the claims, whose records are to be its instances (the
+		// Claim_Records_On_KRO planning project). Only a cluster that names it,
+		// with its pin, takes it.
 		{name: "kro", priority: "optional"},
 	],
 	[
-		// machines-api is the server that answers a stock fly CLI
-		// (components/machines-api): its namespace, ServiceAccount, Deployment,
-		// Service and route. It needs the mesh, the ingress Gateway, whose
-		// HTTPS listener takes routes from every namespace, and, on a cluster
-		// that takes kro, KRO's namespace, where its Role for the platform's
-		// names is. It comes
-		// before the claims, since a claim that opts in grants its
-		// ServiceAccount access to the claim's namespace and atespace
-		// (a-claim-opts-in-to-the-machines-api). Only a cluster that names it
-		// takes it.
-		{name: "machines-api", priority: "optional"},
 		// temporal is the Temporal server (components/temporal): temporalio's
 		// chart with its server's services, the internal frontend and the admin
 		// tools, its own CloudNativePG cluster with the default and visibility
@@ -584,16 +573,6 @@ registryLevels: [
 		{name: "console-project-root", priority: "optional"},
 	],
 	[
-		// app-definition is the ResourceGraphDefinition of the App kind, an app of
-		// the Machines service as a record, which KRO expands into what a claim
-		// that opts in to the Machines API stands for (components/project/app.cue,
-		// rendered from the project component's directory with the parameter
-		// app), with KRO's aggregated roles for the App and its children's kinds
-		// and the write guard that holds those children to what the definition
-		// renders. It needs kro and machines-api, and everything a claim needs,
-		// as the claims after it do, so it comes straight after machines-api.
-		// Only a cluster that names it, with kro and machines-api, takes it.
-		{name: "app-definition", component: "project", priority: "optional", parameters: app: "definition"},
 		// temporal-worker-controller is temporalio's worker controller
 		// (components/temporal-worker-controller): its controller, which rolls
 		// out a claim's WorkerDeployments as versioned Deployments and drives

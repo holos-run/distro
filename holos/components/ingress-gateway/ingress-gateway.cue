@@ -20,8 +20,7 @@ import "encoding/yaml"
 // provider the cluster enables with a zone of its own
 // (IngressGateway.providerZones, from each provider's #Platform.gateway), an
 // HTTPS listener for the zone with a wildcard certificate of its own, whose
-// routes the provider renders: on a cluster that names machines-api, the fly
-// apps' zone, app.<domain>, on the listener apps.
+// routes the provider renders.
 // Each claim adds a listener for its own zone as a ListenerSet, which
 // components/project renders.
 //
@@ -249,13 +248,9 @@ holos: spec: tasks: (#ResourcesTasks & {
 							certificateRefs: [{kind: "Secret", name: Certificate[Z.certificate].spec.secretName}]
 						}
 						// Only HTTPRoutes, and only from the provider's
-						// namespace, where every route to an app's name is:
-						// for machines-api, the server's request path and
-						// each opted-in claim's sign-in route, which the
-						// claim's own Application renders there
-						// (MachinesAPIClaims.signin). A claim's own
-						// namespace may not attach, so no claim takes
-						// another's app's name.
+						// namespace, where every route to a name in its zone
+						// is. A claim's own namespace may not attach, so no
+						// claim takes a name there.
 						allowedRoutes: {
 							kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
 							namespaces: {

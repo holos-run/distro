@@ -74,9 +74,8 @@ func TestHolosAgentRender(t *testing.T) {
 }
 
 // TestHolosAgentWriters runs, for each cluster that runs KRO, its committed
-// KRO policies, and kro-app-guard and kro-app-kinds-guard of its
-// app-definition component, in a real kube-apiserver, against the
-// HolosAgent's children as KRO writes them:
+// KRO policies in a real kube-apiserver, against the HolosAgent's children as
+// KRO writes them:
 //
 //   - KRO writes the agent's ServiceAccount, StatefulSet and NetworkPolicy
 //     named holos-agent, its status ConfigMap holos-agent-status and its
@@ -86,12 +85,6 @@ func TestHolosAgentRender(t *testing.T) {
 //     for an instance of another kind, a definition of the platform's beside
 //     it; no RoleBinding of another role, to another subject or to more than
 //     one; and no child of another kind for a HolosAgent;
-//   - an App's, a Claim's or a MachinesAPI's ServiceAccount is refused by
-//     kro-app-guard, which matches ServiceAccounts on every cluster, and
-//     their StatefulSet by kro-app-guard where the App's compositions write
-//     StatefulSets (marina and treasury, KRO.app.guard.machinesAPI.holds)
-//     and by kro-child-guard where they do not (shipyard); their
-//     NetworkPolicy by kro-child-guard everywhere;
 //   - the volume is not KRO's write: the StatefulSet controller makes the
 //     PersistentVolumeClaim, which no guard matches;
 //   - KRO generates the kind's CRD.
@@ -117,19 +110,16 @@ func TestHolosAgentWriters(t *testing.T) {
 	// Each cluster's claim whose owners hold admin and editors edit.
 	for _, c := range []struct {
 		cluster, claim string
-		// appStatefulSets is whether the App's compositions write
-		// StatefulSets there, so that kro-app-guard holds them.
-		appStatefulSets bool
 	}{
-		{"marina", "hello-app", true},
-		{"shipyard", "holos-run", false},
-		{"treasury", "ledger", true},
+		{"marina", "hello-two"},
+		{"shipyard", "holos-run"},
+		{"treasury", "ledger"},
 	} {
-		t.Run(c.cluster, func(t *testing.T) { holosAgentWriters(t, assets, c.cluster, c.claim, c.appStatefulSets) })
+		t.Run(c.cluster, func(t *testing.T) { holosAgentWriters(t, assets, c.cluster, c.claim) })
 	}
 }
 
-func holosAgentWriters(t *testing.T, assets, cluster, claim string, appStatefulSets bool) {
+func holosAgentWriters(t *testing.T, assets, cluster, claim string) {
 	committed := func(t *testing.T, components ...string) []map[string]any {
 		return committedOn(t, cluster, components...)
 	}
@@ -169,13 +159,6 @@ func holosAgentWriters(t *testing.T, assets, cluster, claim string, appStatefulS
 			s.create(o)
 		}
 	}
-	for _, o := range committed(t, "app-definition") {
-		switch meta(o)["name"] {
-		case "kro-app-guard", "kro-app-kinds-guard":
-			s.create(o)
-		}
-	}
-
 	// kro-crd-guard: KRO generates the kind's CRD, and no CRD of another
 	// name in the group.
 	waitFor(t, "kro-crd-guard to hold", func() bool {
@@ -291,14 +274,6 @@ func holosAgentWriters(t *testing.T, assets, cluster, claim string, appStatefulS
 	if cluster == "marina" {
 		namedNP = "or of a HolosAgent in console.holos.run named holos-agent, may be of this kind"
 	}
-	// Where the App's compositions write an owned kind, kro-app-kinds-guard
-	// refuses another instance's child of it too, and the API server names
-	// whichever policy refused first.
-	appKinds := "only the children of an App, a Claim or a MachinesAPI may be of this kind"
-	appKindsSTS := named
-	if appStatefulSets {
-		appKindsSTS = named + " | " + appKinds
-	}
 	const (
 		elsewhere = "is not the namespace of the instance"
 		children  = "the children of a HolosAgent are its ServiceAccount, StatefulSet and NetworkPolicy holos-agent"
@@ -329,26 +304,14 @@ func holosAgentWriters(t *testing.T, assets, cluster, claim string, appStatefulS
 		new  func(ns, name string) map[string]any
 		want string
 	}{
-		{"ServiceAccount", serviceAccount, named + " | " + appKinds},
-		{"StatefulSet", statefulSet, appKindsSTS},
+		{"ServiceAccount", serviceAccount, named},
+		{"StatefulSet", statefulSet, named},
 		{"NetworkPolicy", networkPolicy, namedNP},
 	} {
 		write("KRO writes a HolosAgent's "+mk.kind+" of another name", asKRO, asAgent(mk.new(claim, "other")), mk.want)
 		write("KRO writes a HolosAgent's "+mk.kind+" in another namespace", asKRO, child(mk.new("other-claim", holosAgentName), holosAgentKind, holosAgentGroup, claim), elsewhere)
 		write("KRO writes another definition's "+mk.kind, asKRO, child(mk.new(claim, holosAgentName), "Widget", "example.com", claim), mk.want)
 		write("KRO writes a HolosAgent of another group's "+mk.kind, asKRO, child(mk.new(claim, holosAgentName), holosAgentKind, "example.com", claim), mk.want)
-	}
-	// An App's, a Claim's and a MachinesAPI's: kro-app-guard holds their
-	// ServiceAccounts, and their StatefulSets where the compositions write
-	// StatefulSets; kro-child-guard the rest.
-	appSTS := named
-	if appStatefulSets {
-		appSTS = "'kro-app-guard'"
-	}
-	for _, kind := range []string{"App", "Claim", "MachinesAPI"} {
-		write("KRO writes a "+kind+"'s ServiceAccount", asKRO, child(serviceAccount(claim, holosAgentName), kind, "machines.holos.run", claim), "'kro-app-guard'")
-		write("KRO writes a "+kind+"'s StatefulSet", asKRO, child(statefulSet(claim, holosAgentName), kind, "machines.holos.run", claim), appSTS)
-		write("KRO writes a "+kind+"'s NetworkPolicy", asKRO, child(networkPolicy(claim, holosAgentName), kind, "machines.holos.run", claim), namedNP)
 	}
 	if cluster == "marina" {
 		// The Coder workspace keeps its NetworkPolicy, whatever its name.
@@ -375,11 +338,10 @@ func holosAgentWriters(t *testing.T, assets, cluster, claim string, appStatefulS
 	meta(other)["name"] = "other"
 	write("KRO writes a HolosAgent's RoleBinding of another name", asKRO, other, children)
 	write("KRO writes a HolosAgent's ConfigMap of another name", asKRO, asAgent(configMap(claim, "other")), children)
-	// machines-api is a platform namespace, where any instance's ConfigMap
-	// may be (KRO.platformNamespaces); a HolosAgent's may not.
-	s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "machines-api"}})
-	write("KRO writes a HolosAgent's status ConfigMap in machines-api", asKRO, asAgent(configMap("machines-api", holosAgentStatus)), children)
-	write("KRO writes another definition's ConfigMap in machines-api", asKRO, child(configMap("machines-api", "other"), "Widget", "example.com", claim), "")
+	// keycloak is a platform namespace, which takes no ConfigMap of any
+	// instance (KRO.platformNamespaces).
+	s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "keycloak"}})
+	write("KRO writes a HolosAgent's status ConfigMap in keycloak", asKRO, asAgent(configMap("keycloak", holosAgentStatus)), "a child in the platform namespace keycloak may only be one of")
 	write("KRO writes a HolosAgent's ConfigMap named for the agent", asKRO, asAgent(configMap(claim, holosAgentName)), children)
 	secret := asAgent(map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": holosAgentName, "namespace": claim}})
 	write("KRO writes a HolosAgent's Secret", asKRO, secret, children)

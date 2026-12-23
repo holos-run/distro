@@ -488,8 +488,8 @@ func TestHolosBrokerRights(t *testing.T) {
 	refused := map[string]string{
 		"the platform's wildcard":                     certificate("wildcard-tls", "wildcard"),
 		"the sites' sign-in host":                     certificate("sites-signin-tls", "sites-signin"),
-		"a claim's zone":                              certificate("ingress-project-hello-app-tls", "ingress-project-hello-app"),
-		"the sites of a project claimed in git":       certificate("sites-project-hello-app-tls", "sites-project-hello-app"),
+		"a claim's zone":                              certificate("ingress-project-hello-two-tls", "ingress-project-hello-two"),
+		"the sites of a project claimed in git":       certificate("sites-project-hello-two-tls", "sites-project-hello-two"),
 		"another Certificate, under a project's name": certificate("sites-project-other-tls", "wildcard"),
 		"no Certificate, under a project's name":      certificate("sites-project-by-hand-tls", ""),
 	}

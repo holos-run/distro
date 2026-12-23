@@ -8,8 +8,8 @@ import "list"
 // named for the project, which KRO expands into the project's Namespace of
 // the same name and what a ProjectClaim's namespace gets
 // (Platform_Broker_Agent, the-project-root-composition-in-full). It is a
-// composition of its own, with no Claim child, so it needs neither
-// machines-api nor, on a cluster without static sites, Substrate:
+// composition of its own, with no Claim child, so on a cluster
+// without static sites it does not need Substrate:
 //
 //   - the Namespace, labelled with namespaceLabel, which admission policies
 //     select the namespaces that carry a root by, in the mesh as a
@@ -89,8 +89,6 @@ import "list"
 //     a site's actor out (HolosAPI.shim.hosts). A root has no listener, no
 //     route and no rule there, so the shim admits none of its actors, and a
 //     site is reached through the gate alone;
-//   - everything machines-api adds: the App, the MachinesAPI composition,
-//     its sign-in, client, route and ConfigMap keys;
 //   - the holos-api opt-in and its objects, but for each group's API role
 //     (apiBindings), which every ProjectClaim has without the opt-in.
 //

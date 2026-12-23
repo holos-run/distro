@@ -106,22 +106,15 @@ func readStartPage(t *testing.T, clusters, cluster string) startPage {
 //   - every Platform link is a host routed on the ingress Gateway's https
 //     listener in the cluster's own render, so the page links no host the
 //     cluster does not serve;
-//   - a cluster that does not run the preview kinds, where the onyx-live
-//     ResourceGraphDefinition does not render, has no Apps link; one that
-//     does has at most one, Onyx (live), to <layer>-live in its apps' zone.
+//   - no cluster has an Apps link, since the platform renders no app.
 //
 // A description is required here, though the schema does not require one:
 // a host with no entry in the component's table renders with its own name as
 // its title and no description, so this fails until it has a title.
 //
-// With RENDERTEST_TOOLS=1 it also evaluates, for each cluster:
-//
-//   - Cluster.liveLayer, and checks that a cluster that runs the preview
-//     kinds and sets it (marina) links that layer's live app, and that one
-//     that does not set it has no Apps link;
-//   - IngressGateway.hosts, and checks that every host whose component the
-//     cluster renders is on the page, but those that are no page
-//     (startNotPages).
+// With RENDERTEST_TOOLS=1 it also evaluates IngressGateway.hosts for each
+// cluster, and checks that every host whose component the cluster renders is
+// on the page, but those that are no page (startNotPages).
 func TestStartPage(t *testing.T) {
 	clusters := filepath.Join("..", "deploy", "clusters")
 	dirs, err := filepath.Glob(filepath.Join(clusters, "*"))
@@ -231,40 +224,14 @@ func TestStartPage(t *testing.T) {
 				}
 			}
 
-			preview := fileExists(filepath.Join(dir, "components", "app-definition", "resourcegraphdefinition-onyx-live.yaml"))
-			if cluster == "marina" && !preview {
-				t.Errorf("marina renders no onyx-live ResourceGraphDefinition: the test's check of the live app tests nothing")
-			}
-			live := regexp.MustCompile(`^https://[a-z]([-a-z0-9]*[a-z0-9])?-live\.app\.` + regexp.QuoteMeta(page.Domain) + `/$`)
-			switch {
-			case !preview && len(apps) > 0:
-				t.Errorf("runs no preview kinds, so want no Apps link; got %+v", apps)
-			case len(apps) > 1 || len(apps) == 1 && (apps[0].Title != "Onyx (live)" || !live.MatchString(apps[0].URL)):
-				t.Errorf("want at most one Apps link, Onyx (live), to https://<layer>-live.app.%s/; got %+v", page.Domain, apps)
+			if len(apps) > 0 {
+				t.Errorf("want no Apps link, since the platform renders no app of its own; got %+v", apps)
 			}
 
 			if !tools {
 				return
 			}
-			out, err := run("..", "cue", "export", "-t", "clusterName="+cluster, "-e", "[if Cluster.liveLayer != _|_ {Cluster.liveLayer}]", "./components", "--out", "json")
-			if err != nil {
-				t.Fatalf("cue export Cluster.liveLayer: %v\n%s", err, out)
-			}
-			var layers []string
-			if err := json.Unmarshal([]byte(out), &layers); err != nil {
-				t.Fatalf("Cluster.liveLayer: %v", err)
-			}
-			switch {
-			case len(layers) == 1 && preview:
-				want := "https://" + layers[0] + "-live.app." + page.Domain + "/"
-				if len(apps) != 1 || apps[0].URL != want {
-					t.Errorf("sets liveLayer %s and runs the preview kinds, so want one Apps link, Onyx (live), to %s; got %+v", layers[0], want, apps)
-				}
-			case len(layers) == 0 && len(apps) > 0:
-				t.Errorf("sets no liveLayer, so want no Apps link; got %+v", apps)
-			}
-
-			out, err = run("..", "cue", "export", "-t", "clusterName="+cluster, "-e", "IngressGateway.hosts", "./components", "--out", "json")
+			out, err := run("..", "cue", "export", "-t", "clusterName="+cluster, "-e", "IngressGateway.hosts", "./components", "--out", "json")
 			if err != nil {
 				t.Fatalf("cue export IngressGateway.hosts: %v\n%s", err, out)
 			}
@@ -285,6 +252,10 @@ func TestStartPage(t *testing.T) {
 				component := name
 				if c, ok := startHostComponents[name]; ok {
 					component = c
+				}
+				if name == "keycloak" {
+					// Its public name, where the cluster has moved to it.
+					host = keycloak
 				}
 				rendered := fileExists(filepath.Join(dir, "components", component))
 				switch {

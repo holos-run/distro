@@ -62,8 +62,7 @@ func TestSiteOnlyNotCommitted(t *testing.T) {
 // cluster that renders holos-api: each grants verbs on the API's virtual
 // subresources alone, <resource>/api in api.holos.run, which no object has,
 // so binding one to a claim's viewer or editor group (components/project)
-// gives the group nothing in Kubernetes, which TestClaimMachinesAPIRender
-// takes as given. Each lets a member read the capabilities for their project,
+// gives the group nothing in Kubernetes. Each lets a member read the capabilities for their project,
 // and none reads a Capability itself, which holds the list of the projects it is
 // limited to. A cluster that renders no holos-api has nothing to check.
 //

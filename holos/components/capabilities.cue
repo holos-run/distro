@@ -207,7 +207,7 @@ Capabilities: {
 	//     alone, and the server asks for a login over TLS.
 	//   - projects are the claims whose namespaces may have one.
 	//   - guard and kindsGuard are the policies that hold what KRO writes for them
-	//     (KRO.app.guard).
+	//     (KRO.guard).
 	data: {
 		let Provided = {
 			for ID in ["databases", "caches"] {
@@ -384,7 +384,7 @@ Capabilities: {
 // namespace of a project, so KRO's child guard leaves them to it. It is no
 // deployment provider's, so KRO.guarded names it.
 if Capabilities.data.enabled {
-	KRO: app: guard: capabilities: {
+	KRO: guard: capabilities: {
 		component:   "capabilities"
 		policy:      Capabilities.data.guard
 		kindsPolicy: Capabilities.data.kindsGuard

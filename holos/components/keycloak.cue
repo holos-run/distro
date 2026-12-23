@@ -55,22 +55,6 @@ Keycloak: {
 	realm:  "default"
 	issuer: "\(url)/realms/\(realm)"
 
-	// #IssuerOf is the issuer of cluster's realm, by the formula of issuer
-	// above, for a cluster that trusts another's realm, such as marina's
-	// machines-api trusting shipyard's for its creator client
-	// (MachinesAPI.creatorClient). _issuerOf holds the formula to this
-	// cluster's own issuer, so the two never drift apart.
-	#IssuerOf: {
-		cluster: string
-		let C = clusters[cluster]
-		let Domain = [
-			if C.publicNames != _|_ if C.publicNames.issuer {C.publicNames.domain},
-			C.ingressDomain,
-		][0]
-		out: "https://keycloak.\(Domain)/realms/\(realm)"
-	}
-	_issuerOf: issuer & (#IssuerOf & {cluster: Cluster.name}).out
-
 	// groupsClaim is the claim the realm's groups client scope writes each
 	// user's groups into, as full paths with a leading slash
 	// (/platform/owners), in every client's tokens (interview Q6). A RoleBinding
@@ -88,15 +72,6 @@ Keycloak: {
 		owners: {
 			name: "platform-owners"
 			path: "/platform/owners"
-		}
-		// members is the group of the members of machines-api's
-		// organization (Cluster.providers.machinesAPI.organizationMembers),
-		// which the server's -oidc-member expression tests for. The
-		// machines-api component makes it, on a cluster with
-		// MachinesAPI.login.
-		members: {
-			name: "platform-members"
-			path: "/platform/members"
 		}
 	}
 
@@ -130,8 +105,7 @@ Keycloak: {
 		// with the device grant or kubelogin's PKCE, and the audience of
 		// its tokens. A deployment provider's login client is not here: the
 		// provider's component makes it, with the provider's login audience
-		// as its ID (#Platform.login, providers/apps), as machines-api's
-		// does (MachinesAPI.login), so each provider's tokens carry an
+		// as its ID (#Platform.login, providers/apps), so each provider's tokens carry an
 		// audience no other provider accepts.
 		kubectl: "kubectl"
 		// argocd is Argo CD's public PKCE client (Q51).
@@ -214,7 +188,7 @@ PlatformController: {
 		// whoever made it. A claim then sets it (components/project, claim.cue),
 		// since it takes over the atespace the hook Job made; an App does not
 		// (app.cue), so an App named for another's atespace cannot take it.
-		adopt: enabled && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28)
+		adopt:     enabled && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28)
 		namespace: Substrate.namespace
 		// serviceAccount is the account the reconciler calls the API as, a
 		// bootstrap global owner, by TokenRequest (Substrate.client).
