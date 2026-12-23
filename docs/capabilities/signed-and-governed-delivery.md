@@ -69,4 +69,4 @@ What an auditor can read today:
   the render of the CUE beside them.
 
 A contract that states each control and a schema for its evidence is planned:
-[Controls contract and evidence](/capabilities/controls-and-evidence/).
+[Controls contract and evidence](controls-and-evidence.md).
