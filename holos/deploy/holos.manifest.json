@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "86307c47653cb0cc9f971c75d4c2a753e406aa0f4733e5ddd6ba02280b13a490",
+  "tree": "a23b219e91da662aa87a1621e5c530ae0b958ac9bf0826bc0bb76e40d5914118",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -29966,7 +29966,7 @@
     {
       "path": "clusters/tidepool/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "2d88da177304f8ae9c94fa76f9ccd454d67694bb58ff3813addbd84673f84874"
+        "sha256": "166edc77e42cab564aa66741b89e1c1a414b4aa22b4818fccb8f62945471cec8"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -30078,7 +30078,7 @@
     {
       "path": "clusters/tidepool/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "4cf5d3622be34dfa5e44e9b19897474e89ffe2e5570909ed934a331af348af4f"
+        "sha256": "390af3bce99db898438442870cc9ac2a7594bed4401bd99a035ce246f3dc2b99"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -30086,7 +30086,7 @@
     {
       "path": "clusters/tidepool/components/argocd/deployment-argocd-server.yaml",
       "digest": {
-        "sha256": "29271bd520ce19c43199df767ad1e26244e0e3514ec658208e621abd6eaf4e7a"
+        "sha256": "917b7728d011f39ab8a1610672713a77c9120f8de0df3cd1b893cec321dc1e9d"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -30342,7 +30342,7 @@
     {
       "path": "clusters/tidepool/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "dffa0bab806c1b3941c6a26f0328dff1b5e3185aa0baabee0ee409b6febfc9d3"
+        "sha256": "130c82a1fd980f96c815b436e24774096416c4b7b83c72cf57742b1e28372ba2"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -32812,6 +32812,14 @@
       "task": "tidepool:project-sample:slice"
     },
     {
+      "path": "clusters/tidepool/components/project-sample/atespace-sample.yaml",
+      "digest": {
+        "sha256": "78e4276df8cae0f601e038bd8ce3447c96eb88aa18a667d4f98eb0463709370b"
+      },
+      "component": "tidepool:project-sample",
+      "task": "tidepool:project-sample:slice"
+    },
+    {
       "path": "clusters/tidepool/components/project-sample/authorizationpolicy-project-sample.yaml",
       "digest": {
         "sha256": "76540962c467f17332cd48a5a88471f53909471ee7ea5c1d3aa8a8185d7ff105"
@@ -33444,6 +33452,22 @@
       "task": "tidepool:seabank-authenticator:slice"
     },
     {
+      "path": "clusters/tidepool/components/seabank-controller/clusterrole-groupattribute-editor-role.yaml",
+      "digest": {
+        "sha256": "c470836ab1574c842866cb667cfef9b2b0c27437e9f42659bbecac2515350ca4"
+      },
+      "component": "tidepool:seabank-controller",
+      "task": "tidepool:seabank-controller:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-controller/clusterrole-groupattribute-viewer-role.yaml",
+      "digest": {
+        "sha256": "8aa596e8312396a1adfe7aa1a2e90f29740791caf989b048c3929ece72cdbc43"
+      },
+      "component": "tidepool:seabank-controller",
+      "task": "tidepool:seabank-controller:slice"
+    },
+    {
       "path": "clusters/tidepool/components/seabank-controller/clusterrole-groupmembership-editor-role.yaml",
       "digest": {
         "sha256": "9719098e151e25c36183cb8f5487304ebad4439d746dde8dcf1562fb849ea56e"
@@ -33462,7 +33486,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/clusterrole-seabank-controller-manager-role.yaml",
       "digest": {
-        "sha256": "b66218bd51845e7f6e27987b5462cc45bcbb07ec275a72de31409369081c5c55"
+        "sha256": "e1ced5652a4a3854b46dcf539deab39fe5ce1e328fad253e5ff2c4f1d19b9704"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33484,9 +33508,25 @@
       "task": "tidepool:seabank-controller:slice"
     },
     {
+      "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-atespaces.substrate.holos.run.yaml",
+      "digest": {
+        "sha256": "58848f04a2b0f15602df39d34ae4345dc2cb5a0b81142f02ef8d269cce8b3b5b"
+      },
+      "component": "tidepool:seabank-controller",
+      "task": "tidepool:seabank-controller:slice"
+    },
+    {
       "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-clients.keycloak.holos.run.yaml",
       "digest": {
-        "sha256": "2433a51acfcc405873401f04a865539496292473e6630e14b8aaa6c5f48e8e1d"
+        "sha256": "129647509e9ee135e020fba5600b64324de81f0e56c47f2c4a7189138525a68f"
+      },
+      "component": "tidepool:seabank-controller",
+      "task": "tidepool:seabank-controller:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-groupattributes.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "27cea927616b388821744cb7a27c843cbe50f6594876a743309775e2c3446cb3"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33494,7 +33534,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-groupmemberships.keycloak.holos.run.yaml",
       "digest": {
-        "sha256": "e745502fda9547b89ed16f4a75dfe14739e731ec2fbad1e4c6c9a3db72b1fceb"
+        "sha256": "19ce409d1d587d37e3ae1cf2464f2fb0f29f16f0bd6c2ae7477e1b43afb1d498"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33502,7 +33542,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-groups.keycloak.holos.run.yaml",
       "digest": {
-        "sha256": "3b8ca5d967ffe2720db9a21aef7131eb8319360585c5992228cc9c8ff030e0a1"
+        "sha256": "2def6ee3672bf811ddca2420f5a41cdf83fb10521a83383d7fa12565212fd43c"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33518,7 +33558,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-organizations.quay.holos.run.yaml",
       "digest": {
-        "sha256": "6bc36a863793ab7fbcf82cc393820a64aacbd476a6517aeade15173d510f941c"
+        "sha256": "fed4ccd755e7c1846ef01a858c0e8bafd1229fcdbc99fcb328bfc1317898ee42"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33542,7 +33582,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/customresourcedefinition-users.keycloak.holos.run.yaml",
       "digest": {
-        "sha256": "9f3217d7e43bc9e6e35ddd87289b317575ce1849b2b2415237e468301204ecd7"
+        "sha256": "1737813f66d5c9e14258127bfba7b87280a859e4b0daf5ce8c5a90e4f216bea7"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -33550,7 +33590,7 @@
     {
       "path": "clusters/tidepool/components/seabank-controller/deployment-seabank-controller-manager.yaml",
       "digest": {
-        "sha256": "618a8246ccf7e473f858ab8f2d1c337da9f9b621ed6b459a2d2ac44ad20fdcd1"
+        "sha256": "2319b26fe91e157d976bf32c5f79eaee6134b3e8eb99414d5d31bb7782d50e89"
       },
       "component": "tidepool:seabank-controller",
       "task": "tidepool:seabank-controller:slice"
@@ -34526,7 +34566,7 @@
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
-        "sha256": "b31fb89282ef7039d36ada2cdf0b562ace5a45f9a70cc9dddf0dcc9dc14d38bd"
+        "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -34652,6 +34692,14 @@
       "task": "tidepool:substrate:slice"
     },
     {
+      "path": "clusters/tidepool/components/substrate/role-seabank-controller-ate-client-token.yaml",
+      "digest": {
+        "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
+      },
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
+    },
+    {
       "path": "clusters/tidepool/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
@@ -34695,6 +34743,14 @@
       "path": "clusters/tidepool/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
+      },
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
+      "digest": {
+        "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"

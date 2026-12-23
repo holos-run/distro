@@ -925,7 +925,7 @@ version's digest, then writes the version and the digest into each cluster
 named, all or none, and checks the pins again:
 
 ```sh
-go run ./cmd/verify-pins bump holosController 0.24.1 marina
+go run ./cmd/verify-pins bump holosController 0.32.1 marina
 ```
 
 It does not vendor the release or render, so it does not read `deploy/`,
@@ -1193,7 +1193,7 @@ entries have no hand step.
 | `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
-| `seabank-controller` | The platform controller, holos-controller 0.24.1 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
+| `seabank-controller` | The platform controller, holos-controller at the cluster's pin from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its CRDs and the private root in its trust; no resources of its kinds |
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, a password for each person who signs in to it, the `User`s `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.22.0 from `holos-run/authenticator`, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
@@ -2825,7 +2825,7 @@ unset u p
 The platform's realm is `default`, issuer
 `https://keycloak.treasury.bank.internal/realms/default`. It is not part of
 the brand: every distribution names its realm `default`, and the issuer's
-host tells them apart (ADR 0002). holos-controller 0.24.1, the platform
+host tells them apart (ADR 0002). holos-controller, the platform
 controller, has no kind for a realm, a client scope or a protocol mapper, nor a
 field for the device grant, so the realm comes in two halves (interview Q50):
 
@@ -2931,13 +2931,13 @@ curl -s --cacert root.pem -H "Authorization: Bearer $t" https://keycloak.$domain
 ```
 
 Two components. `seabank-controller`, from `components/holos-controller`,
-is the manager, holos-controller from `holos-run/controller` at tag
-`v0.24.1`: all eight CRDs (`keycloak.holos.run`,
+is the manager, holos-controller from `holos-run/controller` at the tag of
+the cluster's pin: all its CRDs (`keycloak.holos.run`,
 `quay.holos.run`, `security.holos.run`; the manager starts a controller for
 every kind) with `Prune=false,Delete=false`, its RBAC and its Deployment,
 vendored unmodified in `components/holos-controller/vendor/<version>/`, with the
-image set to `ghcr.io/holos-run/holos-controller:v0.24.1`
-pinned by digest. From 0.25.0, which marina pins, the release has a ninth
+image set to `ghcr.io/holos-run/holos-controller:v<version>`
+pinned by digest. From 0.25.0, the release has a ninth
 CRD, `substrate.holos.run`'s `Atespace`, and on a cluster whose claims get an
 atespace the manager runs its reconciler for `ate-system` (Checking a
 project, The Atespace beside the hook Job). The release names its namespace
