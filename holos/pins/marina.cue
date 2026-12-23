@@ -109,8 +109,8 @@ pins: marina: {
 	// what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.24.0"
-		digest:  "sha256:dadd604895582467bacbe7d5189461f74496bf6f075e9eac23c41952dae276c8"
+		version: "0.25.0"
+		digest:  "sha256:c2694be9f1298f5225fa70acd275cd42344f67d91d3279fd3fd1211e97a5059f"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

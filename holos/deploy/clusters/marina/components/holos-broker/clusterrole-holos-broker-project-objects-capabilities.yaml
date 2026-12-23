@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+        console.holos.run/aggregate-to-holos-broker-project-objects: "true"
+    name: holos-broker-project-objects-capabilities
+rules:
+    - apiGroups:
+        - api.holos.run
+      resources:
+        - staticsites
+      verbs:
+        - get
+        - list
+        - watch

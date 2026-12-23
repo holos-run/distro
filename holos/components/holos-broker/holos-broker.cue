@@ -155,6 +155,36 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// What the projects made with the capabilities (B.projectObjects): the
+	// broker reads each kind that a Capability lists. The aggregation
+	// controller writes the rules of the bound role. This does not render
+	// them, since Argo CD would see an empty list as a difference.
+	if B.projectObjects.enabled {
+		ClusterRole: (B.projectObjects.aggregate): {
+			metadata: labels: B.labels
+			aggregationRule: clusterRoleSelectors: [{matchLabels: (B.projectObjects.label): "true"}]
+		}
+		ClusterRoleBinding: (B.projectObjects.aggregate): {
+			metadata: labels: B.labels
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     B.projectObjects.aggregate
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+		if len(B.projectObjects.kinds) > 0 {
+			ClusterRole: (B.projectObjects.role): {
+				metadata: labels: B.labels & {(B.projectObjects.label): "true"}
+				rules: [for GROUP, R in B.projectObjects.kinds {
+					apiGroups: [GROUP]
+					resources: list.SortStrings([for RESOURCE, _ in R {RESOURCE}])
+					verbs: ["get", "list", "watch"]
+				}]
+			}
+		}
+	}
+
 	// A deleted project's certificate Secret, where the cluster has static
 	// sites: RBAC cannot hold a right to a form of name, so the policy does.
 	if B.sites.enabled {
