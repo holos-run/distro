@@ -60,7 +60,9 @@ import (
 //     the emergency update (emergencyUpdate).
 //
 //   - where the cluster runs the Holos API, its Capability objects, read,
-//     in the Holos API's namespace and in no other (capabilities).
+//     in the Holos API's namespace and in no other (capabilities); and the
+//     kinds that those capabilities list, read in every namespace, to report
+//     what a project made (projectObjects).
 //
 //   - on a cluster with static sites, in the ingress Gateway's namespace, the
 //     delete of Secrets, which a policy holds to the ones of console projects'
@@ -169,6 +171,41 @@ HolosBroker: {
 		connector: {
 			url: [if Cluster.broker.connector.url != _|_ {Cluster.broker.connector.url}, "\(HolosAPI.url)/mcp"][0]
 			cloudReachable: Cluster.broker.connector.cloudReachable
+		}
+	}
+
+	// projectObjects is the broker's read of what the projects made with the
+	// capabilities (the Capability_Catalog planning project,
+	// the-broker-reports-what-a-project-made). A Capability can list a kind
+	// (#Capability.lists, clusters.cue), and the broker, from 0.25.0, reports
+	// each project's objects of it: the names, and the values of the fields
+	// that the list and the forms name. It reads the kinds in full, and its
+	// rule and its own tests hold what leaves the cluster to those fields.
+	//
+	//   - aggregate is the ClusterRole that is bound to the broker. It has no
+	//     rule of its own: it is every ClusterRole with label. A package that
+	//     brings a Capability with a list brings such a role for the kinds. A
+	//     kind without one is not reported, and the broker says so in its
+	//     condition ProjectObjectsReported.
+	//   - role is the one of the kinds that the capabilities of clusters.cue
+	//     list (HolosAPI.capabilities), kinds, so a list there needs no more
+	//     than itself.
+	//
+	// rendertest's TestHolosBrokerObjectRoles holds every role with the label
+	// to the read of a kind that a Capability can name, which no kind of
+	// Kubernetes is, and to no Secret.
+	projectObjects: {
+		let V = strings.Split(version, ".")
+		enabled:   capabilities.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 25)
+		aggregate: "holos-broker-project-objects"
+		role:      "holos-broker-project-objects-capabilities"
+		label:     "console.holos.run/aggregate-to-holos-broker-project-objects"
+		kinds: {
+			if enabled {
+				for _, C in HolosAPI.capabilities if C.lists != _|_ {
+					for L in C.lists {(L.group): (L.resource): true}
+				}
+			}
 		}
 	}
 

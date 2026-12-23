@@ -39,7 +39,9 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // ClusterRoles, which the policy holos-broker-release-deletes holds to the
 // owners' RoleBinding and the writes identity grant; and its own Secret,
 // its status ConfigMap and the ConfigMap of its placements; and what the
-// cluster offers its projects, in the Holos API's namespace; and the delete of
+// cluster offers its projects, in the Holos API's namespace, with the kinds
+// that those capabilities list, by the aggregated role
+// holos-broker-project-objects; and the delete of
 // Secrets in the ingress Gateway's namespace, which the policy
 // holos-broker-sites-secrets holds to the ones of console projects'
 // certificates; and, unless the
@@ -54,6 +56,7 @@ var brokerRightsGolden = []string{
 	"<each root's namespace>: console.holos.run/holosagents [holos-agent] delete",
 	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
+	"cluster: api.holos.run/staticsites get,list,watch",
 	"cluster: configmaps [holos-project-adoption] get",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: namespaces get,patch",
@@ -136,10 +139,13 @@ func brokerRights(t *testing.T, cluster string) []string {
 			lines = append(lines, fmt.Sprintf("%s: %s %s, not in the render", where, ref["kind"], ref["name"]))
 			continue
 		}
-		if role["aggregationRule"] != nil {
-			lines = append(lines, fmt.Sprintf("%s: %s %s aggregates other roles", where, ref["kind"], ref["name"]))
-		}
 		rules, _ := role["rules"].([]any)
+		if role["aggregationRule"] != nil {
+			for _, r := range aggregated(t, objs, role) {
+				more, _ := r["rules"].([]any)
+				rules = append(rules, more...)
+			}
+		}
 		for _, r := range rules {
 			rule := r.(map[string]any)
 			verbs := strs(rule["verbs"])
@@ -163,6 +169,34 @@ func brokerRights(t *testing.T, cluster string) []string {
 	}
 	sort.Strings(lines)
 	return slices.Compact(lines)
+}
+
+// aggregated are the ClusterRoles that role aggregates, by the labels its
+// selectors name. It knows no other form of selector.
+func aggregated(t *testing.T, objs []map[string]any, role map[string]any) []map[string]any {
+	t.Helper()
+	selectors, _ := field(role, "aggregationRule", "clusterRoleSelectors").([]any)
+	if len(selectors) == 0 {
+		t.Fatalf("ClusterRole %s aggregates by no selector", meta(role)["name"])
+	}
+	var out []map[string]any
+	for _, sel := range selectors {
+		want, _ := sel.(map[string]any)["matchLabels"].(map[string]any)
+		if len(want) == 0 || len(sel.(map[string]any)) != 1 {
+			t.Fatalf("ClusterRole %s aggregates by %v, not by labels alone", meta(role)["name"], sel)
+		}
+		for _, o := range ofKind(objs, "ClusterRole") {
+			labels, _ := meta(o)["labels"].(map[string]any)
+			match := true
+			for k, v := range want {
+				match = match && labels[k] == v
+			}
+			if match {
+				out = append(out, o)
+			}
+		}
+	}
+	return out
 }
 
 // bindsBroker is whether binding b names the broker's account, by its
@@ -202,6 +236,67 @@ func roleIn(objs []map[string]any, kind, name, namespace string) map[string]any 
 		return o
 	}
 	return nil
+}
+
+// brokerObjectsLabel is the label of the ClusterRoles that let the broker read
+// what the projects made (HolosBroker.projectObjects).
+const brokerObjectsLabel = "console.holos.run/aggregate-to-holos-broker-project-objects"
+
+// TestHolosBrokerObjectRoles holds every ClusterRole with brokerObjectsLabel,
+// in every cluster's render, to the read of kinds by name, of a group that a
+// Capability can name: no wildcard, and no kind of Kubernetes, so no Secret
+// and no Namespace. It also holds the bound role to render no rules, and the
+// label to roles of the platform's own: a role of a ResourceGraphDefinition,
+// which KRO writes for a project, has it nowhere.
+func TestHolosBrokerObjectRoles(t *testing.T) {
+	entries, err := os.ReadDir("../deploy/clusters")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$`)
+	found := 0
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		objs := decodeAll(t, "../deploy/clusters/"+e.Name()+"/components")
+		for _, def := range ofKind(objs, "ResourceGraphDefinition") {
+			if b, _ := json.Marshal(def); strings.Contains(string(b), brokerObjectsLabel) {
+				t.Errorf("%s: the definition %s writes the label %s", e.Name(), meta(def)["name"], brokerObjectsLabel)
+			}
+		}
+		for _, o := range ofKind(objs, "ClusterRole") {
+			if meta(o)["name"] == "holos-broker-project-objects" {
+				if _, ok := o["rules"]; ok || o["aggregationRule"] == nil {
+					t.Errorf("%s: holos-broker-project-objects renders rules, or aggregates none", e.Name())
+				}
+			}
+			labels, _ := meta(o)["labels"].(map[string]any)
+			if _, ok := labels[brokerObjectsLabel]; !ok {
+				continue
+			}
+			rules, _ := o["rules"].([]any)
+			for _, r := range rules {
+				found++
+				rule := r.(map[string]any)
+				verbs := strs(rule["verbs"])
+				sort.Strings(verbs)
+				ok := slices.Equal(verbs, []string{"get", "list", "watch"}) && len(rule) == 3 && len(strs(rule["apiGroups"])) > 0
+				for _, g := range strs(rule["apiGroups"]) {
+					ok = ok && group.MatchString(g) && g != "k8s.io" && !strings.HasSuffix(g, ".k8s.io")
+				}
+				for _, res := range strs(rule["resources"]) {
+					ok = ok && res != "" && !strings.ContainsAny(res, "*/")
+				}
+				if !ok {
+					t.Errorf("%s: ClusterRole %s gives the broker %v, want get, list and watch on a kind that a Capability can name", e.Name(), meta(o)["name"], rule)
+				}
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no cluster lets the broker read a kind that a capability lists")
+	}
 }
 
 // TestHolosBrokerRights checks the broker's rights and the policy that
@@ -249,6 +344,15 @@ func TestHolosBrokerRights(t *testing.T) {
 	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": brokerAccount, "namespace": brokerNamespace}})
 
 	for _, o := range committed(t, "holos-broker") {
+		if o["aggregationRule"] != nil {
+			var rules []any
+			for _, r := range aggregated(t, committed(t, "holos-broker"), o) {
+				more, _ := r["rules"].([]any)
+				rules = append(rules, more...)
+			}
+			o["rules"] = rules
+			delete(o, "aggregationRule")
+		}
 		switch o["kind"] {
 		case "ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
 			s.create(o)
@@ -319,6 +423,18 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker lists the capabilities of another namespace", 403, "GET", capabilities("by-hand"), nil, "", "")
 	expect("the broker lists the capabilities of the cluster", 403, "GET", "/apis/api.holos.run/v1alpha1/capabilities", nil, "", "")
 	expect("the broker reads a Secret of the Holos API", 403, "GET", secrets("holos-api")+"/x", nil, "", "")
+
+	// What a project made with a capability that lists a kind, by the
+	// aggregated role, whose rules the controller of this test's API server
+	// does not write, so the test writes them. It reads the kind anywhere,
+	// changes nothing of it, and reads no other kind of the Holos API.
+	sites := func(ns string) string { return "/apis/api.holos.run/v1alpha1/namespaces/" + ns + "/staticsites" }
+	expect("the broker lists the static sites", 404, "GET", "/apis/api.holos.run/v1alpha1/staticsites", nil, "", "")
+	expect("the broker watches the static sites", 404, "GET", "/apis/api.holos.run/v1alpha1/staticsites?watch=true", nil, "", "")
+	expect("the broker reads one", 404, "GET", sites("acme")+"/x", nil, "", "")
+	expect("the broker deletes a static site", 403, "DELETE", sites("acme")+"/x", nil, "", "")
+	expect("the broker patches a static site", 403, "PATCH", sites("acme")+"/x", map[string]any{"spec": map[string]any{}}, merge, "")
+	expect("the broker reads the stacks", 403, "GET", "/apis/api.holos.run/v1alpha1/stacks", nil, "", "")
 
 	// The mark, and nothing else of a Namespace.
 	label := func(v any) map[string]any {
