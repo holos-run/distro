@@ -70,8 +70,18 @@ import (
 		//
 		//   - workloads: agent-substrate runs each Workload as one actor
 		//     (Capabilities.controller), and needs pins.capabilities.controller.
-		provider: *"none" | "agent-substrate"
-		if ID != "workloads" {
+		//   - pull-request-previews: temporal runs each Preview as a workflow of
+		//     the Temporal worker (Capabilities.previews). It needs
+		//     pins.capabilities.worker, workloads with a provider, and previews,
+		//     below.
+		provider: *"none" | "agent-substrate" | "temporal"
+		if ID == "workloads" {
+			provider: "none" | "agent-substrate"
+		}
+		if ID == "pull-request-previews" {
+			provider: "none" | "temporal"
+		}
+		if !list.Contains(["workloads", "pull-request-previews"], ID) {
 			provider: "none"
 		}
 
@@ -86,6 +96,32 @@ import (
 			enabledProjects: [...#DNSLabel]
 		}
 		contact!: strings.MaxRunes(253)
+	}
+
+	// previews connect repositories to projects, for pull-request-previews: by
+	// the project's name, and then by the source's, each PreviewSource that the
+	// cluster has (docs/pull-request-previews-sources.md). To end a source, take
+	// it out first and leave the project, whose entry is the worker's right to
+	// clean up there. Take the project out when it has no Preview left.
+	previews: {
+		// app is the slug of the GitHub App that the worker acts as, which is
+		// installed on each repository. No other system uses it.
+		app: #DNSLabel | *"holos-capability-previews"
+		projects: [#DNSLabel]: [strings.MaxRunes(40) & #DNSLabel]: {
+			repository!: =~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9_.]+$"
+			baseBranch!: strings.MaxRunes(255) & =~"^[A-Za-z0-9_][-A-Za-z0-9_./]*$"
+			recipe:      =~"[.]ya?ml$" | *".holos/preview.yaml"
+			eligible?: {
+				authors?: [...string]
+				label?: strings.MinRunes(1) & strings.MaxRunes(50)
+			}
+			secrets?: [...{name!: #DNSLabel, secretRef!: name!: string}]
+			limits: {
+				previews!: int & >=1 & <=100
+				imagePrefixes!: [_, ...] & [...=~"/$"]
+				hosts?: [...string]
+			}
+		}
 	}
 
 	limits: {
@@ -1766,7 +1802,22 @@ clusters: marina: {
 					contact: "the platform team"
 				}
 			}
-			workloads: provider: "agent-substrate"
+			workloads: provider:               "agent-substrate"
+			"pull-request-previews": provider: "temporal"
+		}
+		// The small app that the previews are tried with
+		// (the-preview-workflow-for-a-small-app). A pull request to it gets a
+		// running copy in capability-lab.
+		previews: projects: "capability-lab": {
+			test: {
+				repository: "https://github.com/holos-run/preview-test"
+				baseBranch: "main"
+				eligible: label: "preview"
+				limits: {
+					previews: 2
+					imagePrefixes: ["ghcr.io/holos-run/"]
+				}
+			}
 		}
 		// Room for Onyx, the largest app that they are written for: five
 		// containers, 2 CPUs and 8 GiB in one workload.

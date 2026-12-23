@@ -841,6 +841,29 @@ import (
 			}
 		}
 
+		// The right of capabilities-worker in the namespace of a claim whose
+		// repositories get previews (Capabilities.previews): to make the previews
+		// and their workloads. It reads no Secret there.
+		if Capabilities.previews.projects[NAME] != _|_ {
+			let P = Capabilities.previews
+			RoleBinding: "\(NAME)-\(P.projectRole)": {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     P.projectRole
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      P.serviceAccount
+					namespace: P.namespace
+				}]
+			}
+		}
+
 		// The owners' and the editors' kubectl sign-in as objects of the
 		// claim's own, where the authenticator's pin gate is on
 		// (PlatformAuthenticator.groupGrants), in place of an entry in the two
