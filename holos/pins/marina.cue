@@ -262,16 +262,17 @@ pins: marina: {
 	// something. From 5ce75d0 a site is shared with a person until a time,
 	// which needs that commit's config/; its site server is 8531b86's.
 	// From 2dbfaf2 it counts a capability that a project's owners enabled as
-	// one the project may use; its config/ is 5ce75d0's.
+	// one the project may use. From 1c70445 a Capability may have lists and
+	// forms, which holos-api does not read.
 	holosAPI: {
-		config:  "5ce75d0f173f457146b749af4623d5d0dcb6b633"
+		config:  "1c704451a8b3b907acd62977810027e9e293e29e"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version:       "2dbfaf2"
-		digest:        "sha256:7deb4906fcb0d708a04b236be3830085ca36cb57518007f2ed00c7beb0d931b5"
+		version:       "1c70445"
+		digest:        "sha256:8b6f91b6bd07b601e927739a7f8e02d2dedb758813d32fef857b84cb0b0339c3"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
