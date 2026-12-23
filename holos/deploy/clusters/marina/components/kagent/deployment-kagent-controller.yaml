@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
-    helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
+    app.kubernetes.io/version: 0.0.0-holos.20261223.30aa55b
+    helm.sh/chart: kagent-0.0.0-holos.20261223.30aa55b
   name: kagent-controller
   namespace: kagent
 spec:
@@ -21,7 +21,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: 4b37c4fad92de9ee2b4aa37ec21a1951a5b780dbd7357ce9a5477fc7278472d0
+        checksum/configmap: 46cd05bb5d30b5103c881e778f250abf405436c69bfdd2507a6832ee10f15c6b
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent
@@ -47,12 +47,15 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261217.9214250@sha256:bedb3d5af502a2f58ae84ab243825d62e206000762a89e7afe7a06c0c179825d
+        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261223.30aa55b@sha256:1854eb3bf69db5cb0e9d8437ae531aac3b4f44256fb660704a04d29862f365ec
         imagePullPolicy: IfNotPresent
         name: controller
         ports:
         - containerPort: 8083
           name: http
+          protocol: TCP
+        - containerPort: 8444
+          name: https
           protocol: TCP
         readinessProbe:
           httpGet:
@@ -73,11 +76,12 @@ spec:
             - ALL
           readOnlyRootFilesystem: true
         startupProbe:
+          failureThreshold: 120
           httpGet:
             path: /health
             port: http
-          initialDelaySeconds: 15
-          periodSeconds: 15
+          periodSeconds: 5
+          timeoutSeconds: 1
         volumeMounts:
         - mountPath: /etc/kagent
           name: controller-config
@@ -97,6 +101,9 @@ spec:
         - mountPath: /run/substrate-podidentity
           name: substrate-podidentity
           readOnly: true
+        - mountPath: /run/kagent-controller-tls
+          name: controller-tls
+          readOnly: true
         - mountPath: /etc/private-ca
           name: private-ca
           readOnly: true
@@ -105,6 +112,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       serviceAccountName: kagent-controller
+      terminationGracePeriodSeconds: 180
       volumes:
       - configMap:
           name: kagent-controller
@@ -148,8 +156,15 @@ spec:
           sources:
           - podCertificate:
               credentialBundlePath: credential-bundle.pem
-              keyType: ECDSAP256
+              keyType: ECDSAP384
               signerName: podidentity.podcert.ate.dev/identity
+      - name: controller-tls
+        projected:
+          sources:
+          - podCertificate:
+              credentialBundlePath: credential-bundle.pem
+              keyType: ECDSAP384
+              signerName: servicedns.podcert.ate.dev/identity
       - configMap:
           name: private-ca
         name: private-ca

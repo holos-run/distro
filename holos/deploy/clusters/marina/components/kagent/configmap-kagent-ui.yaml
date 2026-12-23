@@ -1,8 +1,15 @@
 apiVersion: v1
 data:
   KAGENT_UI_API_BASE_URL: /api
+  KAGENT_UI_CHART_VERSION: 0.0.0-holos.20261223.30aa55b
+  KAGENT_UI_HARNESS_SNAPSHOT_LOCATION: s3://ate-snapshots/kagent/
+  KAGENT_UI_HARNESS_WORKER_POOL: kagent-default
+  KAGENT_UI_INSTALL_NAMESPACE: kagent
+  KAGENT_UI_RELEASE_NAME: kagent
+  KAGENT_UI_RELEASE_NAMESPACE: kagent
   KAGENT_UI_SSO_REDIRECT_PATH: /oauth2/start
   KAGENT_UI_STREAM_TIMEOUT_MS: "1800000"
+  KAGENT_UI_TOOL_SERVER: kagent-tool-server
 kind: ConfigMap
 metadata:
   labels:
@@ -10,7 +17,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
-    helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
+    app.kubernetes.io/version: 0.0.0-holos.20261223.30aa55b
+    helm.sh/chart: kagent-0.0.0-holos.20261223.30aa55b
   name: kagent-ui
   namespace: kagent

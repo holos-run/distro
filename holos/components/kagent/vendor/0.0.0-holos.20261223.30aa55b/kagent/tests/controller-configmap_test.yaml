@@ -1,0 +1,398 @@
+suite: explicit controller configuration
+templates:
+  - controller-configmap.yaml
+  - controller-deployment.yaml
+tests:
+  - it: configures Actor JWT discovery with the Substrate trust bundle
+    template: controller-configmap.yaml
+    set:
+      controller.substrateClientCertificate.enabled: true
+      config.substrate.actorJwtIssuer: https://actors.example
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'actorJwtIssuer: https://actors.example'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'caFile: /run/substrate-servicedns/trust-bundle.pem'
+
+  - it: forwards the built-in bash setting to runtime defaults
+    template: controller-configmap.yaml
+    set:
+      config.runtimeDefaults.builtinTools.disableBash: true
+      config.runtimeDefaults.builtinTools.disableFileSearch: true
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'disableBash: true'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'disableFileSearch: true'
+
+  - it: uses full service DNS names for runtime egress
+    template: controller-configmap.yaml
+    set:
+      global.clusterDomain: null
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'controlPlaneUrl: http://RELEASE-NAME-controller.NAMESPACE.svc.cluster.local:8083'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'gatewayUrl: http://RELEASE-NAME-controller.NAMESPACE.svc.cluster.local:8083'
+
+  - it: supports a custom Kubernetes DNS domain
+    template: controller-configmap.yaml
+    set:
+      global.clusterDomain: cluster.example
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'controlPlaneUrl: http://RELEASE-NAME-controller.NAMESPACE.svc.cluster.example:8083'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'clusterDomain: cluster.example'
+
+  - it: mounts one config document and secret files
+    template: controller-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --config=/etc/kagent/controller.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: controller-config
+            mountPath: /etc/kagent
+            readOnly: true
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[0].secret.name
+          value: kagent-postgres-readwrite
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[1].secret.name
+          value: kagent-postgres-owner
+      - notExists:
+          path: spec.template.spec.volumes[1].projected.sources[2].secret.name
+
+  - it: retains only file references in application config
+    template: controller-configmap.yaml
+    set:
+      controller.push.signing.secretName: tenant-signing
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'urlFile: /etc/kagent/secrets/database-readwrite-url'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'urlFile: /etc/kagent/secrets/database-owner-url'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'signingPrivateKeyFile: /etc/kagent/secrets/push-private-key.pem'
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: 'apiVersion:|kind:|KAGENT_|OTEL_'
+
+  - it: configures separate current and previous signing files
+    template: controller-configmap.yaml
+    set:
+      controller.push.signing.secretName: current-key
+      controller.push.signing.previousSecretName: previous-key
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'signingPrivateKeyFile: /etc/kagent/secrets/push-private-key.pem'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'previousSigningPrivateKeyFile: /etc/kagent/secrets/push-previous-private-key.pem'
+
+  - it: projects the previous Secret optionally while requiring current
+    template: controller-deployment.yaml
+    set:
+      controller.push.signing.secretName: current-key
+      controller.push.signing.previousSecretName: previous-key
+    asserts:
+      - notExists:
+          path: spec.template.spec.volumes[1].projected.sources[2].secret.optional
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[3].secret
+          value:
+            name: previous-key
+            optional: true
+            items:
+              - key: private-key.pem
+                path: push-previous-private-key.pem
+
+  - it: overrides previous CSI path independently of current
+    template: controller-configmap.yaml
+    set:
+      config.push.signingPrivateKeyFile: /csi/current.pem
+      config.push.previousSigningPrivateKeyFile: /csi/previous.pem
+      controller.push.signing.previousSecretName: previous-key
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'signingPrivateKeyFile: /csi/current.pem'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'previousSigningPrivateKeyFile: /etc/kagent/secrets/push-previous-private-key.pem'
+
+  - it: fails rendering when a previous signing Secret has no current key
+    template: controller-deployment.yaml
+    set:
+      controller.push.signing.previousSecretName: previous-key
+    asserts:
+      - failedTemplate:
+          errorMessage: push signing with a previous key requires controller.push.signing.secretName or config.push.signingPrivateKeyFile
+
+  - it: omits default-off feature flags so older releases can read the config
+    template: controller-configmap.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: automaticRecovery
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: idleTimeout
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: incrementalArtifactSaves
+  - it: renders the runtime idle timeout when set
+    template: controller-configmap.yaml
+    set:
+      config.runtimeDefaults.idleTimeout: 60s
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'idleTimeout: 60s'
+  - it: renders automatic recovery when enabled
+    template: controller-configmap.yaml
+    set:
+      config.sessions.automaticRecovery: true
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'automaticRecovery: true'
+  - it: renders incremental artifact saves when enabled
+    template: controller-configmap.yaml
+    set:
+      config.sessions.incrementalArtifactSaves: true
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'incrementalArtifactSaves: true'
+  - it: renders the automatic recovery interval when set
+    template: controller-configmap.yaml
+    set:
+      config.sessions.automaticRecovery: true
+      config.sessions.automaticRecoveryInterval: 30s
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'automaticRecoveryInterval: 30s'
+  - it: preserves explicit false and zero duration
+    template: controller-configmap.yaml
+    set:
+      config.sessions.idleTtl: 0s
+      config.metrics.secure: false
+      config.kubernetes.leaderElection: false
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'idleTtl: 0s'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'secure: false'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'leaderElection: false'
+
+  - it: serializes telemetry for controller and runtimes independently
+    template: controller-configmap.yaml
+    set:
+      config.telemetry.traces.endpoint: http://controller-collector:4317
+      config.runtimeDefaults.telemetry.logs.endpoint: http://runtime-collector:4318/v1/logs
+      config.runtimeDefaults.telemetry.logs.protocol: http/protobuf
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'endpoint: http://controller-collector:4317'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'endpoint: http://runtime-collector:4318/v1/logs'
+
+  - it: uses explicitly configured secret names
+    template: controller-deployment.yaml
+    set:
+      database.postgres.readWriteConnectionStringSecretRef.name: tenant-readwrite
+      database.postgres.readWriteConnectionStringSecretRef.key: url
+      database.postgres.ownerConnectionStringSecretRef.name: tenant-owner
+      database.postgres.ownerConnectionStringSecretRef.key: url
+      controller.push.signing.secretName: tenant-signing
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[0].secret
+          value:
+            name: tenant-readwrite
+            items:
+              - key: url
+                path: database-readwrite-url
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[1].secret
+          value:
+            name: tenant-owner
+            items:
+              - key: url
+                path: database-owner-url
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[2].secret.name
+          value: tenant-signing
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[2].secret.items[0]
+          value:
+            key: private-key.pem
+            path: push-private-key.pem
+
+  - it: configures both database logins with their roles
+    template: controller-configmap.yaml
+    set:
+      config.database.owner.role: tenant_owner
+      config.database.readWrite.role: tenant_readwrite
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'owner:\n\s+role: tenant_owner\n\s+urlFile: /etc/kagent/secrets/database-owner-url'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'readWrite:\n\s+role: tenant_readwrite\n\s+urlFile: /etc/kagent/secrets/database-readwrite-url'
+
+  - it: omits the owner login's file when migrations are skipped
+    template: controller-configmap.yaml
+    set:
+      config.database.skipMigrations: true
+    asserts:
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: 'database-owner-url'
+
+  - it: leaves push JWT signing disabled by default
+    template: controller-configmap.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: 'signingPrivateKeyFile:'
+
+  - it: uses explicit database and extension schemas
+    template: controller-configmap.yaml
+    set:
+      config.database.schema: tenant
+      config.database.vectorSchema: public
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'schema: tenant'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'vectorSchema: public'
+
+  - it: supplies process-local OTEL overrides
+    template: controller-deployment.yaml
+    set:
+      controller.env:
+        - name: OTEL_SDK_DISABLED
+          value: "true"
+      controller.envFrom:
+        - secretRef:
+            name: telemetry-credentials
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SDK_DISABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: telemetry-credentials
+
+  - it: uses ui.externalUrl as the push issuer when the UI is enabled
+    template: controller-configmap.yaml
+    set:
+      ui.enabled: true
+      ui.externalUrl: https://kagent.example.com
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'issuer: https://kagent.example.com'
+
+  - it: ignores ui.externalUrl as the push issuer when the UI is disabled
+    template: controller-configmap.yaml
+    set:
+      ui.enabled: false
+      ui.externalUrl: https://kagent.example.com
+    asserts:
+      - notMatchRegex:
+          path: data["controller.yaml"]
+          pattern: 'issuer: https://kagent.example.com'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'issuer: http://RELEASE-NAME-controller.NAMESPACE.svc.cluster.local:'
+
+  - it: serves TLS beside the plaintext port by default and keeps runtimes on the plaintext URL
+    template: controller-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'tls:\n\s+bindAddress: :8444\n\s+certFile: /run/kagent-controller-tls/credential-bundle.pem\n\s+keyFile: /run/kagent-controller-tls/credential-bundle.pem'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'bindAddress: :8083'
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'controlPlaneUrl: http://RELEASE-NAME-controller.NAMESPACE.svc.cluster.local:8083'
+
+  - it: points new runtime revisions at the TLS listener when config.runtimeDefaults.controlPlaneUrl names it
+    template: controller-configmap.yaml
+    set:
+      config.runtimeDefaults.controlPlaneUrl: https://RELEASE-NAME-controller.NAMESPACE.svc:8444
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'controlPlaneUrl: https://RELEASE-NAME-controller.NAMESPACE.svc:8444'
+
+  - it: binds the TLS listener to controller.tls.port
+    template: controller-configmap.yaml
+    set:
+      controller.tls.port: 9444
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'tls:\n\s+bindAddress: :9444'
+
+  - it: rejects a TLS port that is also the plaintext port
+    template: controller-deployment.yaml
+    set:
+      controller.tls.port: 8083
+    asserts:
+      - failedTemplate:
+          errorMessage: controller.tls.port must differ from the controller's plaintext port
+
+  - it: rejects a TLS port that is also the metrics port
+    template: controller-deployment.yaml
+    set:
+      controller.tls.port: 8443
+      controller.metrics.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: controller.tls.port must differ from the metrics port in config.metrics.bindAddress
+
+  - it: serves TLS and metrics together on the default ports
+    template: controller-configmap.yaml
+    set:
+      controller.metrics.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["controller.yaml"]
+          pattern: 'tls:\n\s+bindAddress: :8444'
