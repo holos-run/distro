@@ -338,6 +338,10 @@ pins: marina: {
 	capabilities: {
 		config:  "ce281228496c8b3487d4613466a989efd114a048"
 		enabled: true
+		worker: {
+			version: "bcf1d1c"
+			digest:  "sha256:84337df9e99efd5f5e75209084fc4ec1cd63804358336d9865c12cf348512ae6"
+		}
 	}
 
 	machinesAPI: {
