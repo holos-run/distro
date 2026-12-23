@@ -654,11 +654,15 @@ jobs:
       # platform team's own capability does not take: a cluster with no
       # holos-api, a kind of holos-api or of Kubernetes, and an exemption for
       # a person (holos/components/capability-admission.cue).
+      #
+      # TestDelegatedWritesBackends checks the Backends that take the
+      # console's records: the groups that each forwards, and the one workload
+      # that each admits (holos/components/holos-authenticator).
 
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -781,7 +785,10 @@ jobs:
       # and TestDelegatedWritesGrants the two delegated-writes
       # impersonators' constrained grants, with RBAC alone, as each account
       # presents its own token and the impersonation its Backend sends
-      # (holos/components/console-project-root); and TestHolosBrokerRights
+      # (holos/components/console-project-root); TestFormWriteGrants the same
+      # for the two impersonators of the console's forms, and the policy that
+      # holds them to a project's owners and editors
+      # (holos/components/holos-authenticator); and TestHolosBrokerRights
       # the platform broker's seeding Secret and the policy that holds its
       # patch of a Namespace to one label (holos/components/holos-broker).
       # TestCapabilityAdmission evaluates #CapabilityAdmission, the admission
@@ -798,7 +805,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

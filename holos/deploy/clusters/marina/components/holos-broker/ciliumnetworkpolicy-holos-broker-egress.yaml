@@ -41,6 +41,18 @@ spec:
                   protocol: TCP
                 - port: "8445"
                   protocol: TCP
+                - port: "8447"
+                  protocol: TCP
+        - toEndpoints:
+            - matchLabels:
+                gateway.networking.k8s.io/gateway-name: ingress
+                k8s:io.kubernetes.pod.namespace: istio-ingress
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+              serverNames:
+                - holos-api.marina.aavis.dev
     endpointSelector:
         matchLabels:
             app.kubernetes.io/name: holos-broker

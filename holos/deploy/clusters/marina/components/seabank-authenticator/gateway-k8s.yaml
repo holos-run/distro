@@ -80,6 +80,36 @@ spec:
         kind: HTTPRoute
       namespaces:
         from: Same
+    hostname: k8s-delegated-form-writes.seabank-authenticator.svc
+    name: delegated-form-writes
+    port: 8447
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-delegated-form-writes-tls
+      mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: k8s-delegated-site-writes.seabank-authenticator.svc
+    name: delegated-site-writes
+    port: 8448
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-delegated-site-writes-tls
+      mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
     hostname: k8s-holos-api.seabank-authenticator.svc
     name: holos-api
     port: 8446

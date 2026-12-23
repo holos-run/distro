@@ -1,0 +1,28 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: delegated-site-writes
+rules:
+- apiGroups:
+  - authentication.k8s.io
+  resources:
+  - users
+  - groups
+  verbs:
+  - impersonate:user-info
+- apiGroups:
+  - authentication.k8s.io
+  resources:
+  - userextras/delegated.holos.run/project
+  - userextras/delegated.holos.run/kind
+  - userextras/delegated.holos.run/name
+  - userextras/delegated.holos.run/request-id
+  - userextras/api.holos.run/client
+  verbs:
+  - impersonate:user-info
+- apiGroups:
+  - api.holos.run
+  resources:
+  - staticsites
+  verbs:
+  - impersonate-on:user-info:update

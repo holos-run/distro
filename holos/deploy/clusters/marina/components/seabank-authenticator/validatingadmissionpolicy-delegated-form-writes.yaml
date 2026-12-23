@@ -1,0 +1,45 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: delegated-form-writes
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '["delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k,
+      k in request.userInfo.?extra.orValue({}))'
+    name: delegated
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - api.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - staticsites
+      scope: Namespaced
+  validations:
+  - expression: variables.project == request.namespace && variables.kind == request.resource.resource
+      && variables.name == request.name
+    message: A change of a form is for the one object its record names.
+    messageExpression: '''form: the record is for '' + variables.kind + '' '' + variables.project
+      + ''/'' + variables.name + '', not '' + request.resource.resource + '' '' +
+      request.namespace + ''/'' + request.name + ''.'''
+    reason: Forbidden
+  - expression: namespaceObject.metadata.?labels['holos.run/project'].orValue('')
+      == request.namespace
+    message: A form changes only what is in the namespace of a project.
+    messageExpression: '''form: the namespace '' + request.namespace + '' is not a
+      project.'''
+    reason: Forbidden
+  variables:
+  - expression: request.userInfo.extra[?'delegated.holos.run/project'].orValue([]).join(',')
+    name: project
+  - expression: request.userInfo.extra[?'delegated.holos.run/kind'].orValue([]).join(',')
+    name: kind
+  - expression: request.userInfo.extra[?'delegated.holos.run/name'].orValue([]).join(',')
+    name: name

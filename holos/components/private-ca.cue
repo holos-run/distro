@@ -111,6 +111,17 @@ PrivateCA: requesters: {
 			}
 		}
 	}
+	// The hosts of the two Backends of the console's forms on the same Gateway,
+	// Service names, where the cluster takes forms
+	// (PlatformAuthenticator.formChanges).
+	(PlatformAuthenticator.namespace): {
+		for B in [PlatformAuthenticator.formChanges.writes, PlatformAuthenticator.formChanges.sites] {
+			(B.certificate): {
+				_rendered: PlatformAuthenticator.formChanges.enabled
+				dnsNames: [B.host]
+			}
+		}
+	}
 	// The Holos API's host on the same Gateway, a Service name, where the
 	// cluster turns on its impersonated writes (PlatformAuthenticator.holosAPI).
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.holosAPI.certificate): {

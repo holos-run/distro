@@ -585,6 +585,12 @@ import (
 		// the vendored config's writers' policy admits such a write.
 		// False or unset writes them as the server's ServiceAccount.
 		impersonation?: bool
+		// forms says the pinned image takes the record of a form of the
+		// console (--console-issuer) and changes a static site as the person
+		// it names, through a Backend of the authenticator
+		// (PlatformAuthenticator.formChanges), which then renders. It needs
+		// impersonation. False or unset, no form changes a static site.
+		forms?: bool
 	}
 
 	// capabilities is the commit of the private holos-run/capabilities whose

@@ -1,0 +1,41 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: delegated-form-writers
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '["delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k,
+      k in request.userInfo.?extra.orValue({}))'
+    name: delegated
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - api.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - staticsites
+      scope: Namespaced
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  validations:
+  - expression: request.userInfo.username in variables.members
+    message: Only an owner or an editor of the project may change what it made with
+      a form.
+    messageExpression: '''form: '' + request.userInfo.username + '' is not an owner
+      or an editor of project '' + request.namespace + '' with the role of the record.'''
+    reason: Forbidden
+  variables:
+  - expression: 'request.userInfo.groups.exists(g, g == ''oidc:/projects/'' + request.namespace
+      + ''/roles/owner'') ? [''owners''] : [''owners'', ''editors'']'
+    name: lists
+  - expression: variables.lists.map(l, params.?data[?l].orValue('').split('\n')).flatten().filter(e,
+      e != '').map(e, 'oidc:' + e.lowerAscii())
+    name: members

@@ -123,7 +123,8 @@ HolosBroker: {
 	// emergency update, that key (Cluster.broker.releaseKey); and, where the
 	// platform has a rule of its own of what the broker sends to the console,
 	// that rule (Cluster.broker.publishRule); and, where the cluster runs the
-	// Holos API, the namespace and the connector of it (capabilities). The broker
+	// Holos API, the namespace and the connector of it (capabilities), and the
+	// two addresses at which it makes a form's change (forms). The broker
 	// acts on claims and owner changes from 0.7.0, where the first four are
 	// set. That the platform opts out of the emergency update is no value the
 	// broker reads: it then holds no right to take one (emergencyUpdate).
@@ -149,6 +150,10 @@ HolosBroker: {
 			HOLOS_BROKER_HOLOS_API_NAMESPACE:       capabilities.namespace
 			HOLOS_BROKER_CONNECTOR_URL:             capabilities.connector.url
 			HOLOS_BROKER_CONNECTOR_CLOUD_REACHABLE: "\(capabilities.connector.cloudReachable)"
+		}
+		if forms.enabled {
+			HOLOS_BROKER_FORMS_BACKEND: forms.backend
+			HOLOS_BROKER_HOLOS_API_URL: forms.holosAPI
 		}
 	}
 
@@ -207,6 +212,19 @@ HolosBroker: {
 				}
 			}
 		}
+	}
+
+	// forms is how the broker, from 0.26.0, makes a change that a person filled
+	// in in a form of the console, as that person
+	// (PlatformAuthenticator.formChanges, which says where it is on): at
+	// backend, with the console's record, or for a StaticSite at the Holos API,
+	// holosAPI, whose host is host. It needs no right on the cluster for it:
+	// what a form can change is what the person can.
+	forms: {
+		enabled:  PlatformAuthenticator.formChanges.enabled
+		backend:  PlatformAuthenticator.formChanges.writes.url
+		holosAPI: HolosAPI.url
+		host:     strings.TrimPrefix(HolosAPI.url, "https://")
 	}
 
 	// gitProjects are the projects claimed in git on the cluster

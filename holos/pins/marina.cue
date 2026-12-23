@@ -109,8 +109,8 @@ pins: marina: {
 	// what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.25.0"
-		digest:  "sha256:c2694be9f1298f5225fa70acd275cd42344f67d91d3279fd3fd1211e97a5059f"
+		version: "0.26.0"
+		digest:  "sha256:1bf75442cec3577a6a1b35af338ef06238aeda4c6aabc6a43f5161d2834aaeac"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -272,16 +272,18 @@ pins: marina: {
 	// which needs that commit's config/; its site server is 8531b86's.
 	// From 2dbfaf2 it counts a capability that a project's owners enabled as
 	// one the project may use. From 1c70445 a Capability may have lists and
-	// forms, which holos-api does not read.
+	// forms, which holos-api does not read. From a1a05bb it takes the record of a
+	// form of the console for the viewers of a static site.
 	holosAPI: {
-		config:  "1c704451a8b3b907acd62977810027e9e293e29e"
+		config:  "a1a05bbfbc43c286e98b3678d0cd91a9b45883ea"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version:       "1c70445"
-		digest:        "sha256:8b6f91b6bd07b601e927739a7f8e02d2dedb758813d32fef857b84cb0b0339c3"
+		forms:         true
+		version:       "a1a05bb"
+		digest:        "sha256:a7da06118d4fd342a14eba21b7911d4946bf1181e49153a2ecc32c2c235055bf"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

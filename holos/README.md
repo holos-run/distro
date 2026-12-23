@@ -3509,13 +3509,32 @@ its own `Service`,
 `AuthorizationPolicy`; and a `NetworkPolicy` that admits only the broker's
 pods, in `holos-broker` with `app.kubernetes.io/name: holos-broker`
 (`DelegatedWrites.broker`), to its port. The `secrets-manager` policy leaves
-every port but the three restricted ones open; on a cluster without it, the
+every port but the restricted ones open; on a cluster without it, the
 `NetworkPolicy` `k8s-open-ports` does. Both name the person
 `oidc:<email>`, with `email_verified` required and `requirePrefix`, never
 forward `/platform/owners`, and map the record's `holos_project`,
 `holos_kind`, `holos_name` and `holos_request_id` to the extras
 `delegated.holos.run/project`, `kind`, `name` and `request-id`, which the
 header carries as `Impersonate-Extra-delegated.holos.run%2F<key>`.
+
+**The console's forms.** A person changes what a capability made by filling in
+one of its forms in the console, and the record of that change has the purpose
+`form-write`. A cluster has two more `Backend`s for them
+(`PlatformAuthenticator.formChanges`) where it has delegated writes,
+constrained impersonation, the Holos API with `holosAPI.forms` in its pin, and
+`holos-broker` 0.26.0 or later. It is on for marina.
+
+- **`delegated-form-writes`**, on
+  `k8s-delegated-form-writes.seabank-authenticator.svc` and port 8447, takes the
+  record from the broker, for a kind that the broker writes itself.
+- **`delegated-site-writes`**, on
+  `k8s-delegated-site-writes.seabank-authenticator.svc` and port 8448, takes it
+  from the Holos API alone, which writes every `StaticSite`. The broker presents
+  the record to the Holos API, which makes its checks and writes as the person.
+
+Both forward the one group that the record names, its project's owners or
+editors, so they have no `anyOf`. What holds them is the rights of their
+impersonators and an admission policy, below.
 
 Two site values, under `delegatedWrites` in the cluster's entry, set the
 issuer and the audience: `issuer`, the console's URL,
@@ -3532,7 +3551,7 @@ Where egress is blocked, each `Backend` stays `Programmed=False` with reason
 `DiscoveryFailed`, and the manager refuses every record at its host:
 
 ```bash
-kubectl -n seabank-authenticator get backend delegated-writes delegated-first-write \
+kubectl -n seabank-authenticator get backend \
   -o jsonpath='{range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Programmed")].reason}{"\n"}{end}'
 ```
 
@@ -3545,7 +3564,7 @@ host and a `reason`, such as `token_expired`, `wrong_audience` or
 kubectl -n seabank-authenticator logs deploy/seabank-authenticator | grep 'token refused'
 ```
 
-**What the two impersonators may do.** Each holds constrained
+**What the impersonators may do.** Each holds constrained
 impersonation grants alone (KEP-5284, on by default from Kubernetes 1.36),
 never the classic verb `impersonate`, which the API server tries last and
 which would let the account do anything the person may. The
@@ -3571,7 +3590,19 @@ RBAC alone:
   `project-root-writers` holds that to a root whose first owner is the
   person.
 
-The two are separate accounts because RBAC unions grants: an account that
+- **`delegated-form-writes`** names any person and any group with the prefix,
+  and as them may only `create`, `get` and `patch` the kinds that the forms of
+  the cluster's capabilities name. The kinds of the Holos API and the contract
+  kinds are left out. **`delegated-site-writes`** does the same, and may only
+  `update` a `StaticSite`. Two admission policies then hold the write:
+  `delegated-form-writes` to the one object that the record names, in the
+  namespace of a project, and `delegated-form-writers` to a person who is an
+  owner or an editor in the `ConfigMap` `project` of that namespace. So a
+  removed editor is cut off once the list changes, though their record is still
+  good.
+  `TestFormWriteGrants` checks both.
+
+The first two are separate accounts because RBAC unions grants: an account that
 could name any person beside the per-project grants could act as anyone in
 every project. RBAC does not pair a person with a group, so the writes
 account could name an owner of one project with another's owner group;

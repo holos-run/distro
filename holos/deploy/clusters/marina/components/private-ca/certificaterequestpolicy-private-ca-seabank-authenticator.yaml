@@ -8,6 +8,8 @@ spec:
             required: true
             values:
                 - k8s-delegated-first-write.seabank-authenticator.svc
+                - k8s-delegated-form-writes.seabank-authenticator.svc
+                - k8s-delegated-site-writes.seabank-authenticator.svc
                 - k8s-delegated-writes.seabank-authenticator.svc
                 - k8s-holos-api.seabank-authenticator.svc
                 - k8s-secrets-manager.seabank-authenticator.svc
