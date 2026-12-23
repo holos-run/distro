@@ -154,6 +154,7 @@ func TestAppGuardCEL(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	dir := module(t, nil)
 	component := renderAppDefinition(t, dir)
 	_, _, byKey := evalApp(t, component, map[string]string{

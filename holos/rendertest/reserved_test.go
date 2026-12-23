@@ -38,6 +38,7 @@ func TestClaimReservedNames(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		cluster string // marina when empty

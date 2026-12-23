@@ -46,6 +46,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	if _, err := exec.LookPath("cue"); err != nil {
 		need("cue is not on PATH")
 	}
+	t.Parallel()
 
 	kroObjs := committed(t, "kro")
 	rootObjs := committed(t, "console-project-root")

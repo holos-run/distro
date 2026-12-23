@@ -128,6 +128,7 @@ func TestClusterVariants(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue, holos, helm, kubectl and go on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 
 	t.Run("renders localPath, plain and hostPort", func(t *testing.T) {
 		dir := variantsModule(t, nil)

@@ -23,6 +23,7 @@ func TestKROProviderGuard(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	probe := func(component string) string {
 		return `package holos
 

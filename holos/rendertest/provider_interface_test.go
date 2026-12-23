@@ -159,7 +159,7 @@ const toyKind = `description: "A bad kind.", definition: "bad", record: {apiVers
 // namespace, is what the root package must reserve as a name.
 //
 // It needs only cue. Without cue on PATH it is skipped, as in CI's Go job,
-// which has none; with RENDERTEST_TOOLS=1, which CI's Render job sets for its
+// which has none; with RENDERTEST_TOOLS=1, which CI's Render tests job sets for its
 // rendertest step, where it runs, it fails instead.
 func TestProviderInterface(t *testing.T) {
 	if _, err := exec.LookPath("cue"); err != nil {

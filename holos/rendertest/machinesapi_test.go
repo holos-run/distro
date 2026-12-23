@@ -470,6 +470,7 @@ func TestClaimMachinesAPI(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	const prefix = `claim machines-api-test opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: `
 	for _, tc := range []struct {
 		name    string

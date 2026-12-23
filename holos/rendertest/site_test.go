@@ -218,6 +218,7 @@ func TestSiteData(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue, holos, helm and kubectl on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 
 	t.Run("renders its own values", func(t *testing.T) {
 		dir := siteModule(t, nil)

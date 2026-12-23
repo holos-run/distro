@@ -158,14 +158,14 @@ jobs:
       # exception and are skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
       # TestClusterVariants, TestClusterSource, TestClaimReservedNames, TestClaimMachinesAPI and TestClaimManifests run cue and holos against
       # the module, which this job has not got, so they run only with
-      # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
+      # RENDERTEST_TOOLS=1, which the Render tests job sets.
       # TestRouterAdmitsProxyClient runs here: it reads the committed render
       # and each cluster's vendored Substrate tree,
       # holos/vendor/substrate/<commit>.
       # TestProviderInterface and TestSyncLevelHoles need cue alone, which this job has not got,
-      # so they are skipped here too and run in the Render job's rendertest step.
+      # so they are skipped here too and run in the Render tests job.
       # cmd/render's TestSiteRender renders with the tools too, and is
-      # skipped here; it runs in the Render job's site render step.
+      # skipped here; it runs in the Site render job.
       - name: test
         run: go test ./...
 
@@ -370,12 +370,19 @@ jobs:
     # file or a new one, so deploy/ can be trusted to be the render of the
     # CUE beside it, a ProjectClaim's included.
     #
+    # What else renders or tests the render is in five jobs beside this one,
+    # each on its own runner so that none waits for another: Render tests,
+    # Site render, Artifact render, Admission policies and App definition.
+    # Each reads holos/deploy as committed, where it reads it, which this job
+    # proves is the render. A pull request is ready to merge when all six
+    # pass.
+    #
     # It runs where the Go job runs; see that job's comments on
     # RUNNER_LABELS, which apply here unchanged.
     runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
-    # A render takes seconds and the downloads a minute; anything near this
-    # is a hung download or render, not a slow one.
-    timeout-minutes: 15
+    # A render takes about a minute and the job three; anything near this is
+    # a hung download or render, not a slow one.
+    timeout-minutes: 10
     steps:
       - name: ran on the garage runner
         if: contains(vars.RUNNER_LABELS, 'garage')
@@ -392,34 +399,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The tools the render runs, at the versions deploy/ is rendered with,
-      # each checked against its published SHA-256: holos, which runs helm
-      # for the charts and kubectl's kustomize for the patches, and cue for
-      # `cue vet`. holos/tools.sh holds the versions and the checksums, and
-      # is what a person runs in a clone (docs/getting-started.md), so the
-      # pins are in one place. It installs into .tools/bin in the checkout,
-      # which git ignores, and that directory goes first on PATH: the
-      # runner's own helm and kubectl, if it has any, could render a chart
-      # or a kustomization differently.
-      - name: install holos, helm, kubectl and cue
-        run: |
-          holos/tools.sh
-          holos/tools.sh bin >> "${GITHUB_PATH}"
-
-      # contract-check is a Go program in this module, so the job needs the
-      # Go job's toolchain too, set up the same way.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: versions
-        run: |
-          holos --version
-          helm version --short
-          kubectl version --client
-          cue version | head -1
-          go version
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
 
       # The substrate component renders each cluster from the Substrate
       # fork's files in holos/vendor/substrate/<commit>, committed once for
@@ -522,8 +503,44 @@ jobs:
           fi
           exit "${failed}"
 
+      # ADR 0003's Service contract, checked over the render just shown to be
+      # the committed one: every webhook configuration, conversion webhook
+      # and APIService names a Service by service:, the Service has a selector
+      # and a cluster IP, and the pods behind it are off hostNetwork. A
+      # configuration that cannot comply carries the
+      # holos.run/contract-exception annotation and is listed in the log; one
+      # whose reason names no ADR or Planboard item, or that complies anyway,
+      # fails. README.md, Render, runs the same check by hand.
+      - name: contract-check
+        run: go run ./cmd/contract-check holos/deploy
+
+  render-tests:
+    name: Render tests
+    # holos/rendertest's tests that render, on copies of the module with claims,
+    # clusters and pins of their own. They run in parallel, each in its own copy
+    # (holos/rendertest, module). See the Go job's comments on RUNNER_LABELS,
+    # which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
+
       # holos/rendertest's TestClaimSandboxClass, which needs cue and holos,
-      # both here and neither in the Go job, which skips it.
+      # both in this job and neither in the Go job, which skips it.
       # RENDERTEST_TOOLS=1 runs it, and makes a missing tool a failure
       # rather than a skip; -v puts its run in the
       # log. It checks that a claim asking for a sandbox class its cluster
@@ -655,6 +672,29 @@ jobs:
           RENDERTEST_TOOLS: "1"
         run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles' ./holos/rendertest
 
+  site-render:
+    name: Site render
+    # cmd/render's tests that render a site directory. See the Go job's comments
+    # on RUNNER_LABELS, which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
+
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site
       # overrides, with go run ./cmd/render --site-dir, into a directory
@@ -668,21 +708,74 @@ jobs:
       # network, and is skipped here; cmd/render's TestModule checks without
       # either that a write into the temporary module stays out of holos/.
       #
+      # TestExampleSite renders a copy of examples/site, the example site
+      # directory an adopter copies, and checks that its render fails the
+      # example check on the site's own values alone, each of which reaches
+      # the render, so the example stays in step with the public CUE.
+      # cue vet of the whole module takes over 3 GiB, and each test here runs
+      # it, so two run at a time, not four, on a runner of 16 GiB.
+      - name: site render
+        env:
+          RENDERTEST_TOOLS: "1"
+        run: go test -count=1 -v -parallel 2 -run 'TestSiteRender|TestExampleSite' ./cmd/render
+
+  artifact-render:
+    name: Artifact render
+    # cmd/render's test of the artifacts Kargo promotes. It renders marina four
+    # times, two passes for each of two renders, so it has a runner of its own.
+    # See the Go job's comments on RUNNER_LABELS, which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
+
       # TestArtifactRender renders marina into its two artifacts twice, with
       # go run ./cmd/render --cluster, pushing into memory stores in place
       # of its Quay, and checks that both renders give the same digests, that
       # the apps artifact holds the Applications and no root, each syncing a
       # directory of the components artifact by its digest, and that git
       # status is unchanged.
-      #
-      # TestExampleSite renders a copy of examples/site, the example site
-      # directory an adopter copies, and checks that its render fails the
-      # example check on the site's own values alone, each of which reaches
-      # the render, so the example stays in step with the public CUE.
-      - name: site render
+      - name: artifact render
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestSiteRender|TestArtifactRender|TestExampleSite' ./cmd/render
+        run: go test -count=1 -v -run 'TestArtifactRender' ./cmd/render
+
+  admission-policies:
+    name: Admission policies
+    # The committed render's admission policies in a real API server. See the
+    # Go job's comments on RUNNER_LABELS, which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real
@@ -718,6 +811,29 @@ jobs:
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
           go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
+
+  app-definition:
+    name: App definition
+    # The App's definition in a real KRO, against main's. See the Go job's
+    # comments on RUNNER_LABELS, which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tools holos/tools.sh installs, first on PATH, and Go.
+      - uses: ./.github/actions/render-tools
 
       # The gate on a change to the App's definition (holos/README.md,
       # Changing the App definition), against the definition in force: main
@@ -768,17 +884,6 @@ jobs:
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
           go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade|TestHolosBrokerUninstall' ./holos/rendertest
-
-      # ADR 0003's Service contract, checked over the render just shown to be
-      # the committed one: every webhook configuration, conversion webhook
-      # and APIService names a Service by service:, the Service has a selector
-      # and a cluster IP, and the pods behind it are off hostNetwork. A
-      # configuration that cannot comply carries the
-      # holos.run/contract-exception annotation and is listed in the log; one
-      # whose reason names no ADR or Planboard item, or that complies anyway,
-      # fails. README.md, Render, runs the same check by hand.
-      - name: contract-check
-        run: go run ./cmd/contract-check holos/deploy
 
   docs:
     name: Docs

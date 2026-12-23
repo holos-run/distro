@@ -424,7 +424,7 @@ func baseDefinition(t *testing.T, rev string) []byte {
 // TestAppDefinitionGate compares the committed definitions of the App and of
 // the Claim and MachinesAPI it nests with the ones in force on main (APP_DEFINITION_BASE, or origin/main) by definitionGate:
 // no child leaves every App by accident, and the kind's schema changes only
-// as KRO accepts. CI's Render job fetches main and sets the variable.
+// as KRO accepts. CI's App definition job fetches main and sets the variable.
 func TestAppDefinitionGate(t *testing.T) {
 	rev := baseRevision(t)
 	baseDefinition(t, rev)

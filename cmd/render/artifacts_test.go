@@ -68,7 +68,7 @@ func TestArtifactRender(t *testing.T) {
 	}
 	before := gitStatus(t)
 	ctx := context.Background()
-	render := func() (result, memoryRegistry) {
+	render := func(vetted bool) (result, memoryRegistry) {
 		t.Helper()
 		var log, out bytes.Buffer
 		r, err := newRenderer(filepath.Join("..", "..", "holos"), &log)
@@ -77,6 +77,7 @@ func TestArtifactRender(t *testing.T) {
 		}
 		// The test runs in CI's shallow clone, or a checkout being changed.
 		r.testCheckout = true
+		r.vetted = vetted
 		reg := memoryRegistry{}
 		if err := r.renderArtifacts(ctx, artifactOptions{cluster: "marina", registry: "registry.test"}, reg.target, &out); err != nil {
 			t.Fatalf("%v:\n%s", err, log.String())
@@ -87,8 +88,8 @@ func TestArtifactRender(t *testing.T) {
 		}
 		return res, reg
 	}
-	one, reg := render()
-	two, _ := render()
+	one, reg := render(false)
+	two, _ := render(true) // the same module, which the first render vetted
 	if one != two {
 		t.Errorf("two renders of one commit:\n%+v\n%+v", one, two)
 	}

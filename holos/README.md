@@ -7828,8 +7828,8 @@ created again.
 Argo CD syncs a change to the definition to every App that exists: KRO
 issues a new revision, updates the kind's CRD, applies the new children to
 each App and prunes the children that left. Two tests in `holos/rendertest`
-gate every pull request, in CI's Render job (`.github/workflows/ci.yaml`,
-App definition gate and upgrade), against the definition in force, main's
+gate every pull request, in CI's App definition job
+(`.github/workflows/ci.yaml`), against the definition in force, main's
 (`APP_DEFINITION_BASE`, a revision; `origin/main` by default):
 
 - **No child leaves by accident.** `TestAppDefinitionGate` compares the
@@ -10864,8 +10864,7 @@ listener is in a namespace labelled for it and no claim's namespace is
 (`TestSharedListenerNamespaces`, The ingress gateway, above). Four more,
 `TestClaimSandboxClass`, `TestSiteData`, `TestClusterVariants` and
 `TestClusterSource`, need `cue` and `holos`, which the Go job lacks, so they run only with
-`RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after
-the render; with the variable set, a missing tool fails them, and without it
+`RENDERTEST_TOOLS=1`, which CI's Render tests job sets; with the variable set, a missing tool fails them, and without it
 they are skipped.
 
 `TestClaimSandboxClass` adds a claim to a copy of the module and expects

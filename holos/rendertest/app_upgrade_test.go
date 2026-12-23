@@ -19,13 +19,14 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 // upgradeVar makes TestAppDefinitionUpgrade a failure rather than a skip
 // when what it needs is missing: etcd and kube-apiserver, the revision of the
-// definition in force, or KRO's controller, as CI's Render job sets it.
+// definition in force, or KRO's controller, as CI's App definition job sets it.
 const upgradeVar = "APP_UPGRADE_ENVTEST"
 
 // marinaComponent is the path of a component of marina's render, relative to
@@ -295,10 +296,17 @@ func fileSHA256(name string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+var kroControllerMu sync.Mutex
+
 // kroControllerRetry is kroController, tried a second time after a failure,
 // as a registry or its storage can fail one request.
+//
+// One test at a time reads it, so that tests in parallel neither read the
+// image twice nor find a binary another is still writing.
 func kroControllerRetry(t *testing.T, image string) (string, error) {
 	t.Helper()
+	kroControllerMu.Lock()
+	defer kroControllerMu.Unlock()
 	bin, err := kroController(t, image)
 	if err != nil {
 		t.Logf("reading KRO's controller from %s: %v; trying once more", image, err)
@@ -732,7 +740,7 @@ func standIn(ctx context.Context, s *apiServer) {
 // The definition in force is APP_DEFINITION_BASE's, or origin/main's. It
 // needs etcd and kube-apiserver (KUBEBUILDER_ASSETS, or setup-envtest's
 // store) and registry.k8s.io; without them it skips, unless
-// APP_UPGRADE_ENVTEST=1, which CI's Render job sets.
+// APP_UPGRADE_ENVTEST=1, which CI's App definition job sets.
 func TestAppDefinitionUpgrade(t *testing.T) {
 	need := func(format string, args ...any) {
 		t.Helper()
@@ -745,6 +753,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	if assets == "" {
 		need("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)")
 	}
+	t.Parallel()
 	rev := baseRevision(t)
 	baseDefinition(t, rev)
 	start := time.Now()

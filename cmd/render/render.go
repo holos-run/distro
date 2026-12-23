@@ -36,6 +36,10 @@ type renderer struct {
 	// CI's shallow clone or a checkout being changed, never a flag's.
 	testCheckout bool
 
+	// vetted skips the cue vet of the module: a test's second render of a
+	// module its first vetted, never a flag's.
+	vetted bool
+
 	// tools checks the tools and returns the directory to put first on PATH,
 	// or "" for none: toolsCheck, unless a test sets another.
 	tools func(ctx context.Context, r *renderer) (string, error)
@@ -153,6 +157,9 @@ func (r *renderer) runCommand(c *exec.Cmd) error {
 
 // vet is cue vet ./... in dir.
 func (r *renderer) vet(ctx context.Context, dir string, paths *pathMap) error {
+	if r.vetted {
+		return nil
+	}
 	r.log("cue vet ./...")
 	if err := r.runCommand(r.command(ctx, dir, paths, "cue", "vet", "./...")); err != nil {
 		return errors.New("cue vet failed; nothing was rendered")

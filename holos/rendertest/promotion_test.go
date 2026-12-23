@@ -89,6 +89,7 @@ func TestPromotionRender(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue, holos, helm and kubectl on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 
 	dir := module(t, nil)
 	out := t.TempDir()

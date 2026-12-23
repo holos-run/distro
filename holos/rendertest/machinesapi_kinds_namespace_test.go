@@ -152,6 +152,7 @@ func TestMachinesAPIKindsNamespace(t *testing.T) {
 		t.Skipf("set %s=1 to render the namespaced AppKinds on marina, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
+	t.Parallel()
 	name := filepath.Join("components", "machines-api.cue")
 	data, err := os.ReadFile(filepath.Join("..", name))
 	if err != nil {

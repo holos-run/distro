@@ -46,6 +46,7 @@ func TestExampleSite(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
 		t.Skipf("set %s=1 to run it, with the tools holos/tools.sh installs", toolsVar)
 	}
+	t.Parallel()
 	before := gitStatus(t)
 	site := filepath.Join(t.TempDir(), "site")
 	copyTree(t, exampleSite, site)
