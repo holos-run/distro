@@ -751,7 +751,7 @@ func TestHolosAPIShim(t *testing.T) {
 				// A claim that may make workloads leaves their actors out too
 				// (TestHolosAPIWorkloads).
 				if str(o["kind"]) == "Atespace" && slices.Contains(strs(obj(o["spec"])["editors"]), workloadsPrincipal) {
-					want = append(slices.Clone(want), "workload-*")
+					want = append(slices.Clone(want), "workload-*", "capability-*")
 				}
 				if str(o["kind"]) == "AuthorizationPolicy" && str(obj(o["metadata"])["name"]) == "project-"+name &&
 					str(obj(o["metadata"])["namespace"]) == "substrate-shim" {

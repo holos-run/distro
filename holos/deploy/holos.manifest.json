@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "207cf71d3bfff6f6b8d83071ba1e7207c9132ef5ff873a7d0f4a359527f8fc4a",
+  "tree": "04b7f098a3f4a71780193e9d3a4a045e6a70e1bf8c5aa285a1ba7b147d12474b",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -13878,7 +13878,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/authorizationpolicy-project-capability-lab.yaml",
       "digest": {
-        "sha256": "393f78b8217a9bd73aed172de3835e66ef0f505a950ec95e19aaf850fab1acc5"
+        "sha256": "050915d601d7b246bb10615e4b54923e8169fe4b7ea0440eda0fd010debac74b"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"

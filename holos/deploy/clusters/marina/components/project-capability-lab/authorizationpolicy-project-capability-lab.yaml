@@ -22,6 +22,7 @@ spec:
                     - layer-*
                     - site-*
                     - workload-*
+                    - capability-*
           when:
             - key: request.auth.claims[groups]
               values:

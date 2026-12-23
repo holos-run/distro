@@ -18,18 +18,19 @@ const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities
 // router admits capabilities-controller:
 //
 //   - some claim's Atespace names it as an editor, and in each such claim the
-//     rule on Substrate's shim leaves workload-* out, and it is bound to its
+//     rule on Substrate's shim leaves workload-* and capability-*, the store of
+//     the project's buckets, out, and it is bound to its
 //     ClusterRole for a project's Secrets; in no other claim is it bound;
 //   - each such claim, and no other, has a part of the zone of the workloads'
 //     URLs, *.<claim>.workloads.<domain>: a listener that admits the routes of
 //     the namespace capabilities alone, and a route to the controller's gate;
 //   - in a site's render, which has the component, the shim's Gateway denies
-//     workload-*, whoever asks, the Deployment runs one replica and never two,
+//     both, whoever asks, the Deployment runs one replica and never two,
 //     the logs' APIService names a Service of the controller's namespace, and
 //     the gate has a Keycloak client of its own, whose one redirect URI is on
 //     the zone's sign-in host;
 //   - the static sites' gate has another client and never names an actor
-//     workload-*. Each gate decides alone when its actors sleep, so an actor of
+//     of these. Each gate decides alone when its actors sleep, so an actor of
 //     both would be suspended while it is used.
 //
 // Without the first and the DENY, a person whose token the claim's rule admits
@@ -87,7 +88,7 @@ func TestHolosAPIWorkloads(t *testing.T) {
 					}
 				case "AuthorizationPolicy":
 					if field(o, "metadata", "name") == "project-"+name && field(o, "metadata", "namespace") == "substrate-shim" {
-						guarded = strings.Contains(fmt.Sprint(field(o, "spec", "rules")), "workload-*")
+						guarded = strings.Contains(fmt.Sprint(field(o, "spec", "rules")), "workload-* capability-*")
 					}
 				}
 			}
@@ -109,7 +110,7 @@ func TestHolosAPIWorkloads(t *testing.T) {
 			switch o["kind"] {
 			case "AuthorizationPolicy":
 				denied = field(o, "metadata", "namespace") == "substrate-shim" && field(o, "spec", "action") == "DENY" &&
-					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-*]]]]]]"
+					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-* capability-*]]]]]]"
 			case "Deployment":
 				one = fmt.Sprint(field(o, "spec", "replicas")) == "1" && field(o, "spec", "strategy", "type") == "Recreate"
 			case "Client":
@@ -121,12 +122,12 @@ func TestHolosAPIWorkloads(t *testing.T) {
 			}
 		}
 		if !denied || !one || !logs || !client {
-			t.Errorf("%s: capabilities renders the DENY of workload-* on the shim %v, one replica at a time %v, the logs' APIService %v and the gate's client %v, want all", cluster, denied, one, logs, client)
+			t.Errorf("%s: capabilities renders the DENY of the controller's actors on the shim %v, one replica at a time %v, the logs' APIService %v and the gate's client %v, want all", cluster, denied, one, logs, client)
 		}
 		for _, o := range decodeAll(t, filepath.Join(dir, "holos-api")) {
 			switch s := fmt.Sprint(o["spec"]); {
 			case o["kind"] == "Client" && (field(o, "spec", "clientId") == "capabilities-gate" || strings.Contains(s, ".workloads.")),
-				o["kind"] == "AuthorizationPolicy" && strings.Contains(s, "workload-"):
+				o["kind"] == "AuthorizationPolicy" && (strings.Contains(s, "workload-") || strings.Contains(s, "capability-")):
 				t.Errorf("%s: the %s %v of holos-api takes a part of the workloads' gate", cluster, o["kind"], field(o, "metadata", "name"))
 			}
 		}
