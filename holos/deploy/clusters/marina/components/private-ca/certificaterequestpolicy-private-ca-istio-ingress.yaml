@@ -7,13 +7,14 @@ spec:
         dnsNames:
             required: true
             validations:
-                - message: 'must be one of these exactly, * included: *.app.marina.bank.internal, *.marina.bank.internal, *.stacks.marina.bank.internal, signin.sites.marina.bank.internal'
-                  rule: self in ["*.app.marina.bank.internal","*.marina.bank.internal","*.stacks.marina.bank.internal","signin.sites.marina.bank.internal"]
+                - message: 'must be one of these exactly, * included: *.app.marina.bank.internal, *.marina.bank.internal, *.stacks.marina.bank.internal, signin.sites.marina.bank.internal, signin.workloads.marina.bank.internal'
+                  rule: self in ["*.app.marina.bank.internal","*.marina.bank.internal","*.stacks.marina.bank.internal","signin.sites.marina.bank.internal","signin.workloads.marina.bank.internal"]
             values:
                 - '*.app.marina.bank.internal'
                 - '*.marina.bank.internal'
                 - '*.stacks.marina.bank.internal'
                 - signin.sites.marina.bank.internal
+                - signin.workloads.marina.bank.internal
         isCA: false
     selector:
         issuerRef:

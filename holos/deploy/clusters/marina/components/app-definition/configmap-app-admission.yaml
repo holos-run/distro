@@ -126,6 +126,7 @@ data:
     toolhive-system: the platform uses it for a namespace or another name of its own
     trust-manager: a component of the platform has it
     trusted: the platform uses it for a namespace or another name of its own
+    workloads: the platform uses it for a namespace or another name of its own
     ztunnel: a component of the platform has it
 kind: ConfigMap
 metadata:

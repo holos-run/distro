@@ -1505,24 +1505,30 @@ import (
 			}
 		}
 
-		// The claim's part of the static sites' zone,
-		// *.<claim>.sites.<domain> (HolosAPI.staticSites.#Project), where the
-		// cluster has static sites, whether or not the claim opts in to
-		// anything (Static_Sites interview Q6). The same five objects as the
-		// claim's own zone, above, for the same reasons, and the route, in
-		// holos-api's namespace, to its actor plane, where the gate answers
-		// every host of the zone. Not on a claim outside the collection, so
-		// an App has none.
-		if HolosAPI.staticSites.projects[NAME] != _|_ {
-			let Sites = HolosAPI.staticSites.#Project & {name: NAME}
-			CertificateRequestPolicy: (Sites.resource): {
+		// The claim's parts of the zones that a service of the platform answers
+		// (IngressGateway.#ProjectZone):
+		//
+		//   - *.<claim>.sites.<domain>, the static sites, where the cluster has
+		//     them, whether or not the claim opts in to anything (Static_Sites
+		//     interview Q6);
+		//   - *.<claim>.workloads.<domain>, the URLs of the workloads, on a claim
+		//     that may make them (Capabilities.urls).
+		//
+		// The same five objects as the claim's own zone, above, for the same
+		// reasons, and the route, in the service's namespace, to its gate. Not on
+		// a claim outside the collection, so an App has none.
+		for Part in [
+			if HolosAPI.staticSites.projects[NAME] != _|_ {HolosAPI.staticSites.#Project & {name: NAME}},
+			if WorkloadsEdit {Capabilities.urls.#Project & {name: NAME}},
+		] {
+			CertificateRequestPolicy: (Part.resource): {
 				metadata: {
 					labels: Labels
 					annotations: "argocd.argoproj.io/sync-wave": "-1"
 				}
 				spec: {
 					allowed: {
-						dnsNames: (#Exactly & {names: [Sites.hostname & PrivateCA.#Within]}).out
+						dnsNames: (#Exactly & {names: [Part.hostname & PrivateCA.#Within]}).out
 						isCA: false
 					}
 					selector: {
@@ -1531,7 +1537,7 @@ import (
 					}
 				}
 			}
-			ClusterRole: "approver-policy:\(Sites.resource)": {
+			ClusterRole: "approver-policy:\(Part.resource)": {
 				metadata: {
 					labels: Labels
 					annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -1540,10 +1546,10 @@ import (
 					apiGroups: ["policy.cert-manager.io"]
 					resources: ["certificaterequestpolicies"]
 					verbs: ["use"]
-					resourceNames: [Sites.resource]
+					resourceNames: [Part.resource]
 				}]
 			}
-			ClusterRoleBinding: "approver-policy:\(Sites.resource)": {
+			ClusterRoleBinding: "approver-policy:\(Part.resource)": {
 				metadata: {
 					labels: Labels
 					annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -1551,7 +1557,7 @@ import (
 				roleRef: {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
-					name:     "approver-policy:\(Sites.resource)"
+					name:     "approver-policy:\(Part.resource)"
 				}
 				subjects: [{
 					kind:      "ServiceAccount"
@@ -1559,14 +1565,14 @@ import (
 					namespace: PrivateCA.certManager.namespace
 				}]
 			}
-			Certificate: (Sites.resource): {
+			Certificate: (Part.resource): {
 				metadata: {
 					namespace: IG.namespace
 					labels:    Labels
 				}
-				spec: Sites.certificate & {dnsNames: [Sites.hostname]}
+				spec: Part.certificate & {dnsNames: [Part.hostname]}
 			}
-			ListenerSet: (Sites.resource): {
+			ListenerSet: (Part.resource): {
 				metadata: {
 					namespace: IG.namespace
 					labels:    Labels
@@ -1577,18 +1583,18 @@ import (
 						kind:  "Gateway"
 						name:  IG.name
 					}
-					listeners: [Sites.listener]
+					listeners: [Part.listener]
 				}
 			}
-			HTTPRoute: (Sites.route.name): {
+			HTTPRoute: (Part.route.name): {
 				metadata: {
-					namespace: HolosAPI.namespace
-					labels:    Labels & Sites.route.labels
+					namespace: Part.namespace
+					labels:    Labels & Part.route.labels
 				}
 				spec: {
-					parentRefs: [Sites.parentRef]
-					hostnames: [Sites.hostname]
-					rules: [{backendRefs: [{name: HolosAPI.actors.service, port: 80}]}]
+					parentRefs: [Part.parentRef]
+					hostnames: [Part.hostname]
+					rules: [{backendRefs: [{name: Part.service, port: 80}]}]
 				}
 			}
 		}

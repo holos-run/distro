@@ -29,7 +29,12 @@ import "encoding/yaml"
 // private CA issues.
 
 let IG = IngressGateway
-let Sites = HolosAPI.staticSites
+
+// SignIns are the zones whose sign-in host has a listener here.
+let SignIns = [
+	if HolosAPI.staticSites.installed {HolosAPI.staticSites},
+	if Capabilities.urls.enabled {Capabilities.urls},
+]
 let PN = PublicNames
 
 holos: spec: tasks: (#ResourcesTasks & {
@@ -81,15 +86,15 @@ holos: spec: tasks: (#ResourcesTasks & {
 			}
 		}
 
-		// The static sites' sign-in host's certificate, where they are
-		// installed (HolosAPI.staticSites): the zone's other names are each
-		// project's own.
-		if Sites.installed {
-			Certificate: (Sites.signin.certificate): {
+		// The certificates of the sign-in hosts of the static sites, where they
+		// are installed (HolosAPI.staticSites), and of the workloads' URLs
+		// (Capabilities.urls): each zone's other names are each project's own.
+		for Z in SignIns {
+			Certificate: (Z.signin.certificate): {
 				metadata: namespace: IG.namespace
 				spec: {
-					PrivateCA.requesters[IG.namespace][Sites.signin.certificate]
-					secretName: "\(Sites.signin.certificate)-tls"
+					PrivateCA.requesters[IG.namespace][Z.signin.certificate]
+					secretName: "\(Z.signin.certificate)-tls"
 					privateKey: {
 						algorithm: "ECDSA"
 						size:      256
@@ -263,18 +268,18 @@ holos: spec: tasks: (#ResourcesTasks & {
 							}
 						}
 					},
-					if Sites.installed {
-						name:     Sites.signin.listener
-						hostname: Sites.signin.host
+					for Z in SignIns {
+						name:     Z.signin.listener
+						hostname: Z.signin.host
 						port:     443
 						protocol: "HTTPS"
-						// Each project's sites are on a listener of the
+						// Each project's names are on a listener of the
 						// project's own, a ListenerSet (components/project).
 						tls: {
 							mode: "Terminate"
-							certificateRefs: [{kind: "Secret", name: Certificate[Sites.signin.certificate].spec.secretName}]
+							certificateRefs: [{kind: "Secret", name: Certificate[Z.signin.certificate].spec.secretName}]
 						}
-						allowedRoutes: Sites.allowedRoutes
+						allowedRoutes: Z.allowedRoutes
 					},
 					if PN.enabled {
 						name:     PN.listener

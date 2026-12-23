@@ -108,6 +108,7 @@ What it changes in each claim that workloads are offered to:
 | The controller is an editor of the claim's atespace | to make the actors |
 | It may read, make and change the Secrets of the claim's namespace | to give a workload its secrets, and to keep the ones it generates |
 | The claim's rule on the shim leaves out `workload-*` | so that nobody reaches a workload past its sign-in |
+| A listener, a certificate and a route for `*.<project>.workloads.<ingress domain>` | to give each workload a URL |
 
 The policy `capabilities-actors-deny` on the shim's Gateway refuses the same
 names, whoever asks. The Holos API's rule for `stack-*`, `layer-*` and `site-*`
@@ -116,6 +117,27 @@ is apart from it, so each can go without the other.
 Take a project off the list only after its workloads are deleted. The controller
 then no longer reaches their actors, and a delete of a workload waits.
 `Withdrawn` keeps the access for every claim, so what runs keeps running.
+
+**The URL.** A workload with a port gets
+`https://<workload>.<project>.workloads.<ingress domain>`, in its `.status.url`.
+Any member of the project can open it, after they sign in, and a request wakes the
+workload. Anyone else is refused, and wakes nothing. A role on the whole cluster
+opens nothing: a platform engineer first takes a role in the project.
+
+- The controller has a gate for this, `capabilities-gate`, with a client of its own
+  in Keycloak, a sign-in host, `signin.workloads.<ingress domain>`, and session keys
+  in the Secret `capabilities-gate-session-keys`. The static sites have another
+  gate, the Holos API's. A sign-in at one is no sign-in at the other, but Keycloak
+  asks a person for a password once for both.
+- A role that is taken away ends the access within five minutes, the life of an
+  access token, also for a WebSocket that is open. A session ends after 12 hours.
+- A script or another service cannot sign in, so the URL is no address for a webhook
+  or an API's clients.
+- The page of a workload may run any script, and a script can set a cookie for the
+  whole of `workloads.<ingress domain>`. It cannot read or replace a sign-in of the
+  gate, whose cookies are bound to one host. An app must not trust a cookie that it
+  did not set.
+- A project that was claimed through the console has no part of the zone yet.
 
 **Sleep.** A workload with a port sleeps after five minutes without a request,
 and the next request wakes it. While it is awake it keeps awake what it is
@@ -136,6 +158,8 @@ kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<projec
 | What you see | Look at |
 | --- | --- |
 | A workload has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
+| The URL answers 503, "the sign-in is unavailable" | `kubectl -n capabilities get client.keycloak.holos.run,externalsecret`, then the controller's log |
+| The browser finds no certificate or no page for the URL | `kubectl -n istio-ingress get listenerset,certificate workloads-project-<project>` |
 | `Failed` | the state's reason and message on the Workload, then its log |
 | `kubectl get apiservice v1alpha1.logs.capabilities.holos.run` is not `Available` | the controller's pod, and its Certificate `capabilities-controller-logs`. Until it is back, no log can be read, and a namespace that is deleted waits. |
 

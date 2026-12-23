@@ -123,6 +123,27 @@ spec:
                   name: sites-signin-tls
             mode: Terminate
         - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
+                  kind: HTTPRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - capabilities
+          hostname: signin.workloads.marina.bank.internal
+          name: workloads
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: workloads-signin-tls
+            mode: Terminate
+        - allowedRoutes:
             namespaces:
                 from: Selector
                 selector:
