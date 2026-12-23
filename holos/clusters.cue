@@ -309,6 +309,13 @@ import (
 	providers: holosAPI: capabilities: [ID=_]: #Capability
 	providers: holosAPI: capabilities: [ID=_]: _id: ID
 
+	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
+	// the console, whose static sites' pages may keep data in the browser of
+	// the person who reads them, or "*" alone for every project
+	// (docs/static-sites.md, Let pages keep data). The pages of every other
+	// project keep none.
+	providers: holosAPI: sitePageData: *[] | ["*"] | [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
+
 	providers: machinesAPI: {
 		organizationMembers: [EMAIL=string]: {}
 		apps: {
@@ -681,6 +688,9 @@ import (
 	}
 	if HAP && !SITES && providers.holosAPI.capabilities["static-sites"] != _|_ {
 		_holosAPI: "\(name) offers static-sites (providers.holosAPI.capabilities), but nothing installs them: set holosAPI.staticSites (pins/\(name).cue)"
+	}
+	if !SITES && len(providers.holosAPI.sitePageData) > 0 {
+		_holosAPI: "\(name) lets the pages of static sites keep data (providers.holosAPI.sitePageData), but nothing installs static sites: set holosAPI.staticSites (pins/\(name).cue)"
 	}
 
 	// A cluster that runs machines-api 0.13.0 or later sets
@@ -1600,6 +1610,9 @@ clusters: marina: {
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
+	// The console project the page data is tried in (Static_Sites,
+	// relax-page-isolation-by-policy).
+	providers: holosAPI: sitePageData: ["m10-seed"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"
