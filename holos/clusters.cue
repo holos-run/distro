@@ -1731,7 +1731,13 @@ clusters: marina: {
 	// use it too (components/pr-previews.cue).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
-	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
+	// Limited to one project for the milestone of the capability catalog
+	// that sees a limit refuse a publish; the next change opens it again.
+	providers: holosAPI: capabilities: "static-sites": {
+		contact: "the platform team"
+		access:  "Limited"
+		projects: ["hello-app"]
+	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Nothing makes one yet, so each is limited
 	// to the project that they are tried in, until its milestone is accepted
