@@ -85,6 +85,12 @@ PrivateCA: requesters: {
 		_rendered: Promotion.enabled
 		dnsNames: [KG.externalWebhooks.host]
 	}
+	// The workloads' logs, an API that the API server passes on to
+	// capabilities-controller (Capabilities.controller.logs).
+	(Capabilities.controller.namespace): (Capabilities.controller.logs.certificate): {
+		_rendered: Capabilities.controller.enabled
+		dnsNames:  Capabilities.controller.logs.dnsNames
+	}
 	// The Kubernetes API's host on holos-authenticator's Gateway
 	// (components/holos-authenticator).
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.gateway.name): dnsNames: [PlatformAuthenticator.host]

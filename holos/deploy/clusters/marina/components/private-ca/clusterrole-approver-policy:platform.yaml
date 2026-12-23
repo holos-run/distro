@@ -11,6 +11,7 @@ rules:
         - managed-valkey-ca
         - managed-valkey-server
         - private-ca-ate-system
+        - private-ca-capabilities
         - private-ca-cnpg-system
         - private-ca-external-secrets
         - private-ca-istio-ingress

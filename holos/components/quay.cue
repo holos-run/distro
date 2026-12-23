@@ -131,8 +131,8 @@ Quay: {
 
 		// The private organization of the capabilities' images
 		// (Capabilities.registry), in the same shape: push for whoever
-		// pushes, and pull for the worker, where the cluster has its
-		// namespace.
+		// pushes, and pull for the worker and the controller, where the
+		// cluster runs each.
 		let CR = Capabilities.registry
 		organizations: (CR.org): {
 			rendered: CR.rendered
@@ -141,11 +141,11 @@ Quay: {
 				role: "write"
 				secrets: [{namespace: Promotion.tokens.namespace, name: CR.pushSecret, format: "DockerConfigJSON"}]
 			}
-			if CR.pull != _|_ {
+			if len(CR.pulls) > 0 {
 				robots: pull: {
 					name: "pull"
 					role: "read"
-					secrets: [{CR.pull, format: "DockerConfigJSON"}]
+					secrets: [for _, NS in CR.pulls {namespace: NS, name: CR.pullSecret, format: "DockerConfigJSON"}]
 				}
 			}
 		}

@@ -116,6 +116,12 @@ import (
 	// metadata is opened for its annotations.
 	CustomResourceDefinition?: [_]: {apiVersion: "apiextensions.k8s.io/v1", metadata: {...}, ...}
 
+	// An APIService, by which the API server passes an API group on to a
+	// Service, such as the workloads' logs (Capabilities.controller.logs). No
+	// generated CUE schema here. Cluster-scoped; metadata is opened for the
+	// annotation that has cert-manager fill its caBundle.
+	APIService?: [_]: {apiVersion: "apiregistration.k8s.io/v1", metadata: {...}, ...}
+
 	// holos-controller's keycloak.holos.run and quay.holos.run kinds,
 	// v1alpha1, the one version its 0.24.1 CRDs serve
 	// (components/holos-controller). Namespaced too.

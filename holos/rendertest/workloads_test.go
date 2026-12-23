@@ -1,0 +1,104 @@
+package rendertest
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// workloadsPrincipal is capabilities-controller, which makes the workloads
+// (Capabilities.controller, components/capabilities.cue), as Substrate knows it.
+const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities-controller"
+
+// TestHolosAPIWorkloads checks what the platform renders for the workloads of a
+// project (Capabilities, components/capabilities.cue), on each cluster whose
+// router admits capabilities-controller:
+//
+//   - some claim's Atespace names it as an editor, and in each such claim the
+//     rule on Substrate's shim leaves workload-* out, and it is bound to its
+//     ClusterRole for a project's Secrets; in no other claim is it bound;
+//   - in a site's render, which has the component, the shim's Gateway denies
+//     workload-*, whoever asks, the Deployment runs one replica and never two,
+//     and the logs' APIService names a Service of the controller's namespace.
+//
+// Without the first and the DENY, a person whose token the claim's rule admits
+// could reach a workload past its sign-in, with any X-Auth-Request-Email.
+//
+// The garage site's workflow runs the tests of its own components by the prefix
+// TestHolosAPI, so this one has it.
+func TestHolosAPIWorkloads(t *testing.T) {
+	root := filepath.Join("..", "deploy", "clusters")
+	site := os.Getenv(siteRenderVar)
+	if site != "" {
+		root = filepath.Join(site, "clusters")
+	}
+	routers, err := filepath.Glob(filepath.Join(root, "*", "components", "substrate", "deployment-atenet-router.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := 0
+	for _, router := range routers {
+		if !slices.Contains(allowedIDs(t, router), "spiffe://cluster.local/ns/capabilities/sa/capabilities-controller") {
+			continue
+		}
+		on++
+		dir := filepath.Dir(filepath.Dir(router))
+		cluster := filepath.Base(filepath.Dir(dir))
+		claims, err := filepath.Glob(filepath.Join(dir, "project-*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited := 0
+		for _, c := range claims {
+			name := strings.TrimPrefix(filepath.Base(c), "project-")
+			edits, bound, guarded := false, false, false
+			for _, o := range decodeAll(t, c) {
+				switch o["kind"] {
+				case "Atespace":
+					edits = strings.Contains(fmt.Sprint(field(o, "spec", "editors")), workloadsPrincipal)
+				case "RoleBinding":
+					if field(o, "roleRef", "name") == "capabilities-controller-project" {
+						bound = field(o, "metadata", "namespace") == name
+					}
+				case "AuthorizationPolicy":
+					if field(o, "metadata", "name") == "project-"+name && field(o, "metadata", "namespace") == "substrate-shim" {
+						guarded = strings.Contains(fmt.Sprint(field(o, "spec", "rules")), "workload-*")
+					}
+				}
+			}
+			if edits {
+				edited++
+			}
+			if edits != bound || edits != guarded {
+				t.Errorf("%s: in project-%s capabilities-controller edits the atespace %v, is bound to its role %v and has its actors left out on the shim %v, want all or none", cluster, name, edits, bound, guarded)
+			}
+		}
+		if edited == 0 {
+			t.Errorf("%s: the router admits capabilities-controller, but it edits no claim's atespace", cluster)
+		}
+		if site == "" {
+			continue
+		}
+		denied, one, logs := false, false, false
+		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
+			switch o["kind"] {
+			case "AuthorizationPolicy":
+				denied = field(o, "metadata", "namespace") == "substrate-shim" && field(o, "spec", "action") == "DENY" &&
+					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-*]]]]]]"
+			case "Deployment":
+				one = fmt.Sprint(field(o, "spec", "replicas")) == "1" && field(o, "spec", "strategy", "type") == "Recreate"
+			case "APIService":
+				logs = field(o, "spec", "service", "namespace") == "capabilities"
+			}
+		}
+		if !denied || !one || !logs {
+			t.Errorf("%s: capabilities renders the DENY of workload-* on the shim %v, one replica at a time %v and the logs' APIService %v, want all", cluster, denied, one, logs)
+		}
+	}
+	if on == 0 {
+		t.Error("no cluster's router admits capabilities-controller, want marina's")
+	}
+}

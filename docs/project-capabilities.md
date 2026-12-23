@@ -15,8 +15,9 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**No cluster has a provider yet.** An object is checked and kept, and stays
-without a state.
+**Only workloads have a provider yet**, on marina, in `capability-lab` alone
+([Workloads on Agent Substrate](#workloads-on-agent-substrate)). An object of
+another kind is checked and kept, and stays without a state.
 
 | Capability | Kind | Short name |
 | --- | --- | --- |
@@ -52,6 +53,8 @@ capabilities: offered: databases: {
 }
 ```
 
+`provider` names what makes the objects real, and is `none` unless it is set.
+
 The access is `Limited` unless it is set, so an entry with no more offers the
 capability to nobody. `Open` offers it to every project. The entry renders a
 `Capability` in the Holos API's namespace, which the catalog shows, and
@@ -83,12 +86,66 @@ The kinds add to the `edit`, `admin` and `view` roles of Kubernetes, so a
 project's editors and owners write them and its viewers read them. Nobody in a
 project writes a status.
 
+## Workloads on Agent Substrate
+
+With `provider: "agent-substrate"`, `capabilities-controller` runs each
+`Workload` as one actor, `workload-<name>`, in the atespace of its project, with
+all of its containers in it. The controller is one Deployment in the namespace
+`capabilities`. It has an identity of its own at Substrate, apart from the Holos
+API's.
+
+To turn it on:
+
+1. Build and push its image, as the README of `holos-run/capabilities` says.
+2. Set `capabilities.controller` in the cluster's pin to the version and the
+   digest, and `provider` of `workloads` to `agent-substrate`. The render refuses
+   one without the other, and a cluster without Substrate and its shim.
+
+What it changes in each claim that workloads are offered to:
+
+| What | Why |
+| --- | --- |
+| The controller is an editor of the claim's atespace | to make the actors |
+| It may read, make and change the Secrets of the claim's namespace | to give a workload its secrets, and to keep the ones it generates |
+| The claim's rule on the shim leaves out `workload-*` | so that nobody reaches a workload past its sign-in |
+
+The policy `capabilities-actors-deny` on the shim's Gateway refuses the same
+names, whoever asks. The Holos API's rule for `stack-*`, `layer-*` and `site-*`
+is apart from it, so each can go without the other.
+
+Take a project off the list only after its workloads are deleted. The controller
+then no longer reaches their actors, and a delete of a workload waits.
+`Withdrawn` keeps the access for every claim, so what runs keeps running.
+
+**Sleep.** A workload with a port sleeps after five minutes without a request,
+and the next request wakes it. While it is awake it keeps awake what it is
+connected to. A workload without a port keeps nothing awake, and always runs
+unless its creator lets it sleep.
+
+**Logs.** `kubectl logs` has no Pod to read. The controller serves the logs as
+an API of the cluster, and the API server checks the person's right to
+`workloads/log` in the project first. Whoever may read a project's workloads may
+read their logs:
+
+```bash
+kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<project>/workloads/<name>/log?container=<container>&tailLines=200"
+```
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| A workload has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
+| `Failed` | the state's reason and message on the Workload, then its log |
+| `kubectl get apiservice v1alpha1.logs.capabilities.holos.run` is not `Available` | the controller's pod, and its Certificate `capabilities-controller-logs`. Until it is back, no log can be read, and a namespace that is deleted waits. |
+
 ## Update the version
 
-1. Copy the new commit's `config/` into the site directory with
+1. Where the controller or the worker changes too, push its image and set its pin.
+2. Copy the new commit's `config/` into the site directory with
    `cue/components/capabilities/vendor.sh <capabilities clone> <commit>`.
-2. Set `capabilities.config` in the cluster's pin to the commit.
-3. Render the site with `render/render-site --distro <this checkout>`, and
+3. Set `capabilities.config` in the cluster's pin to the commit.
+4. Render the site with `render/render-site --distro <this checkout>`, and
    merge the two pull requests together.
 
 ## Check it
