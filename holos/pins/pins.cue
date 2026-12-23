@@ -863,6 +863,15 @@ import (
 		// workloads real on Agent Substrate, in the same Quay. Unset, nothing
 		// does. It needs Substrate and its shim (clusters.cue).
 		controller?: #Image
+		// postgresql and valkey are the images of the databases' and the caches'
+		// servers (Capabilities.data): the tag of
+		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a
+		// Database may ask for, and docker.io/valkey/valkey's tag and index digest.
+		// Each is set exactly where in-cluster is the provider (clusters.cue). A
+		// new major version of PostgreSQL does not move the databases that are
+		// there, so do not change it while there is one.
+		postgresql?: #Version
+		valkey?:     #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA
