@@ -279,10 +279,12 @@ Neither can add a login or change a password. Both logins are in the Secret
 `search-index.<project>.<name>` in the namespace `capabilities`, and the project
 has copies.
 
-**Sleep, and what a fault costs.** It sleeps when nobody uses it for five minutes,
-and the next request wakes it where it was. The documents are saved at that
-moment. When OpenSearch gives no answer for two minutes, the controller starts it
-again and nothing is lost. If its sandbox crashes, it goes back to what was saved
+**Sleep, and what a fault costs.** It stays awake while people use a workload that
+uses it, and sleeps after five minutes without that. The next request of any
+workload wakes it where it was. The documents are saved when it goes to sleep.
+When OpenSearch ends, as when its memory runs out, it starts again by itself and
+nothing is lost. When it gives no answer for three minutes all the same, the
+controller starts it again. If its sandbox crashes, it goes back to what was saved
 last, and the object has the condition `DataLost` with the time.
 
 **When it does not work:**
