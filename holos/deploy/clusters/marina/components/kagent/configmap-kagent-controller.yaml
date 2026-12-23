@@ -15,9 +15,9 @@ data:
     gateway:
       publicUrl: http://kagent-controller.kagent.svc.cluster.local:8083
     harnessImages:
-      claude: ghcr.io/kagent-dev/kagent/claude-harness:1.0.1@sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e
-      codex: ghcr.io/kagent-dev/kagent/codex-harness:1.0.1@sha256:6885f229b4ee70c9babf37f89ef5d93438eab049875e5bc129799fef6e4cfd19
-      kagent: ghcr.io/kagent-dev/kagent/golang-adk:1.0.1@sha256:d3b1151d39c529a6f921a58a995ff699963012001d2e5075f69bf613abebc24d
+      claude: ghcr.io/kagent-dev/kagent/claude-harness:1.1.0@sha256:555f9e9b36bb7d3640bbb8b87eb4e2bc40ee3dd2b51552fdbd4cc5de03e6a435
+      codex: ghcr.io/kagent-dev/kagent/codex-harness:1.1.0@sha256:c1c8b5e7784fd8ac164dcbded6f12a21d96b2e57da99ae6100a56cfc8abbfa33
+      kagent: ghcr.io/kagent-dev/kagent/golang-adk:1.1.0@sha256:bc9914f741a06f21cd440f8f7ddbc32b9c5bb1978e27f1c8d80d6da69ac08a7e
     kubernetes:
       namespace: kagent
       watchNamespaces:
@@ -35,12 +35,14 @@ data:
       maxConcurrency: 10
       recoveryInterval: 60s
       sendTimeout: 5s
+      signingKeyActivationDelay: 300s
     runtimeDefaults:
       builtinTools:
         bashVenvPath: ""
         disableAskUser: false
         disableBash: false
         disableFileSearch: false
+      clusterDomain: cluster.local
       controlPlaneUrl: http://kagent-controller.kagent.svc.cluster.local:8083
       cpu: "1"
       gatewayUrl: http://kagent-controller.kagent.svc.cluster.local:8083
@@ -51,7 +53,7 @@ data:
     sandboxes:
       cpu: "1"
       defaultTtl: 3600s
-      guestImage: ghcr.io/kagent-dev/kagent/sandbox-guest:1.0.1@sha256:16e84a2285119ce02cc6ba45ea7f68181eb1527335de85477614fb9a6b5ecf03
+      guestImage: ghcr.io/kagent-dev/kagent/sandbox-guest:1.1.0@sha256:fd736fb766ca9f3cd13084353743fb49050881e464fe3f80aa715fdab6a6a769
       maxTtl: 86400s
       memory: 1Gi
     server:
@@ -60,6 +62,10 @@ data:
         userIdClaim: email
       bindAddress: :8083
       grpcReflection: false
+      tls:
+        bindAddress: :8444
+        certFile: /run/kagent-controller-tls/credential-bundle.pem
+        keyFile: /run/kagent-controller-tls/credential-bundle.pem
     sessions:
       idleTtl: 604800s
       shareMaxTtl: 0s
@@ -78,7 +84,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
-    helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
+    app.kubernetes.io/version: 0.0.0-holos.20261223.30aa55b
+    helm.sh/chart: kagent-0.0.0-holos.20261223.30aa55b
   name: kagent-controller
   namespace: kagent

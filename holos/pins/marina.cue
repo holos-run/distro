@@ -128,36 +128,36 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#2:
-	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
-	// which substrate.commit is past, Vite 8.3.8 in the UI, and the
-	// group-to-namespace authorizer, which authorizer turns on
-	// (docs/forks.md). Published by run 49962637255. v1.0.2 changes no Go
-	// harness, so upstream stays on v1.0.1's images.
+	// The fork's holos-2026-12-23 branch: upstream v1.1.0, the commit that
+	// builds it against Substrate b3b36852, the substrate.commit below, and
+	// the group-to-namespace authorizer, which authorizer turns on
+	// (docs/forks.md). Published by run 51312829842. v1.1.0 changes the
+	// harnesses and the runtime protocol, so upstream moves to v1.1.0's
+	// images, and tools to the kagent-tools 0.3.2 its chart bundles.
 	kagent: {
-		commit:  "921425039b5798562204f46aff2b604a3fd4ab7e"
-		version: "0.0.0-holos.20261217.9214250"
+		commit:  "30aa55b2ec48cb638e64e251e4a7aac73ed9c441"
+		version: "0.0.0-holos.20261223.30aa55b"
 		charts: {
-			crds:   "sha256:69004c1fc2e6a6764915c9a93ba9ffb73b5d9eb6ecbc7c10b263648ab860cd10"
-			kagent: "sha256:f84809b85f856b5285c8dc2657c57b64f19a6f23ea000e9fe4aa4498539f8030"
+			crds:   "sha256:72726d2251487a77dcf2dcfe2b6bef4e3b0e260e1a2ce2751d50fe790466ddab"
+			kagent: "sha256:f0f06cd11a4dd15f3fa61d709972c5e232a61734b5003bce6fe805a88b467e3b"
 		}
 		digests: {
-			controller: "sha256:bedb3d5af502a2f58ae84ab243825d62e206000762a89e7afe7a06c0c179825d"
-			ui:         "sha256:b170a74d1b0f0a0f5331f94c6d6bc16d18888c486285a4069893b9412cd19b4b"
+			controller: "sha256:1854eb3bf69db5cb0e9d8437ae531aac3b4f44256fb660704a04d29862f365ec"
+			ui:         "sha256:662961f75a217e78201647b4d3e67598e12d0cb0fa10ee913b431a3e384c1327"
 		}
 		authorizer: true
 		upstream: {
-			release: "1.0.1"
+			release: "1.1.0"
 			harnesses: {
-				kagent: "sha256:d3b1151d39c529a6f921a58a995ff699963012001d2e5075f69bf613abebc24d"
-				claude: "sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e"
-				codex:  "sha256:6885f229b4ee70c9babf37f89ef5d93438eab049875e5bc129799fef6e4cfd19"
+				kagent: "sha256:bc9914f741a06f21cd440f8f7ddbc32b9c5bb1978e27f1c8d80d6da69ac08a7e"
+				claude: "sha256:555f9e9b36bb7d3640bbb8b87eb4e2bc40ee3dd2b51552fdbd4cc5de03e6a435"
+				codex:  "sha256:c1c8b5e7784fd8ac164dcbded6f12a21d96b2e57da99ae6100a56cfc8abbfa33"
 			}
-			guest: "sha256:16e84a2285119ce02cc6ba45ea7f68181eb1527335de85477614fb9a6b5ecf03"
+			guest: "sha256:fd736fb766ca9f3cd13084353743fb49050881e464fe3f80aa715fdab6a6a769"
 		}
 		tools: {
-			version: "0.3.0"
-			digest:  "sha256:cb89eb76216195a90cac73846b447525b6e6e33e45154d1ded9621bf11340315"
+			version: "0.3.2"
+			digest:  "sha256:93d24e2686abdffb5acf5bf5767e421637bb9b0e81779d1524d473bf89005a91"
 		}
 	}
 

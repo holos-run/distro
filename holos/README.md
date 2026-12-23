@@ -5572,9 +5572,11 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `v1.0.1`, the release the fork's `holos-2026-11-25` is cut from: the
   harnesses by the index digests that release's chart lists in
   `files/builtin-harness-images.json`, and the guest, which that file does
-  not list, by the index digest of its `sandbox-guest:1.0.1` tag. marina's
-  pin, on `holos-2026-12-16`, is cut from v1.0.2, whose backports change no
-  Go harness, so it keeps v1.0.1's images (docs/forks.md).
+  not list, by the index digest of its `sandbox-guest:1.0.1` tag. The pin
+  on `holos-2026-12-16` is cut from v1.0.2, whose backports change no Go
+  harness, so it keeps v1.0.1's images. marina's, on `holos-2026-12-23`, is
+  cut from v1.1.0, which changes the harnesses and the runtime protocol, so
+  it takes v1.1.0's harness and guest images the same way (docs/forks.md).
   The catalog's fourth key, `release`, stays unset: the controller refuses to
   start when it is set and differs from its own version, which is the
   fork's tag. The tool server and oauth2-proxy images are the subcharts'
