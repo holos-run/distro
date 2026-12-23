@@ -306,7 +306,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "8e0bcca195b2d3a4a1f990c98932ad3af840b5b5"
+		config:  "2886d56ace630c4475e391f144dc9e0c260dd1f3"
 		enabled: true
 		worker: {
 			version: "8e0bcca"
@@ -314,8 +314,8 @@ pins: marina: {
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "8e0bcca"
-			digest:  "sha256:0a610992b95b2d569b710b187fb3e376c400b3a55c9e69256505257d69faf022"
+			version: "2886d56"
+			digest:  "sha256:fc6cf9766fee76b1d1a2cde631af2a1d496a2ea510effcb6ce417b1f17f30ecd"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
