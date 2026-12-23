@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2c26592f3a8087b81c5417787d2731726abc465023a3ab990f6bda107aa428bd",
+  "tree": "207cf71d3bfff6f6b8d83071ba1e7207c9132ef5ff873a7d0f4a359527f8fc4a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -12838,7 +12838,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
       "digest": {
-        "sha256": "d641cc114889eb9ae8f2dde8a5409aeebd89970332db8c627e3c589640bbb649"
+        "sha256": "2b25320e3194e88138e5f051b6558cce38caf267805c1f0cfd3113b46f73e204"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -12886,7 +12886,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
       "digest": {
-        "sha256": "284bee1c7c88fe664022779d5ae38590035d727debbb1c1b797828e9798f6f73"
+        "sha256": "01c1c87bd45cea5e1c6b647d39f2cfebc2308a7faf7617fdeac46d7e04d0494e"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -23446,7 +23446,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
       "digest": {
-        "sha256": "23dc1cf1e85acb9bc2c7530510befeedc3562102af1d4624247a1d0089d5ccb3"
+        "sha256": "8a0eda56e5492eec252c1cdb037643aeedaa7b3b640cf5d4656d9af2775a74d4"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -23494,7 +23494,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
       "digest": {
-        "sha256": "284bee1c7c88fe664022779d5ae38590035d727debbb1c1b797828e9798f6f73"
+        "sha256": "01c1c87bd45cea5e1c6b647d39f2cfebc2308a7faf7617fdeac46d7e04d0494e"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -38886,7 +38886,7 @@
     {
       "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
       "digest": {
-        "sha256": "23dc1cf1e85acb9bc2c7530510befeedc3562102af1d4624247a1d0089d5ccb3"
+        "sha256": "8a0eda56e5492eec252c1cdb037643aeedaa7b3b640cf5d4656d9af2775a74d4"
       },
       "component": "treasury:kro",
       "task": "treasury:kro:slice"
@@ -38934,7 +38934,7 @@
     {
       "path": "clusters/treasury/components/kro/validatingadmissionpolicy-kro-groupgrants.yaml",
       "digest": {
-        "sha256": "c97d5d07efbf0de28c12b1b0fe13a7c35ceb3116f547827a46ebcb7abcbd4b35"
+        "sha256": "ae0853b4f87ddd715b7c6a653aa911815b46014c3c519261a851a23b5ce9795e"
       },
       "component": "treasury:kro",
       "task": "treasury:kro:slice"
