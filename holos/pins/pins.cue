@@ -855,6 +855,10 @@ import (
 	capabilities?: {
 		config:  #Commit
 		enabled: bool
+		// worker is the image of the Temporal worker, capabilities-worker,
+		// in the cluster's own Quay (Capabilities.registry). Unset, no worker
+		// runs. It needs the system Temporal instance (clusters.cue).
+		worker?: #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

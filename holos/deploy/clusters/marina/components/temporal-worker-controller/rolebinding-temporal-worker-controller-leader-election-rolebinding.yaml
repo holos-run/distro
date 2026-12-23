@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/instance: temporal-worker-controller
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal-worker-controller
+    app.kubernetes.io/version: 1.15.0
+  name: temporal-worker-controller-leader-election-rolebinding
+  namespace: temporal-worker-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: temporal-worker-controller-leader-election-role
+subjects:
+- kind: ServiceAccount
+  name: temporal-worker-controller-service-account
+  namespace: temporal-worker-controller

@@ -139,6 +139,11 @@ StartPage: {
 			title:       "Temporal"
 			description: "Workflows and their history"
 		}
+		"temporal-system": {
+			title:       "Temporal (system)"
+			description: "The platform's own workflows, for the platform's owners"
+			component:   "temporal"
+		}
 		toolhive: {
 			title:       "ToolHive"
 			description: "The MCP servers for agents, and the commands that connect a client to one"
@@ -148,6 +153,12 @@ StartPage: {
 		"temporal-grpc": {
 			title:       "Temporal gRPC"
 			description: "Temporal's frontend, for SDKs and the CLI"
+			component:   "temporal"
+			listed:      false
+		}
+		"temporal-system-grpc": {
+			title:       "Temporal (system) gRPC"
+			description: "The system instance's frontend, for the platform's workers"
 			component:   "temporal"
 			listed:      false
 		}

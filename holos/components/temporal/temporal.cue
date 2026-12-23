@@ -123,6 +123,10 @@ let Values = {
 				visibilityStore: "visibility"
 				// It cannot change once the cluster has started: 512, the
 				// chart's default, Temporal's own advice for a small cluster.
+				// The system instance has as many, though a few hundred
+				// previews need far fewer: idle, shipyard's 512 cost history
+				// 60m of CPU and 250Mi (2026-12-23), less than a rebuild of
+				// an instance that outgrew a smaller number.
 				numHistoryShards: 512
 				datastores: {
 					default: (Store & {database: DB.default}).out
@@ -250,7 +254,7 @@ let Values = {
 			{name: "TEMPORAL_AUTH_SCOPES", value: "openid,profile,email"},
 			{name: "TEMPORAL_AUTH_USE_ID_TOKEN_AS_BEARER", value: "false"},
 			{name: "TEMPORAL_CORS_ORIGINS", value: K.web.url},
-			// The only namespace until a claim has one is temporal-system,
+			// The only namespace until one is made is temporal-system,
 			// on which the owners hold the read role, so the UI shows it
 			// and opens on it.
 			{name: "TEMPORAL_SHOW_TEMPORAL_SYSTEM_NAMESPACE", value: "true"},
@@ -441,6 +445,9 @@ _Resources: #Resources & {
 			instances: 1
 			enablePDB: false
 			imageName: DB.postgresql
+			// shipyard's two stores held 230 MB after three weeks
+			// (2026-12-23). A volume can grow and not shrink, and ceph-rbd
+			// takes only what is written.
 			storage: size: "10Gi"
 			bootstrap: initdb: {
 				database: DB.default
@@ -496,6 +503,11 @@ _Resources: #Resources & {
 	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: no
 	// scraper runs on the cluster, and one that comes needs a rule here.
 	// The kubelet's probes do not pass through ztunnel.
+	//
+	// The system instance's frontend (K.system) admits the web UI and the
+	// ingress gateway alone, beside the server: its workers and their
+	// controller come through the gateway, and no pod of a claim's has a reason
+	// to reach it.
 	for S in K.services {
 		AuthorizationPolicy: "\(K.release)-\(S)": {
 			metadata: namespace: NS
@@ -509,6 +521,9 @@ _Resources: #Resources & {
 				rules: [
 					{from: [{source: principals: [for X in K.services {(Principal & {sa: SA[X]}).out}]}]},
 					if S == "frontend" {
+						if K.system {
+							from: [{source: principals: [IngressGateway.principal, (Principal & {sa: SA.web}).out]}]
+						}
 						to: [{operation: ports: ["\(K.frontend.port)", "\(K.frontend.httpPort)"]}]
 					},
 					if S == "internal-frontend" {

@@ -14,8 +14,9 @@ Temporal, and Editors and viewers say how each part is built, and this guide
 names the section beside each statement it takes from them. The sample
 worker is [`examples/temporal-hello-worker/`](../examples/temporal-hello-worker/).
 
-Only shipyard runs Temporal (`holos/README.md`, Temporal). The examples use
-shipyard's names. Set these once, in the shell you use for the rest:
+Only shipyard runs a Temporal for claims (`holos/README.md`, Temporal). marina's
+is the platform's own and refuses a claim (The system instance, in the same
+section). The examples use shipyard's names. Set these once, in the shell you use for the rest:
 
 ```sh
 cluster=shipyard
@@ -77,7 +78,8 @@ platform owner reviews and merges it. Opting out goes the same way.
 
 `cue vet` and the render refuse the claim when:
 
-- a cluster it lands on does not take Temporal. Only shipyard does.
+- a cluster it lands on does not take Temporal, or runs the system instance.
+  Only shipyard takes it for claims.
 - its name is longer than 46 characters. The namespace Job's container,
   `create-<claim>-namespace`, must fit a container name's 63.
 - its name is `temporal-system`, on any cluster. Temporal reads a role on

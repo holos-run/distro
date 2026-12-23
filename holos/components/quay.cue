@@ -128,6 +128,27 @@ Quay: {
 				}
 			}
 		}
+
+		// The private organization of the capabilities' images
+		// (Capabilities.registry), in the same shape: push for whoever
+		// pushes, and pull for the worker, where the cluster has its
+		// namespace.
+		let CR = Capabilities.registry
+		organizations: (CR.org): {
+			rendered: CR.rendered
+			robots: push: {
+				name: "push"
+				role: "write"
+				secrets: [{namespace: Promotion.tokens.namespace, name: CR.pushSecret, format: "DockerConfigJSON"}]
+			}
+			if CR.pull != _|_ {
+				robots: pull: {
+					name: "pull"
+					role: "read"
+					secrets: [{CR.pull, format: "DockerConfigJSON"}]
+				}
+			}
+		}
 	}
 
 	// ownersTeam is the synced team every organization has. It is not

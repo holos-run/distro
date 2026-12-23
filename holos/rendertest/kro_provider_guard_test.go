@@ -13,7 +13,7 @@ import (
 // components/kro): the child guard would leave that provider's compositions'
 // children to a guard that is not there. It adds a second provider, other,
 // to marina in a copy of the module, with a guard entry whose component is
-// temporal, which marina does not name, and expects the render to fail with
+// render-worker, which marina does not name, and expects the render to fail with
 // the sentence; and with app-definition, which marina names, expects it to
 // render, with other's children left out of kro-child-guard.
 //
@@ -46,7 +46,7 @@ KRO: app: guard: other: {
 	}
 
 	t.Run("unrendered", func(t *testing.T) {
-		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("temporal")})
+		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("render-worker")})
 		out, err := render(dir)
 		if err == nil {
 			t.Fatalf("the kro component rendered with a guard entry whose component marina does not name:\n%s", out)

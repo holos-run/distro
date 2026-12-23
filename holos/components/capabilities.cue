@@ -20,6 +20,39 @@ Capabilities: {
 	// group is the API group of the kinds.
 	group: "capabilities.holos.run"
 
+	// registry is the private Quay organization of the images of
+	// holos-run/capabilities (Quay.organizations, components/quay.cue), as
+	// holos-api's is (HolosAPI.registry). push writes, and its credential goes
+	// to the management project, for whoever pushes. pull reads, and is the
+	// imagePullSecret of the worker, in the worker's namespace, which the
+	// temporal-worker-controller component renders on the system instance.
+	registry: {
+		rendered: enabled && Quay.enabled
+		org:      "capabilities"
+		repositories: worker: "capabilities-worker"
+		pushSecret: "\(org)-push"
+		if rendered && Temporal.system && Takes["temporal-worker-controller"] {
+			pull: {
+				namespace: Temporal.previews.name
+				name:      "\(org)-pull"
+			}
+		}
+	}
+
+	// worker is the Temporal worker, capabilities-worker, whose WorkerDeployment
+	// the component renders in its namespace once the pin names its image. It
+	// needs the system instance (clusters.cue).
+	if enabled {
+		if Cluster.pins.capabilities.worker != _|_ {
+			let W = Cluster.pins.capabilities.worker
+			worker: {
+				name:     "capabilities-worker"
+				temporal: Temporal.previews
+				image:    "\(Quay.host)/\(registry.org)/\(registry.repositories.worker):\(W.version)@\(W.digest)"
+			}
+		}
+	}
+
 	if enabled {
 		// config is the commit of holos-run/capabilities whose config/ the
 		// component vendors.

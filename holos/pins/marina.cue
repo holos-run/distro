@@ -452,6 +452,32 @@ pins: marina: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// The Temporal server of the system instance (clusters.cue), its admin
+	// tools and its web UI, and the controller that releases its workers:
+	// shipyard's versions, whose comments say why each.
+	temporal: {
+		chart:   "1.8.0"
+		version: "1.32.2"
+		server:  "1.32.2-holos.2"
+		ui:      "2.58.1"
+		digests: {
+			server:     "sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07"
+			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
+			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
+		}
+		postgresql: "18.6-system-trixie"
+	}
+
+	temporalWorkerController: {
+		version: "1.15.0"
+		chart:   "0.34.0"
+		digest:  "sha256:5e6943f0f624f2c56f4943034880bba70902d713ff3fa2cac37bd6194caa8261"
+		charts: {
+			crds:       "sha256:6a975e9f3243dc10cea8c0c2d76ad949abf2feb2fd4de0f0c0a08ecf5f7cc1ee"
+			controller: "sha256:81f1369bc5d367a54a374a7666e8e444acb867c79752ae87d97e030bc69b250b"
+		}
+	}
+
 	toolhive: {
 		version: "0.63.0"
 		charts: {

@@ -48,15 +48,16 @@ type startLink struct {
 
 // startNotPages are the gateway's hosts that are no page a person opens,
 // which the start page leaves out (StartPage.hosts, components/start):
-// Temporal's frontend gRPC, the render worker's push webhook, and the start
-// page itself.
-var startNotPages = []string{"start", "temporal-grpc", "render-worker"}
+// Temporal's frontend gRPC, the shared instance's and the system instance's,
+// the render worker's push webhook, and the start page itself.
+var startNotPages = []string{"start", "temporal-grpc", "temporal-system-grpc", "render-worker"}
 
 // startHostComponents names the component that serves a host whose name is
 // not its component's. Every other host is served by the component of its
 // own name.
 var startHostComponents = map[string]string{
-	"secrets": "secrets-manager",
+	"secrets":         "secrets-manager",
+	"temporal-system": "temporal",
 }
 
 // readStartPage decodes the start.yaml of the ConfigMap start that the start

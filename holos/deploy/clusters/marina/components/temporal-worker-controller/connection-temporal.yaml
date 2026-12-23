@@ -1,0 +1,15 @@
+apiVersion: temporal.io/v1alpha1
+kind: Connection
+metadata:
+  labels:
+    app.kubernetes.io/part-of: seabank-previews
+  name: temporal
+  namespace: seabank-previews
+spec:
+  apiKeySecretRef:
+    key: token
+    name: seabank-previews-temporal-token
+  hostPort: temporal-system-grpc.marina.bank.internal:443
+  tls:
+    caCertSecretRef:
+      name: seabank-previews-temporal-token

@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    name: capabilities
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+capabilities@bank.internal
+    name: capabilities
+    robots:
+        - name: pull
+          role: read
+          secrets:
+            - format: DockerConfigJSON
+              name: capabilities-pull
+              namespace: seabank-previews
+        - name: push
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: capabilities-push
+              namespace: seabank-prj-platform
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
