@@ -282,17 +282,18 @@ pins: marina: {
 	// 331fa28 it answers for each project which capabilities it may use, for
 	// whom the roles read capabilities/api. From 93df4c0 the pages of a chosen
 	// project's sites may keep data in the browser (sitePageData,
-	// clusters.cue). Its uploads are 82e528b's, so that commit's site server
-	// stays, and its config/ is 331fa28's.
+	// clusters.cue). From 8531b86 a site is up to 10 MiB, may come as a zip
+	// file, and its page loads its own files. A large site's actor runs the
+	// site server with that commit's flags, so both pins move to it.
 	holosAPI: {
-		config:  "331fa289094ec870a18d3899870c65f49926f79e"
+		config:  "8531b86d71b8780782a9dd0d302201794d71f14a"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "93df4c0"
-		digest:  "sha256:dcc1a28fd194aeaae5e5d38a8fe11449c2dbc4a486cf6c1aeb09c2015db1d3f8"
+		version: "8531b86"
+		digest:  "sha256:8e448a108da458aaec15c49ce803022cb64050e4ba0a85878816d1be55e2fb51"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -321,8 +322,8 @@ pins: marina: {
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
-			version: "82e528b"
-			digest:  "sha256:39e6da16747d54187a46014d1aec264bb2c4d554cb4f29b1570364b9a8e4684a"
+			version: "8531b86"
+			digest:  "sha256:077cadca57bdf62a94c77542911705181878aaedd878f06547f3ff1446ffad6d"
 		}
 	}
 
