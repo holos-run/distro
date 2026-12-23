@@ -608,6 +608,10 @@ import (
 		// there, so do not change it while there is one.
 		postgresql?: #Version
 		valkey?:     #Image
+		// rustfs is the image of each project's store of buckets
+		// (Capabilities.buckets), docker.io/rustfs/rustfs's tag and index digest,
+		// set exactly where in-cluster is the provider of buckets (clusters.cue).
+		rustfs?: #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

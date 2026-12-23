@@ -268,14 +268,33 @@ Capabilities: {
 		}
 	}
 
+	// buckets is the store of each project's buckets, where the cluster names
+	// in-cluster as the provider of the capability (bucket): one RustFS, which the
+	// controller runs as the actor capability-buckets in the project's atespace,
+	// with a user for each Bucket. It shares nothing with holos-api's
+	// (HolosAPI.buckets), whose actor is rustfs, so a project may have both.
+	//
+	//   - size is the room of all the buckets of a project, which the store holds
+	//     in memory.
+	//   - The root key of each store is a Secret in the controller's own namespace.
+	buckets: {
+		enabled: [if Enabled if Cluster.capabilities.offered.buckets != _|_ {Cluster.capabilities.offered.buckets.provider == "in-cluster"}, false][0]
+		if enabled {
+			let P = Cluster.pins.capabilities.rustfs
+			image: "docker.io/rustfs/rustfs:\(P.version)@\(P.digest)"
+			size:  Cluster.capabilities.limits.bucketStore.size
+		}
+	}
+
 	// atespaces are the claims in which the controller makes actors, by name:
-	// those that the cluster offers workloads to. Take a project off the list
-	// after its workloads are deleted, since the controller can no longer reach
-	// their actors then. Where workloads are open or withdrawn it is every
-	// claim, since a withdrawn capability keeps what runs.
+	// those that the cluster offers workloads to, or buckets where it makes them.
+	// Take a project off the list after its workloads and buckets are deleted, since
+	// the controller can no longer reach their actors then. Where one of the two is
+	// open or withdrawn it is every claim, since a withdrawn capability keeps what
+	// runs.
 	atespaces: {
 		if controller.enabled {
-			let O = Cluster.capabilities.offered.workloads
+			for O in [Cluster.capabilities.offered.workloads, if buckets.enabled {Cluster.capabilities.offered.buckets}]
 			for NAME, _ in clusterProjects[Cluster.name]
 			if O.access != "Limited" || list.Contains([if O.access == "Limited" for P in O.projects {P}], NAME) {
 				(NAME): true
@@ -351,12 +370,13 @@ Capabilities: {
 	// shim is what keeps Substrate's shim off the controller's actors, as
 	// HolosAPI.shim does for holos-api's: a workload trusts the identity
 	// headers that its sign-in sets, and the shim would carry any that a caller
-	// wrote. Every actor that the controller makes has one of the prefixes.
+	// wrote. Every actor that the controller makes has one of the prefixes: a
+	// workload's own, or that of a store of the platform's (buckets).
 	// policy is a DENY on the shim's Gateway of every host with them, in any
 	// atespace, and the rule of each claim in atespaces names them as notHosts.
 	// The prefixes are not holos-api's, so the rule stays when holos-api's go.
 	shim: {
-		hosts: ["workload-*"]
+		hosts: ["workload-*", "capability-*"]
 		policy: "capabilities-actors-deny"
 	}
 
