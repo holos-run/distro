@@ -142,6 +142,71 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// A deleted project's certificate Secret, where the cluster has static
+	// sites: RBAC cannot hold a right to a form of name, so the policy does.
+	if B.sites.enabled {
+		Role: (B.sites.name): {
+			metadata: {
+				namespace: B.sites.namespace
+				labels:    B.labels
+			}
+			rules: [{
+				apiGroups: [""]
+				resources: ["secrets"]
+				verbs: ["delete"]
+			}]
+		}
+		RoleBinding: (B.sites.name): {
+			metadata: {
+				namespace: B.sites.namespace
+				labels:    B.labels
+			}
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     B.sites.name
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+		ValidatingAdmissionPolicy: (B.sites.name): {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				failurePolicy: "Fail"
+				matchConstraints: resourceRules: [{
+					apiGroups: [""]
+					apiVersions: ["*"]
+					operations: ["DELETE"]
+					resources: ["secrets"]
+				}]
+				// Its own namespace's Secret, ownRole holds by name.
+				matchConditions: [
+					{name: "broker", expression: "request.userInfo.username == '\(B.username)'"},
+					{name: "not-its-own", expression: "request.namespace != '\(NS)'"},
+				]
+				let Form = strings.Split(B.sites.secret, "%s")
+				validations: [{
+					// The Certificate's name is the Secret's without the last
+					// part of the form.
+					expression: strings.Join([
+						"request.namespace == '\(B.sites.namespace)'",
+						"request.name.matches('^\(Form[0])[a-z0-9-]+\(Form[1])$')",
+						"oldObject.metadata.?annotations[?'cert-manager.io/certificate-name'].orValue('') + '\(Form[1])' == request.name",
+						"!(request.name in \(json.Marshal(B.sites.claims)))",
+					], " && ")
+					messageExpression: "'The platform broker may delete only the Secret of a deleted console project\\'s certificate, \(strings.Replace(B.sites.secret, "%s", "<project>", 1)) in \(B.sites.namespace), and not Secret ' + request.name + ' in namespace ' + request.namespace"
+					reason:            "Forbidden"
+				}]
+			}
+		}
+		ValidatingAdmissionPolicyBinding: (B.sites.name): {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				policyName: B.sites.name
+				validationActions: ["Deny"]
+			}
+		}
+	}
+
 	// The emergency update, unless the platform opts out: the broker reads
 	// and patches its own StatefulSet, by its name, and records an event on
 	// it. The policy below holds the patch to the image.

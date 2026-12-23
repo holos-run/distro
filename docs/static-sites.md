@@ -108,7 +108,9 @@ things differ from a claim:
 
 A released project keeps all of it until its root is deleted. Then KRO deletes
 the namespace first, so that holos-api can still delete the sites' actors, and
-then the atespace.
+then the atespace. cert-manager keeps the Secret of the project's certificate,
+`sites-project-<project>-tls`, so the platform broker deletes it once the
+namespace is gone.
 
 holos-api becomes an editor of every claim's atespace, not only of those that
 set `holosAPI: true`. So a claim's editors can also run layers and stacks

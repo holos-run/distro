@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d77b4aaf9e573a1fa3a5401f0cbba6ada3e183fc0e144fe93745243cb3ddbbc5",
+  "tree": "37c253847deaf942db764a1a14426d6a732ee774bdb49d8278f108740c3500a7",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10516,6 +10516,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/role-holos-broker-sites-secrets.yaml",
+      "digest": {
+        "sha256": "03f79c6bd65c9bdfe754b85fc05337f7417fb2d0042d1ff6fc884ea68bf889b1"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/role-holos-broker.yaml",
       "digest": {
         "sha256": "178054e7e87feacede7367fd45fa9471cd5a290a63c69c7a3d58bf861f4b1668"
@@ -10535,6 +10543,14 @@
       "path": "clusters/marina/components/holos-broker/rolebinding-holos-broker-emergency-update.yaml",
       "digest": {
         "sha256": "2d9db915781dd5aa4909b949bb7ed81ae46a8e96a92e95327d390c4139604894"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/rolebinding-holos-broker-sites-secrets.yaml",
+      "digest": {
+        "sha256": "00f988483db799bce35525d59c7ea1f39e580f7de74a97e8a152c5c4c94e741d"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10566,7 +10582,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "1b57d32398b38e1b6ac5c2415aa630479179251ce5a18b3de2c8c3302f2335dd"
+        "sha256": "81e0c405f763f7cbd9ea25953f8432666793c87d215cbe5dd83844cd5ee4e810"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10604,6 +10620,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-sites-secrets.yaml",
+      "digest": {
+        "sha256": "663fd92468ee0ff2ef72e695e07486a06cb3493c940a490cb6a95f0e65d1c7fb"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicybinding-holos-broker-adopt-label.yaml",
       "digest": {
         "sha256": "9221cc4a4f882bf6b78efa81c32c05ed260a08e714439e85a9083c00e0bcfd41"
@@ -10631,6 +10655,14 @@
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicybinding-holos-broker-release-deletes.yaml",
       "digest": {
         "sha256": "db6cdb38e3328e6b524e6dc1a1bf06c775de8118635a0131c56b80840531329f"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/validatingadmissionpolicybinding-holos-broker-sites-secrets.yaml",
+      "digest": {
+        "sha256": "503841f78161d00779e5aa82e33d7d56cb944d3675fa7af38058098582578805"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"

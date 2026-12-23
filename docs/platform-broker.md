@@ -219,20 +219,23 @@ holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch
 holos-broker: console.holos.run/claimpolicies get,list,watch
 holos-broker: events create
 holos-broker: secrets [holos-broker-provisioning] delete,get
+istio-ingress: secrets delete
 ```
 
-Admission policies hold four of these to less than RBAC can say:
+Admission policies hold five of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
+| Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
 | Patch Namespaces | the label `console.holos.run/adopt` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
 nothing. The `holos-api` line is there only where the cluster runs the Holos
-API. Where `constrainedImpersonation` is `false`, the broker may also
+API, and the `istio-ingress` line only where it has
+[static sites](static-sites.md). Where `constrainedImpersonation` is `false`, the broker may also
 create roots.
 
 The broker makes a root as the person who claimed, through the
@@ -406,7 +409,7 @@ broker's messages to the console never hold either.
 | At once | The broker deletes the RoleBindings that give the owners, editors and viewers access, the grant that lets the console write as the owners, and the project's `HolosAgent`. |
 | Seconds later | KRO labels the namespace `console.holos.run/released=true`, and the admission policy `project-root-released` refuses every change a person makes in it. The broker then deletes each RoleBinding people made by hand, and only then reports the project as released. |
 | During the hold | Workloads keep running. **Restore** on the project's page, which claims the project again, gives the members their access back. |
-| When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. |
+| When the hold ends | The broker deletes the root. The namespace goes with it, with everything in it. Then the broker deletes the Secret of the certificate of the project's static sites, with its private key, and reports the project as deleted. |
 
 The policy refuses each create, update and delete, and `kubectl exec`,
 `attach`, `port-forward` and `proxy`. It refuses a ServiceAccount token that
@@ -516,14 +519,16 @@ Delete the broker's rights and its admission policies:
 kubectl delete clusterrolebinding holos-broker
 kubectl delete clusterrole holos-broker holos-broker-seed
 kubectl delete rolebinding,role -n holos-api holos-broker-capabilities
-kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
-kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes
+kubectl delete rolebinding,role -n istio-ingress holos-broker-sites-secrets
+kubectl delete validatingadmissionpolicybinding holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
+kubectl delete validatingadmissionpolicy holos-broker-adopt-label holos-broker-emergency-update holos-broker-namespace-label holos-broker-release-deletes holos-broker-sites-secrets
 ```
 
 If you opted out of the emergency update, `kubectl` says that the two objects
 named `holos-broker-emergency-update` are not found. On a cluster without the
-Holos API it says the same of the two named `holos-broker-capabilities`. Both
-are correct.
+Holos API it says the same of the two named `holos-broker-capabilities`, and
+on one without static sites of the four named `holos-broker-sites-secrets`.
+All are correct.
 
 Delete the `ClaimPolicy` kind:
 
@@ -555,6 +560,13 @@ deletes the namespace and everything in it, with no hold. For a project named
 
 ```bash
 kubectl delete projectroot demo
+```
+
+On a cluster with static sites, wait until the namespace is gone. Then delete
+the Secret of its certificate, which cert-manager keeps:
+
+```bash
+kubectl -n istio-ingress delete secret sites-project-demo-tls
 ```
 
 ### Install it again
