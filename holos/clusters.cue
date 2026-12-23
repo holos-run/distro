@@ -78,6 +78,9 @@ import (
 		//     project's namespace, with no backup (Capabilities.data). It needs
 		//     pins.capabilities.controller, kro, and the image of the server,
 		//     pins.capabilities.postgresql or valkey.
+		//   - buckets: in-cluster gives each project one store for its buckets, an
+		//     actor on Agent Substrate, with no backup (Capabilities.buckets). It
+		//     needs pins.capabilities.controller and rustfs.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -85,10 +88,10 @@ import (
 		if ID == "pull-request-previews" {
 			provider: "none" | "temporal"
 		}
-		if list.Contains(["databases", "caches"], ID) {
+		if list.Contains(["databases", "caches", "buckets"], ID) {
 			provider: "none" | "in-cluster"
 		}
-		if !list.Contains(["workloads", "pull-request-previews", "databases", "caches"], ID) {
+		if !list.Contains(["workloads", "pull-request-previews", "databases", "caches", "buckets"], ID) {
 			provider: "none"
 		}
 
@@ -147,6 +150,9 @@ import (
 		database: size:    #Quantity
 		searchIndex: size: #Quantity
 		cache: memory:     #Quantity
+		// The room of all the buckets of one project together. Their store holds it
+		// in memory, and takes 512Mi more.
+		bucketStore: size: #Quantity | *"1Gi"
 		// modelAccess are the model providers that a project may use.
 		modelAccess: modelProviders: [...#DNSLabel]
 	}
@@ -754,6 +760,14 @@ import (
 		}
 		if Provider.databases == "in-cluster" || Provider.caches == "in-cluster" if pins.capabilities.controller == _|_ || !list.Contains(components, "kro") {
 			_capabilities: "\(name) sets the provider of databases or of caches to in-cluster, which needs pins.capabilities.controller and kro (clusters.cue, pins/\(name).cue)"
+		}
+
+		let BP = [if capabilities.offered.buckets != _|_ {capabilities.offered.buckets.provider}, "none"][0]
+		if (BP == "in-cluster") != (pins.capabilities.rustfs != _|_) {
+			_capabilities: "\(name) sets the provider of buckets to in-cluster, or pins capabilities.rustfs, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if BP == "in-cluster" if pins.capabilities.controller == _|_ {
+			_capabilities: "\(name) sets the provider of buckets to in-cluster, which needs pins.capabilities.controller (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -1641,8 +1655,9 @@ clusters: marina: {
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
-	// Workloads run on Agent Substrate, and a database or a cache is a server in
-	// the project's namespace. Nothing makes the others yet.
+	// Workloads run on Agent Substrate, and so does the store of a project's
+	// buckets. A database or a cache is a server in the project's namespace.
+	// Nothing makes the others yet.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1656,6 +1671,7 @@ clusters: marina: {
 			"pull-request-previews": provider: "temporal"
 			databases: provider:               "in-cluster"
 			caches: provider:                  "in-cluster"
+			buckets: provider:                 "in-cluster"
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a
@@ -1683,6 +1699,7 @@ clusters: marina: {
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"
+			bucketStore: size: "1Gi"
 			searchIndex: size: "10Gi"
 			modelAccess: modelProviders: ["anthropic"]
 		}
