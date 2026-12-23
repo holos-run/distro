@@ -63,7 +63,9 @@ func TestSiteOnlyNotCommitted(t *testing.T) {
 // subresources alone, <resource>/api in api.holos.run, which no object has,
 // so binding one to a claim's viewer or editor group (components/project)
 // gives the group nothing in Kubernetes, which TestClaimMachinesAPIRender
-// takes as given. A cluster that renders no holos-api has nothing to check.
+// takes as given. Each lets a member read the capabilities for their project,
+// and none reads a Capability itself, which holds the list of the projects it is
+// limited to. A cluster that renders no holos-api has nothing to check.
 //
 // Where the server writes a request's records as the caller
 // (--kubernetes-backend-url, PlatformAuthenticator.holosAPI), the editor and
@@ -109,9 +111,16 @@ func TestHolosAPIRoles(t *testing.T) {
 			found[o.Metadata.Name] = true
 			var direct []string
 			reads := false
+			var capabilities []string
 			for _, r := range o.Rules {
 				if slices.Contains(r.Resources, "staticsites/api") && slices.Contains(r.Verbs, "get") {
 					reads = true
+				}
+				if slices.Contains(r.Resources, "capabilities/api") {
+					capabilities = append(capabilities, r.Verbs...)
+				}
+				if slices.Contains(r.Resources, "capabilities") || slices.Contains(r.Resources, "*") {
+					t.Errorf("%s: ClusterRole %s grants %v on %v, which lets a member read the projects a capability is limited to", cluster, o.Metadata.Name, r.Verbs, r.Resources)
 				}
 				if len(r.APIGroups) != 1 || r.APIGroups[0] != "api.holos.run" {
 					t.Errorf("%s: ClusterRole %s grants on API groups %v, want api.holos.run alone", cluster, o.Metadata.Name, r.APIGroups)
@@ -129,6 +138,9 @@ func TestHolosAPIRoles(t *testing.T) {
 					}
 					direct = append(direct, res)
 				}
+			}
+			if slices.Sort(capabilities); !slices.Equal(capabilities, []string{"get", "list"}) {
+				t.Errorf("%s: ClusterRole %s grants %v on capabilities/api, want get and list", cluster, o.Metadata.Name, capabilities)
 			}
 			if reads != sites {
 				t.Errorf("%s: ClusterRole %s gets staticsites/api: %v, and the server serves static sites: %v", cluster, o.Metadata.Name, reads, sites)

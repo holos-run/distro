@@ -222,11 +222,13 @@ HolosAPI: #HolosAPI
 	// admin, its editors editor and its viewers viewer, in the claim's
 	// namespace (components/project), capped at the claim's ownerAccess.
 	// organizations are checked in namespace, where the platform's owners
-	// hold admin.
+	// hold admin. capabilities/api lets each member read what the cluster
+	// says to their project of a capability. No role grants capabilities
+	// itself: the object holds the list of the projects it is limited to.
 	group: "api.holos.run"
 	let Sites = [if staticSites.installed {"staticsites"}]
 	resources: {
-		read: list.Concat([["organizations", "projects", "kinds", "layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"], Sites])
+		read: list.Concat([["organizations", "projects", "kinds", "capabilities", "layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"], Sites])
 		// write are the resources an editor makes and deletes in a project.
 		write: list.Concat([["layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"], Sites])
 		// admin are the ones only an admin changes: a project's parent and
