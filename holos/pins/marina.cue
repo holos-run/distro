@@ -287,16 +287,17 @@ pins: marina: {
 	// file, and its page loads its own files. A large site's actor runs the
 	// site server with that commit's flags, so both pins move to it. From
 	// d416e11 a record's update time moves when a change only removes
-	// something; its config/ and site server are 8531b86's.
+	// something. From 5ce75d0 a site is shared with a person until a time,
+	// which needs that commit's config/; its site server is 8531b86's.
 	holosAPI: {
-		config:  "8531b86d71b8780782a9dd0d302201794d71f14a"
+		config:  "5ce75d0f173f457146b749af4623d5d0dcb6b633"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "d416e11"
-		digest:  "sha256:54554bed52bd26a504345774c6cf8651425eaa383318fc1cfb908b71c4fd2bb0"
+		version: "5ce75d0"
+		digest:  "sha256:e2d9638fe961fb405b41ba2b52dcd18540660eb31ddb17cd1faf3daba641202a"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
