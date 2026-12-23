@@ -15,12 +15,12 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**Workloads, databases, caches, buckets and previews of pull requests have a provider**, on
-marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**All but model access have a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
 [Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
 [Buckets in the cluster](#buckets-in-the-cluster),
-[Previews of pull requests](#previews-of-pull-requests)). An object of another
-kind is checked and kept, and stays without a state.
+[Search indexes in the cluster](#search-indexes-in-the-cluster),
+[Previews of pull requests](#previews-of-pull-requests)). A
+`ModelAccess` is checked and kept, and stays without a state.
 
 | Capability | Kind | Short name |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ everyone who writes one, a controller and Argo CD too.
 | `workload.containers`, `cpu`, `memory` | the containers of one Workload, and their CPU and memory together |
 | `workload.imagePrefixes` | the starts of the images that a Workload may run. With none, it runs none |
 | `workload.hosts` | the hosts outside the cluster that it may reach |
-| `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory |
+| `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
 | `modelAccess.modelProviders` | the model providers that a project may use |
 
@@ -111,7 +111,7 @@ What it changes in each claim that workloads are offered to:
 | --- | --- |
 | The controller is an editor of the claim's atespace | to make the actors |
 | It may read, make and change the Secrets of the claim's namespace | to give a workload its secrets, and to keep the ones it generates |
-| The claim's rule on the shim leaves out `workload-*` and `capability-*` | so that nobody reaches a workload past its sign-in, or the store of the buckets past the controller |
+| The claim's rule on the shim leaves out `workload-*` and `capability-*` | so that nobody reaches a workload past its sign-in, or the store of the buckets or a search index past the controller |
 | A listener, a certificate and a route for `*.<project>.workloads.<ingress domain>` | to give each workload a URL |
 
 The policy `capabilities-actors-deny` on the shim's Gateway refuses the same
@@ -257,6 +257,41 @@ project may have both.
 | `Creating`, `StoreStarting` | the message, then whether Substrate's workers have room for the store |
 | `Failed`, `StoreCrashed` | the store crashed twice in ten minutes. It is tried again by itself |
 | `Failed`, `StoreKeyMissing` | the Secret `bucket-store-<project>` is gone. No new key opens the store: delete all the buckets of the project and make them again, without their files |
+
+## Search indexes in the cluster
+
+With `provider: "in-cluster"`, each `SearchIndex` is an OpenSearch of its own with
+one node, which `capabilities-controller` runs as the actor
+`capability-search-<name>` in the project's atespace. **There is no backup**, and
+the capability's description says so.
+
+To turn them on, set `capabilities.opensearch` in the cluster's pin to the image,
+and `provider` of `search-indexes` to `in-cluster`. The render refuses one without
+the other, and a cluster without `capabilities-controller`. Each takes its size
+and 4Gi more of the workers' memory while it is awake, so the largest size that a
+cluster allows (`limits.searchIndex.size`) must fit one worker with that. The
+workers must run gVisor.
+
+**Who can reach one.** A workload that names one of its two connections, and nobody
+else. `admin` makes the indexes. `writer` reads and writes the documents of the
+indexes with the prefix, and can see the names and the mappings of the others.
+Neither can add a login or change a password. Both logins are in the Secret
+`search-index.<project>.<name>` in the namespace `capabilities`, and the project
+has copies.
+
+**Sleep, and what a fault costs.** It sleeps when nobody uses it for five minutes,
+and the next request wakes it where it was. The documents are saved at that
+moment. When OpenSearch gives no answer for two minutes, the controller starts it
+again and nothing is lost. If its sandbox crashes, it goes back to what was saved
+last, and the object has the condition `DataLost` with the time.
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| `Creating`, `Starting` | the message, then whether Substrate's workers have room. A first start takes some minutes, and two start at a time |
+| `Failed`, `Crashed` | it crashed twice in ten minutes. It is tried again by itself. Its documents may need a larger size |
+| `Failed`, `LoginsMissing` | the Secret `search-index.<project>.<name>` is gone. No new login opens it: delete the search index and make it again, without its documents |
 
 ## Previews of pull requests
 

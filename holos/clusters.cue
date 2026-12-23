@@ -81,6 +81,9 @@ import (
 		//   - buckets: in-cluster gives each project one store for its buckets, an
 		//     actor on Agent Substrate, with no backup (Capabilities.buckets). It
 		//     needs pins.capabilities.controller and rustfs.
+		//   - search-indexes: in-cluster gives each an OpenSearch of its own, an
+		//     actor on Agent Substrate, with no backup (Capabilities.search). It
+		//     needs pins.capabilities.controller and opensearch.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -88,10 +91,10 @@ import (
 		if ID == "pull-request-previews" {
 			provider: "none" | "temporal"
 		}
-		if list.Contains(["databases", "caches", "buckets"], ID) {
+		if list.Contains(["databases", "caches", "buckets", "search-indexes"], ID) {
 			provider: "none" | "in-cluster"
 		}
-		if !list.Contains(["workloads", "pull-request-previews", "databases", "caches", "buckets"], ID) {
+		if ID == "model-access" {
 			provider: "none"
 		}
 
@@ -146,7 +149,8 @@ import (
 			hosts: [...=~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?[.])+[a-z]([-a-z0-9]*[a-z0-9])?$"]
 		}
 		// The most storage of one Database and of one SearchIndex, and the most
-		// memory of one Cache.
+		// memory of one Cache. A SearchIndex holds its storage in memory, and takes
+		// 4Gi more, which must fit one of Substrate's workers.
 		database: size:    #Quantity
 		searchIndex: size: #Quantity
 		cache: memory:     #Quantity
@@ -768,6 +772,14 @@ import (
 		}
 		if BP == "in-cluster" if pins.capabilities.controller == _|_ {
 			_capabilities: "\(name) sets the provider of buckets to in-cluster, which needs pins.capabilities.controller (clusters.cue, pins/\(name).cue)"
+		}
+
+		let SP = [if capabilities.offered["search-indexes"] != _|_ {capabilities.offered["search-indexes"].provider}, "none"][0]
+		if (SP == "in-cluster") != (pins.capabilities.opensearch != _|_) {
+			_capabilities: "\(name) sets the provider of search-indexes to in-cluster, or pins capabilities.opensearch, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if SP == "in-cluster" if pins.capabilities.controller == _|_ {
+			_capabilities: "\(name) sets the provider of search-indexes to in-cluster, which needs pins.capabilities.controller (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -1655,9 +1667,9 @@ clusters: marina: {
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
-	// Workloads run on Agent Substrate, and so does the store of a project's
-	// buckets. A database or a cache is a server in the project's namespace.
-	// Nothing makes the others yet.
+	// Workloads run on Agent Substrate, and so do the store of a project's
+	// buckets and each search index. A database or a cache is a server in the
+	// project's namespace. Nothing makes model access yet.
 	capabilities: {
 		offered: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
@@ -1672,6 +1684,7 @@ clusters: marina: {
 			databases: provider:               "in-cluster"
 			caches: provider:                  "in-cluster"
 			buckets: provider:                 "in-cluster"
+			"search-indexes": provider:        "in-cluster"
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a

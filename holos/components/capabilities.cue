@@ -286,15 +286,30 @@ Capabilities: {
 		}
 	}
 
+	// search are the search indexes, where the cluster names in-cluster as the
+	// provider of the capability (searchindex): each is an OpenSearch of its own,
+	// which the controller runs as the actor capability-search-<name> in the
+	// project's atespace.
+	//
+	//   - It takes 4Gi of memory beside its size, and must run on gVisor.
+	//   - The logins of each are a Secret in the controller's own namespace.
+	search: {
+		enabled: [if Enabled if Cluster.capabilities.offered["search-indexes"] != _|_ {Cluster.capabilities.offered["search-indexes"].provider == "in-cluster"}, false][0]
+		if enabled {
+			let P = Cluster.pins.capabilities.opensearch
+			image: "docker.io/opensearchproject/opensearch:\(P.version)@\(P.digest)"
+		}
+	}
+
 	// atespaces are the claims in which the controller makes actors, by name:
-	// those that the cluster offers workloads to, or buckets where it makes them.
-	// Take a project off the list after its workloads and buckets are deleted, since
-	// the controller can no longer reach their actors then. Where one of the two is
-	// open or withdrawn it is every claim, since a withdrawn capability keeps what
-	// runs.
+	// those that the cluster offers workloads to, or buckets or search indexes where
+	// it makes them. Take a project off the list after what it has of these is
+	// deleted, since the controller can no longer reach their actors then. Where one
+	// of them is open or withdrawn it is every claim, since a withdrawn capability
+	// keeps what runs.
 	atespaces: {
 		if controller.enabled {
-			for O in [Cluster.capabilities.offered.workloads, if buckets.enabled {Cluster.capabilities.offered.buckets}]
+			for O in [Cluster.capabilities.offered.workloads, if buckets.enabled {Cluster.capabilities.offered.buckets}, if search.enabled {Cluster.capabilities.offered["search-indexes"]}]
 			for NAME, _ in clusterProjects[Cluster.name]
 			if O.access != "Limited" || list.Contains([if O.access == "Limited" for P in O.projects {P}], NAME) {
 				(NAME): true
@@ -371,7 +386,7 @@ Capabilities: {
 	// HolosAPI.shim does for holos-api's: a workload trusts the identity
 	// headers that its sign-in sets, and the shim would carry any that a caller
 	// wrote. Every actor that the controller makes has one of the prefixes: a
-	// workload's own, or that of a store of the platform's (buckets).
+	// workload's own, or that of a store of the platform's (buckets, search).
 	// policy is a DENY on the shim's Gateway of every host with them, in any
 	// atespace, and the rule of each claim in atespaces names them as notHosts.
 	// The prefixes are not holos-api's, so the rule stays when holos-api's go.
