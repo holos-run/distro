@@ -173,6 +173,16 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   its Substrate atespace on those that name `substrate` and `substrate-shim`
   ([Projects](../holos/README.md#projects)).
 
+**capability**
+: Two things, told apart by who has it. A capability *of the distribution* is what Holos does for a
+  platform, such as identity or a zero-trust network, built from components. It is defined in
+  `holos/capabilities/` and nothing in a cluster holds it ([Capabilities](capabilities/README.md)).
+  A capability *of a cluster* is what one cluster offers to its projects, such as static sites. The
+  platform team registers it in Git, `providers: holosAPI: capabilities` in `holos/clusters.cue`,
+  which renders a `Capability` object of `api.holos.run/v1alpha1`. The object says which projects
+  it is available to and whether it is on by default, and the cluster enforces that. A document
+  that can mean either says which.
+
 **person**, **people collection**
 : A CUE collection in `holos/people/`, keyed by email, each person with a required `clusterSelector`.
   A person is a Keycloak user on the clusters they select and nothing more: they can log in, and
