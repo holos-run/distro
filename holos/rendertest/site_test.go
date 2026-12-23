@@ -95,15 +95,15 @@ func clusterPins(t *testing.T, cluster string) string {
 	}
 	pins := strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
 	// The test's cluster takes marina's pins but not marina's components,
-	// and a cluster names holos-api, pr-previews and capabilities exactly
+	// and a cluster names holos-api, pr-previews, capabilities and agentgateway exactly
 	// where it pins them (clusters.cue), so the copy leaves these pins out: a
 	// cluster that runs none of them need not pin them.
 	return reComponentPin.ReplaceAllString(pins, "\n")
 }
 
-// reComponentPin is a cluster file's holosAPI, prPreviews or capabilities
+// reComponentPin is a cluster file's holosAPI, prPreviews, capabilities or agentgateway
 // pin, the block and its end.
-var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|prPreviews|capabilities): \{\n.*?\n\t\}\n`)
+var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|prPreviews|capabilities|agentgateway): \{\n.*?\n\t\}\n`)
 
 // siteClaimData is a claim on the test's cluster, whose Quay organization's
 // email the platform derives.

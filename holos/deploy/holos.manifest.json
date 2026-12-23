@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1b715d27ffd583a3c5e1cb6591354f9f43a58b38804d87fbab9393a330456904",
+  "tree": "0174eb61013ac00f093f4479f3bfac9e797ffd173e5ad095298753f7b54ea976",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7044,6 +7044,94 @@
       "task": "marina:argocd-apps:readme-file"
     },
     {
+      "path": "clusters/marina/components/agentgateway/authorizationpolicy-agentgateway.yaml",
+      "digest": {
+        "sha256": "eaeaa84b0fe925ff041d1ac228040692140fb00bbcee6698c49358cd7499dce1"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/configmap-agentgateway.yaml",
+      "digest": {
+        "sha256": "1307ea9afeed218aba3f03167370608575b813b4e5564efde0613fd23644940c"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/deployment-agentgateway.yaml",
+      "digest": {
+        "sha256": "d646095c8345ec478c4afdbf6347a128e0e69067fe314a9d9d2e941bd2dc4077"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/externalsecret-agentgateway-keys.yaml",
+      "digest": {
+        "sha256": "dd62908a36c9285a19643823e2299fa4292c2af9c2a59f95c64c4159b6ed2966"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/namespace-agentgateway.yaml",
+      "digest": {
+        "sha256": "7306a30a0832c42631821b76d8254de4be39652f885c9cf572281787ae2394ef"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/role-agentgateway-platform-reader.yaml",
+      "digest": {
+        "sha256": "74d2ef7f66db4198700879fc467bf068b4df200e309d6b27b4a0781a0c34648c"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/rolebinding-agentgateway-platform-reader.yaml",
+      "digest": {
+        "sha256": "d6ec36a73fad47f5b38d0c6eaaecf558c312a428c78472ec1bf67efc3d43db66"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "23d9539988411ea6254a585b1f1e818286cc8ecd00616c98488498039b1271d2"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/service-agentgateway.yaml",
+      "digest": {
+        "sha256": "ce2b5e70adbae2a8857d954cdedd23ed70f2c9a1ab48db4b14e78162e0f67206"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/serviceaccount-agentgateway-platform-reader.yaml",
+      "digest": {
+        "sha256": "6c117d7e4cc30b57ea9e7cdef22ac88302ff99ae398c032a7616c6da7d0f2357"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/agentgateway/serviceaccount-agentgateway.yaml",
+      "digest": {
+        "sha256": "67a46c9b23b88fa63768cbd4d058d7363dd4d8949e04259664aab06d6f5dac12"
+      },
+      "component": "marina:agentgateway",
+      "task": "marina:agentgateway:slice"
+    },
+    {
       "path": "clusters/marina/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
       "digest": {
         "sha256": "f3526ee058495b2466b5ed3754000bd821b89598032c2b9a542623d7a665c263"
@@ -7130,6 +7218,14 @@
       },
       "component": "marina:approver-policy",
       "task": "marina:approver-policy:slice"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-agentgateway.yaml",
+      "digest": {
+        "sha256": "6f90c3dc8a6a1b6718e136b08a5b5a631c34825e1714247b2bf76b1fb7c87e6f"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-approver-policy.yaml",
@@ -9390,7 +9486,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "cbcef6546732ae6a56126cce3913a395ff40d515e965a729b5aae2b007543217"
+        "sha256": "8b0019fc5fefe96b61c56b7f7fbb1100a1c161d9c82fbafbb4734462750bb348"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9406,7 +9502,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "5323bd91c31faa3a13dfce957ad4b934e8c87bbf4d38f35909766270abeafd54"
+        "sha256": "ad7704545558565c44597ada26262dd00b7d8af87934de09d70ec6250b268584"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10286,7 +10382,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "8fa147ae155f6cbd0bda7da240aa462067adfe74d906f594bc0e6c276879a08d"
+        "sha256": "61762224c34e4250a97b226b018915e5deefa8d8702a9cfec886008847fdc2f2"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -20958,7 +21054,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "a1d4e3e71a0c3acaf835e5d9fab74c4e83352feb661481f5070e40d642a49454"
+        "sha256": "f4d8bf419a530d14b86f9f230ac056b60ff788ae82ad6e7360b351b7fd971849"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -20974,7 +21070,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "2c68f739a93fdce4f9754aa57b8f09e6720b9e81d7d19d1b39a04bb68343ddcb"
+        "sha256": "3aab6aaef6ba0a09b35905d438d4738dfdfc4b973a8ffe0003bc802183e0296c"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"

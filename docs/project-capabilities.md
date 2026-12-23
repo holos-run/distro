@@ -15,12 +15,12 @@ its own namespace, with `kubectl` or in Git, and reads the result from the
 object's status. No object names what makes it real. That is the provider,
 which the platform owner picks here.
 
-**All but model access have a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**Each has a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
 [Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
 [Buckets in the cluster](#buckets-in-the-cluster),
 [Search indexes in the cluster](#search-indexes-in-the-cluster),
-[Previews of pull requests](#previews-of-pull-requests)). A
-`ModelAccess` is checked and kept, and stays without a state.
+[Models through a gateway](#models-through-a-gateway),
+[Previews of pull requests](#previews-of-pull-requests)).
 
 | Capability | Kind | Short name |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ everyone who writes one, a controller and Argo CD too.
 | `workload.hosts` | the hosts outside the cluster that it may reach |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
-| `modelAccess.modelProviders` | the model providers that a project may use |
+| `modelAccess.modelProviders` | the model providers that a `ModelAccess` may name. It comes from `capabilities: models` |
 
 A refusal says the limit. A smaller limit stops nothing that is there: a write
 that leaves the spec as it was passes, and so does a delete. How many objects a
@@ -294,6 +294,98 @@ last, and the object has the condition `DataLost` with the time.
 | `Creating`, `Starting` | the message, then whether Substrate's workers have room. A first start takes some minutes, and two start at a time |
 | `Failed`, `Crashed` | it crashed twice in ten minutes. It is tried again by itself. Its documents may need a larger size |
 | `Failed`, `LoginsMissing` | the Secret `search-index.<project>.<name>` is gone. No new login opens it: delete the search index and make it again, without its documents |
+
+## Models through a gateway
+
+With `provider: "agentgateway"`, an app of a project uses a model and never has a
+key. The platform team holds the key. The app has a placeholder in its place, and
+sends its requests to the model gateway, the component `agentgateway`. The gateway
+is [agentgateway](https://agentgateway.dev), one pod in a namespace of its own,
+apart from the gateway that Agent Substrate runs.
+
+**To turn it on:**
+
+1. Put the provider's key in the platform's secrets, as the Secret
+   `anthropic-api-key` with the key `ANTHROPIC_API_KEY`. The Holos API and kagent
+   use the same one.
+2. Set `agentgateway` in the cluster's pin, and name the component `agentgateway`.
+3. Set `provider` of `model-access` to `agentgateway`, and list who may use what:
+
+```cue
+capabilities: models: {
+	providers: anthropic: projects: "my-project": ["claude-haiku-5-5"]
+	limits: {
+		requestsPerMinute: 60
+		tokensPerMinute:   200000
+	}
+}
+```
+
+The render refuses one of the three without the others. A project must be here and
+in `offered`. One that is only in `offered` can make a `ModelAccess`, which is then
+`Failed`, with the reason.
+
+**How a request goes.**
+
+| Step | What happens |
+| --- | --- |
+| 1 | The app sends its request to the address in the Secret of its `ModelAccess`, with the placeholder as its key |
+| 2 | Agent Substrate's egress gateway puts the actor's token on it, for this gateway alone and for five minutes. An app cannot write that header itself |
+| 3 | The model gateway checks the token: Substrate signed it, for this gateway, for an actor. The project comes from the token |
+| 4 | It checks the project, the model and the path against Git, takes the token, the cookies and the placeholder off, and puts the key on |
+
+The mesh lets Agent Substrate's egress gateway alone reach the model gateway, so a pod
+cannot. An app can call `/v1/messages`, `/v1/messages/count_tokens` and
+`/v1/models`. The rest of the provider's API, such as files and batches, belongs to
+the whole account, and is refused.
+
+**The limits** are for one project in one minute, of all its models together, and are
+the same for every project. A request over one gets 429. The tokens of an answer are
+counted after it, so one long answer can go over. The gateway counts in its memory:
+it is one pod, and a restart starts the counts again.
+
+**Who used how much.** The gateway counts the requests and the tokens of each project
+since it started:
+
+```bash
+kubectl -n agentgateway port-forward deploy/agentgateway 15020 &
+curl -s localhost:15020/metrics | grep -E '^agentgateway_gen_ai_client_token_usage_sum'
+```
+
+The label `project` is the project, and `gen_ai_token_type` says input or output. Its
+log has a line for each request, with the project, the actor, the model and the
+tokens:
+
+```bash
+kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep gen_ai
+```
+
+**A new key** needs no restart. Change the platform's Secret. The gateway has it
+within an hour and a few minutes, so keep the old key good until then. A change to the
+projects, the models or the limits needs no restart either.
+
+**What it does not do.** A provider can run tools on its own servers, such as a web
+search or a web fetch, when a request asks for them. Those reach the internet from the
+provider and not from the workload, so the hosts that a workload may reach do not limit
+them. The app's data goes to the provider, as with any use of a model.
+
+**A new version** changes the image that holds the keys. Before you pin one, run the
+gateway with the rendered configuration through its refusals. This needs Docker:
+
+```bash
+RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusals
+```
+
+**When it does not work:**
+
+| What you see | Look at |
+| --- | --- |
+| `Failed`, `ProviderNotOffered` or `ProjectNotAllowed` | `capabilities: models` of the cluster |
+| The app gets 401 | the workload does not name the connection in its spec, or it uses another address |
+| The app gets 403 | the project is not listed for the model, or the path is not one of the three |
+| The app gets 404 | no project of the cluster has the model |
+| The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |
+| The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |
 
 ## Previews of pull requests
 

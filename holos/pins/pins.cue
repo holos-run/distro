@@ -56,6 +56,11 @@ import (
 // of an image a newer Substrate commit adds, is an optional field until every
 // cluster has it, and the component reads it only where it is set.
 #Pins: {
+	// agentgateway is the model gateway's image, cr.agentgateway.dev/agentgateway,
+	// by its index digest (components/agentgateway.cue). Optional, as only a cluster
+	// that names agentgateway pins it (clusters.cue).
+	agentgateway?: #Image
+
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 

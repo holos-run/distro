@@ -77,12 +77,12 @@ func siteDir(t *testing.T, without, extra string) string {
 	return siteDirPins(t, without, extra, func(pins string) string { return pins })
 }
 
-// reComponentPin is a cluster file's holosAPI, prPreviews or capabilities
+// reComponentPin is a cluster file's holosAPI, prPreviews, capabilities or agentgateway
 // pin, the block and its end. The test's cluster takes marina's pins but not
 // marina's components, and a cluster names holos-api, pr-previews and
 // capabilities exactly where it pins them (holos/clusters.cue), so the copy
 // leaves these pins out, as holos/rendertest's clusterPins does.
-var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|prPreviews|capabilities): \{\n.*?\n\t\}\n`)
+var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|prPreviews|capabilities|agentgateway): \{\n.*?\n\t\}\n`)
 
 // siteDirPins is siteDir with the cluster's pins as edit makes them.
 func siteDirPins(t *testing.T, without, extra string, edit func(string) string) string {

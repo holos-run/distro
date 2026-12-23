@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: agentgateway
+    namespace: agentgateway
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: agentgateway
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: agentgateway
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - -f
+                    - /etc/agentgateway/config.yaml
+                  env:
+                    - name: SSL_CERT_FILE
+                      value: /var/run/agentgateway/issuer/ca.pem
+                  image: cr.agentgateway.dev/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+                  name: agentgateway
+                  ports:
+                    - containerPort: 8080
+                      name: http
+                    - containerPort: 15020
+                      name: metrics
+                    - containerPort: 15021
+                      name: ready
+                  readinessProbe:
+                    httpGet:
+                        path: /healthz/ready
+                        port: ready
+                  resources:
+                    limits:
+                        memory: 512Mi
+                    requests:
+                        cpu: 50m
+                        memory: 128Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/agentgateway
+                      name: config
+                      readOnly: true
+                    - mountPath: /var/run/agentgateway/keys
+                      name: keys
+                      readOnly: true
+                    - mountPath: /var/run/agentgateway/issuer
+                      name: issuer
+                      readOnly: true
+            securityContext:
+                fsGroup: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: agentgateway
+            volumes:
+                - configMap:
+                    name: agentgateway
+                  name: config
+                - name: keys
+                  secret:
+                    defaultMode: 288
+                    secretName: agentgateway-keys
+                - name: issuer
+                  projected:
+                    sources:
+                        - clusterTrustBundle:
+                            labelSelector:
+                                matchLabels:
+                                    podcert.ate.dev/canarying: live
+                            path: ca.pem
+                            signerName: servicedns.podcert.ate.dev/identity
