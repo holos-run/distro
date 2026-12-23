@@ -350,52 +350,8 @@ pins: marina: {
 	}
 
 	machinesAPI: {
-		version:       "0.51.0"
-		digest:        "sha256:35b0197adc0cda54135d4e111d5aba5f58fc6a4ddce5c12c4a65841deba4bdfc"
-		initDigest:    "sha256:d5650cccb517a4c19645b67dc4a3422b2cb4725608d387a65529de54fc32cc40"
-		requestPath:   true
-		workerLogs:    true
-		workerPools:   true
-		secrets:       true
-		registryFront: true
-		login:         true
-		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
-		webView:       true
-		appRoles:      true
-		// Sets of related claims (MachinesAPI.sets): the set's Service and
-		// each member's policy on the waypoint, from 0.33.0.
-		sets: true
-		// The creator client previews-worker of shipyard's realm, the layer
-		// workflow's identity (MachinesAPI.creatorClient), from 0.34.0.
-		creatorClient: true
-		// Members that serve their root's other members, the root's set
-		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
-		// 0.35.0: the onyx-root-v2, onyx-data and onyx-app kinds.
-		setApps: true
-		// A persistence layer's previews get credentials scoped to its
-		// data, and only its own apps the owner's
-		// (MachinesAPI.ownerSetSecrets), from 0.42.0.
-		ownerSetSecrets: true
-		// The layer's background runs exactly while the layer has
-		// previews (MachinesAPI.memberWorkers), from 0.36.0.
-		memberWorkers: true
-		// The claims' own objects were verified here on 2026-11-30, so the
-		// shared entries and MACHINES_API_APPS go (pins.cue).
-		claimObjectsOnly: true
-		// The managed Postgres's image (DataServices.postgres,
-		// components/data-services.cue): CloudNativePG 1.30.1's default,
-		// PostgreSQL 18.6, as keycloak's, quay's and substrate's here, which
-		// the onyx-foss fork's drivers reach with direct TLS
-		// (Preview_Environments, the-onyx-standalone-kind).
-		postgresql: "18.6-system-trixie"
-		// The managed Valkey's image (DataServices.valkey,
-		// components/data-services.cue): 8.1, which the TLS passthrough
-		// proof ran (Preview_Environments,
-		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
-		valkey: {
-			version: "8.1.12-alpine"
-			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
-		}
+		version: "0.43.0"
+		digest:  "sha256:568b4afc522c7cfe2a51a5af75d663325bba01a4b1daee64c6e2da58411adb1d"
 	}
 
 	oauth2Proxy: {

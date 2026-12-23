@@ -21,7 +21,6 @@ package projects
 projects: "hello-two": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "jeff@bank.internal": _
-	machinesAPI: true
 	holosAPI:    true
 	route: {
 		host:    "web"

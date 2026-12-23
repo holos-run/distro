@@ -2304,7 +2304,6 @@ import (
 		"name": PH.name
 		clusterSelector: matchLabels: "holos.run/cluster-name": Cluster.name
 		owners: (OWNER.email): username:                        OWNER.username
-		machinesAPI: true
 	}
 	members: {
 		owner: (OWNER.email): {

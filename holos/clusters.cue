@@ -1560,12 +1560,10 @@ clusters: treasury: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
-		"app-definition",
 		"kyverno",
 		"kargo",
 	]
@@ -1589,20 +1587,6 @@ clusters: treasury: {
 		code: "tre"
 		name: "Treasury, garage"
 	}
-	// The members of machines-api's organization: the site's owner and the
-	// people of previews-team, who join the layer the previews-worker makes.
-	providers: machinesAPI: organizationMembers: {
-		"jeff@bank.internal": {}
-		"ri.pienaar@bank.internal": {}
-		"sam.okafor@bank.internal": {}
-	}
-	// marina's caps, so the demos fit when they move here: a plain app, a
-	// standalone preview, a persistence layer, two previews of it and the
-	// layer's three apps, with room for the next layer.
-	providers: machinesAPI: apps: perMember: 10
-	// The platform project holds the Anthropic key, which the preview kinds'
-	// credential names.
-	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
 	// defaults, apart from marina's and shipyard's: the garage's site
@@ -1657,7 +1641,6 @@ clusters: marina: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
@@ -1665,7 +1648,6 @@ clusters: marina: {
 		// The ProjectRoot kind of console projects
 		// (components/console-project-root.cue).
 		"console-project-root",
-		"app-definition",
 		// The platform broker (components/holos-broker.cue).
 		"holos-broker",
 		// The system Temporal instance, and the controller that releases the
@@ -1760,26 +1742,6 @@ clusters: marina: {
 		code: "mar"
 		name: "Marina, garage"
 	}
-	// The members of machines-api's organization: the site's owner, the
-	// owner of choria, and sam.okafor, an editor of previews-team, who makes
-	// the second developer's preview (Preview_Environments,
-	// milestone-two-previews-share-a-persistence-layer).
-	providers: machinesAPI: organizationMembers: {
-		"jeff@bank.internal": {}
-		"ri.pienaar@bank.internal": {}
-		"sam.okafor@bank.internal": {}
-	}
-	// The Preview_Environments run makes, for one member, a plain app and
-	// a standalone preview (milestone 1), then a persistence layer and two
-	// previews of it (milestone 2), and, until the layer's own kind counts
-	// them toward no member, the layer's three apps as App records too:
-	// eight. Two more leave room for a new layer of the next schema while
-	// the old one is retired: perMember is 10. Two members at 10 stay under
-	// total, 25.
-	providers: machinesAPI: apps: perMember: 10
-	// The platform project holds the Anthropic key, which the preview kinds'
-	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
-	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// holos-api gives the same platform secret to its own kinds, from a
 	// copy of its own.
 	// hello-two, the first claim that opted in to holos-api, whose project the
@@ -1838,9 +1800,6 @@ clusters: marina: {
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
 	providers: holosAPI: sitePageData: ["m10-seed"]
-	// The persistence layer whose live Onyx app the start page links to:
-	// onyx-6fb7-live (components/start).
-	liveLayer: "onyx-6fb7"
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
 	// defaults: the garage's site directory sets the real ones
@@ -1925,7 +1884,6 @@ clusters: shipyard: {
 	components: [
 		"substrate",
 		"substrate-shim",
-		"machines-api",
 		"kro",
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
@@ -1933,7 +1891,6 @@ clusters: shipyard: {
 		// The ProjectRoot kind of console projects, which the platform
 		// broker makes (components/console-project-root.cue).
 		"console-project-root",
-		"app-definition",
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
@@ -1985,7 +1942,6 @@ clusters: shipyard: {
 	// releases: machines-api's guard rails refuse every rule here. Its one
 	// organization member is the site's owner.
 	production: true
-	providers: machinesAPI: organizationMembers: "jeff@bank.internal": {}
 	// Its one region, which machines-api serves: gar, a code of its own,
 	// which is no Fly.io region. Without one, fly launch cannot place an app.
 	region: {

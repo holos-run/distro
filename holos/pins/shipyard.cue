@@ -169,25 +169,8 @@ pins: shipyard: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.50.0"
-		digest:        "sha256:8e96517fcfb150939dbbeb93bab507fd6e1b001e1cc18f1e9e4b55b992ee95dd"
-		initDigest:    "sha256:b9c2ab70015d941414e28ebc9fb902ffe21a1aee6a46f8fb0c0d54b950b11a9e"
-		requestPath:   true
-		workerLogs:    true
-		workerPools:   true
-		secrets:       true
-		registryFront: true
-		login:         true
-		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
-		webView:  true
-		appRoles: true
-		// Sets of related claims (MachinesAPI.sets): the set's Service and
-		// each member's policy on the waypoint, from 0.33.0.
-		sets: true
-		// The claims' own objects were verified on marina on 2026-11-30, so
-		// the shared entries and MACHINES_API_APPS go (pins.cue). Shipyard
-		// starts on it: it has no older render to move from.
-		claimObjectsOnly: true
+		version: "0.43.0"
+		digest:  "sha256:568b4afc522c7cfe2a51a5af75d663325bba01a4b1daee64c6e2da58411adb1d"
 	}
 
 	oauth2Proxy: {

@@ -572,11 +572,7 @@ let Patches = [
 			"--credential-provider-name=\(CredentialProvider.name)",
 			"--credential-provider-address=\(CredentialProvider.address)",
 			"--credential-provider-server-name=\(CredentialProvider.serverName)",
-		], [if MachinesAPI.credentials.enabled for A in [
-			"--credential-provider-name=\(MachinesAPI.credentials.provider)",
-			"--credential-provider-address=\(MachinesAPI.credentials.address)",
-			"--credential-provider-server-name=\(MachinesAPI.credentials.host)",
-		] {A}], [if HolosAPI.actors.enabled for A in [
+		], [if HolosAPI.actors.enabled for A in [
 			"--credential-provider-name=\(HolosAPI.actors.credentials.provider)",
 			"--credential-provider-address=\(HolosAPI.actors.credentials.address)",
 			"--credential-provider-server-name=\(HolosAPI.actors.credentials.host)",
@@ -689,12 +685,12 @@ let Patches = [
 			body: spec: replicas: REPLICAS
 		}).out
 	},
-	// atenet-egress in ambient, its pods alone, when machines-api's secrets
-	// are on (MachinesAPI.secrets.egressInMesh): the leg from the gateway to
-	// machines-api's secrets listener is then HBONE with mutual TLS, not
-	// cleartext across the nodes. Changing the pod template rolls the
-	// gateway once.
-	if MachinesAPI.secrets.egressInMesh {
+	// atenet-egress in ambient, its pods alone, where the Holos API's actors
+	// reach one another through it (HolosAPI.actors): the leg from the gateway
+	// to the actor plane, which carries each actor's JWT over plain HTTP, is
+	// then HBONE with mutual TLS, not cleartext across the nodes. Changing the
+	// pod template rolls the gateway once.
+	if HolosAPI.actors.enabled {
 		(#StrategicPatch & {
 			apiVersion: "apps/v1"
 			kind:       "Deployment"
