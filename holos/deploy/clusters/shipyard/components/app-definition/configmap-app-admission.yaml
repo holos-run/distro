@@ -76,7 +76,7 @@ data:
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
     pr-previews: a component of the platform has it
     practice-manager: a project claim of the platform has it
-    previews: a project claim of the platform has it
+    previews: the platform keeps it for the projects of the layer workflow
     previews-team: a project claim of the platform has it
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
@@ -91,7 +91,6 @@ data:
     project-ledger: a component of the platform has it
     project-payments: a component of the platform has it
     project-practice-manager: a component of the platform has it
-    project-previews: a component of the platform has it
     project-previews-team: a component of the platform has it
     project-sample: a component of the platform has it
     project-tax-assistant: a component of the platform has it

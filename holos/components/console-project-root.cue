@@ -99,7 +99,7 @@ import "list"
 // (components/console-project-root); KRO's access to the kind, kro-crd-guard's
 // admission of its CRD and kro-child-guard's hold on its children are the
 // kro component's (components/kro), where the cluster names
-// console-project-root. app-argocd-namespace-guard refuses Argo CD's write
+// console-project-root. kro-argocd-namespace-guard refuses Argo CD's write
 // in a root's namespace, but for the contract kinds marked for git
 // (components/project/app_admission.cue).
 //
@@ -179,7 +179,7 @@ ProjectRoot: {
 		seedBinding: "%s-holos-broker-seed"
 		groupGrant:  "%s.\(PlatformAuthenticator.delegatedWrites.writes.backend)"
 		// The kubectl Backend's GroupGrant, named as a ProjectClaim's, the
-		// one name app-groupgrants admits for that Backend; and the kubectl
+		// one name kro-groupgrants admits for that Backend; and the kubectl
 		// impersonator's identity role. A root and a claim of one name
 		// never both exist: the root's name is no claim's
 		// (project-root-names), and KRO adopts no object of the name that

@@ -350,7 +350,7 @@ func TestProjectRootRender(t *testing.T) {
 //     ServiceAccount but the platform's and the namespace's own running
 //     workloads, writes anything;
 //   - kro-crd-guard: KRO generates the kind's CRD;
-//   - app-argocd-namespace-guard, project-root-applications,
+//   - kro-argocd-namespace-guard, project-root-applications,
 //     project-root-git-writes and trusted-application-sources: from git, Argo
 //     CD writes the contract kinds marked for git alone in a root's
 //     namespace, for an Application its owners write there in its own
@@ -403,7 +403,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	}
 	for _, o := range committed(t, "app-definition") {
 		switch meta(o)["name"] {
-		case "kro-app-guard", "kro-app-kinds-guard", "app-atespaces", "app-argocd-namespace-guard":
+		case "kro-app-guard", "kro-app-kinds-guard":
 			policies = append(policies, o)
 		}
 	}
@@ -814,6 +814,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		return o
 	}
 	const children = "the children of a ProjectRoot are the Namespace of its name"
+	// The API server answers with the first refusal, and kro-groupgrants
+	// refuses most of the same grants.
+	const grantChildren = children + " | 'kro-groupgrants' denied request"
 
 	// rendered is a child of marina's definition for the root acme, with
 	// the CEL of the root's and the children's names evaluated: what KRO
@@ -849,10 +852,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		return o
 	}
 	first := func(l any) map[string]any { return l.([]any)[0].(map[string]any) }
-	waitFor(t, "app-atespaces to hold", func() bool {
+	waitFor(t, "kro-atespaces to hold", func() bool {
 		o := child(rendered("atespace"), "Widget", "acme")
 		code, msg := s.call("POST", objectPath(o, false), o, &siteOwner, true)
-		return code == 403 && strings.Contains(msg, "'app-atespaces'")
+		return code == 403 && strings.Contains(msg, "'kro-atespaces'")
 	})
 
 	waitFor(t, "kro-child-guard to hold", func() bool {
@@ -959,19 +962,19 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the seeding role to another account", children, seedBinding("acme-holos-broker-seed", "holos-broker-seed", "default")},
 		{"RoleBinding of admin to the broker", children, seedBinding("acme-holos-broker-seed", "admin", "holos-broker")},
 		{"RoleBinding of the seeding role of another name", children, seedBinding("acme-seed", "holos-broker-seed", "holos-broker")},
-		{"GroupGrant of another group", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/editor")},
-		{"GroupGrant of two groups", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
-		{"GroupGrant for kubectl's Backend", children, groupGrant("acme.delegated-writes", "kubernetes", "oidc:/projects/acme/roles/owner")},
-		{"GroupGrant of another root's name", children, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
+		{"GroupGrant of another group", grantChildren, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/editor")},
+		{"GroupGrant of two groups", grantChildren, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
+		{"GroupGrant for kubectl's Backend", grantChildren, groupGrant("acme.delegated-writes", "kubernetes", "oidc:/projects/acme/roles/owner")},
+		{"GroupGrant of another root's name", grantChildren, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
 		{"ResourceQuota of another name", children, core("ResourceQuota", "more")},
 		{"LimitRange of another name", children, core("LimitRange", "none")},
-		{"kubectl GroupGrant of the viewer group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
-		{"kubectl GroupGrant of another project's editor group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
+		{"kubectl GroupGrant of the viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl GroupGrant of another project's editor group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
 		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
 		{"identity ClusterRole on the editor group", children, clusterRole(identityName, rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/editor"))},
-		{"kubectl GroupGrant of the site's owners", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
-		{"kubectl GroupGrant for the delegated writes' Backend", children, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},
-		{"kubectl GroupGrant of another root's name", children, groupGrant("project-other", "kubernetes", "oidc:/projects/other/roles/owner")},
+		{"kubectl GroupGrant of the site's owners", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
+		{"kubectl GroupGrant for the delegated writes' Backend", grantChildren, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},
+		{"kubectl GroupGrant of another root's name", grantChildren, groupGrant("project-other", "kubernetes", "oidc:/projects/other/roles/owner")},
 		{"kubectl identity ClusterRole on another group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "system:masters")))},
 		{"kubectl identity ClusterRole on users of no name", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate")))},
 		{"kubectl identity ClusterRole on a user not named by email", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate", "system:admin")))},
@@ -1039,7 +1042,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	}
 	const editor = "user:system:serviceaccount:holos-api:holos-api is an editor"
 	do("Argo CD writes an Atespace holos-api edits for no claim", "POST", rendered("atespace"), false, asArgoCD, editor, false)
-	do("Argo CD writes another root's Atespace holos-api edits", "POST", child(rendered("atespace"), projectRootKind, "other"), false, asArgoCD, editor, false)
+	do("Argo CD writes another root's Atespace holos-api edits", "POST", child(rendered("atespace"), projectRootKind, "other"), false, asArgoCD, editor+" | belongs to ProjectRoot other, an instance KRO manages", false)
 	// Its deletion: KRO takes its own children away, and no other's.
 	for _, id := range []string{"atespace", "sitesCertificate", "sitesListener", "sitesRoute"} {
 		do("KRO makes a root's "+id, "POST", ofRoot(rendered(id)), false, asKRO, "", true)
@@ -1265,10 +1268,10 @@ func TestProjectRootPolicies(t *testing.T) {
 	// Git: Argo CD writes a contract kind marked for git in a root's
 	// namespace, and nothing else there.
 	const gitGuard = "is in Namespace acme, which belongs to ProjectRoot acme"
-	waitFor(t, "app-argocd-namespace-guard to hold", func() bool {
+	waitFor(t, "kro-argocd-namespace-guard to hold", func() bool {
 		o := configMap("acme", "from-git")
 		code, msg := s.call("POST", objectPath(o, false), o, &asArgoCD, true)
-		return code == 403 && strings.Contains(msg, "'app-argocd-namespace-guard'")
+		return code == 403 && strings.Contains(msg, "'kro-argocd-namespace-guard'")
 	})
 	do("Argo CD writes a contract kind in a root's namespace", "POST", agent("acme", "holos-agent"), false, asArgoCD, "", false)
 	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, gitGuard, false)

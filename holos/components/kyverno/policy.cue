@@ -51,7 +51,7 @@ let Wave = {
 // that names project repositories (ProjectRoot.git): it syncs a git
 // repository of theirs, which nobody attests. What it may hold is
 // project-root-applications' to say, and what it may write the AppProject's
-// and app-argocd-namespace-guard's: the contract kinds marked for git, which
+// and kro-argocd-namespace-guard's: the contract kinds marked for git, which
 // the owners write with kubectl too. Every other Application, and every one
 // in Argo CD's own namespace, is held to the trusted repositories.
 let FromGit = [

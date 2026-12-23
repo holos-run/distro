@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -581,7 +582,14 @@ func TestAdmissionPolicies(t *testing.T) {
 	s.create(seededValkey)
 
 	// The policies, their bindings and the parameter object.
+	// TestSharedGuards checks the kro component's own of these kinds
+	// (SharedGuards), so they are left out here, where either's message
+	// could answer.
+	shared := []string{"kro-atespaces", "kro-groupgrants", "kro-backend-impersonation", "kro-argocd-guard", "kro-argocd-namespace-guard"}
 	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
+		if slices.Contains(shared, fmt.Sprint(meta(o)["name"])) {
+			continue
+		}
 		switch o["kind"] {
 		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "ConfigMap":
 			s.create(o)

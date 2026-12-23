@@ -378,6 +378,7 @@ KRO: {
 					"": ["serviceaccounts"]
 					if DataServices.kinds.valkey != _|_ {apps: ["statefulsets"]}
 					if ProjectRoot.enabled {"keycloak.holos.run": ["groupmemberships"]}
+
 					// And the atespace, the wildcards, the listeners and the
 					// routes of the App's, where a ProjectRoot owns those
 					// kinds too (ProjectRoot.sites).
@@ -489,7 +490,11 @@ KRO: {
 	// and its compositions' (app.crds), and those of each enabled provider's
 	// own compositions beside them, such as holos-api's data service graphs
 	// (HolosAPI.dataServices), from its guard entry.
-	generatedCRDs: list.Concat([app.crds, for N, _ in ProviderPlatforms if app.guard[N] != _|_ {app.guard[N].crds}])
+	generatedCRDs: list.Concat([app.crds, providerCRDs])
+
+	// providerCRDs are those of the enabled providers' own compositions
+	// alone, which kro-crd-guard admits on every cluster.
+	providerCRDs: list.Concat([for N, _ in ProviderPlatforms if app.guard[N] != _|_ {app.guard[N].crds}])
 }
 
 // #OwnedChild is CEL that is true of a write of a child of a resource of

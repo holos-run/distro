@@ -167,6 +167,7 @@ _Resources: #Resources & {
 								// people and the agents that read the cluster,
 								// and empty where the console holds none.
 								for DETAIL in R.details {(DETAIL.annotation): "${schema.spec.?\(DETAIL.field).orValue('')}"}
+
 								// Before the atespace on the way down: a
 								// deleted StaticSite holds the Namespace until
 								// holos-api has deleted its actor, which it
@@ -548,7 +549,7 @@ _Resources: #Resources & {
 					// The owner group, as the delegated writes' Backend
 					// forwards it: its allowlist holds no project's group of
 					// its own, so the root grants its owner group alone
-					// (app-groupgrants holds the name and the group). It is
+					// (kro-groupgrants holds the name and the group). It is
 					// in the authenticator's namespace, where the Backend is.
 					id: "writesGroupGrant"
 					template: {
@@ -1441,7 +1442,7 @@ _Resources: #Resources & {
 	// that heals itself would make the agent again before KRO has taken the
 	// AppProject away. It reads the release from the root itself: the
 	// binding hands the policy every root, and all but the namespace's own
-	// pass. app-argocd-namespace-guard says which kinds Argo CD may write.
+	// pass. kro-argocd-namespace-guard says which kinds Argo CD may write.
 	if len(R.git.kinds) > 0 {
 		ValidatingAdmissionPolicy: (R.policies.gitWrites): spec: {
 			failurePolicy: "Fail"
@@ -1541,6 +1542,33 @@ _Resources: #Resources & {
 					parameterNotFoundAction: "Allow"
 				}
 			}
+		}
+	}
+}
+
+// The ClusterRole that lets a project's owners and editors read the Holos
+// API's Stacks (stacks.api.holos.run) in the project's namespace with
+// kubectl: get, list and watch, and nothing else. It aggregates into admin,
+// edit and view, which a project's owners and editors hold in its namespace,
+// so it reaches no other. A Stack changes only through the Holos API
+// (HolosAPI.roles), whose writers' policy refuses anyone else. It is the
+// projects' right and not the API server's, so it is here, where the cluster
+// serves Stacks (HolosAPI.stacks).
+StacksReader: name: "holos-api-stacks-reader"
+
+_Resources: {
+	if HolosAPI.stacks.enabled {
+		ClusterRole: (StacksReader.name): {
+			metadata: labels: {
+				"rbac.authorization.k8s.io/aggregate-to-view":  "true"
+				"rbac.authorization.k8s.io/aggregate-to-edit":  "true"
+				"rbac.authorization.k8s.io/aggregate-to-admin": "true"
+			}
+			rules: [{
+				apiGroups: [HolosAPI.group]
+				resources: ["stacks"]
+				verbs: ["get", "list", "watch"]
+			}]
 		}
 	}
 }

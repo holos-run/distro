@@ -121,7 +121,7 @@ PlatformAuthenticator: {
 	// authenticator's, each claim's project-<name>, app-definition, and the
 	// children KRO writes of each App from it. Until each has synced, a
 	// person whose binding is in one not yet synced is refused, and the old
-	// app-groupgrants policy refuses a claim's new GroupGrant until
+	// kro-groupgrants policy refuses a claim's new GroupGrant until
 	// app-definition has synced (README.md, holos-authenticator, Bumping to
 	// 0.25.0, which gives the order to sync them in). Everywhere else the
 	// names are as before.

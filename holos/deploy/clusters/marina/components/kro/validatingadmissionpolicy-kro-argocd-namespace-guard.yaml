@@ -1,0 +1,48 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-argocd-namespace-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+    name: argocd
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - '*'
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - '*'
+      scope: Namespaced
+  validations:
+  - expression: '!(variables.nsLabels[?''kro.run/instance-kind''].orValue('''') ==
+      ''ProjectRoot'' && variables.nsLabels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'') && !(variables.nsLabels[?''console.holos.run/project-root''].hasValue())
+      || variables.fromGit'
+    message: The object is in the Namespace of a console project, a ProjectRoot, which
+      KRO manages; a CUE claim of the same name cannot write in it.
+    messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace
+      != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' :
+      '''') + request.name + '' is in Namespace '' + request.namespace + '', which
+      belongs to ProjectRoot '' + request.namespace + '', a console project, and KRO
+      manages; a CUE claim of the same name cannot write in it, and Argo CD may not
+      '' + request.operation.lowerAscii() + '' it. From git it may write the kinds
+      console.holos.run/holosagents alone there (docs/project-git.md). Rename the
+      claim, or have the project released first.'''
+    reason: Forbidden
+  variables:
+  - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
+    name: nsLabels
+  - expression: request.?subResource.orValue('') == '' && (request.resource.group
+      + '/' + request.resource.resource in ["console.holos.run/holosagents"] || (request.operation
+      == 'UPDATE' && request.resource.group == 'argoproj.io' && request.resource.resource
+      == 'applications'))
+    name: fromGit
