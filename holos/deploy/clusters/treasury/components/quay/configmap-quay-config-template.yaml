@@ -59,6 +59,13 @@ data:
         FEATURE_ANONYMOUS_ACCESS: true
         CREATE_PRIVATE_REPO_ON_PUSH: true
         FEATURE_REFERRERS_API: true
+        DATA_MODEL_CACHE_CONFIG:
+          engine: redis
+          redis_config:
+            primary:
+              host: quay-redis
+              port: 6379
+          active_repo_tags_cache_ttl: 1s
         FEATURE_MAILING: false
         FEATURE_USER_LOG_ACCESS: false
 kind: ConfigMap

@@ -62,6 +62,20 @@ Kargo: {
 		secret:      "kargo-webhooks-server-cert"
 	}
 
+	// externalWebhooks is the server that receives registries' webhooks, on
+	// a cluster that promotes (Promotion.enabled): the cluster's Quay posts
+	// each push to it (Promotion.kargo.receiver). host is its Service's
+	// cluster name, which Quay dials and its Certificate, the private CA's,
+	// names: nothing outside the cluster reaches it. secret is what the
+	// chart's Deployment mounts (externalWebhooksServer.tls.secretName, the
+	// chart's default).
+	externalWebhooks: {
+		service:     "kargo-external-webhooks-server"
+		certificate: service
+		secret:      "kargo-external-webhooks-server-cert"
+		host:        "\(service).\(namespace).svc"
+	}
+
 	// api is Kargo's API server, which serves the web UI at
 	// kargo.<ingressDomain>, a link on the start page. It names its Service,
 	// whose port 80 is the chart's, the pod's port, the public Keycloak

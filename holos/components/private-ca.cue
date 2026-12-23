@@ -79,6 +79,12 @@ PrivateCA: requesters: {
 		_rendered: Takes.kargo
 		dnsNames: ["\(KG.webhook.service).\(KG.namespace).svc"]
 	}
+	// Kargo's receiver of Quay's webhook, on a cluster that promotes
+	// (Kargo.externalWebhooks).
+	(KG.namespace): (KG.externalWebhooks.certificate): {
+		_rendered: Promotion.enabled
+		dnsNames: [KG.externalWebhooks.host]
+	}
 	// The Kubernetes API's host on holos-authenticator's Gateway
 	// (components/holos-authenticator).
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.gateway.name): dnsNames: [PlatformAuthenticator.host]

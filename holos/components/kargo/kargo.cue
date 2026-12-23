@@ -17,7 +17,11 @@ import "encoding/yaml"
 // admins, who may approve and promote Freight; nobody else has a role, so
 // Kargo refuses them. There is no admin account, and no management of
 // Secrets through the UI. Projects, Warehouses and Stages stay the render's.
-// No external webhooks server: a Warehouse polls.
+//
+// On a cluster that promotes, the external webhooks server receives a webhook
+// from the cluster's own Quay for each push to the repository the Warehouse
+// watches (Promotion.kargo.receiver), so the Warehouse looks at once. It polls
+// too, for a webhook that is lost.
 //
 // Outside the mesh, as the other webhooks are, but for the API server's pod
 // (Values.api.podLabels), and restricted: the image
@@ -61,9 +65,19 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 			sharedResources: namespace: K.sharedNamespace
 		}
 
-		// The receiver of registries' and git hosts' webhooks stays off
-		// (above): a Warehouse polls.
-		externalWebhooksServer: enabled: false
+		// The receiver of registries' webhooks, on a cluster that promotes,
+		// for the cluster's own Quay (Promotion.kargo.receiver). No Ingress:
+		// Quay dials the Service, over TLS from the private CA, whose
+		// Certificate is below. The management controller makes the
+		// receiver's URL from host.
+		externalWebhooksServer: {
+			enabled: Promotion.enabled
+			host:    K.externalWebhooks.host
+			tls: {
+				selfSignedCert: false
+				secretName:     K.externalWebhooks.secret
+			}
+		}
 
 		api: {
 			enabled: true
@@ -263,6 +277,24 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 		// in it: the controller runs the promotion steps in its own pod.
 		if Promotion.enabled {
 			let P = Promotion.kargo
+			let X = K.externalWebhooks
+
+			// The external webhooks server's serving certificate, as the
+			// webhook's above.
+			Certificate: (X.certificate): {
+				metadata: namespace: NS
+				spec: {
+					PrivateCA.requesters[NS][X.certificate]
+					secretName: X.secret
+					privateKey: {
+						algorithm:      "ECDSA"
+						size:           256
+						rotationPolicy: "Always"
+					}
+					issuerRef: PrivateCA.issuerRef
+				}
+			}
+
 			let Wave = {
 				#wave: int
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "\(#wave)"
@@ -289,16 +321,54 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 				#wave:      2
 				apiVersion: "kargo.akuity.io/v1alpha1"
 				metadata: namespace: P.project
-				spec: promotionPolicies: [{
-					stageSelector: name: P.stage
-					autoPromotionEnabled: Cluster.promotion.autoPromote
-				}]
+				spec: {
+					promotionPolicies: [{
+						stageSelector: name: P.stage
+						autoPromotionEnabled: Cluster.promotion.autoPromote
+					}]
+					// Quay's webhook (Promotion.kargo.receiver), which
+					// refreshes the Warehouses here that subscribe to the
+					// repository pushed.
+					webhookReceivers: [{
+						name: P.receiver.name
+						quay: secretRef: name: P.receiver.secret.name
+					}]
+				}
+			}
+			// The receiver's secret, copied from Quay's namespace, where the
+			// quay component generates it, through a store that may get it
+			// alone. The label is the one Kargo gives a Secret of a Project's
+			// that is no repository's credential.
+			(#ScopedSecretStore & {
+				name:      Quay.namespace
+				namespace: P.project
+				source:    Quay.namespace
+				secrets: [P.receiver.secret.name]
+			}).resources
+			ServiceAccount: "\(P.project)-\(Quay.namespace)-reader": Wave & {#wave: 1}
+			SecretStore: (Quay.namespace): Wave & {#wave: 1}
+			ExternalSecret: (P.receiver.secret.name): Wave & {
+				#wave: 1
+				metadata: namespace: P.project
+				spec: {
+					refreshInterval: "1h"
+					secretStoreRef: {kind: "SecretStore", name: Quay.namespace}
+					target: {
+						creationPolicy: "Owner"
+						template: {
+							engineVersion: "v2"
+							mergePolicy:   "Merge"
+							metadata: labels: "kargo.akuity.io/cred-type": "generic"
+						}
+					}
+					dataFrom: [{extract: key: P.receiver.secret.name}]
+				}
 			}
 			// A Warehouse makes Freight of the newest tag it finds. Tags sort
 			// lexically, in commit order (cmd/render), and only cmd/render's
 			// are considered (Promotion.kargo.tags), none below the cluster's
-			// floor (Promotion.kargo.below). It polls every
-			// PollInterval, since no registry webhook reaches Kargo.
+			// floor (Promotion.kargo.below). It looks when Quay's webhook
+			// says there is a new tag, and polls every PollInterval besides.
 			Warehouse: (P.warehouse): Wave & {
 				#wave:      2
 				apiVersion: "kargo.akuity.io/v1alpha1"

@@ -68,11 +68,15 @@ let PostgreSQLImage = "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.quay.pos
 let SecretKeys = "quay-secret-keys"
 
 // Redis is Quay's queue for build logs and user events, which Quay requires
-// even with builds off. The image is pinned by index digest.
+// even with builds off, and its data model cache (Config, below). maxmemory is
+// below the container's limit, and volatile-lru evicts only keys with an
+// expiry, which the cache's are, so the cache cannot fill it or push out a
+// queue. The image is pinned by index digest.
 let Redis = {
-	name:  "quay-redis"
-	port:  6379
-	image: "docker.io/library/redis:\(Cluster.pins.quay.redis.version)@\(Cluster.pins.quay.redis.digest)"
+	name:      "quay-redis"
+	port:      6379
+	maxmemory: "96mb"
+	image:     "docker.io/library/redis:\(Cluster.pins.quay.redis.version)@\(Cluster.pins.quay.redis.digest)"
 	labels: {"app.kubernetes.io/name": name}
 }
 
@@ -139,6 +143,13 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //     attest stores an attestation as a referrer of what it attests, not
 //     under a .att tag, and oras cp -r carries it from candidates to trusted
 //     (cosign copy does not; docs/promotion-registry.md).
+//   - DATA_MODEL_CACHE_CONFIG: a repository's tag list is cached for a second.
+//     Quay's default is 120 seconds, and a push does not clear it, so a
+//     Warehouse that Quay's own webhook had just told of a new tag read the
+//     list without it. 0s would keep a list for good. The cache is in Redis,
+//     not in the image's memcached, whose endpoint has to be a Python tuple,
+//     which a YAML file cannot hold: set here, it would turn off the whole
+//     cache. When Redis is down, Quay reads the database.
 let Config = {
 	SERVER_HOSTNAME:          Q.host
 	PREFERRED_URL_SCHEME:     "https"
@@ -191,8 +202,13 @@ let Config = {
 	FEATURE_ANONYMOUS_ACCESS:       true
 	CREATE_PRIVATE_REPO_ON_PUSH:    true
 	FEATURE_REFERRERS_API:          true
-	FEATURE_MAILING:                false
-	FEATURE_USER_LOG_ACCESS:        false
+	DATA_MODEL_CACHE_CONFIG: {
+		engine: "redis"
+		redis_config: primary: {host: Redis.name, port: Redis.port}
+		active_repo_tags_cache_ttl: "1s"
+	}
+	FEATURE_MAILING:         false
+	FEATURE_USER_LOG_ACCESS: false
 }
 
 let ConfigYAML = yaml.Marshal(Config)
@@ -474,7 +490,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 						containers: [{
 							name:  "redis"
 							image: Redis.image
-							args: ["redis-server", "--save", "", "--appendonly", "no"]
+							args: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", Redis.maxmemory, "--maxmemory-policy", "volatile-lru"]
 							ports: [{name: "redis", containerPort: Redis.port}]
 							readinessProbe: tcpSocket: port: "redis"
 							livenessProbe: tcpSocket: port:  "redis"
@@ -663,6 +679,42 @@ holos: spec: tasks: (#ResourcesTasks & {
 					description:     "The \(R) artifact, private (Promotion, components/promotion.cue)."
 					deletionPolicy:  "Orphan"
 					credentialsSecretRef: name: Q.credentials.controller
+					// Quay tells Kargo of each push to the one repository its
+					// Warehouse watches (Promotion.kargo.receiver).
+					if O == Promotion.trusted && R == Promotion.artifacts.apps {
+						webhook: urlSecretRef: {
+							name: Promotion.kargo.receiver.url.name
+							key:  Promotion.kargo.receiver.url.key
+						}
+					}
+				}
+			}
+		}
+
+		// The URL Quay posts a push to trusted's apps repository to, made
+		// from the generated secret as Kargo makes it
+		// (Promotion.kargo.receiver). Owner, so it follows the secret and
+		// the template. Wave 1, after the ExternalSecret that generates the
+		// secret, so it does not report Degraded for the want of it.
+		if Promotion.enabled {
+			let W = Promotion.kargo.receiver
+			ExternalSecret: (W.url.name): {
+				metadata: {
+					namespace: NS
+					annotations: "argocd.argoproj.io/sync-wave": "1"
+				}
+				spec: {
+					refreshInterval: "1h"
+					secretStoreRef: {kind: "SecretStore", name: NS}
+					target: {
+						creationPolicy: "Owner"
+						template: {
+							engineVersion: "v2"
+							mergePolicy:   "Replace"
+							data: (W.url.key): W.urlTemplate
+						}
+					}
+					dataFrom: [{extract: key: W.secret.name}]
 				}
 			}
 		}
@@ -713,6 +765,25 @@ holos: spec: tasks: (#ResourcesTasks & {
 		namespace: NS
 		generator: spec: secretKeys: ["SECRET_KEY", "DATABASE_SECRET_KEY"]
 	}).resources
+
+	// The secret in the URL of Kargo's receiver of Quay's webhook
+	// (Promotion.kargo.receiver), and the store the URL's ExternalSecret
+	// reads it through, in this same namespace: it may get that and nothing
+	// else.
+	if Promotion.enabled {
+		let W = Promotion.kargo.receiver
+		resources: (#GeneratedSecret & {
+			name:      W.secret.name
+			namespace: NS
+			generator: spec: secretKeys: [W.secret.key]
+		}).resources
+		resources: (#ScopedSecretStore & {
+			name:      NS
+			namespace: NS
+			source:    NS
+			secrets: [W.secret.name]
+		}).resources
+	}
 
 	// The store for the RustFS keys: it may get rustfs-quay in rustfs and
 	// nothing else.
