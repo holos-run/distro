@@ -10314,14 +10314,20 @@ kubectl -n substrate-shim delete secret <name>-wildcard-tls
 kubectl -n istio-ingress delete listenerset.gateway.networking.k8s.io,certificate.cert-manager.io \
   ingress-project-<name> --ignore-not-found
 kubectl -n istio-ingress delete secret ingress-project-<name>-tls --ignore-not-found
+# Its part of the static sites' zone, on a cluster that has them.
+kubectl -n holos-api delete httproute sites-<name> --ignore-not-found
+kubectl -n istio-ingress delete listenerset.gateway.networking.k8s.io,certificate.cert-manager.io \
+  sites-project-<name> --ignore-not-found
+kubectl -n istio-ingress delete secret sites-project-<name>-tls --ignore-not-found
 # Its owners' and editors' kubectl sign-in, where the authenticator's
 # groupGrants gate is on (claim.cue). Admission policy app-groupgrants lets
 # only Argo CD and KRO delete it, as app-atespaces does the Atespace.
 kubectl -n seabank-authenticator delete groupgrant project-<name> --ignore-not-found \
   --as=system:serviceaccount:argocd:argocd-application-controller
-kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> --ignore-not-found
+kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> sites-project-<name> --ignore-not-found
 kubectl delete clusterrolebinding,clusterrole --ignore-not-found \
   approver-policy:project-<name> approver-policy:ingress-project-<name> \
+  approver-policy:sites-project-<name> \
   seabank-authenticator-impersonator-project-<name>
 kubectl -n argocd delete application <name>
 kubectl -n argocd delete appproject <name>

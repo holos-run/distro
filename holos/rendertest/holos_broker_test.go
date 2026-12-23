@@ -39,7 +39,10 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // ClusterRoles, which the policy holos-broker-release-deletes holds to the
 // owners' RoleBinding and the writes identity grant; and its own Secret,
 // its status ConfigMap and the ConfigMap of its placements; and what the
-// cluster offers its projects, in the Holos API's namespace; and, unless the
+// cluster offers its projects, in the Holos API's namespace; and the delete of
+// Secrets in the ingress Gateway's namespace, which the policy
+// holos-broker-sites-secrets holds to the ones of console projects'
+// certificates; and, unless the
 // cluster opts out of the emergency update, its own StatefulSet, whose image
 // alone the policy holos-broker-emergency-update lets it change, and the
 // events it records on it. The deny-all line is every authenticated account's, from private-ca:
@@ -62,6 +65,7 @@ var brokerRightsGolden = []string{
 	"holos-broker: console.holos.run/claimpolicies get,list,watch",
 	"holos-broker: events create",
 	"holos-broker: secrets [holos-broker-provisioning] delete,get",
+	"istio-ingress: secrets delete",
 }
 
 // TestHolosBrokerRBAC renders nothing itself: it reads marina's committed
@@ -233,6 +237,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	}
 	s.create(namespace(brokerNamespace, nil, nil))
 	s.create(namespace("holos-api", nil, nil))
+	s.create(namespace("istio-ingress", nil, nil))
 	s.create(namespace("acme", map[string]any{projectRootLabel: "acme"}, nil))
 	s.create(namespace("by-hand", nil, nil))
 	s.create(namespace("tracked", nil, map[string]any{"argocd.argoproj.io/tracking-id": "x:/Namespace:/tracked"}))
@@ -468,6 +473,40 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker deletes a ClusterRole that is no identity grant", 403, "DELETE", crs+"someone-elses", nil, "", "writes identity grant")
 	expect("the broker deletes an identity grant's name without its label", 403, "DELETE", crs+"project-root-other-writes-identity", nil, "", "writes identity grant")
 	expect("the broker deletes a root's writes identity grant", 200, "DELETE", crs+"project-root-acme-writes-identity", nil, "", "")
+
+	// The Secret of a deleted project's certificate, and no other there.
+	certificate := func(name, of string) string {
+		o := secret("istio-ingress", name)
+		if of != "" {
+			meta(o)["annotations"] = map[string]any{"cert-manager.io/certificate-name": of}
+		}
+		s.create(o)
+		return secrets("istio-ingress") + "/" + name
+	}
+	demo := certificate("sites-project-demo-tls", "sites-project-demo")
+	const onlySites = "only the Secret of a deleted console project's certificate"
+	refused := map[string]string{
+		"the platform's wildcard":                     certificate("wildcard-tls", "wildcard"),
+		"the sites' sign-in host":                     certificate("sites-signin-tls", "sites-signin"),
+		"a claim's zone":                              certificate("ingress-project-hello-app-tls", "ingress-project-hello-app"),
+		"the sites of a project claimed in git":       certificate("sites-project-hello-app-tls", "sites-project-hello-app"),
+		"another Certificate, under a project's name": certificate("sites-project-other-tls", "wildcard"),
+		"no Certificate, under a project's name":      certificate("sites-project-by-hand-tls", ""),
+	}
+	waitFor(t, "holos-broker-sites-secrets to hold", func() bool {
+		code, _ := impersonate(t, s, tok, "DELETE", refused["the platform's wildcard"]+"?dryRun=All", nil, nil, "")
+		return code == 403
+	})
+	for name, path := range refused {
+		expect("the broker deletes the Secret of "+name, 403, "DELETE", path, nil, "", onlySites)
+	}
+	expect("the broker reads the Secret of a project's certificate", 403, "GET", demo, nil, "", "")
+	expect("the broker lists the Secrets of the ingress Gateway", 403, "GET", secrets("istio-ingress"), nil, "", "")
+	expect("the broker deletes every Secret of the ingress Gateway", 403, "DELETE", secrets("istio-ingress"), nil, "", "")
+	expect("the broker deletes the Secret of a project's certificate", 200, "DELETE", demo, nil, "", "")
+	expect("the broker deletes it again", 404, "DELETE", demo, nil, "", "")
+	expect("the broker deletes its provisioning Secret", 404, "DELETE", secrets("holos-broker")+"/holos-broker-provisioning", nil, "", "")
+
 	agents := func(nsName string) string {
 		return "/apis/console.holos.run/v1alpha1/namespaces/" + nsName + "/holosagents/"
 	}

@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94
-        console.holos.run/broker-version: v0.20.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:54f4820fd765fa9cb4cdc86dd07c261d90b7cb693028b1614c335f467b63b6b9
+        console.holos.run/broker-version: v0.21.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -48,13 +48,15 @@ spec:
                       value: "true"
                     - name: HOLOS_BROKER_RELEASE_KEY
                       value: MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ=
+                    - name: HOLOS_BROKER_SITES_NAMESPACE
+                      value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
                       value: holos-api
                     - name: HOLOS_BROKER_CONNECTOR_URL
                       value: https://holos-api.marina.aavis.dev/mcp
                     - name: HOLOS_BROKER_CONNECTOR_CLOUD_REACHABLE
                       value: "true"
-                  image: ghcr.io/holos-run/holos-broker@sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94
+                  image: ghcr.io/holos-run/holos-broker@sha256:54f4820fd765fa9cb4cdc86dd07c261d90b7cb693028b1614c335f467b63b6b9
                   name: broker
                   resources:
                     limits:

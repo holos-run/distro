@@ -1,6 +1,7 @@
 package holos
 
 import (
+	"list"
 	"strconv"
 	"strings"
 )
@@ -58,6 +59,10 @@ import (
 //
 //   - where the cluster runs the Holos API, its Capability objects, read,
 //     in the Holos API's namespace and in no other (capabilities).
+//
+//   - on a cluster with static sites, in the ingress Gateway's namespace, the
+//     delete of Secrets, which a policy holds to the ones of console projects'
+//     certificates (sites).
 //
 // A change of its rights is one here and one of the golden list.
 HolosBroker: {
@@ -130,6 +135,9 @@ HolosBroker: {
 		if Cluster.broker.publishRule != _|_ {
 			HOLOS_BROKER_PUBLISH_RULE: Cluster.broker.publishRule
 		}
+		if sites.enabled {
+			HOLOS_BROKER_SITES_NAMESPACE: sites.namespace
+		}
 		if capabilities.enabled {
 			HOLOS_BROKER_HOLOS_API_NAMESPACE:       capabilities.namespace
 			HOLOS_BROKER_CONNECTOR_URL:             capabilities.connector.url
@@ -157,6 +165,28 @@ HolosBroker: {
 			url: [if Cluster.broker.connector.url != _|_ {Cluster.broker.connector.url}, "\(HolosAPI.url)/mcp"][0]
 			cloudReachable: Cluster.broker.connector.cloudReachable
 		}
+	}
+
+	// sites is the broker's delete of a deleted project's certificate Secret
+	// (Static_Sites, a-deleted-project-takes-its-certificate-secret-with-it),
+	// where a root has a part of the sites' zone (ProjectRoot.sites):
+	// cert-manager keeps the Secret of a Certificate KRO deleted, with its
+	// private key, and the broker, from 0.21.0, deletes it once the project's
+	// namespace is gone. name is the Role that lets it delete Secrets in the
+	// ingress Gateway's namespace, and read none, and the admission policy
+	// that holds that to the Secret of a root's certificate: by the name a
+	// root's has and by the Certificate cert-manager made it for, and never
+	// one of a project claimed in git, which has the same form (claims).
+	// Without it, the broker could delete the platform's own wildcard.
+	sites: {
+		let V = strings.Split(version, ".")
+		enabled:   ProjectRoot.sites.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 21)
+		name:      "holos-broker-sites-secrets"
+		namespace: IngressGateway.namespace
+		// secret is the name of a root's Secret, for a root of name %s, and
+		// claims are the names of the claims' own.
+		secret: (HolosAPI.staticSites.#Project & {name: "%s"}).certificate.secretName
+		claims: list.SortStrings([for NAME, _ in HolosAPI.staticSites.projects {(HolosAPI.staticSites.#Project & {name: NAME}).certificate.secretName}])
 	}
 
 	// consoleHost is the console's host, from its issuer.
