@@ -758,8 +758,8 @@ HolosAPI: #HolosAPI
 	//     listener on the ingress Gateway, a wildcard certificate and a route
 	//     to the actor plane, which the claim's own Application renders
 	//     (components/project, claim.cue), as it does the claim's zone. A
-	//     project has a DNS level of its own, so that a later policy may give
-	//     its pages a cookie domain.
+	//     project has a DNS level of its own, which the cookies that its pages
+	//     share are kept for (pageData).
 	//   - signin: the zone's sign-in host, with a listener and a certificate
 	//     of its own on the ingress Gateway (components/ingress-gateway), and
 	//     the gate's client's second redirect URI.
@@ -770,6 +770,9 @@ HolosAPI: #HolosAPI
 	//     Quay (registry), since Substrate's workers pull with no credential.
 	//   - key: the Secret of the credential holos-api alone holds and sends
 	//     with a page, so nothing else that finds an actor can write to it.
+	//   - pageData: the projects whose pages may keep data in the browser
+	//     (providers.holosAPI.sitePageData, clusters.cue), each a flag of
+	//     holos-api's.
 	//   - offered: whether the platform's owner registered the capability
 	//     (providers.holosAPI.capabilities, clusters.cue), the Capability
 	//     object holos-api needs to create or publish a site.
@@ -797,6 +800,8 @@ HolosAPI: #HolosAPI
 		installed:  HAP.staticSites != _|_
 		capability: "static-sites"
 		offered:    installed && Cluster.providers.holosAPI.capabilities[capability] != _|_
+
+		pageData: Cluster.providers.holosAPI.sitePageData
 
 		zone: {
 			label:  "sites"

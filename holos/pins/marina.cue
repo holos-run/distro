@@ -280,8 +280,10 @@ pins: marina: {
 	// before a person's role changed. From 6f08e4f a Capability says who may
 	// use it, how and what it offers, which needs that commit's config/. From
 	// 331fa28 it answers for each project which capabilities it may use, for
-	// whom the roles read capabilities/api. Its uploads are 82e528b's, so
-	// that commit's site server stays.
+	// whom the roles read capabilities/api. From 93df4c0 the pages of a chosen
+	// project's sites may keep data in the browser (sitePageData,
+	// clusters.cue). Its uploads are 82e528b's, so that commit's site server
+	// stays, and its config/ is 331fa28's.
 	holosAPI: {
 		config:  "331fa289094ec870a18d3899870c65f49926f79e"
 		enabled: true
@@ -289,8 +291,8 @@ pins: marina: {
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
-		version: "331fa28"
-		digest:  "sha256:bbb275e45865395de2d38786ea7b96ccfe256237e6e0d693c2633466328b6194"
+		version: "93df4c0"
+		digest:  "sha256:dcc1a28fd194aeaae5e5d38a8fe11449c2dbc4a486cf6c1aeb09c2015db1d3f8"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

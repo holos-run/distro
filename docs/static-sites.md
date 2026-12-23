@@ -209,6 +209,40 @@ more viewer are refused, and the refusal names the reason, the `contact` and the
 next step. Any member of a project can ask Claude which capabilities the project
 may use.
 
+## Let pages keep data
+
+A page is isolated: its scripts run, but it keeps nothing in the reader's
+browser. A page that remembers a filter, or a few pages that work together,
+need more. Name their project in `holos/clusters.cue`, or give `["*"]` for every
+project on the cluster:
+
+```cue
+providers: holosAPI: sitePageData: ["<project>"]
+```
+
+Then render and merge the site's own component too, as in step 5 of Turn them
+on. The list is the platform owner's alone. The console and the Holos API do not
+change it.
+
+| A page can use | Who shares it |
+| --- | --- |
+| `localStorage`, up to 1 MiB | the pages of the one site |
+| `sessionStorage`, up to 1 MiB | the pages of the one site, in one tab |
+| `document.cookie`, up to 4 KB in all | every site of the project |
+
+A page of one project never reads or changes the data of another project, and it
+sets no cookie for your domain or your other services. It is still isolated: an
+outer page that holos-api serves keeps the data for it. So IndexedDB, the
+browser's cache and service workers do not work, and a cookie's `Domain` and
+`Path` have no effect.
+
+Every site of the project can read and change the cookies the project shares, so
+use one project for sites whose authors trust one another. The data stays in
+each reader's browser. Holos does not receive it.
+
+Take a project off the list, and its pages keep nothing again. What a browser
+kept already stays there, unread, until the reader clears it.
+
 ## Turn them off
 
 Set `access: "Withdrawn"` on the capability to stop new sites and publishes,
