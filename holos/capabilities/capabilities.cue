@@ -197,16 +197,13 @@ capability: "controls-and-evidence": {
 capability: "developer-delivery": {
 	name:    "Developer delivery"
 	group:   "platform"
-	outcome: "A developer deploys an app and its previews with a stock command-line tool, inside the platform's guard rails."
+	outcome: "A developer publishes a site or runs a stack in their own project, with one call, inside the platform's guard rails."
 	components: [
-		"machines-api",
+		"console-project-root",
+		"kro",
 	]
 	projects: [
-		{
-			name: "flyctl"
-			url:  "https://github.com/holos-run/flyctl"
-			note: "The holos-run fork of the command-line tool, which talks to the platform's machines-api."
-		},
+		{name: "kro", url: "https://kro.run/"},
 	]
 }
 

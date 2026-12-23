@@ -52,7 +52,7 @@ lists none, and checks no signature. If no trusted key signed it,
 every Application stops with an error, and nothing syncs until a commit
 signed by a trusted key is on top. The trusted public keys are in git.
 
-KRO turns an app's one record into the objects it stands for, under admission
+KRO turns a project's one record into the objects it stands for, under admission
 policies that limit what it may write. Quay is the registry.
 
 ## Evidence

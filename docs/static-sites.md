@@ -16,8 +16,7 @@ Holos API, at `https://<site>.<project>.sites.<ingress domain>`. The project's
 owners and editors publish, all its members open every site, and a site can
 name more people by email, for good or until a time. Once a cluster offers static sites, every project
 claimed in Git on it has them (`holos/projects/`), with no step of its own. A
-project claimed through the console has them too, from its `ProjectRoot`. An
-app of the Machines service never does.
+project claimed through the console has them too, from its `ProjectRoot`.
 
 Installing and offering are two settings:
 

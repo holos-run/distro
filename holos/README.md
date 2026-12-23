@@ -1010,7 +1010,6 @@ through `Takes` (`components/component.cue`):
 | --- | --- |
 | `private-ca-ate-system`, RustFS's `substrate` consumer, Quay's `demo` `Organization` and `demo-echo` `Repository` | `substrate` |
 | `private-ca-substrate-shim`, the ingress `Gateway`'s `ate` listener | `substrate-shim` |
-| The ingress `Gateway`'s `apps` listener, its `apps-wildcard` `Certificate` and that wildcard in `private-ca-istio-ingress` | `machines-api` |
 | The `kagent` atespace's wildcard in `private-ca-substrate-shim` | `substrate-shim` and `kagent` |
 | Argo CD's `MCPServer` health check | `toolhive` |
 | A claim's atespace objects | `substrate` and `substrate-shim` |
@@ -1184,9 +1183,9 @@ entries have no hand step.
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
-| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim`, the `k8s` passthrough listener for `k8s.treasury.bank.internal`, and the `apps` listener for the fly apps' zone, `*.app.<cluster>.bank.internal`, with its own certificate, on a cluster that names `machines-api` |
+| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
-| `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, and on a cluster that sets `liveLayer`, to its live Onyx app, from the ConfigMap `start` the component renders (`components/start`) |
+| `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, from the ConfigMap `start` the component renders (`components/start`) |
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
 | `metrics-server` | metrics-server 0.9.0 from its `metrics-server` chart 3.14.0, image by digest, on every cluster, in `kube-system`: the resource metrics API, the `APIService` `v1beta1.metrics.k8s.io` that `kubectl top` and the HorizontalPodAutoscaler read (metrics-server, below) |
@@ -1205,7 +1204,6 @@ entries have no hand step.
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
-| `machines-api` | machines-api from holos-run/machines-api-release, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina, in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
@@ -1213,10 +1211,9 @@ entries have no hand step.
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
-| `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `console-project-root` | On a cluster that names it with `kro` (marina and shipyard), the `ResourceGraphDefinition` `project-root` of the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of a console project, and its three admission policies; KRO's role for the kind and the guard of its children are the `kro` component's (KRO, The ProjectRoot definition, below) |
-| `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `app-definition`, `delegatedWrites.enabled` and its pin (marina and shipyard), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`, and `holos-broker-adopt-label` that lets nobody else set it: the broker marks with it a namespace made by hand that a project's owner handed over, once it holds the marker ConfigMap `holos-project-adoption`, and `kro-child-guard` then lets KRO take the namespace over; unless the cluster sets `broker.emergencyUpdate: false`, the broker may also change the image of its own StatefulSet for an emergency update that Holos's offline release key signed: the `Role` and `ValidatingAdmissionPolicy` `holos-broker-emergency-update` let it change that image and nothing else, its Application ignores the image while the broker's field manager of that name owns it, and the broker moves back to git's pin once git pins a version the update does not replace; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`). `docs/platform-broker.md` is the guide to install, operate and uninstall it |
+| `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `delegatedWrites.enabled` and its pin (marina and shipyard), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`, and `holos-broker-adopt-label` that lets nobody else set it: the broker marks with it a namespace made by hand that a project's owner handed over, once it holds the marker ConfigMap `holos-project-adoption`, and `kro-child-guard` then lets KRO take the namespace over; unless the cluster sets `broker.emergencyUpdate: false`, the broker may also change the image of its own StatefulSet for an emergency update that Holos's offline release key signed: the `Role` and `ValidatingAdmissionPolicy` `holos-broker-emergency-update` let it change that image and nothing else, its Application ignores the image while the broker's field manager of that name owns it, and the broker moves back to git's pin once git pins a version the update does not replace; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`). `docs/platform-broker.md` is the guide to install, operate and uninstall it |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -2125,8 +2122,7 @@ is `hostPort` (Variants, above).
   listener refuses a route from a namespace without the label: its status
   says `Accepted=False` with the reason `NotAllowedByListeners`, and its host
   does not answer. The label is on each `Namespace` whose component renders a
-  route there: `argocd`, `hello`, `kagent`, `keycloak`, `machines-api` (its
-  API's route; every app's, `signin-<app>`, is on `apps`), `quay`, `secrets-manager`,
+  route there: `argocd`, `hello`, `kagent`, `keycloak`, `quay`, `secrets-manager`,
   `start`, `temporal` and `toolhive`, where the cluster takes them. A component that adds a route on
   `https` labels its namespace with `IngressGateway.routes`, and
   holos/rendertest's `TestSharedListenerNamespaces` fails the render of a
@@ -2148,17 +2144,13 @@ is `hostPort` (Variants, above).
   route forwards the connection to the platform authenticator's own Gateway
   (holos-authenticator, below). The impersonator's token and the Lua that
   writes `Impersonate-Group` never run on `ingress`.
-- **Apps listener.** One for each deployment provider the cluster enables
-  with a zone of its own, from the provider's `#Platform.gateway`
-  (`IngressGateway.providerZones`, `components/ingress.cue`). On a cluster
-  that names `machines-api`, `apps` on 443
-  for `*.app.<ingressDomain>`, protocol `HTTPS`,
-  terminating TLS with a certificate of its own, `apps-wildcard`: the fly
-  apps' zone, so an app answers at `<app>.app.<ingressDomain>` and never
-  beside a platform service. It accepts only `HTTPRoute`s from
-  `machines-api`, where every route to an app's name is, each claim's
-  `signin-<app>` among them, though the claim's own `Application` renders
-  it. `app` is a name no claim may take, as `ate` is.
+- **Providers' listeners.** One for each deployment provider the cluster
+  enables with a zone of its own, from the provider's `#Platform.gateway`
+  (`IngressGateway.providerZones`, `components/ingress.cue`), with a
+  certificate of its own: on a cluster with holos-api, `stacks` for
+  `*.stacks.<ingressDomain>` (holos-api, below). It accepts only
+  `HTTPRoute`s from the provider's namespace. `app` stays a name no claim may
+  take, as `ate` is.
 - **Claims' zones.** On a cluster with a claim, the Gateway sets
   `allowedListeners` to its own namespace, and each claim adds an HTTPS
   listener for `*.<claim>.<ingressDomain>` with a certificate of its own, as
@@ -3614,8 +3606,7 @@ domain=$cluster.bank.internal
 root_ca=$HOME/$cluster-root-ca.pem   # exported as in The private CA, above
 ```
 
-On marina, as a member of the Machines service's organization does it (A
-member's first app, below), with the root your platform owner gives you:
+On marina, with the root your platform owner gives you:
 
 ```sh
 cluster=marina
@@ -3656,7 +3647,7 @@ kubectl --context $cluster-oidc auth whoami   # oidc:jeff, [/platform/owners sys
 The block makes the context `$cluster-oidc` but does not make it current.
 Give `--context $cluster-oidc` to each command, or make it current:
 `kubectl config use-context $cluster-oidc`. A kubectl plugin that reads the
-kubeconfig, such as `kubectl machines`, fails with `no configuration has been
+kubeconfig fails with `no configuration has been
 provided` when no context is current.
 
 The ID token lasts five minutes; kubelogin renews it with its refresh token
@@ -3742,15 +3733,11 @@ names are in several Argo CD Applications, and each syncs on its own:
 - `seabank-authenticator`: both `Backend`s, the impersonators' `ClusterRole`s
   and `platform-owners-cluster-admin`;
 - each claim's `project-<name>`: its `RoleBinding`s, its `GroupGrant` and its
-  impersonator `ClusterRole`;
-- `app-definition`, where the cluster has it: the admission policies and
-  the App definitions, and, once it has synced, each App's children, which
-  KRO writes again from the new definition.
+  impersonator `ClusterRole`.
 
 Until every one has synced, a person whose binding is in one not yet synced
 is refused. Once `seabank-authenticator` has synced, a claim's owners and
-editors are refused in its namespace until its `project-<name>` syncs, and
-an App's creator until KRO has written the App's children; a site owner
+editors are refused in its namespace until its `project-<name>` syncs; a site owner
 keeps `kubectl`, whose binding syncs with the `Backend`. The admission
 policy `kro-groupgrants`, from `kro`, holds a claim's
 `GroupGrant` to the groups under `/projects/<name>/` as it names them, so
@@ -3760,11 +3747,9 @@ retries it, backing off, ten times. Argo CD polls every 30 seconds
 (`timeout.reconciliation`, Argo CD, above), so left alone the whole move
 syncs within a few minutes, in no set order. To keep the window short and
 the retries out of it, sync by hand, in this order, as soon as the bump
-merges, so that a claim's owners wait only for their own project's sync, and
-an App's creator only from `app-definition`'s to `seabank-authenticator`'s:
+merges, so that a claim's owners wait only for their own project's sync:
 
 ```sh
-argocd app sync app-definition
 argocd app sync seabank-authenticator
 argocd app sync project-<name>   # each claim on the cluster
 ```
@@ -4177,12 +4162,7 @@ and the component is as above.
   claim's own namespace, to its owners and editors (Adding a project), and a
   claim's name, its namespace, may not start with `seabank-`
   (`Projects.#Unreserved`), so no such binding lands in an organization or
-  project Namespace, `seabank-org-*` or `seabank-prj-*`. Neither do the
-  `admin` and `edit` `RoleBinding`s of an App's own Namespace, which the
-  `Claim` of the `app-definition` component
-  (`resourcegraphdefinition-claim`) makes through KRO: that Namespace is the
-  App's name, which may not start with `seabank-` either
-  (`AppAdmission.prefixes`), and carries no `holos.run` resource type. The
+  project Namespace, `seabank-org-*` or `seabank-prj-*`. The
   site's owners are `cluster-admin` everywhere (holos-authenticator, above),
   so they hold every Secret of every project whatever its grants; that is
   by design, and the Secrets Manager's grants decide for everyone else.
@@ -4672,7 +4652,7 @@ What it runs, in `ate-system` unless named:
   controller's, `Kagent.controller.spiffeID`, `kubectl ate proxy`'s,
   `Substrate.proxyClient.spiffeID`
   (`spiffe://cluster.local/ns/ate-system/sa/atenet-client`), and, on a
-  cluster that puts it on the apps' request path, machines-api's. The shared
+  cluster that enables holos-api, holos-api's. The shared
   `ingress` gateway is not on the list. A client with no
   certificate, or one not on the list, fails the handshake. The router
   strips `ate-target-actor` before the actor sees the request.
@@ -6281,8 +6261,7 @@ not run there as written, and this check leaves its workers' trust unproved.
 holos-api (the private holos-run/holos-api) is the Holos API server: ConnectRPC,
 gRPC, gRPC-Web and MCP at `https://holos-api.<ingress domain>` (the Holos_API
 planning project). It is a deployment provider of its own, `holosAPI`
-(`components/providers.cue`), beside machines-api and sharing nothing with
-it: its own namespace `holos-api`, its zone `*.stacks.<ingress domain>` on
+(`components/providers.cue`), with its own namespace `holos-api`, its zone `*.stacks.<ingress domain>` on
 the ingress Gateway's listener `stacks` with its own wildcard certificate,
 its SPIFFE ID on the Substrate router's allowed list, its login audience
 `holos-api` and its own Keycloak clients. `HolosAPI`
@@ -6359,8 +6338,8 @@ The actor plane, the actors' egress and the credential provider
   with `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and their kin set.
 - **Credentials.** The server is a credential provider of the egress
   gateway, `holos-api`, at `holos-api-credentials.holos-api.svc:8443`, gRPC
-  over mutual TLS with a servicedns certificate, beside the bundled one and
-  machines-api's (`components/substrate`). It gives each credential to the
+  over mutual TLS with a servicedns certificate, beside the bundled one
+  (`components/substrate`). It gives each credential to the
   gateway alone, for an actor of the credential URI's project whose egress
   policy sends it to the credential's one host and header and has held
   that version for 30 seconds, and only to the projects the cluster lists
@@ -6369,7 +6348,7 @@ The actor plane, the actors' egress and the credential provider
   copied into `holos-api` as `credential-<name>` by an ExternalSecret.
 - **Who reaches the ports.** Ports 8081 and 8443 are reachable from
   anywhere in the cluster: no policy narrows them, since the egress
-  gateway is shared with machines-api and is not put in the mesh for
+  gateway serves every actor and is not put in the mesh for
   holos-api. The protection is the actor JWT check on 8081 and the exact
   mutual TLS identity of the egress gateway on 8443.
 
@@ -6393,7 +6372,7 @@ and the pin sets `holosAPI.layers: true`, which says the image serves them:
   `onyx-workers`, is read from the log of Substrate's worker pod that runs
   its actor. A RoleBinding in `ate-workers` binds holos-api's ClusterRole
   `holos-api-worker-logs` to the server there alone, which lets it read
-  every tenant's actors' output on those pods, as machines-api's grant does.
+  every tenant's actors' output on those pods.
   The worker pods have one container, so the server takes no
   `--worker-log-container`.
 
@@ -6534,807 +6513,6 @@ everyone, Argo CD and agents included:
 rendertest's `TestCapabilityAdmission` checks each cell of the table in a real
 API server.
 
-### machines-api
-
-machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster
-(the Machines_Service_On_Marina planning project), at
-`https://machines-api.marina.bank.internal`, the one host every plane the CLI
-calls points at: the Machines API under `/v1`, uiex under `/api/v1`, GraphQL
-at `/graphql` and the registry under `/v2`. Only marina and shipyard take it,
-and shipyard runs a release only after marina has run it (`pins/shipyard.cue`).
-`MachinesAPI` (`components/machines-api.cue`) holds the release, the names,
-the host, the issuer and the audience; the `machines-api` component renders
-the rest, in the Secrets Manager's shape.
-
-- **The server.** One replica with strategy `Recreate` in the ambient
-  namespace `machines-api`, the release's distroless nonroot image pinned by
-  digest (`pins/marina.cue`, `machinesAPI`), restricted as the Secrets
-  Manager is. It serves plain HTTP on 8080 behind the gateway, which
-  terminates TLS, and the kubelet probes `/healthz`. It acts as its own
-  ServiceAccount, `machines-api`, impersonating no one, and holds no grant
-  of its own: a claim that opts in grants it what it needs in the claim's
-  namespace and atespace (A claim opts in to the Machines API, below). The
-  namespace carries `ate.dev/api-access`, which
-  Substrate's API server admits a namespace's pods by.
-- **Its configuration.** The environment, not flags, so a release older
-  than the one reading a setting still starts: `MACHINES_API_ISSUER`,
-  `MACHINES_API_ISSUER_CA_FILE`, `MACHINES_API_ISSUER_TOKEN_FILE`,
-  `MACHINES_API_AUDIENCE`, `MACHINES_API_SERVICE_ACCOUNT`,
-  `MACHINES_API_ORGANIZATION` and `MACHINES_API_RULES_FILE`.
-- **The token.** Every call carries a Kubernetes ServiceAccount token, the
-  bearer on the API planes and the password of registry user `x`. The server
-  verifies it as Substrate's API server does: signed by the cluster's issuer,
-  `https://api.marina.bank.internal:6443` (`Cluster.serviceAccountIssuer`);
-  with the audience `machines-api`; and not expired. It fetches the issuer's
-  discovery document and JWKS with the pod's own ServiceAccount mount,
-  `ca.crt` to trust the API server and the token as the bearer, since Talos
-  has anonymous auth off. The token goes only to the issuer's host, never to
-  another, so the JWKS must be served there too. It accepts a token only for
-  the ServiceAccount `machines-api-app`, which a claim that opts in renders,
-  and the token's namespace is the one app it may act on. The API server's
-  default `system:service-account-issuer-discovery` binding lets any
-  ServiceAccount read the discovery document, so the server needs no grant
-  for it.
-- **The route.** `HTTPRoute` `machines-api` on the gateway's HTTPS listener,
-  every path to the server.
-- **The guard rails.** `MachinesAPI.rules` holds the limits every deploy is
-  held to, a Machine's CPUs and memory (2 and 2048 MB) and an app's Machine
-  count (4, never less than the two of a first deploy), the repository an
-  app's image must come from, `<Quay>/<app>/<app>`, and the landing zone's
-  switch, `Cluster.production`, true unless a cluster says otherwise.
-  marina sets it false. On a landing zone that is not production `admit`
-  defaults to the two caps, which machines-api then lets through and writes
-  as findings on the Release; the image rule and the unsupported config are
-  refused everywhere. They render as JSON to ConfigMap `machines-api-rules`,
-  mounted read-only at `/etc/machines-api`, with
-  `MACHINES_API_RULES_FILE` naming `rules.json`. The server reads it once at
-  startup, so the pod template carries the rules' hash and a change replaces
-  the pod. A release before the one that reads the file ignores both. No
-  admission policy stands behind the rules.
-- **The registry front.** `fly deploy --local-only` has the laptop's Docker
-  daemon push `machines-api.<ingress domain>/<app>:deployment-<ULID>` as user
-  `x` with the app's token. From the release that fronts the registry
-  (0.10.0), with `machinesAPI.registryFront` in the cluster's pins and
-  holos-controller 0.24.1 or later, the server passes the push to the app's
-  repository, `<Quay>/<app>/<app>`, with a Quay robot of the claim's
-  organization (A claim opts in to the Machines API, below). It reads the
-  robot from the Secret `robot-<app>` in its own namespace, which
-  holos-controller writes, through Role `machines-api-robots`: `get` on those
-  Secrets by name and no other, rendered only while a claim opts in. The
-  environment gains `MACHINES_API_ROBOT_NAMESPACE` and
-  `MACHINES_API_ROBOT_SECRET` (`robot-{app}`). The route needs nothing more
-  for a large layer: on marina istiod renders it with its timeout off and the
-  listener's stream idle timeout off, and nothing buffers a body. cue vet
-  refuses the pin on an older release or controller.
-- **People reach an app by their project role.** From the release that
-  serves each app's name on an app plane of its own (0.11.0), with
-  `machinesAPI.appRoles` beside `requestPath` in the cluster's pins, a
-  person signs in to reach `<app>.app.<ingress domain>`, and their role in the
-  app's claim decides: viewers `GET`, `HEAD` and `OPTIONS`, editors and
-  owners every method, anyone else 403 `RBAC: access denied` with a request
-  ID; `/platform/owners` opens no app by itself. The wildcard route
-  `machines-api-apps` is replaced by one route per opted-in claim,
-  `signin-<app>`, for the app's host alone, which removes a client's
-  identity headers and goes to that app's own oauth2-proxy, `signin-<app>`.
-  It signs in with the app's own public PKCE client `machines-api-<app>`,
-  whose one redirect URI is the app's `/oauth2/callback`, admits any realm
-  user, and sends the ID token and the `X-Forwarded-User`, `-Email`,
-  `-Preferred-Username` and `-Groups` headers to the second Service
-  `machines-api-apps` on 8082, which has the waypoint `machines-api-waypoint`.
-  A client per app, since an app's owner can run script on the app's name
-  and catch the code a person's single sign-on returns to its callback: the
-  token that redeems is for that app alone. The waypoint takes on each
-  app's host only a realm ID token for that app's client or for `kubectl`,
-  which a person sends as a bearer with curl, from that app's proxy alone,
-  with two rules per claim; an EnvoyFilter puts the request ID in every
-  refusal's body and in `x-request-id`, and logs every answer of 400 and
-  above with its request ID, host, method and status but no path, so
-  `kubectl logs -n machines-api deploy/machines-api-waypoint | grep <id>`
-  finds it. ztunnel admits 8082 from the waypoint alone and the proxies'
-  4180 from the ingress gateway alone. The server refuses an app's name on
-  8080 with 421, takes the token and the `_oauth2_proxy` cookies off before
-  the app, refuses a cross-origin change, since every app on the domain is
-  same-site to every other, and drops an app's `Set-Cookie` with a `Domain`.
-  cue vet refuses the pin before 0.11.0 or without `requestPath`, and
-  requires it from 0.11.0 with `requestPath`. A person gets a role by the
-  claim's `owners`, `editors` and `viewers`.
-- **Each app's objects of its own.** From the release that finds its apps
-  by watching the Namespaces labelled `machines.holos.run/app: "true"`
-  (0.12.0, `MachinesAPI.claimObjects`), this component renders the
-  `ClusterRole` and `ClusterRoleBinding` `machines-api-app-namespaces`,
-  `list` and `watch` on namespaces, and each opted-in claim labels its
-  Namespace and renders, in its `project-<claim>` Application and in this
-  namespace: its sign-in, moved from this component unchanged in name and
-  content (the `Client` `machines-api-<claim>`, and `signin-<claim>`'s
-  ServiceAccount, Deployment, Service, HTTPRoute, cookie ExternalSecret and
-  Password); an `AuthorizationPolicy` and a `RequestAuthentication`
-  `app-<claim>` on the waypoint with that host's two rules and that app's
-  audiences; and, with `registryFront`, a `Role` and `RoleBinding`
-  `machines-api-robots-<claim>` for `robot-<claim>` alone. The shared Role,
-  the shared policy's rules, the shared audiences and `MACHINES_API_APPS`
-  keep each claim's entries until `machinesAPI.claimObjectsOnly: true` in
-  the cluster's pins, in a change of its own once the claims' objects are
-  verified there, takes them out: the Role `machines-api-robots` and its
-  binding go, the waypoint's shared `AuthorizationPolicy` stays with no
-  rules, which matches nothing and so still refuses what no claim's policy
-  admits, the shared `RequestAuthentication` keeps `kubectl` alone, and the
-  server finds its apps by the watch alone (marina, from 2026-11-30). From
-  0.13.0 the server reads no list at all, so `MACHINES_API_APPS` is never
-  rendered, and cue vet refuses a cluster that runs machines-api 0.13.0 or
-  later without `claimObjectsOnly`: run 0.12.0 first and verify the claims'
-  objects, since the labels and the watch's grant come with it. The
-  sign-in objects carry `argocd.argoproj.io/sync-options: Prune=false`
-  while this component renders them, so the sync that moves them cannot
-  delete them first: Argo CD reads a prune's options from the live object,
-  this Application skips the prune, and `project-<claim>`'s apply takes the
-  objects over and, under the same field manager, drops the annotation.
-  Merge that guard and let it sync before the pin moves. istiod joins every
-  RequestAuthentication on the waypoint into one filter that passes a token
-  any rule verifies, so one app's token is kept off another app's host by
-  the AuthorizationPolicy's `request.auth.audiences` condition
-  (`rbac_access_denied_matched_policy[none]` in the waypoint's log), not by
-  the RequestAuthentication. A token for an audience no rule names is
-  refused by the RequestAuthentication with 403, not 401
-  (`jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}`).
-
-- **Apps a person creates** (`MachinesAPI.appRecords`). From machines-api
-  0.18.0, a member's `fly apps create` and the create step of `fly launch`
-  write an `App` (the App kind, `app-definition`), which KRO expands; the
-  create is held until the app's namespace, the server's Role there, its
-  ServiceAccount, its atespace and its robot Secret are ready. The rules
-  gain `maxAppsPerMember` and `maxApps`, 3 and 25, defaults in
-  `MachinesAPI.appRecords` for every cluster with no field of a cluster's
-  own, which an older release would refuse, so they render only from
-  0.18.0. On a cluster that names `app-definition` the component renders
-  the `ClusterRole` and `ClusterRoleBinding` `machines-api-apps`: `create`,
-  `get` and `list` on `apps` of `machines.holos.run`, and
-  `get` on `organizations` of `quay.holos.run`, by which the server names a
-  registry organization of the app's name the platform did not make. A
-  Namespace of the name is checked with the `list` on namespaces of
-  `machines-api-app-namespaces`, the rest of the deploy path under the
-  Roles the App's children grant, and the atespace through Substrate.
-  Only the creator reaches the app, and `fly apps list` lists the caller's
-  own apps. From machines-api 0.20.0 the `ClusterRole` also grants `delete`
-  on `apps`: the creator's `fly apps destroy` deletes the `App`, the
-  platform's admission lets the server do so (`app-writers`), and KRO
-  removes all it expanded, the Quay organization and its images among
-  them, and frees the name.
-
-- **Images copied into the app's organization** (`MachinesAPI.imageCopy`).
-  From machines-api 0.27.0, with the registry front, an app's image may be
-  any repository in its own Quay organization, `<quay>/<app>/<anything>`,
-  and a compose container's image from a registry on
-  `providers.machinesAPI.apps.imageCopy.from` in `clusters.cue`, by default
-  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, or on the app's AppKind's
-  `registries`, is copied at `Launch` and `Update` into
-  `<quay>/<app>/<name>`, pinned by digest, with the organization's robot;
-  any other is refused with a sentence. The rules gain `copyFrom`,
-  `copyMaxMB` (4096) and `copyTimeoutSeconds` (600), which an older release
-  would refuse, so they render only from 0.27.0, and each opted-in claim's
-  Role `machines-api` gains `get` and `create` on `repositories` of
-  `quay.holos.run` in its namespace, where the server makes the copy's
-  repository public before it pushes, as a `Repository` like the claim's
-  own. The admission policy `machines-api-copied-repositories`, with its
-  binding, holds what the server may write there to a copy's shape: a
-  create alone, with no adoption, webhook or CA bundle, the platform's Quay
-  credentials as the claim's own Repository names them, public, in the
-  claim's own organization, labelled `machines.holos.run/copied-image`,
-  never the claim's own repository's name, and named for its Quay
-  repository with each `_` and `.` a `-`. A copy source is a dotted DNS
-  host (`#CopySource`), never an IP address or a name of the cluster's own
-  network. The server reads the sources anonymously over the pod network,
-  at public addresses alone; no policy here restricts its egress.
-  `TestMachinesAPIImageCopyEnabled` renders this path with the gate open,
-  with `RENDERTEST_TOOLS=1`.
-
-- **An app's data services** (`MachinesAPI.dataServices`). Substrate's
-  egress gateway carries no plain TCP, so a Machine reaches its app's
-  PostgreSQL and Valkey over TLS that the gateway passes through unread:
-  from machines-api 0.28.0, with secrets on, the server gets
-  `MACHINES_API_DATA_SERVICES` and `MACHINES_API_DATA_SERVICE_PORTS`, and at
-  each deploy writes a `tls_passthrough` rule into the app's actors' egress
-  policies for each Service in the app's namespace labelled
-  `machines.holos.run/tls-passthrough: "true"`: its full name,
-  `<service>.<app>.svc.cluster.local`, and the Service ports whose target
-  port is a data port, `MachinesAPI.dataServices.ports`, by default 5432,
-  6379 and 6432. Only those ports are reachable through the passthrough,
-  and they are the ports the namespace fences, below. The server passes
-  over an ExternalName Service, one with `externalIPs`, one with no
-  selector, and one with an EndpointSlice the endpointslice controller did
-  not write. Marking, unmarking or deleting a Service reaches a Machine at
-  its next deploy. Each opted-in claim's Role `machines-api` gains `get`
-  and `list` on `services` and `list` on `endpointslices` in its namespace.
-  A data service serves TLS from its first byte, with a certificate for
-  that name: PostgreSQL 17 or later from CNPG, whose server certificate
-  names its `-rw`, `-ro` and `-r` Services' full names already, dialed with
-  `sslnegotiation=direct` and the ALPN protocol `postgresql`; Valkey with
-  `--tls-port` and `--port 0`. The gateway, in the mesh with secrets on,
-  reaches them over HBONE as `cluster.local/ns/ate-system/sa/atenet-egress`,
-  and each opted-in claim's namespace, an App record's among them through
-  the Claim definition, gets the AuthorizationPolicy `data-services`: a
-  DENY on the data ports of every caller that is neither that identity nor
-  a workload of the namespace itself. It stops the pods of other
-  namespaces and plaintext callers. It does not stop actors: that one
-  identity carries the egress of every actor of every atespace on the
-  cluster, and an atespace's owner writes its own actors' egress policies
-  through Substrate's API (with the `ate-client` token). So an actor of any
-  atespace whose policy names `pg-rw.<app>.svc.cluster.local` passes the
-  gateway and this DENY, and only the data service's own TLS and
-  credentials stand in its way. Confining a data service to its own app's
-  actors needs Substrate to give each atespace an identity of its own
-  toward the mesh. The proof on marina is the Preview_Environments item
-  actors-reach-postgresql-and-valkey-through-tls-passthrough.
-  `TestMachinesAPIDataServicesEnabled` renders this path with the gate
-  open, with `RENDERTEST_TOOLS=1`.
-
-- **The kinds' credentials** (`MachinesAPI.credentials`). From
-  machines-api 0.29.0, with secrets on, an AppKind may list credentials,
-  such as the Anthropic key, which the egress gateway puts into its
-  Machines' requests to one host in place of a placeholder header, so no
-  Machine and no app database holds them. The server writes the https rule
-  and is the gateway's second credential provider, `machines.holos.run`,
-  on `machines-api-credentials.machines-api.svc:8083`, gRPC over mutual
-  TLS; atenet-egress gets its flags beside the bundled `k8s.io` provider.
-  Its values are `MachinesAPI.credentials.platformSecrets`, copied into
-  this namespace from the platform secrets of the same names in
-  `seabank-prj-platform` (today `anthropic-api-key`, key
-  `ANTHROPIC_API_KEY`), which the server may `get` by name and nothing
-  else. It gives a value only to an actor of an app of the kind whose
-  policy uses the provider's URIs in exactly its own rules, and only after
-  that policy has held one version for
-  `MachinesAPI.credentials.settleSeconds` (`MACHINES_API_CREDENTIAL_SETTLE`,
-  30s). That must exceed the gateway's policy cache TTL (10s, never set
-  here) and its 4s policy fetch timeout. The render fails otherwise, and
-  `TestMachinesAPICredentials` fails if atenet-egress ever sets
-  `--egress-policy-cache-ttl`. Each deploy therefore gives up to 30s of
-  retryable 503s to a Machine's requests that carry the credential's
-  header. The port's DENY admits only the gateway's mesh identity, which
-  keeps the pods of other namespaces out but not actors, who reach it
-  through the gateway. The server's check of the caller's pod certificate
-  for the gateway's SPIFFE ID is the only gate against an actor. Rollout:
-  the server's serving certificate names the Services that select its pod
-  when the pod asks for it, so the Service `machines-api-credentials` must
-  exist before the pod; Argo CD applies a Service before the Deployment of
-  the same sync, and a pod made before it needs a restart.
-  `TestMachinesAPICredentialsEnabled` renders this path with the gate open,
-  with `RENDERTEST_TOOLS=1`.
-
-- **Sets of related claims** (`MachinesAPI.sets`, the pin
-  `machinesAPI.sets`). From machines-api 0.33.0, with secrets, appRoles,
-  requestPath and login, a member record names its root in `spec.root`,
-  and the root's UID in the annotation `machines.holos.run/root-uid`, both
-  of which `app-record-root` keeps as they were created on every cluster
-  with App records, so a member belongs only to the root it joined, never
-  to one made again under the name. Whoever joins needs the owner or
-  editor role on the root's project at the create alone: one who later
-  loses the role keeps the member, and the member its reach into the root,
-  until the member is destroyed. There is no revocation. When the server admits a member it writes in its own
-  namespace, and only there, the Service `set-<root>`, the app plane's
-  Service again under the root's name, on the waypoint and owned by the
-  root's record, and the AuthorizationPolicy `member-<member>` on the
-  waypoint, owned by the member's record: one rule admits the egress
-  gateway's mesh identity to `set-<root>.machines-api.svc.cluster.local`
-  with an `X-Holos-Actor` header, and the rest are the member's own
-  sign-in rules with the root's project groups, so a person with a role on
-  the root opens its members. The member's actors reach the root with an
-  http egress rule for that host on 8082 that sets their actor JWT, which
-  the server checks on the app plane and takes off; the waypoint takes no
-  token of Substrate's issuer, since istiod cannot fetch its keys (its
-  IdP serves with the servicedns signer's certificate). The Role
-  `machines-api-sets` grants Services and AuthorizationPolicies in
-  `machines-api`, and the admission policy `machines-api-sets` holds every
-  such write of the server's to those two shapes, a member's sign-in rules
-  to the root's role groups alone. Its bound on the egress rule is a shape:
-  the set's hosts come from the policy's own root label, so the server's
-  check of the actor JWT against the live set is what decides who reaches
-  a root. A member kind, an AppKind
-  that joins a root, needs 0.33.0's AppKind CRD too, whose rule no longer
-  refuses a kind that joins and sets no `root`. No cluster pins it yet.
-  `TestMachinesAPISetsEnabled` and `TestMachinesAPISetsAdmission` render
-  and load this path with `RENDERTEST_TOOLS=1`.
-
-- **The onyx-standalone-v2 kind** (`OnyxStandalone`,
-  `components/onyx-standalone.cue`). An Onyx preview that holds its own
-  data, from the holos-run/onyx-foss fork's `compose.standalone.yaml`
-  (`docs/forks.md`), on a Managed Postgres. Its record, an
-  `OnyxStandaloneV2`, is a root beside `App` (`KRO.app.others`): its
-  definition, `onyx-standalone-v2`, nests the same Claim and MachinesAPI as
-  an App's, with the kind's quota, and adds resources of its own
-  (`AppRootExtras`, `components/project/onyx_standalone.cue`) in the
-  namespace the Claim made. It makes no database. A person launches it as a
-  Fly.io customer gets a database, from `backend/` of the onyx-foss fork:
-  `fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --config
-  ../deployment/fly/fly.standalone.toml`. Launch's stock Managed Postgres
-  path makes a `ManagedPostgres` on the basic plan, waits for it, reads
-  `fly-user`'s password and sets `DATABASE_URL`; at the deploy,
-  machines-api attaches the service, whose host the URL names, and sets
-  `DATABASE_CA_PEM`. The definition merges the two fly secrets that are no
-  database's into the app's one Secret, `machines-api-secrets`, by an
-  `ExternalSecret`: `USER_AUTH_SECRET` from a Password generator's Secret
-  `onyx-user-auth`, and `WEB_DOMAIN`, the app's URL, read through a
-  SecretStore whose ServiceAccount may get `onyx-user-auth` in the app's
-  namespace and no other. A person's own `fly secrets set` keys stay.
-  External Secrets adds its managed label and data-hash annotation to the
-  Secret and watches it, so one of these two that a person changes or
-  removes is put back at once. kro-app-guard holds KRO's writes of these to
-  exactly the definition's, by the `OnyxStandaloneV2` kind, and admits a
-  root's own child only in a namespace whose Claim is of a root of the same
-  kind: a Claim's Namespace carries `machines.holos.run/root-kind` from the
-  instance kind label KRO stamps on the Claim, its root's kind, which no
-  definition can set. So an `App` and an `OnyxStandaloneV2` of one name
-  never write into each other's namespace. app-writers and app-record hold
-  an `OnyxStandaloneV2` as they hold an App, and name the record's kind in
-  their refusals. The AppKind caps a Machine at 3 CPUs and 6144 MB
-  (marina's gVisor workers have 3950m each, and Substrate refuses an actor
-  larger than every worker), one record on the cluster (one 3-CPU actor
-  fits on marina's general workers today), the registries
-  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, and the Anthropic
-  credential. Its Machine count cap is two, the least a kind may have, but
-  a preview runs one Machine, deployed with `--ha=false`: two would both
-  run `alembic upgrade head` on the one database. gutenberg-mcp, which the
-  plan named, and its egress to `gutendex.com` and `www.gutenberg.org` are
-  deferred: no image of it is in an allowed registry (an AppKind lists
-  plain egress from machines-api 0.35.0, `egress`, so the hosts can follow
-  it). The kind's first version, `onyx-standalone`, ran a CloudNativePG
-  `Cluster` of its own in the app's namespace; the item
-  remove-the-old-onyx-graph-versions removed it once no app of it was left.
-  The second keeps its name, since machines-api names a kind's credentials
-  by the kind's name. It renders only where all of that can run: App
-  records, image copy, credentials, the managed data services and the
-  cluster holding `anthropic-api-key`; today that is marina and treasury.
-  `TestOnyxStandaloneRendered`, `TestOnyxStandaloneKind`,
-  `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
-  `TestOnyxStandaloneGuardCEL` check it.
-
-- **The onyx-root-v2, onyx-data, onyx-app and onyx-live kinds**
-  (`PersistenceLayer`, `components/persistence-layer.cue`), whose records
-  are `PersistenceLayerV2`, `LayerApp`, `OnyxPreview` and `OnyxLive`. The
-  shared model of Onyx previews: a set of related claims whose root is a
-  persistence layer, one for each alembic revision, its `schema`
-  parameter. `onyx-root-v2` and `onyx-data` are made by the creator client
-  `previews-worker` alone and count toward no person's cap; `onyx-app` is
-  made by people with `fly launch --kind onyx-app --root <layer>`.
-  `onyx-live` is the layer's live app, `<layer>-live`: onyx-app's Machine,
-  quota, set, registries and credential, made by `previews-worker` alone,
-  which deploys it at the head of the fork's default branch
-  (holos-run/previews, `DeployLive`), so the demo shows the version the
-  previews come from. It is a kind of its own since machines-api lets a
-  kind be made by people or by the clients its AppKind names, never both;
-  its `records.max` is 2, one for each of two layers, and it writes its own
-  `WEB_DOMAIN` as a preview does. As a member of a kind that does not serve,
-  it keeps its layer's background running.
-
-  The root, `onyx-root-v2`, whose definition is `persistence-layer-v2`,
-  makes no database, no Valkey and no CA. The `previews-worker` makes a
-  `ManagedPostgres` and a `ManagedValkey` through the Fly API, waits for
-  both, and makes the layer with the parameters `schema`, `postgres` (the
-  Postgres id) and `valkey` (the Valkey name), each held to a pattern by
-  the record's schema. The definition
-  (`components/project/persistence_layer.cue`) reads each service's
-  record, once KRO reports it Ready, and, in the namespace named for the
-  record, its credentials and CA Secrets as KRO external references
-  (`AppRootRefs`), only when the record says the layer's creator made it.
-  KRO types a Secret's data as bytes and writes no bytes into a template,
-  so each copied key is `dyn(base64.encode(...))` of the reference's: the
-  base64 string the API takes for a value of `data`. It copies `fly-user`'s
-  URL, the Valkey URL and both CAs into `layer-managed-services` in the
-  layer's namespace, generates the S3, OpenSearch and `USER_AUTH_SECRET`
-  credentials, and writes the set's secrets, `machines-api-set-secrets` and
-  `machines-api-set-owner-secrets`, each by an `ExternalSecret` through a
-  store that reads exactly the Secrets they come from. machines-api,
-  granted `get` on those two Secrets in the layer's namespace by a Role the
-  definition writes, gives their keys to every live member's Machines at
-  boot beside the member's own (`MachinesAPI.setApps`, machines-api
-  0.35.0). Every app of the layer, the members and `onyx-data`'s apps
-  alike, gets `fly-user`'s `DATABASE_URL`, as one `fly mpg attach` gives a
-  Fly customer's app, with `REDIS_URL`, `DATABASE_CA_PEM` and
-  `REDIS_CA_PEM`, and the layer apps' set names (`S3_ENDPOINT_URL`,
-  `OPENSEARCH_HOST`); least privilege in Onyx's database is out of the
-  demo's scope. The members' set secrets hold RustFS and OpenSearch
-  credentials scoped to the layer's data; the owner set secrets, which
-  `onyx-data`'s apps alone get, the owner's, and the members' passwords as
-  `HOLOS_MEMBER_*`, from which the background makes those users, and no
-  `HOLOS_MEMBER_POSTGRES_*`. Only the External Secrets controller may write
-  either set secret, in any namespace (`machines-api-set-secret-writers`),
-  since machines-api attaches a member to a root-less service the set
-  secret names. A member never reads the layer's other Secrets. The
-  layer's first version, `onyx-root`, ran a CloudNativePG `Cluster`, a
-  Valkey `StatefulSet` and a CA of its own in the layer's namespace; the
-  item remove-the-old-onyx-graph-versions removed it, with its
-  CertificateRequestPolicies, once no layer of it was left.
-
-  `onyx-data` is the layer's apps, `<layer>-rustfs`, `<layer>-opensearch`
-  and `<layer>-background`, deployed from the fork's
-  `deployment/fly/layer-*` files; its AppKind sets `sets.serves`, so each
-  answers the layer's other members on its own set name,
-  `set-<layer>-<app>.machines-api.svc.cluster.local:8082`, where
-  machines-api checks the member's actor JWT, and `egress: [holos.run]`, a
-  TLS passthrough rule on 443 for the docs the background indexes. Only the
-  platform writes an AppKind, so only it sets `egress`; the refusal of the
-  cluster's own names (`.svc`, `.cluster.local`, `.internal`, `.local`) is a
-  guard against a mistaken name, not a network check, and a public name that
-  resolves to a private address is not refused. With
-  `pins.machinesAPI.memberWorkers` (`MachinesAPI.memberWorkers`,
-  machines-api 0.36.0) the AppKind also sets `sets.runsWithMembers:
-  [background]`, so machines-api runs `<layer>-background`, which answers no
-  request, exactly while the layer has members of a kind that does not
-  serve, its previews: it starts it again when it stops or crashes, keeps
-  it out of idle suspend, and suspends it once the last preview is gone,
-  which frees its 3 CPUs.
-  `machines-api-sets` admits a serving member's Service, labelled
-  `machines.holos.run/set-app` with its own name `<root>-<suffix>`, and a
-  member's actor rule to the hosts of its root's serving members. An
-  `onyx-app` writes its own `WEB_DOMAIN`. gutenberg-mcp and its egress
-  to `gutendex.com` and `www.gutenberg.org` are deferred for `onyx-app`
-  as for onyx-standalone-v2: no image of it is in an allowed registry. The
-  caps: 3 CPUs on each Machine, not the plan's 4 for a preview, since a
-  Machine runs on one of marina's general workers, which have 3950m each;
-  6144 MB for a layer app and 8192 MB for a preview or a live app; two
-  layers, six layer apps, four previews and two live apps on the cluster.
-  It renders only where onyx-standalone-v2 can, with sets, the creator
-  client, `setApps` and the owner set secrets
-  (`MachinesAPI.ownerSetSecrets`); today that is marina and treasury.
-  `TestPersistenceLayerRendered`, `TestPersistenceLayerKinds`,
-  `TestPersistenceLayerDefinition`, `TestPersistenceLayerGuardCEL`,
-  `TestPersistenceLayerV2Rendered`, `TestPersistenceLayerV2Kind`,
-  `TestPersistenceLayerV2Definition`, `TestPersistenceLayerV2GuardCEL` and
-  `TestSetsPolicyServingMembers` check them.
-
-The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
-and the label of a cluster's named API endpoint under its ingress domain,
-`api` on marina, is a name no claim may take (Adding a project, below). An
-app answers in a zone of its own, `<app>.app.<ingress domain>`
-(`MachinesAPI.domain`), on the ingress Gateway's `apps` listener, so `app`
-is reserved too, as every deployment provider's zone label and namespace
-are, read from its `#Platform` (`Projects.reserved`).
-
-#### The AppKinds' namespace
-
-Up to machines-api 0.43.0 an `AppKind` is cluster-scoped. From 0.44.0 it is
-namespaced, and every one is in the server's own namespace, `machines-api`
-(`MachinesAPI.appKinds.namespaced`, from the release in the cluster's pins):
-
-- Each `AppKind` names the namespace, and the server gets it as
-  `MACHINES_API_KINDS_NAMESPACE` and reads no other.
-- The server's `get`, `list` and `watch` on `appkinds`, and the write of
-  `appkinds/status`, are in the Role `machines-api-app-kinds` there. The
-  ClusterRole of the same name keeps the KRO definitions and the records of
-  the kinds, which are cluster-scoped still.
-- With the variable set the server takes a cluster that serves no `AppKind`,
-  or a namespace that holds none, for a fault: it refuses the calls that need
-  a kind until they are back, and changes nothing in the background. A server
-  before 0.44.0 takes the same for a cluster that registers no kinds, does
-  not find the apps of any kind but `app`, and refuses their credentials.
-- `app-kind-writers` holds an `AppKind` in any namespace to Argo CD, as it
-  held the cluster-scoped one.
-
-Kubernetes refuses a change of a CRD's scope, so moving a cluster's pin
-across 0.44.0, in either direction, is not a sync. Argo CD compares
-server-side (`controller.diff.server.side`), and the API server refuses that
-comparison's dry run of the new CRD over the old one. `machines-api` then has
-a `ComparisonError`, its sync status is `Unknown`, and it does not sync: the
-old server goes on over the old CRD and the old kinds. But the root's sync
-waits at `machines-api`'s wave, so no later wave moves, and the `Promotion`
-times out, for this commit and each one after it. `machines-api` does not heal
-itself either. So hold the cluster and replace the CRD by hand. Vendor the
-release's CRDs beside the old ones
-(`components/machines-api/vendor/<version>/`) and move one cluster in a pull
-request of its own, shipyard before marina this once, since it has one kind
-and no app. On that cluster:
-
-1. Before the merge, turn auto-promotion off
-   ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
-   Freeze), then stop the automated sync of the root, `argocd-apps`, and of
-   `machines-api`, in that order, since the root puts its child's back. On
-   marina also pause whatever reads its apps, such as the previews worker's
-   Schedule `poll-schema`, which an editor of its claim does. From the merge
-   on, the newest `Freight` has the new CRD. To give up before step 3, keep
-   the hold, revert the pin, and go to step 5 with the revert's `Freight`.
-2. Save the `AppKind`s and the CRD, and the UIDs of the records. No record or
-   `ResourceGraphDefinition` may have an owner reference to an `AppKind`,
-   which the garbage collector would follow.
-3. Scale the server to zero, and wait for its pod to go. Then delete the CRD,
-   which deletes every `AppKind`: the API server removes them itself, past
-   `app-kind-writers`.
-4. Set `machines-api`'s `targetRevision` to the new components digest, which
-   the new `Freight` names in its annotation `run.holos.distro.components`,
-   and sync the CRD alone. Then delete the pod
-   `argocd-application-controller-0` and wait for the new one. The controller
-   keeps what it learned of the API, each kind's scope too, for up to six
-   hours on the pod's own disk (`KUBECACHEDIR`), and a sync of the `AppKind`s
-   with the old scope fails. Then sync the whole `Application`, which brings
-   the kinds, the Role and the new server.
-5. When every `AppKind` is Ready, promote the `Freight` by hand, and only once
-   the root is on it put back the root's automated sync: a root that heals
-   itself on the old digest would put back the old release. Turn
-   auto-promotion on last.
-
-The way back is the same with the releases exchanged, but sync the `AppKind`s
-before the rest, since a server before 0.44.0 must never start without them.
-Only Argo CD writes an `AppKind`, so put saved ones back through a sync. The
-admin can also write them as Argo CD's account (`--as`), which goes around
-`app-kind-writers`: it is break-glass, for when Argo CD cannot sync, and a
-platform owner decides it each time. `TestAppKindScopeReplaced`
-(`holos/rendertest`) runs the replacement, both ways, under the committed
-policy.
-
-#### Managed data services
-
-From machines-api 0.45.0 the platform registers managed Postgres, for stock
-`fly mpg`, and managed Valkey, for stock `fly redis`, as two
-`DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
-server's own namespace beside the `AppKind`s. Marina pins 0.49.1 and renders
-them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD.
-0.48.0 creates records from `fly mpg create` and `fly redis create`,
-attaches them to apps (its README, Attachments), and manages a managed
-Postgres's users and databases (its README, Users and databases). A person
-names a Valkey with `fly redis create --name`, and the name becomes its
-namespace, so the server refuses the prefixes and names no app may take: it
-reads them from the policy `app-record`, its binding and the ConfigMap
-`kro/app-admission`, by name (`machines-api-platform-names`). From 0.49.0 a set member
-attaches the managed services, with no root, that its root's set secret
-names when the root's creator made them, as the members of `onyx-root-v2`
-do.
-
-| Kind | Record | Definition | Plans |
-| --- | --- | --- | --- |
-| `postgres` | `ManagedPostgres` (`managedpostgreses`) | `managed-postgres` | `dev-256` (250m, 256 MiB, 1 GiB), `basic` (500m, 1 GiB, 10 GiB, the default), `starter` (1 CPU, 2 GiB, 20 GiB) |
-| `valkey` | `ManagedValkey` (`managedvalkeys`) | `managed-valkey` | `ekQ85Yjkw155ohQ5ALYq0M`, "Valkey on Holos, 256 MB" (100m, 384 MiB, 1 GiB, the default), `valkey-1gb`, "Valkey on Holos, 1 GB" (250m, 1536 MiB, 4 GiB) |
-
-A postgres plan id is a key of flyctl's `MPGPlans`, and `basic`, which
-`fly mpg create` sends with no `--plan`, is one of them; the valkey default
-is the id `fly redis create` sends with no `--plan`. The sizes are marina's:
-the services run on its general nodes beside the gVisor workers, so there is
-no `launch`, `scale` or `Performance`. Each kind caps its records at 4 on the
-cluster and 2 a creator, and names the creator client `previews-worker`
-beside people. A record's namespace has a ResourceQuota of the kind's
-`quota` (postgres 2 CPUs, 4Gi, 25Gi of volumes; valkey 1 CPU, 2Gi, 5Gi) and
-the claims' LimitRange.
-
-A record is what machines-api writes for a service: cluster-scoped, named
-for the service's id, labelled `machines.holos.run/creator`,
-`machines.holos.run/creator-client` and `machines.holos.run/data-service-kind`,
-with `spec.creator` (`issuer`, `subject`, `username`, `email`), `spec.org`,
-`spec.name` (the name the creator gave it), `spec.product`, `spec.plan`,
-`spec.resources` (`cpu`, `memoryMB`, `diskGB`, the plan's), the kind's
-defaults, `spec.postgres.majorVersion` (18, the pinned image's) or
-`spec.valkey.maxmemoryPolicy` (`noeviction`), and `spec.root` for a service of
-a set. A `ManagedPostgres` also takes `spec.postgres.users[]`, each
-`{name, role, passwordGeneration}` with `role` one of `schema_admin`,
-`writer` and `reader` and `passwordGeneration` an integer from 0, and
-`spec.postgres.databases[]`, each `{name}`, which machines-api 0.47.0
-writes for `fly mpg users` and `fly mpg databases`, and raises a user's
-`passwordGeneration` for `fly mpg users rotate-password`.
-
-KRO expands a record, as it expands an `App`, but with no `Claim` and no
-`MachinesAPI`: the definition (`components/project/data_services.cue`) makes
-the Namespace of the record's name itself, the service's own project,
-labelled `holos.run/project`, `machines.holos.run/managed-service: <product>`
-and `istio.io/dataplane-mode: ambient`, never `machines.holos.run/app`, and
-in it:
-
-- the data-port DENY `data-services`, as an opted-in claim's namespace has;
-- machines-api's Role and RoleBinding `machines-api-data-service`: `get` and
-  `list` on Services, `get` on the AuthorizationPolicy `data-services`, and
-  `get` on the Secrets `<product>-credentials` and `<product>-server-ca`, and
-  for postgres on `postgres-user-<name>` of each user of the spec, by an
-  expression, so KRO keeps the names in step with the spec;
-- a CA of the service's own: a self-signed Issuer `<product>-selfsigned`
-  makes the CA `<product>-signing-ca`, whose name constraints permit the data
-  Service's full name alone and no IP address, and the CA Issuer
-  `<product>-ca-issuer` signs the server certificate `<product>-tls` for that
-  one name. The platform's CertificateRequestPolicies
-  `managed-<product>-ca` and `managed-<product>-server` (`components/private-ca`)
-  approve exactly those two requests, only from those Issuers, and only in a
-  namespace labelled with the product and with the instance kind KRO stamps
-  on a Namespace the record made;
-- the credentials, from a Password generator `<product>-password`, each
-  written once (`refreshPolicy: CreatedOnce`), so none rotates under an
-  attached app. A user's password is written by an ExternalSecret of its
-  generation, `postgres-user-<name>-<passwordGeneration>`, once, into the
-  Secret `postgres-user-<name>`, which it does not own
-  (`creationPolicy: Orphan`, `deletionPolicy: Retain`), annotated
-  `machines.holos.run/password-generation` and labelled `cnpg.io/reload`. A
-  raise of the generation makes a new ExternalSecret, which writes a new
-  password over the Secret, and KRO prunes the old one; CloudNativePG puts
-  the new password in force at once. Nothing else rotates it: External
-  Secrets makes a new password at every refresh, and `refreshPolicy:
-  OnChange` would refresh at any change of the ExternalSecret's labels and
-  annotations, among them KRO's version at an upgrade and a collection
-  item's index and size when another user is added. The Secret of a user
-  stays until the namespace goes. External Secrets takes a Secret it does not
-  own as valid, so it does not write one deleted by hand again: `fly mpg
-  users rotate-password` makes a new one;
-- for postgres, a CloudNativePG `Cluster` `postgres`, one instance of the
-  plan's size, `enableSuperuserAccess: false`, TLS with the service's
-  certificate, and `postgres-rw` the one Service, labelled for passthrough.
-  It bootstraps `fly-db` owned by `fly-user`, which is in `schema_admin`, as
-  flyctl's URL names them, makes the group roles `schema_admin`, `writer` and
-  `reader`, and gives `writer` DML and `reader` `SELECT` on what `fly-user`
-  makes in `fly-db` by `fly-user`'s default privileges. The group roles,
-  `fly-user` and each user of the spec are managed roles, and each database
-  of the spec a CloudNativePG `Database` `postgres-db-<name>` owned by
-  `fly-user`, so KRO keeps them as the record says. A known limit: the
-  grants and default privileges are in `fly-db` alone. `schema_admin` may
-  create in `fly-db`'s `public` schema, and `writer` and `reader` reach only
-  the tables and sequences `fly-user` makes there. Another database's
-  `public` schema belongs to `fly-user`, its owner, and the three roles get
-  nothing in it until a later item grants them. The Cluster names the
-  service's certificate as its server CA and no client CA, so CloudNativePG
-  makes its own client CA, with its key, as `postgres-ca`: the copy of the
-  service's CA is `postgres-server-ca` for that reason, and machines-api's
-  Role never names `postgres-ca`. CloudNativePG reloads the server
-  certificate when cert-manager renews it.
-- for valkey, a StatefulSet `valkey` of one replica, TLS alone on 6379, its
-  `maxmemory` two thirds of the plan's memory, the persistence layer's
-  restricted ACL on `default`, `appendonly yes` on a volume of the plan's size
-  that a destroy deletes (`whenDeleted: Delete`), and its Service `valkey`,
-  labelled for passthrough. Valkey 8.1, the pinned image, reads its
-  certificate only at its start; `tls-auto-reload-interval` came in Valkey
-  9.1. So the pod template carries `machines.holos.run/tls-revision`, the
-  server certificate's `status.revision`, which cert-manager raises at each
-  renewal, a month before the certificate's year ends: KRO's next reconcile
-  changes the template and the StatefulSet rolls the pod onto the renewed
-  certificate, with its data on the volume, and no one has to restart it.
-
-The data-port DENY is there before the data: the CloudNativePG `Cluster`,
-the Valkey StatefulSet and its Service each wait for it
-(`machines.holos.run/after-authorizationPolicyDataServices`).
-
-The Secrets a later item reads, in the service's namespace, the same names
-for every service of the product:
-
-| Secret | Keys |
-| --- | --- |
-| `postgres-credentials` | `username` (`fly-user`), `password`, `host` (`postgres-rw.<id>.svc.cluster.local`), `port` (5432), `database` (`fly-db`), `uri` (`postgresql://fly-user:<password>@<host>/fly-db`) |
-| `postgres-user-<name>` | the same keys for each user of `spec.postgres.users`, annotated `machines.holos.run/password-generation` with the generation of its password |
-| `valkey-credentials` | `username` (`default`), `password`, `host` (`valkey.<id>.svc.cluster.local`), `port` (6379), `uri` (`rediss://default:<password>@<host>:6379`) |
-| `postgres-server-ca`, `valkey-server-ca` | `ca.crt`, the service's CA, for `DATABASE_CA_PEM` or `REDIS_CA_PEM`; never `postgres-ca`, CloudNativePG's own client CA |
-
-A `ManagedPostgres`'s status says what machines-api waits for, each list
-sorted: `status.postgres.rolePasswords`, each role whose password
-CloudNativePG has put in force as `<role>=<the resourceVersion of the Secret
-it applied>`, from the Cluster's `status.managedRolesStatus.passwordStatus`,
-and `status.postgres.databases`, the names of the `Database`s whose
-`status.applied` is true.
-
-Only machines-api writes a record, and KRO its children, as for an app
-record: `app-writers`, `app-record`, `app-record-root` and `app-record-ready`
-hold the record kinds as they hold the roots, `app-record-ready` letting
-machines-api change, beside its annotations, a `ManagedPostgres`'s
-`spec.postgres.users` and `spec.postgres.databases` and no other key of its
-spec or of `spec.postgres`, `data-service-record` holds a
-record to its kind's label, product, plans and their sizes, the pinned major
-version and the user and database names the definition keeps, and
-`app-kind-writers` holds a `DataServiceKind` to Argo CD and its status to
-machines-api. kro-app-guard admits a service's child only in the Namespace
-the record of the same kind and name made, a child of a collection by its
-prefix and a DNS label, and machines-api's Role with, beside its fixed
-names, only `postgres-user-<DNS label>` in its rule on Secrets. The server's grant is `get`, `list` and `watch` on
-`dataservicekinds` and the write of their status in the Role
-`machines-api-app-kinds`, and `create`, `get`, `list`, `watch` and `delete` on
-the records in the ClusterRole `machines-api-data-services`.
-`TestDataServicesRendered`, `TestDataServiceKinds`,
-`TestDataServiceDefinitions`, `TestDataServiceGuardCEL`,
-`TestDataServiceRecordCEL`, `TestDataServicePostgresUsers` and
-`TestDataServiceUsersCEL` check them, and `TestAdmissionPolicies` in a real
-API server.
-
-At rollout, Argo CD applies the `DataServiceKind` CRD before the kinds in
-machines-api's sync, and the two definitions in app-definition's wave 1,
-after the App's, as the other roots' definitions (`argocd.argoproj.io/sync-wave: "1"`);
-machines-api reports a kind Ready once KRO reports its definition Active.
-Check that both ResourceGraphDefinitions are Active
-(`kubectl get rgd managed-postgres managed-valkey`) before a record is made.
-
-#### A person's sign-in
-
-This is `MachinesAPI.login`. With `machinesAPI.login: true` in the
-cluster's pins, from machines-api 0.16.0
-with holos-controller 0.26.0, a member of the organization who has no app
-signs in with `kubectl machines login --server https://machines-api.<ingress domain>`,
-the device flow against the realm, and `eval "$(kubectl machines env)"`
-points flyctl at the service with their own token. The component renders
-the public `Client` `machines-api`, the service's own, so the service never
-receives a token the Kubernetes API accepts: the device grant alone, PKCE,
-full scope off and the audience mapper, so the access token's `aud` is
-`machines-api` alone, and an access token lifespan of one hour, enough for
-a `fly launch`, since flyctl reads `FLY_API_TOKEN` once. It renders, in
-`keycloak`, the `Group` `/platform/members` and its `GroupMembership`,
-whose members are the cluster's `providers.machinesAPI.organizationMembers` in `clusters.cue`,
-each a person with a login on the cluster, so adding a member is a commit.
-The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
-`MACHINES_API_OIDC_ISSUER_CA_FILE` (the private root),
-`MACHINES_API_OIDC_AUDIENCE` and `MACHINES_API_OIDC_AUTHORIZED_PARTY`
-(`machines-api`), and `MACHINES_API_OIDC_MEMBER`, which tests the groups
-claim for `/platform/members`. On marina the members are
-`jeff@bank.internal` and `ri.pienaar@bank.internal`.
-
-#### The creator client previews-worker
-
-This is `MachinesAPI.creatorClient`, an adapted exception to ADR 0002
-(Amendment, 2026-12-05), beside Temporal's, and to app-writers' create by a
-person alone (Preview_Environments, the-previews-worker-creator). With
-`machinesAPI.creatorClient: true` in the cluster's pins, from machines-api
-0.34.0 with `login`, the server also takes the access token of one named
-platform client, `previews-worker`, from the client credentials grant, as
-a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
-`MACHINES_API_CREATOR_CLIENT_ISSUER` (shipyard's realm, by
-`Keycloak.#IssuerOf`, the formula of every cluster's issuer),
-`MACHINES_API_CREATOR_CLIENT_ISSUER_CA_FILE`,
-`MACHINES_API_CREATOR_CLIENT_AUDIENCE` (`machines-api`),
-`MACHINES_API_CREATOR_CLIENT_PROJECT` (`previews-team`) and
-`MACHINES_API_CREATOR_CLIENT_TITLE` (`the layer workflow`).
-
-- **The token.** An access token, `typ` Bearer, whose `aud` is
-  `machines-api` alone and whose `azp` is `previews-worker`; a person's has
-  `azp` `machines-api`, the login client, so the server tells them apart by
-  `azp`, and refuses an ID token issued to the client.
-- **What it creates.** Only the records of a kind whose `AppKind` names it
-  in `creators` (`AppKinds`, `components/app-kinds.cue`), and a person none
-  of those. `onyx-root-v2`, `onyx-data` and `onyx-live` name it. A kind
-  with creators is never the default, sets `records.max`, and names only
-  the cluster's creator client; the render fails otherwise. Its records
-  carry the label `machines.holos.run/creator-client`, name its service
-  account user, `service-account-previews-worker`, with the email
-  `service-account-previews-worker@clients.invalid`, and count toward no
-  member's cap, only toward their kind's `records.max` and the
-  organization's. They are its own by issuer and label, not by subject, so
-  a client made again in the realm keeps them.
-- **What it owns.** It deploys to its apps, sets their secrets and destroys
-  them; a person is refused each, `<app> is deployed by the layer
-  workflow.`, but for the view a role on `previews-team` gives of a member
-  of its root. The owners and editors of `previews-team` join the roots it
-  makes, and every role there sees their members.
-- **What a client-made record's Claim makes.** The Claim composition names
-  the creator in three children: the owner group's `GroupMembership`, by
-  email; the impersonator `ClusterRole`, `oidc:<username>`, or
-  `oidc:<email>` from holos-authenticator 0.25.0 (`#AppCreator`); and the
-  `project` ConfigMap's `owners`. For a record of the client the
-  `GroupMembership` is left out (`includeWhen` on the creator's username,
-  `CreatorClientOwners`, `components/project/app.cue`), since no user of
-  the realm has the client's email and holos-controller would never make it
-  Ready; the owner group of the record's project has no member, and the
-  client's people reach it through `previews-team`. The `ClusterRole` names
-  a user no person signs in as, and the ConfigMap is information. The
-  MachinesAPI composition reads no creator. So a kind the client creates,
-  such as `onyx-root-v2`, gets every child Ready, an empty owner group,
-  and no person with a role in its namespace through the record.
-- **Where it is.** The project component renders the confidential `Client`
-  `previews-worker` in the namespace of the workflows' static claim
-  `previews` on shipyard, the one cluster that runs Temporal for claims
-  (`components/project/claim.cue`): a service account, no standard flow,
-  full scope off, the audience `machines-api` and a 15 minute access
-  token. holos-controller's `Client` has no fields for the direct access
-  grant, the implicit flow or token exchange, so Keycloak's defaults for a
-  client made through its admin API apply; none of them gives anyone a
-  token without the client's secret: the direct access grant also needs a
-  user's password, the implicit flow a redirect URI, which the client has
-  none of, and token exchange is off unless a client enables it. The
-  controller delivers the secret to `previews-worker-oidc`, key
-  `client-secret`, beside it. The claim `previews` must give `ownerAccess:
-  view`, which the render checks, so its owners and editors read no Secret
-  of its namespace, this one and every other of the workers', and run no
-  command in a worker: only the platform's controllers and the claim's own
-  workloads, which Argo CD syncs from its manifests, read the secret. No
-  claim `previews` exists yet, so nothing is rendered until the workflows'
-  item adds it.
-- **Two claims.** `previews` opts in to Temporal, which runs on shipyard
-  alone, so it cannot also land on marina, where machines-api reads a
-  person's groups from marina's realm. The people who join and see layers
-  are the claim `previews-team` on marina (`projects/previews-team.cue`),
-  `ownerAccess: view`, since it runs nothing. Both names are kept from
-  App records (`AppAdmission.reserved`); they are not in `Projects.reserved`,
-  which would refuse the two claims themselves.
-- **Trust across clusters.** The layers are on marina, so marina's
-  machines-api trusts shipyard's realm for this client alone, with
-  shipyard's private root, `ClusterRoots.shipyard` (`cluster-roots.cue`), in
-  the ConfigMap `machines-api-creator-client-ca`, and marina's `app-record`
-  admission takes a record whose creator is of shipyard's realm only for a
-  kind whose creators name the client, with the client's service account
-  user and label. A rebuild of shipyard makes a new root: copy it into
-  `cluster-roots.cue`.
-
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -7343,7 +6521,7 @@ server-side applies (the Claim_Records_On_KRO planning project). Only marina
 and shipyard take it: a cluster names `kro` and pins `kro`, a platform pin
 of its own (`pins/marina.cue`, `pins/shipyard.cue`), and cue vet refuses the
 name without the pin and a version other than 0.10. KRO is the platform's,
-not a provider's: a cluster takes it with or without machines-api (the
+not a provider's: a cluster takes it with or without a provider (the
 Deployment_Provider_Interface planning project). `KRO`
 (`components/kro.cue`) holds the release, the names, the kinds of the
 children and the namespaces they may be in; the `kro` component renders the
@@ -7352,33 +6530,22 @@ rest.
 The write guard serves every enabled deployment provider. `AllProviders`
 (`components/providers.cue`) are the providers the distro defines, each a
 closed definition that embeds the provider interface's core
-(`providers/apps`); machines-api is the only one, `machinesAPI`, whose
-struct is `MachinesAPI`, the closed `#MachinesAPI`
-(`components/machines-api.cue`), with its `platform` and its `labels`.
-`Providers` holds the enabled ones, machines-api on a cluster that names
-it, and their app kinds to `apps.#Check`, and `ProviderPlatforms` is each
-enabled provider's `#Platform`, which the platform reads rather than
-machines-api's fields by name: the ingress Gateway's listener and wildcard
-certificate for each provider's zone, the Substrate router's allowed list,
-and KRO's guard. The reserved claim names read every defined provider's
-zone label and namespace, enabled or not. A cluster's settings of a
-provider are under `providers.<name>` in `clusters.cue`, machines-api's
-organization members and app caps under `providers.machinesAPI`.
+(`providers/apps`); holos-api is the only one, `holosAPI`
+(`components/holos-api.cue`). `Providers` holds the enabled ones, and
+`ProviderPlatforms` is each enabled provider's `#Platform`, which the
+platform reads rather than a provider's fields by name: the ingress Gateway's
+listener and wildcard certificate for each provider's zone, the Substrate
+router's allowed list, and KRO's guard. The reserved claim names read every
+defined provider's zone label and namespace, enabled or not. A cluster's
+settings of a provider are under `providers.<name>` in `clusters.cue`.
 
-Each app kind (`AppKinds`, `components/app-kinds.cue`) is a neutral
-`apps.#AppKind` that names its provider, with the provider's own part under
-`providers.<name>`: for machines-api, the Machine caps, records, quota,
-parameter fields, sets, registries, credentials and egress, which the
-machines-api component renders with the core into the same AppKind spec as
-before. Each AppKind carries its capability labels, such as
-`capability.holos.run/sets`, and its provider label,
-`provider.holos.run/name: machinesAPI`, on its metadata; `TestAppKindLabels`
-(`holos/rendertest`) holds each one's keys. KRO's platform
-namespaces and the Namespace labels it may not write take each enabled
-provider's own namespace and app namespace label, and each provider whose
-compositions KRO expands has its own entry in `KRO.app.guard`, the policies
+KRO's platform namespaces and the Namespace labels it may not write take each
+enabled provider's own namespace and app namespace label, and each provider
+whose compositions KRO expands has its own entry in `KRO.guard`, the policies
 that hold its compositions' children to what their definitions render. The
-`kro` component renders nothing but a sentence that fails the render where
+databases and the caches of a project (`Capabilities.data`) have an entry too,
+`capabilities`, though they are no provider's; `KRO.guarded` names the entries
+that a cluster reads. The `kro` component renders nothing but a sentence that fails the render where
 the providers break a rule of `apps.#Check`.
 
 - **RBAC.** The chart's `aggregation` mode, not its default, which gives
@@ -7391,8 +6558,7 @@ the providers break a rule of `apps.#Check`.
   kinds, every Secret in the cluster among them. KRO holds nothing on the
   kind a definition generates: each definition comes with a ClusterRole
   labelled `rbac.kro.run/aggregate-to-controller` that grants get, list,
-  watch, patch and update on its kind and its status, as the probe's
-  `spike/kro-probe/rbac.yaml` does.
+  watch, patch and update on its kind and its status.
 - **The write guard.** Three policies with no webhook, which sync, with
   their bindings, in the wave before the controller. `kro-child-guard`
   matches the kinds of `KRO.children` written by KRO's ServiceAccount, and
@@ -7412,29 +6578,24 @@ the providers break a rule of `apps.#Check`.
     otherwise never finishes;
   - a write in a namespace that is neither the instance's own nor a
     platform namespace, and in a platform namespace, of any resource but
-    the one it takes: ConfigMaps in each enabled provider's own namespace,
-    `machines-api`, ReferenceGrants in `keycloak`, and the few a
+    the one it takes: ReferenceGrants in `keycloak`, and the few a
     `ProjectRoot` writes in others (`KRO.platformNamespaces`),
     so never a Role, RoleBinding or Secret there. The instance's own is the one a namespaced instance is
-    in, one it made, and, with the app-definition component, the one its
-    ancestors made: the Namespace that the `Claim` of its own name made, for
-    a cluster-scoped instance of a kind in `machines.holos.run` (`#ClaimMade`,
-    `components/kro.cue`), so that a kind's own resources live in the
-    namespace its Claim made. Each is decided by who made the namespace,
-    from labels only KRO writes, never by a namespace a field names (the
+    in, or one it made. Each is decided by who made the namespace, from
+    labels only KRO writes, never by a namespace a field names (the
     Preview_Environments planning project, interview Q24);
   - a write of an object Argo CD tracks;
   - a ClusterRole that aggregates or is aggregated;
   - a Namespace that carries a `pod-security.kubernetes.io/` label,
-    `ate.dev/api-access` or an enabled provider's app namespace label,
-    `machines.holos.run/app` (`KRO.namespaceLabels`).
+    `ate.dev/api-access` or an enabled provider's app namespace label
+    (`KRO.namespaceLabels`).
 
   On a cluster that names `coder`, `KRO.ownedChildren` adds pods,
   PersistentVolumeClaims and NetworkPolicies, the children of a Coder
   workspace, an `OnyxWorkspace`: `kro-child-guard` matches them whatever
   instance labels they carry, refuses them for any other kind of instance,
-  an App's included, and holds them to the workspace's own namespace; and `KRO.platformCRDs` adds its CRD to the ones
-  `kro-crd-guard` admits beside the App's ([docs/coder.md](../docs/coder.md)).
+  and holds them to the workspace's own namespace; and `KRO.platformCRDs`
+  adds its CRD to the ones `kro-crd-guard` admits ([docs/coder.md](../docs/coder.md)).
 
   On every cluster that runs KRO, `KRO.ownedChildren` adds the Machine Room
   agent's ServiceAccount, StatefulSet and NetworkPolicy, for a `HolosAgent`
@@ -7449,22 +6610,13 @@ the providers break a rule of `apps.#Check`.
   `holos-agent-status`, and refuses any other kind or name for it.
 
   A provider's compositions may write an owned resource of their own under
-  their own guard: the provider's entry in `KRO.app.guard` names those
+  their own guard: the provider's entry in `KRO.guard` names those
   resources in `holds`, exactly, and `kro-child-guard` leaves its
   compositions' children of them, and of no other owned resource, to that
-  guard. The App's compositions write ServiceAccounts on every cluster that
-  takes them and StatefulSets only where the Valkey data service runs
-  (marina, treasury), and the app-definition component fails the render
-  if `KRO.app.guard.machinesAPI.holds` differs from what they write. So on
-  shipyard an App's, a Claim's or a MachinesAPI's StatefulSet is
-  `kro-child-guard`'s, which refuses it, and on marina and treasury
-  `kro-app-guard`'s, which holds it to what the definitions render.
-  holos-api's entry holds ServiceAccounts and StatefulSets where its data
-  service graphs run. No composition writes a NetworkPolicy, a pod or a
+  guard. holos-api's entry holds ServiceAccounts and StatefulSets where its
+  data service graphs run. No composition writes a NetworkPolicy, a pod or a
   PersistentVolumeClaim, so those stay `kro-child-guard`'s for every
-  instance. `kro-app-kinds-guard` keeps the owned kinds the App's
-  compositions write, and leaves an owner's own children of them, such as
-  the agent's ServiceAccount, to `kro-child-guard` (`#OwnedChild`).
+  instance.
 
   The agent's volume is not KRO's write: the StatefulSet controller makes
   the PersistentVolumeClaim from the claim template, and deletes it with
@@ -7553,8 +6705,7 @@ the providers break a rule of `apps.#Check`.
   on purpose, and listed in the definition's comment: everything Substrate
   adds but the atespace (the
   `AuthorizationPolicy` of a claim is the atespace's, on the shim's
-  Gateway), everything machines-api adds, and what a claim gets by its
-  `holosAPI` opt-in. On a cluster with
+  Gateway), and what a claim gets by its `holosAPI` opt-in. On a cluster with
   static sites (`ProjectRoot.sites`), a root also makes the `Atespace` of its
   name, which holos-api edits, and the project's part of the sites' zone: the
   `Certificate` and `ListenerSet` `sites-project-<name>` in `istio-ingress`
@@ -7569,8 +6720,7 @@ the providers break a rule of `apps.#Check`.
   nothing back before. A viewer has a group and no `RoleBinding`: the group
   opens the project's sites, and nothing in Kubernetes. The delegated writes
   act for an owner alone, so no editor is in the writes' identity grant.
-  It has no `Claim` child, and needs neither machines-api nor, on a cluster
-  without static sites, Substrate. It
+  On a cluster without static sites it does not need Substrate. It
   is cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
   root, as its first owner, at `ownersRevision` 0 and with no finalizer,
@@ -7621,7 +6771,7 @@ the providers break a rule of `apps.#Check`.
   role of the Holos API, and only a root write its two `GroupGrants`, are
   the `kro` component's, where KRO holds `bind` on those roles by name;
   `kro-argocd-namespace-guard` refuses Argo CD's write in a root's
-  namespace, as in an App's, so a claim of the same name added later cannot
+  namespace, so a claim of the same name added later cannot
   write there. It admits the contract kinds their packages mark for git
   (`Contracts`, `git`), which a project's owners sync from a repository of
   theirs on a cluster that sets `projectRepositories`: each root has an
@@ -7642,594 +6792,19 @@ the providers break a rule of `apps.#Check`.
   it; and with `escalate`, KRO can write a ClusterRole with any rules, which
   binds to nothing unless KRO already holds what it grants, or it is
   `admin`.
-- **Removing a definition.** Delete its instances first: KRO stops serving
-  an instance's finalizer once its definition is gone.
-
-#### The App definition
-
-The `app-definition` component, on a cluster that names it with `kro`,
-`machines-api` and holos-controller 0.28.0 or later (cue vet refuses it
-otherwise; marina names it once it pins that release), renders three
-`ResourceGraphDefinition`s from the claim's own CUE
-(`components/project/app.cue`), compositions rather than one record (the
-Preview_Environments planning project, interview Q10 and Q14):
-
-- `claim`, the kind `Claim`: the Namespace, its ResourceQuota and
-  LimitRange, the Keycloak groups and the owner's membership, the bindings,
-  the atespace with its route and certificate, the impersonator role and
-  the Istio AuthorizationPolicy of the atespace's hosts. Its status is the
-  `namespace` it made.
-- `machinesapi`, the kind `MachinesAPI`: the sign-in `signin-<name>` and
-  its Keycloak client, its route, the waypoint's RequestAuthentication and
-  AuthorizationPolicy, the Machines service's roles in the namespace and
-  the Quay organization with its repository and robot. Its spec names the
-  namespace, which the App reads from its Claim's status.
-- `app`, the kind `App`, whose children are one Claim and one MachinesAPI,
-  each of the App's name: KRO makes the MachinesAPI once the Claim is Ready
-  and deletes it, with what it made, before the Claim. The App's status
-  `namespace` is the Claim's.
-
-`AppCompositions` lists the MachinesAPI's objects: those a claim renders
-only when it opts in to the Machines API, and the Organization, which it
-moves; `TestAppDefinition` renders a claim both ways and checks the list. A
-Claim or a MachinesAPI is written by KRO alone, as the child of an App of
-its own name (`app-writers`, below). The App's kind is `App` in
-`machines.holos.run/v1alpha1`, cluster-scoped and named for the app, 2 to 54
-characters in a claim's shape. The `app-record` policy alone checks the
-name, not the kind's schema: the API server checks a schema before admission
-policies, so the schema's text would reach the person in place of the
-policy's sentence, which the Machines service passes on. Its spec is `creator` (`issuer`, `subject`,
-`username`, `email`) and `org`, the cluster's organization, all required and
-immutable. `kubectl get apps.machines.holos.run` shows the creator's
-username, the state and the age. Like `Release` and `Machine`, no role
-aggregates it to admin or edit, so an owner cannot write one, and only the
-Machines service's ServiceAccount may create or change one (The App's
-admission policies, below).
-
-The children of the App's Claim and MachinesAPI, 43 in all, are the placeholder claim's objects
-(`#ClaimPlaceholderRender`, with `machinesAPI` and marina's pins, and the
-creator as a person the platform knows), with the placeholder's name as
-`${schema.metadata.name}` and its owner as the creator, less and changed by
-`AppDifferences`, the list of intended differences that the definition and
-`TestAppDefinition` both read: no AppProject or Application, no zone on the
-ingress Gateway, no Keycloak `User`, no Argo CD annotations, `deletionPolicy:
-Delete` on the Organization, Repository and Atespace, the sign-in's
-cookie Secret owned by its ExternalSecret, and no `spec.adopt` on the
-Atespace, left out rather than set to `false`, since holos-controller adds
-its finalizer with a typed Update that drops a `false` adopt. From holos-controller 0.28.0 an Atespace refuses an existing
-atespace it did not make unless `spec.adopt` is set: a claim sets it, since
-it takes over the atespace the hook Job made, and an App does not, so an App
-named for another's atespace, such as the platform's `demo`, is a Conflict
-and its `deletionPolicy: Delete` cannot delete it. What KRO needs: every child refers
-to the Namespace child, `namespaceApp` (the id `namespace` is KRO's), by its
-`metadata.namespace` or an annotation `machines.holos.run/after-<id>`; the
-Keycloak kinds refer to the `keycloak` ReferenceGrant, the Repository to the
-Organization, the Organization to the robot's grant and the atespace's
-Certificate to its approval; bindings, the GroupMembership and the
-Repository name the child they refer to by an expression; and the
-controllers' kinds are ready when their `Ready` condition is true for their
-generation. The Claim's children refer to its Namespace child; the
-MachinesAPI's are in the namespace its spec names, and a reference of one
-of them to a Claim's child, such as a Keycloak Client's to the `keycloak`
-ReferenceGrant, is kept by the App, which orders the MachinesAPI after the
-Claim.
-
-KRO's access: `kro:app` (the `App`, the `Claim` and the `MachinesAPI` and
-their status), `kro:app:children` (the verbs a child needs on exactly the
-children's kinds, the Claim and the MachinesAPI among them, cluster-wide)
-and `kro:app:bind` (`bind` on every Role and ClusterRole, since the roles a
-Claim or a MachinesAPI binds are named for it). Two more policies hold what
-that allows:
-
-- `kro-app-guard`, machines-api's entry in `KRO.app.guard`, matches KRO's
-  writes of a child of an App, a Claim or a MachinesAPI, by the `kro.run/instance-kind` and `kro.run/instance-group`
-  labels KRO sets and a definition cannot, and refuses one that carries no
-  applyset label, an adoption, any object whose group, resource, namespace
-  and name, with the App's name for `%s`, is not one the definition of the
-  kind that writes it renders, a binding whose `roleRef` or subjects are not
-  the rendered ones, an object Argo CD tracks, a ClusterRole that
-  aggregates, and a Namespace with a Pod Security label. A delete is held to
-  the applyset label alone, not to what a definition renders or where, so
-  KRO can always remove what an instance made, such as an App's children
-  from before the split. A Claim's Namespace
-  may carry `ate.dev/api-access` and `machines.holos.run/app`, as a claim's
-  does. `kro-child-guard` leaves these children to it, and with this
-  component holds a child RoleBinding of any other instance to
-  `KRO.bindable`.
-- `kro-app-kinds-guard` refuses a child of any other instance of a kind only
-  their children may be, such as a Deployment or a Claim.
-
-`kro-app-guard` also compares each Role's and ClusterRole's rules with the
-rendered ones, the App's name for `%s` in their `resourceNames` and, in the
-impersonator role, `oidc:` and a username of a creator's shape, or from
-holos-authenticator 0.25.0 an email of a creator's shape
-(`#AppCreatorPattern`), and holds a
-namespaced child to, by an anchored pattern, one of `ate-system`,
-`keycloak`, `machines-api`, the authenticator's and `substrate-shim`, or to
-the App's own namespace, and that only if the Namespace was made by the
-App's Claim (`#ClaimMade`): the MachinesAPI's namespace is a field of its
-spec, and is admitted for who made it alone, and only for a cluster-scoped
-writer. With this component
-`kro-crd-guard` lets KRO write the CRDs `apps`, `claims` and `machinesapis`
-of `machines.holos.run` and no other.
-
-##### The App's admission policies
-
-The same component renders seven more ValidatingAdmissionPolicies
-(`components/project/app_admission.cue`), each with a binding that denies,
-`failurePolicy: Fail` and no webhook, whose messages are sentences the
-Machines service passes on:
-
-| Policy | Matches | Refuses |
-| --- | --- | --- |
-| `app-writers` | `apps`, `claims`, `machinesapis`, and their status | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; the garbage collector changing more than finalizers; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters`. A create or change of a Claim or a MachinesAPI by anyone but KRO, and by KRO of one that is not an App's child of its own name, by the applyset and instance labels; the garbage collector changing more than its finalizers; a delete by anyone but KRO, `/platform/owners` and `system:masters` |
-| `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape, or an issuer other than the cluster's realm; another organization |
-| `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone (an Atespace's `adopt: false` or `editors: []` that holos-controller's typed client drops counts as unchanged), and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; one KRO writes with `spec.adopt`; a GroupGrant not named `project-<name>`, naming a Backend other than `kubernetes`, or granting a group outside `/projects/<name>/` |
-| `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
-| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind` label of an App, a Claim or a MachinesAPI and `kro.run/instance-group: machines.holos.run`, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
-| `app-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller | a create, change or delete of any object in a Namespace that carries an App's instance labels, with a message that names the App. It reads only the Namespace's labels, so it refuses nothing outside an App's Namespace. With `app-argocd-guard`, a CUE claim of an App's name never syncs (A claim's name and an App's, under Projects) |
-
-On every cluster that runs KRO, the kro component renders these too:
-
-| Policy | Matches | Refuses |
-| --- | --- | --- |
-| `kro-definition-guard` | `resourcegraphdefinitions`, `graphrevisions` | a definition written by anyone but Argo CD, but for KRO changing its finalizers and its own keys and the garbage collector its finalizers: whoever writes one is in effect cluster-admin, as KRO holds `escalate` and `bind`; a GraphRevision written by anyone but KRO and, deleting one with its definition, the garbage collector |
-| `kro-cluster-binding-guard` | `clusterrolebindings` | a binding of the ClusterRole `admin` or `edit`, by anyone |
-| `kro-atespaces`, `kro-groupgrants` | `atespaces`, `groupgrants`, and their status | what `app-atespaces` and `app-groupgrants` refuse, above, on every cluster that serves the kind |
-| `kro-backend-impersonation` | `backends` | a Backend with `spec.impersonation` |
-| `kro-argocd-guard` | the kinds that KRO's instances have as children, written by Argo CD's application controller | a create, change or delete of an object that carries the labels of any KRO instance, before or after the write |
-| `kro-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller, on a cluster that serves the `ProjectRoot` | a write in the Namespace of a project root, except the kinds marked for the project's git |
-
-These five are in `components/kro/shared_guards.cue`. They hold the platform's
-own claims and project roots, so they do not depend on `app-definition`.
-
-A platform owner who writes an App by hand acts as the service:
-`kubectl --as=system:serviceaccount:machines-api:machines-api create -f app.yaml`.
-A finalizer whose controller is gone, which no one but the writers may
-take off, comes off as the writer, by impersonation, with a credential that may
-impersonate (the admin kubeconfig):
-
-```sh
-# a ResourceGraphDefinition, an Atespace or a GroupGrant: Argo CD
-kubectl --as=system:serviceaccount:argocd:argocd-application-controller \
-  patch resourcegraphdefinition app --type=json \
-  -p '[{"op":"remove","path":"/metadata/finalizers"}]'
-kubectl --as=system:serviceaccount:argocd:argocd-application-controller \
-  -n ate-system patch atespace <name> --type=json \
-  -p '[{"op":"remove","path":"/metadata/finalizers"}]'
-# an App: the Machines service
-kubectl --as=system:serviceaccount:machines-api:machines-api \
-  patch apps.machines.holos.run <name> --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
-```
-
-A storage version migration rewrites each object unchanged, as the
-migrator's own identity, which none of these policies names: on a cluster that
-runs kube-storage-version-migrator, add it as a writer of finalizers alone
-(`KRO.admission.users`, `components/kro.cue`) before migrating these kinds.
-No cluster runs one.
-
-`TestAdmissionPolicies` (`holos/rendertest`) runs the policies of marina's
-render, and the kro component's, in a real `kube-apiserver` from setup-envtest, with an admitted and a
-refused write for each, and every Atespace, GroupGrant, Backend,
-ClusterRoleBinding, definition and Namespace of the render admitted as Argo
-CD writes it; `ADMISSION_EXTRA_OBJECTS=<dir>` adds objects exported from a cluster.
-`TestAppReservedNames` checks that the parameter object holds every
-namespace, claim and host label marina's render has.
-
-With creationPolicy Owner,
-External Secrets takes ownership of an existing Secret
-`signin-<name>-cookie` in `machines-api` that no other object controls, such
-as one a removed CUE claim of the same name left, and deletes it with the
-App.
-
-##### Changing the App definition
-
-What follows holds for the three definitions alike, the App's and those of
-the Claim and the MachinesAPI it nests: the gate compares each with main's
-of its name, and a child that moves from one to another counts as removed.
-The split into the three (Preview_Environments, the item
-claim-and-machinesapi-compositions) moved every child, so live Apps are
-deleted before it syncs and created again after (interview Q22a): an App
-whose definition changes under it this way never becomes Ready again, as
-its Claim may not adopt the App's own Namespace, but deleting it still
-removes every child of either definition (`kro-app-guard` admits KRO's
-delete of any object that carries an applyset label), and it may then be
-created again.
-
-Argo CD syncs a change to the definition to every App that exists: KRO
-issues a new revision, updates the kind's CRD, applies the new children to
-each App and prunes the children that left. Two tests in `holos/rendertest`
-gate every pull request, in CI's App definition job
-(`.github/workflows/ci.yaml`), against the definition in force, main's
-(`APP_DEFINITION_BASE`, a revision; `origin/main` by default):
-
-- **No child leaves by accident.** `TestAppDefinitionGate` compares the
-  children of the new definition with main's, by id and by the group, kind,
-  namespace and name each writes, and fails on a child removed or renamed,
-  which KRO deletes from every App, with what it holds, such as an
-  Atespace's sandboxes or an Organization's images. A removal on purpose
-  names main's id, with the reason, in
-  `components/project/app_removals.yaml`, which the reviewer reads. A
-  definition removed whole, once no record of its kind is left, is named
-  there by its name (`definition:`) in place of each child's id. The list
-  counts only the entries a change adds to main's: each must be a removal
-  the change makes, and an entry an earlier change left is ignored, so the
-  list may be emptied at any time.
-- **A schema change.** The same test fails on a field of the spec removed,
-  retyped or newly required, a field of the status removed, and another
-  group, kind, version, scope or plural. KRO refuses such a change to the
-  generated CRD as breaking, but only once it has issued the new revision,
-  with the kind left on the old schema. There is no list for these: add a
+- **Upgrading KRO.** Its CRDs (`kro.run`, `internal.kro.run`) go before its
+  controller. Both are in the same sync wave, and Argo CD applies a wave's
+  CustomResourceDefinitions before its Deployments, so a sync by Argo CD does
+  this; by hand, `kubectl apply` the `customresourcedefinition-*.yaml` of
+  `deploy/clusters/<cluster>/components/kro` first. A change that breaks a
+  generated CRD, such as a field of the spec removed, retyped or newly
+  required, is refused by KRO only once it has issued the new revision: add a
   field beside the old one, or a new version.
-- **Compile and apply.** `TestAppDefinitionUpgrade` runs KRO's controller,
-  from the image the kro component runs, by its digest, against a
-  `kube-apiserver` from setup-envtest with marina's CRDs of the children's
-  kinds, the kro and app-definition components' RBAC and admission
-  policies, and KRO as its ServiceAccount (its aggregated roles bound
-  directly, as the API server alone does not aggregate). It applies main's
-  world and definition, creates an App as the Machines service and waits
-  for it to be `ACTIVE`; applies this change's world over it, starts this
-  change's KRO if the pin moved, applies the change's definition, and waits
-  for the definition and its GraphRevision to be Ready at its generation and
-  the App `ACTIVE` with exactly the new children, each holding what the new
-  definition's template sets; rolls out a further revision of its own, to see a revision reach
-  an App that exists; and deletes the App. It applies the Claim's and the
-  MachinesAPI's definitions before the App's, each once the one before is
-  Ready, and, against a main from before the split, deletes the App before
-  the change's world and creates it again after, as the rollout of the
-  split does. A stand-in sets the `Ready`
-  condition of the controllers' kinds that `readyWhen` reads and finalizes a
-  deleted Namespace. It takes about a minute; `APP_UPGRADE_ENVTEST=1` makes
-  a missing API server, revision or image a failure rather than a skip. The
-  controller is read with each response's size bounded and its digest
-  checked, and cached by digest, with its SHA-256 beside it, which a cached
-  binary must still match (CI caches it too, keyed by the pinned digest).
-
-Against a revision from before the definition, both tests skip and say so,
-even with `APP_UPGRADE_ENVTEST=1`: no App can exist there.
-
-`TestAppDefinitionGateCatches` checks the first two on changed copies of the
-definition: a child removed, renamed, moved or given another id, a removal
-listed without a reason or not made, a field removed, retyped or newly
-required, a status field removed and another kind each fail; a listed
-removal, a new optional field and an entry already on main's list pass.
-
-Upgrades of what an App rests on:
-
-1. **KRO.** Apply KRO's CRDs (`kro.run`, `internal.kro.run`) before its
-   controller. The kro component's CRDs and its Deployment are in the same
-   sync wave, the default, and Argo CD applies a wave's
-   CustomResourceDefinitions before its Deployments by its ordering of kinds,
-   so a sync by Argo CD does this; by hand, `kubectl apply` the
-   `customresourcedefinition-*.yaml` of `deploy/clusters/<cluster>/components/kro`
-   first. A pull request that moves `kro` in a cluster's pins runs
-   `TestAppDefinitionUpgrade` with main's KRO for the App, then this
-   change's CRDs, then the new KRO, then the change's definition.
-2. **holos-controller, or any component that owns a child's kind.** An
-   upgrade that changes a CRD of a child's kind (Group, GroupMembership,
-   Client, Organization, Repository, Atespace, GroupGrant, or a kind of
-   Istio, Gateway API, cert-manager, approver-policy or External Secrets) is
-   followed by the same apply test: CI runs it on every pull request, with
-   the new CRDs over main's, and by hand:
-
-   ```sh
-   git fetch origin main
-   KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 -p path)" \
-     APP_UPGRADE_ENVTEST=1 go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade' ./holos/rendertest
-   ```
-3. **Never take `kro` off a cluster, or its `kro` pin, while an
-   App exists.** KRO stops serving an App's finalizer once the definition
-   or the controller is gone, so a delete of the App hangs and its children
-   are orphaned, still running, with no one to delete them. `pins.cue` cannot
-   see the cluster, so cue vet does not refuse it; before such a change,
-   list the Apps and delete each, as the Machines service, until the list is
-   empty:
-
-   ```sh
-   kubectl get apps.machines.holos.run -A
-   kubectl --as=system:serviceaccount:machines-api:machines-api delete apps.machines.holos.run <name>
-   ```
-
-### A member's first app
-
-This page is for a member of the Machines service's organization on marina,
-a person in `providers.machinesAPI.organizationMembers` (A person's sign-in, above), who has no app yet. It uses the pinned flyctl the service is tested
-with, v0.5.19 (holos-run/machines-api, README; that repository is private).
-
-**What you need.**
-
-- `kubectl-machines` on your `PATH`, from the holos-run/machines-api-release
-  release that marina's pins name (`pins/marina.cue`, `machinesAPI`). Its
-  source, holos-run/machines-api, is private; its releases are published in
-  holos-run/machines-api-release. Download your platform's archive with
-  `checksums` and `checksums.asc`, and check them before you install it, as
-  that repository's README says (Install kubectl-machines, and Verify):
-  `gpg --verify checksums.asc checksums` must report a good signature from
-  the Holos project co-signing key, fingerprint
-  `5C235A1955F5A79138F0AE634D7888A3F2FEFFD2`, and
-  `sha256sum -c checksums --ignore-missing` must report the archive `OK`.
-- kubelogin, as `kubectl-oidc_login` on your `PATH` (int128/kubelogin), for
-  the kubectl sign-in that the app's own token needs.
-- flyctl. A stock flyctl works. The holos-run fork's, built as
-  `docs/forks.md` says, also prints the app's real URL, since it reads
-  `FLY_APP_DOMAIN`, which `kubectl machines env` sets.
-- A Docker daemon on your machine. Every build is local.
-- marina's private root, trusted by the system and by Docker. See
-  holos-run/machines-api, `docs/kubectl-machines.md`, Trusting the cluster's
-  private root, which also covers Docker's `certs.d`. That repository is
-  private: ask a site's owner for the steps if you cannot read it.
-- The laptop's network set to refuse LaunchDarkly and Sentry with a reset,
-  not a drop. See the same document, The laptop's network.
-
-**The two tokens.** Your own token, from `kubectl machines login`, creates,
-lists, deploys and destroys your own apps, and lasts an hour. An app's token,
-from `kubectl machines token <app>` or `kubectl machines env <app>`, deploys
-that one app, lasts a working day, and is the one for CI. The app's token
-needs a kubectl sign-in to marina, since the plugin reads the app's
-namespace as its owner (steps 4 and 5).
-
-Never run a bare flyctl with your token. Run flyctl only in a shell where
-you ran `eval "$(kubectl machines env)"`. Without the variables it sets,
-flyctl sends the token to Fly.io's own hosts.
-
-**The first run.**
-
-1. Sign in. `login` runs the device flow. It prints a URL and a code. Open
-   the URL and sign in. It remembers the server, so later runs need no
-   `--server`.
-
-   ```sh
-   kubectl machines login --server https://machines-api.marina.bank.internal
-   eval "$(kubectl machines env)"
-   ```
-
-   With no app, `env` gives your own token. It sets `FLY_ORG` to `marina`
-   and unsets `FLY_APP`. It reuses the token while it has 30 minutes left.
-   After that, it says to run `login` again. flyctl reads the token once, at
-   its start, so run `eval` again before each launch and each deploy.
-
-2. Write a `fly.toml` beside your `Dockerfile`. The service refuses an
-   `internal_port` other than 80, and the one region is `mar`:
-
-   ```toml
-   primary_region = 'mar'
-
-   [http_service]
-     internal_port = 80
-   ```
-
-3. Launch. The `grep` line stops before `fly launch` when `fly.toml` is
-   missing or its `internal_port` is not 80:
-
-   ```sh
-   grep -Eqs '^ *internal_port *= *80 *$' fly.toml \
-     || { echo "STOP: fly.toml missing or not port 80"; false; } \
-     && fly launch --copy-config --local-only --depot=false --builder-pool=false \
-       --deploy-retries 0 --yes --name <name>
-   ```
-
-   - `--copy-config` starts from your `fly.toml`, so its port and region
-     stay. Without it, `fly launch` makes one of its own, with a port the
-     service refuses.
-   - `--local-only`, `--depot=false` and `--builder-pool=false` build with
-     your Docker daemon. Without them, flyctl can pick Fly.io's Depot
-     builder or its builder pool. The service refuses Depot with a sentence
-     that opens "Do not retry".
-   - `--deploy-retries 0` stops a failed deploy at once.
-   - `--name` is the app's name and its namespace: 2 to 54 characters, in a
-     claim's shape. The service refuses a taken or reserved name, with the
-     reason.
-
-   The service can refuse the port only at the last call of `fly launch`.
-   No call before it carries `fly.toml`, so by then `fly launch` has made
-   the app, written `fly.toml`, and built and pushed the image. A refusal
-   there leaves the app with no Machine. Fix the port in `fly.toml` and run
-   `fly deploy` with the same build flags (add `--ha=false` for one
-   Machine), or run `fly apps destroy <name>` to start again. Do not run
-   `fly launch` again: it finds the name taken and makes up another, a
-   second app.
-
-   `fly launch` writes your `fly.toml` again: it adds `app = '<name>'`, an
-   empty `[build]` and a `[[vm]]` of `memory = '1gb'`. Keep the file it
-   writes. It starts two Machines; add `--ha=false` for one.
-
-   A stock flyctl prints a `fly.dev` hostname and "Visit" URL; ignore them,
-   and the `fly.io` admin URL, which every flyctl prints. The fork's flyctl
-   prints the app's URL, `https://<name>.app.marina.bank.internal`, in both.
-
-4. Sign in to kubectl on marina, after the create. Run the block of Logging
-   in with kubectl, above, with marina's values, then make the context
-   current:
-
-   ```sh
-   cluster=marina
-   domain=marina.bank.internal
-   root_ca=$HOME/marina-root-ca.pem
-   # ... the block of Logging in with kubectl ...
-   kubectl config use-context marina-oidc
-   ```
-
-   The groups claim is written when a token is minted. If you signed in to
-   kubectl before the create, clear kubelogin's cache first:
-   `kubectl oidc-login clean`. On a machine with no keyring, kubelogin warns
-   that `org.freedesktop.secrets was not provided`. The warning is harmless.
-
-   ```sh
-   kubectl auth whoami   # lists /projects/<name>/roles/owner
-   ```
-
-5. Get the app's own token, and deploy with it:
-
-   ```sh
-   eval "$(kubectl machines env <name>)"
-   fly status
-   fly deploy --local-only --depot=false --builder-pool=false --deploy-retries 0
-   ```
-
-   Without a current context, give `--context marina-oidc` to
-   `kubectl machines env`. Without either, it fails with `no configuration
-   has been provided`. `kubectl machines token <name> --print` prints the
-   token alone, for CI. See holos-run/machines-api (private),
-   `docs/kubectl-machines.md`, Deploying.
-
-**What you have after the create.**
-
-- **The app's URL**, `https://<name>.app.marina.bank.internal`, behind sign-in.
-  You are its owner. Anyone else who signs in gets 403.
-- **The registry.** flyctl pushes to `machines-api.marina.bank.internal/<name>`.
-  The service passes the push to the app's repository in Quay,
-  `quay.marina.bank.internal/<name>/<name>`.
-- **kubectl access to the namespace `<name>`**, as its owner, once you
-  sign in to kubectl after the create (step 4).
-- **A ResourceQuota and a LimitRange** in the namespace, the garage's default
-  (A claim's quota, below). Machines run in `ate-workers`, not in the
-  namespace, so the quota does not count them.
-
-**Limits.**
-
-- `fly apps list` shows only the apps you created.
-- 3 apps per member and 25 in the organization. An app counts until it is
-  gone.
-- `fly apps destroy <name>` is for the creator alone. It stops the app's
-  Machines first. Then the platform deletes all the app had, the Quay
-  organization and its images among them. The name is then free.
-- Your token lasts an hour. The service refuses an expired token with a
-  sentence that says to run `kubectl machines login` again. Your apps still
-  exist.
-- If a platform owner removes you from the organization, your apps keep
-  running, and each app's own token still works. Your token can no longer
-  create, deploy or destroy an app. A platform owner removes your apps.
-
-### The platform owner's Apps runbook
-
-The tasks below act on the Apps of the Machines service (The App definition,
-above) with the admin kubeconfig, `~/.config/holos/talos/marina/kubeconfig`.
-Always write the kind in full, `apps.machines.holos.run`: on marina `app`
-and `apps` are the short names of Argo CD's `Application`.
-
-**Who made which app.**
-
-```sh
-kubectl get apps.machines.holos.run
-# NAME   CREATOR   STATE    AGE
-```
-
-`CREATOR` is the creator's username (`spec.creator.username`), `STATE` is
-KRO's state of the App, such as `ACTIVE`, `IN_PROGRESS`, `DELETING` or
-`ERROR`, and `AGE` is the time since the create. An App is cluster-scoped and
-named for the app and its namespace. `spec.creator` also holds the issuer,
-the subject and the email.
-
-**Why an App is stuck.** KRO v0.10 writes four conditions on an App:
-`InstanceManaged`, `GraphResolved`, `ResourcesReady` and `Ready`. An App
-that is not `ACTIVE` names in them the child KRO waits for, or the refusal.
-`GraphResolved=False` means the definition is the problem, not the App
-(Changing the App definition, above).
-
-```sh
-kubectl get apps.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
-kubectl -n kro logs deploy/kro | grep <name>
-```
-
-Then read the conditions of the child it names, in that child's namespace:
-
-| Namespace | The App's children there |
-| --- | --- |
-| `<name>` | the Organization, the Repository, the Keycloak Groups and GroupMembership, the roles and bindings, the ServiceAccounts, the quota |
-| `ate-system` | the Atespace `<name>`, the HTTPRoute `ate-<name>` |
-| `machines-api` | the Client `machines-api-<name>`, the sign-in's `signin-<name>` objects, the policies `app-<name>`, the robot's Role and RoleBinding `machines-api-robots-<name>`, the ReferenceGrant `robot-<name>` |
-| `substrate-shim` | the ListenerSet and AuthorizationPolicy `project-<name>`, the Certificate `<name>-wildcard` |
-| `seabank-authenticator` | the GroupGrant `project-<name>` |
-| `keycloak` | the ReferenceGrant `project-<name>` |
-
-```sh
-kubectl -n <name> get organization.quay.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
-kubectl -n ate-system get atespace <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
-```
-
-The usual causes:
-
-- **A name a removed claim held.** KRO's apply of the Namespace, or another
-  child, is refused as an adoption (A name held by a removed claim, under
-  Projects).
-- **A Quay organization or an atespace left from before.** The App's
-  `Organization` or `Atespace` is `Ready=False` with reason `Conflict`. One
-  of that name exists that the platform did not make, and an App's Atespace
-  never adopts. Delete it in Quay, or in Substrate. The controller then
-  makes the App's on its next reconcile (the same section).
-- **A guard's refusal.** `kro-app-guard` or another policy refused KRO's
-  write of a child. The message names the policy, and KRO's log shows it
-  (The App definition, above).
-
-**Adding a member.**
-
-1. Add the person's email to `providers.machinesAPI.organizationMembers` of the cluster in
-   `clusters.cue`. The person must already have a login on the cluster: a
-   site's owner, or a person of the people collection the cluster has.
-2. Render and commit.
-3. Once the sync adds them to `/platform/members`, the person signs in with
-   `kubectl machines login`. If they signed in before the sync, they sign in
-   again: their old token has no such group.
-
-Removing a member is the same commit the other way. Their apps stay
-(Removing an app for someone else, below).
-
-**Raising a cap.**
-
-- The caps are `maxAppsPerMember` (3) and `maxApps` (25) in
-  `MachinesAPI.appRecords` (`components/machines-api.cue`).
-- They are defaults for every cluster that runs machines-api 0.18.0 or
-  later: marina today, and shipyard once it runs that release. No cluster
-  has a field of its own for them.
-- They render into the ConfigMap `machines-api-rules`.
-- The service reads the rules once, at start. A change replaces the pod.
-- The Deployment is `Recreate`. The old pod stops before the new one
-  starts, which cuts each launch, deploy and destroy in flight. Merge such a
-  change when no one is deploying.
-- There is no cap for one member. Every member has the same.
-
-**Removing an app for someone else**, such as one whose creator has left the
-organization. Delete the App with the admin kubeconfig:
-
-```sh
-kubectl delete apps.machines.holos.run <name>
-```
-
-`app-writers` lets `/platform/owners` and `system:masters` delete an App. A
-create or any change is the Machines service's alone, by impersonation (The
-App's admission policies, above). KRO then deletes all the App made, the
-Quay organization and its images among them. The App's Atespace has
-`deletionPolicy: Delete`, so holos-controller deletes the atespace's actor
-templates, actors and tags, then the atespace. A running actor is stopped
-when it is deleted. The name is then free.
-
-The creator's `fly apps destroy` is gentler: it stops the Machines first.
-
-If the App stays, read the Atespace's conditions, as above. Reason
-`Deleting` means the controller is still deleting what the atespace holds.
-
-**A removed claim's leftovers block a name.** See A name held by a removed
-claim, under Projects.
-
-**Upgrading KRO, and turning its pin off.** See Changing the App definition,
-above. Apply KRO's CRDs before its controller. Never take `kro` or the
-`kro` pin off a cluster while an App exists. Delete every App
-first, as above.
-
-**What changed for the owners of CUE claims.**
-
-- Nothing they type: `kubectl machines env <app>` and `fly deploy` are the
-  same.
-- Their namespace has a `ResourceQuota` and a `LimitRange` (A claim's quota,
-  below).
-- Each change of the `machinesAPI` pin restarts the service. It cuts their
-  deploys in flight, as a raised cap does.
-
-**An App is not in Git.** The service writes it in the cluster, and nothing
-in `holos/` renders it. So a rebuild of the cluster (Rebuilding a cluster,
-below) loses every App until the planned extraction of Apps to Git exists.
-`kubectl get apps.machines.holos.run -o yaml` lists what a rebuild would
-lose.
+- **Removing a definition.** Delete its instances first: KRO stops serving
+  an instance's finalizer once its definition is gone, so a delete of the
+  instance hangs and its children stay. The same holds for `kro` or its pin:
+  never take it off a cluster while an instance of any of its definitions
+  exists. `pins.cue` cannot see the cluster, so cue vet does not refuse it.
 
 ### Temporal
 
@@ -8987,10 +7562,10 @@ Q66), and on any other cluster it renders nothing:
   `WorkerDeployment`s name (A claim opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
-viewer group, whose members have Quay, and nothing else of the project. `projects/` holds nine claims:
-`payments`, `ledger` and `checkout`, each selecting `treasury`, `choria`, `hello-app` and `hello-two`, selecting
-`marina`, `holos-run`, selecting `shipyard`, and `sample`, selecting
-`tidepool`. Two have manifests of their own
+viewer group, whose members have Quay, and nothing else of the project. `projects/` holds, among others,
+`payments`, `ledger` and `checkout`, each selecting `treasury`, `choria` and
+`hello-two`, selecting `marina`, `holos-run`, selecting `shipyard`, and
+`sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
 
@@ -9064,7 +7639,7 @@ cluster differs in four places, listed after the steps.
    dashes, 2 to 54 characters. It may not be a name the platform uses: a
    component's, a platform namespace, Argo CD's `platform` or `default`, a
    Quay organization, a person's username, a Substrate atespace, a host label
-   of the ingress Gateway such as `secrets` or `machines-api`, `k8s`, Temporal's
+   of the ingress Gateway such as `secrets` or `holos-api`, `k8s`, Temporal's
    `temporal-system`, the
    label of the cluster's API endpoint where it is under the ingress domain
    (`api` on marina), or anything starting `kube-`, `seabank-` or `project-` (`Projects.reserved`,
@@ -9334,7 +7909,7 @@ since the claim's RBAC is the platform's; every kind of the Gateway API, of
 Istio's networking, extensions and telemetry groups, and `Ingress`, since the
 platform renders a claim's route (Owners in Argo CD, above, says why each
 group is refused); Substrate's `WorkerPool`; Argo CD's, holos-controller's and
-machines-api's kinds, which are the platform's or the server's; `DaemonSet`,
+holos-api's kinds, which are the platform's or the server's; `DaemonSet`,
 whose size is the cluster's, not the claim's; `PodDisruptionBudget`, which
 could hold up a node's drain; and `Endpoints` and `EndpointSlice`, which would
 put any address behind a `Service`. A list rather than a blacklist, so a kind
@@ -9387,7 +7962,7 @@ refuses:
   namespace, such as the `ServiceAccount` `ate-client`, since two
   `Application`s, or two files of one name, would take turns at it;
 - a workload whose pod template runs as one of their `ServiceAccount`s, such
-  as `ate-client`, `machines-api-app` or the route's sign-in proxy's
+  as `ate-client` or the route's sign-in proxy's
   `signin`, and so would hold its grants and its mesh identity; or whose pods
   carry the labels one of their `Service`s, workloads or policies selects by
   `matchLabels`, and so would join its endpoints or fall under its policy
@@ -9738,10 +8313,7 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
   token and run a pod as it. So an editor can act as each of the namespace's
   ServiceAccounts as an owner can. So editors are, in effect, owners of the
   claim's atespace, since they act as `ate-client`, which owns it (Projects,
-  above), and the shim admits the editor group to its actors; and, on a claim
-  that opts in to the Machines API, they deploy its app, since they act as
-  `machines-api-app`, whose token deploys it (A claim opts in to the Machines
-  API, below). On a claim that opts in to Temporal it also reads the
+  above), and the shim admits the editor group to its actors. On a claim that opts in to Temporal it also reads the
   workers' client secret and token, and can rewrite the `SecretStore`,
   `Webhook` and `ExternalSecret`s that refresh them, all confined to `<name>`
   (A claim opts in to Temporal, below). It can change the claim's route's
@@ -9756,9 +8328,9 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
   `ResourceGraphDefinition`, which a `RoleBinding` does not grant.
 - read the Holos API's `Stack`s (`stacks.api.holos.run`) in `<name>`, with
   `get`, `list` and `watch`, where the cluster serves them, through the
-  `ClusterRole` `holos-api-stacks-view`, which the `app-definition` component
-  renders and which aggregates into `admin`, `edit` and `view`
-  (`StacksView`, `components/project/stacks_view.cue`). So
+  `ClusterRole` `holos-api-stacks-reader`, which the `console-project-root`
+  component renders and which aggregates into `admin`, `edit` and `view`
+  (`StacksReader`, `components/console-project-root/console-project-root.cue`). So
   `kubectl get stacks -n <name>` works for an owner and an editor, and an
   owner may make a `Role` that reads `Stack`s. Neither changes a `Stack`
   with `kubectl`: a stack changes only through the Holos API, and a viewer,
@@ -9766,8 +8338,7 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
 
 `edit` does not reach the namespace's RBAC, its `ResourceQuota` and
 `LimitRange`, the `Namespace` itself, holos-controller's, Quay's, Substrate's,
-Istio's, the Gateway API's or Argo CD's kinds, or the Machines API's
-`Release` and `Machine`. The editors' role follows the claim's `ownerAccess`, so an
+Istio's, the Gateway API's or Argo CD's kinds. The editors' role follows the claim's `ownerAccess`, so an
 editor never holds more than an owner (`#ProjectRoleAccess`, in
 `collections.cue`): `edit` where the owners hold `admin` or `edit`, and
 `view` where they hold `view`, which reads the namespace and its pods, and no
@@ -9936,105 +8507,6 @@ cluster, what the render runs in its namespace, at the `LimitRange`'s defaults
 where a container states none, with one surge pod for a rollout, and fails
 when it is above the claim's quota; `TestClaimQuota` checks the cap.
 
-### A claim opts in to the Machines API
-
-A claim opts in to machines-api with one field, and its app is the claim, by
-its name:
-
-```cue
-projects: "hello-app": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
-	owners: "jeff@bank.internal": _
-	machinesAPI: true
-}
-```
-
-`hello-app` is the sample, for holos-run/machines-api's `examples/hello-app`.
-Each Machine is an actor in the claim's atespace, on Substrate, the one
-runtime a claim can name (A claim's runtime, above). A claim that opts in
-needs `ownerAccess: admin`, the default, and each cluster it lands on must
-take `substrate`, `substrate-shim` and `machines-api` and run Quay, which only
-marina does. Anything else fails `cue vet` at `claimMachinesAPI`
-(`collections.cue`), and the claim's render, with the claim and what is wrong
-in the message:
-
-```
-claimMachinesAPI.treasury."my-project": conflicting values "claim my-project opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: cluster treasury does not take machines-api (clusters.cue, projects/)" and "my-project"
-```
-
-For a claim that opts in, `project-<name>` also renders:
-
-- **The deploy account.** ServiceAccount `machines-api-app` in the claim's
-  namespace, the one account the server takes a token for, and a Role and
-  RoleBinding `machines-api-token` that let the owner group `create` its
-  `serviceaccounts/token`. Editors can mint it too, through `edit`, which
-  creates any ServiceAccount's token in the namespace and runs pods as any of
-  them (Editors and viewers, above); viewers are bound to nothing in
-  Kubernetes, so they cannot.
-- **The app's Secret.** `machines-api-secrets`, type `Opaque`, with no data,
-  so it exists before the server writes to it. machines-api writes the data;
-  the claim's Application ignores `/data` and `/stringData` on it, with
-  `RespectIgnoreDifferences=true` (`#ProjectRegistrations`,
-  `collections.cue`), and server-side apply, with no data in the manifest,
-  leaves the server's fields alone. `Prune=false,Delete=false`, so opting out
-  or removing the claim leaves the app's secrets, to be deleted by hand.
-- **Substrate access.** The server's ServiceAccount,
-  `system:serviceaccount:machines-api:machines-api`, as `editor` in the
-  atespace's access policy, beside the claim's `ate-client` as owner. On a
-  cluster that takes machines-api the atespace Job reads the policy. It
-  replaces it with the rendered one, with the uid and version the API
-  returned, when the claim opts in and the policy does not have the server as
-  `editor`, or the claim does not and the policy names the server in any
-  binding. A policy that already agrees is left alone, so opting in replaces
-  what an owner added to the policy through the API, and opting out removes
-  the server again. On other clusters the Job is as before.
-- **Kubernetes access.** Role and RoleBinding `machines-api` for the server in
-  the claim's namespace: `Release` and `Machine` of `machines.holos.run` and
-  their status, which the server's repository ships as CRDs, and `get`,
-  `update` and `patch` of `machines-api-secrets` by name. No `create` of
-  Secrets: a create cannot be confined to a name or a type, so with one the
-  server could make that Secret a `kubernetes.io/service-account-token` for
-  `ate-client` and read back a token that owns the atespace. A Secret's type
-  is immutable, so `update` cannot do that to the rendered one.
-- **A repository.** A public Quay `Repository` named for the app in the
-  claim's organization, `<registry>/<name>/<name>`, since atelet pulls
-  anonymously and a repository a push makes is private. `Orphan`, as the
-  organization is.
-- **A push robot**, where the cluster's pins set
-  `machinesAPI.registryFront`. The claim's `Organization` declares
-  `spec.robot`: `machines_api`, role `write`, its Secret `robot-<name>` in
-  namespace `machines-api`. holos-controller makes the robot
-  `<name>+machines_api` in Quay, grants it write on every repository of the
-  organization, and writes its credential there as
-  `kubernetes.io/dockerconfigjson` with the keys `registry`, `username` and
-  `token`. It writes only because the claim also renders ReferenceGrant
-  `robot-<name>` in `machines-api`, from `Organization` in the claim's
-  namespace to that one Secret: one grant for each claim, so no claim's
-  Organization can write another's Secret. Removing the claim withdraws the
-  grant, and the controller deletes the Secret and regenerates the token.
-- **No routes of its own.** The claim's AppProject refuses the Gateway API
-  group and Istio's networking group, as every claim's does, and `Release`
-  and `Machine`, so an owner can neither route a path of the server's host or
-  of an app's name to their own workload nor write the server's objects.
-- **Where the service is.** The claim's ConfigMap `project`, in its
-  namespace, gains `machinesAPIURL` (`https://machines-api.<ingress
-  domain>`), `machinesAPIOrganization` (the cluster's name, the slug of the
-  server's one organization, as `MACHINES_API_ORGANIZATION` sets it),
-  `machinesAPIAudience` (`machines-api`) and `machinesAPIServiceAccount`
-  (`machines-api-app`). `kubectl machines token <app>` and `kubectl machines
-  env <app>` read them, so an owner, who is admin in the namespace, types the
-  app's name and nothing else. Nothing in it is secret.
-
-A change to the Job alone is no difference to Argo CD, but opting in or out
-also adds or removes the objects above, so the claim's Application syncs and
-the Job runs. `holos/rendertest`'s `TestClaimMachinesAPIRender` checks every
-claim in the committed tree has all of these or none, that the sample has
-them, that only an opted-in claim's Application ignores the Secret's data,
-and that only an opted-in claim's ConfigMap `project` names the service.
-`TestClaimMachinesAPI` puts opted-in claims on treasury, on tidepool and with
-`ownerAccess: edit`, in a copy of the module, and expects the failure above
-(Render, below).
-
 ### A claim opts in to Temporal
 
 A claim opts in to Temporal (Temporal, above) with one field:
@@ -10077,7 +8549,7 @@ claim's namespace, from `Temporal.#Claim` (`components/temporal.cue`):
   before the sync lacks the role: log in again.
 - **The workers' identity.** The confidential `Client`
   `temporal-worker-<name>`, a client ID no other client's prefix can take
-  (`project-`, `machines-api-`),
+  (`project-`),
   with a service account (`serviceAccounts: true`), no standard flow, full
   scope off, the audience `temporal`, the same `permissions` mapper, and an
   access token lifespan of 15 minutes (`accessTokenLifespan`, which
@@ -10240,10 +8712,9 @@ claim stays in `ate-system`; delete them by hand once the change has synced:
 kubectl -n ate-system get jobs -o name | grep '^job.batch/atespace-' | xargs -r kubectl -n ate-system delete
 ```
 
-Without the Job nothing takes machines-api's `editor` binding out of the
-policy of a claim that opts out of the Machines API after opting in: the
-controller adds a binding that is missing and leaves the rest, so that is
-`kubectl ate`'s, by hand. Unlike the Job, a failing `Atespace` shows:
+Without the Job nothing takes a binding that the claim no longer names out of
+the policy: the controller adds a binding that is missing and leaves the
+rest, so that is `kubectl ate`'s, by hand. Unlike the Job, a failing `Atespace` shows:
 Argo CD reads its `Ready` condition (`components/argocd`), so the claim's
 `Application` turns `Degraded`, and the condition's message says why:
 
@@ -10345,7 +8816,7 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 # Where the claim had an Atespace (The Atespace beside the hook Job, above),
 # delete it first, or the controller makes the atespace again. Its
 # deletionPolicy is Orphan, so this deletes nothing in Substrate. Admission
-# policy app-atespaces lets only Argo CD and KRO delete it, cluster admin
+# policy kro-atespaces lets only Argo CD and KRO delete it, cluster admin
 # included, so delete it as Argo CD's controller.
 kubectl -n ate-system delete atespace <name> --ignore-not-found \
   --as=system:serviceaccount:argocd:argocd-application-controller
@@ -10374,8 +8845,8 @@ kubectl -n istio-ingress delete listenerset.gateway.networking.k8s.io,certificat
   sites-project-<name> --ignore-not-found
 kubectl -n istio-ingress delete secret sites-project-<name>-tls --ignore-not-found
 # Its owners' and editors' kubectl sign-in, where the authenticator's
-# groupGrants gate is on (claim.cue). Admission policy app-groupgrants lets
-# only Argo CD and KRO delete it, as app-atespaces does the Atespace.
+# groupGrants gate is on (claim.cue). Admission policy kro-groupgrants lets
+# only Argo CD and KRO delete it, as kro-atespaces does the Atespace.
 kubectl -n seabank-authenticator delete groupgrant project-<name> --ignore-not-found \
   --as=system:serviceaccount:argocd:argocd-application-controller
 kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> sites-project-<name> --ignore-not-found
@@ -10403,32 +8874,9 @@ curl -s --cacert root.pem -X DELETE -H "Authorization: Bearer $t" \
   https://keycloak.$domain/admin/realms/default/users/$id -w '%{http_code}\n'   # 204
 ```
 
-A claim that opted in to the Machines API, on a cluster whose machines-api
-pin has turned on `MachinesAPI.claimObjects` (0.12.0), also left objects of
-its own in `machines-api`, which `project-<name>` rendered there and which
-stay for the same reason. Delete them too, after the `Application` and
-before the namespace. Its Namespace carries `machines.holos.run/app: "true"`,
-so the server counts the app until the namespace is `Terminating`; deleting
-the namespace, above, is what ends that. The Client's finalizer deletes the
-client in Keycloak through `machines-api-clients`, the machines-api
-component's grant, which stays:
-
-```sh
-kubectl -n machines-api delete client.keycloak.holos.run machines-api-<name>
-kubectl -n machines-api delete httproute,deployment,service,serviceaccount signin-<name>
-kubectl -n machines-api delete authorizationpolicy,requestauthentication app-<name>
-kubectl -n machines-api delete rolebinding,role machines-api-robots-<name> --ignore-not-found
-# Prune=false,Delete=false (#GeneratedSecret), and the Secret is Orphan:
-kubectl -n machines-api delete externalsecret,password.generators.external-secrets.io,secret signin-<name>-cookie
-# holos-controller's robot Secret, with registryFront, if it is still there:
-kubectl -n machines-api delete secret robot-<name> --ignore-not-found
-```
-
-Opting out without removing the claim needs only the last two lines:
-`project-<name>` stays and prunes the rest, and drops the label. A render-side
-fix, Argo CD deleting what a removed claim's `Application` made, is the
-resources finalizer, which no `Application` has (Argo CD, above), and a larger
-change than this one.
+A render-side fix, Argo CD deleting what a removed claim's `Application`
+made, is the resources finalizer, which no `Application` has (Argo CD,
+above), and a larger change than this one.
 
 The `ReferenceGrant` goes last: without it the finalizers of the namespace's
 `Group` and `GroupMembership` cannot reach the `Instance`, report
@@ -10455,109 +8903,6 @@ admin console or Quay's API once nobody needs them:
   before a claim of the same name is added again: the new `Organization`
   does not adopt, so the controller reports a `Conflict` on an
   organization it did not create, and the project's never becomes Ready.
-
-### A claim's name and an App's
-
-A CUE claim and an App of the Machines service (The App definition, above)
-of one name render objects of the same names: the Namespace, its roles and
-bindings, the Keycloak groups, the Quay organization, the Atespace, the
-sign-in's objects in `machines-api`. On a cluster with the `app-definition`
-component, marina, neither takes the other's.
-
-- **An App on a claim's name.** `app-record` refuses an App named for any
-  claim of the collection, whichever cluster it selects, with the reason
-  `a project claim of the platform has it`. A removed claim is no longer in
-  the collection, but what it made stays (Removing a project, above), and
-  `kro-app-guard` refuses KRO's write to an object that exists without the
-  App's `applyset.kubernetes.io/part-of` label, so the App's children cannot
-  take over the claim's Namespace or anything else of the same name. From
-  machines-api 0.18.0, the Machines service refuses to create an App when a
-  Namespace of its name exists, whatever made it (machines-api, Apps a person
-  creates, above).
-- **A claim on an App's name.** Nothing in CUE knows the App, so the render
-  and its tests pass. `kro-argocd-guard` refuses Argo CD's write to an object
-  that carries KRO's instance labels of an App, and
-  `kro-argocd-namespace-guard` its write of any object in an App's
-  Namespace. Argo CD on marina diffs server-side, sending each object to
-  the API server as a dry run when it compares, so the refusal comes while
-  `project-<name>` is compared, not synced: the Application reports a
-  `ComparisonError` and its sync status stays `Unknown`, it never syncs,
-  and nothing is written, not even its first wave:
-
-  ```sh
-  kubectl -n argocd get application project-<name> \
-    -o jsonpath='{.status.conditions[?(@.type=="ComparisonError")].message}'
-  # ... ValidatingAdmissionPolicy 'kro-argocd-guard' ... denied request:
-  # Namespace <name> belongs to App <name>, which KRO manages; a CUE claim
-  # of the same name cannot take it, and Argo CD may not update it. ...
-  ```
-
-  Rename the claim, or, if the App should go, have a platform owner delete
-  it (`kubectl delete apps.machines.holos.run <name>`, as
-  `/platform/owners`; plain `app` is also Argo CD's Application's short
-  name); once KRO has deleted its children, the claim's next comparison
-  passes and its sync makes its own.
-
-#### A name held by a removed claim
-
-An App whose name a removed claim held is admitted, and stays short of
-`ACTIVE`: KRO's apply of its Claim's Namespace, or of another child whose
-name the claim's object holds, is refused as an adoption, and the Claim, or
-the MachinesAPI, reports it, while the App waits on it:
-
-```sh
-kubectl get apps.machines.holos.run <name>       # State is not ACTIVE
-kubectl get claims.machines.holos.run,machinesapis.machines.holos.run <name>
-kubectl get claims.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
-# ... KRO may not adopt namespaces <name>: it exists and does not carry the
-# applyset.kubernetes.io/part-of label of the instance that applies it ...
-```
-
-To free the name, a platform owner removes what the claim left, as Removing
-a project, above, lists it, with the admin kubeconfig, after making sure the
-claim is gone for good and no one needs its data:
-
-- the Atespace, its actors, templates and tags, its route and Job, and the
-  objects in `substrate-shim`; the atespace in Substrate too (`kubectl ate
-  delete atespace <name>`), or the App's Atespace, which never adopts,
-  reports a `Conflict` on it;
-- the `Application` and `AppProject` `<name>` in `argocd`, if the root has
-  not pruned them;
-- the Namespace, whose deletion takes the Organization, Repository, Keycloak
-  Groups and GroupMemberships, roles and bindings in it, and then the
-  `ReferenceGrant` `project-<name>` in `keycloak`;
-- for a claim that opted in to the Machines API, its objects in
-  `machines-api`: the Client, the sign-in's route, Deployment, Service and
-  ServiceAccount, its policies, the robot's Role and RoleBinding, and the
-  cookie Secret with its ExternalSecret and generator;
-- the Quay organization `<name>` and its images, which the claim's
-  `Organization` left in Quay (`Orphan`), in Quay's API or console;
-- the parent groups `/projects/<name>` and `/projects/<name>/roles` in
-  Keycloak's admin console.
-
-```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-# What still carries the claim's name, and is not the App's:
-kubectl get namespace <name> --show-labels
-kubectl get clusterrole,clusterrolebinding,certificaterequestpolicy -o name | grep -e '-<name>$' -e ':project-<name>$'
-kubectl -n machines-api get all,client.keycloak.holos.run,externalsecret,secret,role,rolebinding -o name | grep -e '-<name>$' -e '-<name>-' -e '/<name>$'
-kubectl -n ate-system get atespace <name>
-```
-
-KRO retries, so the App becomes `ACTIVE` once nothing of its name is left.
-Where only the Quay organization is left, every child is written but the
-App's `Organization`, which holos-controller reports as a `Conflict` on an
-organization it did not create, and the App stays short of `ACTIVE`:
-
-```sh
-kubectl -n <name> get organization.quay.holos.run <name> \
-  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
-# Ready=False Conflict: ...
-```
-
-Delete the organization in Quay, and holos-controller creates the App's on its
-next reconcile. The Atespace is the same: one left in Substrate is a
-`Conflict` on the App's `Atespace`, until it is deleted there.
 
 ## People
 

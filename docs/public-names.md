@@ -144,9 +144,6 @@ client on the cluster follows Keycloak to its new URL.
   `https://keycloak.<domain>/realms/default`.
 - A connector added at the old Holos API URL is added again at
   `https://holos-api.<domain>/mcp`.
-- The Machines service knows an app's creator by issuer and person, so a
-  person no longer owns the apps they made before the move. The apps keep
-  running. Make them again, or have a platform owner delete them.
 
 Check that the metadata names the new issuer, and that kubectl, Argo CD and
 the Holos API each accept a new sign-in:
