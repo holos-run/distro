@@ -40,7 +40,9 @@ import (
 //     where the cluster has no constrained impersonation alone
 //     (ProjectRoot.fallback);
 //   - on Namespaces, patch, which namespaceLabel holds to the one label key
-//     adoptLabel, and refuses on the namespaces the platform keeps;
+//     adoptLabel, and refuses on the namespaces the platform keeps, and to
+//     the two annotations of what the owners of a project claimed in Git
+//     enabled (ProjectRoot.enabledCapabilities), on that project's namespace;
 //   - the one Secret holos-agent-provisioning in each root's namespace,
 //     written by server-side apply, through seed, which each root binds
 //     there; no Secret right on the whole cluster. Brokers before 0.19.0
@@ -319,6 +321,14 @@ HolosBroker: {
 	// proves by that the placement's owners control it, which the broker
 	// reads by its name in any namespace (AdoptionConfigMap of holos-run/api's
 	// delegation package).
+	//
+	// choicesGuard is the admission policy that holds who sets, changes or
+	// takes away what a project's owners enabled on its namespace
+	// (ProjectRoot.enabledCapabilities): KRO on a root's, and the broker on one
+	// of a project claimed in Git. Whoever else could would enable a
+	// capability for a project, without its owners and without the platform
+	// owner's Capability in Git.
+	choicesGuard:   "holos-broker-enabled-capabilities"
 	adoptLabel:     "console.holos.run/adopt"
 	adoptGuard:     "holos-broker-adopt-label"
 	adoptMarker:    "holos-project-adoption"

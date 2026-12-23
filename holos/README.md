@@ -6675,11 +6675,14 @@ the providers break a rule of `apps.#Check`.
   `viewers`, emails too, at most 200 of each and none in two lists, and
   `ownersRevision`, the one revision of the three lists, which only goes
   up, and `displayName` and `description`, the project's name of at most 63
-  characters and its description of at most 500, which the console's
+  characters and its description of at most 500, and `enabledCapabilities`,
+  the capabilities its owners enabled in the console, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
-  `holos.run/description` with the two, empty where the console holds none; the Keycloak `Group` of each of the
+  `holos.run/description` with the two, and `holos.run/enabled-capabilities`
+  with what the owners enabled, joined with commas, each empty where the
+  console holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
   it by email, which never gates the
   root's readiness, all made after and removed before the

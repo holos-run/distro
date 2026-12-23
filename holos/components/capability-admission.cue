@@ -27,7 +27,9 @@ import (
 //
 //   - A create is refused unless the capability is available to the project
 //     and enabled for it: the access is Open, or Limited with the project in
-//     projects, and it is on by default or the project is in enabledProjects.
+//     projects, and it is on by default, or the project is in enabledProjects,
+//     or its owners enabled it in the console, which the platform broker says
+//     on the namespace (ProjectRoot.enabledCapabilities).
 //     Without the object, or once the object is being deleted, every create
 //     is refused.
 //   - A change is refused in the same cases, so what a project made keeps
@@ -127,7 +129,15 @@ import (
 					{name: "contact", expression: "params.?spec.?contact.orValue('') == '' ? 'your platform team' : params.spec.contact.replace('\\n', ' ')"},
 					{name: "access", expression: "params.?spec.?access.orValue('')"},
 					{name: "available", expression: "variables.access == 'Open' || (variables.access == 'Limited' && variables.project in params.spec.?projects.orValue([]))"},
-					{name: "enabled", expression: "params.?spec.?enabledByDefault.orValue(true) || variables.project in params.spec.?enabledProjects.orValue([])"},
+					// The annotation counts only where the platform broker runs,
+					// whose admission policy holds who may write it
+					// (HolosBroker.choicesGuard).
+					{name: "enabled", expression: strings.Join([
+						"params.?spec.?enabledByDefault.orValue(true)",
+						"variables.project in params.spec.?enabledProjects.orValue([])",
+						if HolosBroker.enabled {"'\(CAPABILITY)' in namespaceObject.metadata.?annotations[?'\(ProjectRoot.enabledCapabilities.annotation)'].orValue('').split(',')"},
+					], " || ")
+					},
 					// same is whether a change leaves all but the metadata and
 					// the status as it was: every field at the top, since a
 					// kind need not have a spec.

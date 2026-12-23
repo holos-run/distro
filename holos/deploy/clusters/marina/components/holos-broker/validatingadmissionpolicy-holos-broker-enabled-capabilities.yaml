@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: holos-broker-enabled-capabilities
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: '!(object.metadata.?annotations[?''holos.run/enabled-capabilities''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/enabled-capabilities'']) && object.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision'']))'
+          name: changed
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - namespaces
+                - namespaces/status
+                - namespaces/finalize
+    validations:
+        - expression: 'request.userInfo.username == ''system:serviceaccount:holos-broker:holos-broker'' || (request.userInfo.username == ''system:serviceaccount:kro:kro'' && object.metadata.?labels[?''console.holos.run/project-root''].orValue('''') == request.name && object.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision'']))'
+          messageExpression: '''Only the platform broker, or KRO on the namespace of a project root, may set, change or take away what the owners of Namespace '' + request.name + '' enabled: an owner of the project enables a capability in the Holos console, and a platform owner in its Capability, in Git'''
+          reason: Forbidden

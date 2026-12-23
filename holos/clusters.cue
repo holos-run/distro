@@ -1660,12 +1660,21 @@ clusters: marina: {
 	// Nothing makes the others yet.
 	capabilities: {
 		offered: {
-			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
+			for ID in ["workloads", "databases", "caches", "buckets", "model-access", "pull-request-previews"] {
 				(ID): {
 					access: "Limited"
 					projects: ["capability-lab"]
 					contact: "the platform team"
 				}
+			}
+			// For a test on 2026-12-23 alone: available to every project, and on
+			// only for one whose owners enable it in the console
+			// (Capability_Catalog, a-project-owner-enables-a-capability).
+			// Nothing makes a search index yet, so the test costs nothing.
+			"search-indexes": {
+				access:           "Open"
+				enabledByDefault: false
+				contact:          "the platform team"
 			}
 			workloads: provider:               "agent-substrate"
 			"pull-request-previews": provider: "temporal"
