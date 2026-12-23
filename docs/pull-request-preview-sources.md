@@ -20,13 +20,19 @@ cluster takes no request from GitHub. For each eligible pull request it makes a
 find the images, take a slot, make the `Workload` objects, comment. When the pull
 request closes, it removes all of it.
 
+When the recipe has data that previews share, the worker makes one `SharedSet` for
+each version of the schema, with a workflow of its own. It holds the databases and the
+other stores, and the workloads that set them up. The worker deletes it when no preview
+has used it for a while
+([Data that previews share](pull-request-previews.md#data-that-previews-share)).
+
 It shares nothing with the older [PR previews](pr-previews.md): it has a GitHub App,
 a comment and a project of its own.
 
 | What the worker may do | Where |
 | --- | --- |
 | Find the sources | the whole cluster |
-| Make and delete `Preview` and `Workload` objects, and write the status of a `Preview` and of a source | each project under `previews: projects` |
+| Make and delete `Preview`, `SharedSet` and `Workload` objects, and those of the databases, caches, buckets, search indexes and models that a recipe names, and write the status of a `Preview`, of a `SharedSet` and of a source | each project under `previews: projects` |
 | Read contents and metadata, and write to pull requests | the repositories of the sources, with a token that lives one hour |
 
 It can read no Secret of a project.
@@ -53,7 +59,8 @@ It can read no Secret of a project.
 1. **Install the App on the repository.** All repositories have one owner, since a
    token is of one installation.
 2. **Offer the project both capabilities**, `pull-request-previews` and `workloads`
-   (`projects`, under `offered`). The project must be claimed in Git, since only
+   (`projects`, under `offered`), and those of the stores that its recipe names, such as
+   `databases`. The project must be claimed in Git, since only
    such a project has URLs for its workloads.
 3. **Add the source**:
 
@@ -67,7 +74,9 @@ It can read no Secret of a project.
    		label: "preview"
    	}
    	limits: {
-   		previews: 3
+   		previews:   3
+   		sharedSets: 2
+   		sharedIdle: "1h"
    		imagePrefixes: ["ghcr.io/example/"]
    		hosts: ["api.example.com"]
    	}
@@ -84,6 +93,8 @@ It can read no Secret of a project.
 | `eligible.label` | the label with which a maintainer gives a preview to a pull request of someone who may not push. GitHub lets only people with the triage role set a label |
 | `secrets` | the Secrets of the project that a recipe may take: `{name: <what the recipe calls it>, secretRef: name: <the Secret>}`. Anyone who may open an eligible pull request can print such a Secret |
 | `limits.previews` | the most previews at one time. One more waits, and says so |
+| `limits.sharedSets` | the most sets of shared data at one time, 0 unless set, so a recipe with a `shared` part is refused. The schema of the base branch needs one, and so does each open pull request with a migration. A set that is being deleted counts until it is gone |
+| `limits.sharedIdle` | how long a set stays that no preview uses, `1h` unless set. A longer time starts the next preview sooner, and a database does not sleep meanwhile |
 | `limits.imagePrefixes`, `limits.hosts` | what a recipe may name. The limits of the cluster hold too, and are never widened |
 
 A pull request of a fork never gets a preview, whoever opened it.
@@ -96,7 +107,8 @@ minutes. Then take out the entry, which is the worker's right in the project. In
 the other order the `Preview` objects cannot be deleted.
 
 To stop a single preview, close the pull request or take its label off. A `Preview`
-that someone deletes while its pull request is open is made again.
+that someone deletes while its pull request is open is made again. So is a `SharedSet`
+that a preview uses, with new data.
 
 ## When it does not work
 
@@ -107,4 +119,6 @@ that someone deletes while its pull request is open is made again.
 | `NotEligible`, and the author may push | the App must be installed on the repository |
 | `Failed`, `StepFailed` | the message of the `Preview` says which step. The worker tries again each minute |
 | `Failed`, `WorkloadFailed` | the message names the workload. Then read its log |
+| A `SharedSet` that is `Failed` | its message, and the log of the workload that it names. It tries three times, and starts again with a newer commit or when you delete it |
+| A `SharedSet` that does not change | its workflow, `shared-set/<project>/<name>`. You may terminate it, as that of a `Preview` |
 | A `Preview` that does not change | its workflow, `preview/<project>/<name>`, in the Temporal namespace of the worker. You may terminate it. The worker starts it again within half an hour, or at the next change |

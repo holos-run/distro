@@ -36,6 +36,9 @@ Say the group in full in a script, such as `databases.capabilities.holos.run`:
 CloudNativePG has `databases` too, and the Holos API has `buckets`.
 `PreviewSource` is a kind of the platform team's own. It connects a repository
 to a project, and no project role may write it.
+`SharedSet` (`hset`) is the data that previews share
+([Data that previews share](pull-request-previews.md#data-that-previews-share)). The
+platform writes it, and a project's owners and editors may only delete one.
 
 ## Where things are
 

@@ -169,6 +169,11 @@ import (
 			secrets?: [...{name!: #DNSLabel, secretRef!: name!: string}]
 			limits: {
 				previews!: int & >=1 & <=100
+				// sharedSets is the most sets of shared data at one time, and none
+				// unless set. sharedIdle is how long one stays that no preview uses,
+				// 1h unless set.
+				sharedSets?: int & >=0 & <=20
+				sharedIdle?: =~"^[1-9][0-9]*(s|m|h)$"
 				imagePrefixes!: [_, ...] & [...=~"/$"]
 				hosts?: [...string]
 			}
@@ -1783,7 +1788,11 @@ clusters: marina: {
 				baseBranch: "main"
 				eligible: label: "preview"
 				limits: {
-					previews: 2
+					previews: 5
+					// One for the schema of main, and two for pull requests that
+					// change it. They go soon, so that a test of that is short.
+					sharedSets: 3
+					sharedIdle: "10m"
 					imagePrefixes: ["ghcr.io/holos-run/"]
 				}
 			}
