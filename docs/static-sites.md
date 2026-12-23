@@ -10,7 +10,8 @@ cluster, how to turn them on in Git, how to see that they work before anyone
 publishes, and how to publish a test site and open it. It is part of the
 Static_Sites planning project.
 
-A static site is one HTML page that Claude publishes through the cluster's
+A static site is an HTML page, or a whole folder of pages with their styles,
+scripts and images, that Claude publishes through the cluster's
 Holos API, at `https://<site>.<project>.sites.<ingress domain>`. The project's
 owners and editors publish, all its members open every site, and a site can
 name more people by email. Once a cluster offers static sites, every project
@@ -183,6 +184,53 @@ cluster and trusts its certificates.
 5. Open it in a private window as a person with no role in the project. The
    page is refused.
 6. Ask Claude to delete the static site `install-check`.
+
+## What a site can have
+
+| Limit | Value |
+| --- | --- |
+| Files | 1000, with an `index.html` among them |
+| Size of the files, together and unpacked | 10 MiB |
+
+Claude sends the files as they are or as one zip file, such as one that a person
+got from a design tool. Zip a folder and give it to Claude, and ask for a site of
+it. A zip file with a password, a symbolic link or a path that leaves the site is
+refused.
+
+A page loads the other files of its site by a path relative to its own, such as
+`assets/app.js`. An upload that loads one by a path from the root, such as
+`/assets/app.js`, is refused, and the message names the file and the path to use.
+A build tool can have a setting for this: Vite takes `--base=./`. Links between
+the pages work either way.
+
+These do not work in a page, since it is isolated from the reader's sign-in:
+
+- web workers and service workers
+- an app that takes its route from the path of the address. Use hash routes, such
+  as `#/reports`
+- the site's icon in the browser's tab
+
+### How a page gets its files
+
+An isolated page sends no sign-in with what it loads. So holos-api shows a page
+of a site with more than one file below a temporary address, with a random part
+of 128 bits that stands for the reader and that one site. Each file is still
+checked against the reader's role and the site's list. The temporary address
+ends 10 minutes after the reader last had the tab in front of them, or when they
+sign out.
+
+**Until then, whoever has that address can read the files of that site.** It does
+not show in the browser's address bar, holos-api does not log it, and the page
+does not send it to another service as a referrer. The scripts of the page can
+read it. If you log the requests of the ingress Gateway, leave out the paths under
+`/.holos/open/`.
+
+### A site that grows
+
+A site of at most 1 MiB and 100 files runs in a small actor. One that grows past
+that moves to a larger actor on its next publish, and readers have the old
+version until the new one is stored. A site does not move back. The larger actor
+takes 192 MiB of memory while it is awake, and the small one 128 MiB.
 
 ## Limit them to some projects
 

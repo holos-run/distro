@@ -282,8 +282,9 @@ open keeps its old rules, so start a new one.
 
 A person needs nothing else. They ask Claude to publish a page, Claude gets the
 URL with the connector, and a program sends the files. The files never pass
-through the model, so a site of 1 MiB takes seconds. A site has at most 100
-files and 1 MiB in all, and an `index.html`.
+through the model, so a site of 10 MiB takes seconds. A site has at most 1000
+files and 10 MiB in all, and an `index.html`. The program can send them as one
+zip file.
 
 If an upload fails, look at what Claude's program printed:
 
