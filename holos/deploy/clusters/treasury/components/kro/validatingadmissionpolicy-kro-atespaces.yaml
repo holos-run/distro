@@ -39,7 +39,8 @@ spec:
       may '' + request.operation.lowerAscii() + '' Atespace '' + request.name + '',
       and '' + variables.user + '' is neither.'''
     reason: Forbidden
-  - expression: request.operation == 'DELETE' || variables.status || (object.spec.?owners.orValue([]).all(p,
+  - expression: request.operation == 'DELETE' || variables.status || (variables.finalizersOnly
+      && has(object.metadata.deletionTimestamp)) || (object.spec.?owners.orValue([]).all(p,
       (p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')))
       && object.spec.?editors.orValue([]).all(p, ((p == 'user:system:serviceaccount:holos-api:holos-api'
       && object.metadata.name in variables.holosAPI) || (p.startsWith(variables.own)
