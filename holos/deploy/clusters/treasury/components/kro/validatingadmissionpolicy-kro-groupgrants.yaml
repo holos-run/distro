@@ -39,7 +39,8 @@ spec:
       KRO may '' + request.operation.lowerAscii() + '' GroupGrant '' + request.name
       + '', and '' + variables.user + '' is neither.'''
     reason: Forbidden
-  - expression: request.operation == 'DELETE' || variables.status || (object.metadata.name.startsWith('project-')
+  - expression: request.operation == 'DELETE' || variables.status || (variables.finalizersOnly
+      && has(object.metadata.deletionTimestamp)) || (object.metadata.name.startsWith('project-')
       && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g,
       g.startsWith('oidc:/projects/' + object.metadata.name.substring(8) + '/') &&
       size(g) > size('oidc:/projects/' + object.metadata.name.substring(8) + '/')))

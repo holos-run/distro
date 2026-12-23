@@ -7,7 +7,9 @@ package holos
 // v1.6 is the release Istio 1.31 is built against (sigs.k8s.io/gateway-api
 // v1.6.0 in its go.mod; istio.io names v1.6.0 on release-1.31 and v1.6.1 on
 // master). v1.6.3 is the latest patch of that minor; its CRDs differ from
-// v1.6.1's only in description text. Move with Istio, not ahead of it.
+// v1.6.1's only in description text. Move with Istio, not ahead of it. Istio
+// 1.32 is built against v1.7.0 and also runs on v1.6.3: its least versions
+// (pkg/config/schema/gatewayapi/minimumversions.go) are those of 1.31.
 //
 // The standard channel serves ListenerSet as gateway.networking.k8s.io/v1,
 // and TLSRoute as v1 too. Istio 1.31 watches ListenerSet v1 without a
