@@ -68,6 +68,7 @@ var brokerRightsGolden = []string{
 	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
+	"cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch",
 	"holos-api: api.holos.run/capabilities get,list,watch",
 	"holos-broker: apps/statefulsets [holos-broker] get,patch",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
