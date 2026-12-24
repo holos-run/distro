@@ -1864,27 +1864,6 @@ clusters: marina: {
 					imagePrefixes: ["ghcr.io/holos-run/"]
 				}
 			}
-			// Onyx, for the milestone that previews it with the capabilities
-			// alone (milestone-onyx-is-previewed-using-only-capabilities). Each
-			// pull request of an author who may push gets one, beside the preview
-			// of the old controller (components/pr-previews.cue). The two take
-			// room on the same workers, so the source goes when the milestone is
-			// done, until the old controller goes.
-			onyx: {
-				repository: "https://github.com/holos-run/onyx-foss"
-				baseBranch: "holos"
-				eligible: label: "preview"
-				limits: {
-					previews: 3
-					// One for the schema of holos, one for a pull request with a
-					// migration, and one spare. New data takes about 15 minutes.
-					sharedSets: 3
-					sharedIdle: "1h"
-					imagePrefixes: ["ghcr.io/holos-run/"]
-					// The docs that the shared data indexes.
-					hosts: ["holos.run"]
-				}
-			}
 		}
 		// Room for Onyx, the largest app that they are written for: five
 		// containers, 2 CPUs and 8 GiB in one workload.
