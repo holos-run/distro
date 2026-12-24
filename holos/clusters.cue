@@ -2121,11 +2121,12 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
-	// A project's own logs, for the project they are tried in, until the milestone
-	// of See_What_Runs is accepted.
+	// A project's own logs, for the two projects they are tried in, until the
+	// milestone of See_What_Runs is accepted: it checks that neither reads the
+	// other's.
 	providers: holosAPI: capabilities: telemetry: {
 		access: "Limited"
-		projects: ["capability-lab"]
+		projects: ["capability-lab", "practice-manager"]
 		contact: "the platform team"
 	}
 	// The capabilities that a project uses with an object of its own
