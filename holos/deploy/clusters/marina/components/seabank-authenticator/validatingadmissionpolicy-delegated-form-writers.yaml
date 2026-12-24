@@ -72,16 +72,6 @@ spec:
       resources:
       - searchindexes
       scope: Namespaced
-    - apiGroups:
-      - example.holos.run
-      apiVersions:
-      - '*'
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - maintenancewindows
-      scope: Namespaced
   paramKind:
     apiVersion: v1
     kind: ConfigMap

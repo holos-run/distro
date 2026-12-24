@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f03b25b2c2caaf674be63aeec5df9d0a3bdcfcb845a085bc3e4265f12b856c7a",
+  "tree": "e04f248a82c05e901cca68f0c0cda3741f32cc8655082b13a162c30143d2069a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10446,7 +10446,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-project-objects-capabilities.yaml",
       "digest": {
-        "sha256": "9e1dbea1527b088cf102fa8eb3c9e8ecdbe12942ec30d3a055576bbef461618a"
+        "sha256": "c47af63a0a223bac32069e45fae853aeda6e8e47a48173c2db107220aa43ab00"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10470,7 +10470,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "fcdbec898b9c77669348b0566d67f6b3312bca3725dcb4d373dd76e93f7c70d6"
+        "sha256": "979538d309f42c0a611c4c391c42180f255d4985422c91f5e753d5e5c35b48f0"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10518,7 +10518,7 @@
     {
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-git-projects.yaml",
       "digest": {
-        "sha256": "9b723cb1bf9f9ef4faa6de2db7c8a91f4394b29ad2b3a00b660e4dc716f29ad6"
+        "sha256": "c91889c2274ed152213ca4136cc2d7624149f25cfb59ec98cb24e212490e6e7c"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -17710,7 +17710,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "8b0fbb9d01262da1ca5012913951b359dadfd02fed5ac7e54fed97ee57e117fa"
+        "sha256": "acadf106ff0e324490b4f070ef381d126b96fef84782ab6ae9841f76e0700673"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -18070,7 +18070,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writers.yaml",
       "digest": {
-        "sha256": "0b26170c795ffcc3092caf42493004e48c623abe75b96a0ea0620c35c34650a7"
+        "sha256": "0b23bb3f6073c5c837525b58016d0fa8eeb02d8853c9ce559014ec74983c28cf"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -18078,7 +18078,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "00f11d4a993ad3a6fbc206125815a0630aa6f5dc15b83791bc36d5f74f9569b7"
+        "sha256": "cf047fa2626359b35e3a180a2dc73b879f2695e8befda81893a0fdd5d288783f"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
