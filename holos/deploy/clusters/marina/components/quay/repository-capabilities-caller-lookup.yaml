@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: capabilities-caller-lookup
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The image caller-lookup of holos-run/capabilities, private (Capabilities.registry, components/capabilities.cue).
+    name: caller-lookup
+    organizationRef: capabilities
+    visibility: private

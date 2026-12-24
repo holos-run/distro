@@ -45,6 +45,9 @@ Capabilities: {
 			// The program that puts in place what a capability needs in each
 			// project that uses it. Nothing runs it yet.
 			projects: "capabilities-projects"
+			// The program that says which app or agent is behind an actor's token.
+			// Nothing runs it yet.
+			callers: "caller-lookup"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
