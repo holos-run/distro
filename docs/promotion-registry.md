@@ -652,6 +652,15 @@ them:
 
 ate1 promotes by hand, so its two steps are two `Freight`s.
 
+Expect the old Secret to go when the root's sync reaches `quay`, and the new
+token about ten seconds later. In between, Argo CD, Kyverno and Kargo can get
+a 401 from Quay, and each tries again. The grant in `kargo-shared-resources`
+goes last, when the sync reaches `kargo`.
+
+On treasury, on 2026-12-24, the three Secrets had the new token 12 seconds
+after the old one went. No `Application` reported an error and the
+`Warehouse` stayed healthy. The next release was found, promoted and synced.
+
 ### Going back
 
 A `Warehouse` that cannot read `trusted/apps` makes no new `Freight`, so a fix
