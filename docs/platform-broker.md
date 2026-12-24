@@ -221,6 +221,7 @@ cluster: example.holos.run/maintenancewindows list
 cluster: namespaces get,patch
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: rbac.authorization.k8s.io/clusterroles delete
+cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch
 holos-api: api.holos.run/capabilities get,list,watch
 holos-broker: apps/statefulsets [holos-broker] get,patch
 holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch
@@ -607,6 +608,57 @@ kubectl -n holos-broker logs statefulset/holos-broker | grep host_approval
 | `reason` | why a refused one is refused |
 
 This needs holos-broker 0.29.0 or later, and a console that sends approvals.
+
+## The limits that the project's owners raised
+
+An owner of a project claimed in the console raises a limit of the project, such as
+its memory or how many databases it may have, with no pull request to you. **Your
+maximum always wins.** You set the default and the maximum of each limit in
+`claimQuota` of the cluster, in `holos/clusters.cue`
+([A claim's quota](../holos/README.md#a-claims-quota)):
+
+- The broker refuses a raise above the maximum, and the console tells the owner what
+  is used, the limit and the maximum.
+- KRO holds each figure to the default and the maximum again when it writes the
+  `ResourceQuota`, and adds the room for a restore on top. So a root that somebody
+  changed by hand never gives a project more.
+- When you lower a maximum, a project whose owner raised the limit above it goes down
+  to it, within minutes of the sync. What runs keeps running.
+- When you raise a maximum, the owners can use the new room at once.
+
+The broker writes the raises to the root as `spec.limits`, in millicores for CPU, MiB
+for memory and storage, and a number for a count. To see what the owners of a project
+named `demo` raised, and its quota:
+
+```bash
+kubectl get projectroots.console.holos.run demo -o jsonpath='{.spec.limits}'
+```
+
+```bash
+kubectl -n demo describe resourcequota platform-quota-ask-site-owners
+```
+
+The broker reads the figures from the ConfigMap `holos-broker-limits`, which the
+render makes from `claimQuota`. A project claimed in Git takes no raise from the
+console: its limits are the `quota` of its claim, and a pull request changes them.
+
+The broker's log has a line for each limit that is raised, lowered or refused:
+
+```bash
+kubectl -n holos-broker logs statefulset/holos-broker | grep project_limit
+```
+
+| Field | What it has |
+|---|---|
+| `event.name` | `project_limit.raised`, `project_limit.lowered` or `project_limit.refused` |
+| `holos.project` | the project |
+| `holos.limit.figure` | the limit, such as `requests.memory` |
+| `holos.limit.from`, `holos.limit.to` | the limit before, and the one asked for |
+| `holos.limit.maximum` | the maximum of the platform team |
+| `holos.approver` | the ID in the console of the owner who raised it, never their email |
+| `reason` | why a refused one is refused |
+
+This needs holos-broker 0.30.0 or later, and a console that sends the limits.
 
 ## What a release does
 

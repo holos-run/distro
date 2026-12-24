@@ -7251,7 +7251,8 @@ the providers break a rule of `apps.#Check`.
   up, and `displayName` and `description`, the project's name of at most 63
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
-  the hosts outside the cluster that they approved, which the console's
+  the hosts outside the cluster that they approved, and `limits`, the limits
+  that they raised, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
@@ -7286,7 +7287,8 @@ the providers break a rule of `apps.#Check`.
   platform's services in at its databases (A project is closed to the others
   and The platform's callers, under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
-  `claimQuota.default` and `containerDefaults`, the LimitRange first; the
+  `claimQuota.default` and `containerDefaults`, the LimitRange first, and the
+  quota the `limits` of the root, each held to `claimQuota.max`; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
   and editor groups; and the ClusterRole
   `project-root-<name>-kubectl-identity` lets the kubectl impersonator
@@ -9149,7 +9151,10 @@ yet. For up to a minute after the kind arrives, its objects are refused with `st
 unknown for quota`.
 
 A project claimed in the console gets the cluster's default
-(`components/console-project-root`), and one claimed in Git can ask for more.
+(`components/console-project-root`). Its owner raises a limit in the console, up to
+the cap, with no pull request
+([docs/platform-broker.md](../docs/platform-broker.md#the-limits-that-the-projects-owners-raised)).
+One claimed in Git asks for more in its claim, below.
 
 marina raises its cap on `requests.memory` to 16Gi and on `limits.memory` to
 24Gi for the claim `tax-assistant`, in whose namespace a Coder workspace runs
