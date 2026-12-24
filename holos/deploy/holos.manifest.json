@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "084c1298aa444663321c3314a0795111809ec100c4ac0364e74149bf54f41db4",
+  "tree": "c725136ee0a03653a5f734c453b4b5011a994f054bae6e49de0515fca5350681",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -295,6 +295,14 @@
       "path": "clusters/ate1/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
         "sha256": "94a4c2984004b66dd484bb930637c49ec34355fd63eed1724bcd67040ecdbf12"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a918b180937bc0b1c6bd6baaee36a2b6506924de8ee84255df0ab3fc81994196"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -4668,6 +4676,38 @@
       "task": "ate1:metrics-server:slice"
     },
     {
+      "path": "clusters/ate1/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "c87f65b6e5b6548d92798c9cc72fa00f81e610ea0aadc415d0d4b7efd6559cdb"
+      },
+      "component": "ate1:outside-hosts",
+      "task": "ate1:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/ate1/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
+      "digest": {
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
+      },
+      "component": "ate1:outside-hosts",
+      "task": "ate1:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/ate1/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "9f76d77701c8ebacab432985969dc17d67a451b8294ec54eb2e84a47a34ffecd"
+      },
+      "component": "ate1:outside-hosts",
+      "task": "ate1:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/ate1/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a566600af8ac1be76161d1525a383af7c2240ac35018912d5beb1f52a45822f6"
+      },
+      "component": "ate1:outside-hosts",
+      "task": "ate1:outside-hosts:slice"
+    },
+    {
       "path": "clusters/ate1/components/private-ca-bundle/bundle-private-ca.yaml",
       "digest": {
         "sha256": "a166bb7f3394e5ab16b9aa29d3e2bf5f21c0a753afe314f2d062cefd033f4bf1"
@@ -7596,6 +7636,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-outside-hosts.yaml",
+      "digest": {
+        "sha256": "cb9133c64613ab6bbe888b9c8f9d17ddd076210c49a4913ddbcb1ca2c860a35a"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-pr-previews.yaml",
       "digest": {
         "sha256": "ff5536a14f0db4db8665aab678c5212d11a7a16206458aa3a04a9233e49e1297"
@@ -9726,7 +9774,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "ad57f4a1223ffb1fef46a17a91e4cd889a9610724a1befc02fdf78fbf77c02dc"
+        "sha256": "83937c41cfa30b921db654a8f9cc28c71039689c4957640860c72dc6b22ef4e4"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9742,7 +9790,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "a498b7983822aa421fec091a264839f4ae0bbcc4e25bcfbf36cd29820cb0feb6"
+        "sha256": "c454a7ca9169a4c8b14f39906b9421b4fcf9e3f5cce22a7740f537403e50624c"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10694,7 +10742,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "33b508d40cf91c359d8ce44d0dc95c5fb7c79299b31ef6d06f6130fe63535ec6"
+        "sha256": "144bfaa561271b5e7af89f84079fb5bcf8ecd0b1c1dc4f7d6f66b5c842d78d1c"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14746,6 +14794,38 @@
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
+    },
+    {
+      "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "c87f65b6e5b6548d92798c9cc72fa00f81e610ea0aadc415d0d4b7efd6559cdb"
+      },
+      "component": "marina:outside-hosts",
+      "task": "marina:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
+      "digest": {
+        "sha256": "da2c714eb56856e14d535cf9f922731aa0ca608f1dc8272dcec60d53413f7355"
+      },
+      "component": "marina:outside-hosts",
+      "task": "marina:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "9f76d77701c8ebacab432985969dc17d67a451b8294ec54eb2e84a47a34ffecd"
+      },
+      "component": "marina:outside-hosts",
+      "task": "marina:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a566600af8ac1be76161d1525a383af7c2240ac35018912d5beb1f52a45822f6"
+      },
+      "component": "marina:outside-hosts",
+      "task": "marina:outside-hosts:slice"
     },
     {
       "path": "clusters/marina/components/pr-previews/client-pr-previews.yaml",
@@ -20868,6 +20948,14 @@
       "task": "shipyard:argocd-apps:slice"
     },
     {
+      "path": "clusters/shipyard/components/argocd-apps/application-outside-hosts.yaml",
+      "digest": {
+        "sha256": "4263d419726c596c76d4bcbb811ef8773a6c8d9edafcabf76d2b49cb8df60211"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:slice"
+    },
+    {
       "path": "clusters/shipyard/components/argocd-apps/application-private-ca-bundle.yaml",
       "digest": {
         "sha256": "fb4f175dc0dc438b62c66baf40c8dbb28551eb01d6804614b0c8955f004423df"
@@ -22590,7 +22678,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "be3140e9b5a0e47a92c013847a2d2ec725be069accf49620eae839e46eae7e8a"
+        "sha256": "9d226ea205d432a5e29a1c19c76655e24f8f97d735aead3407cf904ebaa4eb62"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22606,7 +22694,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "78ea061af136b4c04da04e6f868b6f10843d17200f901f9c3d91707001edc550"
+        "sha256": "6a9bff74a3509c14a5aa26bbb221b84df706ee8991273940e7fde2cda8278203"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -25810,6 +25898,38 @@
       },
       "component": "shipyard:metrics-server",
       "task": "shipyard:metrics-server:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "c87f65b6e5b6548d92798c9cc72fa00f81e610ea0aadc415d0d4b7efd6559cdb"
+      },
+      "component": "shipyard:outside-hosts",
+      "task": "shipyard:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
+      "digest": {
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
+      },
+      "component": "shipyard:outside-hosts",
+      "task": "shipyard:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "9f76d77701c8ebacab432985969dc17d67a451b8294ec54eb2e84a47a34ffecd"
+      },
+      "component": "shipyard:outside-hosts",
+      "task": "shipyard:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a566600af8ac1be76161d1525a383af7c2240ac35018912d5beb1f52a45822f6"
+      },
+      "component": "shipyard:outside-hosts",
+      "task": "shipyard:outside-hosts:slice"
     },
     {
       "path": "clusters/shipyard/components/private-ca-bundle/bundle-private-ca.yaml",
@@ -30428,6 +30548,14 @@
       "task": "tidepool:argocd-apps:slice"
     },
     {
+      "path": "clusters/tidepool/components/argocd-apps/application-outside-hosts.yaml",
+      "digest": {
+        "sha256": "76158f7717013609cc38da4440701aa95fe4814cc48b7f2a47ea8d9f657acec7"
+      },
+      "component": "tidepool:argocd-apps",
+      "task": "tidepool:argocd-apps:slice"
+    },
+    {
       "path": "clusters/tidepool/components/argocd-apps/application-private-ca-bundle.yaml",
       "digest": {
         "sha256": "04b2137db135eb897e92a5f387af0f976e83b68ec467beaf5789c479fbcf8ed2"
@@ -33308,6 +33436,38 @@
       "task": "tidepool:metrics-server:slice"
     },
     {
+      "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "c87f65b6e5b6548d92798c9cc72fa00f81e610ea0aadc415d0d4b7efd6559cdb"
+      },
+      "component": "tidepool:outside-hosts",
+      "task": "tidepool:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
+      "digest": {
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
+      },
+      "component": "tidepool:outside-hosts",
+      "task": "tidepool:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "9f76d77701c8ebacab432985969dc17d67a451b8294ec54eb2e84a47a34ffecd"
+      },
+      "component": "tidepool:outside-hosts",
+      "task": "tidepool:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a566600af8ac1be76161d1525a383af7c2240ac35018912d5beb1f52a45822f6"
+      },
+      "component": "tidepool:outside-hosts",
+      "task": "tidepool:outside-hosts:slice"
+    },
+    {
       "path": "clusters/tidepool/components/private-ca-bundle/bundle-private-ca.yaml",
       "digest": {
         "sha256": "a166bb7f3394e5ab16b9aa29d3e2bf5f21c0a753afe314f2d062cefd033f4bf1"
@@ -36135,6 +36295,14 @@
       "path": "clusters/treasury/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
         "sha256": "c5c55d2d5f6455a868f572950a0dae82a4400ee4fd1717cd5976a605af1ccc40"
+      },
+      "component": "treasury:argocd-apps",
+      "task": "treasury:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/treasury/components/argocd-apps/application-outside-hosts.yaml",
+      "digest": {
+        "sha256": "bf59b797ee3edc63b59815b6680ebc1e078f1bceea438be851a9d10ba9525352"
       },
       "component": "treasury:argocd-apps",
       "task": "treasury:argocd-apps:slice"
@@ -41442,6 +41610,38 @@
       },
       "component": "treasury:metrics-server",
       "task": "treasury:metrics-server:slice"
+    },
+    {
+      "path": "clusters/treasury/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "c87f65b6e5b6548d92798c9cc72fa00f81e610ea0aadc415d0d4b7efd6559cdb"
+      },
+      "component": "treasury:outside-hosts",
+      "task": "treasury:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/treasury/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
+      "digest": {
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
+      },
+      "component": "treasury:outside-hosts",
+      "task": "treasury:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/treasury/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts-networkpolicies.yaml",
+      "digest": {
+        "sha256": "9f76d77701c8ebacab432985969dc17d67a451b8294ec54eb2e84a47a34ffecd"
+      },
+      "component": "treasury:outside-hosts",
+      "task": "treasury:outside-hosts:slice"
+    },
+    {
+      "path": "clusters/treasury/components/outside-hosts/validatingadmissionpolicybinding-outside-hosts.yaml",
+      "digest": {
+        "sha256": "a566600af8ac1be76161d1525a383af7c2240ac35018912d5beb1f52a45822f6"
+      },
+      "component": "treasury:outside-hosts",
+      "task": "treasury:outside-hosts:slice"
     },
     {
       "path": "clusters/treasury/components/private-ca-bundle/bundle-private-ca.yaml",

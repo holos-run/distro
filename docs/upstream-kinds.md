@@ -30,6 +30,9 @@ The rules of a kind are a `ValidatingAdmissionPolicy` of their own, named
 project's namespace, by a person, an agent, Argo CD or a controller. It does not read the
 `Capability`, so the rules hold also when that is gone.
 
+A kind that names a host outside the cluster also goes on the cluster's lists
+([Hosts outside the cluster](outside-hosts.md)).
+
 ## An example
 
 ```cue

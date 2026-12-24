@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: outside-hosts-networkpolicies
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro","system:serviceaccount:ate-system:ate-controller"])'
+          name: not-exempt
+        - expression: request.operation == 'CREATE' || object.spec != oldObject.spec
+          name: is-new
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - networking.k8s.io
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - networkpolicies
+              scope: Namespaced
+    validations:
+        - expression: variables.egress.all(e, size(e.?to.orValue([])) > 0)
+          message: The NetworkPolicy has an egress rule with no to, which opens a way out of the cluster. Name the pods or the namespaces in to. A project reaches a host outside the cluster by its name, once the host is allowed. Ask your platform team.
+          reason: Forbidden
+        - expression: size(variables.outside) == 0
+          message: The NetworkPolicy opens a way out of the cluster by address. A project reaches a host outside the cluster by its name, once the host is allowed. Ask your platform team.
+          messageExpression: '''The NetworkPolicy '' + object.metadata.name + '' of the project '' + request.namespace + '' opens a way out of the cluster, to '' + variables.outside[0][0] + ''. '' + "A project reaches a host outside the cluster by its name, once the host is allowed. Ask your platform team."'
+          reason: Forbidden
+    variables:
+        - expression: object.spec.?egress.orValue([])
+          name: egress
+        - expression: '[cidr(''10.244.0.0/16''), cidr(''10.96.0.0/12'')]'
+          name: inside
+        - expression: variables.egress.map(e, e.?to.orValue([]).filter(t, has(t.ipBlock) && !variables.inside.exists(n, n.containsCIDR(t.ipBlock.cidr))).map(t, t.ipBlock.cidr)).filter(l, size(l) > 0)
+          name: outside
