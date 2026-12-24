@@ -339,8 +339,8 @@ pins: marina: {
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "6eac8fb"
-			digest:  "sha256:21f9d202a84609d3359a9daf914010f53d539e12fd597cf98852713887a2d377"
+			version: "2a14bc4"
+			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
