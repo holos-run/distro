@@ -45,8 +45,8 @@ Postgres: {
 		// parameters are the settings of the server that a project may change, by
 		// name, or by the start of the name. Off the list are those that name a
 		// file, a program or a library, those of the archive, of TLS and of the log's place,
-		// which are the operator's, and those that can lose data that is
-		// committed, such as fsync. The webhook refuses many of these too, but
+		// which are the operator's, and those that can break the data at a
+		// crash, such as fsync. The webhook refuses many of these too, but
 		// an annotation turns the webhook off.
 		parameters: [
 			// Memory and the planner.
@@ -77,7 +77,9 @@ Postgres: {
 		]
 
 		// fixed are the settings that the webhook writes in each Cluster, with
-		// its values (CloudNativePG 1.30.1), but for those of parameters.
+		// its values (CloudNativePG 1.30.1), but for those of parameters. The webhook
+		// keeps what a Cluster has, so when a release changes one of these,
+		// each server that is there still has the old value: allow both.
 		fixed: {
 			archive_mode:               "on"
 			archive_timeout:            "5min"
@@ -115,7 +117,6 @@ Postgres: {
 			allowed: [
 				"spec.description",
 				"spec.enablePDB",
-				"spec.failoverDelay",
 				"spec.imageName",
 				"spec.primaryUpdateMethod",
 				"spec.resources.limits.cpu",
@@ -166,8 +167,9 @@ Postgres: {
 			most: {
 				"spec.instances":    3
 				"spec.storage.size": size
-				// How long an instance may take to start and to stop, in
-				// seconds. A stop can hold a node's drain.
+				// How long an instance may take to start, to stop and to be
+				// replaced, in seconds. A stop can hold a node's drain.
+				"spec.failoverDelay":        3600
 				"spec.smartShutdownTimeout": 180
 				"spec.startDelay":           3600
 				"spec.stopDelay":            1800
@@ -176,6 +178,9 @@ Postgres: {
 			// hibernation stops the server and keeps its data. reloadedAt has it
 			// read its settings again.
 			annotations: "cnpg.io": ["cnpg.io/hibernation", "cnpg.io/reloadedAt"]
+			// The operator copies these to its pods, and one takes AppArmor's
+			// profile off a container (pkg/specs/pods.go).
+			annotations: "container.apparmor.security.beta.kubernetes.io": []
 			labels: "cnpg.io": []
 			checks: [
 				{

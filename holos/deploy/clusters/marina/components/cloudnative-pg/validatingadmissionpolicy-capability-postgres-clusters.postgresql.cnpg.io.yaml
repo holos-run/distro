@@ -49,7 +49,7 @@ spec:
     name: gone
   - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
       '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
-      ["description","enablePDB","failoverDelay","imageName","primaryUpdateMethod","resources","bootstrap","externalClusters","postgresql","storage","logLevel","affinity","enableSuperuserAccess","maxSyncReplicas","minSyncReplicas","monitoring","postgresGID","postgresUID","primaryUpdateStrategy","probes","replicationSlots","instances","smartShutdownTimeout","startDelay","stopDelay","switchoverDelay"])).map(k,
+      ["description","enablePDB","imageName","primaryUpdateMethod","resources","bootstrap","externalClusters","postgresql","storage","logLevel","affinity","enableSuperuserAccess","maxSyncReplicas","minSyncReplicas","monitoring","postgresGID","postgresUID","primaryUpdateStrategy","probes","replicationSlots","instances","failoverDelay","smartShutdownTimeout","startDelay","stopDelay","switchoverDelay"])).map(k,
       ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''resources''].orValue({}).filter(k,
       !(k in ["limits","requests"])).map(k, ''spec.resources.'' + k).join('', '')),
       (dyn(object)[?''spec''][?''resources''][?''limits''].orValue({}).filter(k, !(k
@@ -236,7 +236,11 @@ spec:
       || (type(dyn(object)[?''spec''][?''storage''][?''size''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''storage''][?''size''].value())).isGreaterThan(quantity(''20Gi''))
       : isQuantity(string(dyn(object)[?''spec''][?''storage''][?''size''].value()))
       && !quantity(string(dyn(object)[?''spec''][?''storage''][?''size''].value())).isGreaterThan(quantity(''20Gi''))))
-      ? '''' : "spec.storage.size may be at most 20Gi"), ((!dyn(object)[?''spec''][?''smartShutdownTimeout''].hasValue()
+      ? '''' : "spec.storage.size may be at most 20Gi"), ((!dyn(object)[?''spec''][?''failoverDelay''].hasValue()
+      || (type(dyn(object)[?''spec''][?''failoverDelay''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''failoverDelay''].value())).isGreaterThan(quantity(''3600''))
+      : isQuantity(string(dyn(object)[?''spec''][?''failoverDelay''].value())) &&
+      !quantity(string(dyn(object)[?''spec''][?''failoverDelay''].value())).isGreaterThan(quantity(''3600''))))
+      ? '''' : "spec.failoverDelay may be at most 3600"), ((!dyn(object)[?''spec''][?''smartShutdownTimeout''].hasValue()
       || (type(dyn(object)[?''spec''][?''smartShutdownTimeout''].value()) == int ?
       !quantity(''0'').add(int(dyn(object)[?''spec''][?''smartShutdownTimeout''].value())).isGreaterThan(quantity(''180''))
       : isQuantity(string(dyn(object)[?''spec''][?''smartShutdownTimeout''].value()))
@@ -279,6 +283,12 @@ spec:
   - expression: '[(dyn(object).metadata[?''annotations''].orValue({}).filter(k, (k.split(''/'')[0]
       == ''cnpg.io'' || k.split(''/'')[0].endsWith(''.cnpg.io'')) && !(k in ["cnpg.io/hibernation","cnpg.io/reloadedAt"])
       && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {})[k] == dyn(object).metadata.annotations[k])).map(k, ''the annotation ''
+      + k).join('', '')), (dyn(object).metadata[?''annotations''].orValue({}).filter(k,
+      (k.split(''/'')[0] == ''container.apparmor.security.beta.kubernetes.io'' ||
+      k.split(''/'')[0].endsWith(''.container.apparmor.security.beta.kubernetes.io''))
+      && !(k in []) && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
       : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
       : {})[k] == dyn(object).metadata.annotations[k])).map(k, ''the annotation ''
       + k).join('', '')), (dyn(object).metadata[?''labels''].orValue({}).filter(k,

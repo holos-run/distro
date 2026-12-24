@@ -126,11 +126,18 @@ In a `Cluster`:
 - `postgresql.parameters` for memory, the planner, connections, time limits, vacuum, the
   write-ahead log and what is logged. `postgresql.synchronous`. `postgresql.pg_hba` with
   the one line `hostnossl all all all reject`, which refuses a client without TLS.
-- The annotation `cnpg.io/hibernation: "on"`, which stops the server and keeps its data.
+- `description`, `logLevel`, `primaryUpdateMethod`, `failoverDelay`, and the time to start and
+  stop: `startDelay`, `stopDelay`, `smartShutdownTimeout` and `switchoverDelay`.
+- The annotation `cnpg.io/hibernation: "on"`, which stops the server and keeps its data, and
+  `cnpg.io/reloadedAt`.
 
-In a `DatabaseRole`: `inRoles` takes `pg_read_all_data` and `pg_write_all_data` alone.
+In a `DatabaseRole`: `cluster`, `name`, `login`, `inherit`, `createdb`, `comment`,
+`connectionLimit`, `validUntil`, `passwordSecret`, `disablePassword`,
+`databaseRoleReclaimPolicy`, and `inRoles` with `pg_read_all_data` and `pg_write_all_data`
+alone.
 
-The platform picks the image, and gives no superuser. The other kinds of CloudNativePG,
+The platform picks the image. No login of an app may be a superuser. But who may run commands in the
+server's pod (`kubectl exec`) is its superuser there: do not change the server that way. The other kinds of CloudNativePG,
 such as `Pooler`, are the platform's. A refusal names each field. Tell the person what it
 says, and do not try another project.
 

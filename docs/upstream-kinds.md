@@ -124,10 +124,17 @@ ones to allow under upstream's domain, and leave the rest refused.
    project's namespace. KRO is one, for a `Cluster` behind a `Database`. Do not exempt Argo CD, or a
    controller that writes what a project tells it to.
 8. Put such a controller in `makers` of `#CapabilityAdmission` too. A project that may use the platform's own kind,
-   such as a `Database`, need not have the upstream capability, and the controller could not make the object there.
+   such as a `Database`, need not have the upstream capability, and the controller could not make the object there. It still needs the `Capability` object: while that is
+   missing, every create of the kind is refused. So make the `Capability` before the rules, or together with them.
 
 The kind's own controller needs no exemption to write the status, the metadata or a
 finalizer. If it writes the spec, its writes have to obey the rules, or it has to be exempt.
+
+A webhook keeps the value that an object has. So when a release changes a default, keep the old value in `values`
+beside the new one, or the owner of an older object cannot change it.
+
+A controller can also copy annotations of other domains to its pods, such as AppArmor's. Search its code for
+them, and add their domain to `annotations`.
 
 A new rule also holds for the objects that are there. The next change of the spec of one that breaks it is
 refused, and nothing stops what already runs. List the objects before you make a rule stricter.

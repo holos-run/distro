@@ -178,6 +178,7 @@ func TestPostgres(t *testing.T) {
 		{"a priority", "Cluster", cluster(`,"priorityClassName":"system-node-critical"`), "a project may not set spec.priorityClassName"},
 		{"metadata for its pods", "Cluster", cluster(`,"inheritedMetadata":{"labels":{"istio.io/dataplane-mode":"none"}}`), "a project may not set spec.inheritedMetadata"},
 		{"volumes for its pods", "Cluster", cluster(`,"projectedVolumeTemplate":{"sources":[]}`), "a project may not set spec.projectedVolumeTemplate"},
+		{"a long wait for a new primary", "Cluster", cluster(`,"failoverDelay":86400`), "spec.failoverDelay may be at most 3600"},
 		{"a long stop", "Cluster", cluster(`,"stopDelay":86400`), "spec.stopDelay may be at most 1800"},
 		{"updates by hand", "Cluster", cluster(`,"primaryUpdateStrategy":"supervised"`), "spec.primaryUpdateStrategy may only be unsupervised"},
 		{"a monitor", "Cluster", cluster(`,"monitoring":{"enablePodMonitor":true}`), "spec.monitoring.enablePodMonitor may only be false"},
@@ -254,6 +255,9 @@ func TestPostgres(t *testing.T) {
 		{"hibernation", put(good, func(o map[string]any) { setAnnotation(o, "cnpg.io/hibernation", "on") }), ""},
 		{"a restart", put(good, func(o map[string]any) { setAnnotation(o, "kubectl.kubernetes.io/restartedAt", "now") }), ""},
 		{"a patch of its pods", put(good, func(o map[string]any) { setAnnotation(o, "cnpg.io/podPatch", "[]") }), "the annotation cnpg.io/podPatch"},
+		{"no AppArmor", put(good, func(o map[string]any) {
+			setAnnotation(o, "container.apparmor.security.beta.kubernetes.io/postgres", "unconfined")
+		}), "the annotation container.apparmor.security.beta.kubernetes.io/postgres"},
 		{"no checks", put(good, func(o map[string]any) { setAnnotation(o, "cnpg.io/validation", "disabled") }), "the annotation cnpg.io/validation"},
 		{"no archive", put(good, func(o map[string]any) { setAnnotation(o, "cnpg.io/skipWalArchiving", "enabled") }), "the annotation cnpg.io/skipWalArchiving"},
 		{"no check of the archive", put(good, func(o map[string]any) { setAnnotation(o, "cnpg.io/skipEmptyWalArchiveCheck", "enabled") }), "the annotation cnpg.io/skipEmptyWalArchiveCheck"},

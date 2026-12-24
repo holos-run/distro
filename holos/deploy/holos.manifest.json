@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c7eb9fe0a415ab5f09b4677019e2cfcd59109e32bdc5370642a2c48b7f6ac8b1",
+  "tree": "ce400a6b3ef57bba96ae47013bc8c567713d0f5cc73468f5ab755c2f42a8da4a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9638,7 +9638,7 @@
     {
       "path": "clusters/marina/components/cloudnative-pg/validatingadmissionpolicy-capability-postgres-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "fdb7f6b667429fd1f32ac65fbd5abc8a8340d2f569c9a147032d6e72279931af"
+        "sha256": "e3634a905814cfb03e9909e2d59dae8f70b46699c1ac26d121679c72f50ef0c5"
       },
       "component": "marina:cloudnative-pg",
       "task": "marina:cloudnative-pg:slice"
