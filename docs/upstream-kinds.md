@@ -1,0 +1,197 @@
+---
+# A maintainer page: kept off holos.run (the docsite contract).
+docsite: false
+---
+
+# Hand an upstream kind to projects
+
+This page is for a platform engineer. It says how to let projects use a kind that
+another project wrote, such as CloudNativePG's `Cluster`, with limits on what they
+may write in it.
+
+A project gets the upstream object itself, in its own namespace. The platform does not
+put a kind of its own in front of it, so a project reads upstream's documentation and
+uses all that the platform allows. But an upstream kind was not written for many teams on one
+cluster. A field of it can name another namespace, a node, an image or an address. So
+each kind that a project may write comes with rules.
+
+## The parts
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| The `Capability` | Says who may use the kind, and tells people how | `capabilities` of `providers: holosAPI` in `holos/clusters.cue` |
+| `#CapabilityAdmission` | Holds a project that may not use the capability | `holos/components/capability-admission.cue` |
+| `rules`, of the shape `#KindRules` | Say what a project may write in the kind | `holos/components/kind-rules.cue` |
+| The project roles | Let owners and editors write the kind, and viewers read it | The same `#CapabilityAdmission`, for each kind with rules |
+| The Git lists | Let a project keep the object in its repository | `#ProjectKinds` in `holos/manifests.cue`, and `Contracts` |
+
+The rules of a kind are a `ValidatingAdmissionPolicy` of their own, named
+`capability-<capability>-<resource>.<group>`. The API server asks it at each write in a
+project's namespace, by a person, an agent, Argo CD or a controller. It does not read the
+`Capability`, so the rules hold also when that is gone.
+
+## An example
+
+```cue
+_Resources: #Resources & (#CapabilityAdmission & {
+	capability: "widgets"
+	contact:    "the widgets team"
+	resources: [{group: "example.com", resource: "widgets"}]
+	rules: "widgets.example.com": {
+		version: "v1"
+		allowed: ["spec.color", "spec.parts[].name"]
+		required: ["spec.color"]
+		values: {
+			"spec.public": [false]
+			// What the definition fills in.
+			"spec.logLevel": ["info"]
+		}
+		most: {"spec.size": "20Gi", "spec.replicas": 3}
+		scale: "spec.replicas"
+		annotations: "example.com": ["example.com/pause"]
+		labels: "example.com": []
+	}
+}).out
+```
+
+A refusal names each field, its limit and whom to ask. All of the faults are in one
+message:
+
+```text
+The project acme cannot use the capability widgets on the cluster marina in this way:
+a project may not set spec.nodeName; spec.color is required; spec.size may be at most
+20Gi. Ask the widgets team.
+```
+
+| Rule | What it says |
+| --- | --- |
+| `version` | The version of the kind that the paths are for. A write through another version is refused. |
+| `allowed` | The only fields that a project may set, with those of `required`, `values`, `most` and `scale`. |
+| `refused` | Fields that a project may not set. Use it inside an allowed field, or without `allowed`. |
+| `required` | Fields that have to be set, in each element of a list. |
+| `values` | The values that a field may have, when it is set. |
+| `most` | The most that a field may be, a number or a quantity, when it is set. |
+| `scale` | The field that `kubectl scale` writes. Without it, a project cannot scale the object that way. |
+| `annotations`, `labels` | Those that a project may set, for each domain. Other domains are free. |
+| `checks` | What the rules above cannot say, in CEL, with a message. |
+| `exempt` | ServiceAccounts that the rules do not hold. |
+
+A path starts at the top of the object. `[]` after a list stands for each element.
+`values` and `most` allow a field to be absent. Add it to `required` when its absence
+is not safe, for example because upstream's own default is not.
+
+## The list to follow for each kind
+
+### 1. Read the kind for ways out of the project
+
+Read upstream's API reference and the controller's code, and look for a field that:
+
+- names a namespace, or an object that can be in another one, or selects across namespaces;
+- takes a pod template, an image, a command, a volume or a ServiceAccount;
+- picks a node, a tolerance, a priority, a storage class or a load balancer;
+- gives an address that the controller itself calls, or follows a redirect to one;
+- reads a file of the controller, or a Secret with the controller's own rights;
+- gives a role with more rights, such as a database's superuser;
+- turns off a protection, or asks for size, copies or time.
+
+Look also at the annotations that the controller reads. No schema shows them. List the
+ones to allow under upstream's domain, and leave the rest refused.
+
+### 2. Write the rules
+
+1. Use `allowed`. A field that a later release adds is then refused until someone reads
+   it. Leave it out only when no other field of the kind can give access.
+2. Name the smallest field that a project needs. An allowed field allows all that is in it.
+3. Add each default of the definition to `values`, with the value that upstream puts
+   there. The API server fills defaults in before it asks the rules, and the rules
+   cannot tell a default from what a project wrote. Name each field of an object, and not the object.
+   `TestKindRulesFields` lists the ones that you missed.
+4. Do the same for what a mutating webhook of the controller fills in. Only a test on a
+   cluster shows these.
+5. Do the same for what the platform adds, such as a mutating policy that puts a
+   backup plugin in each object. The rules see those fields too.
+6. In `checks`, read the object as `dyn(object)`. Put `int()` around a number that comes
+   from an optional before you do arithmetic with it.
+7. Put a controller in `exempt` when it writes the platform's own objects of the kind in a
+   project's namespace. KRO is one, for a `Cluster` behind a `Database`. Do not exempt Argo CD, or a
+   controller that writes what a project tells it to.
+
+The kind's own controller needs no exemption to write the status, the metadata or a
+finalizer. If it writes the spec, its writes have to obey the rules, or it has to be exempt.
+
+A new rule also holds for the objects that are there. The next change of the spec of one that breaks it is
+refused, and nothing stops what already runs. List the objects before you make a rule stricter.
+
+### 3. Limit how many
+
+Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
+The platform sets a project's quota in one place, `claimQuota`, so add the kind there.
+Set the number together with the sizes in `most`: the most that a project can take is
+the one multiplied by the other.
+
+### 4. Give the rights
+
+`#CapabilityAdmission` makes two ClusterRoles for the kinds with rules,
+`capability-<capability>-edit` and `capability-<capability>-view`. Kubernetes adds them
+to its own `admin`, `edit` and `view`, which a project's owners, editors and viewers have.
+
+- Look for upstream's own roles with a label `rbac.authorization.k8s.io/aggregate-to-*`.
+  They can give projects other kinds of the same operator, which have no rules. Remove the label from those.
+- Do not add a kind to a project role before its rules are on the cluster.
+
+### 5. Let a project keep it in Git
+
+There are two forms of project, and each has its own list:
+
+- **A project that is claimed in Git** may hold the kinds of `#ProjectKinds`
+  (`holos/manifests.cue`). Add the kind with its group and the reason. Give it an entry in
+  `holos/resources.cue`, or the render does not take it.
+- **A project that is claimed in the console** may hold the kinds of `Contracts` that say
+  `git: true`. Declare the kind in the component that installs it, on the clusters that have it:
+
+  ```cue
+  Contracts: Widget: {
+  	group:     "example.com"
+  	resource:  "widgets"
+  	adminRole: "capability-widgets-edit"
+  	git:       true
+  }
+  ```
+
+  A kind in `Contracts` is written from the console by a project's owners alone, so a form
+  of the console for editors does not write it.
+
+Argo CD writes with rights of its own. So `git: true` is safe only when the rules stop
+everything that the project's owners may not do themselves. A refusal shows in the Application as a failed sync,
+with the same message.
+
+### 6. Tell people how to use it
+
+The capability's `instructions` are what a person or an agent reads
+(`GetCapability`). Put in them:
+
+1. the fields that a project may set, each with its limit;
+2. a whole example that the rules accept, which you ran as it stands;
+3. how to see that it works, and how to connect to it;
+4. what happens to the data when someone deletes it;
+5. whom to ask for more.
+
+The refusals and the instructions name the same fields, so change them together.
+
+### 7. Test it
+
+| Test | What it finds | How |
+| --- | --- | --- |
+| `TestKindRulesFields` | A field in the rules that the definition does not have, and a default that the rules refuse | Reads the committed render of each cluster |
+| `TestKindRules` | A rule that lets too much through, in a real API server | Add cases for the new kind, one for each way out of step 1 |
+| On a cluster | What webhooks and controllers fill in | Apply the example of the instructions as an editor, with `kubectl` and from Git |
+
+`TestKindRules` needs `KUBEBUILDER_ASSETS`; CI's Admission policies job runs it.
+Run both tests again at each upgrade of the operator. A new default fails
+`TestKindRulesFields`, and a new field is refused by `allowed`.
+
+## A kind of a group that ends in .k8s.io
+
+`#CapabilityAdmission` and the definition of the `Capability` both refuse such a group, since most of
+them are Kubernetes' own. A kind such as COSI's `BucketClaim` (`objectstorage.k8s.io`)
+needs a named exception in both.

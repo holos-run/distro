@@ -1,0 +1,30 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capability-maintenance-windows-change
+spec:
+    matchResources:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - example.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - maintenancewindows
+                - maintenancewindows/scale
+              scope: Namespaced
+    paramRef:
+        name: maintenance-windows
+        namespace: holos-api
+        parameterNotFoundAction: Allow
+    policyName: capability-maintenance-windows
+    validationActions:
+        - Deny

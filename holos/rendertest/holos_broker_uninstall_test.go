@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -32,29 +31,11 @@ import (
 // the kro component runs and setup-envtest's binaries, and cue; without them
 // it skips, unless KRO_CONTROLLER_ENVTEST=1.
 func TestHolosBrokerUninstall(t *testing.T) {
-	need := func(format string, args ...any) {
-		t.Helper()
-		if os.Getenv(kroControllerVar) == "1" {
-			t.Fatalf(kroControllerVar+"=1 and "+format, args...)
-		}
-		t.Skipf(format+" (set "+kroControllerVar+"=1 to fail)", args...)
-	}
-	assets := envtestAssets()
-	if assets == "" {
-		need("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)")
-	}
-	if _, err := exec.LookPath("cue"); err != nil {
-		need("cue is not on PATH")
-	}
+	kroObjs := committed(t, "kro")
+	assets, bin := kroForTest(t, kroObjs)
 	t.Parallel()
 
-	kroObjs := committed(t, "kro")
 	rootObjs := committed(t, "console-project-root")
-	image := fmt.Sprint(field(findKind(t, kroObjs, "Deployment", "kro"), "spec", "template", "spec", "containers").([]any)[0].(map[string]any)["image"])
-	bin, err := imageBinaryRetry(t, image, "kro", kroController)
-	if err != nil {
-		need("KRO's controller from %s: %v", image, err)
-	}
 
 	// marina without the broker: what its commit changes for KRO.
 	clusters, err := os.ReadFile("../clusters.cue")

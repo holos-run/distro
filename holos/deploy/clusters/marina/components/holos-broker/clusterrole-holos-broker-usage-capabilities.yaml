@@ -13,3 +13,9 @@ rules:
         - staticsites
       verbs:
         - list
+    - apiGroups:
+        - example.holos.run
+      resources:
+        - maintenancewindows
+      verbs:
+        - list

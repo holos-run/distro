@@ -453,6 +453,21 @@ _Resources: #Resources & {
 					}
 				},
 				{
+					// Who may reach the project's databases: the project
+					// and the platform's services that a database needs, as in
+					// a ProjectClaim's namespace.
+					id: "databaseCallers"
+					template: {
+						apiVersion: "security.istio.io/v1"
+						kind:       "AuthorizationPolicy"
+						metadata: {
+							name:      R.names.databaseCallers
+							namespace: NS
+						}
+						spec: (ProjectCallers.databases.#Spec & {namespace: NS}).out
+					}
+				},
+				{
 					// The owner and the editor group, as the kubectl Backend
 					// forwards them: a ProjectClaim's GroupGrant. The viewer
 					// group has no kubectl access, so it is not

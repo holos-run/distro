@@ -31,7 +31,7 @@ Monitoring: {
 	enabled: Takes["kube-prometheus-stack"]
 
 	// namespace holds the operator, Prometheus, Alertmanager and
-	// kube-state-metrics. It is outside the mesh, as the other webhooks'
+	// kube-state-metrics. It is outside the mesh, as most of the webhooks'
 	// namespaces are, and Prometheus reaches a meshed pod's metrics in plain
 	// text, which ztunnel lets through where no policy says otherwise.
 	namespace: "monitoring"

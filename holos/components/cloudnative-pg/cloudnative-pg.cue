@@ -17,7 +17,7 @@ import "encoding/yaml"
 let Pins = Cluster.pins.cloudNativePG
 
 // Webhook is the Service that serves both webhook configurations.
-let Webhook = {name: "cnpg-webhook-service", namespace: "cnpg-system"}
+let Webhook = {name: "cnpg-webhook-service", namespace: ProjectCallers.operator.namespace}
 
 // webhookCertDir is the chart's mount of the webhook-certificates volume.
 let webhookCertDir = "/run/secrets/cnpg.io/webhook"
@@ -155,6 +155,10 @@ holos: spec: tasks: (#HelmTasks & {
 					name:      "cloudnative-pg"
 					namespace: Webhook.namespace
 				}
+				// The pod alone is in the mesh, so the policy of a project's
+				// databases can name the operator (ProjectCallers). Its webhook
+				// still answers the API server, which is outside the mesh.
+				spec: template: metadata: labels: Istio.ambient
 				spec: template: spec: volumes: [{
 					name: "webhook-certificates"
 					secret: {

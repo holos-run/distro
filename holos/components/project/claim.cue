@@ -504,6 +504,17 @@ import (
 			}
 		}
 
+		// The platform's services that a database of the project needs, let in
+		// at its instances by name (ProjectCallers, components/project-callers.cue),
+		// whether or not it has a database yet.
+		AuthorizationPolicy: (ProjectCallers.databases.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: (ProjectCallers.databases.#Spec & {namespace: NAME}).out
+		}
+
 		// The project's Quay organization, named for it, with a team synced
 		// from each of its groups by claim, and platformowners, as every
 		// organization has (Quay.ownersTeam). In the project's namespace:

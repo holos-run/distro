@@ -1180,7 +1180,7 @@ entries have no hand step.
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
 | `ztunnel` | Ambient's node proxy on every worker |
-| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, with its CRDs and its webhooks; no `Cluster` |
+| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
@@ -1220,6 +1220,7 @@ entries have no hand step.
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `console-project-root` | On a cluster that names it with `kro` (marina and shipyard), the `ResourceGraphDefinition` `project-root` of the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of a console project, and its three admission policies; KRO's role for the kind and the guard of its children are the `kro` component's (KRO, The ProjectRoot definition, below) |
 | `holos-broker` | On a cluster that names it with `kro`, `console-project-root`, `delegatedWrites.enabled` and its pin (marina and shipyard), the platform broker of holos-run/agent's release that `pins.holosBroker` names, by digest, in `holos-broker` (restricted, not in the mesh): one StatefulSet replica, its ServiceAccount and status ConfigMap, the empty Secret `holos-broker-provisioning` whose data Argo CD ignores, which a Cluster Admin applies the enrollment token to with the console's one kubectl command, its egress policy (DNS, the console and the Holos enrollment and uplink hosts on 443, the Kubernetes API, the two delegated-write Backends, nothing else), the `ClaimPolicy` kind in `console.holos.run` and the cluster's policy (`broker.claimPolicy` in `clusters.cue`), its rights, and the `ValidatingAdmissionPolicy` `holos-broker-namespace-label` that holds its patch of a Namespace to the one label `console.holos.run/adopt`, and `holos-broker-adopt-label` that lets nobody else set it: the broker marks with it a namespace made by hand that a project's owner handed over, once it holds the marker ConfigMap `holos-project-adoption`, and `kro-child-guard` then lets KRO take the namespace over; unless the cluster sets `broker.emergencyUpdate: false`, the broker may also change the image of its own StatefulSet for an emergency update that Holos's offline release key signed: the `Role` and `ValidatingAdmissionPolicy` `holos-broker-emergency-update` let it change that image and nothing else, its Application ignores the image while the broker's field manager of that name owns it, and the broker moves back to git's pin once git pins a version the update does not replace; rendertest's `TestHolosBrokerRBAC` holds its rights to a golden list (`components/holos-broker.cue`). `docs/platform-broker.md` is the guide to install, operate and uninstall it |
+| `maintenance-windows` | The example of a capability that a platform team makes, on marina alone, limited to one test project and off until its owner enables it: the `ResourceGraphDefinition` `maintenance-windows` of the namespaced kind `MaintenanceWindow` in `example.holos.run`, which KRO expands into one ConfigMap, KRO's role for the kind, the roles that give it to a project's owners, editors and viewers, and its admission policy; nothing acts on the ConfigMap ([docs/your-own-capability.md](../docs/your-own-capability.md)) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -2581,7 +2582,7 @@ chart 0.29.1, in `cnpg-system`, watching every namespace. It renders no
 volume comes from the default class, `ceph-rbd`. The operator is a
 Deployment with no tolerations, so the control plane's taint keeps it, and
 every PostgreSQL pod it makes, on the workers. Its pods meet the restricted
-Pod Security standard, so `cnpg-system` needs no label. The chart's
+Pod Security standard, so `cnpg-system` needs no label for that. The chart's
 PodMonitor is on where the cluster takes `kube-prometheus-stack`, and one more,
 `platform-databases`, scrapes the platform's own databases (Monitoring, above).
 Its Grafana dashboard is off.
@@ -2601,6 +2602,14 @@ their `caBundle`, and nothing else writes it. The root does not change when
 the certificate is renewed, and the operator reloads the files when the
 kubelet updates them. The operator reads the variable before its
 ConfigMap, so it cannot go in `config.data`.
+
+The operator's pod alone is in the mesh, by the label
+`istio.io/dataplane-mode: ambient` on the Deployment's pod template. It reads
+each instance's status on port 8000 and never calls a `Cluster` ready without
+it, and an `AuthorizationPolicy` in a project can name only a caller in the
+mesh (The platform's callers, under Projects, below). The API server, which is
+outside the mesh, still reaches the webhooks on the same pod: no policy selects
+it.
 
 It needs only cert-manager and `private-ca` before it.
 
@@ -6581,10 +6590,10 @@ and the cluster's `clair` block in `clusters.cue` the settings.
   `trusted/apps`, has no scan.
 - **What it knows.** `clair.sources` are the sources it imports every six hours:
   Alpine, Debian and Ubuntu, the languages' (`osv`), and the scores of the
-  National Vulnerability Database. The languages' come once a day, when Clair ends
-  and starts again: it reads their sources only at its start, as long as OSV's list
-  of them stays the same. So one restart a day is normal, and an image in work then
-  is scanned a little later. **The packages of an image of any other
+  National Vulnerability Database. Clair ends every six hours and starts again,
+  since it reads the languages' sources only at its start, as long as OSV's list
+  of them stays the same. So four restarts a day are normal, and an image in work
+  then is scanned a little later. **The packages of an image of any other
   distribution get no finding at all**, and the scan does not say so. That holds
   for Red Hat's images: their source needs more than 4 GiB of memory. Clair also
   gives no severity to some flaws, such as those of Go's standard library, and
@@ -6619,6 +6628,14 @@ curl -s -u "$robot:$token" "https://quay.$domain/api/v1/repository/$repository/m
 and **also for the index of an image for more than one platform**, which is the
 digest that people pin. Ask for the manifest of each platform in the index instead.
 
+An image can be `failed` for good. Clair gives up on one that holds a CycloneDX
+file (`*.cdx.json`) with no root component, for example. Quay keeps only the status
+code, and the reason is in Clair's log:
+
+```sh
+kubectl -n clair logs deploy/clair | grep $digest
+```
+
 #### How old the data is
 
 A scan with the data of last month is not a clean scan. Clair writes down when
@@ -6635,7 +6652,9 @@ kubectl -n clair exec clair-db-1 -c postgres -- psql -d clair -c 'SELECT updater
 ```
 
 One source can fail while the rest go on, and Clair tries it again six hours
-later. A source that Clair no longer has, such as one taken out of
+later, when it starts again. Two of the languages can fail each other in the first
+import, with a `deadlock` in `last_error`. To try again at once, restart it:
+`kubectl -n clair rollout restart deploy/clair`. A source that Clair no longer has, such as one taken out of
 `clair.sources`, keeps its row and ages. Delete the row:
 
 ```sh
@@ -6705,7 +6724,7 @@ kubectl -n quay exec quay-db-1 -c postgres -- psql -d quay -c 'DELETE FROM manif
 
 Set the cluster's `clair` pin to the new tag and its index digest, and read the
 release notes for a new version of the indexer, after which Quay sends every image
-again. See if the languages' sources still need the daily restart
+again. See if the languages' sources still need the restart
 (`updater/osv` in claircore, `StatusNotModified`). `clair-data.sh` reads two things that no release promises: the first fields
 of each line of an export, and the table `updater_status`. Try it with the new
 version before an offline cluster takes it.
@@ -6921,7 +6940,9 @@ is not there to ask whether a project may use it. `#CapabilityAdmission`
 (`components/capability-admission.cue`) makes a rule that the API server asks
 in its place, a `ValidatingAdmissionPolicy` with two bindings. Add it to the
 component that installs the kinds, and not to what registers the capability in
-`clusters.cue`, so the rule stays when the registration goes:
+`clusters.cue`, so the rule stays when the registration goes. The component
+`maintenance-windows` is a whole example, and
+[Offer a capability of your own](../docs/your-own-capability.md) is its guide:
 
 ```cue
 _Resources: #Resources & (#CapabilityAdmission & {
@@ -6966,6 +6987,12 @@ everyone, Argo CD and agents included:
 
 rendertest's `TestCapabilityAdmission` checks each cell of the table in a real
 API server.
+
+A kind that another project wrote, such as CloudNativePG's `Cluster`, needs
+limits on what a project may write in it too. `rules` of the same definition
+sets them, and makes the project roles of the kind
+([docs/upstream-kinds.md](../docs/upstream-kinds.md), with a list to follow for
+each kind).
 
 ### KRO
 
@@ -7050,6 +7077,8 @@ the providers break a rule of `apps.#Check`.
   instance labels they carry, refuses them for any other kind of instance,
   and holds them to the workspace's own namespace; and `KRO.platformCRDs`
   adds its CRD to the ones `kro-crd-guard` admits ([docs/coder.md](../docs/coder.md)).
+  A definition of the platform team's own names its CRD in `KRO.teamCRDs`, as
+  `maintenance-windows` does (`components/maintenance-windows.cue`).
 
   On every cluster that runs KRO, `KRO.ownedChildren` adds the Machine Room
   agent's ServiceAccount, StatefulSet and NetworkPolicy, for a `HolosAgent`
@@ -7150,7 +7179,9 @@ the providers break a rule of `apps.#Check`.
   namespace to what a claim's gets (the Platform_Broker_Agent
   planning project, the-project-root-composition-in-full): the Namespace is
   in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
-  `holos.run/project`; the `ResourceQuota` `platform-quota-ask-site-owners`
+  `holos.run/project`; the `AuthorizationPolicy` `platform-callers-databases`
+  lets the platform's services in at its databases (The platform's callers,
+  under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
   `claimQuota.default` and `containerDefaults`, the LimitRange first; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
@@ -7665,7 +7696,7 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
 
 - **What runs.** The chart's controller, management controller, webhook
   server, API server and hourly garbage collector, in `kargo`, restricted
-  and outside the mesh, as the other webhooks are, but for the API server's
+  and outside the mesh, as most of the platform's webhooks are, but for the API server's
   pod (The web UI, below), and on a cluster that promotes its external
   webhooks server (Quay's webhook, below). Projects, Warehouses and Stages are written in the render, or with
   `kubectl`, by a cluster admin. The chart's two namespaces of its own,
@@ -7925,6 +7956,9 @@ Q66), and on any other cluster it renders nothing:
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
   Where the claim has a `displayName` or a `description`, the namespace has it
   as the annotation `holos.run/display-name` or `holos.run/description`.
+- **The platform's callers**: the `AuthorizationPolicy`
+  `platform-callers-databases` in it, which lets the platform's services in at
+  the project's databases by name (The platform's callers, below).
 - **The console**, on a cluster with the platform broker: the claim's ID, name,
   description and members, in the ConfigMap `holos-broker-git-projects`, which
   the broker reports unless the cluster sets `broker.reportGitProjects: false`
@@ -8026,6 +8060,41 @@ viewer group, whose members have Quay, and nothing else of the project. `project
 `sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
+
+**The platform's callers.** The services of the platform that call into
+projects are each let in by name, at the servers that expect them and on the
+ports they use. `ProjectCallers` (`components/project-callers.cue`) holds the
+names:
+
+| Caller | Its identity | Let in at |
+| --- | --- | --- |
+| CloudNativePG's operator | `cnpg-system/cloudnative-pg` | every PostgreSQL instance of a project, on its status port, 8000 |
+| Substrate's egress gateway, which carries the apps on Agent Substrate, on a cluster with the Holos API's actors | `ate-system/atenet-egress` | a project's PostgreSQL instances on 5432, and its caches on 6379 |
+| The ingress gateway | the Gateway's own | the project's sign-in proxy (A claim's route, below) |
+
+- **Databases.** Each project's namespace has the one policy
+  `platform-callers-databases`, a claim's from the component `project` and a
+  console project's from its `ProjectRoot`. It selects the pods labelled
+  `cnpg.io/podRole: instance`, which CloudNativePG puts on every instance, so
+  it holds for a `Cluster` that the project writes as for one that the
+  platform makes.
+- **Caches.** Valkey's pods share no label, so each cache has its own policy,
+  `<name>-callers`, from the KRO definition that makes the cache.
+- **The project itself** is named in each of them, on every port. Istio's
+  ALLOW policies add up, and one that selects a pod refuses each caller that
+  no ALLOW on the pod names.
+- **The egress gateway is one caller for all projects.** The mesh cannot tell
+  one project's apps on Agent Substrate from another's, so it is let in at a
+  server's data port and never at a whole project. Substrate's egress policy
+  is what holds one project's apps off another's servers.
+
+To let in a platform service that is added later, put its pod alone in the
+mesh, with `Istio.ambient` on its pod template, and add its identity to
+`ProjectCallers` and its port to the policy of the servers it calls. A service
+outside the mesh has no identity, and no policy can name it. Add it to
+`TestProjectCallers` (`holos/rendertest`) too, which checks that each caller a
+rule names is in the render and in the mesh. `cmd/project-callers` lists who
+calls each project on a running cluster.
 
 **Owners in Argo CD.** A claim's `AppProject` `<name>` has no role, so its
 owners see nothing in Argo CD. The platform's `Applications` for the claim,
