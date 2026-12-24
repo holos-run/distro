@@ -446,7 +446,17 @@ import (
 	// UI's images, and the tag of its database's image. Optional, as
 	// only a cluster that names temporal pins it, and cue vet refuses one that
 	// names it without this pin (clusters.cue).
-	temporal?: {
+	temporal?: #Temporal
+
+	// temporalTest and temporalProduction are the servers of the two instances
+	// for projects, which the temporal-test and temporal-production components
+	// run (Temporals), each with a pin of its own, so a release reaches the
+	// test one first. The server is 1.33.0-holos.1 or later, the first that
+	// knows more than one issuer of tokens (clusters.cue).
+	temporalTest?:       #Temporal
+	temporalProduction?: #Temporal
+
+	#Temporal: {
 		chart:   #Version
 		version: #Version
 		server:  =~"^[0-9]+\\.[0-9]+\\.[0-9]+-holos\\.[1-9][0-9]*$"

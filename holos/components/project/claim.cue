@@ -1525,7 +1525,7 @@ import (
 					address:     T.address
 					ui:          T.ui
 					connection:  T.connection
-					audience:    Temporal.authorization.audience
+					audience:    T.audience
 					tokenSecret: T.token.secret
 					tokenKey:    T.token.key
 					caConfigMap: PrivateCA.bundle

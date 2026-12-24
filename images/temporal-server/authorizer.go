@@ -76,10 +76,18 @@ func (a *memberAuthorizer) Authorize(ctx context.Context, claims *authorization.
 	}, nil
 }
 
+// realmAuthType is the type upstream's JWT mapper gives its claims.
+const realmAuthType = "jwt"
+
 // namespaceReader reports whether claims hold the reader role, or more, in
 // some namespace, compared as the default authorizer compares a role with the
-// one an API requires.
+// one an API requires. Only a token of the realm counts, whose claims have
+// upstream's type: a worker or an app of another issuer (issuerClaimMapper) has
+// no web UI to open, and need not see every project's namespace.
 func namespaceReader(claims *authorization.Claims) bool {
+	if claims.AuthType != realmAuthType {
+		return false
+	}
 	for _, role := range claims.Namespaces {
 		if role >= authorization.RoleReader {
 			return true

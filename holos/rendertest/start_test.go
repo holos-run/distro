@@ -48,9 +48,9 @@ type startLink struct {
 
 // startNotPages are the gateway's hosts that are no page a person opens,
 // which the start page leaves out (StartPage.hosts, components/start):
-// Temporal's frontend gRPC, the shared instance's and the system instance's,
+// Temporal's frontend gRPC, each instance's,
 // the render worker's push webhook, and the start page itself.
-var startNotPages = []string{"start", "temporal-grpc", "temporal-system-grpc", "render-worker"}
+var startNotPages = []string{"start", "temporal-grpc", "temporal-system-grpc", "temporal-test-grpc", "temporal-production-grpc", "render-worker"}
 
 // startHostComponents names the component that serves a host whose name is
 // not its component's. Every other host is served by the component of its
