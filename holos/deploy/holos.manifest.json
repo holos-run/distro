@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8b9f4ce715d9d53927da054a6dc0a3744f96f05f3a9e64383746fa6c4c3d3523",
+  "tree": "d155d926569e4f8eb68688c655f2677069bf4b459c4e16c58f3700b3455f1600",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -4670,7 +4670,7 @@
     {
       "path": "clusters/ate1/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "9c9b74c386d77cd3c03fdb918e7d4626c625f61a3c01759abdabd5e06f473c5a"
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
       },
       "component": "ate1:outside-hosts",
       "task": "ate1:outside-hosts:slice"
@@ -14742,7 +14742,7 @@
     {
       "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "aa8fc3436038381fc2f639b486f21d01e1f3b20fb1da79cf0610b95bfddfca61"
+        "sha256": "da2c714eb56856e14d535cf9f922731aa0ca608f1dc8272dcec60d53413f7355"
       },
       "component": "marina:outside-hosts",
       "task": "marina:outside-hosts:slice"
@@ -25822,7 +25822,7 @@
     {
       "path": "clusters/shipyard/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "9c9b74c386d77cd3c03fdb918e7d4626c625f61a3c01759abdabd5e06f473c5a"
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
       },
       "component": "shipyard:outside-hosts",
       "task": "shipyard:outside-hosts:slice"
@@ -33342,7 +33342,7 @@
     {
       "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "9c9b74c386d77cd3c03fdb918e7d4626c625f61a3c01759abdabd5e06f473c5a"
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
       },
       "component": "tidepool:outside-hosts",
       "task": "tidepool:outside-hosts:slice"
@@ -41478,7 +41478,7 @@
     {
       "path": "clusters/treasury/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "9c9b74c386d77cd3c03fdb918e7d4626c625f61a3c01759abdabd5e06f473c5a"
+        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
       },
       "component": "treasury:outside-hosts",
       "task": "treasury:outside-hosts:slice"

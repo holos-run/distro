@@ -51,7 +51,7 @@ Every cluster denies the hosts of the model providers (`ModelProviderHosts`,
 
 ## What the lists hold
 
-The policy `outside-hosts`, of the component of the same name, reads each kind that names a host
+The policy `outside-hosts`, of the component of the same name, reads these kinds
 (`OutsideHosts.kinds`):
 
 | Kind | Fields |
@@ -62,12 +62,13 @@ The policy `outside-hosts`, of the component of the same name, reads each kind t
 | `ModelConfig` (kagent) | the address of its provider. Without one, the provider's own host |
 | `ModelProviderConfig` (kagent) | `endpoint`. Without one, the provider's own host |
 | `AgentTemplate`, `Agent` (kagent) | the Git repository or the bucket of a skill or a plugin |
+| `Issuer` (cert-manager) | the servers of `acme`, `vault` and `venafi` |
 | `Service` | `externalName`, for the type `ExternalName` |
 
 - It holds each namespace with a project's label (`holos.run/project`), for everyone who writes: a person, an
   agent, Argo CD or a controller. The lists of one project hold in the namespace of its name alone.
-- A name of the cluster's own passes on no list: one with no dot, one that ends in `.svc`, or one in the cluster's
-  domain. `Workload` is different, since it names those in `connections`.
+- A name of a Service of the cluster passes on no list: one with no dot, or one that ends in `.svc` or in `.svc.` and
+  the cluster's domain. `Workload` is different, since it names those in `connections`.
 - Names are compared in lower case and without the dot at the end. A project may not write a `*` or an
   address.
 - A `ModelConfig` that takes its address from a `ConfigMap` is refused, since the rule cannot read it.
@@ -80,7 +81,13 @@ has no `to`, or whose `ipBlock` is not in the networks of the cluster's pods and
 write one, since those are the platform's own.
 
 These rules are about what an object says. They do not stop the traffic of a pod that names no host in an
-object. They do not hold the images that a pod runs, nor the kinds of External Secrets.
+object. These are not held either:
+
+- the images that a pod runs, and a skill or a plugin that comes from an image registry
+- the kinds of External Secrets
+- a `Policy` of Kyverno, which an owner may write, and whose `context` can call a URL
+- the provider's own host, for a kagent agent whose `ModelConfig` has a `baseUrl` for OpenAI or Anthropic. kagent
+  opens the way to both
 
 ## When a project needs a host
 

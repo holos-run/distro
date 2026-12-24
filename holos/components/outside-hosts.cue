@@ -50,6 +50,9 @@ ModelProviderHosts: [...#DeniedHost] & [
 	"router.huggingface.co",
 	"api-inference.huggingface.co",
 	"*.endpoints.huggingface.cloud",
+	// Ollama's cloud.
+	"ollama.com",
+	"*.ollama.com",
 ]
 
 // #HostKind is a kind whose objects name hosts.
@@ -102,7 +105,7 @@ OutsideHosts: {
 
 	// kinds are the kinds that name a host, by <resource>.<group>. They are here
 	// for every cluster: the rule of a kind that a cluster lacks waits for it.
-	kinds: [=~"^[a-z]+([.][a-z0-9]+)*$"]: #HostKind
+	kinds: [string]: #HostKind
 	kinds: {
 		"workloads.capabilities.holos.run": {
 			version: "v1alpha1"
@@ -134,14 +137,15 @@ OutsideHosts: {
 
 			// One that names no host uses the provider's own. Foundry's can come
 			// from a ConfigMap, which no rule reads, so that is refused as one that
-			// the rule cannot read.
+			// the rule cannot read. Ollama's own is its cloud's, which kagent uses for
+			// some models with a key.
 			let Own = [
 				for P, H in {
 					Anthropic:         "'api.anthropic.com'"
 					OpenAI:            "'api.openai.com'"
 					Gemini:            "'generativelanguage.googleapis.com'"
 					Mistral:           "'api.mistral.ai'"
-					Ollama:            "'localhost'"
+					Ollama:            "'api.ollama.com'"
 					Bedrock:           "'bedrock-runtime.' + variables.spec[?'bedrock'][?'region'].orValue('') + '.amazonaws.com'"
 					GeminiVertexAI:    "variables.spec[?'geminiVertexAI'][?'location'].orValue('') + '-aiplatform.googleapis.com'"
 					AnthropicVertexAI: "variables.spec[?'anthropicVertexAI'][?'location'].orValue('') + '-aiplatform.googleapis.com'"
@@ -165,6 +169,20 @@ OutsideHosts: {
 			version: "v1alpha3"
 			hosts: (#HostFields & {from: "variables.spec[?'template'][?'inline']", paths: Sources}).out
 		}
+		// Where a certificate comes from. cert-manager calls these hosts itself.
+		"issuers.cert-manager.io": {
+			version: "v1"
+			hosts: (#HostFields & {paths: [
+				"acme.server",
+				"acme.solvers[].dns01.acmeDNS.host",
+				"acme.solvers[].dns01.rfc2136.nameserver",
+				"vault.server",
+				"venafi.cloud.url",
+				"venafi.ngts.tokenEndpoint",
+				"venafi.ngts.url",
+				"venafi.tpp.url",
+			]}).out
+		}
 		// A Service of type ExternalName is a name in the cluster for a host
 		// that can be outside it.
 		services: {
@@ -176,7 +194,8 @@ OutsideHosts: {
 	// exempt are the ServiceAccounts that write the platform's own
 	// NetworkPolicies into a project's namespace: KRO, for the workspaces of
 	// Coder, and Substrate's controller, for a claim's workers, which a gateway
-	// of Substrate's holds instead. Neither writes what a project tells it to.
+	// of Substrate's holds instead. What they write is the platform's to say, and
+	// not the project's.
 	exempt: [...#ServiceAccountUser] & [
 		KRO.username,
 		"system:serviceaccount:\(Substrate.namespace):ate-controller",
@@ -249,6 +268,10 @@ OutsideHosts: {
 				// no dot at the end, or an empty one where the text is no address of
 				// a host.
 				{name: "hosts", expression: "variables.named.map(t, string(t)).map(t, [t, !t.matches('^(https?://)?[-_A-Za-z0-9.*]+(:[0-9]{1,5})?([/?].*)?$') ? '' : t.find('^(https?://)?[-_A-Za-z0-9.*]+').find('[-_A-Za-z0-9.*]+$').find('^.*[^.]').lowerAscii()])"},
+				// A name is one of the cluster's Services when it has no dot, not at its
+				// end either, or is in the domain svc. Another name in the cluster's domain can
+				// be any address, such as 192-0-2-1.shop.pod.cluster.local, which the
+				// cluster's DNS answers with 192.0.2.1.
 				{name: "problems", expression: "variables.hosts.map(h, " + strings.Join([
 					"h[1] == '' ? '\"' + (size(h[0]) > 100 ? h[0].substring(0, 100) + ' ...' : h[0]) + '\", which the rule cannot read. Write the name of the host, or a URL that begins with http:// or https://, in this object'",
 					"h[1].contains('*') ? h[1] + ', since only the platform team may use a wildcard, in Git. Name each host'",
@@ -256,7 +279,7 @@ OutsideHosts: {
 					"h[1].matches(variables.lists.uses) ? ''",
 					"h[1].matches(\(json.Marshal((#HostPattern & {in: ModelProviderHosts, star: CLUSTER}).out))) ? h[1] + ', the host of a model provider. A project uses a model through the model gateway of the cluster. Ask your platform team for the use of a model'",
 					"h[1].matches(\(json.Marshal((#HostPattern & {in: lists.deny, star: CLUSTER}).out))) || h[1].matches(variables.lists.deny) ? h[1] + ', which the platform team denies. An owner of the project cannot allow it'",
-					"!h[1].contains('.') || h[1].endsWith('.svc') || h[1].endsWith('.\(Cluster.network.dnsDomain)') ? (variables.services ? '' : h[1] + ', which is in the cluster. egress is for hosts outside it, and connections for what is in it')",
+					"!h[1].contains('.') && !h[0].matches('^(https?://)?[^.:/?]+[.]') || h[1].endsWith('.svc') || h[1].endsWith('.svc.\(Cluster.network.dnsDomain)') ? (variables.services ? '' : h[1] + ', which is in the cluster. egress is for hosts outside it, and connections for what is in it')",
 					"h[1].matches(\(json.Marshal((#HostPattern & {in: lists.allow, star: ONE}).out))) || h[1].matches(variables.lists.allow) ? ''",
 					"h[1] + ', which is on no list of the cluster. Ask your platform team to allow it for the project'",
 				], " : ") + ").filter(p, p != '')"

@@ -94,6 +94,8 @@ func TestOutsideHosts(t *testing.T) {
 		s.create(findKind(t, crds, "CustomResourceDefinition", r+".api.kagent.dev"))
 		served = append(served, "/apis/"+kagent+"/"+r)
 	}
+	s.create(findKind(t, committed(t, "cert-manager"), "CustomResourceDefinition", "issuers.cert-manager.io"))
+	served = append(served, "/apis/cert-manager.io/v1/issuers")
 	for _, p := range served {
 		waitFor(t, p+" to be served", func() bool {
 			code, _ := s.call("GET", p, nil, nil, false)
@@ -233,6 +235,10 @@ func TestOutsideHosts(t *testing.T) {
 			"https://*.svc":                               wildcard,
 			"http://tools:8080/mcp":                       "",
 			"http://tools.acme.svc/mcp":                   "",
+			"http://tools./mcp":                           unlisted,
+			"tools.:80":                                   unlisted,
+			"http://192-0-2-1.acme.pod.cluster.local/":    unlisted,
+			"http://db-0.db.acme.svc.cluster.local":       "",
 			"http://tools.acme.svc.cluster.local.:80/mcp": "",
 			"http://tools.acme.cluster.local.evil.net":    unlisted,
 			"http://tools.acme":                           unlisted,
@@ -269,7 +275,7 @@ func TestOutsideHosts(t *testing.T) {
 			{`"provider":"Mistral","mistral":{"baseUrl":"https://proxy.net"}`, "proxy.net, " + unlisted},
 			{`"provider":"Ollama","ollama":{"host":"http://ollama:11434"}`, ""},
 			{`"provider":"Ollama","ollama":{"host":"ollama.net:11434"}`, "ollama.net, " + unlisted},
-			{`"provider":"Ollama"`, ""},
+			{`"provider":"Ollama"`, "api.ollama.com, " + provider},
 			{`"provider":"AzureOpenAI","azureOpenAI":{"apiVersion":"v1","azureEndpoint":"https://bank.openai.azure.com/"}`, "bank.openai.azure.com, " + provider},
 			{`"provider":"Bedrock","bedrock":{"region":"us-east-1"}`, "bedrock-runtime.us-east-1.amazonaws.com, " + provider},
 			{`"provider":"Bedrock","bedrock":{"region":"x.evil.net/"}`, "bedrock-runtime.x.evil.net, " + unlisted},
@@ -306,6 +312,17 @@ func TestOutsideHosts(t *testing.T) {
 				check(t, "an agent "+sp, of(kagent, "Agent", "other", "a", `{"harnessRef":{"name":"h"},"template":{"inline":`+sp+`}}`), words)
 			}
 			check(t, "an allowed one", of(kagent, "AgentTemplate", "acme", "a", fmt.Sprintf(`{"modelConfig":{"name":"m"},"%s":[`+git+`]}`, list, name)), "")
+		}
+	})
+	t.Run("an issuer", func(t *testing.T) {
+		for spec, words := range map[string]string{
+			`{"selfSigned":{}}`: "",
+			`{"acme":{"server":"https://github.com/directory","privateKeySecretRef":{"name":"k"}}}`:                                                                                             unlisted,
+			`{"acme":{"server":"https://holos.run/directory","privateKeySecretRef":{"name":"k"}}}`:                                                                                              "",
+			`{"acme":{"server":"https://holos.run/directory","privateKeySecretRef":{"name":"k"},"solvers":[{"dns01":{"acmeDNS":{"host":"https://dns.net","accountSecretRef":{"name":"a"}}}}]}}`: "dns.net, " + unlisted,
+			`{"vault":{"server":"https://vault.net","path":"p","auth":{}}}`:                                                                                                                     "vault.net, " + unlisted,
+		} {
+			check(t, spec, of("cert-manager.io/v1", "Issuer", "other", "i", spec), words)
 		}
 	})
 	t.Run("a service", func(t *testing.T) {
