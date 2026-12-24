@@ -19,3 +19,15 @@ rules:
   - userextras/delegated.holos.run/request-id
   verbs:
   - impersonate:user-info
+- apiGroups:
+  - capabilities.holos.run
+  resources:
+  - buckets
+  - caches
+  - databases
+  - modelaccesses
+  - searchindexes
+  verbs:
+  - impersonate-on:user-info:create
+  - impersonate-on:user-info:get
+  - impersonate-on:user-info:patch

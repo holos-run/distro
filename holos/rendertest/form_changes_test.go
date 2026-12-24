@@ -48,6 +48,8 @@ clusters: marina: providers: holosAPI: capabilities: widgets: {
 //
 // The objects are marina's render of holos-authenticator, with a capability of
 // the platform team's own added to it, whose kind the broker writes itself.
+// Marina offers databases too, whose forms are in the private definitions of
+// holos-run/capabilities (Capabilities.forms).
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does, and cue and
 // holos on PATH.
@@ -88,6 +90,7 @@ func TestFormWriteGrants(t *testing.T) {
 	for _, c := range []struct{ group, kind, plural string }{
 		{"example.com", "Widget", "widgets"}, {"api.holos.run", "StaticSite", "staticsites"},
 		{"console.holos.run", "HolosAgent", "holosagents"}, {"api.holos.run", "Stack", "stacks"},
+		{"capabilities.holos.run", "Database", "databases"}, {"capabilities.holos.run", "Workload", "workloads"},
 	} {
 		crd := kindCRD(c.kind, c.plural)
 		meta(crd)["name"] = c.plural + "." + c.group
@@ -114,7 +117,7 @@ func TestFormWriteGrants(t *testing.T) {
 	// the grants' or the policy's.
 	s.create(map[string]any{
 		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRole", "metadata": map[string]any{"name": "test-writes"},
-		"rules": []any{map[string]any{"apiGroups": []any{"example.com", "api.holos.run", "console.holos.run"}, "resources": []any{"*"}, "verbs": []any{"*"}}},
+		"rules": []any{map[string]any{"apiGroups": []any{"example.com", "api.holos.run", "console.holos.run", "capabilities.holos.run"}, "resources": []any{"*"}, "verbs": []any{"*"}}},
 	})
 	for _, ns := range []string{"acme", "other"} {
 		s.create(map[string]any{
@@ -180,6 +183,11 @@ func TestFormWriteGrants(t *testing.T) {
 	expect("a form deletes nothing", 403, "", forms, "DELETE", widgets+"/one", nil, as("ann", "owner", "acme", "widgets", "one"))
 	expect("a contract kind", 403, "", forms, "POST", path("console.holos.run", "acme", "holosagents"), object("console.holos.run", "HolosAgent", "acme", "a"), as("ann", "owner", "acme", "holosagents", "a"))
 	expect("a kind of the Holos API", 403, "", forms, "POST", path("api.holos.run", "acme", "stacks"), object("api.holos.run", "Stack", "acme", "a"), as("ann", "owner", "acme", "stacks", "a"))
+	// What a project asks for with an object of its own (Capabilities.forms).
+	database := object("capabilities.holos.run", "Database", "acme", "orders")
+	expect("an editor makes a database", 201, "", forms, "POST", path("capabilities.holos.run", "acme", "databases"), database, as("ed", "editor", "acme", "databases", "orders"))
+	expect("a viewer makes a database", 403, "not an owner or an editor of project acme", forms, "POST", path("capabilities.holos.run", "acme", "databases"), database, as("vic", "editor", "acme", "databases", "orders"))
+	expect("a kind with no form", 403, "", forms, "POST", path("capabilities.holos.run", "acme", "workloads"), object("capabilities.holos.run", "Workload", "acme", "web"), as("ann", "owner", "acme", "workloads", "web"))
 	expect("the account itself", 403, "", forms, "POST", widgets, widget("two"), nil)
 
 	// A static site, which the Holos API writes.

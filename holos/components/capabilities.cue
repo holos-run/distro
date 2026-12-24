@@ -433,6 +433,27 @@ Capabilities: {
 		limits: Cluster.capabilities.limits
 		models: Cluster.capabilities.models
 	}
+
+	// forms are the plural names of the kinds that a person can make or change
+	// with a form of the console, by the ID of a capability that the cluster
+	// offers. The forms themselves are in the private definitions, and the
+	// component refuses a list here that is not theirs. The authenticator gives
+	// the console's forms the kinds that are here
+	// (PlatformAuthenticator.formChanges.kinds). A workload has no form, since a
+	// form cannot fill in its containers, and a preview has none, since each pull
+	// request gets one by itself.
+	forms: {
+		if enabled {
+			let Kinds = {
+				databases:        "databases"
+				caches:           "caches"
+				buckets:          "buckets"
+				"search-indexes": "searchindexes"
+				"model-access":   "modelaccesses"
+			}
+			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
+		}
+	}
 }
 
 // The entry of the databases and the caches in KRO's guard (Capabilities.data):

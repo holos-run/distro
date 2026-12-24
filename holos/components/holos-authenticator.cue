@@ -353,10 +353,11 @@ PlatformAuthenticator: {
 	// over HTTPS, so its CA file must hold the root of the console's certificate:
 	// the private CA's bundle holds a public one where PublicNames is enabled.
 	//
-	// kinds are the kinds that the forms of the cluster's capabilities name
-	// (HolosAPI.capabilities), by group and resource, but the ones of
+	// kinds are the kinds that the forms of the cluster's capabilities name, by
+	// group and resource: those of HolosAPI.capabilities, but the ones of
 	// api.holos.run, which the Holos API alone writes, and the contract kinds
-	// (Contracts), which only a project's owners write.
+	// (Contracts), which only a project's owners write; and those of
+	// Capabilities.forms.
 	formChanges: {
 		let V = strings.Split(Cluster.pins.holosBroker.version, ".")
 		enabled: [if delegatedWrites.enabled if Cluster.constrainedImpersonation if holosAPI.enabled if HolosBroker.enabled
@@ -386,6 +387,7 @@ PlatformAuthenticator: {
 					(F.group): (F.resource): true
 				}
 			}
+			for _, R in Capabilities.forms {(Capabilities.group): (R): true}
 		}
 	}
 
