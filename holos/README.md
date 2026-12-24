@@ -6754,8 +6754,8 @@ them):
 
 #### The admission rule of your own capability
 
-A capability the platform team built is used with `kubectl`, so holos-api is
-not there to ask whether a project may use it. `#CapabilityAdmission`
+A capability the platform team built is used with `kubectl` too, where holos-api
+is not there to ask whether a project may use it. `#CapabilityAdmission`
 (`components/capability-admission.cue`) makes a rule that the API server asks
 in its place, a `ValidatingAdmissionPolicy` with two bindings. Add it to the
 component that installs the kinds, and not to what registers the capability in

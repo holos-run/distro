@@ -104,13 +104,14 @@ pins: marina: {
 	// emergency update of its own image signed offline, renews its
 	// identity before it expires, reports what the cluster offers its
 	// projects, with the lists and forms the console draws, and the
-	// projects claimed in git, takes which capabilities a
+	// projects claimed in git, and says how each capability is used as the
+	// Holos API does, takes which capabilities a
 	// project's owners enabled, and sends the console only
 	// what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.27.0"
-		digest:  "sha256:8f4fe76963979a944369cbd4ab14e94e7092147237a66c3b03445f47be216fa3"
+		version: "0.28.0"
+		digest:  "sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -273,17 +274,20 @@ pins: marina: {
 	// From 2dbfaf2 it counts a capability that a project's owners enabled as
 	// one the project may use. From 1c70445 a Capability may have lists and
 	// forms, which holos-api does not read. From a1a05bb it takes the record of a
-	// form of the console for the viewers of a static site.
+	// form of the console for the viewers of a static site. From d59bd41 it
+	// has tools for the objects of every capability, and says in a
+	// Capability's status.useMethod how the capability is used, which needs
+	// that commit's config/ and a broker from 0.28.0.
 	holosAPI: {
-		config:  "a1a05bbfbc43c286e98b3678d0cd91a9b45883ea"
+		config:  "d59bd41a36426fa81acaeef1d519b474af412d48"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "a1a05bb"
-		digest:        "sha256:a7da06118d4fd342a14eba21b7911d4946bf1181e49153a2ecc32c2c235055bf"
+		version:       "d59bd41"
+		digest:        "sha256:7b0f6878b4a0ba636fb759b5e49d53637856ac7c23af2cadc42e2f679668eeb0"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
