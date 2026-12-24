@@ -71,8 +71,8 @@ func sharedCredentials(docs map[string][]map[string]any) []string {
 // shared namespace yet (#Cluster.promotion.kargoCredential, holos/clusters.cue).
 // The change that moves a cluster removes it here.
 var credentialMoves = map[string]string{
-	"ate1":   "shared",
-	"marina": "shared",
+	"ate1":   "both",
+	"marina": "both",
 }
 
 // TestKargoCredentialIsTheProjects checks the committed render of every

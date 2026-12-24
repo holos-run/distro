@@ -2073,6 +2073,8 @@ clusters: marina: {
 	// The check before the sync refuses from 00000878, the merge of distro
 	// #367, which turned it on.
 	promotion: floor: "00000878"
+	// Its Kargo credential is moving to the Project's namespace.
+	promotion: kargoCredential: "both"
 	components: [
 		"substrate",
 		"substrate-shim",
@@ -2522,6 +2524,8 @@ clusters: ate1: {
 	promotion: {
 		enforce:     false
 		autoPromote: false
+		// Its Kargo credential is moving to the Project's namespace.
+		kargoCredential: "both"
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.3"
