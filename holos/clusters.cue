@@ -2154,7 +2154,8 @@ clusters: marina: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
 				(ID): {
 					access: "Limited"
-					projects: ["capability-lab"]
+					// The Claude agents of tax-assistant use a model too.
+					projects: ["capability-lab", if ID == "model-access" {"tax-assistant"}]
 					contact: "the platform team"
 				}
 			}
@@ -2167,7 +2168,13 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 		}
 		models: {
-			providers: anthropic: projects: "capability-lab": ["claude-haiku-5-5"]
+			providers: anthropic: projects: {
+				"capability-lab": ["claude-haiku-5-5"]
+				// The Claude agents of the stack priya-items (docs/claude-agent-stack.md).
+				// kagent's Claude harness calls no model but the one that its tools layer
+				// names.
+				"tax-assistant": ["claude-sonnet-5-5"]
+			}
 			limits: {
 				requestsPerMinute: 60
 				tokensPerMinute:   200000
