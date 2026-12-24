@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e9fcb5d7780aba07d09750f36a8cb3d2e89e9236a6819021b21dc842fb40a955",
+  "tree": "8b9f4ce715d9d53927da054a6dc0a3744f96f05f3a9e64383746fa6c4c3d3523",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9134,7 +9134,7 @@
     {
       "path": "clusters/marina/components/clair/deployment-clair.yaml",
       "digest": {
-        "sha256": "914f0637963a9570a9ff99f19c315f7657738200420ad2470a2d07ec3cff0254"
+        "sha256": "ae29f6af6935f4bff24aeae04f8eb817e0ac989265bb6904f15f86125c45a261"
       },
       "component": "marina:clair",
       "task": "marina:clair:slice"
