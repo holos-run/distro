@@ -26,6 +26,7 @@ rules:
   - caches
   - databases
   - modelaccesses
+  - previewrepositories
   - searchindexes
   verbs:
   - impersonate-on:user-info:create

@@ -6,7 +6,8 @@ docsite: false
 # Previews of pull requests: connect a repository
 
 This page is for a platform engineer. It says how to connect a GitHub repository to
-a project, so that each of its pull requests gets a running copy of the app
+a project in Git, and how to let the owners of projects do it themselves. Each pull
+request of the repository then gets a running copy of the app
 ([Write a recipe](pull-request-previews.md)). It is the capability
 `pull-request-previews` of
 [Capabilities that a project uses with an object](project-capabilities.md).
@@ -54,7 +55,68 @@ It can read no Secret of a project.
 
    It needs `agent-substrate` as the provider of `workloads`.
 
-## Connect a repository
+## Let owners connect repositories
+
+An owner of a project can then connect a repository in the console or with `kubectl`,
+with no change in Git
+([Connect your repository](pull-request-previews.md#connect-your-repository)).
+`capabilities-repositories` makes the `PreviewSource` once its checks pass.
+
+1. **Set the App's addresses** in its settings at GitHub: the callback URL
+   `https://repositories.<ingress domain>/github/callback`, and the setup URL
+   `https://repositories.<ingress domain>/github/installed`, with **Redirect on
+   update**.
+2. **Make a client secret** of the App, and put it in the management namespace in the
+   Secret `<app>-github-oauth`, with the key `client-secret`.
+3. **Pin the program** (`capabilities.repositories` in `holos/pins/<cluster>.cue`).
+4. **Set the limits** in `holos/clusters.cue`:
+
+   ```cue
+   capabilities: previews: connect: {
+   	clientID: "<the App's client ID>"
+   	owners: example: {
+   		imagePrefixes: ["ghcr.io/example/"]
+   		hosts: ["api.example.com"]
+   	}
+   	repositories: 3
+   	previews:     5
+   	sharedSets:   3
+   }
+   ```
+
+| Field | What it holds |
+| --- | --- |
+| `owners` | the organizations and accounts of GitHub whose repositories may be connected, with what a recipe there may name. Take one out, and its repositories are disconnected |
+| `repositories` | the most repositories of one project |
+| `previews`, `sharedSets` | the most of all repositories of one project together |
+| `label` | the label that gives a preview to a pull request of someone who may not push, `preview` unless set |
+
+**What it checks**, on each look and every ten minutes after that:
+
+- The person who signed in administers the repository at GitHub.
+- The App is installed on the repository, whose number at GitHub is still the same.
+- The owner is on the list, the project may use previews and workloads, and no limit is
+  passed.
+- No other project has the repository.
+
+**What a person in a project cannot do**: write the status, which holds who signed in, or
+a `PreviewSource`. Only an owner of the project may write a `PreviewRepository`.
+
+The program holds the App's private key, in a namespace of its own. Each connected
+repository has a token of its own, which reaches that repository alone and lives one
+hour, in the Secret `capabilities-repository-tokens` in the worker's namespace.
+
+It does not look again whether the person who signed in is still an owner of the
+project. A repository stays connected when they leave the project, as other objects
+that they made do. When they no longer administer it at GitHub, the access is lost.
+
+To see each request:
+
+```bash
+kubectl get previewrepositories.capabilities.holos.run -A
+```
+
+## Connect a repository in Git
 
 1. **Install the App on the repository.** All repositories have one owner, since a
    token is of one installation.

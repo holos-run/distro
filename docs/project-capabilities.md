@@ -30,12 +30,14 @@ makes it real. That is the provider, which the platform owner picks here.
 | `buckets` | `Bucket` | `hbucket` |
 | `search-indexes` | `SearchIndex` | `hsearch` |
 | `model-access` | `ModelAccess` | `hmodel` |
-| `pull-request-previews` | `Preview` | `hpreview` |
+| `pull-request-previews` | `Preview`, `PreviewRepository` | `hpreview`, `hpreviewrepo` |
 
 Say the group in full in a script, such as `databases.capabilities.holos.run`:
 CloudNativePG has `databases` too, and the Holos API has `buckets`.
-`PreviewSource` is a kind of the platform team's own. It connects a repository
-to a project, and no project role may write it.
+`PreviewSource` is a kind of the platform's own. It connects a repository
+to a project, and no project role may write it. An owner of a project asks for one
+with a `PreviewRepository`
+([Let owners connect repositories](pull-request-preview-sources.md#let-owners-connect-repositories)).
 `SharedSet` (`hset`) is the data that previews share
 ([Data that previews share](pull-request-previews.md#data-that-previews-share)). The
 platform writes it, and a project's owners and editors may only delete one.
@@ -85,7 +87,8 @@ a form, and change the size of the first two and of a search index.
 - **The change is the person's own.** The project's roles, the limits and the admission
   rules decide, as they do for `kubectl`.
 - **A workload and a preview have no form.** A form cannot fill in the containers of a
-  workload, and each pull request gets its preview by itself.
+  workload, and each pull request gets its preview by itself. The form of the previews
+  connects a repository, which only an owner of the project may do.
 
 The lists and the forms are part of each definition. The broker reads the kinds with
 the ClusterRole `holos-broker-project-objects-project-capabilities`. The kinds that a
@@ -491,14 +494,16 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 ## Previews of pull requests
 
 With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app
-for each pull request of the repositories under `capabilities: previews`.
+for each pull request of the repositories under `capabilities: previews`, and of those
+that an owner of a project connected.
 [Connect a repository](pull-request-preview-sources.md) is the page for the
 platform team, and [Write a recipe](pull-request-previews.md) the one for the
 people who work on the app.
 
 ## Update the version
 
-1. Where the controller or the worker changes too, push its image and set its pin.
+1. Where the controller, the worker or `capabilities-repositories` changes too, push its
+   image and set its pin.
 2. Copy the new commit's `config/` into the site directory with
    `cue/components/capabilities/vendor.sh <capabilities clone> <commit>`.
 3. Set `capabilities.config` in the cluster's pin to the commit.

@@ -6583,8 +6583,11 @@ and the cluster's `clair` block in `clusters.cue` the settings.
 
 - **What runs.** In `clair`: one Clair, which does all of its jobs in one
   process, and its own one-instance CloudNativePG cluster, `clair-db`. Clair's
-  release 4.9.0 crashes in its first import, so the pin is a nightly build until
-  4.10.0 is out.
+  release 4.9.0 crashes in its first import, and its nightly builds cannot scan an
+  image that holds a CycloneDX file with no root component, such as Onyx's
+  backend. So the pin is a nightly build with
+  [upstream's open fix](https://github.com/quay/claircore/pull/2158), from
+  [holos-run/container-images](https://github.com/holos-run/container-images/tree/main/clair).
 - **What is scanned.** Quay sends each image that is pushed to Clair within a
   minute, and works through the images it already has. Clair fetches the layers
   from Quay. An artifact that is not an image, such as the rendered manifests in
@@ -6629,9 +6632,8 @@ curl -s -u "$robot:$token" "https://quay.$domain/api/v1/repository/$repository/m
 and **also for the index of an image for more than one platform**, which is the
 digest that people pin. Ask for the manifest of each platform in the index instead.
 
-An image can be `failed` for good. Clair gives up on one that holds a CycloneDX
-file (`*.cdx.json`) with no root component, for example. Quay keeps only the status
-code, and the reason is in Clair's log:
+Quay tries a `failed` image again, but one that Clair cannot read stays `failed`.
+Quay keeps only the status code, and the reason is in Clair's log:
 
 ```sh
 kubectl -n clair logs deploy/clair | grep $digest
@@ -6723,12 +6725,13 @@ kubectl -n quay exec quay-db-1 -c postgres -- psql -d quay -c 'DELETE FROM manif
 
 #### Bumping Clair
 
-Set the cluster's `clair` pin to the new tag and its index digest, and read the
+Build the image in holos-run/container-images, or go back to upstream's once it has
+the fix. Set the cluster's `clair` pin to the new tag and its digest, and read the
 release notes for a new version of the indexer, after which Quay sends every image
 again. See if the languages' sources still need the restart
-(`updater/osv` in claircore, `StatusNotModified`). `clair-data.sh` reads two things that no release promises: the first fields
-of each line of an export, and the table `updater_status`. Try it with the new
-version before an offline cluster takes it.
+(`updater/osv` in claircore, `StatusNotModified`). `clair-data.sh` reads two things
+that no release promises: the first fields of each line of an export, and the table
+`updater_status`. Try it with the new version before an offline cluster takes it.
 
 ### holos-api
 

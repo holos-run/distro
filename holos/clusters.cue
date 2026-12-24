@@ -179,6 +179,31 @@ import (
 				hosts?: [...string]
 			}
 		}
+
+		// connect lets the owners of a project connect a repository themselves,
+		// with a PreviewRepository, and no change in Git
+		// (Capabilities.repositories). Unset, only projects, above, connects one.
+		// These are the limits: a request may ask for less, and never for more.
+		connect?: {
+			// clientID is the App's client ID, which GitHub shows to everyone who
+			// signs in.
+			clientID!: =~"^[A-Za-z0-9.]+$"
+			// owners are the organizations and the accounts of GitHub whose
+			// repositories may be connected, with what a recipe there may name. Someone
+			// who administers one of these repositories can run what they like as a
+			// preview, so list only those that the platform trusts so far.
+			owners!: [=~"^[A-Za-z0-9][-A-Za-z0-9]{0,38}$"]: {
+				imagePrefixes!: [_, ...] & [...=~"/$"]
+				hosts?: [...string]
+			}
+			// The most repositories of one project, and the most previews and sets of
+			// shared data of all of them together.
+			repositories: int & >=1 & <=100 | *3
+			previews:     int & >=1 & <=100 | *5
+			sharedSets:   int & >=0 & <=20 | *3
+			// label gives a preview to a pull request of someone who may not push.
+			label: strings.MinRunes(1) & strings.MaxRunes(50) | *"preview"
+		}
 	}
 
 	// models are the model providers of model-access, by name, and the projects
@@ -946,6 +971,15 @@ import (
 		}
 		if pins.capabilities.controller != _|_ if !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
 			_capabilities: "\(name) sets pins.capabilities.controller, which needs substrate, substrate-shim and holosController.atespacesOnly (clusters.cue, pins/\(name).cue)"
+		}
+
+		// The program that connects repositories, and its limits.
+		let PP = [if capabilities.offered["pull-request-previews"] != _|_ {capabilities.offered["pull-request-previews"].provider}, "none"][0]
+		if (capabilities.previews.connect != _|_) != (pins.capabilities.repositories != _|_) {
+			_capabilities: "\(name) sets capabilities.previews.connect, or pins capabilities.repositories, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if pins.capabilities.repositories != _|_ if PP != "temporal" {
+			_capabilities: "\(name) sets pins.capabilities.repositories, which needs temporal as the provider of pull-request-previews (clusters.cue)"
 		}
 
 		// The provider of the databases and of the caches, and the image of each.
@@ -1965,6 +1999,12 @@ clusters: marina: {
 					imagePrefixes: ["ghcr.io/holos-run/"]
 				}
 			}
+		}
+		// An owner of a project connects the repositories of holos-run in the
+		// console (connect-a-repository-from-the-console).
+		previews: connect: {
+			clientID: "Iv23liWrge3TokG7H5ao"
+			owners: "holos-run": imagePrefixes: ["ghcr.io/holos-run/"]
 		}
 		// Room for Onyx, the largest app that they are written for: five
 		// containers, 2 CPUs and 8 GiB in one workload.

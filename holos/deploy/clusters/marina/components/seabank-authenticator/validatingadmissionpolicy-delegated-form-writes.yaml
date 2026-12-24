@@ -70,6 +70,16 @@ spec:
       - CREATE
       - UPDATE
       resources:
+      - previewrepositories
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
       - searchindexes
       scope: Namespaced
   validations:
