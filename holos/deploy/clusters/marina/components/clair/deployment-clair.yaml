@@ -53,7 +53,7 @@ spec:
                         secretKeyRef:
                             key: password
                             name: clair-db
-                  image: quay.io/projectquay/clair:nightly-2026-12-23@sha256:9f0806317526fd197027189158d327c17f8d0e8f3e2db6f9847fbaf569f8d8d5
+                  image: ghcr.io/holos-run/clair:20261224.2@sha256:4a2f404a2090f6415194c0c19fe4fa19dad2fa3d24d166f3eda23f68c178553e
                   livenessProbe:
                     failureThreshold: 12
                     httpGet:
