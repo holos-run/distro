@@ -62,7 +62,8 @@ import (
 //   - where the cluster runs the Holos API, its Capability objects, read,
 //     in the Holos API's namespace and in no other (capabilities); and the
 //     kinds that those capabilities list, read in every namespace, to report
-//     what a project made (projectObjects).
+//     what a project made (projectObjects); and the kinds that they offer,
+//     listed in every namespace, to count them (usage).
 //
 //   - on a cluster with static sites, in the ingress Gateway's namespace, the
 //     delete of Secrets, which a policy holds to the ones of console projects'
@@ -209,6 +210,33 @@ HolosBroker: {
 			if enabled {
 				for _, C in HolosAPI.capabilities if C.lists != _|_ {
 					for L in C.lists {(L.group): (L.resource): true}
+				}
+			}
+		}
+	}
+
+	// usage is the broker's count of what the projects made with the
+	// capabilities (the Capability_Catalog planning project,
+	// the-broker-counts-what-projects-made). From 0.27.0 it reports, for each
+	// day, how many objects each project had of each kind that a Capability
+	// offers (#Capability.resources, clusters.cue): the numbers, and no name and
+	// no field of an object. It asks the API server for the metadata alone, but
+	// Kubernetes has no right for that: the right to list reaches whole objects.
+	//
+	// aggregate, role, label and kinds are as projectObjects' are, with one
+	// difference: the only verb is list. A kind without a role is reported as not
+	// counted, never as zero, and the broker says so in its condition
+	// UsageReported. TestHolosBrokerObjectRoles holds these roles too.
+	usage: {
+		let V = strings.Split(version, ".")
+		enabled:   capabilities.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 27)
+		aggregate: "holos-broker-usage"
+		role:      "holos-broker-usage-capabilities"
+		label:     "console.holos.run/aggregate-to-holos-broker-usage"
+		kinds: {
+			if enabled {
+				for _, C in HolosAPI.capabilities if C.resources != _|_ {
+					for R in C.resources {(R.group): (R.resource): true}
 				}
 			}
 		}

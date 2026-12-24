@@ -41,7 +41,8 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // its status ConfigMap and the ConfigMap of its placements; and what the
 // cluster offers its projects, in the Holos API's namespace, with the kinds
 // that those capabilities list, by the aggregated role
-// holos-broker-project-objects; and the delete of
+// holos-broker-project-objects, and the list of the kinds that they offer, by
+// the aggregated role holos-broker-usage; and the delete of
 // Secrets in the ingress Gateway's namespace, which the policy
 // holos-broker-sites-secrets holds to the ones of console projects'
 // certificates; and, unless the
@@ -57,6 +58,7 @@ var brokerRightsGolden = []string{
 	"<each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
 	"cluster: api.holos.run/staticsites get,list,watch",
+	"cluster: api.holos.run/staticsites list",
 	"cluster: configmaps [holos-project-adoption] get",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: namespaces get,patch",
@@ -238,13 +240,21 @@ func roleIn(objs []map[string]any, kind, name, namespace string) map[string]any 
 	return nil
 }
 
-// brokerObjectsLabel is the label of the ClusterRoles that let the broker read
-// what the projects made (HolosBroker.projectObjects).
-const brokerObjectsLabel = "console.holos.run/aggregate-to-holos-broker-project-objects"
+// brokerObjectRoles are the ClusterRoles bound to the broker that aggregate
+// others: for what the projects made (HolosBroker.projectObjects), and for how
+// many objects they made (HolosBroker.usage). Each has the label it aggregates
+// by, and the verbs that a role with the label gives.
+var brokerObjectRoles = map[string]struct {
+	label string
+	verbs []string
+}{
+	"holos-broker-project-objects": {"console.holos.run/aggregate-to-holos-broker-project-objects", []string{"get", "list", "watch"}},
+	"holos-broker-usage":           {"console.holos.run/aggregate-to-holos-broker-usage", []string{"list"}},
+}
 
-// TestHolosBrokerObjectRoles holds every ClusterRole with brokerObjectsLabel,
-// in every cluster's render, to the read of kinds by name, of a group that a
-// Capability can name: no wildcard, and no kind of Kubernetes, so no Secret
+// TestHolosBrokerObjectRoles holds every ClusterRole with a label of
+// brokerObjectRoles, in every cluster's render, to its verbs on kinds by name,
+// of a group that a Capability can name: no wildcard, and no kind of Kubernetes, so no Secret
 // and no Namespace. It also holds the bound role to render no rules, and the
 // label to roles of the platform's own: a role of a ResourceGraphDefinition,
 // which KRO writes for a project, has it nowhere.
@@ -254,48 +264,52 @@ func TestHolosBrokerObjectRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	group := regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$`)
-	found := 0
+	found := map[string]int{}
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
 		objs := decodeAll(t, "../deploy/clusters/"+e.Name()+"/components")
-		for _, def := range ofKind(objs, "ResourceGraphDefinition") {
-			if b, _ := json.Marshal(def); strings.Contains(string(b), brokerObjectsLabel) {
-				t.Errorf("%s: the definition %s writes the label %s", e.Name(), meta(def)["name"], brokerObjectsLabel)
-			}
-		}
-		for _, o := range ofKind(objs, "ClusterRole") {
-			if meta(o)["name"] == "holos-broker-project-objects" {
-				if _, ok := o["rules"]; ok || o["aggregationRule"] == nil {
-					t.Errorf("%s: holos-broker-project-objects renders rules, or aggregates none", e.Name())
+		for bound, want := range brokerObjectRoles {
+			for _, def := range ofKind(objs, "ResourceGraphDefinition") {
+				if b, _ := json.Marshal(def); strings.Contains(string(b), want.label) {
+					t.Errorf("%s: the definition %s writes the label %s", e.Name(), meta(def)["name"], want.label)
 				}
 			}
-			labels, _ := meta(o)["labels"].(map[string]any)
-			if _, ok := labels[brokerObjectsLabel]; !ok {
-				continue
-			}
-			rules, _ := o["rules"].([]any)
-			for _, r := range rules {
-				found++
-				rule := r.(map[string]any)
-				verbs := strs(rule["verbs"])
-				sort.Strings(verbs)
-				ok := slices.Equal(verbs, []string{"get", "list", "watch"}) && len(rule) == 3 && len(strs(rule["apiGroups"])) > 0
-				for _, g := range strs(rule["apiGroups"]) {
-					ok = ok && group.MatchString(g) && g != "k8s.io" && !strings.HasSuffix(g, ".k8s.io")
+			for _, o := range ofKind(objs, "ClusterRole") {
+				if meta(o)["name"] == bound {
+					if _, ok := o["rules"]; ok || o["aggregationRule"] == nil {
+						t.Errorf("%s: %s renders rules, or aggregates none", e.Name(), bound)
+					}
 				}
-				for _, res := range strs(rule["resources"]) {
-					ok = ok && res != "" && !strings.ContainsAny(res, "*/")
+				labels, _ := meta(o)["labels"].(map[string]any)
+				if _, ok := labels[want.label]; !ok {
+					continue
 				}
-				if !ok {
-					t.Errorf("%s: ClusterRole %s gives the broker %v, want get, list and watch on a kind that a Capability can name", e.Name(), meta(o)["name"], rule)
+				rules, _ := o["rules"].([]any)
+				for _, r := range rules {
+					found[bound]++
+					rule := r.(map[string]any)
+					verbs := strs(rule["verbs"])
+					sort.Strings(verbs)
+					ok := slices.Equal(verbs, want.verbs) && len(rule) == 3 && len(strs(rule["apiGroups"])) > 0
+					for _, g := range strs(rule["apiGroups"]) {
+						ok = ok && group.MatchString(g) && g != "k8s.io" && !strings.HasSuffix(g, ".k8s.io")
+					}
+					for _, res := range strs(rule["resources"]) {
+						ok = ok && res != "" && !strings.ContainsAny(res, "*/")
+					}
+					if !ok {
+						t.Errorf("%s: ClusterRole %s gives the broker %v, want %v on a kind that a Capability can name", e.Name(), meta(o)["name"], rule, want.verbs)
+					}
 				}
 			}
 		}
 	}
-	if found == 0 {
-		t.Error("no cluster lets the broker read a kind that a capability lists")
+	for bound := range brokerObjectRoles {
+		if found[bound] == 0 {
+			t.Errorf("no cluster gives the role %s a kind of a capability", bound)
+		}
 	}
 }
 

@@ -185,6 +185,35 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// How many objects the projects made with the capabilities (B.usage): the
+	// broker lists each kind that a Capability offers. The bound role is one as
+	// above.
+	if B.usage.enabled {
+		ClusterRole: (B.usage.aggregate): {
+			metadata: labels: B.labels
+			aggregationRule: clusterRoleSelectors: [{matchLabels: (B.usage.label): "true"}]
+		}
+		ClusterRoleBinding: (B.usage.aggregate): {
+			metadata: labels: B.labels
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     B.usage.aggregate
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+		if len(B.usage.kinds) > 0 {
+			ClusterRole: (B.usage.role): {
+				metadata: labels: B.labels & {(B.usage.label): "true"}
+				rules: [for GROUP, R in B.usage.kinds {
+					apiGroups: [GROUP]
+					resources: list.SortStrings([for RESOURCE, _ in R {RESOURCE}])
+					verbs: ["list"]
+				}]
+			}
+		}
+	}
+
 	// A deleted project's certificate Secret, where the cluster has static
 	// sites: RBAC cannot hold a right to a form of name, so the policy does.
 	if B.sites.enabled {
