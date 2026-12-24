@@ -145,6 +145,18 @@ rules:
   - patch
   - delete
 - apiGroups:
+  - security.istio.io
+  resources:
+  - authorizationpolicies
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
   - substrate.holos.run
   resources:
   - atespaces

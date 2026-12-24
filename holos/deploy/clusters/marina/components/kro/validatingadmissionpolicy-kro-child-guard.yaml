@@ -152,6 +152,16 @@ spec:
       resources:
       - appprojects
     - apiGroups:
+      - security.istio.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - authorizationpolicies
+    - apiGroups:
       - substrate.holos.run
       apiVersions:
       - '*'
@@ -277,6 +287,16 @@ spec:
   - expression: '!(request.resource.group == ''argoproj.io'' && request.resource.resource
       == ''appprojects'') || ((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       == ''ProjectRoot'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of a ProjectRoot in console.holos.run
+      may be of this kind'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == ''security.istio.io'' && request.resource.resource
+      == ''authorizationpolicies'') || ((request.operation == ''DELETE'' ? oldObject
+      : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''ProjectRoot''
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'')'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
@@ -480,9 +500,18 @@ spec:
       && request.name == ''platform-quota-ask-site-owners'') || ((variables.namespaced
       && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == '''' && request.resource.resource == ''limitranges'')
-      && request.name == ''platform-default'') || (variables.ns == ''seabank-authenticator''
-      && (request.resource.group == ''authenticator.holos.run'' && request.resource.resource
-      == ''groupgrants'') && request.name == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      && request.name == ''platform-default'') || ((variables.namespaced && request.namespace
+      == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''security.istio.io'' && request.resource.resource
+      == ''authorizationpolicies'') && request.name == ''platform-callers-databases''
+      && (!(request.operation != ''DELETE'') || (object.spec.?action.orValue('''')
+      == ''ALLOW'' && object.spec.?selector.?matchLabels.orValue({}) == {''cnpg.io/podRole'':
+      ''instance''} && object.spec.?rules.orValue([]).all(r, size(r.?from.orValue([]))
+      == 1 && r.from.all(f, f.?source.?namespaces.orValue([]) == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      || f.?source.?principals.orValue([]) in [["cluster.local/ns/cnpg-system/sa/cloudnative-pg"],["cluster.local/ns/ate-system/sa/atenet-egress"]])))))
+      || (variables.ns == ''seabank-authenticator'' && (request.resource.group ==
+      ''authenticator.holos.run'' && request.resource.resource == ''groupgrants'')
+      && request.name == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + '''' && (!(request.operation != ''DELETE'') || (object.spec.?backendRef.?name.orValue('''')
       == ''kubernetes'' && size(object.spec.?groups.orValue([])) > 0 && object.spec.groups.all(g,
       g in [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -571,7 +600,8 @@ spec:
       platform broker alone, its RoleBindings of the roles of the Holos API to its
       own groups and its ConfigMap project; its GroupGrant in seabank-authenticator
       of its owner group alone for the Backend delegated-writes; its ResourceQuota
-      platform-quota-ask-site-owners and LimitRange platform-default there; its GroupGrant
+      platform-quota-ask-site-owners and LimitRange platform-default there; its AuthorizationPolicy
+      platform-callers-databases there, of the platform\''s callers alone; its GroupGrant
       project-<name> in seabank-authenticator of its owner and editor groups alone
       for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
       alone on its owners and editors and their groups; its ReferenceGrant in keycloak

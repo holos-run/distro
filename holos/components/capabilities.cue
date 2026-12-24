@@ -221,7 +221,7 @@ Capabilities: {
 		guard:       "\(KRO.release)-capabilities-guard"
 		kindsGuard:  "\(KRO.release)-capabilities-kinds-guard"
 
-		egressPrincipal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+		egressPrincipal: ProjectCallers.egress.principal
 
 		postgres: {
 			enabled:    Provided.databases
@@ -475,6 +475,7 @@ if Capabilities.data.enabled {
 			"": ["serviceaccounts", if Capabilities.data.valkey.enabled {"persistentvolumeclaims"}]
 			if Capabilities.data.valkey.enabled {apps: ["statefulsets"]}
 			if ProjectRoot.sites.enabled {"cert-manager.io": ["certificates"]}
+			if ProjectRoot.enabled {"security.istio.io": ["authorizationpolicies"]}
 		}
 	}
 }

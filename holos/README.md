@@ -1180,7 +1180,7 @@ entries have no hand step.
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
 | `ztunnel` | Ambient's node proxy on every worker |
-| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, with its CRDs and its webhooks; no `Cluster` |
+| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
@@ -2582,7 +2582,7 @@ chart 0.29.1, in `cnpg-system`, watching every namespace. It renders no
 volume comes from the default class, `ceph-rbd`. The operator is a
 Deployment with no tolerations, so the control plane's taint keeps it, and
 every PostgreSQL pod it makes, on the workers. Its pods meet the restricted
-Pod Security standard, so `cnpg-system` needs no label. The chart's
+Pod Security standard, so `cnpg-system` needs no label for that. The chart's
 PodMonitor is on where the cluster takes `kube-prometheus-stack`, and one more,
 `platform-databases`, scrapes the platform's own databases (Monitoring, above).
 Its Grafana dashboard is off.
@@ -2602,6 +2602,14 @@ their `caBundle`, and nothing else writes it. The root does not change when
 the certificate is renewed, and the operator reloads the files when the
 kubelet updates them. The operator reads the variable before its
 ConfigMap, so it cannot go in `config.data`.
+
+The operator's pod alone is in the mesh, by the label
+`istio.io/dataplane-mode: ambient` on the Deployment's pod template. It reads
+each instance's status on port 8000 and never calls a `Cluster` ready without
+it, and an `AuthorizationPolicy` in a project can name only a caller in the
+mesh (The platform's callers, under Projects, below). The API server, which is
+outside the mesh, still reaches the webhooks on the same pod: no policy selects
+it.
 
 It needs only cert-manager and `private-ca` before it.
 
@@ -7161,7 +7169,9 @@ the providers break a rule of `apps.#Check`.
   namespace to what a claim's gets (the Platform_Broker_Agent
   planning project, the-project-root-composition-in-full): the Namespace is
   in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
-  `holos.run/project`; the `ResourceQuota` `platform-quota-ask-site-owners`
+  `holos.run/project`; the `AuthorizationPolicy` `platform-callers-databases`
+  lets the platform's services in at its databases (The platform's callers,
+  under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
   `claimQuota.default` and `containerDefaults`, the LimitRange first; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
@@ -7676,7 +7686,7 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
 
 - **What runs.** The chart's controller, management controller, webhook
   server, API server and hourly garbage collector, in `kargo`, restricted
-  and outside the mesh, as the other webhooks are, but for the API server's
+  and outside the mesh, as most of the platform's webhooks are, but for the API server's
   pod (The web UI, below), and on a cluster that promotes its external
   webhooks server (Quay's webhook, below). Projects, Warehouses and Stages are written in the render, or with
   `kubectl`, by a cluster admin. The chart's two namespaces of its own,
@@ -7936,6 +7946,9 @@ Q66), and on any other cluster it renders nothing:
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
   Where the claim has a `displayName` or a `description`, the namespace has it
   as the annotation `holos.run/display-name` or `holos.run/description`.
+- **The platform's callers**: the `AuthorizationPolicy`
+  `platform-callers-databases` in it, which lets the platform's services in at
+  the project's databases by name (The platform's callers, below).
 - **The console**, on a cluster with the platform broker: the claim's ID, name,
   description and members, in the ConfigMap `holos-broker-git-projects`, which
   the broker reports unless the cluster sets `broker.reportGitProjects: false`
@@ -8037,6 +8050,41 @@ viewer group, whose members have Quay, and nothing else of the project. `project
 `sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
+
+**The platform's callers.** The services of the platform that call into
+projects are each let in by name, at the servers that expect them and on the
+ports they use. `ProjectCallers` (`components/project-callers.cue`) holds the
+names:
+
+| Caller | Its identity | Let in at |
+| --- | --- | --- |
+| CloudNativePG's operator | `cnpg-system/cloudnative-pg` | every PostgreSQL instance of a project, on its status port, 8000 |
+| Substrate's egress gateway, which carries the apps on Agent Substrate, on a cluster with the Holos API's actors | `ate-system/atenet-egress` | a project's PostgreSQL instances on 5432, and its caches on 6379 |
+| The ingress gateway | the Gateway's own | the project's sign-in proxy (A claim's route, below) |
+
+- **Databases.** Each project's namespace has the one policy
+  `platform-callers-databases`, a claim's from the component `project` and a
+  console project's from its `ProjectRoot`. It selects the pods labelled
+  `cnpg.io/podRole: instance`, which CloudNativePG puts on every instance, so
+  it holds for a `Cluster` that the project writes as for one that the
+  platform makes.
+- **Caches.** Valkey's pods share no label, so each cache has its own policy,
+  `<name>-callers`, from the KRO definition that makes the cache.
+- **The project itself** is named in each of them, on every port. Istio's
+  ALLOW policies add up, and one that selects a pod refuses each caller that
+  no ALLOW on the pod names.
+- **The egress gateway is one caller for all projects.** The mesh cannot tell
+  one project's apps on Agent Substrate from another's, so it is let in at a
+  server's data port and never at a whole project. Substrate's egress policy
+  is what holds one project's apps off another's servers.
+
+To let in a platform service that is added later, put its pod alone in the
+mesh, with `Istio.ambient` on its pod template, and add its identity to
+`ProjectCallers` and its port to the policy of the servers it calls. A service
+outside the mesh has no identity, and no policy can name it. Add it to
+`TestProjectCallers` (`holos/rendertest`) too, which checks that each caller a
+rule names is in the render and in the mesh. `cmd/project-callers` lists who
+calls each project on a running cluster.
 
 **Owners in Argo CD.** A claim's `AppProject` `<name>` has no role, so its
 owners see nothing in Argo CD. The platform's `Applications` for the claim,

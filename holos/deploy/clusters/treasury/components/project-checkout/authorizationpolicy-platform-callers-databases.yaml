@@ -1,0 +1,25 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: checkout
+    name: platform-callers-databases
+    namespace: checkout
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                namespaces:
+                    - checkout
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/cnpg-system/sa/cloudnative-pg
+          to:
+            - operation:
+                ports:
+                    - "8000"
+    selector:
+        matchLabels:
+            cnpg.io/podRole: instance

@@ -116,6 +116,10 @@ KRO: {
 	//   - there, the AppProject of a ProjectRoot, in Argo CD's namespace
 	//     (ProjectRoot.git): an AppProject says what an Application may
 	//     sync, so no other platform definition writes one;
+	//   - there, the AuthorizationPolicy of a ProjectRoot, which lets the
+	//     platform's services in at its databases (ProjectCallers.databases):
+	//     one says who may reach a pod, so no other platform definition
+	//     writes one;
 	//   - there, on a cluster with static sites, the Atespace, Certificate,
 	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites).
 	//
@@ -163,6 +167,10 @@ KRO: {
 	}], [if ProjectRoot.enabled {
 		group: "argoproj.io"
 		resources: ["appprojects"]
+		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
+	}], [if ProjectRoot.enabled {
+		group: "security.istio.io"
+		resources: ["authorizationpolicies"]
 		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
 	}], [if ProjectRoot.sites.enabled for C in [
 		{group: "substrate.holos.run", resources: ["atespaces"]},
