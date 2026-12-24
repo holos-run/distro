@@ -24,6 +24,20 @@ const outsideHostsLists = `{
 		}
 	}`
 
+// approvedHosts are what the owners of the project approving approved. The
+// platform broker would not write some of them, which the policy refuses too.
+var approvedHosts = strings.Join([]string{
+	"EgressPolicy/out/192-0-2-1.other.pod.cluster.local",
+	"EgressPolicy/out/api.approved.net",
+	"EgressPolicy/out/api.openai.com",
+	"EgressPolicy/out/very.bad.example.com",
+	"EgressPolicy/second/second.approved.net",
+	"ModelConfig/model/model.approved.net",
+	"Pod/tools/pod.approved.net",
+	"RemoteMCPServer/tools/192.0.2.1",
+	"Workload/app/app.approved.net",
+}, ",")
+
 // marinaHosts finds what marina's entry in clusters.cue says of outside hosts.
 var marinaHosts = regexp.MustCompile(`(?ms)^\toutsideHosts: (\{$.*?^\t\})$`)
 
@@ -102,10 +116,13 @@ func TestOutsideHosts(t *testing.T) {
 			return code == 200
 		})
 	}
-	for ns, project := range map[string]string{"acme": "acme", "other": "other", "acme-data": "acme", "platform": ""} {
+	for ns, project := range map[string]string{"acme": "acme", "other": "other", "acme-data": "acme", "approving": "approving", "approving-data": "approving", "platform": ""} {
 		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}}
 		if project != "" {
 			setLabel(o, "holos.run/project", project)
+		}
+		if approved := map[string]string{"approving": approvedHosts, "approving-data": approvedHosts}[ns]; approved != "" {
+			meta(o)["annotations"] = map[string]any{"holos.run/approved-hosts": approved}
 		}
 		s.create(o)
 	}
@@ -127,6 +144,10 @@ func TestOutsideHosts(t *testing.T) {
 	}
 	egress := func(ns, origin string) map[string]any {
 		return of(kagent, "EgressPolicy", ns, "out", `{"destinations":[{"origin":"`+origin+`"}]}`)
+	}
+	named := func(o map[string]any, name string) map[string]any {
+		meta(o)["name"] = name
+		return o
 	}
 	model := func(ns, spec string) map[string]any {
 		return of(kagent, "ModelConfig", ns, "model", `{"model":"m",`+spec+`}`)
@@ -246,6 +267,31 @@ func TestOutsideHosts(t *testing.T) {
 			check(t, fmt.Sprintf("%q", url), mcp("acme", url), words)
 		}
 		check(t, "a long one", mcp("acme", "ftp://"+strings.Repeat("a", 6000)), "aaa ...")
+	})
+	t.Run("what an owner approved", func(t *testing.T) {
+		for _, c := range []struct {
+			what  string
+			o     map[string]any
+			words string
+		}{
+			{"the host of the policy", egress("approving", "https://api.approved.net:443"), ""},
+			{"one of another policy", egress("approving", "https://second.approved.net"), unlisted},
+			{"one of the policy that has it", named(egress("approving", "https://second.approved.net"), "second"), ""},
+			{"one of another kind", mcp("approving", "https://api.approved.net"), unlisted},
+			{"one of pods with the name", mcp("approving", "https://pod.approved.net"), unlisted},
+			{"a part of the name", egress("approving", "https://approved.net"), unlisted},
+			{"more than the name", egress("approving", "https://x.api.approved.net"), unlisted},
+			{"a workload", workload("approving", "app.approved.net"), ""},
+			{"a denied one", egress("approving", "https://very.bad.example.com"), denied},
+			{"a model provider's", egress("approving", "https://api.openai.com"), provider},
+			{"a pod's name", egress("approving", "http://192-0-2-1.other.pod.cluster.local"), unlisted},
+			{"an address", mcp("approving", "https://192.0.2.1"), address},
+			{"a model", model("approving", `"provider":"OpenAI","openAI":{"baseUrl":"https://model.approved.net"}`), unlisted},
+			{"another project", egress("other", "https://api.approved.net"), unlisted},
+			{"another namespace with the label", egress("approving-data", "https://api.approved.net"), unlisted},
+		} {
+			check(t, c.what, c.o, c.words)
+		}
 	})
 	t.Run("a workload", func(t *testing.T) {
 		check(t, "an allowed one", workload("acme", "github.com"), "")

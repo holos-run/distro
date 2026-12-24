@@ -45,41 +45,44 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
 	}
 	want := map[string]string{
-		"projectNamespace":  "Namespace",
-		"ownerGroup":        "Group",
-		"ownerMembership":   "GroupMembership",
-		"editorGroup":       "Group",
-		"editorMembership":  "GroupMembership",
-		"viewerGroup":       "Group",
-		"viewerMembership":  "GroupMembership",
-		"referenceGrant":    "ReferenceGrant",
-		"ownerBinding":      "RoleBinding",
-		"ownerAPIBinding":   "RoleBinding",
-		"editorAPIBinding":  "RoleBinding",
-		"viewerAPIBinding":  "RoleBinding",
-		"editorBinding":     "RoleBinding",
-		"projectConfigMap":  "ConfigMap",
-		"writesIdentity":    "ClusterRole",
-		"writesBinding":     "RoleBinding",
-		"writesGroupGrant":  "GroupGrant",
-		"resourceQuota":     "ResourceQuota",
-		"limitRange":        "LimitRange",
-		"databaseCallers":   "AuthorizationPolicy",
-		"otherProjects":     "AuthorizationPolicy",
-		"kubectlGroupGrant": "GroupGrant",
-		"kubectlIdentity":   "ClusterRole",
+		"projectNamespace":       "Namespace",
+		"ownerGroup":             "Group",
+		"ownerMembership":        "GroupMembership",
+		"editorGroup":            "Group",
+		"editorMembership":       "GroupMembership",
+		"viewerGroup":            "Group",
+		"viewerMembership":       "GroupMembership",
+		"referenceGrant":         "ReferenceGrant",
+		"ownerBinding":           "RoleBinding",
+		"ownerAPIBinding":        "RoleBinding",
+		"editorAPIBinding":       "RoleBinding",
+		"viewerAPIBinding":       "RoleBinding",
+		"editorBinding":          "RoleBinding",
+		"ownerTelemetryBinding":  "RoleBinding",
+		"editorTelemetryBinding": "RoleBinding",
+		"viewerTelemetryBinding": "RoleBinding",
+		"projectConfigMap":       "ConfigMap",
+		"writesIdentity":         "ClusterRole",
+		"writesBinding":          "RoleBinding",
+		"writesGroupGrant":       "GroupGrant",
+		"resourceQuota":          "ResourceQuota",
+		"limitRange":             "LimitRange",
+		"databaseCallers":        "AuthorizationPolicy",
+		"otherProjects":          "AuthorizationPolicy",
+		"kubectlGroupGrant":      "GroupGrant",
+		"kubectlIdentity":        "ClusterRole",
 		// marina names holos-broker: each root binds the broker's seeding
 		// role in its namespace.
 		"seedBinding": "RoleBinding",
@@ -120,7 +123,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -638,6 +641,24 @@ func TestProjectRootPolicies(t *testing.T) {
 	enabledRoot := root("other", "ann@example.com")
 	enabledRoot["spec"].(map[string]any)["enabledCapabilities"] = []any{"database"}
 	do("a root created with an enabled capability", "POST", enabledRoot, false, ann, "a root is created", false)
+	// And the hosts they approved.
+	withHosts := func(hosts ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["approvedHosts"] = hosts
+		return o
+	}
+	mostHosts := []any{}
+	for i := range 100 {
+		mostHosts = append(mostHosts, fmt.Sprintf("EgressPolicy/policy-%03d/%s.example.com", i, strings.Repeat("a", 120)))
+	}
+	do("the broker sets the approved hosts at the same revision", "PUT", withHosts("EgressPolicy/pay/api.example.com", "Pod/My_App.1/api.example.com"), true, broker, "", false)
+	do("the broker sets the most approved hosts", "PUT", withHosts(mostHosts...), true, broker, "", false)
+	do("the broker sets two in one", "PUT", withHosts("EgressPolicy/pay/a.example.com,EgressPolicy/pay/b.example.com"), true, broker, "is not a kind, a name and a host", false)
+	do("an owner sets an approved host", "PUT", withHosts("EgressPolicy/pay/api.example.com"), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets an approved host", "PUT", withHosts("EgressPolicy/pay/api.example.com"), true, asKRO, "KRO may change only", false)
+	hostsRoot := root("other", "ann@example.com")
+	hostsRoot["spec"].(map[string]any)["approvedHosts"] = []any{"EgressPolicy/pay/api.example.com"}
+	do("a root created with an approved host", "POST", hostsRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
@@ -922,6 +943,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's member role to the owner group", roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to the editor group", roleBinding("acme-editors-telemetry", "telemetry-member", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's viewer role to the viewer group", roleBinding("acme-viewers-telemetry", "telemetry-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's viewer role to the viewer group", roleBinding("acme-viewers-holos-api", "holos-api-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role to the owner group", roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
@@ -975,6 +999,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the Holos API's admin role to its viewers", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role of another name", children, roleBinding("acme-owners", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of admin by the Holos API binding's name", children, roleBinding("acme-owners-holos-api", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to its viewers", children, roleBinding("acme-viewers-telemetry", "telemetry-member", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of the telemetry's member role to another project's group", children, roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the telemetry's member role of another name", children, roleBinding("acme-owners", "telemetry-member", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API server's role", children, roleBinding("acme-owners-holos-api", "holos-api", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of edit", children, roleBinding("acme-owners", "edit", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant of a ProjectClaim's name", children, referenceGrant("project-acme", "acme", "default", "Group", "GroupMembership")},
@@ -1130,6 +1157,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	ab := child(roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
 	setLabel(ab, "kro.run/instance-namespace", "acme")
 	do("KRO binds the Holos API's admin role for another instance", "POST", ab, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	tb := child(roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
+	setLabel(tb, "kro.run/instance-namespace", "acme")
+	do("KRO binds the telemetry's member role for another instance", "POST", tb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)

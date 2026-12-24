@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: capabilities-telemetry-reader
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The image telemetry-reader of holos-run/capabilities, private (Capabilities.registry, components/capabilities.cue).
+    name: telemetry-reader
+    organizationRef: capabilities
+    visibility: private

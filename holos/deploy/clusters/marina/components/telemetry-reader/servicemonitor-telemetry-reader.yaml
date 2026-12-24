@@ -1,0 +1,12 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+    name: telemetry-reader
+    namespace: telemetry-reader
+spec:
+    endpoints:
+        - interval: 30s
+          port: metrics
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: telemetry-reader

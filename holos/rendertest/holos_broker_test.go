@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -501,6 +502,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	// What the owners of a project enabled, on its namespace: the broker's to
 	// say for a project claimed in Git, KRO's for a root's, and nobody
 	// else's.
+	const hostsKey, host = "holos.run/approved-hosts", "EgressPolicy/pay/api.example.com"
 	const enabledKey, revisionKey = "holos.run/enabled-capabilities", "console.holos.run/enabled-capabilities-revision"
 	annotate := func(kv map[string]any) map[string]any {
 		return map[string]any{"metadata": map[string]any{"annotations": kv}}
@@ -517,10 +519,12 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker writes the choices of a project claimed in Git", 200, "PATCH", ns("in-git"), choice("cache,database"), merge, "")
 	expect("the broker takes the last one away", 200, "PATCH", ns("in-git"), choice(nil), merge, "")
 	expect("the broker writes them again", 200, "PATCH", ns("in-git"), choice("database"), merge, "")
+	expect("the broker writes the approved hosts too", 200, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "database", revisionKey: "8", hostsKey: host}), merge, "")
 	expect("the broker writes them with another annotation", 403, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "cache", "holos.run/display-name": "x"}), merge, "and nothing else")
 	expect("the broker takes another annotation away", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/display-name": nil}), merge, "and nothing else")
 	const notGit = "it is not the namespace of a project claimed in Git"
 	expect("the broker writes the choices of a root's namespace", 403, "PATCH", ns("acme"), choice("database"), merge, notGit)
+	expect("the broker writes the approved hosts of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{hostsKey: host}), merge, notGit)
 	expect("the broker writes them on a namespace with another's label", 403, "PATCH", ns("borrowed"), choice("database"), merge, notGit)
 	expect("the broker writes them on a namespace made by hand", 403, "PATCH", ns("by-hand"), choice("database"), merge, notGit)
 	as := func(name string, want int, id *identity, nsName string, change func(annotations map[string]any), msg string) {
@@ -542,6 +546,9 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("an admin turns one off", 403, nil, "in-git", func(a map[string]any) { delete(a, enabledKey) }, onlyBrokerChooses)
 	as("an admin turns the counter back", 403, nil, "in-git", set(revisionKey, "1"), onlyBrokerChooses)
 	as("an admin enables one for a root's project", 403, nil, "acme", set(enabledKey, "database"), onlyBrokerChooses)
+	as("an admin approves a host for a project", 403, nil, "in-git", set(hostsKey, host+",EgressPolicy/pay/b.example.com"), onlyBrokerChooses)
+	as("an admin takes an approval away", 403, nil, "in-git", func(a map[string]any) { delete(a, hostsKey) }, onlyBrokerChooses)
+	as("an admin approves one for a root's project", 403, nil, "acme", set(hostsKey, host), onlyBrokerChooses)
 	as("an admin changes another annotation", 200, nil, "in-git", set("example.com/x", "y"), "")
 	// KRO's account, with the rights it has on a Namespace.
 	s.create(map[string]any{
@@ -552,6 +559,8 @@ func TestHolosBrokerRights(t *testing.T) {
 	})
 	kro := asKRO
 	as("KRO writes the choices on a root's namespace", 200, &kro, "acme", set(enabledKey, "database"), "")
+	as("KRO writes the approved hosts on a root's namespace", 200, &kro, "acme", set(hostsKey, host), "")
+	as("KRO writes them on a project's claimed in Git, too", 403, &kro, "in-git", set(hostsKey, ""), onlyBrokerChooses)
 	as("KRO writes them on a project's claimed in Git", 403, &kro, "in-git", set(enabledKey, "cache"), onlyBrokerChooses)
 	as("KRO writes the counter", 403, &kro, "acme", set(revisionKey, "1"), onlyBrokerChooses)
 
@@ -588,6 +597,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	s.create(binding("acme", "acme-viewers"))
 	for _, n := range []string{"owners", "editors", "viewers"} {
 		s.create(binding("acme", "acme-"+n+"-holos-api"))
+		s.create(binding("acme", "acme-"+n+"-telemetry"))
 	}
 	s.create(binding("acme", "acme-delegated-writes"))
 	s.create(binding("by-hand", "by-hand-owners"))
@@ -608,6 +618,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker deletes the editors' RoleBinding of a root's namespace", 200, "DELETE", rbs("acme")+"acme-editors", nil, "", "")
 	for _, n := range []string{"owners", "editors", "viewers"} {
 		expect("the broker deletes the Holos API's RoleBinding of the "+n+" of a root's namespace", 200, "DELETE", rbs("acme")+"acme-"+n+"-holos-api", nil, "", "")
+		expect("the broker deletes the telemetry's RoleBinding of the "+n+" of a root's namespace", 200, "DELETE", rbs("acme")+"acme-"+n+"-telemetry", nil, "", "")
 	}
 	expect("the broker deletes a RoleBinding no root renders", 403, "DELETE", rbs("acme")+"acme-viewers", nil, "", "give people access")
 	expect("the broker deletes a RoleBinding named for another project's editors", 403, "DELETE", rbs("acme")+"other-editors", nil, "", "give people access")
@@ -945,6 +956,81 @@ func TestHolosBrokerCapabilitiesRender(t *testing.T) {
 			}
 			if got.Enabled != (tc.want != nil) || got.Env[uri] != tc.want[uri] || got.Env[reachable] != tc.want[reachable] {
 				t.Errorf("got %+v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestHolosBrokerHostListsRender: the broker gets the hosts that no owner can
+// approve, in the patterns that the policy outside-hosts has, and a broker that
+// takes no approvals gets nothing.
+func TestHolosBrokerHostListsRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		t.Skip("no cue on PATH")
+	}
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join("..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	pins, clusters := read("pins/marina.cue"), read("clusters.cue")
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	at := marinaHosts.FindStringSubmatchIndex(clusters)
+	if !pin.MatchString(pins) || at == nil {
+		t.Fatal("marina has no pin of the broker, or no outsideHosts")
+	}
+	clusters = clusters[:at[2]] + outsideHostsLists + clusters[at[3]:]
+	for version, enabled := range map[string]bool{"0.28.0": false, "0.29.0": true} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, map[string]string{"clusters.cue": clusters, "pins/marina.cue": pin.ReplaceAllString(pins, `${1}"`+version+`"`)})
+			export := func(component, expr string, into any) {
+				t.Helper()
+				out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", expr, component, "--out", "json")
+				if err == nil {
+					err = json.Unmarshal([]byte(out), into)
+				}
+				if err != nil {
+					t.Fatalf("%v:\n%s", err, out)
+				}
+			}
+			var objects map[string]map[string]any
+			export("./components/holos-broker", "holos.spec.tasks.resources.resources", &objects)
+			pod := fmt.Sprint(objects["StatefulSet"]["holos-broker"])
+			for _, s := range []string{"HOLOS_BROKER_HOST_LISTS_FILE", "configMap:map[name:holos-broker-host-lists]", "mountPath:/etc/holos-broker/host-lists"} {
+				if strings.Contains(pod, s) != enabled {
+					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
+				}
+			}
+			data, _ := field(objects["ConfigMap"]["holos-broker-host-lists"], "data", "hosts.json").(string)
+			if !enabled {
+				if data != "" {
+					t.Errorf("rendered %s", data)
+				}
+				return
+			}
+			var got struct {
+				Kinds                             []string
+				InCluster, ModelProviders, Denied string
+				Projects                          map[string]string
+			}
+			if err := json.Unmarshal([]byte(data), &got); err != nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			if !slices.Contains(got.Kinds, "Pod") || !slices.Contains(got.Kinds, "EgressPolicy") || slices.Contains(got.Kinds, "ModelConfig") {
+				t.Errorf("the kinds are %q", got.Kinds)
+			}
+			if got.Denied != `^([-*a-z0-9_.]*bad[.]example[.]com)$` || len(got.Projects) != 1 || got.Projects["acme"] != `^(no[.]example[.]com)$` {
+				t.Errorf("denies %q and %q", got.Denied, got.Projects)
+			}
+			var policy string
+			export("./components/outside-hosts", `json.Marshal(OutsideHosts.policies.ValidatingAdmissionPolicy["outside-hosts"].spec.variables)`, &policy)
+			for _, p := range []string{got.InCluster, got.ModelProviders, got.Denied, got.Projects["acme"]} {
+				if p == "" || !strings.Contains(policy, p) {
+					t.Errorf("the policy does not have the pattern %q", p)
+				}
 			}
 		})
 	}

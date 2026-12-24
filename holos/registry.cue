@@ -756,6 +756,14 @@ registryLevels: [
 		// comes before the claims, whose own manifests may hold such a kind. Only
 		// a cluster that names it takes it.
 		{name: "maintenance-windows", priority: "optional"},
+		// telemetry-reader is how a project reads its own logs, metrics and traces
+		// (components/telemetry-reader.cue): the API telemetry.holos.run, its
+		// certificate, its rights and the two ClusterRoles of the projects' people.
+		// It writes rights in the namespaces of holos-api and of
+		// opentelemetry-collector, and its image is in quay, so it comes after all
+		// three, and before the claims, whose RoleBindings name its ClusterRoles.
+		// Only a cluster that names it, with its pin, takes it.
+		{name: "telemetry-reader", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

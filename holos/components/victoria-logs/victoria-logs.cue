@@ -4,9 +4,10 @@ package holos
 // components/monitoring.cue): VictoriaLogs, one server with one volume.
 //
 // It answers whoever reaches it with the logs of every project, and has no
-// sign-in, so it has no route, and the namespace's NetworkPolicies admit two
-// pods: the collector, which writes, and the platform's Prometheus, which reads
-// its metrics on the same port. It serves TLS alone, since logs cross the
+// sign-in, so it has no route, and the namespace's NetworkPolicies admit three
+// pods: the collector, which writes, the platform's Prometheus, which reads its
+// metrics on the same port, and the reader, which asks Kubernetes who may read
+// which project's (TelemetryReader). It serves TLS alone, since logs cross the
 // network between the nodes.
 //
 // The fields that the collector writes have a prefix
@@ -141,6 +142,9 @@ holos: spec: tasks: {if Cluster.pins.victoriaLogs != _|_ {(#ResourcesTasks & {
 					}, if Monitoring.enabled {
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Monitoring.namespace
 						podSelector: matchLabels: "app.kubernetes.io/name":            "prometheus"
+					}, if TelemetryReader.enabled {
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": TelemetryReader.namespace
+						podSelector: matchLabels: TelemetryReader.labels
 					}]
 					ports: [{protocol: "TCP", port: "https"}]
 				}]

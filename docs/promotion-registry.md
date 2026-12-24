@@ -39,7 +39,7 @@ hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
 | `candidates+render` | write | `seabank-prj-platform/candidates-render` | `seabank-render/<cluster>-candidates-render` | the worker's render step |
 | `candidates+promote` | read | `seabank-prj-platform/candidates-promote` | `seabank-render/<cluster>-candidates-promote` | the worker's promote step, for the gates and the copy |
 | `trusted+promote` | write | `seabank-prj-platform/trusted-promote` | `seabank-render/<cluster>-trusted-promote` | the worker's promote step alone |
-| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`), `kargo-shared-resources/trusted-sync` (Kargo image credential) and `kyverno/trusted-sync` (a Docker config) | none | Argo CD, every Kargo `Warehouse` on the cluster, and Kyverno's check of each `Application`'s digest |
+| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`), `seabank-promotion/trusted-sync` (Kargo image credential; `kargo-shared-resources/trusted-sync` until the cluster has moved, The move out of the shared namespace, below) and `kyverno/trusted-sync` (a Docker config) | none | Argo CD, the platform's own Kargo `Warehouse`, and Kyverno's check of each `Application`'s digest |
 | `candidates+breakglass` | write | `seabank-prj-platform/candidates-breakglass` | none: never copied | break-glass, by hand from a laptop |
 | `trusted+breakglass` | write | `seabank-prj-platform/trusted-breakglass` | none: never copied | break-glass, by hand from a laptop |
 
@@ -47,18 +47,19 @@ Each organization also has `<organization>+holos-owner`, the controller's
 ownership marker, with no repository permissions and no Secret.
 
 `seabank-prj-platform` is the management project, which only the platform's
-owners read. `kargo-shared-resources` is the namespace of the Kargo chart
-whose credentials every Kargo `Project` on the cluster may use. That scope is
-wider than intended: the credential is meant for the platform's own Stage
-alone, and any `Project` can read `trusted` with it. It is safe only while
-cluster admins alone write Kargo `Project`s. The guard: no Kargo verbs and no
-Kargo `Project` go to a claim, and before a claim gets Kargo, `trusted-sync`
-moves from `kargo-shared-resources` into the platform's own Kargo `Project`
-namespace. Each Secret
-has a `ReferenceGrant` that names it alone; the one in
-`kargo-shared-resources` is the kargo component's, since the quay component
-syncs before the chart makes that namespace, and the one in `kyverno` is the
-kyverno component's, for the same reason. Kyverno reads registry
+owners read. `seabank-promotion` is the namespace of the platform's own Kargo
+`Project`, so its `Warehouse` alone finds the credential there: a `Project`
+reads the credentials of its own namespace and of `kargo-shared-resources`,
+the Kargo chart's shared namespace, and of no other. Nothing goes into the
+shared namespace, since every `Project` on the cluster could use it there.
+`TestKargoCredentialIsTheProjects` (`holos/rendertest`) fails when the
+committed render of any cluster puts a Secret in it, or lets something put
+one there.
+
+Each Secret has a `ReferenceGrant` that names it alone. The one in
+`seabank-promotion` is the kargo component's, since the quay component syncs
+before the kargo component makes that namespace, and the one in `kyverno` is
+the kyverno component's, for the same reason. Kyverno reads registry
 credentials only from Secrets in its own namespace.
 
 The break-glass robots are separate from the worker's, so the worker's
@@ -618,8 +619,78 @@ KUBECONFIG=$src kubectl -n quay get organization $org \
 ```
 
 The old token stops working at once. `trusted+sync` needs no copy: the
-controller rewrites both of its Secrets. A break-glass robot needs none
-either.
+controller rewrites its Secrets in `argocd`, `seabank-promotion` and
+`kyverno`. A break-glass robot needs none either.
+
+To rotate `trusted+sync`, set `org=trusted robot=sync` and annotate the
+Secret where Kargo reads it, since this robot has none in
+`seabank-prj-platform`. Then make sure that all three carry the new
+fingerprint:
+
+```sh
+KUBECONFIG=$src kubectl -n seabank-promotion annotate secret trusted-sync \
+  holos.run/rotated-at=$(date -u +%Y%m%dT%H%M%SZ) --overwrite
+for ns in argocd seabank-promotion kyverno; do
+  KUBECONFIG=$src kubectl -n $ns get secret trusted-sync \
+    -o jsonpath='{.metadata.annotations.quay\.holos\.run/token-fingerprint}{"\n"}'
+done
+```
+
+## The move out of the shared namespace
+
+Until 2026-12-24 Kargo read `trusted+sync`'s credential from
+`kargo-shared-resources`. A cluster moves in two changes of its
+`promotion.kargoCredential` in `holos/clusters.cue`, with a promotion between
+them:
+
+1. **`both`.** The controller writes the credential to `seabank-promotion`
+   too. Kargo looks in the `Project`'s own namespace first, so the next
+   promotion runs on the new Secret, with the old one still there.
+2. **`project`.** The controller deletes the Secret in
+   `kargo-shared-resources`. It then regenerates the robot's token and
+   rewrites the three that stay, so a copy of the old one is worth nothing.
+
+ate1 promotes by hand, so its two steps are two `Freight`s.
+
+### Going back
+
+A `Warehouse` that cannot read `trusted/apps` makes no new `Freight`, so a fix
+in git does not arrive by itself. What runs goes on, and Argo CD has a Secret
+of its own. The `Warehouse` says so:
+
+```sh
+kubectl -n seabank-promotion get warehouse apps \
+  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
+```
+
+Give Kargo the credential by hand, from Argo CD's copy, in a Secret with a
+name of its own. The controller refuses to write over a Secret that it did
+not make, so never use the name `trusted-sync`:
+
+```sh
+kubectl -n argocd get secret trusted-sync -o json |
+  jq '{
+    apiVersion, kind, type,
+    metadata: {
+      name: "trusted-sync-by-hand",
+      namespace: "seabank-promotion",
+      labels: {"kargo.akuity.io/cred-type": "image"}
+    },
+    data: {
+      username: .data.username,
+      password: .data.password,
+      repoURL: (.data.url | @base64d | ltrimstr("oci://") | gsub("\\."; "\\.") | "^" + . | @base64),
+      repoURLIsRegex: ("true" | @base64)
+    }
+  }' |
+  kubectl apply --server-side --field-manager=promotion-runbook -f -
+kubectl -n seabank-promotion annotate warehouse apps \
+  kargo.akuity.io/refresh=$(date -u +%Y%m%dT%H%M%SZ) --overwrite
+```
+
+Then fix the cause, or set the cluster back to `both`, and merge. Delete
+`trusted-sync-by-hand` when `seabank-promotion/trusted-sync` is back: it goes
+stale when the token changes.
 
 ## Run on 2026-12-08, marina
 
@@ -642,7 +713,8 @@ either.
 - A push with `candidates+render` to a repository that did not exist was
   refused (401), which is why the repositories are declared.
 - A `Warehouse` in a throwaway Kargo `Project` found the artifact in
-  `trusted` as `Freight`, with the credential in `kargo-shared-resources`.
+  `trusted` as `Freight`, with the credential in
+  `kargo-shared-resources`, where it was then.
 - The runbook: rotated `candidates+render` (new fingerprint in a few
   seconds, old token 401), made `seabank-render` on shipyard, copied the
   three Secrets, and the check reported all three current. That copy used a

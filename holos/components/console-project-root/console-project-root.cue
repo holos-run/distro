@@ -126,6 +126,11 @@ _Resources: #Resources & {
 					// platform broker writes, and none on create. The
 					// Namespace carries it as an annotation.
 					(R.enabledCapabilities.field): #"[]string | maxItems=\#(R.enabledCapabilities.max) description="The IDs of the capabilities that the project's owners enabled on this cluster, sorted, each once: set by the platform broker alone, from the console.""#
+					// The hosts outside the cluster that the project's owners
+					// approved (ProjectRoot.approvedHosts), which only the
+					// platform broker writes, and none on create. The
+					// Namespace carries them as an annotation.
+					(R.approvedHosts.field): #"[]string | maxItems=\#(R.approvedHosts.max) description="The hosts outside the cluster that the project's owners approved, each for one app or agent as kind/name/host, sorted, each once: set by the platform broker alone, from the console.""#
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
 					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
@@ -176,6 +181,10 @@ _Resources: #Resources & {
 								// What its owners enabled, for holos-api and
 								// the admission rules of the capabilities.
 								(R.enabledCapabilities.annotation): "${schema.spec.?\(R.enabledCapabilities.field).orValue([]).join(',')}"
+
+								// The hosts its owners approved, for the policy
+								// outside-hosts.
+								(R.approvedHosts.annotation): "${schema.spec.?\(R.approvedHosts.field).orValue([]).join(',')}"
 
 								// Before the atespace on the way down: a
 								// deleted StaticSite holds the Namespace until
@@ -329,6 +338,30 @@ _Resources: #Resources & {
 				// released.
 				if HolosAPI.enabled for ROLE, B in R.apiBindings {
 					id: "\(ROLE)APIBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: B.name}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     B.clusterRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
+						}]
+					}
+				},
+				// Their rights to read the project's telemetry (TelemetryReader),
+				// as a ProjectClaim's. While the root is not released.
+				if TelemetryReader.enabled for ROLE, B in TelemetryReader.bindings {
+					id: "\(ROLE)TelemetryBinding"
 					includeWhen: [Unreleased]
 					template: {
 						apiVersion: "rbac.authorization.k8s.io/v1"
@@ -980,7 +1013,8 @@ _Resources: #Resources & {
 	//   - only the platform broker, as itself, changes its owners, editors,
 	//     viewers and ownersRevision, its name and description
 	//     (ProjectRoot.details), what its owners enabled
-	//     (ProjectRoot.enabledCapabilities), and its release fields
+	//     (ProjectRoot.enabledCapabilities), the hosts they approved
+	//     (ProjectRoot.approvedHosts), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -992,8 +1026,9 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     name or description, no enabled capability, no release field, no
-	//     finalizer, no owner reference and none of KRO's labels or
+	//     name or description, no enabled capability, no approved host, no
+	//     release field, no finalizer, no owner reference and none of KRO's
+	//     labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
 		failurePolicy: "Fail"
@@ -1009,7 +1044,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1120,7 +1155,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1141,6 +1176,13 @@ _Resources: #Resources & {
 				expression:        "!variables.write || \(Enabled).all(c, c.matches('\(R.enabledCapabilities.pattern)'))"
 				message:           "Each enabled capability of a \(R.kind) is the ID of one."
 				messageExpression: "'The enabled capability ' + \(Enabled).filter(c, !c.matches('\(R.enabledCapabilities.pattern)'))[0] + ' of ' + variables.what + ' is not the ID of a capability.'"
+				reason:            "Invalid"
+			},
+			{
+				let Approved = "object.spec.?\(R.approvedHosts.field).orValue([])"
+				expression:        "!variables.write || \(Approved).all(h, h.matches('\(R.approvedHosts.pattern)'))"
+				message:           "Each approved host of a \(R.kind) is a kind, a name and a host."
+				messageExpression: "'The approved host ' + \(Approved).filter(h, !h.matches('\(R.approvedHosts.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a host, with / between them.'"
 				reason:            "Invalid"
 			},
 			// Each list, then between the lists: one search of every member

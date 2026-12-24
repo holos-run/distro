@@ -26,6 +26,9 @@ import "list"
 //     of each of the three groups to the Holos API's role of its rank in the
 //     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
 //     and the cluster's connector on the project as soon as the root is made;
+//   - on a cluster whose projects read their telemetry (TelemetryReader), the
+//     RoleBinding of each of the three groups to the role that reads it, as a
+//     ProjectClaim's;
 //   - one GroupMembership for each group, which makes the people the root
 //     lists in the role members of it by email, and which never gates the
 //     root's readiness: a person with no Keycloak user does not hold the
@@ -247,8 +250,10 @@ ProjectRoot: {
 	// cut are the names of the RoleBindings that give people access to the
 	// root's namespace. None renders while the root is released, and the
 	// platform broker, which knows them by these names, deletes each itself
-	// at the release (HolosBroker.release).
-	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}]
+	// at the release (HolosBroker.release). The telemetry's it does not know by
+	// name yet: it finds them after, with each other binding that gives people
+	// access.
+	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
 
 	// kubectl is how the root's owners and editors reach their namespace
 	// with kubectl, as a ProjectClaim's do: the kubectl Backend forwards
@@ -320,6 +325,25 @@ ProjectRoot: {
 		revisionAnnotation: "console.holos.run/enabled-capabilities-revision"
 		max:                200
 		pattern:            "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+	}
+
+	// approvedHosts are the hosts outside the cluster that the project's owners
+	// approved, each for one app or agent (the Tools_And_Outside_Services
+	// planning project, the-cluster-holds-an-owners-approval), which the
+	// platform broker writes as it writes enabledCapabilities, from the same
+	// record and under the same revision, and which the definition writes to the
+	// root's namespace as one annotation, joined with commas. Each is
+	// <kind>/<name>/<host>: the object that names the host, or Pod and the value
+	// of the pods' label app.kubernetes.io/name. The broker leaves out what the
+	// platform team denies (OutsideHosts.owners), and the policy outside-hosts
+	// reads the annotation after its own deny lists. HolosBroker.choicesGuard
+	// holds who writes it. max is the most a record lists, and pattern one of
+	// them: a comma in one would make two of it.
+	approvedHosts: {
+		field:      "approvedHosts"
+		annotation: "holos.run/approved-hosts"
+		max:        100
+		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$"
 	}
 
 	// maxOwners is the most owners a root lists, and maxMembers the most

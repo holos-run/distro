@@ -47,7 +47,7 @@ import (
 	}
 
 	instructions?: strings.MaxRunes(8192) & =~"^---\n"
-	if _id != "static-sites" {
+	if _id != "static-sites" && _id != "telemetry" {
 		instructions!: _
 	}
 	resources?: [...{
@@ -484,6 +484,17 @@ import (
 	// false must set it false: a promotion syncs the root, which such a
 	// cluster does only when someone asks.
 	promotion: autoPromote: bool | *true
+
+	// promotion.kargoCredential is where the cluster's Kargo finds the
+	// credential of its trusted organization while the credential moves
+	// (From_Test_To_Production,
+	// the-registry-credential-leaves-kargos-shared-namespace): "shared", the
+	// chart's shared namespace, which every Kargo Project reads; "both", the
+	// platform's own Project's namespace too, which Kargo reads first; or
+	// "project", the Project's namespace alone. A cluster goes through
+	// "both", so a promotion has proved the new Secret before the old one
+	// goes. The field goes when every cluster is at "project".
+	promotion: kargoCredential: *"shared" | "both" | "project"
 	if !autoSync {
 		promotion: autoPromote: false
 	}
@@ -963,6 +974,22 @@ import (
 			request: #MemoryQuantity | *"1Gi"
 			limit:   #MemoryQuantity | *"4Gi"
 		}
+	}
+
+	// A cluster names telemetry-reader, by which a project reads its own telemetry,
+	// exactly where it offers it, and sets its pin (TelemetryReader,
+	// components/telemetry-reader.cue). The reader reads the stores' logs, holos-api
+	// holds the offer, and the image is in the capabilities' organization.
+	_telemetryReader: "names telemetry-reader exactly where it offers telemetry, with the logs, holos-api, capabilities and its pin"
+	let READS = list.Contains(components, "telemetry-reader")
+	if READS != (providers.holosAPI.capabilities["telemetry"] != _|_) {
+		_telemetryReader: "\(name) names telemetry-reader or offers telemetry (providers.holosAPI.capabilities) but not both (clusters.cue)"
+	}
+	if READS && pins.telemetryReader == _|_ {
+		_telemetryReader: "\(name) names telemetry-reader but sets no pins.telemetryReader (pins/\(name).cue)"
+	}
+	if READS for C in ["victoria-logs", "holos-api", "capabilities"] if !list.Contains(components, C) {
+		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
 	}
 
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
@@ -1921,6 +1948,8 @@ clusters: treasury: {
 	// it (distro #522), and refuses since: from 00001348, the merge of the
 	// change that turned it on, its floor.
 	promotion: floor: "00001348"
+	// Its Kargo credential is moving to the Project's namespace.
+	promotion: kargoCredential: "both"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
@@ -2020,6 +2049,8 @@ clusters: marina: {
 		// The scanner of the images in its Quay, for the projects that run
 		// production here (Clair, components/clair.cue).
 		"clair",
+		// How a project reads its own (components/telemetry-reader.cue).
+		"telemetry-reader",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2102,6 +2133,14 @@ clusters: marina: {
 		projects: ["static-site-testing"]
 		enabledByDefault: false
 		contact:          "the platform team"
+	}
+	// A project's own logs, for the two projects they are tried in, until the
+	// milestone of See_What_Runs is accepted: it checks that neither reads the
+	// other's.
+	providers: holosAPI: capabilities: telemetry: {
+		access: "Limited"
+		projects: ["capability-lab", "practice-manager"]
+		contact: "the platform team"
 	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they

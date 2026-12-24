@@ -335,7 +335,19 @@ spec:
       || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
       == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''-holos-broker-seed'' && !(request.operation != ''DELETE'')) || (variables.ns
+      + ''-holos-broker-seed'' && !(request.operation != ''DELETE'')) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-owners-telemetry'' && !(request.operation != ''DELETE'')) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-editors-telemetry'' && !(request.operation != ''DELETE'')) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-viewers-telemetry'' && !(request.operation != ''DELETE'')) || (variables.ns
       == ''seabank-authenticator'' && (request.resource.group == ''authenticator.holos.run''
       && request.resource.resource == ''groupgrants'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''.delegated-writes'' && (!(request.operation != ''DELETE'') || (object.spec.?backendRef.?name.orValue('''')

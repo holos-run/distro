@@ -210,6 +210,11 @@ read their logs:
 kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<project>/workloads/<name>/log?container=<container>&tailLines=200"
 ```
 
+That is the log of a workload that runs. A cluster with `telemetry-reader` also
+keeps the lines of one that does not, and the answer for a stopped workload names
+the command that reads them (`holos/README.md`, Reading a project's telemetry).
+Only a project that the Capability `telemetry` is for may run it.
+
 **When it does not work:**
 
 | What you see | Look at |

@@ -106,12 +106,13 @@ pins: marina: {
 	// projects, with the lists and forms the console draws, and the
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
-	// project's owners enabled, and sends the console only
-	// what its allowlist allows
+	// project's owners enabled, and which hosts outside the cluster they
+	// approved, but for the ones that outsideHosts denies, and sends the
+	// console only what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.28.0"
-		digest:  "sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd"
+		version: "0.29.0"
+		digest:  "sha256:ae7d010a2fca984f964eb2c2049bb5451a38c7fb44a340b2dcf7b3c767292c2f"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -339,8 +340,8 @@ pins: marina: {
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "6eac8fb"
-			digest:  "sha256:21f9d202a84609d3359a9daf914010f53d539e12fd597cf98852713887a2d377"
+			version: "2a14bc4"
+			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
@@ -493,6 +494,11 @@ pins: marina: {
 		version:    "20261224.2"
 		digest:     "sha256:4a2f404a2090f6415194c0c19fe4fa19dad2fa3d24d166f3eda23f68c178553e"
 		postgresql: "18.6-system-trixie"
+	}
+
+	telemetryReader: {
+		version: "5919f42"
+		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
 	}
 
 	temporalWorkerController: {

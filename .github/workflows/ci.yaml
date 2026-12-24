@@ -677,7 +677,8 @@ jobs:
       # no committed render does yet (holos/components/monitoring.cue).
       #
       # TestLogsRefused checks that cue vet refuses a cluster that names half
-      # of the logs, or names them with no pin. TestLogCollectorRules runs the
+      # of the logs, names them with no pin, or offers projects their telemetry
+      # without the reader. TestLogCollectorRules runs the
       # collector of the committed render, the program in the image marina
       # pins, on sample logs of pods, and checks which project and app each
       # record gets, and that no line an app writes gives a record another

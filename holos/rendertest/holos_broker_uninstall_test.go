@@ -235,7 +235,8 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	const kc = "keycloak.holos.run/v1alpha1"
 	for _, role := range []string{"owner", "editor", "viewer"} {
 		kept = append(kept, stub(kc, "Group", "acme", "acme-roles-"+role), stub(kc, "GroupMembership", "acme", "acme-roles-"+role),
-			stub(rbac, "RoleBinding", "acme", "acme-"+role+"s-holos-api"))
+			stub(rbac, "RoleBinding", "acme", "acme-"+role+"s-holos-api"),
+			stub(rbac, "RoleBinding", "acme", "acme-"+role+"s-telemetry"))
 	}
 	kept = append(kept, stub(rbac, "RoleBinding", "acme", "acme-editors"))
 	settled("the root to be ACTIVE with its editors and viewers", true)
