@@ -24,7 +24,9 @@ func TestMaintenanceWindows(t *testing.T) {
 	t.Parallel()
 	objs := committed(t, "maintenance-windows")
 
-	out, err := run(module(t, nil), "cue", "export", "-t", "clusterName=marina", "-e", `HolosAPI.capabilities["maintenance-windows"]`, "./components", "--out", "json")
+	// The words, the list and the forms are the example's. Who may use it is this
+	// test's and not marina's, so a cluster can open, limit or withdraw it.
+	out, err := run(module(t, nil), "cue", "export", "-t", "clusterName=marina", "-e", `_MaintenanceWindows & {access: "Limited", projects: ["another"], enabledByDefault: false, contact: "the platform team"}`, "./components", "--out", "json")
 	if err != nil {
 		t.Fatalf("cue export: %v:\n%s", err, out)
 	}
@@ -132,7 +134,7 @@ func TestMaintenanceWindows(t *testing.T) {
 
 	capability := map[string]any{"apiVersion": "api.holos.run/v1alpha1", "kind": "Capability",
 		"metadata": map[string]any{"name": "maintenance-windows", "namespace": "holos-api"}}
-	// offer writes the capability as marina offers it, with changes.
+	// offer writes the capability, limited to another project, with changes.
 	offer := func(changes map[string]any) {
 		t.Helper()
 		o := copyObject(capability)
