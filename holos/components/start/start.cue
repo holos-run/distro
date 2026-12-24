@@ -162,6 +162,13 @@ StartPage: {
 			description: "The render worker's push webhook"
 			listed:      false
 		}
+		// A person opens this page from a link to their own request.
+		repositories: {
+			title:       "Repositories"
+			description: "Where the owner of a project signs in to GitHub to connect a repository"
+			component:   "capabilities"
+			listed:      false
+		}
 		start: {
 			title:       "Start"
 			description: "This page"

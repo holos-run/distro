@@ -63,6 +63,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -120,6 +121,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -186,6 +188,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -247,6 +250,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -312,6 +316,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets

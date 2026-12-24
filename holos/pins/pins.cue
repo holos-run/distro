@@ -657,6 +657,11 @@ import (
 		// workloads real on Agent Substrate, in the same Quay. Unset, nothing
 		// does. It needs Substrate and its shim (clusters.cue).
 		controller?: #Image
+		// repositories is the image of capabilities-repositories, which connects
+		// the repositories that projects ask for (Capabilities.repositories), in the
+		// same Quay. It is set exactly where the cluster sets
+		// capabilities.previews.connect (clusters.cue).
+		repositories?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

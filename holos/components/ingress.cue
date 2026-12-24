@@ -103,6 +103,10 @@ IngressGateway: {
 			}
 		}
 		toolhive: _
+		// The page where the owner of a project signs in to GitHub to connect a
+		// repository (Capabilities.repositories).
+		if Capabilities.repositories.enabled {repositories: _}
+
 		// The render worker's push webhook (RenderWorker.hook), where the
 		// cluster names render-worker.
 		if Takes["render-worker"] {"render-worker": _}
