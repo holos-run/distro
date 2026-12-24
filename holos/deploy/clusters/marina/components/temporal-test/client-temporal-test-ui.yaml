@@ -1,0 +1,25 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: temporal-test-ui
+  namespace: temporal-test
+spec:
+  audiences:
+  - temporal-test
+  clientId: temporal-test-ui
+  description: Temporal web UI
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  redirectUris:
+  - https://temporal-test.marina.bank.internal/auth/sso/callback
+  secretRef:
+    key: client-secret
+    name: temporal-test-ui-oidc
+  type: confidential
+  userAttributeClaims:
+  - aggregate: true
+    attribute: temporal-test-permissions
+    claim: permissions
+    multivalued: true

@@ -12,8 +12,10 @@ owner of the project connects the repository
 ([Connect your repository](#connect-your-repository)), or your platform team does
 ([Connect a repository](pull-request-preview-sources.md)).
 
-This is the capability `pull-request-previews`. It is apart from the older
-[PR previews](pr-previews.md) of the Onyx fork.
+This is the capability `pull-request-previews`. The Onyx fork,
+`holos-run/onyx-foss`, uses it, and its
+[recipe](https://github.com/holos-run/onyx-foss/blob/holos/.holos/preview.yaml) is a
+large example.
 
 ## What you need
 

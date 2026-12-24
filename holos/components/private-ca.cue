@@ -67,6 +67,19 @@ PrivateCA: requesters: {
 	// components/external-secrets): the Service's cluster name, which the
 	// API server dials by the configurations' service: reference (ADR 0003).
 	(CNPG.namespace): "cnpg-webhook": dnsNames: ["\(CNPG.name).\(CNPG.namespace).svc"]
+	// The Barman Cloud plugin's two, on a cluster that names it
+	// (components/barman-cloud): its Service's cluster name, and the name that the
+	// operator shows it, which is no Service's.
+	(CNPG.namespace): "barman-cloud-server": {
+		_rendered: Takes["barman-cloud"]
+		dnsNames: ["barman-cloud.\(CNPG.namespace).svc"]
+		usages: ["server auth"]
+	}
+	(CNPG.namespace): "barman-cloud-client": {
+		_rendered: Takes["barman-cloud"]
+		dnsNames: ["barman-cloud-client.\(CNPG.namespace).svc"]
+		usages: ["client auth"]
+	}
 	(ESO.namespace): "external-secrets-webhook": dnsNames: ["\(ESO.name).\(ESO.namespace).svc"]
 	// temporal-worker-controller's webhook, on a cluster that names it
 	// (components/temporal-worker-controller).

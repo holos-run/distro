@@ -44,6 +44,8 @@ import (
 //     the annotations of what the owners of a project claimed in Git
 //     enabled and approved (ProjectRoot.enabledCapabilities and
 //     approvedHosts), on that project's namespace;
+//   - on the ResourceQuotas of the platform's name, which each project has,
+//     read (limits);
 //   - the one Secret holos-agent-provisioning in each root's namespace,
 //     written by server-side apply, through seed, which each root binds
 //     there; no Secret right on the whole cluster. Brokers before 0.19.0
@@ -147,6 +149,9 @@ HolosBroker: {
 		}
 		if hostLists.enabled {
 			HOLOS_BROKER_HOST_LISTS_FILE: hostLists.file
+		}
+		if limits.enabled {
+			HOLOS_BROKER_LIMITS_FILE: limits.file
 		}
 		if sites.enabled {
 			HOLOS_BROKER_SITES_NAMESPACE: sites.namespace
@@ -307,6 +312,37 @@ HolosBroker: {
 		dir:     "/etc/holos-broker/host-lists"
 		file:    "\(dir)/\(key)"
 		lists:   OutsideHosts.owners
+	}
+
+	// limits are the default of each limit of a project and the maximum that its
+	// owners may raise it to (Cluster.claimQuota), which the broker, from
+	// 0.30.0, reads before it takes an owner's raise (the Open_The_First_Set
+	// planning project, an-owner-raises-a-limit), and reports to the console
+	// with what each project uses. The render writes them to the ConfigMap
+	// name, as it does hostLists. role lets the broker read the ResourceQuotas
+	// of the one name quota, which each project has.
+	limits: {
+		let V = strings.Split(version, ".")
+		let Q = Cluster.claimQuota
+		enabled: strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 30
+		name:    "holos-broker-limits"
+		key:     "limits.json"
+		dir:     "/etc/holos-broker/limits"
+		file:    "\(dir)/\(key)"
+		quota:   ProjectRoot.names.quota
+		role:    "holos-broker-project-quotas"
+		lists: {
+			"quota": quota
+			figures: {
+				for K, D in Q.default {
+					(K): {
+						default: (#QuotaQuantity & {figure: K, in: D}).canonical
+						maximum: (#QuotaQuantity & {figure: K, in: Q.max[K]}).canonical
+						if Q.restore[K] != _|_ {restore: (#QuotaQuantity & {figure: K, in: Q.restore[K]}).canonical}
+					}
+				}
+			}
+		}
 	}
 
 	// sites is the broker's delete of a deleted project's certificate Secret

@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/component: internal-frontend
+    app.kubernetes.io/instance: temporal-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-test-internal-frontend
+  namespace: temporal-test
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: internal-frontend
+      app.kubernetes.io/instance: temporal-test
+      app.kubernetes.io/name: temporal
+  template:
+    metadata:
+      annotations:
+        checksum/config: 70366e095ba77c199e1bdc238d9f9e951a4e86ac04af872d84afb6c52c529d44
+        prometheus.io/job: temporal-internal-frontend
+        prometheus.io/port: "9090"
+        prometheus.io/scheme: http
+        prometheus.io/scrape: "true"
+      labels:
+        app.kubernetes.io/component: internal-frontend
+        app.kubernetes.io/instance: temporal-test
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: temporal
+        app.kubernetes.io/part-of: temporal
+        app.kubernetes.io/version: 1.32.2
+        helm.sh/chart: temporal-1.8.0
+    spec:
+      containers:
+      - env:
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: SERVICES
+          value: internal-frontend
+        - name: TEMPORAL_SERVICES
+          value: internal-frontend
+        - name: TEMPORAL_SERVER_CONFIG_FILE_PATH
+          value: /etc/temporal/config/config_template.yaml
+        - name: TEMPORAL_DEFAULT_STORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-test-db
+        - name: TEMPORAL_VISIBILITY_STORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-test-db
+        - name: USE_INTERNAL_FRONTEND
+          value: "1"
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/certs:/etc/ssl/private-ca
+        image: ghcr.io/holos-run/temporal-server:1.33.0-holos.1@sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          initialDelaySeconds: 150
+          tcpSocket:
+            port: rpc
+        name: temporal-internal-frontend
+        ports:
+        - containerPort: 7236
+          name: rpc
+          protocol: TCP
+        - containerPort: 6936
+          name: membership
+          protocol: TCP
+        - containerPort: 7246
+          name: http
+          protocol: TCP
+        - containerPort: 9090
+          name: metrics
+          protocol: TCP
+        readinessProbe:
+          tcpSocket:
+            port: rpc
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            cpu: 20m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - mountPath: /etc/temporal/config/config_template.yaml
+          name: config
+          subPath: config_template.yaml
+        - mountPath: /etc/temporal/dynamic_config
+          name: dynamic-config
+        - mountPath: /etc/ssl/private-ca
+          name: private-ca
+          readOnly: true
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: temporal-test-internal-frontend
+      terminationGracePeriodSeconds: null
+      volumes:
+      - configMap:
+          name: temporal-test-config
+        name: config
+      - configMap:
+          items:
+          - key: dynamic_config.yaml
+            path: dynamic_config.yaml
+          name: temporal-test-dynamic-config
+        name: dynamic-config
+      - configMap:
+          name: private-ca
+        name: private-ca

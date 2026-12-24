@@ -51,6 +51,10 @@ data:
             url: https://temporal-system.marina.bank.internal/
             description: The platform's own workflows, for the platform's owners
             group: Platform
+          - title: Temporal (test)
+            url: https://temporal-test.marina.bank.internal/
+            description: The workflows of the projects that are not marked as production
+            group: Platform
           - title: ToolHive
             url: https://toolhive.marina.bank.internal/
             description: The MCP servers for agents, and the commands that connect a client to one

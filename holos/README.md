@@ -1181,6 +1181,7 @@ entries have no hand step.
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled; and the admission policy `project-pods-stay-in-the-mesh` |
 | `ztunnel` | Ambient's node proxy on every worker |
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
+| `barman-cloud` | CloudNativePG's backup plugin, Barman Cloud 0.16.0, from its `plugin-barman-cloud` chart 0.9.0, images by digest, on marina, in `cnpg-system`, its pod in the mesh and open to the operator alone, with the `ObjectStore` CRD and its two certificates from the private CA (Backups of a database, below) |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
@@ -1192,7 +1193,7 @@ entries have no hand step.
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
 | `metrics-server` | metrics-server 0.9.0 from its `metrics-server` chart 3.14.0, image by digest, on every cluster, in `kube-system`: the resource metrics API, the `APIService` `v1beta1.metrics.k8s.io` that `kubectl top` and the HorizontalPodAutoscaler read (metrics-server, below) |
-| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
+| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, `substrate`'s on a cluster that names it, and one for each backup of a database |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
 | `seabank-controller` | The platform controller, holos-controller at the cluster's pin from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its CRDs and the private root in its trust; no resources of its kinds |
@@ -1209,7 +1210,7 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `clair` | Clair, the scanner of the images in Quay, from upstream's image by digest, on marina, in the ambient namespace `clair`: one Deployment and its one-instance CloudNativePG cluster `clair-db` on `local-path`, the metric of how old its data is and two alerts on it, and the AuthorizationPolicy that admits Quay alone (Clair, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina (`temporal-test` and `temporal-production` render it too, for the instances for projects, which no cluster names yet), in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
+| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina (`temporal-test`, on marina, and `temporal-production`, which no cluster names yet, render it too, for the instances for projects, with the server 1.33.0), in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
@@ -1348,15 +1349,16 @@ first component that renders a monitor, and sets the pin
   each component that renders a ServiceMonitor or a PodMonitor beside what it
   selects, under `if Monitoring.enabled`: CloudNativePG's operator and the
   platform's own databases, External Secrets, Keycloak, the Secrets Manager and
-  Agent Substrate. Prometheus reads the monitors and rules of the namespaces in
+  Agent Substrate, and the Temporal of projects (The alerts, under Temporal,
+  below). Prometheus reads the monitors and rules of the namespaces in
   `Monitoring.namespaces` alone, which are the platform's, so a project's
   people cannot change what it does. A component that adds a namespace adds it
   to that list; `TestMonitoringNamespaces` (`holos/rendertest`) fails until it
   does.
 - **What it does not watch.** Talos serves the scheduler's and the controller
   manager's metrics on the node's loopback alone and etcd's nowhere, and there
-  is no kube-proxy, so the default rules for the four are off. Temporal's
-  metrics port, Substrate's credential provider, which upstream's policy leaves
+  is no kube-proxy, so the default rules for the four are off. The metrics
+  port of a Temporal that is not for projects, Substrate's credential provider, which upstream's policy leaves
   out, and every component not named above, such as cert-manager, Istio, Argo CD,
   Cilium, RustFS and Quay, are not scraped yet. The default rules still watch
   the pods and volumes of them all.
@@ -2887,6 +2889,43 @@ kubectl -n argocd exec $P -- argocd admin settings resource-overrides health /tm
   --load-cluster-settings --namespace argocd                       # STATUS: Healthy
 ```
 
+#### Backups of a database
+
+`barman-cloud` is CloudNativePG's plugin for backups, on a cluster that names
+it with its pin, `pins.barmanCloud`. A platform component renders
+`#PostgresBackup` (`components/backups.cue`) beside its `Cluster`. The plugin
+then puts a sidecar beside PostgreSQL, which does two things:
+
+- It sends each file of the database's log to a bucket, at the latest 5 minutes
+  after a change.
+- It takes a full copy when the database is new and then each day at 10:00 UTC,
+  and deletes what is older than `retentionDays`.
+
+From the two, the database comes back as it was at any moment since the oldest
+full copy. Only a new `Cluster` can be made from them: a restore changes nothing
+in the one that runs. The databases of Temporal's instances for projects are
+the ones that use it now (Restoring a Temporal, below).
+
+The buckets are in the platform's own RustFS, each with a key that opens it
+alone (`Backups.store`), until the platform has a store apart for backups. So a
+backup brings back what a person or a program broke. It does not bring back a
+cluster that is lost.
+
+The operator and the plugin prove themselves to each other with certificates
+from the private CA. An `AuthorizationPolicy` admits the operator alone, since
+the CA's certificates do not say which of its clients calls. While the plugin is
+down, the operator leaves every `Cluster` that names it as it is: PostgreSQL
+runs, and its log waits on its volume.
+
+Two alerts, `BackupOld` and `BackupLogNotArchived`, say that a database could
+not be brought back. Read what a cluster has:
+
+```sh
+kubectl get cluster.postgresql.cnpg.io,backup.postgresql.cnpg.io,objectstore -n $namespace
+kubectl -n $namespace get objectstore -o json | jq '.items[].status.serverRecoveryWindow'
+# for each Cluster, the first moment it can go back to, and its last full copy
+```
+
 ### RustFS
 
 `rustfs` is the base's one S3 store: RustFS 1.0.4 from the `rustfs` chart
@@ -2919,6 +2958,8 @@ letters and digits each:
   consumer of the bucket `substrate-assets`, whose key only the operator
   uses, to stage the class's files from outside the cluster. Nothing in the
   cluster copies it.
+- `rustfs-<bucket>`, the same two keys, for each bucket of backups
+  (`Backups.buckets`; Backups of a database, above).
 
 Job `rustfs-register` registers them with RustFS's own client, `rc`
 (`rustfs/rc`), whose `admin` commands speak RustFS's IAM API. For each
@@ -7299,7 +7340,8 @@ the providers break a rule of `apps.#Check`.
   up, and `displayName` and `description`, the project's name of at most 63
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
-  the hosts outside the cluster that they approved, which the console's
+  the hosts outside the cluster that they approved, and `limits`, the limits
+  that they raised, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
@@ -7334,7 +7376,8 @@ the providers break a rule of `apps.#Check`.
   platform's services in at its databases (A project is closed to the others
   and The platform's callers, under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
-  `claimQuota.default` and `containerDefaults`, the LimitRange first; the
+  `claimQuota.default` and `containerDefaults`, the LimitRange first, and the
+  quota the `limits` of the root, each held to `claimQuota.max`; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
   and editor groups; and the ClusterRole
   `project-root-<name>-kubectl-identity` lets the kubectl impersonator
@@ -7529,8 +7572,8 @@ private CA, The realm and Logging in with kubectl.
   namespace, its audience and its CLI client, and the first part of its hosts
   (`<name>` and `<name>-grpc`), its UI client, its database and its
   permissions attribute. So no two share one, and each refuses a token for
-  another. No cluster names either yet, and no project has a Temporal
-  namespace on them yet. A cluster refuses a project
+  another. marina takes the test one, and no cluster the production one. No
+  project has a Temporal namespace on them yet. A cluster refuses a project
   with an instance's name only where it takes the instance, so before a
   cluster takes one, make sure that no project there has its name.
 - **More than one issuer.** The two accept tokens of three issuers, and no
@@ -7550,11 +7593,29 @@ private CA, The realm and Logging in with kubectl.
   other's. It fetches each issuer's keys itself and keeps the last ones while
   an issuer does not answer. The API server gives its keys only to a caller
   that is signed in, so the frontend sends it the token of its own
-  ServiceAccount, and no other issuer. This needs the server
+  ServiceAccount, and no other issuer. An app never holds its token: Substrate's
+  egress gateway adds it, by the actor's egress policy, and Substrate takes no
+  audience there that is not one of the rule's `hostnames`. So the rule names the
+  audience beside the frontend's host, or Substrate refuses the policy:
+
+  ```yaml
+  rules:
+  - http:
+      hostnames: [temporal-test-frontend.temporal-test.svc.cluster.local, temporal-test]
+      ports: {numbers: [7233]}
+      effects:
+        setHeaders:
+        - header: Authorization
+          prefix: "Bearer "
+          actorJwt: {audiences: [temporal-test], expirationSeconds: 300}
+  ```
+
+  This needs the server
   `1.33.0-holos.1` or later, and cue vet refuses an older pin.
 - **What the two reserve.** Each server Deployment reserves 20m of CPU and
   64 MiB (history 192 MiB), and the database 50m and 256 MiB: 170m and 800 MiB
-  an instance, with the UI and the admin tools. The limits are those of the other
+  an instance, with the UI and the admin tools, and 10m and 64 MiB more for the
+  sidecar of its backup. The limits are those of the other
   instances.
 - **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
   in `temporal` adds `temporal-system:read` to the `temporal-permissions`
@@ -7622,8 +7683,10 @@ private CA, The realm and Logging in with kubectl.
   how the UI and the gateway reach it; and on
   the internal frontend's 7236, which gives admin with no Authorizer, the
   admin tools and the namespace Job's `temporal-namespaces` alone. The
-  metrics port, 9090, admits no one: the platform's Prometheus does not scrape
-  it. The UI's pods admit
+  metrics port, 9090, admits no one, but on an instance for projects of a
+  cluster that takes `kube-prometheus-stack`: there it admits callers with no
+  identity in the mesh, as the platform's Prometheus is, and so no pod of a
+  project. The UI's pods admit
   the ingress gateway's identity on 8080 alone.
 - **A claim's namespace.** A claim that opts in (`temporal: true`, A claim
   opts in to Temporal, below) has a Temporal namespace of its own name. The
@@ -7700,6 +7763,114 @@ one, the default, in this:
   the server has started, and a database volume of 10Gi, which can grow and
   not shrink. A closed run is kept for 3 days: the custom resource whose
   workflow it was is the record, and not Temporal.
+
+#### The alerts
+
+An instance for projects tells the platform team, on a cluster that takes
+`kube-prometheus-stack`, of these:
+
+| Alert | It fires when |
+| --- | --- |
+| `TemporalDown` | The frontend, history, matching or worker service has no ready pod for 5 minutes |
+| `TemporalRefusesWork` | More than 1 in 10 calls fail for 10 minutes for a limit, or for a fault of the server or its database. A caller's own mistake, such as a token that is refused, does not count, and neither do the polls |
+| `TemporalDatabaseNearlyFull` | The database's volume is more than 80% full for 15 minutes. Raise `volumeSize`, below |
+| `BackupOld`, `BackupLogNotArchived` | The database could not be brought back (Backups of a database, above) |
+
+#### Restoring a Temporal
+
+The database of an instance for projects has a backup, and comes back as it was
+at a moment you choose. Its settings are the cluster's
+`temporal.databases.test` and `.production` in `clusters.cue`: `volumeSize`,
+10Gi, which can grow and not shrink, and `retentionDays`, 7 for the test one and
+30 for the production one, which is how far back you can go.
+
+Know what a restore does before you start one:
+
+- **Both databases come back to one moment.** `temporal` and
+  `temporal_visibility` are in one PostgreSQL, so the workflows and the list of
+  them agree.
+- **The whole instance goes back**, for every project that uses it. What
+  happened after the moment is lost: a workflow that was started is gone, and
+  one that ended runs again.
+- **Steps can run twice.** A step that finished after the moment is not finished
+  in the restored database, so a worker runs it again. Tell the owners of the
+  projects first. A step that sends an email or takes a payment sends or takes it
+  again, unless it was written to be safe to repeat.
+- **A worker that is in the middle of a step** gets an error when it reports the
+  result, and the step runs again.
+- **You need free space** for a second volume of the same size, until you delete
+  the old database.
+- **The cluster is slow for about a minute.** The new volume is on the disks that
+  also hold the control plane's etcd. On marina, a restore of a new instance's
+  small database made a third of etcd's writes take longer than a second for 30
+  seconds. Nothing restarted. Do not restore during a rollout. A larger database
+  takes longer.
+
+A restore makes a new `Cluster`, the next generation, beside the old one:
+
+1. Choose the moment, in UTC, just before what went wrong. It must be after the
+   first moment the backup has, and before the last file of the log that
+   reached the bucket, which is at most 5 minutes behind:
+
+   ```sh
+   kubectl -n temporal-test get objectstore temporal-test-db -o json | jq '.status.serverRecoveryWindow'
+   ```
+
+2. Tell the owners of the projects. The server runs until step 4, and what it
+   takes after the moment you chose is lost.
+3. In `clusters.cue`, raise the generation by one, and name the one to restore
+   from and the moment. Leave `moment` out to go back to the last change that
+   reached the bucket. Render, and merge.
+
+   ```cue
+   clusters: marina: temporal: databases: test: {
+       generation: 2
+       restore: {generation: 1, moment: "2026-12-24T18:30:00Z"}
+   }
+   ```
+
+4. Argo CD makes the `Cluster` `temporal-test-db-2`, waits for it, runs the schema
+   Job, and then moves the server to it. The new one takes a full copy of its own.
+
+   ```sh
+   kubectl -n temporal-test get cluster.postgresql.cnpg.io,job,pods
+   ```
+
+5. Look at the workflows in the web UI. When they are right, delete the old
+   database by hand, since Argo CD never does:
+
+   ```sh
+   kubectl -n temporal-test delete database.postgresql.cnpg.io temporal-visibility
+   kubectl -n temporal-test delete cluster.postgresql.cnpg.io temporal-test-db
+   ```
+
+Keep `generation` and `restore` in `clusters.cue` afterwards. The old
+generation's files stay in the bucket, under its name, until you remove them:
+the plugin deletes old files only for a `Cluster` that runs. If the restored
+database is not what you wanted, choose another moment and make generation 3 from
+generation 1. A `Cluster` that does not become ready because the moment is after
+the end of the log, or before its start, is put right the same way.
+
+To practise without touching the server, make a `Cluster` by hand from the
+rendered one: copy `cluster-temporal-test-db.yaml`, give it another name, take out
+`spec.plugins` and the Argo CD annotations, and replace `spec.bootstrap` with:
+
+```yaml
+bootstrap:
+  recovery:
+    source: temporal-test-db
+    database: temporal
+    owner: temporal
+    secret: {name: temporal-test-db}
+    recoveryTarget: {targetTime: "2026-12-24T18:30:00Z"}
+externalClusters:
+- name: temporal-test-db
+  plugin:
+    name: barman-cloud.cloudnative-pg.io
+    parameters: {barmanObjectName: temporal-test-db, serverName: temporal-test-db}
+```
+
+Compare the two databases in it with `psql`, and delete it.
 
 #### Checking Temporal
 
@@ -9198,7 +9369,10 @@ yet. For up to a minute after the kind arrives, its objects are refused with `st
 unknown for quota`.
 
 A project claimed in the console gets the cluster's default
-(`components/console-project-root`), and one claimed in Git can ask for more.
+(`components/console-project-root`). Its owner raises a limit in the console, up to
+the cap, with no pull request
+([docs/platform-broker.md](../docs/platform-broker.md#the-limits-that-the-projects-owners-raised)).
+One claimed in Git asks for more in its claim, below.
 
 marina raises its cap on `requests.memory` to 16Gi and on `limits.memory` to
 24Gi for the claim `tax-assistant`, in whose namespace a Coder workspace runs

@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/instance: temporal-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-test-worker
+  namespace: temporal-test
+spec:
+  endpoints:
+  - interval: 30s
+    port: metrics
+  jobLabel: temporal-test-worker
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: worker
+      app.kubernetes.io/headless: "true"
+      app.kubernetes.io/instance: temporal-test
+      app.kubernetes.io/name: temporal

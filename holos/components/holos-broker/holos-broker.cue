@@ -96,6 +96,36 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// The limits of a project and their maximums, which the broker reads as a
+	// file too, and its read of the quota that holds them in each project.
+	if B.limits.enabled {
+		ConfigMap: (B.limits.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			data: (B.limits.key): json.Indent(json.Marshal(B.limits.lists), "", "  ")
+		}
+		ClusterRole: (B.limits.role): {
+			metadata: labels: B.labels
+			rules: [{
+				apiGroups: [""]
+				resources: ["resourcequotas"]
+				resourceNames: [B.limits.quota]
+				verbs: ["get", "list", "watch"]
+			}]
+		}
+		ClusterRoleBinding: (B.limits.role): {
+			metadata: labels: B.labels
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     B.limits.role
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+	}
+
 	// In its own namespace the broker reads and deletes its provisioning
 	// Secret, reads and patches its status and its placements, and reads
 	// its claim policy.
@@ -963,6 +993,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							if B.hostLists.enabled {
 								{name: "host-lists", mountPath: B.hostLists.dir, readOnly: true}
 							},
+							if B.limits.enabled {
+								{name: "limits", mountPath: B.limits.dir, readOnly: true}
+							},
 						]
 					}]
 					volumes: [
@@ -976,6 +1009,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						},
 						if B.hostLists.enabled {
 							{name: "host-lists", configMap: name: B.hostLists.name}
+						},
+						if B.limits.enabled {
+							{name: "limits", configMap: name: B.limits.name}
 						},
 					]
 				}
