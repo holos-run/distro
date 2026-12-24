@@ -26,7 +26,7 @@ namespace, which KRO expands.
 
 | Kind | Type, role | What its graph makes in your namespace | Parameters |
 | --- | --- | --- | --- |
-| `claude-tools` | layer, `tools` | a kagent ModelConfig on Anthropic; EgressPolicies to `github.com` (git's Basic credential) and `api.github.com` (a bearer token); a Role and RoleBinding that let Substrate's credential provider get your two Secrets and nothing else | `model` (`claude-sonnet-5-5`), `anthropicSecret` (`claude-anthropic`), `githubSecret` (`claude-github`) |
+| `claude-tools` | layer, `tools` | a kagent ModelConfig that names the cluster's model gateway; EgressPolicies to `github.com` (git's Basic credential) and `api.github.com` (a bearer token); a Role and RoleBinding that let Substrate's credential provider get your GitHub Secret and nothing else | `model` (`claude-sonnet-5-5`), `githubSecret` (`claude-github`); `anthropicSecret` is not used any more |
 | `claude-workspace` | layer, `workspace` | a kagent Harness: the Claude harness image with the repository, base branch, developer, run mode and planning root in its environment, on your claim's worker pool | `repository` (required, `owner/name`), `developer` (required), `baseBranch` (`main`), `mode` (`stop` or `continue`), `boardRepository`, `boardRef` (`main`), `boardRoot` (`.`), `boardProject`, `image` (kagent's Claude harness) |
 | `claude-agent` | stack, role `agent` | a kagent Agent on the workspace's Harness with the tools' model and egress, and the item agent's prompt; its A2A front, a small nginx and a Service, which is the stack's endpoint | none |
 
@@ -58,25 +58,43 @@ other stacks yet (Another stack that depends on the agent, below).
 - The cluster pins `holosAPI.claude: true` (`holos/pins/<cluster>.cue`) on a
   holos-api image that serves graph-backed kinds, and takes kagent with its
   authorizer.
+- The platform team lets your project use the models. In marina's entry of
+  `holos/clusters.cue`, your project is in the `projects` of the capability
+  `model-access`, and `models` names the model of your tools layer for it. The
+  Claude harness calls no other one.
 - You have the `holos` CLI with the `holos api` commands, and you are an
   editor or owner of the project.
 
-## The Secrets you make
+## The model
 
-Graph-backed kinds have no platform credentials: the keys are your project's.
-Make both Secrets in your project's namespace before the tools layer, since
-kagent fails an EgressPolicy whose Secret is not there. Neither value enters
-the sandbox: kagent puts each on the agent's requests at Substrate's egress
+You need no key. The cluster's model gateway has the key of the provider, and
+knows your agent by the token that Substrate puts on each of its requests. The
+rules of the capability `model-access` hold for the agent:
+
+- Card, social security, IBAN and account numbers are masked in each prompt.
+- Images, PDFs and the tools that the provider runs, such as its web search,
+  are refused, until the platform team allows them for your project
+  (`models.unread` in `holos/clusters.cue`). An agent that reads an image file
+  gets an error, and its conversation then holds the image: start a new one.
+- All the agents and workloads of your project share its limits of requests and
+  tokens for each minute. Over a limit the agent waits and tries again.
+
+A conversation keeps the revision of the agent that it began with. One from
+before your tools layer named the gateway does not move to it, and its next
+message fails: start a new conversation.
+
+[What a project uses](project-capabilities.md) has the details, and how to write
+a `ModelConfig` of your own.
+
+## The Secret you make
+
+Graph-backed kinds have no platform credentials: the GitHub token is your
+project's. Make its Secret in your project's namespace before the tools layer,
+since kagent fails an EgressPolicy whose Secret is not there. The value does not
+enter the sandbox: kagent puts it on the agent's requests at Substrate's egress
 gateway.
 
-The Anthropic key, under `ANTHROPIC_API_KEY`:
-
-```bash
-kubectl -n <project> create secret generic claude-anthropic \
-  --from-literal=ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
-```
-
-The GitHub token, under two keys: `authorization`, the base64 of
+It has the token under two keys: `authorization`, the base64 of
 `x-access-token:<token>`, which git sends as Basic, and `token`, which gh
 sends as a bearer token. A personal token that expires works for a try:
 
@@ -267,10 +285,9 @@ would let every project name one image.
   Ready.
 - One worker pool a claim, of its runtime's class, with one worker: every
   Claude agent of a claim runs on it.
-- The credential provider may get the two Secrets the tools layer names, and
-  the guard holds a tools layer's Role to one or two Secrets by name. An
-  editor of the project can name any Secret of the project's namespace as
-  either, and so send its value to GitHub.
+- The credential provider may get the Secret that the tools layer names as
+  `githubSecret`. An editor of the project can name any Secret of the project's
+  namespace there, and so send its value to GitHub.
 - A caller of the A2A endpoint needs a token kagent accepts, a person's ID
   token today; a stack's actor has none, so no stack can depend on the agent
   yet.

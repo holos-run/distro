@@ -365,9 +365,11 @@ HolosAPI: #HolosAPI
 	// component expands into kagent's objects there (components/holos-api,
 	// claude.cue; docs/claude-agent-stack.md):
 	//
-	//   - claude-tools, a layer of role tools: the ModelConfig on Anthropic,
-	//     the EgressPolicies to GitHub, and the credential provider's Role on
-	//     the two Secrets they name, from instances of ClaudeToolsGraph;
+	//   - claude-tools, a layer of role tools: the ModelConfig, which names the
+	//     cluster's model gateway and no key (ModelConfigs), so a cluster with
+	//     these kinds needs agentgateway; the EgressPolicies to GitHub, and the
+	//     credential provider's Role on the Secret they name, from instances of
+	//     ClaudeToolsGraph;
 	//   - claude-workspace, a layer of role workspace: the Harness, the
 	//     Claude harness image with the repository, the base branch, the
 	//     developer, the run mode and the planning root in its environment,
