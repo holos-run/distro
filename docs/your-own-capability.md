@@ -10,6 +10,10 @@ may be interrupted, with a `MaintenanceWindow` in its namespace, and gets a
 ConfigMap that says the same. Nothing acts on a window. It is there to show the
 parts and not to be a service, so copy it and change it.
 
+The kind here is your own. To let projects use a kind that somebody else wrote, such
+as CloudNativePG's `Cluster`, read [Hand an upstream kind to
+projects](upstream-kinds.md) too: such a kind also needs rules for its fields.
+
 The words this guide uses:
 
 | Word | Meaning |
