@@ -24,8 +24,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -49,8 +51,10 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //   - the provider gets the key, and neither the token, the placeholder nor a
 //     cookie;
 //   - a project that is over its limit gets 429, and another does not;
-//   - its log, its metrics and its spans name the project and the Workload that
-//     called, never a session of an agent, and have no text of a prompt or an answer;
+//   - its log, its metrics and its spans name the project and the Workload or the agent
+//     that called, never a session of an agent, and have no text of a prompt or an answer;
+//   - it asks caller-lookup for a name that the token does not have, and a call goes on
+//     without one when that is slow or down;
 //   - numbers of cards, accounts and people are masked in every part of a prompt, and
 //     the log says which kinds were (checkMasks);
 //   - it refuses what it cannot read, says why, and lets a project send files or use the
@@ -108,6 +112,11 @@ type gatewayConfig struct {
 					URL string `yaml:"url"`
 				} `yaml:"jwks"`
 			} `yaml:"jwtAuth"`
+			ExtAuthz struct {
+				Conditional []struct {
+					Host string `yaml:"host"`
+				} `yaml:"conditional"`
+			} `yaml:"extAuthz"`
 			LocalRateLimit []struct {
 				Type      string `yaml:"type"`
 				MaxTokens int    `yaml:"maxTokens"`
@@ -264,6 +273,22 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 		t.Fatalf("the configuration has no access log to put the spans beside:\n%s", config)
 	}
 	config = strings.Replace(config, "\n  accessLog:\n", "\n  tracing: "+string(tracing)+"\n  accessLog:\n", 1)
+
+	// The test's own caller-lookup.
+	lookup := &fakeLookup{names: map[string]string{}}
+	asks := c.LLM.Policies.ExtAuthz.Conditional
+	if len(asks) != 1 {
+		t.Fatalf("the gateway asks %d services for the names of its callers, want 1", len(asks))
+	}
+	ll, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookups := &http.Server{Handler: lookup, Protocols: new(http.Protocols)}
+	lookups.Protocols.SetUnencryptedHTTP2(true)
+	go lookups.Serve(ll)
+	defer lookups.Close()
+	config = strings.Replace(config, asks[0].Host, fmt.Sprintf("%s:%d", host, ll.Addr().(*net.TCPAddr).Port), 1)
 
 	// The rendered configuration, with those in place.
 	config = strings.Replace(config, auth.JWKS.URL, base+"/jwks", 1)
@@ -496,9 +521,14 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 		}
 	}
 
-	checkNames(t, id, metrics, project, spans, func(name string) {
+	checkNames(t, id, metrics, project, spans, lookup, func(name string) {
 		token := mint("actor/"+project+"/"+name, map[string]any{"actor.ate.dev": map[string]string{"atespace": project, "actorName": name}})
-		if code, text := ask(token, messages, model.Name); code != 200 {
+		// A session of an agent has its token where the client puts its key.
+		if strings.HasPrefix(name, "session-") {
+			if code := agent(map[string]string{"x-api-key": token, "cookie": "a=canary"}); code != 200 {
+				t.Fatalf("the actor %s: %d", name, code)
+			}
+		} else if code, text := ask(token, messages, model.Name); code != 200 {
 			t.Fatalf("the actor %s: %d %s", name, code, text)
 		}
 	})
@@ -957,22 +987,50 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 
 // checkNames calls the gateway, by ask, as actors of the project, and checks how its
 // log, its metrics and its spans name each. It is after calls without a good token.
-func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, ask func(actor string)) {
+func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, lookup *fakeLookup, ask func(actor string)) {
 	t.Helper()
 	cut := "workload-" + strings.Repeat("a", 43) + "-0123456789"
-	const session = "session-7f3c"
+	whole := strings.Repeat("a", 43) + "-and-the-rest"
+	const session, deleted = "session-7f3c", "session-0d1e"
+	lookup.names, lookup.asked = map[string]string{cut: whole, session: "helper"}, nil
 	// The app of each actor, by the name that the log collector gives its own
 	// records (TestLogCollectorRules).
 	apps := map[string]string{
 		"workload-shop":          "shop",
 		"workload-workload-shop": "workload-shop",
-		cut:                      cut,
-		session:                  "",
+		cut:                      whole,
+		session:                  "helper",
+		deleted:                  "",
 		"stack-shop":             "",
 	}
 	for actor := range apps {
 		ask(actor)
 	}
+	if lookup.saw([]byte("canary")) {
+		t.Error("the service for the names got a cookie or a prompt")
+	}
+	// It asks only where the token does not say the name.
+	asked := lookup.actors()
+	slices.Sort(asked)
+	if want := []string{deleted, session, "stack-shop", cut}; !slices.Equal(asked, want) {
+		t.Errorf("the gateway asked for the names of %q, want %q", asked, want)
+	}
+
+	// While the service is slow or down, a call goes on, and has the name that the
+	// token gives.
+	const slow, down = "session-slow", "session-down"
+	cutDown := strings.Replace(cut, "0123456789", "9876543210", 1)
+	lookup.fault(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	start := time.Now()
+	ask(slow)
+	if d := time.Since(start); d < time.Second || d > 4*time.Second {
+		t.Errorf("a call waited %s for a service that does not answer", d)
+	}
+	lookup.fault(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	ask(down)
+	ask(cutDown)
+	lookup.fault(nil)
+	apps[slow], apps[down], apps[cutDown] = "", "", cutDown
 
 	// The log.
 	logged := map[string]string{}
@@ -1022,7 +1080,7 @@ func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, 
 	}
 	counted := map[string]bool{}
 	for line := range strings.Lines(string(text)) {
-		if strings.Contains(line, session) || strings.Contains(line, "stack-shop") || strings.Contains(line, `project="unknown"`) || strings.Contains(line, `client_service_name="unknown"`) {
+		if strings.Contains(line, "session-") || strings.Contains(line, "stack-shop") || strings.Contains(line, `project="unknown"`) || strings.Contains(line, `client_service_name="unknown"`) {
 			t.Errorf("a metric has a name that is no app's: %s", line)
 		}
 		if strings.Contains(line, `,project="`) || strings.Contains(line, `{project="`) {
@@ -1069,6 +1127,78 @@ func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, 
 	if bytes.Contains(sent, []byte("\x0a\x05error")) {
 		t.Error("a span has the attribute error, which can quote a prompt")
 	}
+}
+
+// fakeLookup takes the place of caller-lookup (components/caller-lookup): Envoy's
+// authorization service, over gRPC, which lets every call through and gives the name of
+// the actor whose token it gets, by the actor's name. The program itself is tested in
+// holos-run/capabilities.
+type fakeLookup struct {
+	names map[string]string
+
+	mu     sync.Mutex
+	asked  []string
+	bodies [][]byte
+	broken http.HandlerFunc
+}
+
+// saw is whether a question to f had part in it.
+func (f *fakeLookup) saw(part []byte) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.bodies, func(b []byte) bool { return bytes.Contains(b, part) })
+}
+
+func (f *fakeLookup) actors() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.asked)
+}
+
+// fault answers in place of f until it is nil.
+func (f *fakeLookup) fault(h http.HandlerFunc) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.broken = h
+}
+
+var tokenPattern = regexp.MustCompile(`eyJ[\w-]+\.([\w-]+)\.[\w-]+`)
+
+func (f *fakeLookup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	broken := f.broken
+	f.mu.Unlock()
+	if broken != nil {
+		broken(w, r)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	var claims struct {
+		Actor struct {
+			Name string `json:"actorName"`
+		} `json:"actor.ate.dev"`
+	}
+	if m := tokenPattern.FindSubmatch(body); m != nil {
+		payload, _ := base64.RawURLEncoding.DecodeString(string(m[1]))
+		json.Unmarshal(payload, &claims)
+	}
+	f.mu.Lock()
+	f.asked = append(f.asked, claims.Actor.Name)
+	f.bodies = append(f.bodies, body)
+	f.mu.Unlock()
+
+	// A field of protobuf that holds bytes, shorter than 128 in all.
+	field := func(n byte, v ...byte) []byte { return append([]byte{n<<3 | 2, byte(len(v))}, v...) }
+	// CheckResponse: the status OK, ok_response, and the field name of dynamic_metadata.
+	answer := slices.Concat(field(1), field(3))
+	if name := f.names[claims.Actor.Name]; name != "" {
+		entry := slices.Concat(field(1, []byte("name")...), field(2, field(3, []byte(name)...)...))
+		answer = append(answer, field(4, field(1, entry...)...)...)
+	}
+	w.Header().Set("content-type", "application/grpc")
+	w.Header().Set("trailer", "grpc-status")
+	w.Write(append([]byte{0, 0, 0, 0, byte(len(answer))}, answer...))
+	w.Header().Set("grpc-status", "0")
 }
 
 // testCertificate is a certificate authority, in PEM, and a certificate from it

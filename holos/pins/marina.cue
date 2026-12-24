@@ -15,6 +15,11 @@ pins: marina: {
 		digest:  "sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3"
 	}
 
+	callerLookup: {
+		version: "5747a50"
+		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"

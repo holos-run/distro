@@ -62,6 +62,7 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
       - capabilities-projects
       - capabilities-repositories
@@ -122,6 +123,7 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
       - capabilities-projects
       - capabilities-repositories
@@ -191,6 +193,7 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
       - capabilities-projects
       - capabilities-repositories
@@ -255,6 +258,7 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
       - capabilities-projects
       - capabilities-repositories
@@ -323,6 +327,7 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
       - capabilities-projects
       - capabilities-repositories

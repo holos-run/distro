@@ -28,6 +28,9 @@ spec:
             - format: DockerConfigJSON
               name: capabilities-pull
               namespace: capabilities-projects
+            - format: DockerConfigJSON
+              name: capabilities-pull
+              namespace: caller-lookup
         - name: push
           role: write
           secrets:

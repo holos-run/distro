@@ -61,6 +61,13 @@ import (
 	// that names agentgateway pins it (clusters.cue).
 	agentgateway?: #Image
 
+	// callerLookup is the image of caller-lookup, which says which app or agent is
+	// behind an actor's token, in the capabilities' organization of the cluster's
+	// own Quay (Capabilities.registry): its tag is the commit of
+	// holos-run/capabilities. Optional, as only a cluster that names the component
+	// pins it (clusters.cue).
+	callerLookup?: #Image
+
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 

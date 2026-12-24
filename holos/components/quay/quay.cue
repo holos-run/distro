@@ -629,12 +629,12 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// the holos-api component renders, nor the previews' worker's, which
 		// temporal-worker-controller does, nor those of
 		// capabilities-controller, capabilities-repositories and
-		// capabilities-projects, which the capabilities component does, nor telemetry-reader's, which its
-		// component does: each namespace is theirs, and a
+		// capabilities-projects, which the capabilities component does, nor telemetry-reader's
+		// and caller-lookup's, which their components do: each namespace is theirs, and a
 		// grant here would fail this sync on a new cluster until the
 		// component, later in the stack, made it.
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Promotion.kargo.project && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name && S.namespace != Capabilities.controller.namespace && S.namespace != Capabilities.repositories.namespace && S.namespace != Capabilities.projects.namespace && S.namespace != TelemetryReader.namespace {
+		if S.namespace != Promotion.kargo.project && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name && S.namespace != Capabilities.controller.namespace && S.namespace != Capabilities.repositories.namespace && S.namespace != Capabilities.projects.namespace && S.namespace != TelemetryReader.namespace && S.namespace != CallerLookup.namespace {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 

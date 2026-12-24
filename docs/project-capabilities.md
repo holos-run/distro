@@ -532,10 +532,10 @@ kubectl -n agentgateway port-forward deploy/agentgateway 15020 &
 curl -s localhost:15020/metrics | grep -E '^agentgateway_gen_ai_client_token_usage_sum'
 ```
 
-The label `holos_project` is the project, `client_service_name` is the workload, and
-`gen_ai_token_type` says input or output. An agent of kagent has no name here yet, so
-its label is empty. Its log has a line for each request, with the project
-(`holos.project`), the workload (`client.service.name`), its actor on Agent Substrate
+The label `holos_project` is the project, `client_service_name` is the workload or the
+kagent agent, and `gen_ai_token_type` says input or output. Its log has a line for each
+request, with the project (`holos.project`), the workload or the agent
+(`client.service.name`), its actor on Agent Substrate
 (`ate.actor.name`), the model and the tokens. The text of a prompt or of an answer is
 not in it. For a call that failed it has the `reason` and not the whole error, which
 can quote the prompt:
@@ -543,6 +543,36 @@ can quote the prompt:
 ```bash
 kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep gen_ai
 ```
+
+**The name of the caller** is not in every token. kagent runs each session of an agent as
+an actor of its own, and the actor's name of a workload with a long name is cut. On a
+cluster that names the component `caller-lookup`, the gateway asks that service, which
+asks kagent, or lists the project's workloads. It remembers the name while the token is
+valid. The first call of a session waits for it, 1.5 seconds at most. After a fault, the
+session's calls do not wait again for 10 seconds.
+
+Without an answer the call goes on, and the name is empty. So an empty name can be a
+fault of the lookup, and is no proof that an agent did not call. The alert
+`CallersHaveNoName` fires when a tenth of the lookups fail. The service's log has the
+reason of each caller without a name. When the gateway cannot reach the service, only
+the gateway's log says so:
+
+```bash
+kubectl -n caller-lookup logs deploy/caller-lookup --since 1h
+kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep ext_authz
+```
+
+A workload with a cut name has its whole name here, and the cut one in its own records.
+Join the two by `ate.actor.name`.
+
+To take a new version, push the image from a clone of holos-run/capabilities with
+`TARGET=caller-lookup`, and set `callerLookup` in the cluster's pins to its tag and
+digest.
+
+A workload and an agent of one name are one in these records. To give another shared
+service the names, add its ServiceAccount to `CallerLookup.callers`
+(`holos/components/caller-lookup.cue`). It speaks Envoy's external authorization, and
+its answer has `name`, `kind` and `project`.
 
 **A new key** needs no restart. Change the platform's Secret. The gateway has it
 within an hour and a few minutes, so keep the old key good until then. A change to the
@@ -570,6 +600,7 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | The app gets 403 | the project is not listed for the model, or the path is not one of the two |
 | The app gets 400, and the error names an image, a file, a tool or a field | What is refused, above. `holos.refused` in the gateway's log has the reason |
 | The model answers that a number is missing | `holos.masked` in the gateway's log. The number was masked |
+| An agent's calls have no `client.service.name` | `caller-lookup`, above. A session of another audience than `kagent-agent-info` has no name |
 | The app gets 404 | no project of the cluster has the model |
 | The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |
 | The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |

@@ -159,6 +159,7 @@ Monitoring: {
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 		if Takes["telemetry-reader"] {TelemetryReader.namespace},
+		if Takes["caller-lookup"] {CallerLookup.namespace},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular
@@ -216,7 +217,7 @@ Monitoring: {
 		// for many projects and prove each caller. What they write in a JSON line
 		// about the caller is believed: holos.project, its project;
 		// client.service.name, its app, by the name that the app's own records
-		// have; and ate.actor.name, its actor on Substrate.
+		// have, but for a name that is cut there (cutName); and ate.actor.name, its actor on Substrate.
 		sharedServices: [if Takes.agentgateway {"agentgateway"}]
 
 		// cutName matches the actor's name of a Workload whose own name was too
@@ -224,7 +225,8 @@ Monitoring: {
 		// workload-web, and cuts a long name and ends it in a hash
 		// (holos-run/capabilities, internal/workload, ActorName). In a record a
 		// Workload has its actor's name without workload-, but a cut one stays
-		// whole. The collector and the model gateway both name it so.
+		// whole. The collector names it so. The model gateway does too, on a cluster
+		// without caller-lookup, and otherwise gives the whole name (CallerLookup).
 		cutName: "^workload-.{30,}-[0-9a-f]{10}$"
 	}
 

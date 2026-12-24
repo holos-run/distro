@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    labels:
+        istio.io/dataplane-mode: ambient
+        kubernetes.io/metadata.name: caller-lookup
+        pod-security.kubernetes.io/enforce: restricted
+    name: caller-lookup
