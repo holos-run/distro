@@ -614,8 +614,9 @@ import (
 	//   - reportGitProjects is whether the broker tells the console of the
 	//     projects claimed in git on the cluster (holos/projects): their
 	//     names, their descriptions and their members' email addresses,
-	//     from the broker's 0.22.0 (HolosBroker.gitProjects). On unless the
-	//     platform turns it off, and the console then drops the ones it had.
+	//     from the broker's 0.22.0 (HolosBroker.gitProjects), and how many
+	//     objects each made, from its 0.27.0 (HolosBroker.usage). On unless
+	//     the platform turns it off, and the console then drops the ones it had.
 	broker: {
 		reportGitProjects: bool | *true
 		endpoints: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"] | *["enroll.holos.build", "uplink.holos.build"]

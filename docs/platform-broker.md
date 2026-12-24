@@ -184,6 +184,7 @@ kubectl -n holos-broker get configmap holos-broker-status -o jsonpath='{.data.st
 | `Publishing` | `Allowed` | The allowlist denied no message since the broker started. |
 | `CapabilitiesReported` | `Reported` | The console has what the cluster offers its projects. `NoHolosAPI` is healthy too: the cluster runs no Holos API, and the console knows. |
 | `ProjectObjectsReported` | `Reported` | The console has what the projects made with the capabilities. `ObjectsUnreadable` names a kind that the broker has no right to read, or that the cluster does not serve. |
+| `UsageReported` | `Reported` | The console has the counts of what the projects made. `KindsNotCounted` names a kind that the broker has no right to list, or that the cluster does not serve. |
 
 **2. The cluster's page in the console.** Under **Broker**, the state is
 **Managed**, the badge says **Connected**, and **Broker version** is the
@@ -212,6 +213,7 @@ package's test holds the render to.
 <each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list
 <each root's namespace>: secrets [holos-agent-provisioning] create,patch
 cluster: api.holos.run/staticsites get,list,watch
+cluster: api.holos.run/staticsites list
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: namespaces get,patch
@@ -237,12 +239,14 @@ Admission policies hold five of these to less than RBAC can say:
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
-nothing. The `staticsites` line comes from the capability `static-sites`,
-which [lists the sites of a project](#what-a-project-made). There is one more
-such line for each other kind that a capability lists. The `holos-api` line is there only where the cluster runs the Holos
-API, and the `istio-ingress` line only where it has
-[static sites](static-sites.md). Where `constrainedImpersonation` is `false`, the broker may also
-create roots.
+nothing. The two `staticsites` lines come from the capability `static-sites`. The
+one with `list` alone is there for each kind that a capability offers, so that the
+broker can [count its objects](#how-many-objects-each-project-made). The other is
+there for each kind that a capability
+[lists in the console](#what-a-project-made). The `holos-api` line is there only
+where the cluster runs the Holos API, and the `istio-ingress` line only where it
+has [static sites](static-sites.md). Where `constrainedImpersonation` is `false`,
+the broker may also create roots.
 
 The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)
@@ -252,12 +256,12 @@ broker has no right of its own to make it, so no line above names one.
 
 ## What the broker sends to the console
 
-The broker sends six messages: the state of each project on the cluster, its
+The broker sends seven messages: the state of each project on the cluster, its
 answer to each request, your claim policy, each capability the cluster
-offers, the projects claimed in Git, and what each project made with a
-capability. Each passes an allowlist that denies by default. The rules name each
-field, so a field they do not name does not leave the cluster. The text of a
-message is always one sentence of a fixed list, but for the words you wrote to
+offers, the projects claimed in Git, what each project made with a
+capability, and how many objects each project made. Each passes an allowlist
+that denies by default. The rules name each field, so a field they do not name
+does not leave the cluster. The text of a message is always one sentence of a fixed list, but for the words you wrote to
 describe a capability or a project claimed in Git, and the values of
 [what a project made](#what-a-project-made). An error of the Kubernetes API or of KRO stays in the broker's
 log on the cluster. [The broker's
@@ -327,6 +331,41 @@ package has one for the kinds that `providers.holosAPI.capabilities` lists. If
 you bring a `Capability` with a list in another way, bring such a role with it,
 with `get`, `list` and `watch` on the kind and nothing else.
 
+### How many objects each project made
+
+The broker counts the objects of each kind that a capability offers
+(`resources`) in the namespace of each project, and reports the numbers by day.
+So your team and a product team can see the same numbers when they talk about
+who relies on what. Holos has no prices and prescribes no chargeback. This needs
+holos-broker 0.27.0 or later.
+
+| Leaves the cluster | Stays on the cluster |
+|---|---|
+| The ID of the project, the capability, the kind, and the highest number of objects that the broker saw on the day | The name and every field of the objects |
+| Which kinds the broker could not count | The objects in a namespace that is not a project's |
+
+- **A day** is a day in UTC, by the broker's clock. The broker counts each
+  minute, and sends the last seven days once an hour. So the console loses no day
+  when the broker has no connection for less than a week.
+- **A released project** is counted until its namespace is deleted.
+- **Projects claimed in Git** are counted and named too, unless you
+  [withhold them](#the-projects-claimed-in-git). One setting is for both.
+- **Not counted is not zero.** A kind that the broker may not list is reported as
+  not counted.
+
+**The right to list is more than the broker uses.** The broker asks for the
+metadata of the objects alone, and keeps only their number. Kubernetes has no
+right for the metadata alone, so the right to list a kind reaches whole objects,
+such as the email addresses that a static site is shared with. The broker's rules
+let no such field leave the cluster in a count.
+
+The broker lists the kinds through the ClusterRole `holos-broker-usage`, which
+aggregates each ClusterRole with the label
+`console.holos.run/aggregate-to-holos-broker-usage: "true"`. The package has one
+for the kinds that `providers.holosAPI.capabilities` offers. If you bring a
+`Capability` in another way, bring such a role with it, with `list` on the kind
+and nothing else. To count nothing of a kind, give the broker no such role.
+
 ### The projects claimed in Git
 
 The projects your team claims in Git (`holos/projects/`) are not claimed
@@ -353,7 +392,8 @@ which the package renders from the claims, and needs no right for it. A project
 claimed with an `App` object is not a claim in Git, so it is not reported.
 
 To keep the projects claimed in Git from the console, set this. The broker then
-reports that you withhold them, and the console drops the ones it had:
+reports that you withhold them, and the console drops the ones it had. The broker
+then sends [no count](#how-many-objects-each-project-made) of them either:
 
 ```cue
 broker: reportGitProjects: false

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "960da797b674f6c0592286c93fe3e54b4d9d5e57dd39beda555c6119c245e5b8",
+  "tree": "5d66486feb1787e89c0f6df41fe6f16f39f08827e021b677bea57a25c1c1aafd",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10220,6 +10220,22 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
+      "digest": {
+        "sha256": "979538d309f42c0a611c4c391c42180f255d4985422c91f5e753d5e5c35b48f0"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage.yaml",
+      "digest": {
+        "sha256": "c18f076653b50437541f488304f1a5c726151c9c2791f1845e4ef2b799e76392"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker.yaml",
       "digest": {
         "sha256": "c9635659abfb11798c4cd6b32001fcd503a61919010d7529ab878203d87cb5a2"
@@ -10231,6 +10247,14 @@
       "path": "clusters/marina/components/holos-broker/clusterrolebinding-holos-broker-project-objects.yaml",
       "digest": {
         "sha256": "eafde8fae7b3088113ec532674f4c90b9b30570eab02790fe438ffc9d0ffd5ca"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/clusterrolebinding-holos-broker-usage.yaml",
+      "digest": {
+        "sha256": "af05960705d0a65c694c6992b7901120e70bd457863640146dd8c5e4e27fb6cc"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10374,7 +10398,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "6e76108d5bca873f432706113431bbb7d37d1918f38dd4f5889809fdc1dae13d"
+        "sha256": "4d9639e72d24c7b926e74c726c654c2585067e2fb2f3f540bcb343850527069a"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
