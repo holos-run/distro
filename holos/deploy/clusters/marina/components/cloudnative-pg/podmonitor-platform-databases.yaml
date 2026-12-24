@@ -8,6 +8,7 @@ spec:
     matchNames:
     - keycloak
     - quay
+    - clair
     - ate-system
     - temporal-system
     - coder

@@ -69,6 +69,29 @@ of a workload. So a new capability needs no change of the Holos API.
 - **Keep a `Capability` that you withdraw** until no project has an object of it.
   Without the `Capability`, the tools do not reach what is left.
 
+## In the console
+
+The console lists what a project made with each capability, for the members of
+the project: the name, the state and the age. A preview also has a link to its
+URL and one to its pull request, by repository and number. An owner or an editor
+can make a database, a cache, a bucket, a search index or a model access there with
+a form, and change the size of the first two and of a search index.
+
+- **Nothing else leaves the cluster.** The broker reports the fields that a list or a
+  form names. None is a connection, a reference to a Secret or a message, so the
+  reason of a failure is only in `.status.message` on the cluster.
+- **A form offers only what the cluster takes**: the sizes up to its limit, its version
+  of PostgreSQL, and the model providers that some project may use.
+- **The change is the person's own.** The project's roles, the limits and the admission
+  rules decide, as they do for `kubectl`.
+- **A workload and a preview have no form.** A form cannot fill in the containers of a
+  workload, and each pull request gets its preview by itself.
+
+The lists and the forms are part of each definition. The broker reads the kinds with
+the ClusterRole `holos-broker-project-objects-project-capabilities`. The kinds that a
+form may write are in `Capabilities.forms`
+(`holos/components/capabilities.cue`).
+
 ## Offer one
 
 ```cue

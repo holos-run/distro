@@ -1,0 +1,19 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: clair
+    namespace: clair
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/quay/sa/quay
+          to:
+            - operation:
+                ports:
+                    - "6060"
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: clair

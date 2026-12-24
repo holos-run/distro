@@ -15,7 +15,7 @@ spec:
     template:
         metadata:
             annotations:
-                holos.run/config-hash: 83d511b5
+                holos.run/config-hash: 105abafc
             labels:
                 app.kubernetes.io/name: quay
         spec:
@@ -24,13 +24,14 @@ spec:
                     - name: WORKER_COUNT_WEB
                       value: "2"
                     - name: WORKER_COUNT_REGISTRY
-                      value: "2"
+                      value: "4"
                     - name: WORKER_COUNT_SECSCAN
                       value: "1"
                     - name: WORKER_COUNT_UNSUPPORTED_MINIMUM
                       value: "1"
                   image: quay.io/projectquay/quay:3.17.6@sha256:e1f7407f90b169247c9a0714ed2cfdd61b24292ed708a12385fd89a762f004a2
                   livenessProbe:
+                    failureThreshold: 12
                     httpGet:
                         path: /health/instance
                         port: http
@@ -40,16 +41,17 @@ spec:
                     - containerPort: 8080
                       name: http
                   readinessProbe:
+                    failureThreshold: 6
                     httpGet:
                         path: /health/instance
                         port: http
                     timeoutSeconds: 5
                   resources:
                     limits:
-                        memory: 6Gi
+                        memory: 8Gi
                     requests:
-                        cpu: 500m
-                        memory: 4Gi
+                        cpu: "1"
+                        memory: 5Gi
                   securityContext:
                     allowPrivilegeEscalation: false
                     capabilities:

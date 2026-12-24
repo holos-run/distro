@@ -22,6 +22,56 @@ spec:
       resources:
       - staticsites
       scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - buckets
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - caches
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - databases
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - modelaccesses
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - searchindexes
+      scope: Namespaced
   validations:
   - expression: variables.project == request.namespace && variables.kind == request.resource.resource
       && variables.name == request.name

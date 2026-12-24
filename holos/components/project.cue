@@ -202,6 +202,7 @@ Projects: {
 			PlatformAuthenticator.namespace,
 			SecretsManager.namespace,
 			Quay.namespace,
+			Clair.namespace,
 			Substrate.namespace,
 			Substrate.workerPool.namespace,
 			AteGateway.namespace,

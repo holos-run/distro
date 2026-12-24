@@ -325,7 +325,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "0652c30549d42bc82ad96bf9eacb4b71b6730b34"
+		config:  "8c672c1e369fc3018f2c5b6062afcb164fe18964"
 		enabled: true
 		worker: {
 			version: "0652c30"
@@ -481,6 +481,12 @@ pins: marina: {
 	openTelemetryCollector: {
 		version: "0.167.0"
 		digest:  "sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
+	}
+
+	clair: {
+		version:    "nightly-2026-12-23"
+		digest:     "sha256:9f0806317526fd197027189158d327c17f8d0e8f3e2db6f9847fbaf569f8d8d5"
+		postgresql: "18.6-system-trixie"
 	}
 
 	temporalWorkerController: {
