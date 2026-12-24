@@ -328,6 +328,12 @@ registryLevels: [
 		// cluster that a project's objects name to the lists in Git (OutsideHosts,
 		// components/outside-hosts.cue). It is here for the same reasons.
 		{name: "outside-hosts", priority: "important"},
+		// restore-room is the admission policies that keep the room in each
+		// project's quota that is for one restore of a database
+		// (components/restore-room.cue). It needs nothing before it. A quota
+		// without the annotation that names the room has none, so neither the
+		// policies nor the quotas have to come first.
+		{name: "restore-room", priority: "important"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and
@@ -567,6 +573,12 @@ registryLevels: [
 		// Temporal namespace of their own. Only a cluster that names it, with
 		// its pin, takes it.
 		{name: "temporal", priority: "optional"},
+		// temporal-test and temporal-production are the same component for the
+		// two instances for projects (Temporals): a server each, beside
+		// temporal's or without it. They need what temporal needs. Only a
+		// cluster that names one, with its pin, takes it.
+		{name: "temporal-test", component: "temporal", priority: "optional", parameters: temporalInstance: "test"},
+		{name: "temporal-production", component: "temporal", priority: "optional", parameters: temporalInstance: "production"},
 		// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
 		// from its own OCI chart, which Argo CD neither prunes nor deletes. It
 		// needs nothing, and comes before the controller and the

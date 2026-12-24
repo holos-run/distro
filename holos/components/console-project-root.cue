@@ -269,7 +269,9 @@ ProjectRoot: {
 	// (Cluster.claimQuota). A root asks for no figures of its own; the
 	// site's owners set them for every claim and root on the cluster.
 	quota: {
-		figures:           Cluster.claimQuota.default
+		figures: Cluster.claimQuota.default
+		// limits are the figures with the room for one restore on top.
+		limits: #QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore}
 		containerDefaults: Cluster.claimQuota.containerDefaults
 	}
 

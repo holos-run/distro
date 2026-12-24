@@ -91,7 +91,7 @@ IngressGateway: {
 		start: _
 		// Temporal's web UI and its frontend's gRPC, where the cluster
 		// names temporal, under the names of the instance it runs
-		// (Temporal.hostLabels, components/temporal.cue).
+		// (Temporals, components/temporal.cue).
 		if Takes.temporal {
 			if Cluster.temporal.instance == "shared" {
 				temporal:        _
@@ -101,6 +101,14 @@ IngressGateway: {
 				"temporal-system":      _
 				"temporal-system-grpc": _
 			}
+		}
+		if Takes["temporal-test"] {
+			"temporal-test":      _
+			"temporal-test-grpc": _
+		}
+		if Takes["temporal-production"] {
+			"temporal-production":      _
+			"temporal-production-grpc": _
 		}
 		toolhive: _
 		// The page where the owner of a project signs in to GitHub to connect a

@@ -1,13 +1,15 @@
 // Command temporal-server is Temporal's server, go.temporal.io/server at the
 // version go.mod requires, built for the platform's image
 // ghcr.io/holos-run/temporal-server (docs/forks.md, Images). This file is
-// upstream's cmd/server/main.go at that version, copied unchanged but for one
-// statement, marked below, that wraps the configured Authorizer in
-// newMemberAuthorizer. The flags, the subcommands, the configuration it loads
-// and the claim and audience mappers are upstream's.
+// upstream's cmd/server/main.go at that version, copied unchanged but for
+// three changes, marked below: the configured Authorizer is wrapped in
+// newMemberAuthorizer, the claim mapper in newClientClaimMapper, and the claim
+// mapper knows the issuers HOLOS_TOKEN_ISSUERS names, where it is set
+// (issuers.go). The flags, the subcommands, the configuration it loads and the
+// audience mapper are upstream's.
 //
 // Upstream's main.go is MIT licensed:
-// https://github.com/temporalio/temporal/blob/v1.32.2/LICENSE
+// https://github.com/temporalio/temporal/blob/v1.33.0/LICENSE
 package main
 
 import (
@@ -225,7 +227,10 @@ func buildCLI() *cli.App {
 				authorizer = newMemberAuthorizer(authorizer)
 
 				// Authorization mappers: claim and audience
-				claimMapper, err := authorization.GetClaimMapperFromConfig(&cfg.Global.Authorization, logger)
+				// The third change: newConfiguredClaimMapper (issuers.go)
+				// is upstream's GetClaimMapperFromConfig unless
+				// HOLOS_TOKEN_ISSUERS names the issuers to accept.
+				claimMapper, err := newConfiguredClaimMapper(os.Getenv(tokenIssuersEnv), &cfg.Global.Authorization, logger)
 				if err != nil {
 					return cli.Exit(fmt.Sprintf("Unable to instantiate claim mapper: %v.", err), 1)
 				}

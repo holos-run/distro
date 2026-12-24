@@ -238,15 +238,20 @@ spec:
                 annotations:
                     console.holos.run/after-limitRange: ${limitRange.metadata.name}
                     holos.run/ask: 'For other figures, ask the owners of site garage: jeff@bank.internal.'
-                    holos.run/description: The platform's default quota for project ${schema.metadata.name} on cluster marina (claimQuota.default, clusters.cue).
+                    holos.run/description: The platform's default quota for project ${schema.metadata.name} on cluster marina (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
+                    holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
                 name: platform-quota-ask-site-owners
                 namespace: ${projectNamespace.metadata.name}
             spec:
                 hard:
-                    limits.memory: 8Gi
-                    pods: "20"
-                    requests.cpu: "2"
-                    requests.memory: 4Gi
+                    count/bucketclaims.objectstorage.k8s.io: "5"
+                    count/clusters.postgresql.cnpg.io: "4"
+                    count/workloads.capabilities.holos.run: "10"
+                    limits.memory: 10Gi
+                    pods: "22"
+                    requests.cpu: 2500m
+                    requests.memory: 6Gi
+                    requests.storage: 80Gi
         - id: limitRange
           template:
             apiVersion: v1
@@ -298,8 +303,6 @@ spec:
                     matchLabels:
                         cnpg.io/podRole: instance
         - id: otherProjects
-          includeWhen:
-            - ${!(schema.metadata.name in ["capability-lab","choria","hello-two","m10-seed","practice-manager","static-site-testing","tax-assistant"])}
           template:
             apiVersion: security.istio.io/v1
             kind: AuthorizationPolicy

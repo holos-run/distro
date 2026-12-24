@@ -329,13 +329,13 @@ pins: marina: {
 		config:  "8371dd10f5dadbea0a4d6aad932be19dc321ef7f"
 		enabled: true
 		worker: {
-			version: "6eac8fb"
-			digest:  "sha256:f9b0ee56c7a36bc1b87942e7246ff678946c358416f5bc39fb60598f119c833c"
+			version: "f1617a4"
+			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "4efefb8"
-			digest:  "sha256:0136150ed4ed3c0015d5225c5ecb99adba7e0b83b49be5eb4efcd6decb77a4a1"
+			version: "f1617a4"
+			digest:  "sha256:1176669db61c7595014aba3483d0d3ae897055198459b1c346f2a4728b4bac0e"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {

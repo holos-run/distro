@@ -595,6 +595,12 @@ jobs:
       # render of its component (README.md, A claim opts in to Temporal). Its
       # claim is in a copy of the module too.
       #
+      # TestTemporalInstances runs here too. It renders marina with the test
+      # and the production Temporal beside its system one, and checks that no
+      # two share an audience, a client, a host, a namespace or a database,
+      # and that cue vet refuses one with no pin or with a server that knows
+      # one issuer of tokens.
+      #
       # TestClaimManifests runs here too. It checks a claim's own manifests,
       # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
       # render into the claim's directory, in its namespace, while a kind off
@@ -700,7 +706,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -836,7 +842,9 @@ jobs:
       # what a project may write in a kind of another project's
       # (holos/components/kind-rules.cue); TestProvidesLabels the policies
       # that label what a project makes with what it provides
-      # (holos/components/provides.cue); TestHarnessGuard who may write
+      # (holos/components/provides.cue); TestRestoreRoom the ones that keep
+      # the room for one restore in a project's quota
+      # (holos/components/restore-room.cue); TestHarnessGuard who may write
       # one of the platform's harnesses in a project
       # (holos/components/kagent/harness_guard.cue);
       # TestProjectPodsStayInTheMesh the policy that refuses a project's pod
@@ -854,7 +862,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

@@ -102,7 +102,7 @@ Monitoring: {
 		if Quay.enabled {Quay.namespace},
 		if Clair.enabled {Clair.namespace},
 		if Takes.substrate {Substrate.namespace},
-		if Takes.temporal {Temporal.namespace},
+		for _, T in Temporals if T.taken {T.namespace},
 		if Takes.coder {Coder.namespace},
 	]
 
@@ -146,7 +146,7 @@ Monitoring: {
 		if Takes.kyverno {"kyverno"},
 		if Takes.kargo for NS in [Kargo.namespace, Kargo.systemNamespace, Kargo.sharedNamespace] {NS},
 		if Promotion.enabled {Promotion.kargo.project},
-		if Takes.temporal {Temporal.namespace},
+		for _, T in Temporals if T.taken {T.namespace},
 		if Takes["temporal-worker-controller"] {TemporalWorkerController.namespace},
 		if Takes["temporal-worker-controller"] if Temporal.system {Temporal.previews.name},
 		if Takes["render-worker"] {RenderWorker.namespace},

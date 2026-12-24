@@ -115,6 +115,8 @@ var syncChains = [][]string{
 	{"kro", "holos-agent"},
 	{"keycloak-realm", "temporal", "temporal-worker-controller"},
 	{"temporal", "render-worker"},
+	{"cloudnative-pg", "keycloak-realm", "temporal-test"},
+	{"cloudnative-pg", "keycloak-realm", "temporal-production"},
 	{"temporal-worker-controller-crds", "temporal-worker-controller"},
 	{"kagent-crds", "kagent"},
 	// The monitoring's kinds before the components that render a monitor, and

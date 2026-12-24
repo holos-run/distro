@@ -815,14 +815,41 @@ import (
 	//     it, such as those of holos-run/capabilities (Capabilities_And_Controls).
 	//     No project may opt in, and no project's people may call it. Its
 	//     namespace, host names, clients, token audience and permissions
-	//     attribute are its own, so a shared one can come beside it later, and
-	//     neither accepts a token of the other.
+	//     attribute are its own, so the instances for projects stand beside it
+	//     (below), and none accepts a token of another.
 	//
 	// It is chosen once: the two have different names, so a change makes a new,
 	// empty server.
 	temporal: instance: *"shared" | "system"
 	if temporal.instance == "system" && !list.Contains(components, "temporal") {
 		_temporal: "\(name) sets temporal.instance to system but does not name temporal (clusters.cue)"
+	}
+
+	// The two instances for projects, test and production, are components of
+	// their own, temporal-test and temporal-production, beside temporal or
+	// without it (Temporals, components/temporal.cue). Each sets its own pin,
+	// with a server of 1.33.0 or later: the distro's build of that release is
+	// the first that knows more than one issuer of tokens, and an older one
+	// would refuse every worker and app.
+	_temporalProjects: "names each Temporal instance for projects with its pin"
+	for COMPONENT, PIN in {"temporal-test": "temporalTest", "temporal-production": "temporalProduction"} if list.Contains(components, COMPONENT) {
+		if pins[PIN] == _|_ {
+			_temporalProjects: "\(name) names \(COMPONENT) but sets no pins.\(PIN) (pins/\(name).cue)"
+		}
+		if pins[PIN] != _|_ {
+			let TV = [for V in strings.Split(strings.Split(pins[PIN].server, "-")[0], ".") {strconv.Atoi(V)}]
+			if TV[0] < 1 || (TV[0] == 1 && TV[1] < 33) {
+				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server), which knows one issuer of tokens: pin 1.33.0-holos.1 or later (pins/\(name).cue)"
+			}
+
+			// The schema Job runs the admin tools of version.
+			if strings.Split(pins[PIN].server, "-")[0] != pins[PIN].version {
+				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server) and the version \(pins[PIN].version), which must be one release (pins/\(name).cue)"
+			}
+		}
+		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
+			_temporalProjects: "\(name) names \(COMPONENT) but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
+		}
 	}
 
 	// A cluster that names render-worker names temporal, whose namespace Job
@@ -1617,7 +1644,9 @@ import (
 	//
 	// A claim's actors run in a worker pool's namespace, ate-workers, not in
 	// the claim's, so these bound what runs in the claim's namespace: its own
-	// manifests and its route's sign-in proxy.
+	// manifests and its route's sign-in proxy. An app on Agent Substrate runs
+	// there too, so the number of Workload objects times the most that one may
+	// ask for (capabilities.limits.workload) is what bounds those.
 	claimQuota: {
 		// default is the ResourceQuota's figures for a claim that asks for
 		// none (#Project.quota), and for each figure a claim leaves out.
@@ -1626,6 +1655,12 @@ import (
 			"requests.memory": _ | *"4Gi"
 			"limits.memory":   _ | *"8Gi"
 			pods:              _ | *20
+			// Three databases of the largest size
+			// (capabilities.limits.database).
+			"requests.storage":                        _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *3
+			"count/bucketclaims.objectstorage.k8s.io": _ | *5
+			"count/workloads.capabilities.holos.run":  _ | *10
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1636,6 +1671,27 @@ import (
 			"requests.memory": _ | *"8Gi"
 			"limits.memory":   _ | *"16Gi"
 			pods:              _ | *50
+			"requests.storage":                        _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *10
+			"count/bucketclaims.objectstorage.k8s.io": _ | *20
+			"count/workloads.capabilities.holos.run":  _ | *40
+		}
+		// restore is the room for one restore of a database, on top of each
+		// claim's figures: a restore makes a second Cluster beside the first, so
+		// a claim at its limit could not make one. The ResourceQuota is the
+		// figures and the room together, and says the room in its annotation
+		// holos.run/restore-room. The policies of the restore-room
+		// component keep it free: only a Cluster that recovers from a backup may
+		// use it (components/restore-room.cue). It is the largest database
+		// that a project may have (capabilities.limits.database), and a pod
+		// beside it for the job that brings the data back.
+		restore: proj.#Quota & {
+			"requests.cpu":                      _ | *"500m"
+			"requests.memory":                   _ | *"2Gi"
+			"limits.memory":                     _ | *"2Gi"
+			pods:                                _ | *2
+			"requests.storage":                  _ | *"20Gi"
+			"count/clusters.postgresql.cnpg.io": _ | *1
 		}
 		// containerDefaults are the LimitRange's defaults for a container
 		// that states no requests or no memory limit: request its default
@@ -1685,14 +1741,16 @@ import (
 }
 
 // #QuotaQuantity is a figure of a claim's quota as a number to compare by,
-// out: millicores for requests.cpu, MiB for a memory figure, and the count for
-// pods. canonical is the figure as the API server writes it back, the largest
+// out: millicores for requests.cpu, MiB for a figure of memory or storage, and the
+// count for pods and for the objects of a kind. canonical is the figure as the API server writes it back, the largest
 // unit that keeps it whole, 4 for 4000m and 1Gi for 1024Mi, which is what the
 // render writes, so the object Argo CD applies is the object it reads back.
 #QuotaQuantity: {
-	figure: "requests.cpu" | "requests.memory" | "limits.memory" | "pods"
+	figure: "requests.cpu" | "requests.memory" | "limits.memory" | "requests.storage" | "pods" | =~"^count/"
 	in:     _
-	if figure == "pods" {
+	let Bytes = figure == "requests.memory" || figure == "limits.memory" || figure == "requests.storage"
+	let Count = figure == "pods" || strings.HasPrefix(figure, "count/")
+	if Count {
 		out: in
 	}
 	if figure == "requests.cpu" {
@@ -1703,7 +1761,7 @@ import (
 			out: strconv.Atoi(in) * 1000
 		}
 	}
-	if figure == "requests.memory" || figure == "limits.memory" {
+	if Bytes {
 		if strings.HasSuffix(in, "Gi") {
 			out: strconv.Atoi(strings.TrimSuffix(in, "Gi")) * 1024
 		}
@@ -1713,17 +1771,45 @@ import (
 	}
 	out: int
 
-	if figure == "pods" {
-		canonical: "\(out)"
+	let F = figure
+	let N = out
+	canonical: (#QuotaCanonical & {figure: F, in: N}).out
+}
+
+// #QuotaCanonical writes a number of #QuotaQuantity, in, as the API server does.
+#QuotaCanonical: {
+	figure: string
+	in:     int
+	out:    string
+	if figure == "pods" || strings.HasPrefix(figure, "count/") {
+		out: "\(in)"
 	}
 	if figure == "requests.cpu" {
-		if mod(out, 1000) == 0 {canonical: "\(div(out, 1000))"}
-		if mod(out, 1000) != 0 {canonical: "\(out)m"}
+		if mod(in, 1000) == 0 {out: "\(div(in, 1000))"}
+		if mod(in, 1000) != 0 {out: "\(in)m"}
 	}
-	if figure == "requests.memory" || figure == "limits.memory" {
-		if mod(out, 1024) == 0 {canonical: "\(div(out, 1024))Gi"}
-		if mod(out, 1024) != 0 {canonical: "\(out)Mi"}
+	if figure == "requests.memory" || figure == "limits.memory" || figure == "requests.storage" {
+		if mod(in, 1024) == 0 {out: "\(div(in, 1024))Gi"}
+		if mod(in, 1024) != 0 {out: "\(in)Mi"}
 	}
+}
+
+// #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota, and the
+// value of its annotation holos.run/restore-room: figures, with the room for
+// one restore on top (#Cluster.claimQuota.restore), each as the API server writes
+// it back.
+#QuotaHard: {
+	figures: {...}
+	restore: {...}
+	let R = restore
+	hard: {
+		for K, V in figures {
+			let Own = (#QuotaQuantity & {figure: K, in: V}).out
+			if R[K] == _|_ {(K): (#QuotaCanonical & {figure: K, in: Own}).out}
+			if R[K] != _|_ {(K): (#QuotaCanonical & {figure: K, in: Own + (#QuotaQuantity & {figure: K, in: R[K]}).out}).out}
+		}
+	}
+	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
 }
 
 // #AlertReceiver is where the platform's alerts go (#Cluster.monitoring): slack,
@@ -1828,8 +1914,6 @@ clusters: treasury: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["checkout", "ledger", "payments"]
 	// It promotes from its own trusted organization, the way marina and
 	// shipyard do (the Private_Site_Overlay planning project,
 	// cut-treasury-over-to-its-trusted-artifact). The check before the sync
@@ -1937,8 +2021,6 @@ clusters: marina: {
 		// production here (Clair, components/clair.cue).
 		"clair",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
 	// the-platforms-own-temporal-on-marina).
@@ -2212,8 +2294,6 @@ clusters: shipyard: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["holos-run", "temporal-smoke"]
 	// It promotes from its own trusted organization, the way marina does
 	// (Attested_Promotion, move-shipyard-the-way-marina-moved). The check
 	// before the sync warned only until its cutover on 2026-12-09 and a
@@ -2292,8 +2372,6 @@ clusters: ate1: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["ateone"]
 	// It promotes from its own trusted organization. The check before the
 	// sync only warns, for good, so its owner can still point an Application
 	// at a branch or a chart and change sync settings in Argo CD's UI (Jeff,
@@ -2497,12 +2575,27 @@ clusters: tidepool: {
 			"requests.memory": "256Mi"
 			"limits.memory":   "1Gi"
 			pods:              10
+			"requests.storage":                        "10Gi"
+			"count/clusters.postgresql.cnpg.io":       1
+			"count/bucketclaims.objectstorage.k8s.io": 2
+			"count/workloads.capabilities.holos.run":  2
 		}
 		max: {
 			"requests.cpu":    "2"
 			"requests.memory": "512Mi"
 			"limits.memory":   "1536Mi"
 			pods:              20
+			"requests.storage":                        "20Gi"
+			"count/clusters.postgresql.cnpg.io":       2
+			"count/bucketclaims.objectstorage.k8s.io": 5
+			"count/workloads.capabilities.holos.run":  4
+		}
+		// A small database, since the worker has no room for more.
+		restore: {
+			"requests.cpu":     "100m"
+			"requests.memory":  "128Mi"
+			"limits.memory":    "512Mi"
+			"requests.storage": "5Gi"
 		}
 		containerDefaults: {
 			request: {cpu: "10m", memory: "32Mi"}

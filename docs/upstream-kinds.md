@@ -128,9 +128,18 @@ refused, and nothing stops what already runs. List the objects before you make a
 ### 3. Limit how many
 
 Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
-The platform sets a project's quota in one place, `claimQuota`, so add the kind there.
+The platform sets a project's quota in one place, `claimQuota`. It counts CloudNativePG's `Cluster`,
+COSI's `BucketClaim` and `Workload`, and all storage. To add a kind:
+
+1. Add the figure to `#QuotaFigures` and `#Quota` in `holos/projects/projects.cue`.
+2. Give it a default and a cap in `claimQuota` of `holos/clusters.cue`, for the garage and for tidepool. Start small.
+   The default must not be below what a project on the cluster has now, or that project cannot
+   make another one. Nothing that is there stops.
+3. Add the figure to `holos/rendertest/quota_test.go` and `project_root_test.go`.
+
 Set the number together with the sizes in `most`: the most that a project can take is
-the one multiplied by the other.
+the one multiplied by the other. When you raise the size of a `Cluster` there, raise the room for a
+restore, `claimQuota.restore`, to that size too.
 
 ### 4. Give the rights
 
@@ -177,7 +186,9 @@ The capability's `instructions` are what a person or an agent reads
 2. a whole example that the rules accept, which you ran as it stands;
 3. how to see that it works, and how to connect to it;
 4. what happens to the data when someone deletes it;
-5. whom to ask for more.
+5. the quota that counts the objects, and what to do when it is full: `kubectl describe resourcequota
+   -n my-project` shows what is used, and the project deletes something or asks for more;
+6. whom to ask for more.
 
 The refusals and the instructions name the same fields, so change them together.
 

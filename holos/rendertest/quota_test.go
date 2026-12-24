@@ -3,6 +3,7 @@ package rendertest
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,41 @@ import (
 // ResourceQuota (Quota, components/project), whether or not the claim asks
 // for figures.
 const claimQuotaName = "platform-quota-ask-site-owners"
+
+// quotaFigures are the figures of every claim's ResourceQuota.
+var quotaFigures = []string{
+	"count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/workloads.capabilities.holos.run",
+	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
+}
+
+// restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
+// part of its figures that is for one restore of a database.
+func restoreRoom(s string) (figures, error) {
+	var f figures
+	room := map[string]string{}
+	for _, part := range strings.Split(s, ",") {
+		k, v, ok := strings.Cut(part, "=")
+		if !ok || !slices.Contains(quotaFigures, k) {
+			return f, fmt.Errorf("%q is no figure of the quota", part)
+		}
+		room[k] = v
+	}
+	if room["count/clusters.postgresql.cnpg.io"] != "1" || room["requests.storage"] == "" {
+		return f, fmt.Errorf("%q has no room for a Cluster and its volume", s)
+	}
+	var err error
+	if f.cpuMilli, err = millicores(room["requests.cpu"]); err != nil {
+		return f, err
+	}
+	if f.memMiB, err = mebibytes(room["requests.memory"]); err != nil {
+		return f, err
+	}
+	if f.limitMiB, err = mebibytes(room["limits.memory"]); err != nil {
+		return f, err
+	}
+	f.pods, err = strconv.Atoi(room["pods"])
+	return f, err
+}
 
 // figures are what a pod, or a namespace's quota, counts of the four figures a
 // claim's ResourceQuota holds: millicores and MiB requested, MiB of memory
@@ -366,10 +402,16 @@ func checkClaimQuotas(t *testing.T, tree string) {
 			if f.pods, err = strconv.Atoi(spec.Hard["pods"]); err != nil {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
-			if f.cpuMilli == 0 || len(spec.Hard) != 4 {
-				t.Errorf("%s: spec.hard is %v, want requests.cpu, requests.memory, limits.memory and pods", o.path, spec.Hard)
+			keys := slices.Sorted(maps.Keys(spec.Hard))
+			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
+				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
 			}
-			hard[o.Metadata.Namespace] = f
+			// What the render runs has to fit without the room for a restore.
+			room, err := restoreRoom(o.Metadata.Annotations["holos.run/restore-room"])
+			if err != nil {
+				t.Errorf("%s: holos.run/restore-room: %v", o.path, err)
+			}
+			hard[o.Metadata.Namespace] = f.add(room, -1)
 		case o.Kind == "LimitRange":
 			var spec struct {
 				Limits []struct {
@@ -582,7 +624,7 @@ projects: "quota-test": {
 // memory than they limit. Otherwise the render names the quota
 // platform-quota-ask-site-owners, holds the figures asked for, as the API
 // server writes them back (4000m as 4), beside the cluster's default for the
-// rest, says in its description whether they are the default or the claim's,
+// rest, with the room for one restore on top, says in its description whether they are the default or the claim's,
 // and syncs the LimitRange a wave before the quota.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
@@ -610,10 +652,12 @@ func TestClaimQuota(t *testing.T) {
 			message: `claim quota-test's quota on cluster tidepool would allow requests.memory 256Mi, above its limits.memory 200Mi`},
 		{name: "at the cap on treasury", cluster: "treasury", quota: `quota: {"requests.cpu": "4000m", "limits.memory": "16384Mi"}`,
 			describe: "The quota claim quota-test asks for on cluster treasury (quota, projects/quota-test.cue)",
-			hard:     map[string]string{"requests.cpu": "4", "requests.memory": "4Gi", "limits.memory": "16Gi", "pods": "20"}},
+			hard:     map[string]string{"requests.cpu": "4500m", "requests.memory": "6Gi", "limits.memory": "18Gi", "pods": "22", "requests.storage": "80Gi", "count/clusters.postgresql.cnpg.io": "4"}},
 		{name: "none on tidepool", cluster: "tidepool",
 			describe: "The platform's default quota for claim quota-test on cluster tidepool",
-			hard:     map[string]string{"requests.cpu": "1", "requests.memory": "256Mi", "limits.memory": "1Gi", "pods": "10"}},
+			hard:     map[string]string{"requests.cpu": "1100m", "requests.memory": "384Mi", "limits.memory": "1536Mi", "pods": "12", "requests.storage": "15Gi", "count/clusters.postgresql.cnpg.io": "2"}},
+		{name: "above the cap of Clusters on treasury", cluster: "treasury", quota: `quota: {"count/clusters.postgresql.cnpg.io": 11, "requests.storage": "300Gi"}`,
+			message: `claim quota-test asks for count/clusters.postgresql.cnpg.io 11, above the 10, and requests.storage 300Gi, above the 200Gi cluster treasury allows a claim`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{

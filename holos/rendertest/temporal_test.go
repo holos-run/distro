@@ -21,7 +21,7 @@ import (
 // asked for.
 const (
 	temporalCluster = "shipyard"
-	temporalClaim   = "temporal-test"
+	temporalClaim   = "temporal-claim"
 
 	// temporalSystemCluster runs the system instance (#Cluster.temporal,
 	// clusters.cue), named temporalSystem, which serves no project, and
@@ -461,7 +461,7 @@ func TestClaimTemporal(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
-				filepath.Join("projects", "temporal-test.cue"): temporalTestClaim(tc.claim, tc.cluster, tc.optIn),
+				filepath.Join("projects", "temporal-claim.cue"): temporalTestClaim(tc.claim, tc.cluster, tc.optIn),
 				testPeopleFile: testPerson("temporal-owner@bank.internal"),
 			})
 			fails := tc.message != ""
