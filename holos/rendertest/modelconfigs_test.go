@@ -128,6 +128,8 @@ func TestModelConfigs(t *testing.T) {
 				if code != 403 {
 					t.Errorf("%s: %d %s, want it refused", user, code, got)
 				}
+				// CEL walks the fields of an object in no fixed order.
+				got = strings.ReplaceAll(got, "spec.apiKeySecretKey, spec.apiKeySecret;", "spec.apiKeySecret, spec.apiKeySecretKey;")
 				for _, w := range c.want {
 					if !strings.Contains(got, w) {
 						t.Errorf("%s: refused with %q, want %q", user, got, w)

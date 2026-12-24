@@ -92,7 +92,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -107,6 +106,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -151,7 +151,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -166,6 +165,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -219,7 +219,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -234,6 +233,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -282,7 +282,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -297,6 +296,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -349,7 +349,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -364,6 +363,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system

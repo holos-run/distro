@@ -47,6 +47,7 @@ data:
     register substrate "$SUBSTRATE_ACCESS_KEY" "$SUBSTRATE_SECRET_KEY"
     register quay "$QUAY_ACCESS_KEY" "$QUAY_SECRET_KEY"
     register substrate-assets "$SUBSTRATE_ASSETS_ACCESS_KEY" "$SUBSTRATE_ASSETS_SECRET_KEY"
+    register temporal-test-backups "$TEMPORAL_TEST_BACKUPS_ACCESS_KEY" "$TEMPORAL_TEST_BACKUPS_SECRET_KEY"
 
     # grant_read lets the users whose access keys follow bucket $1 list and
     # read it, and not write it, through group $1-readers and its policy

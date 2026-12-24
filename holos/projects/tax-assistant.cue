@@ -2,9 +2,9 @@ package projects
 
 // tax-assistant is the product of the AI-native lifecycle demo
 // (AI_Native_Lifecycle_With_Coder on the planning board), played by Onyx:
-// each pull request on the Onyx fork gets a preview stack here through the
-// Holos API, and its product owner reviews it behind the platform's sign-in.
-// dana.whitfield, the product owner, is the owner, so the gate admits her.
+// each pull request on the Onyx fork gets a preview here (clusters.cue,
+// capabilities.previews), and its product owner reviews it behind the platform's
+// sign-in. dana.whitfield, the product owner, is the owner, so the gate admits her.
 // priya.raman, the developer who works in a Coder workspace, and lee.chen,
 // the engineer who approves the pull request, are editors. owen.brandt, the
 // owner of the second product, holds no role here, so the gate turns him
@@ -18,10 +18,8 @@ projects: "tax-assistant": {
 		"priya.raman@bank.internal": _
 		"lee.chen@bank.internal":    _
 	}
-	// The pull requests' preview stacks are made here through the Holos API,
-	// by the PR previews controller, an editor of the project through its
-	// service account user's membership in the editor group
-	// (components/pr-previews.cue). Opting in lets holos-api's ServiceAccount
+	// The Claude agent of its developers is a stack of the Holos API
+	// (docs/claude-agent-stack.md). Opting in lets holos-api's ServiceAccount
 	// get, create and update every Secret in the namespace, as on every claim
 	// that opts in (holos-api-project-secrets, components/project).
 	holosAPI: true
@@ -42,8 +40,8 @@ projects: "tax-assistant": {
 		"requests.cpu":    "4"
 		"requests.memory": "16Gi"
 		"limits.memory":   "24Gi"
-		// The workspace has a volume of 50 GiB, and each data layer of the
-		// previews a database and a cache of 1 GiB.
+		// The workspace has a volume of 50 GiB, and each of up to three sets of
+		// the previews' data a database of 10 GiB and a cache.
 		"requests.storage":                  "100Gi"
 		"count/clusters.postgresql.cnpg.io": 5
 	}

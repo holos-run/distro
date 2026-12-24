@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/component: admintools
+    app.kubernetes.io/instance: temporal-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-test-admintools
+  namespace: temporal-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: admintools
+      app.kubernetes.io/instance: temporal-test
+      app.kubernetes.io/name: temporal
+  template:
+    metadata:
+      annotations: null
+      labels:
+        app.kubernetes.io/component: admintools
+        app.kubernetes.io/instance: temporal-test
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: temporal
+        app.kubernetes.io/part-of: temporal
+        app.kubernetes.io/version: 1.32.2
+        helm.sh/chart: temporal-1.8.0
+    spec:
+      containers:
+      - env:
+        - name: TEMPORAL_CLI_ADDRESS
+          value: temporal-test-internal-frontend:7236
+        - name: TEMPORAL_ADDRESS
+          value: temporal-test-internal-frontend:7236
+        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          exec:
+            command:
+            - ls
+            - /
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        name: admin-tools
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: temporal-test-admintools

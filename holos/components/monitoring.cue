@@ -155,7 +155,6 @@ Monitoring: {
 		if Takes.capabilities {Capabilities.controller.namespace},
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},
-		if Takes["pr-previews"] {PRPreviews.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 		if Takes["telemetry-reader"] {TelemetryReader.namespace},

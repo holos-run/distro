@@ -22,7 +22,7 @@ import (
 // the root user RustFS starts with, and, on a cluster whose registry is quay,
 // rustfs-quay, on one that names substrate, rustfs-substrate, and on one that
 // runs the microVM class, rustfs-substrate-assets, an access key and a secret
-// key for each consumer.
+// key for each consumer, and so for each bucket of backups (Backups).
 // The rustfs-register Job reads them all and registers the consumers' buckets,
 // users and policies; it mints nothing. The consumers' copies, in
 // their own namespaces, are made by the per-namespace stores, not here.
@@ -44,12 +44,13 @@ let Endpoint = "http://rustfs-svc.\(Name).svc:9000"
 // substrate-assets, the microVM class's assets, on a cluster that runs the
 // class (Substrate.microvm): its key is the operator's, who stages the files
 // from outside the cluster with it, and nothing in the cluster reads it.
+// Backups.buckets are the backups of the platform's databases, a bucket for each.
 let MicroVM = Substrate.microvm
-let Consumers = [
+let Consumers = list.Concat([[
 	if Takes.substrate {"substrate"},
 	if Quay.enabled {"quay"},
 	if MicroVM.enabled {MicroVM.assets.bucket},
-]
+], Backups.buckets])
 
 // ReadGrants are, for a bucket, the consumers whose users may list and read
 // it too, and not write it: the substrate key reads the microVM assets, since

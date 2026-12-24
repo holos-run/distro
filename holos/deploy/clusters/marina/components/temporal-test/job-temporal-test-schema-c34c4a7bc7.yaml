@@ -1,0 +1,132 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  labels:
+    app.kubernetes.io/component: database
+    app.kubernetes.io/instance: temporal-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-test-schema-c34c4a7bc7
+  namespace: temporal-test
+spec:
+  backoffLimit: 100
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: database
+        app.kubernetes.io/instance: temporal-test
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: temporal
+        app.kubernetes.io/part-of: temporal
+        app.kubernetes.io/version: 1.32.2
+        helm.sh/chart: temporal-1.8.0
+      name: temporal-test-schema-c34c4a7bc7
+    spec:
+      containers:
+      - command:
+        - sh
+        - -c
+        - echo "Store setup completed"
+        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+        imagePullPolicy: IfNotPresent
+        name: done
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+      initContainers:
+      - args:
+        - temporal-sql-tool setup-schema -v 0.0 && temporal-sql-tool update-schema
+          --schema-dir /etc/temporal/schema/postgresql/v12/temporal/versioned
+        command:
+        - sh
+        - -c
+        env:
+        - name: SQL_PLUGIN
+          value: postgres12
+        - name: SQL_HOST
+          value: temporal-test-db-rw
+        - name: SQL_PORT
+          value: "5432"
+        - name: SQL_DATABASE
+          value: temporal
+        - name: SQL_USER
+          value: temporal
+        - name: SQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-test-db
+        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+        imagePullPolicy: IfNotPresent
+        name: manage-schema-default-store
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts: null
+      - args:
+        - temporal-sql-tool setup-schema -v 0.0 && temporal-sql-tool update-schema
+          --schema-dir /etc/temporal/schema/postgresql/v12/visibility/versioned
+        command:
+        - sh
+        - -c
+        env:
+        - name: SQL_PLUGIN
+          value: postgres12
+        - name: SQL_HOST
+          value: temporal-test-db-rw
+        - name: SQL_PORT
+          value: "5432"
+        - name: SQL_DATABASE
+          value: temporal_visibility
+        - name: SQL_USER
+          value: temporal
+        - name: SQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-test-db
+        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+        imagePullPolicy: IfNotPresent
+        name: manage-schema-visibility-store
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts: null
+      restartPolicy: OnFailure
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: temporal-test-schema

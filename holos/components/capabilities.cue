@@ -45,6 +45,9 @@ Capabilities: {
 			// The program that puts in place what a capability needs in each
 			// project that uses it. Nothing runs it yet.
 			projects: "capabilities-projects"
+			// The program that says which app or agent is behind an actor's token.
+			// Nothing runs it yet.
+			callers: "caller-lookup"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -131,8 +134,7 @@ Capabilities: {
 	// repository (the-preview-workflow-for-a-small-app): the worker, on the
 	// system instance of Temporal, runs a workflow for each Preview, which makes
 	// Workloads and nothing else. It is on where the cluster names temporal as the
-	// provider of pull-request-previews. It shares nothing with the older
-	// pr-previews (components/pr-previews.cue).
+	// provider of pull-request-previews.
 	//
 	//   - The cluster takes no request from GitHub. The worker asks GitHub for the
 	//     pull requests each minute.

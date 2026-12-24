@@ -61,6 +61,16 @@ spec:
             secretKeyRef:
               key: secret-key
               name: rustfs-substrate-assets
+        - name: TEMPORAL_TEST_BACKUPS_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              key: access-key
+              name: rustfs-temporal-test-backups
+        - name: TEMPORAL_TEST_BACKUPS_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: secret-key
+              name: rustfs-temporal-test-backups
         image: docker.io/rustfs/rc:v0.1.36
         name: register
         resources:

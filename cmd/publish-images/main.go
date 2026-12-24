@@ -34,11 +34,6 @@
 // when run in Actions; -render-worker-version names its version, which must
 // be what images/render-worker/VERSION says.
 //
-// The PR previews controller's image is built the same way, from
-// images/pr-previews in this checkout, its own module and build context;
-// -pr-previews-version names its version, which must be what
-// images/pr-previews/VERSION says.
-//
 // The Temporal server image is built from images/temporal-server in this
 // checkout, which must be committed, and from main when run in Actions: `docker
 // buildx build` of its Dockerfile for every -platforms entry, pushed as
@@ -86,17 +81,13 @@ type options struct {
 	// skip it; renderWorkerRoot is the repository it is built from.
 	renderWorkerVersion string
 	renderWorkerRoot    string
-	// prPreviewsVersion is the PR previews controller image's version,
-	// empty to skip it; prPreviewsRoot is the repository it is built from.
-	prPreviewsVersion string
-	prPreviewsRoot    string
-	substrateRepo     string
-	kagentRepo        string
-	registry          string
-	platforms         []string
-	out               string
-	workDir           string
-	plainHTTP         bool
+	substrateRepo       string
+	kagentRepo          string
+	registry            string
+	platforms           []string
+	out                 string
+	workDir             string
+	plainHTTP           bool
 }
 
 // build is one fork's part of the result.
@@ -118,8 +109,8 @@ type subject struct {
 	Ref string `json:"ref"`
 	// Kind is image or chart.
 	Kind string `json:"kind"`
-	// Fork is substrate, kagent, temporal-server, render-worker or
-	// pr-previews, the source it was built from.
+	// Fork is substrate, kagent, temporal-server or render-worker, the
+	// source it was built from.
 	Fork string `json:"fork"`
 }
 
@@ -133,11 +124,8 @@ type result struct {
 	TemporalServer *build `json:"temporalServer,omitempty"`
 	// RenderWorker's Repository is this checkout's root, and its SHA the
 	// checkout's commit.
-	RenderWorker *build `json:"renderWorker,omitempty"`
-	// PRPreviews' Repository is this checkout's root, and its SHA the
-	// checkout's commit.
-	PRPreviews *build    `json:"prPreviews,omitempty"`
-	Subjects   []subject `json:"subjects"`
+	RenderWorker *build    `json:"renderWorker,omitempty"`
+	Subjects     []subject `json:"subjects"`
 }
 
 func main() {
@@ -164,8 +152,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&o.temporalServerDir, "temporal-server-dir", "images/temporal-server", "the Temporal server image's module, in a git checkout")
 	fs.StringVar(&o.renderWorkerVersion, "render-worker-version", "", "version of the render worker image to build, which must be images/render-worker/VERSION; empty skips it")
 	fs.StringVar(&o.renderWorkerRoot, "render-worker-root", ".", "the repository the render worker image is built from, a git checkout")
-	fs.StringVar(&o.prPreviewsVersion, "pr-previews-version", "", "version of the PR previews controller image to build, which must be images/pr-previews/VERSION; empty skips it")
-	fs.StringVar(&o.prPreviewsRoot, "pr-previews-root", ".", "the repository the PR previews controller image is built from, a git checkout")
 	fs.StringVar(&o.substrateRepo, "substrate-repo", "https://github.com/holos-run/substrate.git", "Substrate fork to clone")
 	fs.StringVar(&o.kagentRepo, "kagent-repo", "https://github.com/holos-run/kagent.git", "kagent fork to clone")
 	fs.StringVar(&o.registry, "registry", "ghcr.io/holos-run", "registry prefix the images and charts are pushed under")
@@ -179,9 +165,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	if o.substrateSHA == "" && o.kagentSHA == "" && o.temporalServerVersion == "" && o.renderWorkerVersion == "" && o.prPreviewsVersion == "" {
+	if o.substrateSHA == "" && o.kagentSHA == "" && o.temporalServerVersion == "" && o.renderWorkerVersion == "" {
 		fs.Usage()
-		return errors.New("nothing to build: give -substrate-sha, -kagent-sha, -temporal-server-version, -render-worker-version, -pr-previews-version or more than one")
+		return errors.New("nothing to build: give -substrate-sha, -kagent-sha, -temporal-server-version, -render-worker-version or more than one")
 	}
 	if o.substrateSHA != "" {
 		if err := checkSHA("substrate-sha", o.substrateSHA); err != nil {
@@ -200,11 +186,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	if o.renderWorkerVersion != "" {
 		if err := checkRenderWorkerVersion(o.renderWorkerVersion); err != nil {
-			return err
-		}
-	}
-	if o.prPreviewsVersion != "" {
-		if err := checkPRPreviewsVersion(o.prPreviewsVersion); err != nil {
 			return err
 		}
 	}
@@ -255,14 +236,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 		renderWorker = b
 	}
-	var prPreviews *build
-	if o.prPreviewsVersion != "" {
-		b, err := preparePRPreviews(ctx, x, o)
-		if err != nil {
-			return fmt.Errorf("pr-previews: %w", err)
-		}
-		prPreviews = b
-	}
 
 	res := &result{Registry: o.registry, Platforms: o.platforms}
 	if o.substrateSHA != "" {
@@ -295,14 +268,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("render-worker: %w", err)
 		}
 		res.RenderWorker = renderWorker
-		res.Subjects = append(res.Subjects, subjects...)
-	}
-	if prPreviews != nil {
-		subjects, err := publishPRPreviews(ctx, x, o, prPreviews)
-		if err != nil {
-			return fmt.Errorf("pr-previews: %w", err)
-		}
-		res.PRPreviews = prPreviews
 		res.Subjects = append(res.Subjects, subjects...)
 	}
 	return report(res, o.out, stdout)
@@ -347,7 +312,7 @@ func report(res *result, out string, stdout io.Writer) error {
 	for _, b := range []struct {
 		fork string
 		b    *build
-	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}, {temporalServerFork, res.TemporalServer}, {renderWorkerFork, res.RenderWorker}, {prPreviewsFork, res.PRPreviews}} {
+	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}, {temporalServerFork, res.TemporalServer}, {renderWorkerFork, res.RenderWorker}} {
 		if b.b == nil {
 			continue
 		}

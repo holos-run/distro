@@ -38,7 +38,8 @@ import (
 // marked as production, and one for those that are. They are servers of their
 // own, so an upgrade or an overload of the one does not reach the other, and
 // each has a pin of its own. They accept tokens of more issuers than Keycloak
-// (authorization.issuers). No project has a namespace on them yet.
+// (authorization.issuers), and their databases are backed up (database.backup).
+// No project has a namespace on them yet.
 //
 // An instance's name, id, is in its namespace, its hosts, its clients, the
 // audience its tokens carry and the attribute its permissions are read from, so
@@ -204,14 +205,41 @@ Temporals: [INSTANCE=string]: {
 	// and the advanced visibility store, a Database beside it. owner is the
 	// user Temporal connects as, whose password is the Secret named for the
 	// cluster.
+	//
+	// The database of an instance for projects has a number, its generation
+	// (#Cluster.temporal.databases), which a restore raises: the next one is a
+	// new cluster with a name of its own, and both databases in it, made from the
+	// backup of an older one. The password's Secret stays the same. backup is
+	// that backup, on a cluster that takes barman-cloud.
 	database: {
-		cluster:     "\(release)-db"
+		let D = [if projects {Cluster.temporal.databases[instance]}, {volumeSize: "10Gi", generation: 1, retentionDays: 1}][0]
+		let NAMED = {
+			generation: int
+			let Base = "\(release)-db"
+			out: [if generation > 1 {"\(Base)-\(generation)"}, Base][0]
+		}
+		cluster:    (NAMED & {generation: D.generation}).out
+		secret:     "\(release)-db"
+		generation: D.generation
+		volumeSize: D.volumeSize
+		backup: {
+			enabled:       projects && Backups.enabled
+			bucket:        "\(id)-backups"
+			store:         "\(release)-db"
+			retentionDays: D.retentionDays
+			restore: *null | {cluster: string, moment?: string}
+			if D.restore != _|_ {
+				restore: {
+					cluster: (NAMED & {generation: D.restore.generation}).out
+					if D.restore.moment != _|_ {moment: D.restore.moment}
+				}
+			}
+		}
 		host:        "\(cluster)-rw"
 		port:        5432
 		owner:       "temporal"
 		default:     "temporal"
 		visibility:  "temporal_visibility"
-		secret:      cluster
 		postgresql?: string
 	}
 
@@ -428,6 +456,13 @@ Temporals: [INSTANCE=string]: {
 			database: {cpu: "100m", memory: "512Mi"}
 		},
 	][0]
+
+	// metrics is where each service serves its metrics, which the platform's
+	// Prometheus reads from an instance for projects.
+	metrics: {
+		enabled: projects && Monitoring.enabled
+		port:    9090
+	}
 
 	// The versions, from the instance's pin, which only a cluster that names
 	// its component sets (clusters.cue): elsewhere they are left open, and the

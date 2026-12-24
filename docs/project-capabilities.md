@@ -15,7 +15,7 @@ its own namespace, with `kubectl`, in Git or with the tools of the cluster's
 connector, and reads the result from the object's status. No object names what
 makes it real. That is the provider, which the platform owner picks here.
 
-**Each has a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**Each has a provider**, on marina, in `capability-lab` and `tax-assistant` ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
 [Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
 [Buckets in the cluster](#buckets-in-the-cluster),
 [Search indexes in the cluster](#search-indexes-in-the-cluster),
