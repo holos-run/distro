@@ -98,6 +98,26 @@ clusters: marina: agents: workers: projects: "big-team": 3
 		}
 	}
 
+	// So is the policy by which its agents send their metrics and traces, which a
+	// new Agent names, so it is there before a harness is.
+	order := map[string]int{}
+	for i, o := range kit.Objects {
+		kind := fmt.Sprint(o.Object["kind"])
+		if _, ok := order[kind]; !ok {
+			order[kind] = i
+		}
+		if kind != "EgressPolicy" {
+			continue
+		}
+		claim := findObject(ofKind(committed(t, "kagent"), kind), kind, "telemetry")
+		if got, want := strings.ReplaceAll(mustJSON(t, o.Object), "$(project)", "tax-assistant"), mustJSON(t, claim); got != want {
+			t.Errorf("a project gets the egress policy\n%s\nand a claim\n%s", got, want)
+		}
+	}
+	if order["EgressPolicy"] == 0 || order["EgressPolicy"] > order["Harness"] {
+		t.Errorf("the kit does not have an egress policy before its harnesses: %v", order)
+	}
+
 	// The controller can do in such a project what its chart's Role gives it in a
 	// claim, and it writes no Secret there.
 	kagent := committed(t, "kagent")
@@ -160,7 +180,7 @@ func TestCapabilitiesProjectsGuard(t *testing.T) {
 	}
 	kits := marinaKits(t, nil)
 	s := startAPIServer(t, assets)
-	for _, name := range []string{"harnesses", "agents", "sandboxtemplates"} {
+	for _, name := range []string{"harnesses", "egresspolicies", "agents", "sandboxtemplates"} {
 		s.create(findKind(t, committed(t, "kagent-crds"), "CustomResourceDefinition", name+".api.kagent.dev"))
 	}
 	pools := kindCRD("WorkerPool", "workerpools")
@@ -169,7 +189,7 @@ func TestCapabilitiesProjectsGuard(t *testing.T) {
 	spec["group"], spec["scope"] = "ate.dev", "Namespaced"
 	spec["versions"].([]any)[0].(map[string]any)["name"] = "v1"
 	s.create(pools)
-	for _, path := range []string{"/apis/api.kagent.dev/v1alpha3/harnesses", "/apis/api.kagent.dev/v1alpha3/agents", "/apis/ate.dev/v1/workerpools"} {
+	for _, path := range []string{"/apis/api.kagent.dev/v1alpha3/harnesses", "/apis/api.kagent.dev/v1alpha3/egresspolicies", "/apis/api.kagent.dev/v1alpha3/agents", "/apis/ate.dev/v1/workerpools"} {
 		waitFor(t, path, func() bool {
 			code, _ := s.call("GET", path, nil, nil, false)
 			return code == 200

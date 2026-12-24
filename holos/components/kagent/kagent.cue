@@ -558,6 +558,13 @@ _Resources: #Resources & {
 		Harness: "\(C)/\(N)": H
 	}
 
+	// By which each claim's agents send their metrics and traces.
+	if K.telemetry.enabled {
+		for C in K.claims {
+			EgressPolicy: "\(C)/\(K.telemetry.policy)": (K.telemetry.#Policy & {project: C}).out
+		}
+	}
+
 	// What the controller may do in a project whose owners turned agents on
 	// (Kagent.projects), by a RoleBinding in each that capabilities-projects
 	// makes. It is not bound here, and never for the whole cluster. The first
@@ -600,12 +607,13 @@ _Resources: #Resources & {
 			verbs: ["create", "update", "patch", "delete"]
 		}]
 
-		// A project's people read its harnesses, whose names an Agent takes.
+		// A project's people read its harnesses and its egress policies, whose
+		// names an Agent takes. A policy has the name of a Secret at most.
 		ClusterRole: "\(K.release)-harnesses-view": {
 			metadata: labels: {for A in ["admin", "edit", "view"] {"rbac.authorization.k8s.io/aggregate-to-\(A)": "true"}}
 			rules: [{
 				apiGroups: [Group]
-				resources: ["harnesses"]
+				resources: ["harnesses", "egresspolicies"]
 				verbs: ["get", "list", "watch"]
 			}]
 		}

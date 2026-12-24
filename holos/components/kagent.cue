@@ -197,7 +197,8 @@ Kagent: {
 	// namespace's own in Substrate's bucket, which ate-api-server's
 	// PerTemplateSnapshotLocation gate admits (components/substrate). Its
 	// annotations say what the harness can do: kagent reads approval, and
-	// people, the console and the instructions read them all.
+	// people, the console and the instructions read them all. Its environment
+	// sends the metrics and the traces of its agents to the platform (telemetry).
 	#HarnessObject: {
 		entry:   #Harness
 		project: string
@@ -226,6 +227,56 @@ Kagent: {
 					workerPoolRef: name:      placeholderName
 					snapshotPolicy: location: "\(Substrate.snapshots.location)\(project)/"
 				}
+				if telemetry.enabled {
+					env: [for N, V in telemetry.env {name: N, value: V}]
+				}
+			}
+		}
+	}
+
+	// telemetry is how an agent sends its metrics and its traces to
+	// opentelemetry-gateway (Monitoring.gateway), which writes from a signed token
+	// whose they are. It has two halves:
+	//
+	//   - env is the environment of each Harness of the list. The program in the
+	//     sandbox has no token: it sends a placeholder.
+	//   - #Policy is the EgressPolicy that puts the token of the running agent in
+	//     its place, on the way out of the sandbox. Each project with agents has
+	//     one, and an Agent names it in spec.egressPolicyRefs. A Harness cannot
+	//     name one for its agents. The records of an agent that does not name it
+	//     are refused, and the agent works as before.
+	//
+	// The claude harness refuses the variables that pick an exporter, such as
+	// OTEL_LOGS_EXPORTER, and turns each signal on that has an endpoint of its own.
+	// So each signal is named by its endpoint, and no endpoint is given for logs,
+	// which the platform collects without it.
+	telemetry: {
+		let G = Monitoring.gateway
+		let Origin = "http://\(G.host):\(G.ports.http)"
+		enabled: G.enabled
+		policy:  "telemetry"
+		env: {
+			OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:  "\(Origin)/v1/traces"
+			OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "\(Origin)/v1/metrics"
+			OTEL_EXPORTER_OTLP_PROTOCOL:         "http/protobuf"
+			OTEL_EXPORTER_OTLP_HEADERS:          "Authorization=Bearer%20kagent-credential-injected"
+		}
+		#Policy: {
+			project: string
+			out: {
+				metadata: {
+					name:      policy
+					namespace: project
+					labels: "holos.run/project": project
+				}
+				spec: destinations: [{
+					origin: Origin
+					authentication: {
+						header: "Authorization"
+						prefix: "Bearer "
+						actorJwt: audiences: [G.host]
+					}
+				}]
 			}
 		}
 	}

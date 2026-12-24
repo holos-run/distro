@@ -11,6 +11,7 @@ rules:
   - api.kagent.dev
   resources:
   - harnesses
+  - egresspolicies
   verbs:
   - get
   - list
