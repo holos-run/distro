@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b2cfcb47db417d449adc6b85579945fe6fa5414e411806bf21ccc40f007ab749",
+  "tree": "499608d3e43f14ac76edaab28b2a79067dc84547705a72a0c0484cf99bf0cd91",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -17390,7 +17390,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "d43d81d509edf352d675f43166f7cf39d719901d550e386ce54caee217b484c8"
+        "sha256": "acadf106ff0e324490b4f070ef381d126b96fef84782ab6ae9841f76e0700673"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17750,7 +17750,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writers.yaml",
       "digest": {
-        "sha256": "e390abd15604cc100c681749a523041daac6453faee16b2b319c59266b2fcfd9"
+        "sha256": "0b23bb3f6073c5c837525b58016d0fa8eeb02d8853c9ce559014ec74983c28cf"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17758,7 +17758,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "c9e2640006d373258adcf41e827b2bfe21ef30e265a40e9101b826b3d086ef3c"
+        "sha256": "cf047fa2626359b35e3a180a2dc73b879f2695e8befda81893a0fdd5d288783f"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"

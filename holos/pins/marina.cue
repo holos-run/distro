@@ -325,7 +325,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "0652c30549d42bc82ad96bf9eacb4b71b6730b34"
+		config:  "8c672c1e369fc3018f2c5b6062afcb164fe18964"
 		enabled: true
 		worker: {
 			version: "0652c30"
