@@ -219,6 +219,21 @@ Monitoring: {
 		// have; and ate.actor.name, its actor on Substrate.
 		sharedServices: [if Takes.agentgateway {"agentgateway"}]
 
+		// gateway is the ingress Gateway's namespace, whose log of refusals
+		// (RequestLog, components/istio.cue) has the host that was called. A host
+		// in a project's own zone, any name under <project>.<zone>, gives the
+		// record that project: zones are the static sites' and the workloads'
+		// URLs', and domain is the zone of the claims in Git. Only the platform
+		// gives out these names. notProjects are the labels under domain that are
+		// a zone of the platform and no project. A host outside all of them, such
+		// as a platform service's or a stack's, leaves the record to the platform.
+		gateway: {
+			namespace: IngressGateway.namespace
+			zones: ["sites.\(IngressGateway.domain)", Capabilities.urls.zone.domain]
+			domain: IngressGateway.domain
+			notProjects: ["sites", Capabilities.urls.zone.label, "ate", "stacks", "app"]
+		}
+
 		// cutName matches the actor's name of a Workload whose own name was too
 		// long. capabilities-controller names the actor of the Workload web
 		// workload-web, and cuts a long name and ends it in a hash

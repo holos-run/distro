@@ -24,6 +24,9 @@ import (
 //     line of an app always has one.
 //   - In the namespace of a shared service (Monitoring.logs.sharedServices),
 //     the project is the holos.project of the service's JSON line.
+//   - In the ingress Gateway's namespace it is the project whose name was
+//     called, by the host of the Gateway's JSON line (Monitoring.logs.gateway).
+//     The record says who was refused at that project's names and at no other's.
 //   - Anywhere else it is the namespace, when that is a claimed project's: its
 //     label holos.run/project is its own name. The text of the line is not read
 //     for it.
@@ -55,6 +58,24 @@ let In = {
 }
 let InSubstrate = "log.cache[\"substrate\"] == true"
 let InShared = "log.cache[\"shared\"] == true"
+
+// Host is the host of a line of the ingress Gateway's log, in lower case and
+// without its port. Projects are statements that give the record the project in
+// whose zone the host is, the more specific zones first. A name is taken only
+// with a label before the project's, which is what the project gives out.
+let Host = "log.cache[\"host\"]"
+let Projects = [
+	"set(\(Host), ConvertCase(\(Line)[\"host\"], \"lower\")) where resource.attributes[\"k8s.namespace.name\"] == \"\(L.gateway.namespace)\" and IsString(\(Line)[\"requestID\"]) and IsString(\(Line)[\"host\"])",
+	"replace_pattern(\(Host), \":[0-9]+$$\", \"\") where \(Host) != nil",
+	for Z in L.gateway.zones {(#Zone & {zone: Z}).out},
+	(#Zone & {zone: L.gateway.domain}).out + " and not IsMatch(\(Host), \"[.](\(strings.Join(L.gateway.notProjects, "|")))[.]\(strings.Replace(L.gateway.domain, ".", "[.]", -1))$$\")",
+]
+let #Zone = {
+	zone: string
+	let Z = strings.Replace(zone, ".", "[.]", -1)
+	let P = "^.+[.](?P<project>[a-z0-9]([-a-z0-9]*[a-z0-9])?)[.]\(Z)$$"
+	out: "set(log.attributes[\"holos.project\"], ExtractPatterns(\(Host), \"\(P)\")[\"project\"]) where \(Host) != nil and log.attributes[\"holos.project\"] == nil and IsMatch(\(Host), \"\(P)\")"
+}
 
 // Wrapped is a line of an app, or a record about one, that the worker wrote with
 // a group of labels.
@@ -107,6 +128,9 @@ let Identify = [
 	for KEY in ["client.service.name", "ate.actor.name"] {
 		"set(log.attributes[\"\(KEY)\"], \(Line)[\"\(KEY)\"]) where \(InShared) and log.attributes[\"holos.project\"] != nil and IsString(\(Line)[\"\(KEY)\"]) and \(Line)[\"\(KEY)\"] != \"\""
 	},
+
+	// The ingress Gateway's.
+	for S in Projects {S},
 
 	// Any other pod's.
 	"set(log.attributes[\"holos.project\"], resource.attributes[\"k8s.namespace.name\"]) where not (\(InSubstrate)) and not (\(InShared)) and resource.attributes[\"namespace.project\"] == resource.attributes[\"k8s.namespace.name\"]",

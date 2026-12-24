@@ -1475,6 +1475,26 @@ import (
 			// Gateway or the cluster.
 			gateway: net.IPv4 & string | *start
 
+			// keepsClientAddress is whether the network keeps the client's
+			// address up to the ingress Gateway: its Service then has
+			// externalTrafficPolicy Local. Without it the Gateway sees the
+			// address of the node that took the connection, unless a gateway
+			// pod happens to run there. Rules on a client's address need it
+			// (IngressGateway.addressRules).
+			//
+			// Cilium has to be 1.20.2 or later, the first whose L2
+			// announcements follow the setting: before, a node with no gateway
+			// pod can answer for the address, and drops what it gets. When the
+			// gateway pod of the answering node goes, connections are refused
+			// for about 4 seconds, until another node answers.
+			//
+			// There is no choice of the PROXY protocol here, as
+			// publicNames.proxyProtocol is for the second Gateway. A Gateway
+			// that takes the header refuses a connection without it, and the
+			// cluster's own nodes and pods call this one directly, for images
+			// and sign-in.
+			keepsClientAddress: bool | *false
+
 			// The block runs from start to stop and gateway lies in it, so a
 			// bad value fails cue vet rather than leaving the gateway's
 			// Service Pending. The addresses are compared as numbers.
@@ -1694,10 +1714,10 @@ import (
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":    _ | *"4"
-			"requests.memory": _ | *"8Gi"
-			"limits.memory":   _ | *"16Gi"
-			pods:              _ | *50
+			"requests.cpu":                            _ | *"4"
+			"requests.memory":                         _ | *"8Gi"
+			"limits.memory":                           _ | *"16Gi"
+			pods:                                      _ | *50
 			"requests.storage":                        _ | *"200Gi"
 			"count/clusters.postgresql.cnpg.io":       _ | *10
 			"count/bucketclaims.objectstorage.k8s.io": _ | *20
@@ -2242,8 +2262,9 @@ clusters: marina: {
 	// (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"192.0.2.10" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"192.0.2.13" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"192.0.2.10" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"192.0.2.13" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with marina-cp-1's address. apiServer.address stays the

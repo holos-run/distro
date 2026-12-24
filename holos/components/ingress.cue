@@ -44,6 +44,16 @@ IngressGateway: {
 		nodePorts: Cluster.ingress.hostPort.nodePorts
 	}
 
+	// keepsClientAddress is whether the gateway sees the address of the client
+	// that called, and not a node's (ingress.loadBalancer.keepsClientAddress,
+	// clusters.cue). addressRules is whether the cluster has a rule on that
+	// address at this Gateway: a component that writes one sets it, and the
+	// render fails where the rule would read a node's address.
+	keepsClientAddress: [if Cluster.ingress.loadBalancer != _|_ {Cluster.ingress.loadBalancer.keepsClientAddress}, false][0]
+	addressRules: bool | *false
+
+	_addressRulesNeedClientAddress: true & (!addressRules || keepsClientAddress)
+
 	// domain is the cluster's ingress domain, Cluster.ingressDomain:
 	// <cluster>.<privateDomain> unless the cluster sets it (clusters.cue).
 	// Every gateway hostname is <service>.<domain>,
