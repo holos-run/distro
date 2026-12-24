@@ -268,57 +268,6 @@ jobs:
       - name: test
         run: go test ./...
 
-  pr-previews:
-    name: PR previews
-    # images/pr-previews, the controller that previews the Onyx fork's pull
-    # requests through the Holos API (docs/pr-previews.md), is a module of
-    # its own, so the root module does not take client-go, go-github and the
-    # Holos API's client, and the Go job's ./... stops at it. Its tests run
-    # against a fake GitHub, a fake Holos API and an in-process registry, so
-    # they need no network. It runs where the Go job runs; see that job's
-    # comments on RUNNER_LABELS.
-    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: images/pr-previews
-    steps:
-      - name: ran on the garage runner
-        if: contains(vars.RUNNER_LABELS, 'garage')
-        working-directory: .
-        run: |
-          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
-          case "${RUNNER_NAME}" in
-            garage-*) ;;
-            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
-          esac
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: images/pr-previews/go.mod
-          cache: true
-          cache-dependency-path: images/pr-previews/go.sum
-
-      - name: tidy
-        run: go mod tidy -diff
-
-      - name: build
-        run: go build -o /dev/null ./...
-
-      - name: vet
-        run: go vet ./...
-
-      # The webhook's signature and replay checks, the eligibility rules,
-      # image readiness, and the reconcile from open to closed, the resync's
-      # orphans, the cap and poll mode. -race, since the workers share the
-      # reconciler and the cap's lock.
-      - name: test
-        run: go test -race ./...
-
   temporal-example:
     name: Temporal example worker
     # examples/temporal-hello-worker, the sample worker of docs/temporal.md, is
@@ -643,13 +592,6 @@ jobs:
       # the pinned releases do not have and console rights a move between
       # modes does not take (README.md, Secrets Manager RBAC).
       #
-      # TestPRPreviewsRender renders the pr-previews component in a copy of
-      # the module with its pin set on marina, which no committed render
-      # pins yet, and checks the controller's Deployment, NetworkPolicy,
-      # Keycloak client, editor membership and GitHub token
-      # (docs/pr-previews.md, Deploying); the Go job runs only its check of
-      # the committed render.
-      #
       # TestHolosAgentDefinitionCheck renders the holos-agent component in a
       # copy of the module with the vendored HolosAgent definition changed,
       # one change at a time, a second document and a changed sha256 among
@@ -707,7 +649,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
 
   site-render:
     name: Site render

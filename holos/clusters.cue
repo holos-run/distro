@@ -863,14 +863,6 @@ import (
 		_renderWorker: "\(name) names render-worker but sets no pins.renderWorker (pins/\(name).cue)"
 	}
 
-	// A cluster names pr-previews exactly where it sets pins.prPreviews
-	// (components/pr-previews.cue), so the pin is the one switch: until the
-	// controller's image is published and pinned, nothing of it renders.
-	_prPreviews: "names pr-previews exactly where it sets pins.prPreviews"
-	if list.Contains(components, "pr-previews") != (pins.prPreviews != _|_) {
-		_prPreviews: "\(name) names pr-previews, or sets pins.prPreviews, but not both: name it exactly where the pin is set (clusters.cue, pins/\(name).cue)"
-	}
-
 	// A cluster that names temporal-worker-controller names its CRDs,
 	// temporal-worker-controller-crds, and the other way round: the claims
 	// that opt in to Temporal render a Connection where the cluster takes the
@@ -2020,9 +2012,6 @@ clusters: marina: {
 		// The model gateway, which has the keys of the model providers
 		// (components/agentgateway.cue).
 		"agentgateway",
-		// The PR previews controller, where its pin is set
-		// (components/pr-previews.cue, pins/marina.cue).
-		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
@@ -2107,8 +2096,8 @@ clusters: marina: {
 	// copy of its own.
 	// hello-two, the first claim that opted in to holos-api, whose project the
 	// Holos_API milestone's stacks run in until it names another.
-	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
-	// use it too (components/pr-previews.cue).
+	// tax-assistant, whose onyx-workers layer has it until the layers go
+	// (Capabilities_And_Controls, remove-stacks-layers-and-kinds-from-the-holos-api).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
@@ -2131,7 +2120,8 @@ clusters: marina: {
 	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
-	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
+	// are tried in, and to tax-assistant, whose previews of Onyx use them all
+	// (Capabilities_And_Controls).
 	// Workloads run on Agent Substrate, and so do the store of a project's
 	// buckets and each search index. A database or a cache is a server in the
 	// project's namespace. A model is used through agentgateway, and claude-haiku-5-5
@@ -2141,7 +2131,7 @@ clusters: marina: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
 				(ID): {
 					access: "Limited"
-					projects: ["capability-lab"]
+					projects: ["capability-lab", "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2154,7 +2144,11 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 		}
 		models: {
-			providers: anthropic: projects: "capability-lab": ["claude-haiku-5-5"]
+			providers: anthropic: projects: {
+				"capability-lab": ["claude-haiku-5-5"]
+				// The previews of Onyx: its recipe names the model.
+				"tax-assistant": ["claude-haiku-5-5"]
+			}
 			limits: {
 				requestsPerMinute: 60
 				tokensPerMinute:   200000
@@ -2175,6 +2169,32 @@ clusters: marina: {
 					sharedSets: 3
 					sharedIdle: "10m"
 					imagePrefixes: ["ghcr.io/holos-run/"]
+				}
+			}
+		}
+		// Onyx, the product of the AI-native lifecycle demo
+		// (onyx-previews-move-to-the-workflow). Its recipe is .holos/preview.yaml in
+		// the fork. The people of tax-assistant open the previews.
+		previews: projects: "tax-assistant": {
+			onyx: {
+				repository: "https://github.com/holos-run/onyx-foss"
+				baseBranch: "holos"
+				eligible: {
+					// The bot of the Claude agent that works on the developers' items
+					// (docs/claude-agent-stack.md).
+					authors: ["holos-lifecycle-demo[bot]"]
+					label: "preview"
+				}
+				limits: {
+					previews: 3
+					// One for the schema of holos, one for a pull request with a
+					// migration, and one spare. New data takes about 20 minutes, so a
+					// set stays for a day after its last preview.
+					sharedSets: 3
+					sharedIdle: "24h"
+					imagePrefixes: ["ghcr.io/holos-run/"]
+					// The docs that the shared data indexes.
+					hosts: ["holos.run"]
 				}
 			}
 		}

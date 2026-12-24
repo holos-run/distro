@@ -143,7 +143,7 @@ data:
                 root: /etc/ssl/certs/ca-certificates.crt
               authorization:
                 rules:
-                  - require: jwt["actor.ate.dev"].atespace in ["capability-lab"]
+                  - require: jwt["actor.ate.dev"].atespace in ["capability-lab","tax-assistant"]
               requestHeaders:
                 remove:
                   - x-holos-actor

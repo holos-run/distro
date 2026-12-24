@@ -100,7 +100,7 @@ spec:
     name: own
   - expression: '["capability-lab","choria","hello-two","practice-manager","tax-assistant"]'
     name: holosAPI
-  - expression: '["capability-lab"]'
+  - expression: '["capability-lab","tax-assistant"]'
     name: workloads
   - expression: object.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('')
       != '' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot'

@@ -137,7 +137,7 @@ var syncChains = [][]string{
 // claim's.
 var (
 	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
-	afterClaims  = []string{"coder", "pr-previews", "kagent"}
+	afterClaims  = []string{"coder", "kagent"}
 )
 
 // chainProblems returns each pair of neighbours in chains, of those waves has,

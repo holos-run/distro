@@ -92,7 +92,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -151,7 +150,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -219,7 +217,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -282,7 +279,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -349,7 +345,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
