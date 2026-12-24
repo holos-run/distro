@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7de43a2f7943de51b1ab2a3fb0996767422cd3ea546d12bbc2f341a1dd31d23d",
+  "tree": "c761460d9d73105394db45b140f1b3608e09105cf92247a6956d412ab15c288e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -25318,7 +25318,7 @@
     {
       "path": "clusters/shipyard/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
-        "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
+        "sha256": "1dd56814b48e0646f1266a35e23dd73524e756117245e8aaa88257181bdf6290"
       },
       "component": "shipyard:kargo",
       "task": "shipyard:kargo:slice"
@@ -27966,7 +27966,7 @@
     {
       "path": "clusters/shipyard/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
+        "sha256": "526dab55f21cc84da0e1da633a2f3a04ab360db5e2ad6f6e6cde6652daad5e72"
       },
       "component": "shipyard:quay",
       "task": "shipyard:quay:slice"
