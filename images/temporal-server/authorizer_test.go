@@ -89,7 +89,7 @@ func TestMemberRoles(t *testing.T) {
 		{authorization.RoleAdmin, authorization.DecisionAllow},
 		{authorization.RoleUndefined, authorization.DecisionDeny},
 	} {
-		claims := &authorization.Claims{Subject: "s", Namespaces: map[string]authorization.Role{"a": tc.role}}
+		claims := &authorization.Claims{AuthType: "jwt", Subject: "s", Namespaces: map[string]authorization.Role{"a": tc.role}}
 		if got := authorize(t, claims, &authorization.CallTarget{APIName: wf + "ListNamespaces"}).Decision; got != tc.want {
 			t.Errorf("role %b: ListNamespaces %v, want %v", tc.role, got, tc.want)
 		}

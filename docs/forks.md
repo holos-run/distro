@@ -531,11 +531,10 @@ from the issuers in `HOLOS_TOKEN_ISSUERS`, where the variable is set
 (`issuers.go`; [holos/README.md](../holos/README.md), Temporal). With the
 variable unset the server takes its keys as upstream's does. The binary is
 built as upstream builds it, with go1.27.5, `CGO_ENABLED=0`, `-s -w` and the
-tag `disable_grpc_modules`, against the same module versions. `go.mod` pins
-`go.temporal.io/auto-scaled-workers` at the commit upstream's binary has: the
-server's own `go.mod` asks for less, with which 1.33.0 does not compile. The `Dockerfile` copies it over upstream's in
-`temporalio/server:1.33.0`, pinned by index digest, so the user, the working
-directory, the entrypoint and every other file are upstream's. It builds
+tag `disable_grpc_modules`, against the same module versions. The
+`Dockerfile` copies it over upstream's in `temporalio/server:1.33.0`,
+pinned by index digest, so the user, the working directory, the entrypoint
+and every other file are upstream's. It builds
 with `-trimpath -buildvcs=false`, so the binary's build information
 (`go version -m`) records no git revision or time; the image's
 `org.opencontainers.image.revision` label names the commit instead. The module is

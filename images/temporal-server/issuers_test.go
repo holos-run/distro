@@ -77,6 +77,20 @@ func newFakeIssuer(t *testing.T, name, kind string, method jwt.SigningMethod) *f
 	return f
 }
 
+// keysFile is the URL of a file with f's keys, which upstream's provider reads.
+func (f *fakeIssuer) keysFile(t *testing.T) string {
+	t.Helper()
+	jwks, err := json.Marshal(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: f.public, KeyID: f.kid}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "jwks.json")
+	if err := os.WriteFile(file, jwks, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return "file://" + file
+}
+
 func (f *fakeIssuer) config() tokenIssuer {
 	return tokenIssuer{Issuer: f.name, Kind: f.kind, JWKS: f.server.URL, CAFile: f.ca}
 }
@@ -145,6 +159,15 @@ func TestInstancesRefuseEachOther(t *testing.T) {
 	for _, i := range instances {
 		mappers[i] = instanceMapper(t, env, i)
 	}
+	// The system instance has no list: it takes the realm's keys alone.
+	system, err := newConfiguredClaimMapper("", &config.Authorization{
+		ClaimMapper: "default", Audience: "temporal-system", PermissionsClaimName: "permissions",
+		JWTKeyProvider: config.JWTKeyProvider{KeySourceURIs: []string{issuers.keycloak.keysFile(t)}},
+	}, log.NewNoopLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mappers["temporal-system"] = newClientClaimMapper(system)
 	for _, for_ := range instances {
 		tokens := map[string]string{
 			"a person's": issuers.keycloak.sign(t, claimsOf(issuers.keycloak.name, "uuid", for_, "payments:write")),
@@ -154,7 +177,7 @@ func TestInstancesRefuseEachOther(t *testing.T) {
 		for who, token := range tokens {
 			for _, at := range instances {
 				c, err := mappers[at].GetClaims(&authorization.AuthInfo{AuthToken: token, Audience: at})
-				if at != for_ {
+				if at != for_ || (at == "temporal-system" && who != "a person's") {
 					if err == nil {
 						t.Errorf("%s token for %s is accepted by %s: %+v", who, for_, at, c)
 					}
@@ -298,17 +321,10 @@ func TestIssuerKeysApart(t *testing.T) {
 func TestNoIssuersIsUpstream(t *testing.T) {
 	const aud = "temporal"
 	issuer := newFakeIssuer(t, "https://keycloak.test", kindPermissions, jwt.SigningMethodRS256)
-	jwks, err := json.Marshal(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: issuer.public, KeyID: issuer.kid}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "jwks.json")
-	if err := os.WriteFile(file, jwks, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	file := issuer.keysFile(t)
 	for _, env := range []string{"", "  "} {
 		m, err := newConfiguredClaimMapper(env, &config.Authorization{
-			ClaimMapper: "default", Audience: aud, JWTKeyProvider: config.JWTKeyProvider{KeySourceURIs: []string{"file://" + file}},
+			ClaimMapper: "default", Audience: aud, JWTKeyProvider: config.JWTKeyProvider{KeySourceURIs: []string{file}},
 		}, log.NewNoopLogger())
 		if err != nil {
 			t.Fatal(err)
@@ -341,5 +357,34 @@ func TestParseTokenIssuers(t *testing.T) {
 	}
 	if _, err := newConfiguredClaimMapper(list, &config.Authorization{Audience: "a"}, log.NewNoopLogger()); err == nil || !strings.Contains(err.Error(), "claim mapper") {
 		t.Errorf("no claim mapper: %v", err)
+	}
+}
+
+// TestOnlyMembersListNamespaces checks that the member authorizer's allowance
+// is for the realm's tokens: a worker and an app, which hold write on their own
+// namespace, may not list every project's.
+func TestOnlyMembersListNamespaces(t *testing.T) {
+	const aud = "temporal-test"
+	issuers := newTestIssuers(t)
+	m := instanceMapper(t, issuers.env(t), aud)
+	a := newMemberAuthorizer(authorization.NewDefaultAuthorizer())
+	for who, tc := range map[string]struct {
+		token string
+		want  authorization.Decision
+	}{
+		"a person": {issuers.keycloak.sign(t, claimsOf(issuers.keycloak.name, "u", aud, "payments:read")), authorization.DecisionAllow},
+		"a worker": {issuers.kube.sign(t, claimsOf(issuers.kube.name, "system:serviceaccount:payments:temporal-worker", aud)), authorization.DecisionDeny},
+		"an app":   {issuers.actor.sign(t, claimsOf(issuers.actor.name, "actor/payments/web", aud)), authorization.DecisionDeny},
+	} {
+		claims, err := m.GetClaims(&authorization.AuthInfo{AuthToken: tc.token, Audience: aud})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for api := range memberClusterReads {
+			got, err := a.Authorize(context.Background(), claims, &authorization.CallTarget{APIName: api})
+			if err != nil || got.Decision != tc.want {
+				t.Errorf("%s calls %s: %v, %v, want %v", who, api, got.Decision, err, tc.want)
+			}
+		}
 	}
 }

@@ -841,6 +841,11 @@ import (
 			if TV[0] < 1 || (TV[0] == 1 && TV[1] < 33) {
 				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server), which knows one issuer of tokens: pin 1.33.0-holos.1 or later (pins/\(name).cue)"
 			}
+
+			// The schema Job runs the admin tools of version.
+			if strings.Split(pins[PIN].server, "-")[0] != pins[PIN].version {
+				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server) and the version \(pins[PIN].version), which must be one release (pins/\(name).cue)"
+			}
 		}
 		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
 			_temporalProjects: "\(name) names \(COMPONENT) but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"

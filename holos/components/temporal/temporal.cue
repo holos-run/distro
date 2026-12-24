@@ -365,18 +365,15 @@ let Principal = {
 
 // KeysVolume is what the frontend of an instance for projects fetches the
 // issuers' keys with (Auth.issuers), each source in a directory of its own
-// under Auth.keysDir: the platform's private root, the pod's own token for the
-// API server with the root of that, and the live root of Agent Substrate's
-// identity service. The kubelet renews each, and the server reads them again at
-// each fetch. The token holds no right of its own: every ServiceAccount may read
+// under Auth.keysDir: the pod's own token for the API server with the root of
+// that, and the live root of Agent Substrate's identity service. That root is
+// optional, so a cluster whose Substrate is not up yet still starts the
+// frontend, for people and workers. The kubelet renews each, and the server
+// reads them again at each fetch. The token holds no right of its own: every ServiceAccount may read
 // the API server's keys (system:service-account-issuer-discovery).
 let KeysVolume = {
 	name: "token-issuers"
 	projected: sources: [
-		{configMap: {
-			name: PrivateCA.bundle
-			items: [{key: PrivateCA.bundleKey, path: "platform/\(PrivateCA.bundleKey)"}]
-		}},
 		{serviceAccountToken: {path: "kubernetes/token", expirationSeconds: 3600}},
 		{configMap: {
 			name: "kube-root-ca.crt"
@@ -385,7 +382,8 @@ let KeysVolume = {
 		if Takes.substrate {clusterTrustBundle: {
 			signerName: Substrate.signers.serviceDNS
 			labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
-			path: "substrate/ca.pem"
+			path:     "substrate/ca.pem"
+			optional: true
 		}},
 	]
 }

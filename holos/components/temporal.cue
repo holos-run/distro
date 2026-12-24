@@ -7,9 +7,10 @@ import (
 
 // Temporals are the Temporal servers a cluster can run (the Temporal and
 // Temporal_And_Events planning projects), by instance, and Temporal the one of
-// the cluster's temporal component (#Cluster.temporal). Each is temporalio's temporal chart, its own
-// CloudNativePG cluster in its own namespace, and Keycloak as the issuer of
-// every token it accepts. The temporal component renders it, with its web UI,
+// the cluster's temporal component (#Cluster.temporal). Each is temporalio's
+// temporal chart and its own CloudNativePG cluster in its own namespace, with
+// Keycloak as the issuer of the tokens it accepts, but on the two instances for
+// projects (below). The temporal component renders it, with its web UI,
 // its two Keycloak clients and its two routes, and the Temporal namespace of
 // each claim that opts in (claims); the project component renders the rest of
 // a claim's opt-in from #Claim, and the later worker controller reads its
@@ -43,7 +44,8 @@ import (
 // audience its tokens carry and the attribute its permissions are read from, so
 // a token for one is refused by the others.
 //
-// To bump one, set its pin, pins.temporal, to the chart's version, its
+// To bump one, set its pin, pins.temporal (pins.temporalTest and
+// pins.temporalProduction for the two), to the chart's version, its
 // appVersion, the UI's release that the chart's web.image.tag names, the
 // three images' index digests at their tags and the database's tag, re-read the chart's values.yaml and templates against the component's
 // values and patches, and re-render: holos pulls the chart by version into
@@ -240,9 +242,14 @@ Temporals: [INSTANCE=string]: {
 		//     holds one. The API server gives its keys only to a caller that
 		//     is signed in, so the frontend's pod shows its own token.
 		//   - actor: Agent Substrate, for apps: an actor holds the write role
-		//     on the Temporal namespace named for its atespace.
+		//     on the Temporal namespace named for its atespace. To the server,
+		//     write includes all that worker allows, so an app could also poll
+		//     its project's task queues.
 		//
-		// keysDir is where the component mounts that token and the roots.
+		// keysDir is where the component mounts that token and the roots. The
+		// realm names none: its certificate is a public one on some clusters
+		// and the private root's on others, and the server trusts both
+		// (SSL_CERT_DIR, components/temporal).
 		keysDir: "/var/run/holos/token-issuers"
 		issuers: [...{
 			issuer:     string
@@ -256,7 +263,6 @@ Temporals: [INSTANCE=string]: {
 				issuer: Keycloak.issuer
 				kind:   "permissions"
 				"jwks": jwks
-				caFile: "\(keysDir)/platform/\(PrivateCA.bundleKey)"
 			},
 			if projects {
 				issuer:    Cluster.serviceAccountIssuer

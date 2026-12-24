@@ -7418,13 +7418,14 @@ section, Temporal's worker controller, A claim opts in to Temporal, Editors
 and viewers, Adding a project, A claim's own manifests, A claim's quota, The
 private CA, The realm and Logging in with kubectl.
 
-- **Tokens.** Keycloak issues every token the server accepts. Temporal's
+- **Tokens.** Keycloak issues every token the server accepts, but on the
+  instances for projects (below). Temporal's
   default Authorizer and ClaimMapper check a bearer token's signature
   against the realm's JWKS,
   `https://keycloak.$domain/realms/default/protocol/openid-connect/certs`,
   and its `aud` against `temporal` (`global.authorization.audience`), and
   read its `permissions` claim, a list of `<namespace>:<role>` entries. The
-  ClaimMapper does not check `iss`: the realm's keys and the audience bound
+  ClaimMapper does not check `iss`, but on those instances: the realm's keys and the audience bound
   what it accepts. The server fetches the keys through the ingress gateway,
   and trusts the private root from the `private-ca` ConfigMap, which it
   mounts and names in `SSL_CERT_DIR` beside the image's own roots.
@@ -7487,7 +7488,10 @@ private CA, The realm and Logging in with kubectl.
   takes it. A worker is the ServiceAccount `temporal-worker` of a namespace,
   and holds `worker` and `write` on the Temporal namespace of the same name.
   An app is an actor, and holds `write` on the Temporal namespace named for its
-  atespace. No other subject of the two holds a role, neither gets one on
+  atespace. Temporal's `write` includes all that `worker` allows, so an app
+  could also poll its project's task queues and end its workflows; it cannot
+  reach another project's. The member authorizer's two calls stay closed to
+  workers and apps. No other subject of the two holds a role, neither gets one on
   `temporal-system`, and the server ignores a `permissions` claim in their
   tokens. The frontend alone gets the list, in `HOLOS_TOKEN_ISSUERS`
   (`authorization.issuers`). The server (`images/temporal-server/issuers.go`)

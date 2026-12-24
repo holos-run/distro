@@ -19,29 +19,29 @@ var temporalForProjects = []string{"temporal-test", "temporal-production"}
 
 // temporalProjectsPin is a pin of an instance for projects, whose digests are
 // no image's: only the render reads it.
-func temporalProjectsPin(field, server string) string {
+func temporalProjectsPin(cluster, field, server string) string {
 	digest := "sha256:" + strings.Repeat("a", 64)
 	return fmt.Sprintf(`
-pins: marina: %s: {
+pins: %s: %s: {
 	chart: "1.8.0", version: "1.33.0", server: %q, ui: "2.58.1"
 	digests: {server: %q, adminTools: %q, ui: %q}
 	postgresql: "18.6-system-trixie"
 }
-`, field, server, digest, digest, digest)
+`, cluster, field, server, digest, digest, digest)
 }
 
-// temporalProjectsFiles are marina's files with names among its components and
-// each of pins, the fields' servers, set.
-func temporalProjectsFiles(t *testing.T, names []string, pins map[string]string) map[string]string {
+// temporalProjectsFiles are the module's files with names among cluster's
+// components and each of pins, the fields' servers, set.
+func temporalProjectsFiles(t *testing.T, cluster string, names []string, pins map[string]string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "clusters.cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const list = "clusters: marina: {\n\tsite: sites.garage\n"
+	list := "clusters: " + cluster + ": {\n\tsite: sites.garage\n"
 	at := strings.Index(string(data), list)
 	if at < 0 {
-		t.Fatal("clusters.cue has no marina; update the test")
+		t.Fatal("clusters.cue has no " + cluster + "; update the test")
 	}
 	added := ""
 	for _, n := range names {
@@ -52,9 +52,9 @@ func temporalProjectsFiles(t *testing.T, names []string, pins map[string]string)
 	}
 	pin := "package pins\n"
 	for field, server := range pins {
-		pin += temporalProjectsPin(field, server)
+		pin += temporalProjectsPin(cluster, field, server)
 	}
-	files[filepath.Join("pins", "marina_temporal_instances.cue")] = pin
+	files[filepath.Join("pins", "temporal_instances.cue")] = pin
 	return files
 }
 
@@ -129,7 +129,7 @@ func containerEnv(o map[string]any, name string) (string, bool) {
 // the committed render; that the frontend of an instance for projects, and
 // nothing else, knows the issuers of workers' and apps' tokens; and that it
 // reserves little. It checks too what cue vet refuses, and that a cluster that
-// names one and no temporal renders it.
+// names one and no temporal renders it, with Agent Substrate or without it.
 //
 // images/temporal-server's TestInstancesRefuseEachOther checks the server's
 // side of each pair, with tokens.
@@ -153,10 +153,11 @@ func TestTemporalInstances(t *testing.T) {
 		{"no pin", []string{"temporal-test"}, nil, "marina names temporal-test but sets no pins.temporalTest"},
 		{"the other one's pin", []string{"temporal-production"}, map[string]string{"temporalTest": good}, "marina names temporal-production but sets no pins.temporalProduction"},
 		{"an older server", []string{"temporal-test"}, map[string]string{"temporalTest": "1.32.2-holos.2"}, "marina names temporal-test with the server 1.32.2-holos.2, which knows one issuer of tokens"},
+		{"a server of another release", []string{"temporal-test"}, map[string]string{"temporalTest": "1.33.1-holos.1"}, "the server 1.33.1-holos.1 and the version 1.33.0, which must be one release"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := run(module(t, temporalProjectsFiles(t, tc.names, tc.pins)), "cue", "vet", ".")
+			out, err := run(module(t, temporalProjectsFiles(t, temporalSystemCluster, tc.names, tc.pins)), "cue", "vet", ".")
 			if err == nil {
 				t.Fatal("cue vet passes; want a refusal")
 			}
@@ -168,7 +169,7 @@ func TestTemporalInstances(t *testing.T) {
 
 	t.Run("three instances", func(t *testing.T) {
 		t.Parallel()
-		dir := module(t, temporalProjectsFiles(t, temporalForProjects, both))
+		dir := module(t, temporalProjectsFiles(t, temporalSystemCluster, temporalForProjects, both))
 		if out, err := run(dir, "cue", "vet", "."); err != nil {
 			t.Fatalf("cue vet: %v:\n%s", err, out)
 		}
@@ -207,7 +208,7 @@ func TestTemporalInstances(t *testing.T) {
 				sameTree(t, filepath.Join("..", "deploy", "clusters", temporalSystemCluster, "components", "temporal"), filepath.Join(rendered, "temporal"))
 				continue
 			}
-			checkTemporalForProjects(t, id, objects)
+			checkTemporalForProjects(t, id, objects, true)
 		}
 
 		// The rest of the platform knows the two: the gateway's hosts are
@@ -229,10 +230,38 @@ func TestTemporalInstances(t *testing.T) {
 			}
 		}
 	})
+
+	// ate1 takes no temporal, and in the second case no Agent Substrate.
+	for name, substrate := range map[string]bool{"no temporal": true, "no temporal and no Agent Substrate": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			const cluster, id = "ate1", "temporal-test"
+			files := temporalProjectsFiles(t, cluster, []string{id}, map[string]string{"temporalTest": good})
+			if !substrate {
+				at := strings.Index(files["clusters.cue"], "clusters: "+cluster+": {")
+				rest := files["clusters.cue"][at:]
+				for _, c := range []string{"\t\t\"substrate\",\n", "\t\t\"substrate-shim\",\n"} {
+					rest = strings.Replace(rest, c, "", 1)
+				}
+				files["clusters.cue"] = files["clusters.cue"][:at] + rest
+			}
+			dir := module(t, files)
+			if out, err := run(dir, "holos", "render", "component", "./components/temporal", "-t", "clusterName="+cluster,
+				"-t", "holos_component_name="+id, "-t", "temporalInstance=test", "--write-to", "rendered"); err != nil {
+				t.Fatalf("holos render component: %v:\n%s", err, out)
+			}
+			objects := decodeAll(t, filepath.Join(dir, "rendered", "clusters", cluster, "components", id))
+			if got := readTemporalIdentity(t, id, objects); got.audience != id || got.namespace != id {
+				t.Errorf("%s checks the audience %q in the namespace %q, want its own name for both", id, got.audience, got.namespace)
+			}
+			checkTemporalForProjects(t, id, objects, substrate)
+		})
+	}
 }
 
-// checkTemporalForProjects checks what only an instance for projects has.
-func checkTemporalForProjects(t *testing.T, id string, objects []map[string]any) {
+// checkTemporalForProjects checks, on a cluster with Agent Substrate or without
+// it, what only an instance for projects has.
+func checkTemporalForProjects(t *testing.T, id string, objects []map[string]any, substrate bool) {
 	t.Helper()
 	if jobs := ofKind(objects, "Job"); len(jobs) != 1 || !strings.HasPrefix(tstr(meta(jobs[0])["name"]), id+"-schema-") {
 		t.Errorf("%s has %d Jobs, want the schema's alone: it has no Temporal namespace yet", id, len(jobs))
@@ -275,8 +304,17 @@ func checkTemporalForProjects(t *testing.T, id string, objects []map[string]any)
 			if (i.TokenFile != "") != (i.Kind == "kubernetes") {
 				t.Errorf("%s: the issuer %s is sent the token %q, want the pod's own for the API server alone", id, i.Issuer, i.TokenFile)
 			}
+			// The realm's certificate is a public one on marina, so a file of
+			// roots for it would refuse it.
+			if (i.CAFile == "") != (i.Kind == "permissions") {
+				t.Errorf("%s: the issuer %s is checked with the roots %q, want the server's own for the realm alone", id, i.Issuer, i.CAFile)
+			}
 		}
-		if want := []string{"permissions", "kubernetes", "actor"}; !slices.Equal(kinds, want) {
+		want := []string{"permissions", "kubernetes"}
+		if substrate {
+			want = append(want, "actor")
+		}
+		if !slices.Equal(kinds, want) {
 			t.Errorf("%s: the issuers are of the kinds %v, want %v", id, kinds, want)
 		}
 	}
@@ -339,8 +377,8 @@ func sameTree(t *testing.T, want, got string) {
 }
 
 // TestTemporalInstancesNotTaken checks the committed render of every cluster
-// that names neither instance for projects: nothing in it has their names, so
-// such a cluster renders what it did before there were any.
+// that names neither instance for projects: nothing in it has their names.
+// CI's Render job checks that the committed render is what the CUE renders.
 func TestTemporalInstancesNotTaken(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components"))
 	if err != nil {
