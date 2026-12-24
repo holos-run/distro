@@ -1178,7 +1178,7 @@ entries have no hand step.
 | `private-ca-bundle` | The `private-ca` `Bundle`: the root as ConfigMap `private-ca`, key `ca.crt`, in every namespace |
 | `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins, the `istio-system` namespace (privileged) and the default revision's validating webhook |
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
-| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
+| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled; and the admission policy `project-pods-stay-in-the-mesh` |
 | `ztunnel` | Ambient's node proxy on every worker |
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
@@ -5979,6 +5979,75 @@ kagent-anthropic not found`. Nothing comes between kagent and `argocd-apps`
 (`registry.cue`), so on a new cluster only the root Application's own sync
 waits on the key, as it does on Quay's step.
 
+#### The list of harnesses
+
+A harness is the program that runs an agent. The platform keeps a list of them,
+`Harnesses` in `holos/harnesses.cue`, and the kagent component renders one
+kagent `Harness` for each entry into each project with agents that may use it,
+under the entry's name. An `Agent` names one in `spec.harnessRef`.
+
+To add a harness, add an entry and render. Nothing else changes:
+
+```cue
+Harnesses: entries: acme: {
+	type:  "byo"
+	image: "registry.example.com/acme@sha256:<digest>"
+	command: ["/acme"]
+	modelFormats: ["openai"]
+	approval: false
+	memory:   false
+	projects: ["tax-assistant"]
+}
+```
+
+| Field | What it says |
+| --- | --- |
+| `type` | kagent's type: `kagent`, `claude` or `codex`, which kagent ships, or `byo` for any other, whose image speaks kagent's runtime contract |
+| `image`, `command` | Its image, by digest, and its entrypoint. A `byo` entry needs both; the others take the release that the cluster pins (`Kagent.harnessImages`) |
+| `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
+| `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
+| `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
+| `projects` | Who may use it: `"all"`, the default, or a list of projects |
+| `default` | Whether the instructions and the console offer it first. Exactly one entry does |
+| `enabled` | `false` renders it nowhere and keeps its name reserved |
+
+`kagent` is the default, `claude` is the second entry, and `codex` is off until
+the gateway has a model that it can use.
+
+- **What a harness can do is declared.** kagent's `Harness` has no field for the
+  formats, approval and memory, so the render writes them as annotations of
+  `harnesses.holos.run`.
+- **Approval is given or the agent does not start.** Our build of kagent leaves
+  an `Agent` with a `requireApproval` tool not ready, with the reason
+  `UndeclaredByHarness`, where its harness does not declare approval
+  ([docs/forks.md](../docs/forks.md)). An agent that ran before the mark starts
+  no new session either. This holds on a cluster whose `pins.kagent` names a
+  commit with the check, as marina's does. kagent does not test the image, so set `approval: true`
+  only for an image that somebody has seen wait. The harnesses that the demo's
+  Claude kinds make declare nothing.
+- **A project cannot change the platform's entries.** The policy
+  `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
+  but Argo CD, syncing the `kagent` Application, who changes or deletes one,
+  writes an annotation of `harnesses.holos.run`, or makes a Harness under a name
+  of the list. kagent's page is refused as a person is. A project may make a
+  Harness of its own under another name.
+- **The platform does not take over a project's Harness.** Where a project
+  already has a Harness of a new entry's name, the sync of the `kagent`
+  Application fails and names it. Give the entry another name, or have the
+  project delete its Harness.
+- **To take a harness away**, set `enabled: false`, or delete the entry. A
+  session that runs keeps its version. An Agent that was ready on it keeps its
+  last good version too, for new sessions, but reports that its harness is not
+  found, and no change to it takes effect. Where one of its tools needs approval,
+  it starts no new session. A new Agent does not become ready. The render prints
+  a warning for each Agent in a claim's own manifests that still names it. A
+  claim's manifests may not hold an Agent yet (`#ProjectKinds`,
+  `manifests.cue`), and the render does not see one that is made in the cluster:
+  `kubectl get agents.api.kagent.dev -A` lists those.
+- **No name of a harness outside the list.** `TestNoHarnessByName` fails when a
+  rule, a policy or a page here tells one harness from another by its name or
+  type. Read a field of the entry, or the annotation, instead.
+
 #### Agents and the worker pool
 
 A Harness's `workerPoolRef` names a `WorkerPool` in the Harness's own
@@ -6004,7 +6073,7 @@ bucket:
 ```yaml
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
-metadata: {name: kagent, namespace: kagent}
+metadata: {name: platform, namespace: kagent}
 spec:
   kagent: {}
   substrate:
@@ -7200,9 +7269,10 @@ the providers break a rule of `apps.#Check`.
   namespace to what a claim's gets (the Platform_Broker_Agent
   planning project, the-project-root-composition-in-full): the Namespace is
   in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
-  `holos.run/project`; the `AuthorizationPolicy` `platform-callers-databases`
-  lets the platform's services in at its databases (The platform's callers,
-  under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
+  `holos.run/project`; the `AuthorizationPolicy` `refuse-other-projects` closes
+  it to every other namespace, and `platform-callers-databases` lets the
+  platform's services in at its databases (A project is closed to the others
+  and The platform's callers, under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
   `claimQuota.default` and `containerDefaults`, the LimitRange first; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
@@ -7977,6 +8047,9 @@ Q66), and on any other cluster it renders nothing:
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
   Where the claim has a `displayName` or a `description`, the namespace has it
   as the annotation `holos.run/display-name` or `holos.run/description`.
+- **Who may call it**: the `AuthorizationPolicy` `refuse-other-projects`, which
+  closes it to every other namespace (A project is closed to the others,
+  below), unless the cluster still watches it (`watchedProjects`).
 - **The platform's callers**: the `AuthorizationPolicy`
   `platform-callers-databases` in it, which lets the platform's services in at
   the project's databases by name (The platform's callers, below).
@@ -8081,6 +8154,40 @@ viewer group, whose members have Quay, and nothing else of the project. `project
 `sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
+
+**A project is closed to the others.** Each project's namespace has the
+`AuthorizationPolicy` `refuse-other-projects`, a claim's from the component
+`project` and a console project's from its `ProjectRoot`. It allows calls from
+the namespace itself, so Istio refuses every other caller that no other policy
+lets in: a pod of another project, a pod of the platform, and a pod outside the
+mesh, which has no identity. ztunnel enforces it in front of each pod, so it
+needs no waypoint. The refused caller sees a closed connection, not a status
+code. An owner cannot change the policy, since no project role holds Istio's
+kinds.
+
+- **Its pods stay in the mesh.** A pod that ztunnel does not capture would be
+  open to the whole cluster. The admission policy
+  `project-pods-stay-in-the-mesh`, from the component `istio-cni`, refuses the
+  labels and annotations of `#MeshOptOuts` (`manifests.cue`) on each pod and
+  each pod template in a project's namespace, whoever writes it. KRO is exempt,
+  for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in. Read
+  the list again when Istio is bumped: `cni/pkg/util/podutil.go` and
+  `cni/pkg/nodeagent/net.go` of istio/istio say what a pod can ask for.
+- **Existing projects are watched first.** `watchedProjects` of the cluster
+  (`clusters.cue`) names the projects that do not have the policy yet. A new
+  project is closed from the start. To close the others, list who calls them:
+
+  ```sh
+  go run ./cmd/project-callers -since 7d
+  ```
+
+  Let in each caller that has to stay (The platform's callers, below), then
+  take the project off the list. The list ends empty. A project's databases and
+  caches are closed also while it is on the list, by the policies below.
+- **What it does not hold.** To the mesh, the apps on Agent Substrate are one
+  caller, `ate-system/atenet-egress`, which the policy refuses too. The pods of
+  one project reach each other. What a project calls outside the cluster is not
+  its concern.
 
 **The platform's callers.** The services of the platform that call into
 projects are each let in by name, at the servers that expect them and on the
@@ -8475,10 +8582,11 @@ networking, host paths and privileged pods in any of them.
   a sidecar, whose pods ztunnel would not capture, so no policy in front of
   them, such as a route's (A claim's route, below), would hold: the label
   `istio.io/dataplane-mode` with any value but `ambient`, the label or
-  annotation `sidecar.istio.io/inject`, the labels `istio-injection` and
-  `istio.io/rev`, and the annotations
-  `ambient.istio.io/bypass-inbound-capture` and
-  `ambient.istio.io/redirection` (`#MeshOptOuts`);
+  annotation `sidecar.istio.io/inject` with any value but `false`, the labels
+  `istio-injection` and `istio.io/rev`, and the annotations
+  `ambient.istio.io/bypass-inbound-capture`, `ambient.istio.io/redirection`,
+  `sidecar.istio.io/status` and `istio.io/reroute-virtual-interfaces`
+  (`#MeshOptOuts`). Admission refuses the same on the cluster;
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
   `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private

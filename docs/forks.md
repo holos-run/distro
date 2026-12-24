@@ -25,12 +25,14 @@ The forks are public, since a fork of a public repository cannot be private.
 | Fork | Branch | Commit |
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
+| holos-run/kagent | `holos-2026-12-16` | `1ff55c964162360020d5027de8b13462cedd86b8` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
-kagent has two rows because a kagent bump moves one cluster at a time:
-every cluster pins `92142503` on `holos-2026-12-16`, and `c1dbae1b` on
+kagent has three rows because a kagent bump moves one cluster at a time:
+marina pins `1ff55c96`, every other cluster its ancestor `92142503`, both on
+`holos-2026-12-16`, and `c1dbae1b` on
 `holos-2026-11-25` was cartography's, the last cluster on it, which was
 destroyed on 2026-12-09, so no cluster pins it now.
 
@@ -72,7 +74,7 @@ dependencies support Kubernetes 0.38. Until then, read the changes to
 wire.
 
 The kagent pin is the commit kagent's images are built from. Every cluster's,
-`92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
+`92142503` or, on marina, `1ff55c96`, on `holos-2026-12-16`, is upstream's tag v1.0.2,
 `f718be28e078327d30153460bdda8457232daa05`, with the commits described below.
 cartography's, `c1dbae1b` on `holos-2026-11-25`, was upstream's tag v1.0.1,
 `558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the replace commit alone. Each
@@ -177,9 +179,11 @@ mount, and the branch a pull request to upstream starts from.
   else in the platform depends on it. The fork drops the commit once
   upstream takes it.
 
-The kagent fork carries three commits on top of upstream's v1.0.2 on
-`holos-2026-12-16`, `92788cfa`, `a575bf7d` and `b5cc6d46`, the last merged in
-`92142503` ([holos-run/kagent#2](https://github.com/holos-run/kagent/pull/2)).
+The kagent fork carries five commits on top of upstream's v1.0.2 on
+`holos-2026-12-16`: `92788cfa`, `a575bf7d`, `b5cc6d46`, merged in
+`92142503` ([holos-run/kagent#2](https://github.com/holos-run/kagent/pull/2)),
+and `f11b373c` and `ad207926`, merged in `1ff55c96`
+([holos-run/kagent#3](https://github.com/holos-run/kagent/pull/3)).
 `holos-2026-11-25` carries the first alone, on v1.0.1, as `c1dbae1b`.
 
 - **kagent builds against the Substrate fork.** Upstream kagent's `go/go.mod`
@@ -216,6 +220,19 @@ The kagent fork carries three commits on top of upstream's v1.0.2 on
   says what each caller may do. A cluster turns it on with
   `pins.kagent.authorizer` ([holos/README.md](../holos/README.md), The agent).
   The fork carries it until upstream takes an authorizer of its own.
+- **An Agent that needs approval gets it or does not start.** `f11b373c` and
+  `ad207926`. A tool server marked `requireApproval` waits for a person only
+  where the harness's image does the waiting, and kagent's `Harness` has no
+  field that says so. The controller now reads the annotation
+  `harnesses.holos.run/approval` on the Harness, for each type. Without
+  `"true"` there, an Agent with such a tool, or with a subagent that has one, is
+  not ready, with the reason `UndeclaredByHarness`, and starts no new session,
+  not on its last good revision either. The platform's list of harnesses writes
+  the annotation, and admission keeps others from it
+  ([holos/README.md](../holos/README.md), The list of harnesses).
+  `holos-2026-12-23` carries the same change
+  ([holos-run/kagent#4](https://github.com/holos-run/kagent/pull/4)). The fork
+  carries it until upstream has a field of its own.
 
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
@@ -535,7 +552,8 @@ Each fork's images and charts are tagged
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
 `v0.0.0-holos.20261217.b3b3685` for Substrate, and
-`0.0.0-holos.20261217.9214250` and `0.0.0-holos.20261125.c1dbae1` for kagent.
+`0.0.0-holos.20261224.1ff55c9`, `0.0.0-holos.20261217.9214250` and
+`0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
@@ -568,7 +586,7 @@ branch of its fork:
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
   -f substrate_sha=b3b3685255cd5e21a1fb66bddf92d342d2fa40e0 \
-  -f kagent_sha=921425039b5798562204f46aff2b604a3fd4ab7e
+  -f kagent_sha=1ff55c964162360020d5027de8b13462cedd86b8
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```

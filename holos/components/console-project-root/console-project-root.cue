@@ -468,6 +468,24 @@ _Resources: #Resources & {
 					}
 				},
 				{
+					// The project is closed to every other namespace, as a
+					// ProjectClaim's, unless the cluster still watches who
+					// calls it (#Cluster.watchedProjects).
+					id: "otherProjects"
+					if len(Cluster.watchedProjects) > 0 {
+						includeWhen: ["${!(schema.metadata.name in \(json.Marshal(Cluster.watchedProjects)))}"]
+					}
+					template: {
+						apiVersion: "security.istio.io/v1"
+						kind:       "AuthorizationPolicy"
+						metadata: {
+							name:      R.names.otherProjects
+							namespace: NS
+						}
+						spec: (ProjectCallers.others.#Spec & {namespace: NS}).out
+					}
+				},
+				{
 					// The owner and the editor group, as the kubectl Backend
 					// forwards them: a ProjectClaim's GroupGrant. The viewer
 					// group has no kubectl access, so it is not
