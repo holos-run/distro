@@ -1,6 +1,10 @@
 package holos
 
-import "encoding/yaml"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/yaml"
+)
 
 // agentgateway is the model gateway (AgentGateway, components/agentgateway.cue):
 // one Deployment of upstream's image, with its configuration from Git and the
@@ -55,7 +59,11 @@ holos: spec: tasks: (#ResourcesTasks & {
 				replicas: 1
 				selector: matchLabels: Labels
 				template: {
-					metadata: labels: Labels
+					metadata: {
+						labels: Labels
+						// It reads the rest of its configuration again by itself.
+						annotations: "holos.run/config-sha256": hex.Encode(sha256.Sum256(yaml.Marshal(G.data.config)))
+					}
 					spec: {
 						serviceAccountName:           G.name
 						automountServiceAccountToken: false
@@ -122,7 +130,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 		}
 
 		// Substrate's egress gateway alone, which carries every actor's requests.
-		// The token says which project's actor it is.
+		// The token says which project's actor it is. The metrics are for one reader.
 		AuthorizationPolicy: (G.name): {
 			metadata: namespace: NS
 			spec: {
@@ -131,6 +139,9 @@ holos: spec: tasks: (#ResourcesTasks & {
 				rules: [{
 					from: [{source: principals: [Capabilities.data.egressPrincipal]}]
 					to: [{operation: ports: ["\(G.ports.http)"]}]
+				}, if G.metricsReader != _|_ {
+					from: [{source: principals: ["\(Istio.trustDomain)/ns/\(G.metricsReader.namespace)/sa/\(G.metricsReader.serviceAccount)"]}]
+					to: [{operation: {ports: ["\(G.ports.metrics)"]}}]
 				}]
 			}
 		}

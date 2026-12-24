@@ -28,6 +28,9 @@ import (
 //     the request to the provider.
 //
 // The mesh admits Substrate's egress gateway alone, so no pod can reach it.
+//
+// Its log, metrics and spans say whose call each was in the words of every other
+// record of the platform (the See_What_Runs planning project): Fields.
 AgentGateway: {
 	enabled: Takes.agentgateway
 
@@ -43,8 +46,22 @@ AgentGateway: {
 	// holos-run/capabilities).
 	tokenHeader: "x-holos-actor"
 
-	// ports are the container's. metrics and ready are not open to the mesh.
+	// ports are the container's. ready is not open to the mesh, and metrics is open
+	// to metricsReader alone.
 	ports: {http: 8080, metrics: 15020, ready: 15021}
+
+	// metricsReader is the one identity in the mesh that reads the metrics port: the
+	// ServiceAccount of the Prometheus that serves the projects. The port has the
+	// numbers of every project, so nothing else may read it. While it is not set,
+	// nothing does.
+	metricsReader?: {namespace: string, serviceAccount: string}
+
+	// traces is where the spans go, the host and port of an OpenTelemetry collector
+	// that takes OTLP over HTTP. While it is not set, the gateway makes none. A span of
+	// a failed call has the error in the message of its status, which can quote the
+	// prompt or the answer, and the gateway has no setting that takes it out: the
+	// collector must drop that message before a store has it.
+	traces?: {host: string}
 
 	// dirs are where the pod has its configuration, the keys and Substrate's trust
 	// bundle.
@@ -78,27 +95,66 @@ AgentGateway: {
 		let Used = [for P, V in M.providers if len(V.projects) > 0 {P}]
 		used: Used
 
-		// data is the configuration, which it reads again when it changes. Only a
-		// change under config: needs a new pod.
 		let Actor = "jwt[\"actor.ate.dev\"]"
 		let Project = "\(Actor).atespace"
+
+		// Fields say whose call it was, as CEL over the token that Substrate signed.
+		//
+		// client.service.name is the Workload, under the name that the log collector
+		// gives the Workload's own records (Monitoring.logs.cutName): its actor's name
+		// without workload-, or whole when the actor's name was cut and ends in a hash.
+		// It is empty for every other actor. A session of a kagent agent has a name of
+		// its own, which is no name of an app, and must not stand here.
+		//
+		// A call without a good token has them empty: a metric would otherwise say
+		// "unknown", which could be a project's name.
+		let Name = "\(Actor).actorName"
+		let Fields = {
+			"holos.project":       "coalesce(\(Project), \"\")"
+			"client.service.name": "coalesce(\(Name).startsWith(\"workload-\") ? (\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))) ? \(Name) : \(Name).stripPrefix(\"workload-\")) : \"\", \"\")"
+		}
+
+		// The log and the spans have the actor too, which is the only name that a
+		// session of an agent has here. It stays off the metrics, as user.id does,
+		// since each new value makes a new series.
+		let Records = {
+			Fields
+			"ate.actor.name": Name
+		}
+
+		// data is the configuration, which it reads again when it changes. Only a
+		// change under config: needs a new pod, which the Deployment makes.
 		data: {
 			config: {
 				statsAddr:     "0.0.0.0:\(ports.metrics)"
 				readinessAddr: "0.0.0.0:\(ports.ready)"
-				logging: format: "json"
-				// Each count of requests and of tokens has the project.
-				metrics: fields: add: project: Project
+				// No text of a prompt or of an answer is in the log. The gateway writes
+				// it in two places, when it cannot parse one: the field error of the
+				// call, which quotes a part, and a warning of agent_llm, which has the
+				// first 1024 bytes. The field reason still says what kind of failure it was.
+				logging: {
+					format: "json"
+					level:  "info,agent_llm=off"
+				}
+				metrics: fields: add: {
+					for K, V in Fields {(strings.Replace(K, ".", "_", -1)): V}
+				}
 			}
 			frontendPolicies: {
-				accessLog: add: {
-					project: Project
-					actor:   "\(Actor).actorName"
-					// The names that every log record of the platform has
-					// (Monitoring.logs.sharedServices).
-					"holos.project":       Project
-					"client.service.name": "\(Actor).actorName"
+				accessLog: {
+					add: Records
+					remove: ["error"]
 				}
+				if traces != _|_ {
+					tracing: {
+						host:     traces.host
+						protocol: "http"
+						// Without it, only a call that brings a sampled trace has a span.
+						randomSampling: "true"
+						attributes:     Records
+					}
+				}
+
 				// The largest request, 32 MiB, as the provider's own limit.
 				http: maxBufferSize: 33554432
 			}

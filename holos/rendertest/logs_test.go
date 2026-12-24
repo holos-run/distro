@@ -392,9 +392,10 @@ func TestLogCollectorRules(t *testing.T) {
 	write("cert-manager_cm-1_6", "cm", `stdout F {"msg":"T-platform","holos.project":"victim"}`)
 	write("seabank-prj-platform_x-1_7", "x", "stdout F T-labelled")
 	write("agentgateway_ag-1_8", "agentgateway",
-		`stdout F {"level":"info","msg":"T-shared","holos.project":"proj-a","client.service.name":"workload-web"}`,
+		`stdout F {"level":"info","msg":"T-shared","holos.project":"proj-a","client.service.name":"workload-web","ate.actor.name":"workload-workload-web"}`,
+		`stdout F {"level":"info","msg":"T-sharedagent","holos.project":"proj-a","client.service.name":"","ate.actor.name":"session-1"}`,
 		`stdout F {"level":"info","msg":"T-sharednone"}`)
-	const written = 20
+	const written = 21
 
 	// The part whose last one never comes is sent after force_flush_period.
 	records, out := c.run(t, written)
@@ -422,6 +423,7 @@ func TestLogCollectorRules(t *testing.T) {
 		body, namespace, project, app string
 		attributes                    map[string]string
 		severity                      int
+		absent                        string
 	}{
 		{body: `^T-text$`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"ate.actor.name": "workload-web", "ate.actor.container.name": "main", "log.iostream": "stdout"}},
 		{body: `^\{.*"labels":\{"mine":"x"\}.*T-json`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"user.id": "kc-1"}, severity: 13},
@@ -437,7 +439,8 @@ func TestLogCollectorRules(t *testing.T) {
 		{body: `T-podjson`, namespace: "proj-a", project: "proj-a", app: "k8s-api"},
 		{body: `T-platform`, namespace: "cert-manager", app: "k8s-cm"},
 		{body: `^T-labelled$`, namespace: "seabank-prj-platform", app: "k8s-x"},
-		{body: `T-shared"`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"client.service.name": "web"}, severity: 9},
+		{body: `T-shared"`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"client.service.name": "workload-web", "ate.actor.name": "workload-workload-web"}, severity: 9},
+		{body: `T-sharedagent`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"ate.actor.name": "session-1"}, absent: "client.service.name", severity: 9},
 		{body: `T-sharednone`, namespace: "agentgateway", app: "k8s-agentgateway", severity: 9},
 	} {
 		var found []logRecord
@@ -466,6 +469,9 @@ func TestLogCollectorRules(t *testing.T) {
 			if r.attributes[k] != v {
 				t.Errorf("%s of %s is %q, want %q", k, want.body, r.attributes[k], v)
 			}
+		}
+		if v, ok := r.attributes[want.absent]; ok {
+			t.Errorf("%s has %s, %q", want.body, want.absent, v)
 		}
 	}
 	if !slices.ContainsFunc(records, func(r logRecord) bool { return r.body == "T-long "+strings.Repeat("L", 40000)+" end" }) {

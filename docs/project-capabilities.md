@@ -386,9 +386,13 @@ kubectl -n agentgateway port-forward deploy/agentgateway 15020 &
 curl -s localhost:15020/metrics | grep -E '^agentgateway_gen_ai_client_token_usage_sum'
 ```
 
-The label `project` is the project, and `gen_ai_token_type` says input or output. Its
-log has a line for each request, with the project, the actor, the model and the
-tokens:
+The label `holos_project` is the project, `client_service_name` is the workload, and
+`gen_ai_token_type` says input or output. An agent of kagent has no name here yet, so
+its label is empty. Its log has a line for each request, with the project
+(`holos.project`), the workload (`client.service.name`), its actor on Agent Substrate
+(`ate.actor.name`), the model and the tokens. The text of a prompt or of an answer is
+not in it. For a call that failed it has the `reason` and not the whole error, which
+can quote the prompt:
 
 ```bash
 kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep gen_ai

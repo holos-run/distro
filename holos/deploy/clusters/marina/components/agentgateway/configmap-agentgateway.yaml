@@ -6,17 +6,20 @@ data:
           readinessAddr: "0.0.0.0:15021"
           logging:
             format: json
+            level: info,agent_llm=off
           metrics:
             fields:
               add:
-                project: jwt["actor.ate.dev"].atespace
+                holos_project: coalesce(jwt["actor.ate.dev"].atespace, "")
+                client_service_name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
         frontendPolicies:
           accessLog:
             add:
-              project: jwt["actor.ate.dev"].atespace
-              actor: jwt["actor.ate.dev"].actorName
-              holos.project: jwt["actor.ate.dev"].atespace
-              client.service.name: jwt["actor.ate.dev"].actorName
+              ate.actor.name: jwt["actor.ate.dev"].actorName
+              holos.project: coalesce(jwt["actor.ate.dev"].atespace, "")
+              client.service.name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
+            remove:
+              - error
           http:
             maxBufferSize: 33554432
         gateways:
