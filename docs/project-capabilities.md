@@ -392,9 +392,48 @@ in `offered`. One that is only in `offered` can make a `ModelAccess`, which is t
 | 4 | It checks the project, the model and the path against Git, takes the token, the cookies and the placeholder off, and puts the key on |
 
 The mesh lets Agent Substrate's egress gateway alone reach the model gateway, so a pod
-cannot. An app can call `/v1/messages`, `/v1/messages/count_tokens` and
-`/v1/models`. The rest of the provider's API, such as files and batches, belongs to
-the whole account, and is refused.
+cannot. An app can call `/v1/messages` and `/v1/models`. The rest of the provider's
+API, such as files and batches, belongs to the whole account, and is refused.
+`/v1/messages/count_tokens` is refused too, since it sends the whole prompt and the
+gateway does not mask it.
+
+**What is masked.** Before a prompt goes to the provider, the gateway takes these
+numbers out, for every project. No project can turn it off.
+
+| Kind | What is found |
+| --- | --- |
+| `card` | a card number of 13 to 17 digits that passes the check digit, and one with dots, or after a word such as `card` |
+| `ssn` | a social security number with its dashes, and nine digits after `ssn`, `itin` or `social security` |
+| `iban` | an IBAN in capital letters, whole or in groups |
+| `account` | 8 to 17 digits after a word such as `account`, `acct`, `routing` or `aba` |
+
+The model sees `<CREDIT_CARD>` or `<masked>` in its place. The word before the number
+goes with it. The system prompt, the messages, and the results and the arguments of
+tools are read.
+
+A bank has numbers of its own. Give each a name and a regular expression. The whole
+match is masked, for every project of the cluster:
+
+```cue
+capabilities: models: masks: "member-number": #"\bMBR-\d{6}\b"#
+```
+
+The log's field `holos.masked` names the kinds that were masked in a call, such as
+`card,ssn`, and never the text. The metric `agentgateway_guardrail_checks_total` with
+`action="mask"` counts them for all projects together.
+
+Patterns do not find everything:
+
+- A number with no word beside it, when it is not a card, an IBAN or a social security
+  number with dashes. A number in words, or in an image or a PDF.
+- In the arguments of a tool, a number in a list, or as a key.
+- In the description of a tool, a card number without spaces and without the word
+  `card`, and a bank's own kinds. What is masked there is not in the log.
+- What the model answers. An answer is not masked.
+
+They also mask some numbers that are not secret. Of numbers made at random, about 5% of
+those with 13 to 17 digits pass as a card, 10% of those with 16, and 9% of times in
+microseconds.
 
 **The limits** are for one project in one minute, of all its models together, and are
 the same for every project. A request over one gets 429. The tokens of an answer are
@@ -443,7 +482,8 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | --- | --- |
 | `Failed`, `ProviderNotOffered` or `ProjectNotAllowed` | `capabilities: models` of the cluster |
 | The app gets 401 | the workload does not name the connection in its spec, or it uses another address |
-| The app gets 403 | the project is not listed for the model, or the path is not one of the three |
+| The app gets 403 | the project is not listed for the model, or the path is not one of the two |
+| The model answers that a number is missing | `holos.masked` in the gateway's log. The number was masked |
 | The app gets 404 | no project of the cluster has the model |
 | The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |
 | The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |

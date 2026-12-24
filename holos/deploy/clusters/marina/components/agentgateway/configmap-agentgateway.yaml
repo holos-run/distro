@@ -11,13 +11,14 @@ data:
             fields:
               add:
                 holos_project: coalesce(jwt["actor.ate.dev"].atespace, "")
-                client_service_name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
+                client_service_name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
         frontendPolicies:
           accessLog:
             add:
               ate.actor.name: jwt["actor.ate.dev"].actorName
+              holos.masked: '((guardrails[0].action == "mask" ? ["iban"] : []) + (guardrails[1].action == "mask" ? ["card"] : []) + (guardrails[2].action == "mask" ? ["ssn"] : []) + (guardrails[3].action == "mask" ? ["account"] : [])).join(",")'
               holos.project: coalesce(jwt["actor.ate.dev"].atespace, "")
-              client.service.name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
+              client.service.name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
             remove:
               - error
           http:
@@ -41,7 +42,7 @@ data:
             authorization:
               rules:
                 - require: '"actor.ate.dev" in jwt && !("worker-for-actor.ate.dev" in jwt) && jwt.sub == "actor/" + jwt["actor.ate.dev"].atespace + "/" + jwt["actor.ate.dev"].actorName'
-                - require: request.path in ["/v1/messages","/v1/messages/count_tokens","/v1/models"]
+                - require: request.path in ["/v1/messages","/v1/models"]
             localRateLimit:
               - type: requests
                 maxTokens: 60
@@ -53,6 +54,48 @@ data:
                 tokensPerFill: 200000
                 fillInterval: 60s
                 key: jwt["actor.ate.dev"].atespace
+            guardrails:
+              request:
+                - scope:
+                    - systemPrompt
+                    - messages
+                    - toolOutput
+                    - toolInput
+                  regex:
+                    action: mask
+                    rules:
+                      - pattern: '\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HN|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b'
+                - scope:
+                    - systemPrompt
+                    - messages
+                    - toolOutput
+                    - toolInput
+                  regex:
+                    action: mask
+                    rules:
+                      - builtin: creditCard
+                      - pattern: \b2(?:2[2-9]\d|[3-6]\d\d|7[01]\d|720)(?:[ -]?\d{4}){3}\b
+                      - pattern: \b(?:3[47]\d\d[.\x{a0}\x{2009}\x{202f}]\d{6}[.\x{a0}\x{2009}\x{202f}]\d{5}|[2-6]\d{3}(?:[.\x{a0}\x{2009}\x{202f}]\d{4}){3})\b
+                      - pattern: (?i)(?:card|visa|mastercard|amex)(?:[\s_-]{0,2}(?:number|num|no|nr))?s?[\s"'`*|>\\:=#.(_-]{0,8}(?:is[\s:]{1,3})?\d(?:[ ._-]?\d){12,18}\b
+                - scope:
+                    - systemPrompt
+                    - messages
+                    - toolOutput
+                    - toolInput
+                  regex:
+                    action: mask
+                    rules:
+                      - pattern: \b\d{3}-\d{2}-\d{4}\b
+                      - pattern: (?i)(?:\b|_)(?:ssn|itin|social[ _-]?security)(?:[\s_-]{0,2}(?:number|num|no|nr))?s?[\s"'`*|>\\:=#.(_-]{0,8}(?:is[\s:]{1,3})?\d{2,3}[ .-]?\d{2}[ .-]?\d{4}\b
+                - scope:
+                    - systemPrompt
+                    - messages
+                    - toolOutput
+                    - toolInput
+                  regex:
+                    action: mask
+                    rules:
+                      - pattern: (?i)(?:account|(?:\b|_)(?:acct|a/c|routing|aba))(?:[\s_-]{0,2}(?:number|num|no|nr))?s?[\s"'`*|>\\:=#.(_-]{0,8}(?:is[\s:]{1,3})?\d(?:[ -]?\d){7,16}\b
           models:
             - name: claude-haiku-5-5
               provider: anthropic
@@ -68,6 +111,11 @@ data:
                 remove:
                   - x-holos-actor
                   - cookie
+              transformation:
+                messages: json(toJson(llmRequest.messages).regexReplaceAll("\"([^\"\\\\]*(?i:(ssn|itin|social[ _-]?security))(?:[ _-]{0,2}(?i:number|num|no|nr))?s?)\":\"?(\\d{2,3}[ .-]?\\d{2}[ .-]?\\d{4})\"?([,}])", "\"$${1}\":\"$${2} $${3}\"$${4}").regexReplaceAll("\"([^\"\\\\]*(?i:(account|acct|a/c|routing|aba))(?:[ _-]{0,2}(?i:number|num|no|nr))?s?)\":\"?(\\d(?:[ -]?\\d){7,16})\"?([,}])", "\"$${1}\":\"$${2} $${3}\"$${4}").regexReplaceAll("([^\\\\]\":)([2-6]\\d{12,18})([,}])", "$${1}\"$${2}\"$${3}"))
+                tools: 'json(toJson(llmRequest.tools).regexReplaceAll("\\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HN|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\\b", "<masked>").regexReplaceAll("\\b(?:3[47]\\d\\d[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{6}[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{5}|[2-6]\\d{3}(?:[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{4}){3})\\b", "<masked>").regexReplaceAll("(?i)(?:card|visa|mastercard|amex)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ ._-]?\\d){12,18}\\b", "<masked>").regexReplaceAll("\\b\\d{3}-\\d{2}-\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:\\b|_)(?:ssn|itin|social[ _-]?security)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d{2,3}[ .-]?\\d{2}[ .-]?\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:account|(?:\\b|_)(?:acct|a/c|routing|aba))(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ -]?\\d){7,16}\\b", "<masked>"))'
+                metadata: 'json(toJson(llmRequest.metadata).regexReplaceAll("\\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HN|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\\b", "<masked>").regexReplaceAll("\\b(?:3[47]\\d\\d[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{6}[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{5}|[2-6]\\d{3}(?:[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{4}){3})\\b", "<masked>").regexReplaceAll("(?i)(?:card|visa|mastercard|amex)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ ._-]?\\d){12,18}\\b", "<masked>").regexReplaceAll("\\b\\d{3}-\\d{2}-\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:\\b|_)(?:ssn|itin|social[ _-]?security)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d{2,3}[ .-]?\\d{2}[ .-]?\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:account|(?:\\b|_)(?:acct|a/c|routing|aba))(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ -]?\\d){7,16}\\b", "<masked>"))'
+                stop_sequences: 'json(toJson(llmRequest.stop_sequences).regexReplaceAll("\\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HN|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\\b", "<masked>").regexReplaceAll("\\b(?:3[47]\\d\\d[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{6}[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{5}|[2-6]\\d{3}(?:[ .\\x{a0}\\x{2009}\\x{202f}-]\\d{4}){3})\\b", "<masked>").regexReplaceAll("(?i)(?:card|visa|mastercard|amex)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ ._-]?\\d){12,18}\\b", "<masked>").regexReplaceAll("\\b\\d{3}-\\d{2}-\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:\\b|_)(?:ssn|itin|social[ _-]?security)(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d{2,3}[ .-]?\\d{2}[ .-]?\\d{4}\\b", "<masked>").regexReplaceAll("(?i)(?:account|(?:\\b|_)(?:acct|a/c|routing|aba))(?:[\\s_-]{0,2}(?:number|num|no|nr))?s?[\\s''`*|>:=#.(_-]{0,8}(?:is[\\s:]{1,3})?\\d(?:[ -]?\\d){7,16}\\b", "<masked>"))'
 kind: ConfigMap
 metadata:
     name: agentgateway
