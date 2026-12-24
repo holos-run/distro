@@ -242,8 +242,8 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the AppProject is included when %s, want while the root is not released", got)
 			}
 			// The kinds whose packages mark them for git, and no other.
-			if got := fmt.Sprint(field(m, "template", "spec", "namespaceResourceWhitelist")); got != "[map[group:console.holos.run kind:HolosAgent]]" {
-				t.Errorf("marina's AppProject allows %s, want the HolosAgent alone", got)
+			if got := fmt.Sprint(field(m, "template", "spec", "namespaceResourceWhitelist")); got != "[map[group:console.holos.run kind:HolosAgent] map[group:postgresql.cnpg.io kind:Cluster] map[group:postgresql.cnpg.io kind:DatabaseRole]]" {
+				t.Errorf("marina's AppProject allows %s, want the HolosAgent and the two kinds of the capability postgres alone", got)
 			}
 		case "kubectlIdentity":
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
