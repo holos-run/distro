@@ -1,0 +1,14 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: refuse-other-projects
+    namespace: tax-assistant
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                namespaces:
+                    - tax-assistant
