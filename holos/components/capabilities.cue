@@ -41,6 +41,9 @@ Capabilities: {
 			worker:       "capabilities-worker"
 			controller:   "capabilities-controller"
 			repositories: "capabilities-repositories"
+			// The program that puts in place what a capability needs in each
+			// project that uses it. Nothing runs it yet.
+			projects: "capabilities-projects"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
