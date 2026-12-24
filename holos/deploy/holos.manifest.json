@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5f7e4f2d71850670e1706202c0d18f3ecdfc33b28da775f9472baa113e0a9250",
+  "tree": "960da797b674f6c0592286c93fe3e54b4d9d5e57dd39beda555c6119c245e5b8",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -17494,7 +17494,7 @@
     {
       "path": "clusters/marina/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "3ab7f681a0584c697f79262d4ae27704794f980de529b2e16fb56b6c74ace865"
+        "sha256": "e4231319c6064b9f64e93ef216a927fe499e135249d9bfc38d2ca53d76888e75"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"

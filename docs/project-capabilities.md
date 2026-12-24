@@ -245,9 +245,20 @@ itself: that one is the Secret `bucket-store-<project>` in the namespace
 `capabilities`.
 
 **Sleep, and what a fault costs.** The store sleeps when nobody uses it for five
-minutes, and the next request wakes it. The files are saved at that moment. If the
+minutes, and the next request wakes it. The files are saved at that moment. When
+RustFS ends, it starts again by itself in a few seconds, and nothing is lost. If the
 store crashes while it is awake, it goes back to what was saved last, and each of
 its buckets has the condition `DataLost` with the time.
+
+**When a sleep is safe.** This holds for the search indexes too. A sleep first saves
+on the node. Substrate then stores the copy, which begins 2 seconds later
+(`--snapshot-upload-delay` of `atelet`, `components/substrate/substrate.cue`) and
+takes from under a second to about 20 seconds. A request in that time waits until the
+copy is stored, for at most 30 seconds, and then wakes the store. So a crash after a
+wake never loses what the sleep saved. Two faults still do: the loss of the node before
+the copy is stored, and an object store that takes no copy for those 30 seconds,
+when the store crashes after it was woken without one. The controller logs `wake an
+actor whose last sleep is not stored yet` then.
 
 The Holos API has buckets of its own, with another store, the actor `rustfs`. A
 project may have both.
