@@ -62,7 +62,7 @@ import (
 //     the same on a cluster without it as a HolosAgent.
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
-//     them (Postgres, components/postgres.cue), and hold Argo CD too.
+//     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
 //
 // capability is for a kind that is safe only with the rules of a capability. The
 // AppProject of a claim has it where the cluster offers that capability, and on

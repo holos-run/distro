@@ -97,7 +97,7 @@ import (
 
 	// cloudNativePG is the chart's version, which is not the operator's, and,
 	// on a cluster that offers the capability postgres, the tag of the server's
-	// image that a project's Cluster gets (Postgres, components/postgres.cue).
+	// image that a project's Cluster gets (Postgres, components/cloudnative-pg/postgres.cue).
 	cloudNativePG: {
 		chart:       #Version
 		postgresql?: #Version

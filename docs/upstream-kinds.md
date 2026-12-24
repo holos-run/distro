@@ -34,7 +34,7 @@ A kind that names a host outside the cluster also goes on the cluster's lists
 ([Hosts outside the cluster](outside-hosts.md)).
 
 CloudNativePG's `Cluster` and `DatabaseRole` are handed over this way, as the capability `postgres`:
-`holos/components/postgres.cue` has the rules, `holos/postgres.cue` the words, and marina offers it. Read them as a
+`holos/components/cloudnative-pg/postgres.cue` has the rules, `holos/postgres.cue` the words, and marina offers it. Read them as a
 whole example.
 
 ## An example

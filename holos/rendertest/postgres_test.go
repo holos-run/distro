@@ -37,7 +37,7 @@ func fillIn(o, more map[string]any) {
 }
 
 // TestPostgres loads the rules of the capability postgres
-// (holos/components/postgres.cue) from marina's render into a real API server,
+// (holos/components/cloudnative-pg/postgres.cue) from marina's render into a real API server,
 // beside CloudNativePG's definitions, and writes a Cluster and a DatabaseRole as
 // a person, as Argo CD and as KRO. Who may use the capability is
 // TestCapabilityAdmission's, and that each field exists is

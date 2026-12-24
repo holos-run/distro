@@ -6,7 +6,7 @@ package holos
 // (docs/upstream-kinds.md). It has the words that people and Claude read, the
 // kinds, and how the Holos console lists them. A cluster adds who may use it
 // (providers.holosAPI.capabilities, clusters.cue). What a project may write in
-// each kind is in components/postgres.cue: change the instructions with it.
+// each kind is in components/cloudnative-pg/postgres.cue: change the instructions with it.
 //
 // It has no form: both are contract kinds (Contracts), and the console has no
 // form for one.

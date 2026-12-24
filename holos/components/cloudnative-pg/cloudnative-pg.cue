@@ -71,7 +71,7 @@ holos: spec: tasks: (#HelmTasks & {
 		Namespace: (Webhook.namespace): _
 
 		// Who may write the kinds in a project, and what, where the cluster
-		// offers them (Postgres, components/postgres.cue).
+		// offers them (Postgres, postgres.cue).
 		if Postgres.enabled {Postgres.objects}
 
 		// The metrics of the platform's own databases, which each instance

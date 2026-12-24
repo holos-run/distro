@@ -799,7 +799,7 @@ jobs:
       # TestOutsideHosts the policies that hold the hosts that a project's
       # objects name to the lists in Git (holos/components/outside-hosts.cue);
       # and TestPostgres the fields of CloudNativePG's kinds that a project
-      # may set (holos/components/postgres.cue).
+      # may set (holos/components/cloudnative-pg/postgres.cue).
       # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
