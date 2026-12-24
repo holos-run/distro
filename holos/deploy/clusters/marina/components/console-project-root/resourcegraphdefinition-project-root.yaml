@@ -297,6 +297,22 @@ spec:
                 selector:
                     matchLabels:
                         cnpg.io/podRole: instance
+        - id: otherProjects
+          includeWhen:
+            - ${!(schema.metadata.name in ["capability-lab","choria","hello-two","m10-seed","practice-manager","static-site-testing","tax-assistant"])}
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                name: refuse-other-projects
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                action: ALLOW
+                rules:
+                    - from:
+                        - source:
+                            namespaces:
+                                - ${projectNamespace.metadata.name}
         - id: kubectlGroupGrant
           template:
             apiVersion: authenticator.holos.run/v1alpha1

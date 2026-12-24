@@ -1,0 +1,21 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  annotations:
+    harnesses.holos.run/approval: "true"
+    harnesses.holos.run/default: "false"
+    harnesses.holos.run/memory: "false"
+    harnesses.holos.run/model-formats: anthropic
+  labels:
+    holos.run/project: tax-assistant
+  name: claude
+  namespace: tax-assistant
+spec:
+  claude: {}
+  substrate:
+    snapshotPolicy:
+      location: s3://substrate/tax-assistant/
+    workerPoolRef:
+      name: agents
+  workload:
+    image: ghcr.io/kagent-dev/kagent/claude-harness:1.0.1@sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e

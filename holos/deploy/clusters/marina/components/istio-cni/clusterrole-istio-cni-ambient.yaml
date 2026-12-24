@@ -1,25 +1,32 @@
-# Source: cni/templates/clusterrole.yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: istio-cni-ambient
   labels:
     app: istio-cni
-    release: istio-cni
-    istio.io/rev: default
-    install.operator.istio.io/owning-resource: unknown
-    operator.istio.io/component: "Cni"
+    app.kubernetes.io/instance: istio-cni
+    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: istio-cni
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/instance: "istio-cni"
-    app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.32.2"
+    app.kubernetes.io/part-of: istio
+    app.kubernetes.io/version: 1.32.2
     helm.sh/chart: cni-1.32.2
+    install.operator.istio.io/owning-resource: unknown
+    istio.io/rev: default
+    operator.istio.io/component: Cni
+    release: istio-cni
+  name: istio-cni-ambient
 rules:
-- apiGroups: [""]
-  resources: ["pods/status"]
-  verbs: ["patch", "update"]
-- apiGroups: ["apps"]
-  resources: ["daemonsets"]
-  resourceNames: ["istio-cni-node"]
-  verbs: ["get"]
+- apiGroups:
+  - ""
+  resources:
+  - pods/status
+  verbs:
+  - patch
+  - update
+- apiGroups:
+  - apps
+  resourceNames:
+  - istio-cni-node
+  resources:
+  - daemonsets
+  verbs:
+  - get

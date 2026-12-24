@@ -140,22 +140,23 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#2:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#3:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
-	// which substrate.commit is past, Vite 8.3.8 in the UI, and the
-	// group-to-namespace authorizer, which authorizer turns on
-	// (docs/forks.md). Published by run 49962637255. v1.0.2 changes no Go
+	// which substrate.commit is past, Vite 8.3.8 in the UI, the
+	// group-to-namespace authorizer, which authorizer turns on, and the
+	// check that holds an Agent whose harness does not declare approval
+	// (docs/forks.md). Published by run 51560041108. v1.0.2 changes no Go
 	// harness, so upstream stays on v1.0.1's images.
 	kagent: {
-		commit:  "921425039b5798562204f46aff2b604a3fd4ab7e"
-		version: "0.0.0-holos.20261217.9214250"
+		commit:  "1ff55c964162360020d5027de8b13462cedd86b8"
+		version: "0.0.0-holos.20261224.1ff55c9"
 		charts: {
-			crds:   "sha256:69004c1fc2e6a6764915c9a93ba9ffb73b5d9eb6ecbc7c10b263648ab860cd10"
-			kagent: "sha256:f84809b85f856b5285c8dc2657c57b64f19a6f23ea000e9fe4aa4498539f8030"
+			crds:   "sha256:8ac8ae3c226ab3b226477dcd6a21b8915644c1097de47d3f1efd52a4a4599d9b"
+			kagent: "sha256:b766396f5f3556d636daed160a8be79c11f029fc1e7f08a58811100015035ae2"
 		}
 		digests: {
-			controller: "sha256:bedb3d5af502a2f58ae84ab243825d62e206000762a89e7afe7a06c0c179825d"
-			ui:         "sha256:b170a74d1b0f0a0f5331f94c6d6bc16d18888c486285a4069893b9412cd19b4b"
+			controller: "sha256:443a63900ce144588da233f10d8c4122378f3b7eda245f0bf9bc971067080192"
+			ui:         "sha256:30686e9e3a105053c5c5b78b92c673f762660ec54b5fd51ec5995799199da2d5"
 		}
 		authorizer: true
 		upstream: {

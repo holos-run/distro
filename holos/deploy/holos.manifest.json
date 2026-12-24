@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "9c02de0aa27b54e8dcc846e6fec4d12214558f61c9979957e8f22324520d4fe5",
+  "tree": "1d8176de635b1c78c593d3b6e1e36e6be769db8158b7319bdd9034dd0b7b4396",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2630,7 +2630,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
+        "sha256": "e49052fdc010b25e5dd22754bafa25642ec06e31d2712cd0b1ae4cac2ec8467c"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2638,7 +2638,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
+        "sha256": "9e95aa6f160d6f5d5798c269c8241f8b978c53ca2e1cbea3b12c1f04bef66d6c"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2646,7 +2646,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
+        "sha256": "b1714a7326ad98dd7ef6b97da295475c9cde014f4413326fb41c3d8eb70744af"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2654,7 +2654,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
+        "sha256": "5dd650848c16a0c00a962bffbb0d9dc5ee08bfe05b17866f1ad40dc51b6f2b54"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2662,7 +2662,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
+        "sha256": "b15327c6f28f9bef626f2620f35ad5415b3eefbd9be60d4795c11bbbf8d2519b"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2670,7 +2670,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
+        "sha256": "ab69f1590a885963b74206313395ab2242f33de01a1288ecbb7a87e7dc9d83ce"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2678,7 +2678,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
+        "sha256": "43ceaea25e42423bbb123886905856831914f13c2db1bb6ffe972f387e6b80d7"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2686,7 +2686,7 @@
     {
       "path": "clusters/ate1/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
+        "sha256": "30ef470ed68f100af4bf012119284772190f346d2f18ae52dc9f5581ba582029"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -2694,7 +2694,23 @@
     {
       "path": "clusters/ate1/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
+        "sha256": "509f5d81b7e620f9800d93c08a971e9e94d820890b58eba5828654168c3cffc2"
+      },
+      "component": "ate1:istio-cni",
+      "task": "ate1:istio-cni:slice"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "4eb649eaccf560083c37226a822dc5c091ede5a1b5f215374df8b1084f74a3a4"
+      },
+      "component": "ate1:istio-cni",
+      "task": "ate1:istio-cni:slice"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
       },
       "component": "ate1:istio-cni",
       "task": "ate1:istio-cni:slice"
@@ -9670,7 +9686,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "02da5423b22d33b9e00bae1fc9b4a5539cfa8cca27ae8f828371f44cfcd64960"
+        "sha256": "1ff8481a32bf2d1b9e551a6e8f82f8295f88711008413d6d7ed6bb70d060e217"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11078,7 +11094,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
+        "sha256": "e49052fdc010b25e5dd22754bafa25642ec06e31d2712cd0b1ae4cac2ec8467c"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11086,7 +11102,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
+        "sha256": "9e95aa6f160d6f5d5798c269c8241f8b978c53ca2e1cbea3b12c1f04bef66d6c"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11094,7 +11110,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
+        "sha256": "b1714a7326ad98dd7ef6b97da295475c9cde014f4413326fb41c3d8eb70744af"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11102,7 +11118,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
+        "sha256": "5dd650848c16a0c00a962bffbb0d9dc5ee08bfe05b17866f1ad40dc51b6f2b54"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11110,7 +11126,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
+        "sha256": "b15327c6f28f9bef626f2620f35ad5415b3eefbd9be60d4795c11bbbf8d2519b"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11118,7 +11134,7 @@
     {
       "path": "clusters/marina/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
+        "sha256": "ab69f1590a885963b74206313395ab2242f33de01a1288ecbb7a87e7dc9d83ce"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11126,7 +11142,7 @@
     {
       "path": "clusters/marina/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
+        "sha256": "43ceaea25e42423bbb123886905856831914f13c2db1bb6ffe972f387e6b80d7"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11134,7 +11150,7 @@
     {
       "path": "clusters/marina/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
+        "sha256": "30ef470ed68f100af4bf012119284772190f346d2f18ae52dc9f5581ba582029"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11142,7 +11158,23 @@
     {
       "path": "clusters/marina/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
+        "sha256": "509f5d81b7e620f9800d93c08a971e9e94d820890b58eba5828654168c3cffc2"
+      },
+      "component": "marina:istio-cni",
+      "task": "marina:istio-cni:slice"
+    },
+    {
+      "path": "clusters/marina/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "b8cb3d4852dcc0d5b0d292e657eee733b877b430a6bd750a4bfe0b405e76d853"
+      },
+      "component": "marina:istio-cni",
+      "task": "marina:istio-cni:slice"
+    },
+    {
+      "path": "clusters/marina/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11358,7 +11390,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-builtin-prompts.yaml",
       "digest": {
-        "sha256": "0217c801a495fbeeba978d180e0c3ad58083c9c31298e426bfe7cb11dc2c8ed1"
+        "sha256": "76e895f13f6618aac81833b4e8d75c1d09fde107177a2f4614e130f77c36e53c"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11366,7 +11398,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-controller.yaml",
       "digest": {
-        "sha256": "116f68b09c9cb37e683612dfa4f73ad670258dfb6da0e40e7ad5883262ead992"
+        "sha256": "21f4e2a2a2e77c7650a27d57903883a71416fc1912d62f9b50e9a014b22521b1"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11382,7 +11414,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-oauth2-proxy-templates.yaml",
       "digest": {
-        "sha256": "2aac41faede6c29bb1bba3ace30eee986361c41fb9a678db6419bbb65b231150"
+        "sha256": "dbf9de51fd8b0054a6cbee70a83150b352627ac3490049ffefd12064ee7dee7f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11398,7 +11430,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-ui-config.yaml",
       "digest": {
-        "sha256": "b119a63d371b9a639426534f9e413a23ec24f07352f8b5a0201c2add712143f0"
+        "sha256": "5293c477575d3a193e224c33dbe150d55c684051e1f50eb4de519abd57bce04d"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11406,7 +11438,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-ui.yaml",
       "digest": {
-        "sha256": "152baf6ddc82a07f8fae9b90360ff84aedc046b3b15e6d5bae1b8bdf517c6ae8"
+        "sha256": "451c77b8099f67e3e8f907e8ae6ad7807fd7f115719ec1e566d14577c618456f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11414,7 +11446,7 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-controller.yaml",
       "digest": {
-        "sha256": "5da7bc46e296786549d619dc408fdeb92700a608fa575e9488a39cd7b37cd347"
+        "sha256": "87bfd08a80df0c993d68bb6497cf843b8ae6897467cbd34ec47288c9fef5c4ca"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11430,7 +11462,7 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-ui.yaml",
       "digest": {
-        "sha256": "45f38c0268832dd9aeed2c321880ba7e0c5a757c9cf4a4d052088c7154e275cc"
+        "sha256": "42b649a8e7d548340765fae1355ecff243cdffa6a080d19bbbbf45917945d1a5"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11471,6 +11503,22 @@
       "path": "clusters/marina/components/kagent/externalsecret-kagent-postgres-readwrite.yaml",
       "digest": {
         "sha256": "c03304244a5012ae9ca19de074a5d693186838bb2cabf6d391547b3b1fda7a11"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/harness-claude.yaml",
+      "digest": {
+        "sha256": "36d0abd9bcb552b93680a165b60be74c9ddedf66f054c08095417ce56fd1da5b"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/harness-kagent.yaml",
+      "digest": {
+        "sha256": "b75d786cfaa343d355e29d64ae2125972a98a989be9f19dbe11a380dff6dbb72"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11574,7 +11622,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-leader-election-role.yaml",
       "digest": {
-        "sha256": "b8b2da283227dfef50f22deb74aae93952f0bd45268df8ebfe59f6fb42d5ddb6"
+        "sha256": "8cbf9b20f634a435add0a65c77cf1d86d57f9b05a70381dc6c1cdcc3fbb92973"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11582,7 +11630,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-management-role.yaml",
       "digest": {
-        "sha256": "a8f478ed8146fa469e6d0a423f87e8c3f434fda0bae5cec757d6c7b88bafac78"
+        "sha256": "e016f5a4832cb3593db08a0276013c57a2da5ff13b53061f6c126c8a065e84d4"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11590,7 +11638,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-reconciliation-role.yaml",
       "digest": {
-        "sha256": "e98e40f183a91807daf37c0323200a2d5eaf7f0a6fea7c3197fbbf0035fb1b23"
+        "sha256": "dbc4fcc77f2ba1115ce35ba77baa352f77c3d3e8c266c7b4c05806f2d75470c5"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11614,7 +11662,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-leader-election-rolebinding.yaml",
       "digest": {
-        "sha256": "c53ad586e67b89d9172af90bcc19fbb3b433d4af914a921d193263d46334d885"
+        "sha256": "9ec35f63a264776505bdb4a3eccfb4ef90fa128e2104a5b33a4ae876eb0bbf49"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11622,7 +11670,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-management-rolebinding.yaml",
       "digest": {
-        "sha256": "56b70ef98dc583bbbce513bb510e1594d0b4fc6bf97f832c2108f5672630968d"
+        "sha256": "e213f4f57b433a41c9dc8fb0a8e29da0e1a1f9de90b611038820e9e883c7ec42"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11630,7 +11678,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-reconciliation-rolebinding.yaml",
       "digest": {
-        "sha256": "638a124331af29647fe19625f2fe7ceefb1c609c869265c87dc53a99175185d0"
+        "sha256": "a64fcb16a6e7fc3d85cb3af19b51f99359dbc1af52b9925b07b76f9f7b2a27e8"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11654,7 +11702,7 @@
     {
       "path": "clusters/marina/components/kagent/service-kagent-controller.yaml",
       "digest": {
-        "sha256": "52272ff87c541c6bb0407c02affc41c7b6195ef1ab67b24cf205c20f932b3e36"
+        "sha256": "66ab597740253e8bec0e9a9bf3a6c27e13f85b7f6ded04ca29258af139f03d3d"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11670,7 +11718,7 @@
     {
       "path": "clusters/marina/components/kagent/service-kagent-ui.yaml",
       "digest": {
-        "sha256": "b3194374ddbeaa76262b40c407a2f3f1a0d9c034ddc50899ea3c0ca6a1ca3303"
+        "sha256": "859235b63078c3cf67471f0db024d6296e3d78cc50843fc29a84285da1c8072f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11678,7 +11726,7 @@
     {
       "path": "clusters/marina/components/kagent/serviceaccount-kagent-controller.yaml",
       "digest": {
-        "sha256": "d881418dc3b7a7a23a2ff80ce77285ad6f571d0c41a499d49fe17ded45fb0a27"
+        "sha256": "d371f235519749b4a9a6e7a0986543c09fb02ce8e9c6ca958282a153228eca22"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11710,7 +11758,23 @@
     {
       "path": "clusters/marina/components/kagent/serviceaccount-kagent-ui.yaml",
       "digest": {
-        "sha256": "3216be743dc470b87f69a21f40a729df5b5a144089d680bcb324f71a96c7fe2b"
+        "sha256": "be99f78534e1abaffe2557d57590383bca86d39dad45d58a9e72a87da7f9862d"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/validatingadmissionpolicy-kagent-harness-guard.yaml",
+      "digest": {
+        "sha256": "1ec97b4ecce9255cb1945817ee15c40d044b055ef71728bd826bc98dfe09f28e"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/validatingadmissionpolicybinding-kagent-harness-guard.yaml",
+      "digest": {
+        "sha256": "1c6fd65a69b43ea605c2b2a9e1eedd32a808da73cf04d31e5e3c2c5f1098323b"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -13262,7 +13326,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "76ee17bfdb988ea8c4f42157e45bec4b8fbaf73d153d71f63d5561ce6fa929f5"
+        "sha256": "2b99c9824dc9d00dd22006a3aeb8f9e8cef619eb79925007182c4f72c68a65a0"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -22486,7 +22550,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "5900e66acb05372b11b68a6ba43628c2c8b66214fef018b2ac7e26ce24fd6af3"
+        "sha256": "b90e22e730a67df5b40cd9bcd4247290cc9f52222df6c02fd4c9a9a93a105b81"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -23414,7 +23478,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
+        "sha256": "e49052fdc010b25e5dd22754bafa25642ec06e31d2712cd0b1ae4cac2ec8467c"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23422,7 +23486,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
+        "sha256": "9e95aa6f160d6f5d5798c269c8241f8b978c53ca2e1cbea3b12c1f04bef66d6c"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23430,7 +23494,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
+        "sha256": "b1714a7326ad98dd7ef6b97da295475c9cde014f4413326fb41c3d8eb70744af"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23438,7 +23502,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
+        "sha256": "5dd650848c16a0c00a962bffbb0d9dc5ee08bfe05b17866f1ad40dc51b6f2b54"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23446,7 +23510,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
+        "sha256": "b15327c6f28f9bef626f2620f35ad5415b3eefbd9be60d4795c11bbbf8d2519b"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23454,7 +23518,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
+        "sha256": "ab69f1590a885963b74206313395ab2242f33de01a1288ecbb7a87e7dc9d83ce"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23462,7 +23526,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
+        "sha256": "43ceaea25e42423bbb123886905856831914f13c2db1bb6ffe972f387e6b80d7"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23470,7 +23534,7 @@
     {
       "path": "clusters/shipyard/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
+        "sha256": "30ef470ed68f100af4bf012119284772190f346d2f18ae52dc9f5581ba582029"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -23478,7 +23542,23 @@
     {
       "path": "clusters/shipyard/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
+        "sha256": "509f5d81b7e620f9800d93c08a971e9e94d820890b58eba5828654168c3cffc2"
+      },
+      "component": "shipyard:istio-cni",
+      "task": "shipyard:istio-cni:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "b8cb3d4852dcc0d5b0d292e657eee733b877b430a6bd750a4bfe0b405e76d853"
+      },
+      "component": "shipyard:istio-cni",
+      "task": "shipyard:istio-cni:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
       },
       "component": "shipyard:istio-cni",
       "task": "shipyard:istio-cni:slice"
@@ -25046,7 +25126,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "4bb8b9d23900f0a3613ea5922c0521c347a6a882f7866db19d7872cb379c350e"
+        "sha256": "392634b346bdd7e73569794e938550203fd241daa01a0843914f2c053c359194"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -32462,7 +32542,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
+        "sha256": "e49052fdc010b25e5dd22754bafa25642ec06e31d2712cd0b1ae4cac2ec8467c"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32470,7 +32550,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
+        "sha256": "9e95aa6f160d6f5d5798c269c8241f8b978c53ca2e1cbea3b12c1f04bef66d6c"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32478,7 +32558,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
+        "sha256": "b1714a7326ad98dd7ef6b97da295475c9cde014f4413326fb41c3d8eb70744af"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32486,7 +32566,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
+        "sha256": "5dd650848c16a0c00a962bffbb0d9dc5ee08bfe05b17866f1ad40dc51b6f2b54"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32494,7 +32574,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
+        "sha256": "b15327c6f28f9bef626f2620f35ad5415b3eefbd9be60d4795c11bbbf8d2519b"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32502,7 +32582,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
+        "sha256": "ab69f1590a885963b74206313395ab2242f33de01a1288ecbb7a87e7dc9d83ce"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32510,7 +32590,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "0ea1cf5104ab71a22dfcfaef6cf774cd7601f48f217a421e8b3557bbed35f640"
+        "sha256": "00f9db71af73d881ec2e091c0bf3c0040b880e7ab0ee195fc0291a3a92c109c7"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32518,7 +32598,7 @@
     {
       "path": "clusters/tidepool/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "54f2fa26070cee8d4c43570a0ca574309ff36bc813d5bf0b77c0203626dedcda"
+        "sha256": "d09a5f786abfa4c4bea4cf963c81aa9e601a0aaf1be4c5f2e9f69fb4d8ac1567"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -32526,7 +32606,23 @@
     {
       "path": "clusters/tidepool/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
+        "sha256": "509f5d81b7e620f9800d93c08a971e9e94d820890b58eba5828654168c3cffc2"
+      },
+      "component": "tidepool:istio-cni",
+      "task": "tidepool:istio-cni:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "4eb649eaccf560083c37226a822dc5c091ede5a1b5f215374df8b1084f74a3a4"
+      },
+      "component": "tidepool:istio-cni",
+      "task": "tidepool:istio-cni:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
       },
       "component": "tidepool:istio-cni",
       "task": "tidepool:istio-cni:slice"
@@ -33383,6 +33479,14 @@
       "path": "clusters/tidepool/components/project-sample/authorizationpolicy-project-sample.yaml",
       "digest": {
         "sha256": "76540962c467f17332cd48a5a88471f53909471ee7ea5c1d3aa8a8185d7ff105"
+      },
+      "component": "tidepool:project-sample",
+      "task": "tidepool:project-sample:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/project-sample/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "4aa56862a67774abcb5b8a1a84f0b94ee210483bac17bc7532177c1eacca795e"
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
@@ -38414,7 +38518,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "2a99409118510198e870469941e62f0ce357a9acb6d343d49d6be1ac7f2aca4a"
+        "sha256": "e49052fdc010b25e5dd22754bafa25642ec06e31d2712cd0b1ae4cac2ec8467c"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38422,7 +38526,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
       "digest": {
-        "sha256": "cdee8f78332d633e11b0934f8b13b55f36504382c88cddbf9ee142748e28fc31"
+        "sha256": "9e95aa6f160d6f5d5798c269c8241f8b978c53ca2e1cbea3b12c1f04bef66d6c"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38430,7 +38534,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrole-istio-cni.yaml",
       "digest": {
-        "sha256": "14e4d441604be94a78fea326826a8243e9b636f9e33308ef05169da91fb2569e"
+        "sha256": "b1714a7326ad98dd7ef6b97da295475c9cde014f4413326fb41c3d8eb70744af"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38438,7 +38542,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
       "digest": {
-        "sha256": "6cc44a4b65cf00bb82ef74668851b25258ca57902d5e79a9d47e4fab7a0bdfa2"
+        "sha256": "5dd650848c16a0c00a962bffbb0d9dc5ee08bfe05b17866f1ad40dc51b6f2b54"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38446,7 +38550,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
       "digest": {
-        "sha256": "0deaa17def7a303e56263dfb3ff8b54d80f49745e0713e8b8755df4af3cad211"
+        "sha256": "b15327c6f28f9bef626f2620f35ad5415b3eefbd9be60d4795c11bbbf8d2519b"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38454,7 +38558,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/clusterrolebinding-istio-cni.yaml",
       "digest": {
-        "sha256": "b437f2bdfdf09abe9f9fd3f5990e2fa3ed1c822265545d109692245026f842af"
+        "sha256": "ab69f1590a885963b74206313395ab2242f33de01a1288ecbb7a87e7dc9d83ce"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38462,7 +38566,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/configmap-istio-cni-config.yaml",
       "digest": {
-        "sha256": "4c8c3ac3c2588869dee06cfcfe9e9d05a3d1d26ac0215e1bc190dece1bb15fe5"
+        "sha256": "43ceaea25e42423bbb123886905856831914f13c2db1bb6ffe972f387e6b80d7"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38470,7 +38574,7 @@
     {
       "path": "clusters/treasury/components/istio-cni/daemonset-istio-cni-node.yaml",
       "digest": {
-        "sha256": "81d08a60bb825ae5dbbc56fda38fef55f630cb5f798526950af311f8c0b24832"
+        "sha256": "30ef470ed68f100af4bf012119284772190f346d2f18ae52dc9f5581ba582029"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -38478,7 +38582,23 @@
     {
       "path": "clusters/treasury/components/istio-cni/serviceaccount-istio-cni.yaml",
       "digest": {
-        "sha256": "dc1c58a1953e274f3fcb813498c91d9ae1517ecc7b5b8b5b6cfea46f9f7f0d5d"
+        "sha256": "509f5d81b7e620f9800d93c08a971e9e94d820890b58eba5828654168c3cffc2"
+      },
+      "component": "treasury:istio-cni",
+      "task": "treasury:istio-cni:slice"
+    },
+    {
+      "path": "clusters/treasury/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "b8cb3d4852dcc0d5b0d292e657eee733b877b430a6bd750a4bfe0b405e76d853"
+      },
+      "component": "treasury:istio-cni",
+      "task": "treasury:istio-cni:slice"
+    },
+    {
+      "path": "clusters/treasury/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
+      "digest": {
+        "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
       },
       "component": "treasury:istio-cni",
       "task": "treasury:istio-cni:slice"
@@ -39175,6 +39295,22 @@
       "path": "clusters/treasury/components/kagent/serviceaccount-kagent-ui.yaml",
       "digest": {
         "sha256": "3216be743dc470b87f69a21f40a729df5b5a144089d680bcb324f71a96c7fe2b"
+      },
+      "component": "treasury:kagent",
+      "task": "treasury:kagent:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kagent/validatingadmissionpolicy-kagent-harness-guard.yaml",
+      "digest": {
+        "sha256": "1ec97b4ecce9255cb1945817ee15c40d044b055ef71728bd826bc98dfe09f28e"
+      },
+      "component": "treasury:kagent",
+      "task": "treasury:kagent:slice"
+    },
+    {
+      "path": "clusters/treasury/components/kagent/validatingadmissionpolicybinding-kagent-harness-guard.yaml",
+      "digest": {
+        "sha256": "1c6fd65a69b43ea605c2b2a9e1eedd32a808da73cf04d31e5e3c2c5f1098323b"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"

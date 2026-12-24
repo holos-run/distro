@@ -1,0 +1,21 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  annotations:
+    harnesses.holos.run/approval: "true"
+    harnesses.holos.run/default: "true"
+    harnesses.holos.run/memory: "false"
+    harnesses.holos.run/model-formats: anthropic,openai,openai-responses
+  labels:
+    holos.run/project: tax-assistant
+  name: kagent
+  namespace: tax-assistant
+spec:
+  kagent: {}
+  substrate:
+    snapshotPolicy:
+      location: s3://substrate/tax-assistant/
+    workerPoolRef:
+      name: agents
+  workload:
+    image: ghcr.io/kagent-dev/kagent/golang-adk:1.0.1@sha256:d3b1151d39c529a6f921a58a995ff699963012001d2e5075f69bf613abebc24d
