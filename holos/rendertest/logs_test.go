@@ -27,11 +27,16 @@ const (
 	logStore     = "victoria-logs"
 	logStoreNS   = "telemetry"
 	logCollector = "opentelemetry-collector"
+
+	// telemetryReader is the component by which projects read theirs, its
+	// namespace and its label (components/telemetry-reader.cue).
+	telemetryReader = "telemetry-reader"
 )
 
 // TestLogStoreReaders checks the committed render of each cluster with the
-// store of the logs: that its port takes a connection from the collector and
-// from the platform's Prometheus and from nothing else, since it answers
+// store of the logs: that its port takes a connection from the collector, from
+// the platform's Prometheus and from the projects' reader, where the cluster has
+// it, and from nothing else, since it answers
 // whoever reaches it with every project's logs, and that no route, and no
 // Service of a type that leaves the cluster, leads to it.
 func TestLogStoreReaders(t *testing.T) {
@@ -87,7 +92,11 @@ func TestLogStoreReaders(t *testing.T) {
 			if !denied {
 				t.Errorf("no policy of %s denies what the others do not admit", logStoreNS)
 			}
-			if want := []string{monNamespace + "/prometheus", logCollector + "/" + logCollector}; !slices.Equal(from, want) {
+			want := []string{monNamespace + "/prometheus", logCollector + "/" + logCollector}
+			if fileExists(filepath.Join(filepath.Dir(dir), telemetryReader)) {
+				want = append(want, telemetryReader+"/"+telemetryReader)
+			}
+			if !slices.Equal(from, want) {
 				t.Errorf("the store admits %v, want %v", from, want)
 			}
 		})
@@ -95,7 +104,8 @@ func TestLogStoreReaders(t *testing.T) {
 }
 
 // TestLogsRefused checks that cue vet refuses a cluster that names half of the
-// logs, or names them with no pin.
+// logs, names them with no pin, or offers projects their telemetry without the
+// reader or with no pin of it.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestLogsRefused(t *testing.T) {
@@ -124,6 +134,9 @@ func TestLogsRefused(t *testing.T) {
 		{"the store alone", "names one of opentelemetry-collector and victoria-logs but not both", `\n\t\t"opentelemetry-collector",\n`, []string{"clusters.cue"}},
 		{"the collector alone", "names one of opentelemetry-collector and victoria-logs but not both", `\n\t\t"victoria-logs",\n`, []string{"clusters.cue"}},
 		{"no pin of the store", "sets no pins.victoriaLogs", `(?s)\n\tvictoriaLogs: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
+		{"the reader with no offer", "names telemetry-reader or offers telemetry", `(?s)\n\tproviders: holosAPI: capabilities: telemetry: \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
+		{"an offer with no reader", "names telemetry-reader or offers telemetry", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
+		{"no pin of the reader", "sets no pins.telemetryReader", `(?s)\n\ttelemetryReader: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 		{"no pin of the collector", "sets no pins.openTelemetryCollector", `(?s)\n\topenTelemetryCollector: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

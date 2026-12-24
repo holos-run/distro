@@ -158,6 +158,7 @@ Monitoring: {
 		if Takes["pr-previews"] {PRPreviews.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
+		if Takes["telemetry-reader"] {TelemetryReader.namespace},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular

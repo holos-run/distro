@@ -516,6 +516,12 @@ import (
 		postgresql: #Version
 	}
 
+	// telemetryReader is the image of telemetry-reader, by which a project reads its
+	// own telemetry, in the capabilities' organization of the cluster's own Quay
+	// (Capabilities.registry): its tag is the commit of holos-run/capabilities.
+	// Optional, as only a cluster that names the component pins it (clusters.cue).
+	telemetryReader?: #Image
+
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds
 	// components run (components/temporal-worker-controller.cue): version is

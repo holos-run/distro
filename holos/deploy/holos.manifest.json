@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "de32561c39e3eb7be1d85886c267c03a650740b3a87f60208fe0a508f99f4a5f",
+  "tree": "f51e8954f3b7e01034ab794ddb45675d709ff27aa84920df1e8d966cdcbe792e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7876,6 +7876,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "3f2089d599bf887dbc3bc8c03df661ed3b262ae471c591b369347a1b39111a56"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-temporal-worker-controller-crds.yaml",
       "digest": {
         "sha256": "a8586b122e5d26c6b715b912a365be15dd2ee9a2b6725cf16f3cbf485da1644b"
@@ -9822,7 +9830,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "ab11b8ad8a59c8a81699297c44d7db0848fff58f60b635d7e36e92715a04a5e6"
+        "sha256": "9445cc35c07c3722afd62245c216c9fe96205560dfd00c0e21496afca80d58ce"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9862,7 +9870,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "d0db756c7e422bd52614e050f2acc38ca1340deea66199f7b04bee8af0e7ce21"
+        "sha256": "6ffc5dc76f3c74ef7d281684a4b9fecdd33dff7856ad60fdf8e71715a380a37b"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9878,7 +9886,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "720368417f6aeefe327d1a469a4082f1cb332f38a1c250e74abc7673dc7b1a69"
+        "sha256": "20a90bfe88db98988eb5f91554f7fd58ed401ee97951f170c864c4f42966f03d"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10612,6 +10620,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-project-quotas.yaml",
+      "digest": {
+        "sha256": "037ecdb4fab1c5bb4f845fba328a97f358baeebcfa140bee6c5051b08ca43e9c"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-seed.yaml",
       "digest": {
         "sha256": "39caa1a8e91005ac4060335119a8c74cfaf8a4f2b546466097017e0492d4a203"
@@ -10652,6 +10668,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/clusterrolebinding-holos-broker-project-quotas.yaml",
+      "digest": {
+        "sha256": "bed757f7196d60fa699fe7c33176d3ca2ab61462d3adc8bd07a0812a15777e6a"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/clusterrolebinding-holos-broker-usage.yaml",
       "digest": {
         "sha256": "af05960705d0a65c694c6992b7901120e70bd457863640146dd8c5e4e27fb6cc"
@@ -10679,6 +10703,14 @@
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-host-lists.yaml",
       "digest": {
         "sha256": "ea43e38babf0f840ede95ebb0a863ee84c44bddad99c375a0cacb27e9374cfe3"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/configmap-holos-broker-limits.yaml",
+      "digest": {
+        "sha256": "602da52c422d88961385d16ac3389e47e9a74b78c241ac4c776942d10b00c744"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10806,7 +10838,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "4b9b9f63b6603405b9b8315b54c64292456fba4d100adac415c82df2c64f5950"
+        "sha256": "4303ce4e7061c9f1a162ead0d23c02ebbc22416ab3dfc4a9aa6c36c4f2b4e8c1"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10838,7 +10870,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "2233f641bc1ab24c3a705910e1e5a306da98cd9f35baa9947c5b8099122be451"
+        "sha256": "9e50fa85d3599a0ed65c2d397896d33725315161c4539ccf1cf3d30ab70aab73"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10846,7 +10878,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-release-deletes.yaml",
       "digest": {
-        "sha256": "c1a8396953cbd899a5da7de1179fd54cbac8f52bd87f56699b09f957c69dc3c4"
+        "sha256": "d69a503ede807cad5cd454b62c09287a9dbe0cd5f724a2cd5436dc1e9021be5b"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13342,7 +13374,7 @@
     {
       "path": "clusters/marina/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "ab313ae624bca27fb43d8a62271f3dda196e8aa9642d5a7612897b48622d7570"
+        "sha256": "3322dbb3a1124e78aed1791d43ff8ddf245be05839acf2537f3cd4e48f55979a"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13470,7 +13502,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "2b99c9824dc9d00dd22006a3aeb8f9e8cef619eb79925007182c4f72c68a65a0"
+        "sha256": "9c67730bc477b3bf8fab393e3cc03197cfd268917140428fd0d8bffb97de7c41"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13758,7 +13790,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "6aaf89ea844326904a50eff792bde30d554f355f2efec6a71f33a033e4202d67"
+        "sha256": "211a0fae39778990a9531dc9af21deda256205f0d28eb82d20a4e34896063dd9"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13910,7 +13942,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "1f0c83024c440fbf6981a6194f0edda42053cb3102c22de85b42ce39c268910b"
+        "sha256": "d9a24890d572bd18bf42080cd8e064ef74fb763c2fc004292b5f9a15be1cd5dc"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13926,7 +13958,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "14c1eb431d24554c48662f838f44186635f41f1f9e22c10fd6880baf84a11c4e"
+        "sha256": "f0c910dba3a6ed4ab456c3c23a293963efdf445c184168cfcf2748b84d780d49"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -15172,6 +15204,14 @@
       "task": "marina:private-ca:slice"
     },
     {
+      "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "352c1a9412fb901db645610a55ec3565d4dc9df7a67a45b3251a27efbe0294f1"
+      },
+      "component": "marina:private-ca",
+      "task": "marina:private-ca:slice"
+    },
+    {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-telemetry.yaml",
       "digest": {
         "sha256": "58c834a19d4363c4e7432db5810c263611ea3ed7cfe0e2869b737049b384dda0"
@@ -15214,7 +15254,7 @@
     {
       "path": "clusters/marina/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "1b9e9a3e2bc6c4fc232d2fb33aaa16c0a446f2249fefb80332525db9289a6c54"
+        "sha256": "5e9d7569363ec61ac1d2171c8f36eeb5ce6a6866e6dce27de57a70cfacc9ba75"
       },
       "component": "marina:private-ca",
       "task": "marina:private-ca:slice"
@@ -15596,6 +15636,14 @@
       "task": "marina:project-capability-lab:slice"
     },
     {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-editors-telemetry.yaml",
+      "digest": {
+        "sha256": "415b447d81222b28c5288560a087d61e511794a6f2a9be1ae63abc1f74dfaae7"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
       "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-editors.yaml",
       "digest": {
         "sha256": "a97c924135ed420a029e536094fe18f4e5b99dac4ceb9335f112d6c32a15ca85"
@@ -15620,6 +15668,14 @@
       "task": "marina:project-capability-lab:slice"
     },
     {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-owners-telemetry.yaml",
+      "digest": {
+        "sha256": "7c0fb7b7cccb3b3a723deff99230070e967095b68cf82e4b5a5f69f2700c460f"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
       "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-owners.yaml",
       "digest": {
         "sha256": "f53eb8b9c14ab559561335de56121338467161200de591036450d480ee13e01e"
@@ -15631,6 +15687,14 @@
       "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-viewers-holos-api.yaml",
       "digest": {
         "sha256": "de8f0d06abe51a4e45f16171a24503ddb5526a3faa67d1b416c278507f26954e"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-viewers-telemetry.yaml",
+      "digest": {
+        "sha256": "82ef195d64819d959e7b16f9a4ea3bcf2f2103f7b75e15698ae9688eb4929163"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -15948,6 +16012,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-editors-telemetry.yaml",
+      "digest": {
+        "sha256": "fb242a84c40e719231225569886443bd28e14c53454609b122ca7027934cd83c"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-editors.yaml",
       "digest": {
         "sha256": "c26eb6cc898c83861a82fdf9f722efab54f0eb6ed1f11eb92dd2b07249e36104"
@@ -15964,6 +16036,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-owners-telemetry.yaml",
+      "digest": {
+        "sha256": "02f2949ac730cb862be59a523e7ad3b0e66496b79ddab6c2fd9e4107ee1ce469"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-owners.yaml",
       "digest": {
         "sha256": "af017b1089ad04d2a0b66889dc756c0eb82741136d83e883da36057f74368d45"
@@ -15975,6 +16055,14 @@
       "path": "clusters/marina/components/project-choria/rolebinding-choria-viewers-holos-api.yaml",
       "digest": {
         "sha256": "74a4748c241f0e934b47913e255e473c1d069bbda54b4efcdcb8a7cfec671904"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-viewers-telemetry.yaml",
+      "digest": {
+        "sha256": "b252102e46f92999ec5f74d278ec8f21f007f13ba935f2c43a3088b4c1abe866"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -16348,6 +16436,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors-telemetry.yaml",
+      "digest": {
+        "sha256": "bea260192ef9433fe2dbfb881e21dbecbf19d3517ee9532bb0f46e6eec8435de"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors.yaml",
       "digest": {
         "sha256": "4be3b07218b2dc07cdb0a01edece5dbf34c4cc397669017dfc9ceb81c3a8d289"
@@ -16372,6 +16468,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-owners-telemetry.yaml",
+      "digest": {
+        "sha256": "07d3f318a5678269fe415bb4228adc757ddc38caee4f9240e5817b2ce10865ad"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-owners.yaml",
       "digest": {
         "sha256": "1200255fe407ab42b56f7e33d6182730b37280da67230a2ffb06485e8152e114"
@@ -16383,6 +16487,14 @@
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-viewers-holos-api.yaml",
       "digest": {
         "sha256": "4fdb7a53fc7ca3aadfc6b2c3f4ef891c6a55d2058bf73249907d38881a433963"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-viewers-telemetry.yaml",
+      "digest": {
+        "sha256": "580bd685289d0d6523511b98a1e31af6c555e9d243f6b9091ffd95a282f1b0f9"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16700,6 +16812,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-editors-telemetry.yaml",
+      "digest": {
+        "sha256": "e3fbc1a2efc738bd91b359b2d7ab4b46e7fe1a9e948871edf8aa16cb0f3567db"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-editors.yaml",
       "digest": {
         "sha256": "a953c88c7a0857448ac3e3bf762e0ea7a9c735197bd1b48923338263f7bc5026"
@@ -16716,6 +16836,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-owners-telemetry.yaml",
+      "digest": {
+        "sha256": "31ba755382ef542f1fe31c3adf54a52ca45b8decd0733d3e353380f9254c8755"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-owners.yaml",
       "digest": {
         "sha256": "bed9a0eb3e0cb69b7f26bc10bc749d2bab5e425de12939e84bfa5955b1e5b918"
@@ -16727,6 +16855,14 @@
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-viewers-holos-api.yaml",
       "digest": {
         "sha256": "b655b9b2322b5a1a5c2c3c92885400ab1486ed51d373f63c0241b269d851106f"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-viewers-telemetry.yaml",
+      "digest": {
+        "sha256": "732bdb64ac43d2664daa9b13c55aa554e0b813fd9b85f6405b9ae29378d45c2c"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17044,6 +17180,14 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors-telemetry.yaml",
+      "digest": {
+        "sha256": "fd75e4cde22aaa74323c5f3040b71a523780a527a463ef21e8332be1db429565"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors.yaml",
       "digest": {
         "sha256": "6ac2dfdaa6c63d5607e63ee862e5d07c5b60351893599c39a899d617094ae860"
@@ -17068,6 +17212,14 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-owners-telemetry.yaml",
+      "digest": {
+        "sha256": "1b4c8dd55d195b62f22bd0922acdc2717c202981a86e94e7e7f2d876f1da6c39"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-owners.yaml",
       "digest": {
         "sha256": "8744b0ce17c4d8cf6d455c0ecc80ff3944fd40fec3b9d9d1d0c4637814514434"
@@ -17079,6 +17231,14 @@
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-viewers-holos-api.yaml",
       "digest": {
         "sha256": "4696798c6fe09fb14752b5c052e5f59508cc1569a12af71462f4ac7b6199ebae"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-viewers-telemetry.yaml",
+      "digest": {
+        "sha256": "dfa221c547e66146dfdd901355dac48be273d124d57d801b914d3400ba3aef4a"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -17366,7 +17526,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "31256f7ad19df277c0ac5d6321dae22e4beccd30f52de0a8cc79f74e4105cd23"
+        "sha256": "574cdb26ae8aba9d592b04ab1e71ddccf5a399df656f6cdcf5cc875843988e88"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17535,6 +17695,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-worker.yaml",
       "digest": {
         "sha256": "fb83ea8ae35fbb9d5280c38876a3f45031856a6e0b8442cdc17e8019dbba30aa"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "45f6b2881b13cbfd8cf9a8a698a69642936c73fc9037da1b488fef65d6751ce1"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -19636,6 +19804,166 @@
       "task": "marina:substrate:slice"
     },
     {
+      "path": "clusters/marina/components/telemetry-reader/apiservice-v1alpha1.telemetry.holos.run.yaml",
+      "digest": {
+        "sha256": "0c123ebe6c5723b7331048e023a088a6206f6b2e47383dc7af32118c2aed3436"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/certificate-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "b01eb33aede3a36235f8a3b6ed52bd823936b7e872d37a802f6aa6d268eee9e8"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/clusterrole-telemetry-member.yaml",
+      "digest": {
+        "sha256": "36f00b5707a7fbb30ef0891229d84754f594a4d948f66afbfec88b5ad808bbcd"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/clusterrole-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "f5e2d58dd7f7c6fdbaab36f3bf0edb254f725d8d9d580672dd3ef99620d37cb2"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/clusterrole-telemetry-viewer.yaml",
+      "digest": {
+        "sha256": "b7e76814952185d0b3fcff785bd7b2494b91805bc4c548c4eb7d3896122c0a60"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/clusterrolebinding-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "0b3b44a500261698c2651a6542f8ff9066bbd8a72036a44d1b7c05ae27a6a4ca"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/configmap-token-keys.yaml",
+      "digest": {
+        "sha256": "fcbd10102bc520e07f8df709f91c6b59e6ffe0b7a5069b8e3fc9d499db9e8d40"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/deployment-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "c6fdcaf5607fcb2d109acdafa1e15f18c2693e1c5376f6b81855bef30a7895cb"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/namespace-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "094fc5ce217dac2738167a5621b8e50a1cd1be1a359a581c35d6ecb229d3d343"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/networkpolicy-default-deny-ingress.yaml",
+      "digest": {
+        "sha256": "e5622233a1ffe14a627fa991aeb351edf5d8fc9d3c8428275d82bc7ae20faf35"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/networkpolicy-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "adfcbde973aa5d49fb644c28213385a8605a21522cafbe5148b68852426d09a1"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/referencegrant-capabilities-pull.yaml",
+      "digest": {
+        "sha256": "0c9bf54b1ac64ee015535706361a1e274d4b5e2b7a0bad7b8e665e29151c39e9"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/role-telemetry-reader-capability.yaml",
+      "digest": {
+        "sha256": "87573aa22afdca228b37580ab31ddd7eebae2a7dd4e043130a7d8dd625bd7b7b"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/role-telemetry-reader-keys.yaml",
+      "digest": {
+        "sha256": "01445dd3eddb44bc73a87359a7ca5d2c229cf06995c191ce4c986afa104e13d8"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/rolebinding-telemetry-reader-capability.yaml",
+      "digest": {
+        "sha256": "e89338483e818b083b42f1d68d4575f28cabeaad44e911c376e0b7b22d918a28"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/rolebinding-telemetry-reader-front-proxy.yaml",
+      "digest": {
+        "sha256": "695098852db1f3c9767692dfcc0a22db9e6022bbbb0dc11ef4bdc165f0c92c24"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/rolebinding-telemetry-reader-keys.yaml",
+      "digest": {
+        "sha256": "46c6b94823daecc76ea08d9b06f614f5aedfab83be58dde19b9e1a762d246819"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/service-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "3861083ad4e144546d2030ab2cc184c0fb08933e88d884776549205237d6d0c1"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/serviceaccount-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "fb95693c780c540ef4ff27404b1f3f4374fc61e327a513fb4fd6da0d56fa8cac"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
+      "path": "clusters/marina/components/telemetry-reader/servicemonitor-telemetry-reader.yaml",
+      "digest": {
+        "sha256": "38c802bcead92a688338d5641ae875e94fea02292872de233af9e2b43370671a"
+      },
+      "component": "marina:telemetry-reader",
+      "task": "marina:telemetry-reader:slice"
+    },
+    {
       "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-clusterconnections.temporal.io.yaml",
       "digest": {
         "sha256": "31e58d050b19730498b166fee962e3a40ab2b536c1c260fbb3a9c8f9092cd8a7"
@@ -20718,7 +21046,7 @@
     {
       "path": "clusters/marina/components/victoria-logs/networkpolicy-victoria-logs.yaml",
       "digest": {
-        "sha256": "660902cd96d4909882058d5e361da4fe4fc1d8d1757a88c3b5dfe16ef96a5725"
+        "sha256": "950a5d213b1017070fb2cde8f2efb9e59e38b7a0144698c1bb0f3f033ff989ba"
       },
       "component": "marina:victoria-logs",
       "task": "marina:victoria-logs:slice"
@@ -22894,7 +23222,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "041c919246417b2a67ac64ed19875a317cd17eea306feb2d2a1c6fb6cd181f99"
+        "sha256": "7553f97ea1244b7e38087f87ca1150bff9b28c68907b41569607a5abe7c35a0e"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22910,7 +23238,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "049346bfca53da23d74b0c1225a317168bfe61afa57792ca4e8a6ba1889b7f04"
+        "sha256": "0a67f63b2ddb9a0632da04468be99f92f18d068c0f780fb049fc81b969a28461"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -25430,7 +25758,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "392634b346bdd7e73569794e938550203fd241daa01a0843914f2c053c359194"
+        "sha256": "22a4a50d898e11871c0fef8fe92fb6365a48e73b31d0674dec9e4f1a1ff53e8f"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"

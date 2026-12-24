@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: telemetry-member
+rules:
+    - apiGroups:
+        - telemetry.holos.run
+      resources:
+        - logs/query
+        - metrics/query
+        - traces/query
+      verbs:
+        - get

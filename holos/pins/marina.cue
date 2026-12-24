@@ -496,6 +496,11 @@ pins: marina: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	telemetryReader: {
+		version: "5919f42"
+		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+	}
+
 	temporalWorkerController: {
 		version: "1.15.0"
 		chart:   "0.34.0"

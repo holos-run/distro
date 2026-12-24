@@ -200,6 +200,57 @@ spec:
                 - apiGroup: rbac.authorization.k8s.io
                   kind: Group
                   name: oidc:/projects/${schema.metadata.name}/roles/viewer
+        - id: ownerTelemetryBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-owners-telemetry
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: telemetry-member
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/owner
+        - id: editorTelemetryBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-editors-telemetry
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: telemetry-member
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/editor
+        - id: viewerTelemetryBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-viewers-telemetry
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: telemetry-viewer
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/viewer
         - id: editorBinding
           includeWhen:
             - ${schema.spec.?releasedAt.orValue('') == ''}

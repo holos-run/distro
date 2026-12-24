@@ -220,6 +220,7 @@ Projects: {
 			Monitoring.namespace,
 			Monitoring.nodeExporter.namespace,
 			Monitoring.logs.store.namespace,
+			TelemetryReader.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",
