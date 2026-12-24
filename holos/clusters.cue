@@ -226,6 +226,18 @@ import (
 		// (ModelMasks): a name, which the log has, and a regular expression in the
 		// syntax that Go and Rust share. The whole match is masked.
 		masks: [#DNSLabel & !~"^(card|ssn|iban|account)$"]: regexp.Valid
+
+		// unread lets a project send what the gateway's checks cannot read, by the
+		// project's name. Both are off unless set (ModelReads).
+		unread: [#DNSLabel]: {
+			// files are images, PDFs and other files.
+			files: bool | *false
+			// providerTools are the tools that the model provider runs, such as its web
+			// search, web fetch and code execution, the MCP servers that a call asks the
+			// provider to use, and links that it opens. They reach the internet from the
+			// provider's side, where no list of hosts holds.
+			providerTools: bool | *false
+		}
 	}
 
 	let Models = models

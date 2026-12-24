@@ -392,7 +392,7 @@ in `offered`. One that is only in `offered` can make a `ModelAccess`, which is t
 | 1 | The app sends its request to the address in the Secret of its `ModelAccess`, with the placeholder as its key |
 | 2 | Agent Substrate's egress gateway puts the actor's token on it, for this gateway alone and for five minutes. An app cannot write that header itself |
 | 3 | The model gateway checks the token: Substrate signed it, for this gateway, for an actor. The project comes from the token |
-| 4 | It checks the project, the model and the path against Git, takes the token, the cookies and the placeholder off, and puts the key on |
+| 4 | It checks the project, the model and the path against Git, refuses what it cannot read, masks numbers, takes the token, the cookies and the placeholder off, and puts the key on |
 
 The mesh lets Agent Substrate's egress gateway alone reach the model gateway, so a pod
 cannot. An app can call `/v1/messages` and `/v1/models`. The rest of the provider's
@@ -428,15 +428,56 @@ The log's field `holos.masked` names the kinds that were masked in a call, such 
 Patterns do not find everything:
 
 - A number with no word beside it, when it is not a card, an IBAN or a social security
-  number with dashes. A number in words, or in an image or a PDF.
+  number with dashes. A number in words, or in an image or a PDF where they are allowed.
 - In the arguments of a tool, a number in a list, or as a key.
-- In the description of a tool, a card number without spaces and without the word
+- In the description of a tool, or a schema for the answer, a card number without spaces and without the word
   `card`, and a bank's own kinds. What is masked there is not in the log.
 - What the model answers. An answer is not masked.
 
 They also mask some numbers that are not secret. Of numbers made at random, about 5% of
 those with 13 to 17 digits pass as a card, 10% of those with 16, and 9% of times in
 microseconds.
+
+**What is refused.** The masks read text alone. So the gateway lets through text, thinking,
+the calls of an app's own tools, results of tools that are text, and the summary of a long
+conversation. It refuses the rest
+with the status 400, and an error that says what it found and whom to ask. Two settings
+let a project send more. Both are off:
+
+| Setting | What it lets through |
+| --- | --- |
+| `files` | images, PDFs and other files, also in the result of a tool, search results, and quotes from a file |
+| `providerTools` | tools that the model provider runs, such as its web search, web fetch and code execution, MCP servers that a request names, and the text that these found |
+
+```cue
+capabilities: models: unread: "my-project": files: true
+```
+
+Think of the bank's data before you set one:
+
+- **With `files`, a number in an image or a PDF reaches the provider.** No check reads it.
+- **With `providerTools`, the provider reaches the internet for the project.** No list of
+  hosts of the bank holds there. A model that was misled can put what it knows into an
+  address that it opens.
+- An image or a PDF by a link needs both, since the provider opens the link. So does one
+  that a tool of the provider found, and a file for its code execution.
+
+A project that may use no model cannot have a setting: the render refuses it. A tool that
+the app runs itself needs none, also one that the provider describes, such as `bash`,
+`text_editor` or `computer`. The screenshots of `computer` are images, and need `files`.
+
+The rules list what passes, by name, and not what is refused. So a field, a kind of content
+or a tool with a new name that the provider adds later is refused until someone adds it to
+`holos/components/modelreads.cue`. A new version of a tool that is in the list passes. The field `fallbacks` is left out on purpose: it names
+models that the project may not use. A rule that cannot be worked out refuses.
+
+The log's field `holos.refused` has the reason of a refused call: `files`,
+`provider-tools`, or `unknown` for what the gateway does not know. Look for `unknown` after
+an app moves to a new version of the provider's library:
+
+```bash
+kubectl -n agentgateway logs deploy/agentgateway --since 24h | grep '"holos.refused":"unknown"'
+```
 
 **The limits** are for one project in one minute, of all its models together, and are
 the same for every project. A request over one gets 429. The tokens of an answer are
@@ -486,6 +527,7 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | `Failed`, `ProviderNotOffered` or `ProjectNotAllowed` | `capabilities: models` of the cluster |
 | The app gets 401 | the workload does not name the connection in its spec, or it uses another address |
 | The app gets 403 | the project is not listed for the model, or the path is not one of the two |
+| The app gets 400, and the error names an image, a file, a tool or a field | What is refused, above. `holos.refused` in the gateway's log has the reason |
 | The model answers that a number is missing | `holos.masked` in the gateway's log. The number was masked |
 | The app gets 404 | no project of the cluster has the model |
 | The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |

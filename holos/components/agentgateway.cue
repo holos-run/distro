@@ -24,9 +24,10 @@ import (
 //  3. This gateway checks the token: Substrate's signature (Substrate.issuer), the
 //     audience host, and that it is an actor's. A token that Substrate signs for a
 //     worker on an actor's behalf is refused. The project is the actor's atespace.
-//  4. It checks the project and the model against Git (Capabilities.models), masks
-//     the numbers in the prompt (ModelMasks), takes the token, the cookies and the
-//     placeholder off, puts the key on, and sends the request to the provider.
+//  4. It checks the project and the model against Git (Capabilities.models), refuses
+//     what it cannot read (ModelReads), masks the numbers in the prompt (ModelMasks),
+//     takes the token, the cookies and the placeholder off, puts the key on, and sends
+//     the request to the provider.
 //
 // The mesh admits Substrate's egress gateway alone, so no pod can reach it.
 //
@@ -152,6 +153,10 @@ AgentGateway: {
 
 						// What was masked, by the name of its kind, and never the text.
 						"holos.masked": ModelMasks.masked
+
+						// Why a call was refused for what it holds, by the name of the
+						// reason. Empty when it was not.
+						"holos.refused": ModelReads.refused
 					}
 					remove: ["error"]
 				}
@@ -195,7 +200,9 @@ AgentGateway: {
 						fillInterval:  "60s"
 						key:           Project
 					}]
-					guardrails: request: ModelMasks.guards
+					// The refusals come after the masks, whose results the log finds by
+					// their place.
+					guardrails: request: list.Concat([ModelMasks.guards, ModelReads.guards])
 				}
 				models: [for P in Used
 					let By = M.providers[P].projects
@@ -210,7 +217,10 @@ AgentGateway: {
 						// Not authorization or x-api-key: the gateway replaces them
 						// with the key, and this runs before that.
 						requestHeaders: remove: [tokenHeader, "cookie"]
-						transformation: ModelMasks.transformation
+						transformation: {
+							for F, E in ModelMasks.transformation if F != "messages" {(F): E}
+							messages: ModelReads.messages
+						}
 					}]
 			}
 		}
