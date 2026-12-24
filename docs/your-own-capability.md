@@ -287,7 +287,9 @@ names one field, such as `spec.day`.
   has a test for its own paths, `TestMaintenanceWindows` in `holos/rendertest`. The
   console's page finds one when you paste the kind's CRD into it.
 - **A form has no rules of its own.** The kind's schema decides if a value is right,
-  and the person reads what the API server says. So put the limits in the schema.
+  so put the limits in the schema. The person reads only that the cluster does not
+  accept one of the values, and not which one, because the words of a refusal do not
+  leave the cluster. So say the limits in the `help` of each field too.
 
 ## Write the `SKILL.md`
 
