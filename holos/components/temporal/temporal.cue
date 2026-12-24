@@ -18,6 +18,9 @@ import (
 // and the two routes on the ingress gateway, the UI's HTTPRoute and the
 // frontend's GRPCRoute.
 //
+// The registry entries temporal-test and temporal-production render it too,
+// each for the instance its parameter names (Temporals).
+//
 // The chart bundles no database in 1.8.0: every store is the platform's.
 //
 // holos renders the chart with no hooks (#HelmTasks), so nothing here is a
@@ -29,7 +32,8 @@ import (
 // next wave. It has no health check for a CloudNativePG Cluster, so the Job
 // may start before the database answers: its init containers fail and are
 // restarted (restartPolicy OnFailure, backoffLimit 100) until it does.
-let K = Temporal
+_Instance: *"" | "test" | "production" @tag(temporalInstance)
+let K = [if _Instance != "" {Temporals[_Instance]}, Temporal][0]
 let NS = K.namespace
 let DB = K.database
 let SA = K.serviceAccounts
@@ -280,19 +284,12 @@ let Values = {
 // Resources are each service's requests and memory limit. History holds the
 // shards' caches, and takes the most.
 let Resources = {
-	[string]: {
-		requests: {cpu: "100m", memory: *"128Mi" | string}
-		limits: memory: *"512Mi" | string
+	for S in K.services {
+		(S): {
+			requests: K.requests.server[S]
+			limits: memory: [if S == "history" {"2Gi"}, if S == "matching" {"1Gi"}, "512Mi"][0]
+		}
 	}
-	frontend:            _
-	"internal-frontend": _
-	history: {
-		requests: memory: "512Mi"
-		limits: memory:   "2Gi"
-	}
-	matching: requests: memory: "256Mi"
-	matching: limits: memory:   "1Gi"
-	worker: _
 }
 
 // ChartJob is the name the chart gives the schema Job without hooks,
@@ -366,10 +363,37 @@ let Principal = {
 	out: "\(Istio.trustDomain)/ns/\(NS)/sa/\(sa)"
 }
 
-// A cluster that names temporal sets its pin (clusters.cue); the component
+// KeysVolume is what the frontend of an instance for projects fetches the
+// issuers' keys with (Auth.issuers), each source in a directory of its own
+// under Auth.keysDir: the platform's private root, the pod's own token for the
+// API server with the root of that, and the live root of Agent Substrate's
+// identity service. The kubelet renews each, and the server reads them again at
+// each fetch. The token holds no right of its own: every ServiceAccount may read
+// the API server's keys (system:service-account-issuer-discovery).
+let KeysVolume = {
+	name: "token-issuers"
+	projected: sources: [
+		{configMap: {
+			name: PrivateCA.bundle
+			items: [{key: PrivateCA.bundleKey, path: "platform/\(PrivateCA.bundleKey)"}]
+		}},
+		{serviceAccountToken: {path: "kubernetes/token", expirationSeconds: 3600}},
+		{configMap: {
+			name: "kube-root-ca.crt"
+			items: [{key: "ca.crt", path: "kubernetes/ca.crt"}]
+		}},
+		if Takes.substrate {clusterTrustBundle: {
+			signerName: Substrate.signers.serviceDNS
+			labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+			path: "substrate/ca.pem"
+		}},
+	]
+}
+
+// A cluster that names an instance sets its pin (clusters.cue); the component
 // renders only where it is set, so cue vet, which evaluates it for marina,
 // passes on a cluster that does not take it.
-holos: spec: tasks: {if Cluster.pins.temporal != _|_ {(#HelmTasks & {
+holos: spec: tasks: {if K.pinned {(#HelmTasks & {
 	namespace: NS
 	chart:     K.chart
 	values:    Values
@@ -401,6 +425,18 @@ holos: spec: tasks: {if Cluster.pins.temporal != _|_ {(#HelmTasks & {
 			{op: "remove", path: "/spec/ttlSecondsAfterFinished"},
 			{op: "replace", path: "/spec/template/spec/serviceAccountName", value: SA.namespaces},
 			{op: "replace", path: "/metadata/annotations/\(strings.Replace(Wave, "/", "~1", -1))", value: "2"},
+		])
+	}, if len(Auth.issuers) > 0 {
+		// The frontend alone checks tokens, so it alone knows the issuers.
+		target: {
+			group: "apps"
+			kind:  "Deployment"
+			name:  K.frontend.service
+		}
+		patch: yaml.Marshal([
+			{op: "add", path: "/spec/template/spec/volumes/-", value: KeysVolume},
+			{op: "add", path: "/spec/template/spec/containers/0/volumeMounts/-", value: {name: KeysVolume.name, mountPath: Auth.keysDir, readOnly: true}},
+			{op: "add", path: "/spec/template/spec/containers/0/env/-", value: {name: "HOLOS_TOKEN_ISSUERS", value: json.Marshal(Auth.issuers)}},
 		])
 	}]
 }).tasks
@@ -460,7 +496,7 @@ _Resources: #Resources & {
 			// 2Gi limit.
 			postgresql: parameters: max_connections: "250"
 			resources: {
-				requests: {cpu: "100m", memory: "512Mi"}
+				requests: K.requests.database
 				limits: memory: "2Gi"
 			}
 		}

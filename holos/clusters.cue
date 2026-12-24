@@ -815,14 +815,36 @@ import (
 	//     it, such as those of holos-run/capabilities (Capabilities_And_Controls).
 	//     No project may opt in, and no project's people may call it. Its
 	//     namespace, host names, clients, token audience and permissions
-	//     attribute are its own, so a shared one can come beside it later, and
-	//     neither accepts a token of the other.
+	//     attribute are its own, so the instances for projects stand beside it
+	//     (below), and none accepts a token of another.
 	//
 	// It is chosen once: the two have different names, so a change makes a new,
 	// empty server.
 	temporal: instance: *"shared" | "system"
 	if temporal.instance == "system" && !list.Contains(components, "temporal") {
 		_temporal: "\(name) sets temporal.instance to system but does not name temporal (clusters.cue)"
+	}
+
+	// The two instances for projects, test and production, are components of
+	// their own, temporal-test and temporal-production, beside temporal or
+	// without it (Temporals, components/temporal.cue). Each sets its own pin,
+	// with a server of 1.33.0 or later: the distro's build of that release is
+	// the first that knows more than one issuer of tokens, and an older one
+	// would refuse every worker and app.
+	_temporalProjects: "names each Temporal instance for projects with its pin"
+	for COMPONENT, PIN in {"temporal-test": "temporalTest", "temporal-production": "temporalProduction"} if list.Contains(components, COMPONENT) {
+		if pins[PIN] == _|_ {
+			_temporalProjects: "\(name) names \(COMPONENT) but sets no pins.\(PIN) (pins/\(name).cue)"
+		}
+		if pins[PIN] != _|_ {
+			let TV = [for V in strings.Split(strings.Split(pins[PIN].server, "-")[0], ".") {strconv.Atoi(V)}]
+			if TV[0] < 1 || (TV[0] == 1 && TV[1] < 33) {
+				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server), which knows one issuer of tokens: pin 1.33.0-holos.1 or later (pins/\(name).cue)"
+			}
+		}
+		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
+			_temporalProjects: "\(name) names \(COMPONENT) but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
+		}
 	}
 
 	// A cluster that names render-worker names temporal, whose namespace Job

@@ -567,6 +567,12 @@ registryLevels: [
 		// Temporal namespace of their own. Only a cluster that names it, with
 		// its pin, takes it.
 		{name: "temporal", priority: "optional"},
+		// temporal-test and temporal-production are the same component for the
+		// two instances for projects (Temporals): a server each, beside
+		// temporal's or without it. They need what temporal needs. Only a
+		// cluster that names one, with its pin, takes it.
+		{name: "temporal-test", component: "temporal", priority: "optional", parameters: temporalInstance: "test"},
+		{name: "temporal-production", component: "temporal", priority: "optional", parameters: temporalInstance: "production"},
 		// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
 		// from its own OCI chart, which Argo CD neither prunes nor deletes. It
 		// needs nothing, and comes before the controller and the

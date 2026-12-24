@@ -523,14 +523,18 @@ The Temporal server image is not from a fork. It is upstream's
 `temporalio/server` of the same release with one file changed: the
 `temporal-server` binary, built from `images/temporal-server`, a Go module of
 its own, whose `main.go` is upstream's `cmd/server/main.go` at the version its
-`go.mod` requires, go.temporal.io/server v1.32.2, but for two statements: one
-wraps the configured Authorizer in the member authorizer, and one wraps the
+`go.mod` requires, go.temporal.io/server v1.33.0, but for three statements: one
+wraps the configured Authorizer in the member authorizer; one wraps the
 configured ClaimMapper so the authorizer can restrict the render hook's
-client to signal-with-start (`authorizer.go`;
-[holos/README.md](../holos/README.md), Temporal). The binary is built as
-upstream builds it, with go1.26.10, `CGO_ENABLED=0` and `-s -w`, against
-the same module versions. The `Dockerfile` copies it over upstream's in
-`temporalio/server:1.32.2`, pinned by index digest, so the user, the working
+client to signal-with-start (`authorizer.go`); and one makes that ClaimMapper
+from the issuers in `HOLOS_TOKEN_ISSUERS`, where the variable is set
+(`issuers.go`; [holos/README.md](../holos/README.md), Temporal). With the
+variable unset the server takes its keys as upstream's does. The binary is
+built as upstream builds it, with go1.27.5, `CGO_ENABLED=0`, `-s -w` and the
+tag `disable_grpc_modules`, against the same module versions. `go.mod` pins
+`go.temporal.io/auto-scaled-workers` at the commit upstream's binary has: the
+server's own `go.mod` asks for less, with which 1.33.0 does not compile. The `Dockerfile` copies it over upstream's in
+`temporalio/server:1.33.0`, pinned by index digest, so the user, the working
 directory, the entrypoint and every other file are upstream's. It builds
 with `-trimpath -buildvcs=false`, so the binary's build information
 (`go version -m`) records no git revision or time; the image's
@@ -556,7 +560,7 @@ tag. Helm wants a chart version without the `v`. At the pins above they are
 `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
-`1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
+`1.33.0-holos.1`: upstream's release, which upstream tags its own image with,
 and the distro's build of it, the number in `images/temporal-server/VERSION`.
 `n` starts at 1 for each upstream release and goes up by one, in the same
 pull request, whenever the module or its `Dockerfile` changes with no new
@@ -608,7 +612,7 @@ says there:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
-  -f temporal_server_version=1.32.2-holos.1
+  -f temporal_server_version=1.33.0-holos.1
 ```
 
 The render worker image ([`docs/render-worker.md`](render-worker.md)) is

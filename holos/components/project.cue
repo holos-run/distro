@@ -187,7 +187,12 @@ Projects: {
 		// each is an Application in argocd, as a project's is. The whole
 		// registry, not a cluster's list (clusterRegistry), so a name is
 		// reserved whether or not a cluster takes it.
-		for C in registry {(C.name): true}
+		//
+		// The Temporal instances for projects are the exception, reserved only
+		// where a cluster takes them, as their hosts are: this list is in the
+		// admission policies of a cluster's claims, and a cluster that names
+		// neither keeps the policies it has.
+		for C in registry if !list.Contains(["temporal-test", "temporal-production"], C.name) || list.Contains(Cluster.components, C.name) {(C.name): true}
 
 		// The platform's namespaces that are not a component's name, from
 		// their definitions where one names them, and the rest, which a
