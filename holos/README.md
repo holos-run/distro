@@ -1654,6 +1654,10 @@ as root and has every project's log, and a flood of metrics must not stop it.
 - **The keys.** Its pods start when `telemetry-reader` has written the ConfigMap
   `token-keys`, and it reads the keys again when they change.
 
+A `Workload` needs nothing for this: Agent Substrate puts its token on each request, and
+its containers have the address in the standard variables
+([Workloads on Agent Substrate](../docs/project-capabilities.md#workloads-on-agent-substrate)).
+
 An ordinary pod gets a token for the door from a projected volume. The kubelet
 replaces the token before it expires, and OpenTelemetry's libraries take a header
 as fixed text. So a small collector beside the app reads the file, and the app
