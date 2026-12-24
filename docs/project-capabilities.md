@@ -250,13 +250,15 @@ RustFS ends, it starts again by itself in a few seconds, and nothing is lost. If
 store crashes while it is awake, it goes back to what was saved last, and each of
 its buckets has the condition `DataLost` with the time.
 
-**When a sleep is safe.** This holds for the search indexes and the workloads too. A
-sleep first saves on the node, so a wake waits for nothing. Substrate then stores the
-copy, which begins 2 seconds later (`--snapshot-upload-delay` of `atelet`,
-`components/substrate/substrate.cue`) and takes from under a second to about 20
-seconds. A store that crashes in that time waits for the copy, with the reason
-`StoreSaving` or `Saving`, and is then repaired. Only the loss of its worker or its
-node in that time loses what the sleep saved.
+**When a sleep is safe.** This holds for the search indexes too. A sleep first saves
+on the node. Substrate then stores the copy, which begins 2 seconds later
+(`--snapshot-upload-delay` of `atelet`, `components/substrate/substrate.cue`) and
+takes from under a second to about 20 seconds. A request in that time waits until the
+copy is stored, for at most 30 seconds, and then wakes the store. So a crash after a
+wake never loses what the sleep saved. Two faults still do: the loss of the node before
+the copy is stored, and an object store that takes no copy for those 30 seconds,
+when the store crashes after it was woken without one. The controller logs `wake an
+actor whose last sleep is not stored yet` then.
 
 The Holos API has buckets of its own, with another store, the actor `rustfs`. A
 project may have both.
@@ -267,7 +269,6 @@ project may have both.
 | --- | --- |
 | A bucket has no state | `kubectl -n capabilities logs deploy/capabilities-controller` |
 | `Creating`, `StoreStarting` | the message, then whether Substrate's workers have room for the store |
-| `Creating`, `StoreSaving` | nothing, for up to 7 minutes: the store crashed, and waits for the copy of its last sleep. Then the logs of `atelet` in `ate-system` |
 | `Failed`, `StoreCrashed` | the store crashed twice in ten minutes. It is tried again by itself |
 | `Failed`, `StoreKeyMissing` | the Secret `bucket-store-<project>` is gone. No new key opens the store: delete all the buckets of the project and make them again, without their files |
 
@@ -305,7 +306,6 @@ last, and the object has the condition `DataLost` with the time.
 | What you see | Look at |
 | --- | --- |
 | `Creating`, `Starting` | the message, then whether Substrate's workers have room. A first start takes some minutes, and two start at a time |
-| `Creating`, `Saving` | nothing, for up to 7 minutes: it crashed, and waits for the copy of its last sleep |
 | `Failed`, `Crashed` | it crashed twice in ten minutes. It is tried again by itself. Its documents may need a larger size |
 | `Failed`, `LoginsMissing` | the Secret `search-index.<project>.<name>` is gone. No new login opens it: delete the search index and make it again, without its documents |
 

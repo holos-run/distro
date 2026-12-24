@@ -613,11 +613,11 @@ let Patches = [
 	// atelet, on a cluster whose stores of project data sleep
 	// (components/capabilities.cue): it stores an actor's snapshot 2 seconds
 	// after the actor went to sleep, and not after upstream's 5 minutes. Until
-	// then the snapshot is on the node alone, and what the sleep saved goes
-	// with the worker or the node. A store that crashes is repaired only once
-	// the snapshot is stored (docs/project-capabilities.md). A wake does not
-	// wait for it, and the actors that sleep there do so once in 5 minutes at
-	// most, so the uploads are hardly more.
+	// then the snapshot is on the node alone, and Substrate stores none of an
+	// actor that crashed. So capabilities-controller wakes a store of data only
+	// once its last snapshot is stored, and a request waits for this delay
+	// (docs/project-capabilities.md). The actors that sleep there do so once in
+	// 5 minutes at most, so the uploads are hardly more.
 	if list.Contains(Cluster.components, "capabilities") {
 		(#AppendArgs & {
 			kind:      "DaemonSet"

@@ -329,8 +329,8 @@ pins: marina: {
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "3f51e23"
-			digest:  "sha256:9839fe84e85ec1b3b274dcdf998128745d294daa2fe76394612829785fe36c58"
+			version: "4efefb8"
+			digest:  "sha256:0136150ed4ed3c0015d5225c5ecb99adba7e0b83b49be5eb4efcd6decb77a4a1"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
