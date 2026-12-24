@@ -11,7 +11,7 @@ import (
 // that is claimed in the console.
 //
 // kagent's controller needs four things in a project: rights there, a worker
-// pool, a harness, and the project on the list that it follows. They are the kit
+// pool, a harness, and the project on the list that it follows. They are in the kit
 // of the capability agents, which capabilities-projects puts in place in this
 // order (Capabilities.projects):
 //
@@ -22,6 +22,8 @@ import (
 //   - The placeholder WorkerPool, which a Harness names, and the project's own
 //     worker pool in ate-workers, as a claim's (Kagent.pools). Its class and its
 //     size are the cluster's (agents.workers, clusters.cue).
+//   - On a cluster that takes metrics and traces, the EgressPolicy by which its
+//     agents send them (Kagent.telemetry).
 //   - The Harness of each entry of the platform's list that the project may use
 //     (Harnesses). A project claimed in Git that opts in with kagent: true has all
 //     of these from Git already (Kagent.claims), so the kit leaves it out.
@@ -37,6 +39,7 @@ import (
 Kagent: {
 	projects: {
 		let Pins = Cluster.pins.kagent
+
 		// enabled is whether the cluster names the workers of such projects.
 		enabled: Takes.kagent && Cluster.agents != _|_
 
@@ -145,6 +148,14 @@ if Kagent.projects.enabled {
 			[for N, COUNT in W.projects {
 				(Workers & {replicas: COUNT}).out
 				projects: [N]
+			}],
+			[if K.telemetry.enabled {
+				resource: "egresspolicies"
+				object: {
+					apiVersion: "\(P.kinds.group)/\(P.kinds.version)"
+					kind:       "EgressPolicy"
+					(K.telemetry.#Policy & {project: Project}).out
+				}
 			}],
 			[for _, E in Harnesses.entries if E.enabled {
 				resource: "harnesses"

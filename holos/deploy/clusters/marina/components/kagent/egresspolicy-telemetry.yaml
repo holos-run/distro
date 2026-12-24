@@ -1,0 +1,16 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  labels:
+    holos.run/project: tax-assistant
+  name: telemetry
+  namespace: tax-assistant
+spec:
+  destinations:
+  - authentication:
+      actorJwt:
+        audiences:
+        - opentelemetry-gateway.opentelemetry-collector.svc.cluster.local
+      header: Authorization
+      prefix: 'Bearer '
+    origin: http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318

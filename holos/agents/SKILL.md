@@ -22,10 +22,16 @@ List the harnesses and the models of the project:
 ```bash
 kubectl -n my-project get harnesses
 kubectl -n my-project get modelconfigs
+kubectl -n my-project get egresspolicies
 ```
 
 Use a harness from the list. If there is no `ModelConfig`, the project needs the
 capability `model-access` first.
+
+If there is an egress policy `telemetry`, name it in `egressPolicyRefs`, as below. By it
+the agent's metrics and traces reach the platform, and the agent works without it too.
+If there is none, leave `egressPolicyRefs` out: an agent that names a policy which is not
+there does not become ready.
 
 ## Make or change one
 
@@ -38,6 +44,8 @@ metadata:
 spec:
   harnessRef:
     name: kagent
+  egressPolicyRefs:
+    - name: telemetry
   template:
     inline:
       description: Answers questions about the project.

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ddc0b8f9ae4048c35064355ce14835e28f16076383125b63a94992e93967ecea",
+  "tree": "ff9fbde30a8eaf80044fd5dd3031000ece2049cce978ecaa1843685838eda949",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -11774,7 +11774,7 @@
     {
       "path": "clusters/marina/components/kagent/clusterrole-kagent-harnesses-view.yaml",
       "digest": {
-        "sha256": "e9d05dfb8f84f5f7ab505d77e8bfd38fac5731b9d9562e84b11751d6c33d22c4"
+        "sha256": "01d1d030cebf9408adf0c0831d14de089a43caf49b143811327abf8ed8411450"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11868,6 +11868,14 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kagent/egresspolicy-telemetry.yaml",
+      "digest": {
+        "sha256": "72001da0acc123f13870ae497dfb044c5d8bb779249fc019aa901a99a7b3f235"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
       "path": "clusters/marina/components/kagent/externalsecret-kagent-db-users.yaml",
       "digest": {
         "sha256": "3d90d5294b0da60d94ca045cf961843afbecebafced00d1bed8e39f46e643383"
@@ -11910,7 +11918,7 @@
     {
       "path": "clusters/marina/components/kagent/harness-claude.yaml",
       "digest": {
-        "sha256": "36d0abd9bcb552b93680a165b60be74c9ddedf66f054c08095417ce56fd1da5b"
+        "sha256": "402486fc7bcf05bf378c253e0f061259d547924c59800283a4c5988869ba3177"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -11918,7 +11926,7 @@
     {
       "path": "clusters/marina/components/kagent/harness-kagent.yaml",
       "digest": {
-        "sha256": "b75d786cfaa343d355e29d64ae2125972a98a989be9f19dbe11a380dff6dbb72"
+        "sha256": "726473a0a822c81d75b263d27cfaac620a6b5e3c84f58e919d89b48db5fbfd48"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"

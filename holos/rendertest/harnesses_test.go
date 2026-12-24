@@ -78,7 +78,13 @@ func TestHarnessEntry(t *testing.T) {
 		t.Fatalf("tax-assistant gets the harnesses %v, want %v", got, want)
 	}
 	acme := claim["acme"]
+	// Its agents send their metrics and traces, as those of every entry.
+	env := field(claim["kagent"], "spec", "env")
+	if env == nil {
+		t.Error("the harness kagent has no environment for metrics and traces")
+	}
 	want := map[string]any{
+		"env":      env,
 		"byo":      map[string]any{},
 		"workload": map[string]any{"image": "registry.example.com/acme" + harnessDigest, "command": []any{"/acme"}},
 		"substrate": map[string]any{
@@ -107,6 +113,69 @@ func TestHarnessEntry(t *testing.T) {
 	}
 	if !strings.Contains(mustJSON(t, guard), `\"claude\"`) {
 		t.Error("the guard gives up the name of an entry that is off")
+	}
+}
+
+// TestHarnessTelemetry checks that the agents of marina's harnesses send to the
+// door for metrics and traces, and that the token which the policy puts on the
+// request is one that the door takes. On a cluster without the door a harness has no
+// environment, and there is no policy.
+func TestHarnessTelemetry(t *testing.T) {
+	const host = "opentelemetry-gateway.opentelemetry-collector.svc.cluster.local"
+	kagent := committed(t, "kagent")
+	policy := findKind(t, kagent, "EgressPolicy", "telemetry")
+	want := []any{map[string]any{
+		"origin": "http://" + host + ":4318",
+		"authentication": map[string]any{
+			"header": "Authorization", "prefix": "Bearer ",
+			"actorJwt": map[string]any{"audiences": []any{host}},
+		},
+	}}
+	if got := mustJSON(t, field(policy, "spec", "destinations")); got != mustJSON(t, want) {
+		t.Errorf("the policy leads to %s, want %s", got, mustJSON(t, want))
+	}
+	if !strings.Contains(mustJSON(t, committed(t, telemetryGateway)), host) {
+		t.Errorf("the door does not take the audience %s", host)
+	}
+	harnesses := 0
+	for _, h := range ofKind(kagent, "Harness") {
+		if meta(h)["namespace"] == "kagent" {
+			continue
+		}
+		harnesses++
+		env := map[string]string{}
+		list, _ := field(h, "spec", "env").([]any)
+		for _, e := range list {
+			env[fmt.Sprint(field(e.(map[string]any), "name"))] = fmt.Sprint(field(e.(map[string]any), "value"))
+		}
+		if got, want := env, map[string]string{
+			"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":  "http://" + host + ":4318/v1/traces",
+			"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "http://" + host + ":4318/v1/metrics",
+			"OTEL_EXPORTER_OTLP_PROTOCOL":         "http/protobuf",
+			"OTEL_EXPORTER_OTLP_HEADERS":          "Authorization=Bearer%20kagent-credential-injected",
+		}; !maps.Equal(got, want) {
+			t.Errorf("the harness %v has the environment %v, want %v", meta(h)["name"], got, want)
+		}
+	}
+	if harnesses == 0 {
+		t.Error("marina has no harness of a claim")
+	}
+}
+
+// TestHarnessNoTelemetry is TestHarnessTelemetry on a cluster without the door.
+func TestHarnessNoTelemetry(t *testing.T) {
+	needsCue(t)
+	clusters, err := os.ReadFile("../clusters.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	without := regexp.MustCompile(`(?m)^\s*"opentelemetry-gateway",\n`).ReplaceAllString(string(clusters), "")
+	if without == string(clusters) {
+		t.Fatal("no cluster takes the door")
+	}
+	harnesses, _ := harnessRender(t, map[string]string{"clusters.cue": without})
+	if harnesses["tax-assistant"]["kagent"] == nil || field(harnesses["tax-assistant"]["kagent"], "spec", "env") != nil {
+		t.Errorf("without the door a harness is %s", mustJSON(t, harnesses["tax-assistant"]["kagent"]))
 	}
 }
 

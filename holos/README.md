@@ -1698,13 +1698,39 @@ The sidecar sends by HTTP, since `bearertokenauth` refuses gRPC without TLS of i
 own. The app and the sidecar share a token, so nothing between the two is checked,
 and nothing has to be: the token is the project's.
 
+##### Agents of kagent
+
+An agent on a harness of the platform's list sends its metrics and traces when its
+`Agent` names the egress policy `telemetry`:
+
+```yaml
+spec:
+  egressPolicyRefs:
+    - name: telemetry
+```
+
+- **The harness** has the address of the door in its environment, and a placeholder
+  for the token (`Kagent.telemetry`, `components/kagent.cue`). The program in the
+  sandbox never has the token.
+- **The policy** puts the agent's own token in the placeholder's place on the way out.
+  Each project with agents has the policy: a claim with `kagent: true` from Git, and
+  one that turned agents on from `capabilities-projects`.
+- **An agent that does not name it** answers as before. The door refuses its records
+  with 401 and logs a warning for each request.
+- **An agent that names it where there is no such policy** does not become ready.
+- **Not covered:** the agents of the Claude agent stack
+  ([docs/claude-agent-stack.md](../docs/claude-agent-stack.md)), whose graph makes a
+  harness of its own, and a harness that a project makes. A project's harness can take
+  the same four variables.
+
 #### Bumping the logs
 
 Set the cluster's `victoriaLogs` or `openTelemetryCollector` pin to the new
 version and its image's index digest, and read the release notes: the collector
 renames settings between minor releases, and VictoriaLogs' fields come from its
 flag `-opentelemetry.consistentPrefix`. `opentelemetry-gateway` takes the same
-collector. Then vet, render, and run the new collector on the sample logs and on
+collector. It counts with the processor `batch`, which the collector calls
+deprecated, so look whether the new version still has it. Then vet, render, and run the new collector on the sample logs and on
 the sample tokens:
 
 ```sh
