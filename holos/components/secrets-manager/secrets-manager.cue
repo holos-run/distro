@@ -63,11 +63,11 @@ let SMB = PlatformAuthenticator.secretsManager
 // holos-run/secrets-manager, unmodified, each base's resource files without
 // its kustomization.yaml. config/crd/bases as crd/, config/rbac as rbac/, and
 // config/policy as policy/, without params.yaml, the base's example param,
-// which this component writes from SecretsManager.rbac.param. config/deploy
-// and config/monitoring are not vendored: the controller's Deployment and
-// RBAC are written here, as the console's are, so they carry the
-// distribution's names and the mesh's needs, and the platform has no
-// Prometheus Operator.
+// which this component writes from SecretsManager.rbac.param. config/monitoring
+// is monitoring/, rendered on a cluster with a Prometheus (Monitoring).
+// config/deploy is not vendored: the controller's Deployment and RBAC are
+// written here, as the console's are, so they carry the distribution's names and
+// the mesh's needs.
 //
 // 0.22.0's, from commit c4a8e49, vendored before the tag is pushed and as
 // the release ships it. Diff vendor/0.22.0 against the v0.22.0 tag, and
@@ -91,6 +91,9 @@ let SMB = PlatformAuthenticator.secretsManager
 //	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
 //	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
+//	monitoring/console_prometheus_rule.yaml      sha256:fec27ced07ab722cc640abaa96e08582669d0b54ad4f1ac7f3f990e5e152a49e
+//	monitoring/prometheus_rule.yaml              sha256:d517330526f04c17ca4d31696d96752af83c521447bae3f9447bb6c5a3a3b4f4
+//	monitoring/service_monitor.yaml              sha256:ee5e3a2effba4fdab9bd1be500ae7f304f4bd6f3069327486f66b1a96fab8d28
 //
 // 0.23.1's, from commit 02baf54, the v0.23.1 tag's, the same files as
 // 0.23.0's, which first added the console's Secrets ClusterRole to the
@@ -112,6 +115,9 @@ let SMB = PlatformAuthenticator.secretsManager
 //	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
 //	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
+//	monitoring/console_prometheus_rule.yaml      sha256:fec27ced07ab722cc640abaa96e08582669d0b54ad4f1ac7f3f990e5e152a49e
+//	monitoring/prometheus_rule.yaml              sha256:d517330526f04c17ca4d31696d96752af83c521447bae3f9447bb6c5a3a3b4f4
+//	monitoring/service_monitor.yaml              sha256:ee5e3a2effba4fdab9bd1be500ae7f304f4bd6f3069327486f66b1a96fab8d28
 let Vendor = "vendor/\(SM.version)"
 
 // Before 0.22.0 (SecretsManager.rbac) the component is CUE resources alone.
@@ -140,6 +146,7 @@ let Files = #FileTasks & Artifact & {
 		"policy/rolebinding_provenance",
 		"policy/rolebinding_subjects",
 		"policy/rolebinding_update",
+		if Monitoring.enabled for F in ["service_monitor", "prometheus_rule", "console_prometheus_rule"] {"monitoring/\(F)"},
 	] {"\(Vendor)/\(F).yaml"}]
 
 	patches: [{
@@ -293,10 +300,25 @@ let Artifact = {
 		}
 
 		Service: (Name): {
-			metadata: namespace: NS
+			metadata: {
+				namespace: NS
+				if Monitoring.enabled {labels: Labels}
+			}
 			spec: {
 				selector: Labels
 				ports: [{name: "http", port: SM.port, targetPort: "http"}]
+			}
+		}
+
+		// The console's metrics, on a cluster with a Prometheus. The release
+		// has none for the console, only for the controller (monitoring/).
+		if Monitoring.enabled {
+			ServiceMonitor: (Name): {
+				metadata: namespace: NS
+				spec: {
+					selector: matchLabels: Labels
+					endpoints: [{port: "http"}]
+				}
 			}
 		}
 
@@ -570,8 +592,9 @@ let Artifact = {
 			}
 			// Reading the controller's metrics, which it serves over HTTPS
 			// only to a bearer token the API server authenticates and
-			// authorizes for get on /metrics. The platform has no
-			// Prometheus Operator, so nothing is bound to it yet.
+			// authorizes for get on /metrics. Nothing is bound to it here:
+			// the platform's Prometheus has the right from its own role
+			// (components/kube-prometheus-stack).
 			ClusterRole: "\(RBAC.controller.name)-metrics-reader": rules: [{
 				nonResourceURLs: ["/metrics"]
 				verbs: ["get"]
@@ -657,9 +680,18 @@ let Artifact = {
 			}
 
 			// Both replicas' metrics, over HTTPS, for a scraper in the
-			// cluster.
+			// cluster, with the labels that the release's ServiceMonitor
+			// selects it by.
 			Service: (RBAC.controller.name): {
-				metadata: namespace: NS
+				metadata: {
+					namespace: NS
+					if Monitoring.enabled {
+						labels: {
+							"app.kubernetes.io/name":      Name
+							"app.kubernetes.io/component": "controller"
+						}
+					}
+				}
 				spec: {
 					selector: RBAC.controller.labels
 					ports: [{name: "https", port: ControllerPorts.https, targetPort: "https"}]

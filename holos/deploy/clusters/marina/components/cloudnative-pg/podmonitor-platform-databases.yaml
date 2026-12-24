@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: platform-databases
+  namespace: cnpg-system
+spec:
+  namespaceSelector:
+    matchNames:
+    - keycloak
+    - quay
+    - ate-system
+    - temporal-system
+    - coder
+  podMetricsEndpoints:
+  - port: metrics
+  podTargetLabels:
+  - cnpg.io/cluster
+  selector:
+    matchLabels:
+      cnpg.io/podRole: instance

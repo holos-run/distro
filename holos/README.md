@@ -1209,6 +1209,8 @@ entries have no hand step.
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
+| `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1319,6 +1321,134 @@ kubectl get apiservice v1beta1.metrics.k8s.io
 kubectl top nodes
 ```
 
+### Monitoring
+
+`kube-prometheus-stack` is the platform's monitoring: it collects the metrics
+of the cluster and of the platform's components, and raises an alert when
+something is wrong. marina takes it. A cluster names it together with
+`prometheus-operator-crds`, which holds its CRDs and syncs early, before the
+first component that renders a monitor, and sets the pin
+`kubePrometheusStack`; `cue vet` refuses one without the others
+(`clusters.cue`). `Monitoring` (`components/monitoring.cue`) holds the names.
+
+- **What runs.** In `monitoring`: the Prometheus Operator, one Prometheus,
+  `platform`, one Alertmanager, `platform`, and kube-state-metrics. In
+  `node-exporter`, a privileged namespace of its own, node-exporter on every
+  node, behind kube-rbac-proxy, since it listens on the node's address. The
+  chart's Grafana is off.
+- **What it watches.** The kubelets, the API server, CoreDNS, the nodes, and
+  each component that renders a ServiceMonitor or a PodMonitor beside what it
+  selects, under `if Monitoring.enabled`: CloudNativePG's operator and the
+  platform's own databases, External Secrets, Keycloak, the Secrets Manager and
+  Agent Substrate. Prometheus reads the monitors and rules of the namespaces in
+  `Monitoring.namespaces` alone, which are the platform's, so a project's
+  people cannot change what it does. A component that adds a namespace adds it
+  to that list; `TestMonitoringNamespaces` (`holos/rendertest`) fails until it
+  does.
+- **What it does not watch.** Talos serves the scheduler's and the controller
+  manager's metrics on the node's loopback alone and etcd's nowhere, and there
+  is no kube-proxy, so the default rules for the four are off. Temporal's
+  metrics port, Substrate's credential provider, which upstream's policy leaves
+  out, and every component not named above, such as cert-manager, Istio, Argo CD,
+  Cilium, RustFS and Quay, are not scraped yet. The default rules still watch
+  the pods and volumes of them all.
+- **What the operator may do.** It reads monitors and rules in every
+  namespace. It writes Secrets, ConfigMaps, StatefulSets and Services in
+  `monitoring`, and the kubelets' Service and EndpointSlices in `kube-system`,
+  and nowhere else: a patch takes the chart's cluster-wide rules for them out
+  of its ClusterRole. It runs a Prometheus or an Alertmanager only in
+  `monitoring`.
+- **Who reaches it.** Neither Prometheus nor Alertmanager has a sign-in, so
+  neither has a route, and the namespace's `NetworkPolicy`s admit its own pods
+  alone. The operator's port, 10250, is open to any source, for the API
+  server's calls of the webhook, and serves the operator's metrics too. A platform engineer uses
+  `kubectl port-forward`, below.
+
+The settings are the cluster's `monitoring` block in `clusters.cue`, with these
+defaults:
+
+```cue
+clusters: marina: monitoring: {
+	metrics: {
+		retentionDays: 15
+		volumeSize:    "50Gi"
+		memory: {request: "2Gi", limit: "4Gi"}
+	}
+	alerts: volumeSize: "1Gi"
+}
+```
+
+Prometheus drops its oldest metrics after `retentionDays`, or sooner when they
+fill 85% of the volume, so a full volume does not stop it. Both volumes are on
+the cluster's default class. A volume of a StatefulSet does not grow with
+`volumeSize`: expand its claim too.
+
+#### Where the alerts go
+
+With no `alerts.receiver`, an alert fires and Alertmanager lists it, but nobody
+is told. To send the alerts to a Slack channel or an email address:
+
+1. Make a platform secret named `alertmanager-receiver` in the Secrets Manager,
+   in the platform's management project, with the key `url`, a Slack incoming
+   webhook's URL, or `password`, the SMTP password. Without it, a cluster that
+   names a receiver has a `Degraded` `kube-prometheus-stack`, which holds back
+   the components after it at a bootstrap, so make it as soon as
+   `secrets-manager` is up.
+2. Name the receiver in `clusters.cue`, then render and merge:
+
+   ```cue
+   clusters: marina: monitoring: alerts: receiver: slack: {}
+   ```
+
+   ```cue
+   clusters: marina: monitoring: alerts: receiver: email: {
+       to:        "platform@example.com"
+       from:      "alerts@example.com"
+       smarthost: "smtp.example.com:587"
+       username:  "alerts@example.com"
+   }
+   ```
+
+External Secrets copies the secret to `monitoring`, and Alertmanager reads the
+key from a file, so the key is in no configuration. Alerts of severity `info`,
+`Watchdog`, which always fires, and `InfoInhibitor` are listed and not sent.
+
+#### Checking the monitoring
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n monitoring get prometheus,alertmanager,pods
+```
+
+Prometheus, at http://localhost:9090, and in a second terminal Alertmanager, at
+http://localhost:9093:
+
+```sh
+kubectl -n monitoring port-forward svc/platform-prometheus 9090
+```
+
+```sh
+kubectl -n monitoring port-forward svc/platform-alertmanager 9093
+```
+
+The targets that are down, and the alerts that fire, of which `Watchdog` is
+always one:
+
+```sh
+curl -sG localhost:9090/api/v1/query --data-urlencode 'query=up == 0' | jq -c '.data.result[].metric'
+curl -s localhost:9090/api/v1/alerts | jq -r '.data.alerts[] | select(.state == "firing") | .labels.alertname' | sort | uniq -c
+```
+
+#### Bumping the monitoring
+
+Set the cluster's `kubePrometheusStack` pin to the chart's new version, the
+`prometheus-operator-crds` chart of the same operator release, and the version
+and index digest of each image the chart names. Read the chart's `values.yaml`
+against the component's values, vet and render. A chart that moves the rules of
+the operator's ClusterRole fails the render, which names the patch: read the
+new rules, then set the indexes in `NamespacedRules`
+(`components/kube-prometheus-stack`).
+
 ### Admission webhooks
 
 Every webhook configuration names its webhook's Service by the `service:`
@@ -1337,10 +1467,12 @@ fills its own (see Istio below). CloudNativePG and External Secrets would
 fill their own too, each with a CA of its own, and are told not to
 (CloudNativePG and External Secrets, below).
 
-Every webhook fails closed: while its pods are down, a request it matches is
-refused, such as any write of a cert-manager resource, a `Bundle`, an Istio
+Every webhook but the Prometheus Operator's fails closed: while its pods are
+down, a request it matches is refused, such as any write of a cert-manager resource, a `Bundle`, an Istio
 resource or a CloudNativePG resource, and any write or delete of an
-`ExternalSecret` or a store. Pods and other core objects are not matched
+`ExternalSecret` or a store. The Prometheus Operator's fails open, since the
+operator checks each `PrometheusRule` again before Prometheus loads it, and a
+rule must not hold a component's sync. Pods and other core objects are not matched
 (the sidecar injector matches only Pods that ask for a sidecar), so a
 webhook's own pods can always be restarted, and no component's objects are
 matched by a webhook its own sync brings up.
@@ -2328,8 +2460,9 @@ volume comes from the default class, `ceph-rbd`. The operator is a
 Deployment with no tolerations, so the control plane's taint keeps it, and
 every PostgreSQL pod it makes, on the workers. Its pods meet the restricted
 Pod Security standard, so `cnpg-system` needs no label. The chart's
-PodMonitor and Grafana dashboard are off, its defaults: there is no
-Prometheus Operator.
+PodMonitor is on where the cluster takes `kube-prometheus-stack`, and one more,
+`platform-databases`, scrapes the platform's own databases (Monitoring, above).
+Its Grafana dashboard is off.
 
 Its webhooks follow the platform's model (Admission webhooks, above), but
 not with the operator's own certificate. By default the operator makes a CA,
@@ -2392,8 +2525,9 @@ copies a secret from another namespace through a per-namespace store,
 controller and the webhook are one replica each, Deployments with no
 tolerations, so the control plane's taint keeps them on the workers. Their
 pods meet the restricted Pod Security standard, so `external-secrets` needs
-no label. The ServiceMonitor, the Grafana dashboard and the Bitwarden SDK
-server are off, their defaults.
+no label. The ServiceMonitor is on where the cluster takes
+`kube-prometheus-stack` (Monitoring, above). The Grafana dashboard and the
+Bitwarden SDK server are off, their defaults.
 
 Its webhook validates `ExternalSecret`s, `SecretStore`s and
 `ClusterSecretStore`s, on create, update and delete, and follows the
@@ -4150,7 +4284,11 @@ and the component is as above.
   listener for the console selects them. Metrics are HTTPS on 8443, behind
   `Service` `secrets-manager-controller`, to a token allowed `get` on
   `/metrics` (`secrets-manager-controller-metrics-reader`, bound to no one:
-  the platform has no Prometheus). In the annotations mode it writes no
+  the platform's Prometheus has the right from its own ClusterRole). Where the
+  cluster takes `kube-prometheus-stack`, the component renders a
+  `ServiceMonitor` of the console and the release's `config/monitoring`,
+  vendored as `monitoring/`: the controller's `ServiceMonitor` and the
+  `PrometheusRule`s of both. In the annotations mode it writes no
   grant, but still deletes a `RoleBinding` past its `holos.run/expires`.
   From 0.23.0, in every mode, it binds the console's rights on Secrets,
   `secrets-manager-console-secrets`, to `--console-user`, the param's
@@ -4638,7 +4776,9 @@ What it runs, in `ate-system` unless named:
   `ate-api-server-envvars` has the roles, the actor JWT issuer
   `https://idp.ate-system.svc` and the snapshot location `s3://substrate/`.
   `ate-otel-config` sets every exporter to `none` and logs to `console`:
-  there is no collector. Each workload's pod template carries
+  there is no collector. On a cluster that takes `kube-prometheus-stack` the
+  metrics' exporter is `prometheus`, so each component serves `/metrics` for the
+  `PodMonitor` `substrate` (Monitoring, above). Each workload's pod template carries
   `holos.run/config-hash`, a short digest of what it reads of these: the API
   server's of its four ConfigMaps, the connection strings' template and the
   OpenTelemetry settings; ate-controller's, atelet's, the router's and the
@@ -6989,7 +7129,8 @@ private CA, The realm and Logging in with kubectl.
   how the UI and the gateway reach it; and on
   the internal frontend's 7236, which gives admin with no Authorizer, the
   admin tools and the namespace Job's `temporal-namespaces` alone. The
-  metrics port, 9090, admits no one: no scraper runs. The UI's pods admit
+  metrics port, 9090, admits no one: the platform's Prometheus does not scrape
+  it. The UI's pods admit
   the ingress gateway's identity on 8080 alone.
 - **A claim's namespace.** A claim that opts in (`temporal: true`, A claim
   opts in to Temporal, below) has a Temporal namespace of its own name. The

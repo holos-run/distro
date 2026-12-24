@@ -74,6 +74,12 @@ PrivateCA: requesters: {
 		_rendered: Takes["temporal-worker-controller"]
 		dnsNames: ["\(TWC.webhook.service).\(TWC.namespace).svc"]
 	}
+	// The Prometheus Operator's webhook, on a cluster that names it
+	// (components/kube-prometheus-stack).
+	(Monitoring.namespace): (Monitoring.operator.certificate): {
+		_rendered: Monitoring.enabled
+		dnsNames: ["\(Monitoring.operator.name).\(Monitoring.namespace).svc"]
+	}
 	// Kargo's webhook server, on a cluster that names it (components/kargo).
 	(KG.namespace): (KG.webhook.certificate): {
 		_rendered: Takes.kargo

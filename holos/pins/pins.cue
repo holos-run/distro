@@ -459,6 +459,31 @@ import (
 		postgresql: #Version
 	}
 
+	// kubePrometheusStack is the platform's monitoring, which the
+	// prometheus-operator-crds and kube-prometheus-stack components run
+	// (components/monitoring.cue): version and digest are the
+	// kube-prometheus-stack OCI chart's, crds the prometheus-operator-crds
+	// chart's, whose CRDs are the same release of the Prometheus Operator, and
+	// images the image of each part by index digest. The chart names a version
+	// of each image, so a bump of the chart moves them all together. The chart
+	// digests are for the reader, since holos pulls a chart by version.
+	// Optional, as only a cluster that names the components pins it, and cue
+	// vet refuses one that names them without this pin (clusters.cue).
+	kubePrometheusStack?: {
+		version: #Version
+		digest:  #Digest
+		crds:    #Image
+		images: {
+			operator:         #Image
+			configReloader:   #Image
+			prometheus:       #Image
+			alertmanager:     #Image
+			kubeStateMetrics: #Image
+			nodeExporter:     #Image
+			kubeRBACProxy:    #Image
+		}
+	}
+
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds
 	// components run (components/temporal-worker-controller.cue): version is

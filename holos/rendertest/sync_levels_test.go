@@ -115,6 +115,14 @@ var syncChains = [][]string{
 	{"temporal", "render-worker"},
 	{"temporal-worker-controller-crds", "temporal-worker-controller"},
 	{"kagent-crds", "kagent"},
+	// The monitoring's kinds before the components that render a monitor, and
+	// the stack after its certificate's issuer and its volumes' class.
+	{"prometheus-operator-crds", "cloudnative-pg"},
+	{"prometheus-operator-crds", "external-secrets"},
+	{"private-ca", "kube-prometheus-stack"},
+	{"ceph-csi-rbd", "kube-prometheus-stack"},
+	// The key of the alerts' receiver is made in the Secrets Manager.
+	{"secrets-manager", "kube-prometheus-stack"},
 }
 
 // beforeClaims and afterClaims are the components on each side of every

@@ -778,6 +778,50 @@ import (
 		}
 	}
 
+	// A cluster that names kube-prometheus-stack names prometheus-operator-crds,
+	// and the other way round: the CRDs come early, before the components that
+	// render a ServiceMonitor or a PodMonitor, and nothing reads those without
+	// the stack. It also sets the pin, pins.kubePrometheusStack
+	// (components/monitoring.cue).
+	_monitoring: "names kube-prometheus-stack with its CRDs and its pin"
+	if list.Contains(components, "kube-prometheus-stack") != list.Contains(components, "prometheus-operator-crds") {
+		_monitoring: "\(name) names one of kube-prometheus-stack and prometheus-operator-crds but not both (clusters.cue)"
+	}
+	if (list.Contains(components, "kube-prometheus-stack") || list.Contains(components, "prometheus-operator-crds")) && pins.kubePrometheusStack == _|_ {
+		_monitoring: "\(name) names kube-prometheus-stack but sets no pins.kubePrometheusStack (pins/\(name).cue)"
+	}
+
+	// monitoring is what the cluster's monitoring keeps, for how long, and where
+	// the platform's own alerts go (Monitoring, components/monitoring.cue). It
+	// has an effect only on a cluster that names kube-prometheus-stack.
+	//
+	//   - metrics is Prometheus: how many days of metrics it keeps, the size of
+	//     its volume, on the default class, and its memory. It drops the oldest
+	//     metrics before the days are up when they fill 85% of the volume, so a
+	//     full volume never stops it.
+	//   - alerts is Alertmanager: the size of its volume, which keeps the
+	//     silences and what was already sent, and receiver, where the alerts of
+	//     the platform go, which is a Slack channel or an email address. A
+	//     receiver names the platform secret that holds its key, a Secret
+	//     in the platform's management project, which the platform team makes
+	//     through the secrets manager (SecretsManager.platform), and the key in
+	//     it. With no receiver the alerts still fire, and Alertmanager lists
+	//     them, but nobody is told (docs/capabilities/monitoring.md).
+	monitoring: {
+		metrics: {
+			retentionDays: int & >=1 | *15
+			volumeSize:    =~"^[1-9][0-9]+Gi$" | *"50Gi"
+			memory: {
+				request: #MemoryQuantity | *"2Gi"
+				limit:   #MemoryQuantity | *"4Gi"
+			}
+		}
+		alerts: {
+			volumeSize: #MemoryQuantity | *"1Gi"
+			receiver?:  #AlertReceiver
+		}
+	}
+
 	// The parts of the cluster's holos-controller version, for the checks below.
 	let HCV = strings.Split(pins.holosController.version, ".")
 
@@ -1500,6 +1544,26 @@ import (
 	}
 }
 
+// #AlertReceiver is where the platform's alerts go (#Cluster.monitoring): slack,
+// an incoming webhook of one Slack channel, whose URL is the key, or email,
+// through an SMTP server that takes STARTTLS, whose password is the key. secret
+// is the platform secret that holds the key and key its name in it.
+#AlertReceiver: {
+	slack!: {
+		secret: string | *"alertmanager-receiver"
+		key:    string | *"url"
+	}
+} | {
+	email!: {
+		to:        =~"^[^@[:space:]]+@[^@[:space:]]+$"
+		from:      =~"^[^@[:space:]]+@[^@[:space:]]+$"
+		smarthost: =~"^[a-z0-9.-]+:[0-9]+$"
+		username:  string
+		secret:    string | *"alertmanager-receiver"
+		key:       string | *"password"
+	}
+}
+
 // #MemoryQuantity is a memory request in binary units, as the platform
 // writes them.
 #MemoryQuantity: =~"^[1-9][0-9]*(Ki|Mi|Gi)$"
@@ -1675,6 +1739,9 @@ clusters: marina: {
 		// The PR previews controller, where its pin is set
 		// (components/pr-previews.cue, pins/marina.cue).
 		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
+		// The platform's monitoring, and its CRDs (components/monitoring.cue).
+		"prometheus-operator-crds",
+		"kube-prometheus-stack",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,

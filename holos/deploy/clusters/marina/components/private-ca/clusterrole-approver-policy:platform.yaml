@@ -12,6 +12,7 @@ rules:
         - private-ca-external-secrets
         - private-ca-istio-ingress
         - private-ca-kargo
+        - private-ca-monitoring
         - private-ca-root
         - private-ca-seabank-authenticator
         - private-ca-substrate-shim

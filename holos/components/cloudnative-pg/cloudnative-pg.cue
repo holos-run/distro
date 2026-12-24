@@ -12,8 +12,8 @@ import "encoding/yaml"
 // a Deployment that tolerates no taint, so the control plane's NoSchedule taint keeps it, and
 // every PostgreSQL pod it creates, on the workers. Its pods meet the
 // restricted Pod Security standard, so cnpg-system needs no label. The
-// chart's PodMonitor and Grafana dashboard are off by default: the cluster
-// has no Prometheus Operator.
+// chart's PodMonitor is on where the cluster has a Prometheus (Monitoring), and
+// its Grafana dashboard is off.
 let Pins = Cluster.pins.cloudNativePG
 
 // Webhook is the Service that serves both webhook configurations.
@@ -49,10 +49,34 @@ holos: spec: tasks: (#HelmTasks & {
 		// caBundle. The operator reads the variable before its ConfigMap, so
 		// it is an environment variable, not config.data.
 		additionalEnv: [{name: "WEBHOOK_CERT_DIR", value: webhookCertDir}]
+
+		// The operator's own metrics, on a cluster with a Prometheus
+		// (Monitoring). The databases' are PodMonitor platform-databases,
+		// below.
+		if Monitoring.enabled {
+			monitoring: podMonitorEnabled: true
+		}
 	}
 
 	resources: {
 		Namespace: (Webhook.namespace): _
+
+		// The metrics of the platform's own databases, which each instance
+		// serves on 9187, on a cluster with a Prometheus. One monitor for all,
+		// in the operator's namespace: a Cluster's own (enablePodMonitor) is
+		// deprecated. It names their namespaces, so a project's database is not
+		// among them.
+		if Monitoring.enabled {
+			PodMonitor: "platform-databases": {
+				metadata: namespace: Webhook.namespace
+				spec: {
+					namespaceSelector: matchNames: Monitoring.databases
+					selector: matchLabels: "cnpg.io/podRole": "instance"
+					podTargetLabels: ["cnpg.io/cluster"]
+					podMetricsEndpoints: [{port: "metrics"}]
+				}
+			}
+		}
 
 		// The webhook's serving certificate, from the private CA, for the
 		// Service's cluster name, from its entry in PrivateCA.requesters

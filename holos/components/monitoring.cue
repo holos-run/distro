@@ -1,0 +1,182 @@
+package holos
+
+import (
+	"list"
+	"strconv"
+	"strings"
+)
+
+// Monitoring is the platform's monitoring on a cluster that names
+// kube-prometheus-stack (the See_What_Runs planning project): the names that the
+// prometheus-operator-crds and kube-prometheus-stack components share with each
+// component that Prometheus scrapes. What the cluster keeps, and where its alerts
+// go, is #Cluster.monitoring (clusters.cue).
+//
+// Prometheus reads a ServiceMonitor, a PodMonitor or a PrometheusRule in a
+// namespace of the platform's (namespaces) and in no other, so nothing that a
+// project's people write changes what is scraped or which alert fires. A
+// component renders its own monitor beside what the monitor selects, under
+//
+//	if Monitoring.enabled {
+//
+// so a cluster without the stack, which has no such kind, renders none.
+//
+// To bump a cluster, set its pins.kubePrometheusStack to the chart's version, the
+// prometheus-operator-crds chart's of the same operator release (the appVersion
+// of both), and the version and index digest of each image that the chart names;
+// re-read the chart's values.yaml against the component's values; and re-render:
+// holos pulls both charts by version into the components' vendor/ caches, which
+// are committed.
+Monitoring: {
+	enabled: Takes["kube-prometheus-stack"]
+
+	// namespace holds the operator, Prometheus, Alertmanager and
+	// kube-state-metrics. It is outside the mesh, as the other webhooks'
+	// namespaces are, and Prometheus reaches a meshed pod's metrics in plain
+	// text, which ztunnel lets through where no policy says otherwise.
+	namespace: "monitoring"
+
+	// name is the Prometheus's and the Alertmanager's, and what the chart
+	// names the rest after.
+	name: "platform"
+
+	// operator is the Prometheus Operator, which serves its own webhook.
+	operator: {
+		name:        "prometheus-operator"
+		certificate: "prometheus-operator-webhook"
+		secret:      "prometheus-operator-webhook-tls"
+	}
+
+	// nodeExporter reads each node's own counters. Its pods use the node's
+	// network, processes and root filesystem, which only a privileged
+	// namespace admits, so it has a namespace of its own.
+	nodeExporter: {
+		name:      "node-exporter"
+		namespace: "node-exporter"
+	}
+
+	// The versions, from the cluster's pin, which only a cluster that names
+	// the components sets (clusters.cue): elsewhere they are left open, and
+	// the components render nothing.
+	charts: {
+		stack: {
+			name:     "oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack"
+			version?: string
+			release:  "kube-prometheus-stack"
+		}
+		crds: {
+			name:     "oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds"
+			version?: string
+			release:  "prometheus-operator-crds"
+		}
+	}
+	images: [string]: {tag: string, sha: string}
+	let P = Cluster.pins.kubePrometheusStack
+	if P != _|_ {
+		charts: stack: version: P.version
+		charts: crds: version:  P.crds.version
+		images: {
+			for NAME, I in P.images {
+				(NAME): {
+					tag: I.version
+					sha: strings.TrimPrefix(I.digest, "sha256:")
+				}
+			}
+		}
+	}
+
+	// retentionSize is where Prometheus drops its oldest metrics whatever
+	// their age: 85% of its volume, which leaves room for the write-ahead log
+	// and for a compaction. Prometheus counts its GB in powers of 1024.
+	let Volume = strconv.Atoi(strings.TrimSuffix(Cluster.monitoring.metrics.volumeSize, "Gi"))
+	retentionSize: "\(div(Volume*85, 100))GB"
+
+	// databases are the namespaces of the platform's own CloudNativePG
+	// clusters, whose instances the cloudnative-pg component's PodMonitor
+	// selects. A project's database is in its project's namespace.
+	databases: [
+		Keycloak.namespace,
+		if Quay.enabled {Quay.namespace},
+		if Takes.substrate {Substrate.namespace},
+		if Takes.temporal {Temporal.namespace},
+		if Takes.coder {Coder.namespace},
+	]
+
+	// namespaces are the platform's: Kubernetes' own, and each one that a
+	// component on the cluster makes, but for a claim's. Prometheus reads the
+	// monitors and rules in these alone, and the default rules alert on the
+	// workloads in these alone. A component that adds a namespace adds it here:
+	// TestMonitoringNamespaces (holos/rendertest) checks the list against the
+	// committed render.
+	namespaces: list.SortStrings([
+		"default",
+		"kube-system",
+		"cilium-secrets",
+		"cert-manager",
+		"cnpg-system",
+		"external-secrets",
+		"hello",
+		"local-path-storage",
+		"start",
+		namespace,
+		nodeExporter.namespace,
+		ArgoCD.namespace,
+		Istio.namespace,
+		IngressGateway.namespace,
+		"rustfs",
+		Keycloak.namespace,
+		PlatformController.namespace,
+		PlatformAuthenticator.namespace,
+		SecretsManager.namespace,
+		SecretsManager.platform.orgNamespace,
+		SecretsManager.platform.namespace,
+		Headlamp.namespace,
+		if Cluster.variant.storage == "ceph" {"ceph-csi-rbd"},
+		if Quay.enabled {Quay.namespace},
+		if Takes.substrate for NS in [Substrate.namespace, Substrate.workerPool.namespace, "podcertificate-controller-system"] {NS},
+		if Takes["substrate-shim"] {AteGateway.namespace},
+		if Takes.kagent {Kagent.namespace},
+		if Takes["toolhive-operator"] for NS in [ToolHive.operator.namespace, ToolHive.server.namespace] {NS},
+		if Takes.kro {"kro"},
+		if Takes.kyverno {"kyverno"},
+		if Takes.kargo for NS in [Kargo.namespace, Kargo.systemNamespace, Kargo.sharedNamespace] {NS},
+		if Promotion.enabled {Promotion.kargo.project},
+		if Takes.temporal {Temporal.namespace},
+		if Takes["temporal-worker-controller"] {TemporalWorkerController.namespace},
+		if Takes["temporal-worker-controller"] if Temporal.system {Temporal.previews.name},
+		if Takes["render-worker"] {RenderWorker.namespace},
+		if Takes.agentgateway {"agentgateway"},
+		if Takes["holos-api"] {HolosAPI.namespace},
+		if Takes.capabilities {Capabilities.controller.namespace},
+		if Takes["holos-broker"] {HolosBroker.namespace},
+		if Takes["pr-previews"] {PRPreviews.namespace},
+		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
+	])
+
+	// selector selects those namespaces by name, and pattern is a PromQL regular
+	// expression that matches them.
+	selector: matchExpressions: [{
+		key:      "kubernetes.io/metadata.name"
+		operator: "In"
+		values:   namespaces
+	}]
+	pattern: strings.Join(namespaces, "|")
+
+	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
+	// slack or email, or none.
+	receiver: {
+		let A = Cluster.monitoring.alerts
+		kind: *"none" | "slack" | "email"
+		settings: *null | {secret: string, key: string, ...}
+		for KIND, R in [if A.receiver != _|_ {A.receiver}, {}][0] {
+			kind:     KIND
+			settings: R
+		}
+
+		// file is the key in Alertmanager's pod, where the operator mounts the
+		// Secrets that the Alertmanager names.
+		if settings != null {
+			file: "/etc/alertmanager/secrets/\(settings.secret)/\(settings.key)"
+		}
+	}
+}

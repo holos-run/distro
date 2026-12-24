@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5d66486feb1787e89c0f6df41fe6f16f39f08827e021b677bea57a25c1c1aafd",
+  "tree": "f6cb0e789bcc44282b9ff0543211fef7282b3491840e487f492a8d1cb42c898a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7452,6 +7452,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-kube-prometheus-stack.yaml",
+      "digest": {
+        "sha256": "f860bb90a535d1bfa3867996b94e9cd1a37b2691d0df4bd6c397fe7da88c1ba8"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-kyverno.yaml",
       "digest": {
         "sha256": "24608d80792bb5f881840a8cc9be3437b0b883dc8ffc7c82279c9219676db480"
@@ -7543,6 +7551,14 @@
       "path": "clusters/marina/components/argocd-apps/application-project-tax-assistant.yaml",
       "digest": {
         "sha256": "15e2d89d396963d5e669ec6f373bb995493efa2fa0ca8e191b29a4b5b71b0e4e"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-prometheus-operator-crds.yaml",
+      "digest": {
+        "sha256": "204074e365e51af3adebae9afb42f5d2c5b9b26fdd76569ee271e01f5840af98"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:slice"
@@ -9100,6 +9116,22 @@
       "task": "marina:cloudnative-pg:slice"
     },
     {
+      "path": "clusters/marina/components/cloudnative-pg/podmonitor-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "a1626c076f9b8be657c757ee3aaf9fd7222cd821361fa32e20638198f0df0133"
+      },
+      "component": "marina:cloudnative-pg",
+      "task": "marina:cloudnative-pg:slice"
+    },
+    {
+      "path": "clusters/marina/components/cloudnative-pg/podmonitor-platform-databases.yaml",
+      "digest": {
+        "sha256": "ab495e95624d9be281682e7158db673279a1fe2fea624c7fcf1797591c09588c"
+      },
+      "component": "marina:cloudnative-pg",
+      "task": "marina:cloudnative-pg:slice"
+    },
+    {
       "path": "clusters/marina/components/cloudnative-pg/service-cnpg-webhook-service.yaml",
       "digest": {
         "sha256": "a3c0c61b24625c787cba801e4db0631002c1d796e2371692bdfbea2be2b65aed"
@@ -9486,7 +9518,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "8b0019fc5fefe96b61c56b7f7fbb1100a1c161d9c82fbafbb4734462750bb348"
+        "sha256": "35e029f35008668b79fd1e660d118b1a311c28b7eb5e7eb25cfe54e01a1a6ce7"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9502,7 +9534,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "ad7704545558565c44597ada26262dd00b7d8af87934de09d70ec6250b268584"
+        "sha256": "6f14cfd19867d06a22ea85dfeedd8356533f1faa0d8f91a5e18542b685ee5c0b"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9894,7 +9926,7 @@
     {
       "path": "clusters/marina/components/external-secrets/deployment-external-secrets-webhook.yaml",
       "digest": {
-        "sha256": "e1cb94cf44dd8091938d55910f7cf23cbc85584a03dad64dfab304545191892c"
+        "sha256": "def2222ed0429d3b8fa4abf80e8f25bf7881e9e5ef41cb9a0071b8afb9d61774"
       },
       "component": "marina:external-secrets",
       "task": "marina:external-secrets:slice"
@@ -9932,9 +9964,17 @@
       "task": "marina:external-secrets:slice"
     },
     {
+      "path": "clusters/marina/components/external-secrets/service-external-secrets-metrics.yaml",
+      "digest": {
+        "sha256": "72cfdc11050372081cca1b98758be359208db12b067ffd657bedf5261b6ebe50"
+      },
+      "component": "marina:external-secrets",
+      "task": "marina:external-secrets:slice"
+    },
+    {
       "path": "clusters/marina/components/external-secrets/service-external-secrets-webhook.yaml",
       "digest": {
-        "sha256": "d57b15e3f3c956b410e3246b7da073cc4feabf55420fbffb91e4908788475f33"
+        "sha256": "ede46a37d6a4c6db24c8801b616fa8636c08354dce18f8705626524a839b6b1f"
       },
       "component": "marina:external-secrets",
       "task": "marina:external-secrets:slice"
@@ -9942,7 +9982,7 @@
     {
       "path": "clusters/marina/components/external-secrets/serviceaccount-external-secrets-webhook.yaml",
       "digest": {
-        "sha256": "88778640aa69241b30399c7e51595ad795d1f2a53b9ff9ba37af8964e443487f"
+        "sha256": "6b44eb05a1d719f581a6fd13ad667e59786d36f68de5bbf098cd327f3da6a07c"
       },
       "component": "marina:external-secrets",
       "task": "marina:external-secrets:slice"
@@ -9956,9 +9996,25 @@
       "task": "marina:external-secrets:slice"
     },
     {
+      "path": "clusters/marina/components/external-secrets/servicemonitor-external-secrets-metrics.yaml",
+      "digest": {
+        "sha256": "411256b3a617991ac67b8562909ce19aeb297e3a96e6808157533a55547b7bb2"
+      },
+      "component": "marina:external-secrets",
+      "task": "marina:external-secrets:slice"
+    },
+    {
+      "path": "clusters/marina/components/external-secrets/servicemonitor-external-secrets-webhook-metrics.yaml",
+      "digest": {
+        "sha256": "8c6e240f0728130b8cd7be809ffcd21a8cdb823f0faf3b6fab68938b9c86f5f4"
+      },
+      "component": "marina:external-secrets",
+      "task": "marina:external-secrets:slice"
+    },
+    {
       "path": "clusters/marina/components/external-secrets/validatingwebhookconfiguration-externalsecret-validate.yaml",
       "digest": {
-        "sha256": "cedd4e35c78d86eb0f48721646beb69c9eb4468b188423fc5533dffe8a66b8ce"
+        "sha256": "e51ad03be3823de5cc83dcbe7e2b9a56e7cc96b2b71e0b2151a13544c6c0fca9"
       },
       "component": "marina:external-secrets",
       "task": "marina:external-secrets:slice"
@@ -9966,7 +10022,7 @@
     {
       "path": "clusters/marina/components/external-secrets/validatingwebhookconfiguration-secretstore-validate.yaml",
       "digest": {
-        "sha256": "2bc06d8ed76bbc58260418e3bf831d86590e1d0c6d8688d0d6d90386c902b04e"
+        "sha256": "c69cfd77d996fd811d4e1b6eda846a0aaa3735203138c0538d2429f9ef5ac8a1"
       },
       "component": "marina:external-secrets",
       "task": "marina:external-secrets:slice"
@@ -10430,7 +10486,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "61762224c34e4250a97b226b018915e5deefa8d8702a9cfec886008847fdc2f2"
+        "sha256": "72afdc6ee05d4b97d9c472d76602023ba0f8f89fdf8ae33ad50a2c2c9666e5e6"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -12822,7 +12878,7 @@
     {
       "path": "clusters/marina/components/keycloak/keycloak-keycloak.yaml",
       "digest": {
-        "sha256": "86271b5888c6043e69164c930cae7041335a6edcf8e0ac21e46c62f0ab06e7ed"
+        "sha256": "66a2cac7c868324ea32a7a56ca3f02fcb26f3376c82e8588d85a56c298f2b458"
       },
       "component": "marina:keycloak",
       "task": "marina:keycloak:slice"
@@ -13138,6 +13194,598 @@
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/alertmanager-platform.yaml",
+      "digest": {
+        "sha256": "8342daab612c5fa75e4bec019dc0e7a18a1faa4868c6a202fb059922a64b2921"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/certificate-prometheus-operator-webhook.yaml",
+      "digest": {
+        "sha256": "7d9640dbae1db000ab3da298eae6a74a8ca1cecd89382f48c7b0b45059652e2e"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrole-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "76e023a300a64b12226384fbb6c41a0f0427aef4e6063d11d97dabc614af60cd"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrole-node-exporter.yaml",
+      "digest": {
+        "sha256": "81325291438e94801edf327911f3ed082de62a079b26645b13198521c6ac6cd7"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrole-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "91e44f8a481525e8a5da792ef1e60f0a939caeaf319c794aaaa34e55fffa90fb"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrole-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "b6ddfa2a8608ee049523d878cd18e2188690132503e6066846a5d30e024f3f18"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrolebinding-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "96ace0c249210aa51fa78690b5e37b4f0485672a04865cad4ed940d8b62adb04"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrolebinding-node-exporter.yaml",
+      "digest": {
+        "sha256": "8c2b1fa3edb14b4135ef740fc8e2feea82996d334dba60365bd4df9fd06dd100"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrolebinding-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "b3d633b020946b3abed686afef19d23d3e0b227a1e8ceedc0a99a051cecba6e7"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/clusterrolebinding-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "5d0e276c1de03027b4b10d51e596190db27167fce8686d9a7c4fdbedd2317870"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/configmap-node-exporter-rbac-config.yaml",
+      "digest": {
+        "sha256": "3dd5e7c9965644afb62cc2ff6c6eab7e81e2ae9b394d2fd07bcfdf5a81a5b114"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/daemonset-node-exporter.yaml",
+      "digest": {
+        "sha256": "d7f6101f1866bd2dfcaa9a01693db52047cd59d91d3ed52894b08c904805c550"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/deployment-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "2218dda8966c73c19390ee3f9f3e90ff2b936f262456d0e850a42bdd0e1aa426"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/deployment-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "7c0fdf9bfb2208b9bab342e316ef859e771ab6d94c08784ff6d5943a55ee60db"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/mutatingwebhookconfiguration-platform-admission.yaml",
+      "digest": {
+        "sha256": "cd7e8cace74b053ef84e307758266b7cc12898dd538019af659fdd5248fa6723"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/namespace-monitoring.yaml",
+      "digest": {
+        "sha256": "9393653ed861d8b78b17f7a6d1d758892c9934692716818a4a43d0131dc2a1ff"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/namespace-node-exporter.yaml",
+      "digest": {
+        "sha256": "b4efe74276ce07a108c84a3f43c72adbe37f61694fa64f84740722b7761b7a53"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/networkpolicy-allow-same-namespace.yaml",
+      "digest": {
+        "sha256": "4d8128ae5a925a4356e0c55a1454896d2b98e23a4f90a9cb18a036d7f156da44"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/networkpolicy-allow-webhook.yaml",
+      "digest": {
+        "sha256": "fb503ecb3d0e9c78fa64d34101c994d104f134ad1ea2b79631fd44f7078e54a8"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/networkpolicy-default-deny-ingress.yaml",
+      "digest": {
+        "sha256": "feb408843fbb99f65ba9d62770f30335bb8d4dac8c1f799a86c8c7ef33a03aca"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
+      "digest": {
+        "sha256": "1b871bafd839cee3c27e35fa3b0211ec3106676dd4c44248670bb32a7db7a326"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-alertmanager.rules.yaml",
+      "digest": {
+        "sha256": "ecdf945c33828d1d0169e7b2b9dfab8666af6a96f0a4593dcde5054346692040"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-config-reloaders.yaml",
+      "digest": {
+        "sha256": "079b6ff8b19e43de6d767bcf396b95b428236082a5b34da812e240e2a4766bf0"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-general.rules.yaml",
+      "digest": {
+        "sha256": "3a96ad44d243f609165f649e72c990eda4ff7cb854dc515fd961a3b68b48cf7d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-cpu-usage-seconds-total.yaml",
+      "digest": {
+        "sha256": "04fe46616dd63ddbd8309695ba1dd3320a881eb6bc4e1a9229e36534c38b9916"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-memory-cache.yaml",
+      "digest": {
+        "sha256": "da65806198c2578e57ff8632369019fa00cbaa38fc6366652445b44894a1dac0"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-memory-rss.yaml",
+      "digest": {
+        "sha256": "f7dbcde819a37bb957819a4e634ab58bd998f4da0b2e5808d0f29e5fc46b63bc"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-memory-swap.yaml",
+      "digest": {
+        "sha256": "4e79ec383a4617bcc369b3f4841ff3e8cf875b6b5e4f6e3d22a1a3853b56cb85"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-memory-working-set-bytes.yaml",
+      "digest": {
+        "sha256": "a05e43493946e98b57e148769111db7282bb7b57f99f8a3b8dc71e2ac9340086"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.container-resource.yaml",
+      "digest": {
+        "sha256": "9d511e26656fea7cc7b1d636870e3d78b27b3509f5220fe79d22d376acc58815"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-k8s.rules.pod-owner.yaml",
+      "digest": {
+        "sha256": "0baea4b0c735317345dfc17cea0ce6845c34a9635c6f77944ede13078b50be5d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-apiserver-availability.rules.yaml",
+      "digest": {
+        "sha256": "4186f9da3d84f2e066a08442027f5cca8905dd930f71b157c4a36efdd210f470"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-apiserver-burnrate.rules.yaml",
+      "digest": {
+        "sha256": "adf771dacbb124f612ba2fcfccde471deab50437b9af2595cec53083f58e4441"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-apiserver-histogram.rules.yaml",
+      "digest": {
+        "sha256": "d6be87cbd3ae3b685aef6f142758dd137951928e8c2726b92d882d29c6730494"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-apiserver-slos.yaml",
+      "digest": {
+        "sha256": "e0f19ff25c7905b253de8e61e947a76954529baf97f571b23cef7725003d6528"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-prometheus-general.rules.yaml",
+      "digest": {
+        "sha256": "3a582a70779648b7427dca6aac3280ee040fcd8307b9b6afbacda9b4ba279ffe"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-prometheus-node-recording.rules.yaml",
+      "digest": {
+        "sha256": "1514d83572b6c2023c4a8fc2cd9b53508233bd1d70fcc78d15c31cabe4aa9e44"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "2a6fdcd008db60af4df3ff1e0c14586c1a3fcd4f98248eab047230b7add43404"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubelet.rules.yaml",
+      "digest": {
+        "sha256": "35540b54398e44aab16a2cb63f1b903596909fd17a64352d547f5e913cfbee57"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
+      "digest": {
+        "sha256": "3d2d988b61dabd943f34392ccbfeeb53e39a3c06e53cd3133ef6b896ab5a4171"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-resources.yaml",
+      "digest": {
+        "sha256": "d93b7f83987c29a62801dbc44efece4902133d17a4f2503bba2fbb2e54f8c944"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
+      "digest": {
+        "sha256": "e8291433b61fc10cffefd14feb5adf632e6298bfcd4b2401c3e39e69a121ae2d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-system-apiserver.yaml",
+      "digest": {
+        "sha256": "07a4752573910751999ff33397a4729cd7296c922ccbe4d1570edc2c1b599134"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-system-kubelet.yaml",
+      "digest": {
+        "sha256": "71db850dce37569eab094e11acff012bcf56bb96f653b45faaef2827fc7441c1"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-system.yaml",
+      "digest": {
+        "sha256": "17a7e0934ba2939d81e0d43afbf935a3d382e87f8263a7bca7a20321418e9e59"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-node-exporter.rules.yaml",
+      "digest": {
+        "sha256": "13af5fe0039643ac5d8c77adf6501daaac68a01f38165ccbe2a537290e94c091"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-node-exporter.yaml",
+      "digest": {
+        "sha256": "6515c6564b117f4aaa3fecd27d06344ad30bbb6b8eb8a5dca9c2d6d5f367ffe8"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-node-network.yaml",
+      "digest": {
+        "sha256": "cdb7da1a399b3df5ae386feae1173c94c6a68c308c473c71db6201c516cd63c3"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-node.rules.yaml",
+      "digest": {
+        "sha256": "8a3445b6fc572ca6cc0ed9d42d3323f12a7c67e447c138f3a6c762b02bdaa9fa"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "6325ef65b35258fcd89b9d8510a94ea0ba1a11de2784105980727fb79ca20a78"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "044d7192d094b97f7dc33069ee0ef2e1ac4c0bd6a45358a77152628d6352556d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/role-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "0f52d70d8fad6bc05e80e94b152a45b87650b021ae4452adb885f293af1e70e2"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/rolebinding-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "6ba2c7a4e323465ad5ea109c5cdc4b8b27f36c7b570080a2fa70020cd77590fe"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/secret-alertmanager-platform.yaml",
+      "digest": {
+        "sha256": "e876dee31227580c2f43c04ce14f309771cacfeef8f9a7fbdba5665b826d5bca"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "88650f87a9ad2d5798f9cfe83d8dcd709b9d981e7ea6aae8d7620302e7cbbd61"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-node-exporter.yaml",
+      "digest": {
+        "sha256": "c9c3c1275512381801ee3f46ed02b816a47a92e08f53393add5cfb6db9be878b"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-platform-alertmanager.yaml",
+      "digest": {
+        "sha256": "477bc47b1e37815870b2af31fd6796cd78ca01eb2242bcc4ecabce35f54fe4a3"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-platform-coredns.yaml",
+      "digest": {
+        "sha256": "fe5478a5fae7c9edccb82b7ea8aaf11774dcf2ab401d94bd5a12cbb1814d5e94"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "38fc1d59e2efb7988ae7cbac421464e2da5884768ac350a1318e380fd940389e"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/service-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "cd2db3ad0ae716efde853a48aad99e64bd8595ad3c6c4136c93d8c960684175d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/serviceaccount-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "d2255581de03261dcaa391f0d64f8b293fa749778ca85fa5873551540a33453d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/serviceaccount-node-exporter.yaml",
+      "digest": {
+        "sha256": "ca6f9e3caf8e80b4c89de4c9df4e75ca9e31ceb10d1d119d09973cba02eea896"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/serviceaccount-platform-alertmanager.yaml",
+      "digest": {
+        "sha256": "e97f4874298b9f5f081acc21c3d5a0f2fb5c23a1de184d445a3f640ab0ffae37"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/serviceaccount-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "5a203d842fdabf6d68545ec157e4b3b365919cefc5e22eb699df25419626e37a"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/serviceaccount-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "8beaf8c21680f19e7b77dd1e1def9012ac3ceb9a2feb3168309bae0d90943ce8"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-kube-state-metrics.yaml",
+      "digest": {
+        "sha256": "792f059160be5f8809600a8b3dc90bc14cf3a19f748cfd20f467ef11aa45a4cd"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-node-exporter.yaml",
+      "digest": {
+        "sha256": "0d42e08d4d150c4bc6c114db1f5ac8111e1b386fc5f358d8ff07de0fe23a11f0"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-platform-alertmanager.yaml",
+      "digest": {
+        "sha256": "3278cdb1eda4a930b3ca71336f90f8c3e6146a48ee8f6683a9f2e4d495867109"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-platform-apiserver.yaml",
+      "digest": {
+        "sha256": "05799182c6743b16c192289572c1f3e9a81cf02171261b2cad78f77ff66f280a"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-platform-coredns.yaml",
+      "digest": {
+        "sha256": "7ea447a31d3df0f543baf967834143cd4c9cd0e25c3cbbee2df9dbce0552ca4d"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-platform-kubelet.yaml",
+      "digest": {
+        "sha256": "35c54c5468825b5c57704e5ba089c5e14c0cf2e1d30c9434701ca2c34c7d189a"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-platform-prometheus.yaml",
+      "digest": {
+        "sha256": "b93d62f4f5ffd585b46c75775e277db0948561afb703caf037f8f6a4497bc91a"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/servicemonitor-prometheus-operator.yaml",
+      "digest": {
+        "sha256": "84efde5d20ba2ebe550fd255a1e10be85a2cd0d3d8640422732e7b99a507474a"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
+    },
+    {
+      "path": "clusters/marina/components/kube-prometheus-stack/validatingwebhookconfiguration-platform-admission.yaml",
+      "digest": {
+        "sha256": "55b1aaa00aea464b54c1ca1a1510260aadadc7f521feae81ccf0f2cc4391d7bb"
+      },
+      "component": "marina:kube-prometheus-stack",
+      "task": "marina:kube-prometheus-stack:slice"
     },
     {
       "path": "clusters/marina/components/kyverno/clusterrole-kyverno:admission-controller.yaml",
@@ -13924,6 +14572,14 @@
       "task": "marina:private-ca:slice"
     },
     {
+      "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-monitoring.yaml",
+      "digest": {
+        "sha256": "285d3d8ef84f8c2235aa79a397b48fedf871adf6eb615242060865c7e4546b35"
+      },
+      "component": "marina:private-ca",
+      "task": "marina:private-ca:slice"
+    },
+    {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-root.yaml",
       "digest": {
         "sha256": "e3baa999a7e5c29bc6bff8b1ad7d56f4b72dd023de52a7707b36f0652ddab7fa"
@@ -13982,7 +14638,7 @@
     {
       "path": "clusters/marina/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "addf97de965cae0a165aa0a8721d050c7b029a66647952c1373fb9755314a20c"
+        "sha256": "db0ae44d44f2a0461eb32334070c49dd78549fbfbe96dd8461bace668fb9a81b"
       },
       "component": "marina:private-ca",
       "task": "marina:private-ca:slice"
@@ -15804,6 +16460,86 @@
       "task": "marina:project-tax-assistant:slice"
     },
     {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-alertmanagerconfigs.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "9831e790856956ca21420547a7ec80b47bdb1f4b8c88a14cc45a9867cac69f09"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-alertmanagers.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "0501dfd487223a3814d28992bb43da1df2bda710e4009d8c91889fa398e74995"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-podmonitors.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "9145c1988f9c7098995c26a7855b7f623d261a429e8c229957f213f7efb4d4f1"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-probes.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "c904692832cc52229eb4637c115cb56901fa3540d1ad72891d8004fda8470072"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-prometheusagents.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "d5b3ef504fb3fb769c7a5e157a4b38aeb29c291d4efa9fccf5656e17b98f344e"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-prometheuses.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "d5be7bc21e9725398e68e018f83d7dfb8adb7f850285c23205ab3debec55b0be"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-prometheusrules.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "bf076ffa1500edb41e35880718581b236a9940e119c7b7e4bca4f97a49300a63"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-scrapeconfigs.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "747e1e0c25d74b1c2847595779bd6a08e3c8457fe982daf2393d248f8f2cd0e5"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-servicemonitors.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "fdcbf94574f4f2974f1c70bb79de114fa71577a5c6062533c60bbf8a8e2d69ba"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
+      "path": "clusters/marina/components/prometheus-operator-crds/customresourcedefinition-thanosrulers.monitoring.coreos.com.yaml",
+      "digest": {
+        "sha256": "13fe8cfcd6e71607c3f938b947c7e8bcf64d1bcd3f62c878c23beefa787ba714"
+      },
+      "component": "marina:prometheus-operator-crds",
+      "task": "marina:prometheus-operator-crds:slice"
+    },
+    {
       "path": "clusters/marina/components/quay/authorizationpolicy-quay-redis.yaml",
       "digest": {
         "sha256": "4be4eddb6ac0125113b6d67de13057f6b0cd917610cd792cbc4568ac56a37a1a"
@@ -17190,7 +17926,7 @@
     {
       "path": "clusters/marina/components/secrets-manager/service-secrets-manager.yaml",
       "digest": {
-        "sha256": "488d58fc4d2c3245a9da5425738d868f68e2fbafe89f13b123659d2dcaa63364"
+        "sha256": "18c34bdff32831bdc065865fc11c30e3a06148b7dad26a5924ff2f4f58752ca4"
       },
       "component": "marina:secrets-manager",
       "task": "marina:secrets-manager:slice"
@@ -17199,6 +17935,14 @@
       "path": "clusters/marina/components/secrets-manager/serviceaccount-secrets-manager.yaml",
       "digest": {
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
+      },
+      "component": "marina:secrets-manager",
+      "task": "marina:secrets-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/secrets-manager/servicemonitor-secrets-manager.yaml",
+      "digest": {
+        "sha256": "6cc37b1db0918d4acb0b033209c84803d19c0c98ae4ebaec83d3a0447ccf069e"
       },
       "component": "marina:secrets-manager",
       "task": "marina:secrets-manager:slice"
@@ -17462,7 +18206,7 @@
     {
       "path": "clusters/marina/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
-        "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
+        "sha256": "4837bd46d33c8451c1a05419796027074f351478cdce8b5d938313eb93f9828e"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17518,7 +18262,7 @@
     {
       "path": "clusters/marina/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "e4231319c6064b9f64e93ef216a927fe499e135249d9bfc38d2ca53d76888e75"
+        "sha256": "074515d7e5f7f3329a09c4911b33649d82068a999ff1bbba695af3eab2593d84"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17526,7 +18270,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "c42a629af50a955b14c596680dcf17eddced21c15a68dbca6cbfc887707f7853"
+        "sha256": "3f132b41e237bec0b21589adf7eeb80d831f108b7a90176f627a8ef5743cd8d2"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17534,7 +18278,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
+        "sha256": "437e7be2aa238e668c4c95b3c20124e0feef3f3715a0932992212f023166010c"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17550,7 +18294,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "2a779276702c39deefa4c66041ebf1fccd67ad30fbb2f567171c472ab544fcc3"
+        "sha256": "ee741819c20552d5611189121d479ca467838e2419807ffa4492634f84c17535"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17558,7 +18302,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "983fb14524d952ace94a27e35021feea49ac66b89392819041273b7b29c6bfd2"
+        "sha256": "a4f83d01a4a310aa8b39df3be46562dbebf09efd514e445577037db41c8bfcd8"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17566,7 +18310,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "856d4bdf4543f2aaa01cd73afc4948d1b94d0fd5cbbdfeb29e708b87235d19f5"
+        "sha256": "e725266df726f39544061e258725d1c02b9b7b08bbda8f8197df07ca2c5aba61"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17726,7 +18470,7 @@
     {
       "path": "clusters/marina/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
-        "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
+        "sha256": "e6c7bbfa04874249265f0e453b6425ad4acdd7d5c7e34421e573589f27b69b9e"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -17767,6 +18511,14 @@
       "path": "clusters/marina/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
+      },
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
+    },
+    {
+      "path": "clusters/marina/components/substrate/podmonitor-substrate.yaml",
+      "digest": {
+        "sha256": "98394ef28c57c0d9e672aa2313363b3bd5842ef2992d8bd7b62328fb6d5d1802"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -21262,7 +22014,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "f4d8bf419a530d14b86f9f230ac056b60ff788ae82ad6e7360b351b7fd971849"
+        "sha256": "4902476187f9e1263a13e7d0267905dbf2cc4106ddde869aa01ce7f4deb93815"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -21278,7 +22030,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "3aab6aaef6ba0a09b35905d438d4738dfdfc4b973a8ffe0003bc802183e0296c"
+        "sha256": "a425498e2f36417ab7699a63f1fcbf05d8fb4ef5c9db6df9ce8d120c3ce018f4"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"

@@ -91,7 +91,7 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 			capabilities: drop: ["ALL"]
 		}
 
-		// No metrics: no scraper runs, and the chart's kube-rbac-proxy
+		// No metrics: nothing scrapes them, and the chart's kube-rbac-proxy
 		// sidecar, which serves them, is an image of its own.
 		metrics: enabled: false
 

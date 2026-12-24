@@ -146,6 +146,14 @@ import (
 	WorkerDeployment?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// The Prometheus Operator's ServiceMonitor, PodMonitor and PrometheusRule,
+	// monitoring.coreos.com/v1 (components/prometheus-operator-crds), which a
+	// component renders beside what it scrapes on a cluster that takes
+	// kube-prometheus-stack (Monitoring). Namespaced too.
+	ServiceMonitor?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
+	PodMonitor?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
+	PrometheusRule?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
+
 	// Its substrate.holos.run Atespace, v1alpha1, from 0.25.0
 	// (PlatformController.atespaces). Namespaced too.
 	Atespace?: [_]: {apiVersion: "substrate.holos.run/v1alpha1", metadata: {...}, ...}

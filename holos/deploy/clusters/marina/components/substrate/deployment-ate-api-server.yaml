@@ -15,7 +15,7 @@ spec:
   template:
     metadata:
       annotations:
-        holos.run/config-hash: fcd44dfd
+        holos.run/config-hash: eed41138
         prometheus.io/port: "9090"
         prometheus.io/scrape: "true"
       labels:

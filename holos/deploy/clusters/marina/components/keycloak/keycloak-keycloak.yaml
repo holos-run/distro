@@ -4,6 +4,9 @@ metadata:
     name: keycloak
     namespace: keycloak
 spec:
+    additionalOptions:
+        - name: metrics-enabled
+          value: "true"
     automountServiceAccountToken: false
     bootstrapAdmin:
         user:
@@ -36,7 +39,7 @@ spec:
             cpu: 500m
             memory: 1Gi
     serviceMonitor:
-        enabled: false
+        enabled: true
     truststores:
         private-ca:
             configMap:

@@ -11,7 +11,7 @@ spec:
   template:
     metadata:
       annotations:
-        holos.run/config-hash: c833980c
+        holos.run/config-hash: 331ac222
       labels:
         app: ate-controller
     spec:

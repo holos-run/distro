@@ -430,6 +430,45 @@ pins: marina: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	kubePrometheusStack: {
+		version: "96.9.5"
+		digest:  "sha256:8a035d623b1c7b1064596e6cbb693c70d936101869660d7bb19cb093384da113"
+		crds: {
+			version: "34.0.0"
+			digest:  "sha256:1278dd0907f8826c2062e5d6bc081fd3b41bb6a10ec7e144aedf0dab010fb783"
+		}
+		images: {
+			operator: {
+				version: "v0.96.0"
+				digest:  "sha256:a723905fc35f36f63aad2cfbf2487d284fc0f5250ab64995581798a4750aabb0"
+			}
+			configReloader: {
+				version: "v0.96.0"
+				digest:  "sha256:02d6d5a3370df886addab82bc6c117c7b103899964e886d919a12bdd3a775a2d"
+			}
+			prometheus: {
+				version: "v3.17.0-distroless"
+				digest:  "sha256:733d21052814f68f8d65a336342f7f6e946a9c0575cf5a61da8a5f81dec9dba7"
+			}
+			alertmanager: {
+				version: "v0.35.1-distroless"
+				digest:  "sha256:5d57a25a99ac084a36319709404298a93cfe6f04b676724828457059aeb82983"
+			}
+			kubeStateMetrics: {
+				version: "v2.21.0"
+				digest:  "sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47"
+			}
+			nodeExporter: {
+				version: "v1.13.1-distroless"
+				digest:  "sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3"
+			}
+			kubeRBACProxy: {
+				version: "v0.23.1"
+				digest:  "sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb"
+			}
+		}
+	}
+
 	temporalWorkerController: {
 		version: "1.15.0"
 		chart:   "0.34.0"
