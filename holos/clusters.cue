@@ -1922,7 +1922,8 @@ clusters: marina: {
 		access: "Limited"
 		projects: ["static-site-testing"]
 		enabledByDefault: false
-		contact:          "the platform team"
+		enabledProjects: ["static-site-testing"]
+		contact: "the platform team"
 	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
