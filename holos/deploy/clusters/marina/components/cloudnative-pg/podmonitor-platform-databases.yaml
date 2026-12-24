@@ -10,6 +10,7 @@ spec:
     - quay
     - clair
     - ate-system
+    - temporal-test
     - temporal-system
     - coder
   podMetricsEndpoints:

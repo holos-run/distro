@@ -504,6 +504,22 @@ import (
 	victoriaLogs?:           #Image
 	openTelemetryCollector?: #Image
 
+	// barmanCloud is CloudNativePG's Barman Cloud plugin
+	// (components/barman-cloud): the version of its chart, plugin-barman-cloud,
+	// its release, the chart's appVersion without its v, and the index digests of
+	// that release's two images, the plugin's and the sidecar's that it puts
+	// beside a database. Optional, as only a cluster that names the component
+	// pins it, and cue vet refuses one that names it without this pin
+	// (clusters.cue).
+	barmanCloud?: {
+		chart:   #Version
+		version: #Version
+		digests: {
+			plugin:  #Digest
+			sidecar: #Digest
+		}
+	}
+
 	// clair is the image ghcr.io/holos-run/clair, a tag and its digest, and the
 	// tag of its database's image (Clair, components/clair.cue). It is upstream's
 	// nightly build of 2026-12-23 with one fix, for amd64 alone, built by

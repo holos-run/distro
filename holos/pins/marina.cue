@@ -25,6 +25,15 @@ pins: marina: {
 		}
 	}
 
+	barmanCloud: {
+		chart:   "0.9.0"
+		version: "0.16.0"
+		digests: {
+			plugin:  "sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882"
+			sidecar: "sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0"
+		}
+	}
+
 	cephCSI: {
 		version: "3.17.2"
 		digest:  "sha256:e93b8b689179bf4f5b501563e85780d2bc127b19bd9bbe36c52a6ceb0c51092d"
@@ -427,6 +436,21 @@ pins: marina: {
 		digests: {
 			server:     "sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07"
 			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
+			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
+		}
+		postgresql: "18.6-system-trixie"
+	}
+
+	// The test instance, for projects (Temporals), runs 1.33.0, the first release
+	// whose build of the distro's knows more than one issuer of tokens.
+	temporalTest: {
+		chart:   "1.8.0"
+		version: "1.33.0"
+		server:  "1.33.0-holos.1"
+		ui:      "2.58.1"
+		digests: {
+			server:     "sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83"
+			adminTools: "sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f"
 			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
 		}
 		postgresql: "18.6-system-trixie"

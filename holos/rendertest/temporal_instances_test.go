@@ -47,9 +47,26 @@ func temporalProjectsFiles(t *testing.T, cluster string, names []string, pins ma
 	for _, n := range names {
 		added += fmt.Sprintf("\t\t%q,\n", n)
 	}
-	files := map[string]string{
-		"clusters.cue": string(data[:at]) + strings.Replace(string(data[at:]), "\tcomponents: [\n", "\tcomponents: [\n"+added, 1),
+	// The names and the pins that the cluster has already are taken out first,
+	// so names and pins are all it has.
+	head, rest := string(data[:at]), string(data[at:])
+	end := strings.Index(rest, "\n}\n")
+	if end < 0 {
+		t.Fatal("clusters.cue: " + cluster + " does not end; update the test")
 	}
+	own, tail := rest[:end], rest[end:]
+	for _, n := range temporalForProjects {
+		own = strings.Replace(own, fmt.Sprintf("\t\t%q,\n", n), "", 1)
+	}
+	files := map[string]string{
+		"clusters.cue": head + strings.Replace(own, "\tcomponents: [\n", "\tcomponents: [\n"+added, 1) + tail,
+	}
+	pinned := filepath.Join("pins", cluster+".cue")
+	data, err = os.ReadFile(filepath.Join("..", pinned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files[pinned] = regexp.MustCompile(`(?ms)^\ttemporal(Test|Production): \{\n.*?^\t\}\n`).ReplaceAllString(string(data), "")
 	pin := "package pins\n"
 	for field, server := range pins {
 		pin += temporalProjectsPin(cluster, field, server)
@@ -70,7 +87,9 @@ func readTemporalIdentity(t *testing.T, id string, objects []map[string]any) tem
 	var got temporalIdentity
 	namespaces := map[string]bool{}
 	for _, o := range objects {
-		if ns := tstr(meta(o)["namespace"]); ns != "" && o["kind"] != "ReferenceGrant" {
+		// The right to read the backup's keys is given where RustFS has them.
+		if ns := tstr(meta(o)["namespace"]); ns != "" && o["kind"] != "ReferenceGrant" &&
+			!(ns == "rustfs" && (o["kind"] == "Role" || o["kind"] == "RoleBinding")) {
 			namespaces[ns] = true
 		}
 		switch o["kind"] {
@@ -209,6 +228,7 @@ func TestTemporalInstances(t *testing.T) {
 				continue
 			}
 			checkTemporalForProjects(t, id, objects, true)
+			checkTemporalBackup(t, id, objects)
 		}
 
 		// The rest of the platform knows the two: the gateway's hosts are
@@ -255,8 +275,140 @@ func TestTemporalInstances(t *testing.T) {
 				t.Errorf("%s checks the audience %q in the namespace %q, want its own name for both", id, got.audience, got.namespace)
 			}
 			checkTemporalForProjects(t, id, objects, substrate)
+			// ate1 takes no barman-cloud and no kube-prometheus-stack.
+			for _, kind := range []string{"ObjectStore", "ScheduledBackup", "PrometheusRule", "ServiceMonitor"} {
+				if n := len(ofKind(objects, kind)); n != 0 {
+					t.Errorf("%s has %d of %s on a cluster that takes neither the plugin nor the monitoring", id, n, kind)
+				}
+			}
+			if v := tdig(ofKind(objects, "Cluster")[0], "spec", "plugins"); v != nil {
+				t.Errorf("%s: the Cluster names the plugins %v, which the cluster does not take", id, v)
+			}
 		})
 	}
+}
+
+// checkTemporalBackup checks that the database of an instance is backed up to
+// a bucket and under a name of its own, with a key it may read.
+func checkTemporalBackup(t *testing.T, id string, objects []map[string]any) {
+	t.Helper()
+	const plugin = "barman-cloud.cloudnative-pg.io"
+	db := ofKind(objects, "Cluster")[0]
+	name := tstr(meta(db)["name"])
+	store := findKind(t, objects, "ObjectStore", id+"-db")
+	if p := tstr(tdig(store, "spec", "configuration", "destinationPath")); p != "s3://"+id+"-backups/" {
+		t.Errorf("%s: its backups go to %q, want its own bucket", id, p)
+	}
+	keys := tstr(tdig(store, "spec", "configuration", "s3Credentials", "accessKeyId", "name"))
+	findKind(t, objects, "ExternalSecret", keys)
+	plugins, _ := tdig(db, "spec", "plugins").([]any)
+	if len(plugins) != 1 {
+		t.Fatalf("%s: the Cluster has the plugins %v, want the backup's", id, plugins)
+	}
+	for path, want := range map[string]string{"name": plugin, "barmanObjectName": id + "-db", "serverName": name} {
+		got := tstr(tdig(plugins[0], path))
+		if path != "name" {
+			got = tstr(tdig(plugins[0], "parameters", path))
+		}
+		if got != want {
+			t.Errorf("%s: the plugin's %s is %q, want %q", id, path, got, want)
+		}
+	}
+	if tdig(plugins[0], "isWALArchiver") != true {
+		t.Errorf("%s: the plugin does not archive the log", id)
+	}
+	backup := findKind(t, objects, "ScheduledBackup", name)
+	if tstr(tdig(backup, "spec", "cluster", "name")) != name || tdig(backup, "spec", "immediate") != true {
+		t.Errorf("%s: the ScheduledBackup is %v, want one of %s that starts at once", id, backup["spec"], name)
+	}
+	// What a sync must never take away.
+	for _, o := range []map[string]any{db, store} {
+		if a := tstr(tdig(o, "metadata", "annotations", "argocd.argoproj.io/sync-options")); a != "Prune=false,Delete=false" {
+			t.Errorf("%s: %v has the sync options %q", id, o["kind"], a)
+		}
+	}
+	var alerts []string
+	for _, r := range ofKind(objects, "PrometheusRule") {
+		groups, _ := tdig(r, "spec", "groups").([]any)
+		for _, g := range groups {
+			rules, _ := tdig(g, "rules").([]any)
+			for _, a := range rules {
+				alerts = append(alerts, tstr(tdig(a, "alert")))
+				if !strings.Contains(tstr(tdig(a, "expr")), `namespace="`+id+`"`) {
+					t.Errorf("%s: the alert %v does not name its namespace", id, tdig(a, "alert"))
+				}
+			}
+		}
+	}
+	if want := []string{"TemporalDown", "TemporalRefusesWork", "TemporalDatabaseNearlyFull", "BackupOld", "BackupLogNotArchived"}; !slices.Equal(alerts, want) {
+		t.Errorf("%s has the alerts %v, want %v", id, alerts, want)
+	}
+}
+
+// TestTemporalRestore renders the restore that holos/README.md, Restoring a
+// Temporal, tells of: a second generation of the database, made from the first
+// one's backup at a moment, to which the server moves. It checks too the
+// settings that cue vet refuses.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestTemporalRestore(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
+	}
+	requireTools(t)
+	t.Parallel()
+	const id, moment = "temporal-test", "2026-12-24T18:30:00Z"
+	files := func(t *testing.T, cluster, settings string) map[string]string {
+		f := temporalProjectsFiles(t, cluster, []string{id}, map[string]string{"temporalTest": "1.33.0-holos.1"})
+		f["temporal_restore.cue"] = fmt.Sprintf("package holos\n\nclusters: %s: temporal: databases: test: {%s}\n", cluster, settings)
+		return f
+	}
+	for _, tc := range []struct{ name, cluster, settings, want string }{
+		{"no restore", temporalSystemCluster, "generation: 2", "sets Temporal's test database to generation 2 with no restore"},
+		{"from itself", temporalSystemCluster, "generation: 2, restore: generation: 2", "generation 2, from generation 2, which is not an older one"},
+		{"into the first", temporalSystemCluster, "restore: generation: 1", "into generation 1, the first"},
+		{"no backup", "ate1", "generation: 2, restore: generation: 1", "does not name barman-cloud"},
+		{"a moment with no zone", temporalSystemCluster, `generation: 2, restore: {generation: 1, moment: "2026-12-24 18:30:00"}`, "moment"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := run(module(t, files(t, tc.cluster, tc.settings)), "cue", "vet", ".")
+			if err == nil {
+				t.Fatal("cue vet passes; want a refusal")
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("cue vet says:\n%s\nwant %q", out, tc.want)
+			}
+		})
+	}
+	t.Run("a second generation", func(t *testing.T) {
+		t.Parallel()
+		dir := module(t, files(t, temporalSystemCluster, fmt.Sprintf("generation: 2, restore: {generation: 1, moment: %q}", moment)))
+		if out, err := run(dir, "holos", "render", "component", "./components/temporal", "-t", "clusterName="+temporalSystemCluster,
+			"-t", "holos_component_name="+id, "-t", "temporalInstance=test", "--write-to", "rendered"); err != nil {
+			t.Fatalf("holos render component: %v:\n%s", err, out)
+		}
+		objects := decodeAll(t, filepath.Join(dir, "rendered", "clusters", temporalSystemCluster, "components", id))
+		checkTemporalBackup(t, id, objects)
+		db := findKind(t, objects, "Cluster", id+"-db-2")
+		if tdig(db, "spec", "bootstrap", "initdb") != nil {
+			t.Error("the restored database starts empty")
+		}
+		if got := tstr(tdig(db, "spec", "bootstrap", "recovery", "recoveryTarget", "targetTime")); got != moment {
+			t.Errorf("the database goes back to %q, want %q", got, moment)
+		}
+		sources, _ := tdig(db, "spec", "externalClusters").([]any)
+		if len(sources) != 1 || tstr(tdig(sources[0], "name")) != tstr(tdig(db, "spec", "bootstrap", "recovery", "source")) ||
+			tstr(tdig(sources[0], "plugin", "parameters", "serverName")) != id+"-db" {
+			t.Errorf("the database is made from %v, want the first generation's backup", sources)
+		}
+		if got := tstr(tdig(findKind(t, objects, "Database", "temporal-visibility-2"), "spec", "cluster", "name")); got != id+"-db-2" {
+			t.Errorf("the visibility store's Database is in %q", got)
+		}
+		if config := fmt.Sprint(findKind(t, objects, "ConfigMap", id+"-config")["data"]); strings.Contains(config, id+"-db-rw") || !strings.Contains(config, id+"-db-2-rw") {
+			t.Error("the server does not read the second generation alone")
+		}
+	})
 }
 
 // checkTemporalForProjects checks, on a cluster with Agent Substrate or without

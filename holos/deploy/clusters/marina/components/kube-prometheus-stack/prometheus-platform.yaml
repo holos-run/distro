@@ -106,6 +106,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -164,6 +165,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -231,6 +233,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -293,6 +296,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -359,6 +363,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
