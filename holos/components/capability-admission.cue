@@ -61,6 +61,12 @@ import (
 // takes only this shape for it: no match conditions, since it cannot read
 // them; a binding by the object's name, with parameterNotFoundAction Deny for
 // a create; and the scale covered. It does not read the CEL.
+//
+// A kind that another project wrote, such as CloudNativePG's Cluster, is handed
+// over with rules beside it, of what a project may write in it (#KindRules,
+// kind-rules.cue; docs/upstream-kinds.md). They are a policy of their own, so
+// the rule above keeps its shape. out then has the project roles that write and
+// read the kinds with rules too.
 #CapabilityAdmission: {
 	// capability is the ID of the capability, the Capability's name.
 	capability: strings.MaxRunes(63) & =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
@@ -70,18 +76,35 @@ import (
 		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$" & !=HolosAPI.group
 		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
 	}]
+	// rules are what a project may write in a kind that the platform did not
+	// write itself, by the kind's <resource>.<group>.
+	rules: [string]: #KindRules
 	// exempt are the ServiceAccounts that may change an object whatever the
 	// capability says, for a controller that writes its own objects' spec.
 	// They may not create one where a project may not.
-	exempt: [...=~"^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"]
+	exempt: [...#ServiceAccountUser]
+	// contact is whom a refusal by the rules of a kind says to ask. It is
+	// written here, and not read from the Capability, since those rules hold
+	// also when the Capability is gone.
+	contact: =~"^[^\n]+$" | *"your platform team"
 
-	// policy is the policy's name, and the start of its bindings' names.
+	// policy is the policy's name, and the start of its bindings' names and of
+	// the names of the kinds' own policies.
 	policy: "capability-\(capability)"
+	// roles are the ClusterRoles of the kinds with rules, for a project's
+	// owners and editors, and for its viewers. A kind's Contracts entry names
+	// edit as its adminRole.
+	roles: {
+		edit: "\(policy)-edit"
+		view: "\(policy)-view"
+	}
 
 	let CAPABILITY = capability
 	let KINDS = resources
 	let EXEMPT = exempt
 	let POLICY = policy
+	let ROLES = roles
+	let CONTACT = contact
 	let LABEL = "holos.run/project"
 	let WAVE = {"argocd.argoproj.io/sync-wave": "-1"}
 
@@ -140,13 +163,8 @@ import (
 					], " || ")
 					},
 					// same is whether a change leaves all but the metadata and
-					// the status as it was: every field at the top, since a
-					// kind need not have a spec.
-					{name: "same", expression: strings.Join([
-						"dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k]))",
-						"dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))",
-					], " && ")
-					},
+					// the status as it was.
+					{name: "same", expression: _sameButMetadata},
 					// ending is whether a change lets an object that is being
 					// deleted go, by taking a finalizer off it. It passes
 					// whatever same says, since a version with a default of its
@@ -202,6 +220,50 @@ import (
 						}
 					}
 				}
+			}
+		}
+	}
+
+	// The policy of each kind with rules, and the project roles of those kinds.
+	// Kubernetes adds the rules to its own roles by the labels: admin, which a
+	// project's owners have, edit, its editors, and view.
+	for NAME, RULES in rules {
+		let Kind = [for R in KINDS if "\(R.resource).\(R.group)" == NAME {R}]
+		if len(Kind) == 0 {
+			out: "the capability \(CAPABILITY) has rules for \(NAME), which is none of its resources"
+		}
+		if len(Kind) > 0 {
+			out: (#KindRulesPolicy & {
+				"capability": CAPABILITY
+				"contact":    CONTACT
+				group:        Kind[0].group
+				resource:     Kind[0].resource
+				"rules":      RULES
+				// A dot is in no capability's ID, so the name is no other
+				// capability's.
+				name: "\(POLICY)-\(NAME)"
+			}).out
+		}
+	}
+	let Ruled = [for R in KINDS for NAME, RULES in rules if "\(R.resource).\(R.group)" == NAME {R, scales: RULES.scale != _|_}]
+	if len(Ruled) > 0 {
+		let To = {in: [...string], out: {for K in in {"rbac.authorization.k8s.io/aggregate-to-\(K)": "true"}}}
+		out: ClusterRole: {
+			(ROLES.edit): {
+				metadata: labels: (To & {in: ["admin", "edit"]}).out
+				"rules": [for R in Ruled {
+					apiGroups: [R.group]
+					resources: [R.resource, if R.scales {"\(R.resource)/scale"}]
+					verbs: ["create", "delete", "deletecollection", "patch", "update"]
+				}]
+			}
+			(ROLES.view): {
+				metadata: labels: (To & {in: ["admin", "edit", "view"]}).out
+				"rules": [for R in Ruled {
+					apiGroups: [R.group]
+					resources: [R.resource]
+					verbs: ["get", "list", "watch"]
+				}]
 			}
 		}
 	}
