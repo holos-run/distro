@@ -6967,6 +6967,12 @@ everyone, Argo CD and agents included:
 rendertest's `TestCapabilityAdmission` checks each cell of the table in a real
 API server.
 
+A kind that another project wrote, such as CloudNativePG's `Cluster`, needs
+limits on what a project may write in it too. `rules` of the same definition
+sets them, and makes the project roles of the kind
+([docs/upstream-kinds.md](../docs/upstream-kinds.md), with a list to follow for
+each kind).
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind

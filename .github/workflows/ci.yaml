@@ -655,6 +655,11 @@ jobs:
       # holos-api, a kind of holos-api or of Kubernetes, and an exemption for
       # a person (holos/components/capability-admission.cue).
       #
+      # TestKindRulesFields checks each field that the rules of an upstream kind
+      # name against the kind's definition in the committed render, and that
+      # the rules accept its defaults. TestKindRulesRender checks the rules
+      # that the render refuses (holos/components/kind-rules.cue).
+      #
       # TestDelegatedWritesBackends checks the Backends that take the
       # console's records: the groups that each forwards, and the one workload
       # that each admits (holos/components/holos-authenticator).
@@ -689,7 +694,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -821,7 +826,9 @@ jobs:
       # TestCapabilityAdmission evaluates #CapabilityAdmission, the admission
       # rule of a platform team's own capability, with cue, and checks who may
       # make and change one in each state of the Capability
-      # (holos/components/capability-admission.cue). setup-envtest, at a
+      # (holos/components/capability-admission.cue); TestKindRules the same for
+      # what a project may write in a kind of another project's
+      # (holos/components/kind-rules.cue). setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -832,7 +839,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$' ./holos/rendertest
 
   kro-controller:
     name: KRO controller
