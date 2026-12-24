@@ -324,6 +324,10 @@ registryLevels: [
 		// for it. It comes ahead of every project, so that the first object of
 		// one gets its label.
 		{name: "provides-labels", priority: "important"},
+		// outside-hosts is the admission policies that hold the hosts outside the
+		// cluster that a project's objects name to the lists in Git (OutsideHosts,
+		// components/outside-hosts.cue). It is here for the same reasons.
+		{name: "outside-hosts", priority: "important"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and

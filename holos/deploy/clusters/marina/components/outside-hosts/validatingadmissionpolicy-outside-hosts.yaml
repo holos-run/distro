@@ -1,0 +1,116 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: outside-hosts
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.operation == 'CREATE' || !(dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) && dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object)) || has(dyn(oldObject).metadata.deletionTimestamp) && size(dyn(object).metadata.?finalizers.orValue([])) == 0)
+          name: is-new
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - v1alpha1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workloads
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - egresspolicies
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - remotemcpservers
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - modelconfigs
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - modelproviderconfigs
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - agenttemplates
+              scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - v1alpha3
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - agents
+              scope: Namespaced
+            - apiGroups:
+                - ""
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - services
+              scope: Namespaced
+    validations:
+        - expression: size(variables.problems) == 0
+          message: The object names a host outside the cluster that the project may not use. Ask your platform team.
+          messageExpression: '(''The '' + request.kind.kind + '' '' + dyn(object).metadata.?name.orValue('''') + '' of the project '' + request.namespace + '' may not use the host '' + variables.problems[0] + ''.'' + (size(variables.problems) > 1 ? '' It names '' + string(size(variables.problems) - 1) + '' more that it may not use.'' : '''')).replace(''\n'', '' '')'
+          reason: Forbidden
+    variables:
+        - expression: dyn(object)[?'spec'].orValue({})
+          name: spec
+        - expression: 'request.resource.resource + (request.resource.group == '''' ? '''' : ''.'' + request.resource.group)'
+          name: kind
+        - expression: 'variables.kind == ''workloads.capabilities.holos.run'' ? ((variables.spec[?''egress''].orValue([]).map(e, e[?''host''].orValue(''''))).filter(h, h != '''')) : variables.kind == ''egresspolicies.api.kagent.dev'' ? ((variables.spec[?''destinations''].orValue([]).map(e, e[?''origin''].orValue(''''))).filter(h, h != '''')) : variables.kind == ''remotemcpservers.api.kagent.dev'' ? ([variables.spec[?''url''].orValue('''')]) : variables.kind == ''modelconfigs.api.kagent.dev'' ? (size(([variables.spec[?''anthropic''][?''baseUrl''].orValue('''')] + [variables.spec[?''openAI''][?''baseUrl''].orValue('''')] + [variables.spec[?''azureOpenAI''][?''azureEndpoint''].orValue('''')] + [variables.spec[?''ollama''][?''host''].orValue('''')] + [variables.spec[?''gemini''][?''baseUrl''].orValue('''')] + [variables.spec[?''mistral''][?''baseUrl''].orValue('''')] + [variables.spec[?''sapAICore''][?''baseUrl''].orValue('''')] + [variables.spec[?''sapAICore''][?''authUrl''].orValue('''')] + [variables.spec[?''foundry''][?''endpoint''].orValue('''')]).filter(h, h != '''')) > 0 ? ([variables.spec[?''anthropic''][?''baseUrl''].orValue('''')] + [variables.spec[?''openAI''][?''baseUrl''].orValue('''')] + [variables.spec[?''azureOpenAI''][?''azureEndpoint''].orValue('''')] + [variables.spec[?''ollama''][?''host''].orValue('''')] + [variables.spec[?''gemini''][?''baseUrl''].orValue('''')] + [variables.spec[?''mistral''][?''baseUrl''].orValue('''')] + [variables.spec[?''sapAICore''][?''baseUrl''].orValue('''')] + [variables.spec[?''sapAICore''][?''authUrl''].orValue('''')] + [variables.spec[?''foundry''][?''endpoint''].orValue('''')]).filter(h, h != '''') : variables.spec[?''provider''].orValue('''') == ''Anthropic'' ? [''api.anthropic.com''] : variables.spec[?''provider''].orValue('''') == ''OpenAI'' ? [''api.openai.com''] : variables.spec[?''provider''].orValue('''') == ''Gemini'' ? [''generativelanguage.googleapis.com''] : variables.spec[?''provider''].orValue('''') == ''Mistral'' ? [''api.mistral.ai''] : variables.spec[?''provider''].orValue('''') == ''Ollama'' ? [''localhost''] : variables.spec[?''provider''].orValue('''') == ''Bedrock'' ? [''bedrock-runtime.'' + variables.spec[?''bedrock''][?''region''].orValue('''') + ''.amazonaws.com''] : variables.spec[?''provider''].orValue('''') == ''GeminiVertexAI'' ? [variables.spec[?''geminiVertexAI''][?''location''].orValue('''') + ''-aiplatform.googleapis.com''] : variables.spec[?''provider''].orValue('''') == ''AnthropicVertexAI'' ? [variables.spec[?''anthropicVertexAI''][?''location''].orValue('''') + ''-aiplatform.googleapis.com''] : ['''']) : variables.kind == ''modelproviderconfigs.api.kagent.dev'' ? (size(([variables.spec[?''endpoint''].orValue('''')]).filter(h, h != '''')) > 0 ? ([variables.spec[?''endpoint''].orValue('''')]).filter(h, h != '''') : variables.spec[?''type''].orValue('''') == ''Anthropic'' ? [''api.anthropic.com''] : [''api.openai.com'']) : variables.kind == ''agenttemplates.api.kagent.dev'' ? ((variables.spec[?''skills''].orValue([]).map(e, e[?''source''][?''git''][?''url''].orValue('''')) + variables.spec[?''skills''].orValue([]).map(e, e[?''source''][?''bucket''][?''s3''][?''endpoint''].orValue('''')) + variables.spec[?''plugins''].orValue([]).map(e, e[?''source''][?''git''][?''url''].orValue('''')) + variables.spec[?''plugins''].orValue([]).map(e, e[?''source''][?''bucket''][?''s3''][?''endpoint''].orValue(''''))).filter(h, h != '''')) : variables.kind == ''agents.api.kagent.dev'' ? ((variables.spec[?''template''][?''inline''][?''skills''].orValue([]).map(e, e[?''source''][?''git''][?''url''].orValue('''')) + variables.spec[?''template''][?''inline''][?''skills''].orValue([]).map(e, e[?''source''][?''bucket''][?''s3''][?''endpoint''].orValue('''')) + variables.spec[?''template''][?''inline''][?''plugins''].orValue([]).map(e, e[?''source''][?''git''][?''url''].orValue('''')) + variables.spec[?''template''][?''inline''][?''plugins''].orValue([]).map(e, e[?''source''][?''bucket''][?''s3''][?''endpoint''].orValue(''''))).filter(h, h != '''')) : variables.kind == ''services'' ? (variables.spec[?''type''].orValue('''') == ''ExternalName'' ? [variables.spec[?''externalName''].orValue('''')] : []) : ['''']'
+          name: named
+        - expression: '{"hello-two":{"allow":"^()$","deny":"^()$","uses":"^(api[.]anthropic[.]com)$"},"tax-assistant":{"allow":"^(github[.]com|api[.]github[.]com)$","deny":"^()$","uses":"^(api[.]anthropic[.]com)$"}}[?namespaceObject.metadata.?labels[?''holos.run/project''].orValue('''') == request.namespace ? request.namespace : ''''].orValue({"allow":"^()$","deny":"^()$","uses":"^()$"})'
+          name: lists
+        - expression: '!(variables.kind in ["workloads.capabilities.holos.run"])'
+          name: services
+        - expression: 'variables.named.map(t, string(t)).map(t, [t, !t.matches(''^(https?://)?[-_A-Za-z0-9.*]+(:[0-9]{1,5})?([/?].*)?$'') ? '''' : t.find(''^(https?://)?[-_A-Za-z0-9.*]+'').find(''[-_A-Za-z0-9.*]+$'').find(''^.*[^.]'').lowerAscii()])'
+          name: hosts
+        - expression: 'variables.hosts.map(h, h[1] == '''' ? ''"'' + (size(h[0]) > 100 ? h[0].substring(0, 100) + '' ...'' : h[0]) + ''", which the rule cannot read. Write the name of the host, or a URL that begins with http:// or https://, in this object'' : h[1].contains(''*'') ? h[1] + '', since only the platform team may use a wildcard, in Git. Name each host'' : !h[1].matches(''(^|[.])[a-z_][^.]*$'') ? h[1] + '', since it is an address. Name the host'' : h[1].matches(variables.lists.uses) ? '''' : h[1].matches("^(api[.]anthropic[.]com|[-*a-z0-9_.]*api[.]openai[.]com|[-*a-z0-9_.]*api[.]mistral[.]ai|api[.]cohere[.]com|api[.]cohere[.]ai|api[.]groq[.]com|api[.]together[.]xyz|api[.]together[.]ai|api[.]fireworks[.]ai|openrouter[.]ai|api[.]deepseek[.]com|[-*a-z0-9_.]*api[.]x[.]ai|generativelanguage[.]googleapis[.]com|[-*a-z0-9_.]*aiplatform[.]googleapis[.]com|aiplatform[.][-*a-z0-9_.]*[.]rep[.]googleapis[.]com|[-*a-z0-9_.]*[.]openai[.]azure[.]com|[-*a-z0-9_.]*[.]cognitiveservices[.]azure[.]com|[-*a-z0-9_.]*[.]services[.]ai[.]azure[.]com|bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|[-*a-z0-9_.]*[.]bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|bedrock[-*a-z0-9_.]*[.]api[.]aws|router[.]huggingface[.]co|api-inference[.]huggingface[.]co|[-*a-z0-9_.]*[.]endpoints[.]huggingface[.]cloud)$") ? h[1] + '', the host of a model provider. A project uses a model through the model gateway of the cluster. Ask your platform team for the use of a model'' : h[1].matches("^()$") || h[1].matches(variables.lists.deny) ? h[1] + '', which the platform team denies. An owner of the project cannot allow it'' : !h[1].contains(''.'') || h[1].endsWith(''.svc'') || h[1].endsWith(''.cluster.local'') ? (variables.services ? '''' : h[1] + '', which is in the cluster. egress is for hosts outside it, and connections for what is in it'') : h[1].matches("^(holos[.]run)$") || h[1].matches(variables.lists.allow) ? '''' : h[1] + '', which is on no list of the cluster. Ask your platform team to allow it for the project'').filter(p, p != '''')'
+          name: problems
