@@ -1208,7 +1208,7 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `clair` | Clair, the scanner of the images in Quay, from upstream's image by digest, on marina, in the ambient namespace `clair`: one Deployment and its one-instance CloudNativePG cluster `clair-db` on `local-path`, the metric of how old its data is and two alerts on it, and the AuthorizationPolicy that admits Quay alone (Clair, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina, in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
+| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina (`temporal-test` and `temporal-production` render it too, for the instances for projects, which no cluster names yet), in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
@@ -7420,13 +7420,14 @@ section, Temporal's worker controller, A claim opts in to Temporal, Editors
 and viewers, Adding a project, A claim's own manifests, A claim's quota, The
 private CA, The realm and Logging in with kubectl.
 
-- **Tokens.** Keycloak issues every token the server accepts. Temporal's
+- **Tokens.** Keycloak issues every token the server accepts, but on the
+  instances for projects (below). Temporal's
   default Authorizer and ClaimMapper check a bearer token's signature
   against the realm's JWKS,
   `https://keycloak.$domain/realms/default/protocol/openid-connect/certs`,
   and its `aud` against `temporal` (`global.authorization.audience`), and
   read its `permissions` claim, a list of `<namespace>:<role>` entries. The
-  ClaimMapper does not check `iss`: the realm's keys and the audience bound
+  ClaimMapper does not check `iss`, but on those instances: the realm's keys and the audience bound
   what it accepts. The server fetches the keys through the ingress gateway,
   and trusts the private root from the `private-ca` ConfigMap, which it
   mounts and names in `SSL_CERT_DIR` beside the image's own roots.
@@ -7469,6 +7470,43 @@ private CA, The realm and Logging in with kubectl.
   `components/temporal.cue` names `ghcr.io/holos-run/temporal-server`.
   `version` stays upstream's, which the admin tools and the chart's
   appVersion still use.
+- **The instances for projects.** A cluster can run two more Temporal servers
+  beside its own, or without it: `temporal-test`, for the projects that are
+  not marked as production, and `temporal-production`, for those that are.
+  Each is a component a cluster names in `components` (`clusters.cue`), with a
+  pin of its own, `pins.temporalTest` and `pins.temporalProduction`, so an
+  upgrade reaches the test one first. The `temporal` component renders all of
+  them from `Temporals` (`components/temporal.cue`). An instance's name is its
+  namespace, its audience and its CLI client, and the first part of its hosts
+  (`<name>` and `<name>-grpc`), its UI client, its database and its
+  permissions attribute. So no two share one, and each refuses a token for
+  another. No cluster names either yet, and no project has a Temporal
+  namespace on them yet. A cluster refuses a project
+  with an instance's name only where it takes the instance, so before a
+  cluster takes one, make sure that no project there has its name.
+- **More than one issuer.** The two accept tokens of three issuers, and no
+  others: the realm's, for people, with the `permissions` claim as above; the
+  API server's, for workers; and Agent Substrate's, for apps, on a cluster that
+  takes it. A worker is the ServiceAccount `temporal-worker` of a namespace,
+  and holds `worker` and `write` on the Temporal namespace of the same name.
+  An app is an actor, and holds `write` on the Temporal namespace named for its
+  atespace. Temporal's `write` includes all that `worker` allows, so an app
+  could also poll its project's task queues and end its workflows; it cannot
+  reach another project's. The member authorizer's two calls stay closed to
+  workers and apps. No other subject of the two holds a role, neither gets one on
+  `temporal-system`, and the server ignores a `permissions` claim in their
+  tokens. The frontend alone gets the list, in `HOLOS_TOKEN_ISSUERS`
+  (`authorization.issuers`). The server (`images/temporal-server/issuers.go`)
+  checks a token with the keys of the issuer its `iss` names, and with no
+  other's. It fetches each issuer's keys itself and keeps the last ones while
+  an issuer does not answer. The API server gives its keys only to a caller
+  that is signed in, so the frontend sends it the token of its own
+  ServiceAccount, and no other issuer. This needs the server
+  `1.33.0-holos.1` or later, and cue vet refuses an older pin.
+- **What the two reserve.** Each server Deployment reserves 20m of CPU and
+  64 MiB (history 192 MiB), and the database 50m and 256 MiB: 170m and 800 MiB
+  an instance, with the UI and the admin tools. The limits are those of the other
+  instances.
 - **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
   in `temporal` adds `temporal-system:read` to the `temporal-permissions`
   attribute of `/platform/owners`, with a `ReferenceGrant` in `keycloak`
@@ -8184,9 +8222,10 @@ kinds.
   for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in. Read
   the list again when Istio is bumped: `cni/pkg/util/podutil.go` and
   `cni/pkg/nodeagent/net.go` of istio/istio say what a pod can ask for.
-- **Existing projects are watched first.** `watchedProjects` of the cluster
-  (`clusters.cue`) names the projects that do not have the policy yet. A new
-  project is closed from the start. To close the others, list who calls them:
+- **A cluster can watch a project first.** Every project of every cluster is
+  closed since 2026-12-24. When a cluster with projects takes this rule, name
+  them in its `watchedProjects` (`clusters.cue`), which leaves them open, and
+  list who calls them:
 
   ```sh
   go run ./cmd/project-callers -since 7d

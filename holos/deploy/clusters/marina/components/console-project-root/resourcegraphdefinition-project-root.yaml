@@ -299,8 +299,6 @@ spec:
                     matchLabels:
                         cnpg.io/podRole: instance
         - id: otherProjects
-          includeWhen:
-            - ${!(schema.metadata.name in ["capability-lab","choria","hello-two","m10-seed","practice-manager","static-site-testing","tax-assistant"])}
           template:
             apiVersion: security.istio.io/v1
             kind: AuthorizationPolicy
