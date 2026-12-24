@@ -1,0 +1,78 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: restore-room-pods
+spec:
+    failurePolicy: Ignore
+    matchConditions:
+        - expression: '!(request.userInfo.username == ''system:serviceaccount:cnpg-system:cloudnative-pg'' || request.userInfo.username == ''system:serviceaccount:kube-system:job-controller'' && ''cnpg.io/jobRole'' in object.metadata.?labels.orValue({}))'
+          name: not-the-restore
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+              resources:
+                - pods
+              scope: Namespaced
+    paramKind:
+        apiVersion: v1
+        kind: ResourceQuota
+    validations:
+        - expression: size(variables.over) == 0
+          message: The project has no room for this in its limits. The rest is kept for one restore of a database. See the ResourceQuota platform-quota-ask-site-owners.
+          messageExpression: '''The project '' + request.namespace + '' has no room in its limits for this '' + request.kind.kind + '' ('' + variables.over.join(''; '') + ''). What is kept is for one restore of a database. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.'''
+          reason: Forbidden
+    variables:
+        - expression: params.metadata.?annotations[?'holos.run/restore-room'].orValue('').split(',')
+          name: rooms
+        - expression: (variables.rooms.filter(r, r.startsWith('requests.cpu=')).map(r, r.substring(13)) + ['0'])[0]
+          name: room0
+        - expression: string(params.spec.?hard[?'requests.cpu'].orValue('0'))
+          name: hard0
+        - expression: string(params.?status.?used[?'requests.cpu'].orValue('0'))
+          name: used0
+        - expression: 'object.spec.?resources.?requests[?''cpu''].hasValue() ? quantity(string(object.spec.resources.requests[''cpu''])).asApproximateFloat() : ([object.spec.containers.map(c, quantity(string(c.?resources.?requests[?''cpu''].orValue(''0''))).asApproximateFloat()).sum() + object.spec.?initContainers.orValue([]).filter(c, c.?restartPolicy.orValue('''') == ''Always'').map(c, quantity(string(c.?resources.?requests[?''cpu''].orValue(''0''))).asApproximateFloat()).sum()] + object.spec.?initContainers.orValue([]).map(c, quantity(string(c.?resources.?requests[?''cpu''].orValue(''0''))).asApproximateFloat())).max()'
+          name: want0
+        - expression: variables.room0 != '0' && variables.want0 > 0.0 && quantity(string(variables.used0)).asApproximateFloat() + variables.want0 > quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() + 0.0001 && quantity(string(variables.used0)).asApproximateFloat() <= quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() + 0.0001
+          name: over0
+        - expression: (variables.rooms.filter(r, r.startsWith('requests.memory=')).map(r, r.substring(16)) + ['0'])[0]
+          name: room1
+        - expression: string(params.spec.?hard[?'requests.memory'].orValue('0'))
+          name: hard1
+        - expression: string(params.?status.?used[?'requests.memory'].orValue('0'))
+          name: used1
+        - expression: 'object.spec.?resources.?requests[?''memory''].hasValue() ? quantity(string(object.spec.resources.requests[''memory''])).asApproximateFloat() : ([object.spec.containers.map(c, quantity(string(c.?resources.?requests[?''memory''].orValue(''0''))).asApproximateFloat()).sum() + object.spec.?initContainers.orValue([]).filter(c, c.?restartPolicy.orValue('''') == ''Always'').map(c, quantity(string(c.?resources.?requests[?''memory''].orValue(''0''))).asApproximateFloat()).sum()] + object.spec.?initContainers.orValue([]).map(c, quantity(string(c.?resources.?requests[?''memory''].orValue(''0''))).asApproximateFloat())).max()'
+          name: want1
+        - expression: variables.room1 != '0' && variables.want1 > 0.0 && quantity(string(variables.used1)).asApproximateFloat() + variables.want1 > quantity(string(variables.hard1)).asApproximateFloat() - quantity(string(variables.room1)).asApproximateFloat() + 0.0001 && quantity(string(variables.used1)).asApproximateFloat() <= quantity(string(variables.hard1)).asApproximateFloat() - quantity(string(variables.room1)).asApproximateFloat() + 0.0001
+          name: over1
+        - expression: (variables.rooms.filter(r, r.startsWith('limits.memory=')).map(r, r.substring(14)) + ['0'])[0]
+          name: room2
+        - expression: string(params.spec.?hard[?'limits.memory'].orValue('0'))
+          name: hard2
+        - expression: string(params.?status.?used[?'limits.memory'].orValue('0'))
+          name: used2
+        - expression: 'object.spec.?resources.?limits[?''memory''].hasValue() ? quantity(string(object.spec.resources.limits[''memory''])).asApproximateFloat() : ([object.spec.containers.map(c, quantity(string(c.?resources.?limits[?''memory''].orValue(''0''))).asApproximateFloat()).sum() + object.spec.?initContainers.orValue([]).filter(c, c.?restartPolicy.orValue('''') == ''Always'').map(c, quantity(string(c.?resources.?limits[?''memory''].orValue(''0''))).asApproximateFloat()).sum()] + object.spec.?initContainers.orValue([]).map(c, quantity(string(c.?resources.?limits[?''memory''].orValue(''0''))).asApproximateFloat())).max()'
+          name: want2
+        - expression: variables.room2 != '0' && variables.want2 > 0.0 && quantity(string(variables.used2)).asApproximateFloat() + variables.want2 > quantity(string(variables.hard2)).asApproximateFloat() - quantity(string(variables.room2)).asApproximateFloat() + 0.0001 && quantity(string(variables.used2)).asApproximateFloat() <= quantity(string(variables.hard2)).asApproximateFloat() - quantity(string(variables.room2)).asApproximateFloat() + 0.0001
+          name: over2
+        - expression: (variables.rooms.filter(r, r.startsWith('pods=')).map(r, r.substring(5)) + ['0'])[0]
+          name: room3
+        - expression: string(params.spec.?hard[?'pods'].orValue('0'))
+          name: hard3
+        - expression: string(params.?status.?used[?'pods'].orValue('0'))
+          name: used3
+        - expression: "1.0"
+          name: want3
+        - expression: variables.room3 != '0' && variables.want3 > 0.0 && quantity(string(variables.used3)).asApproximateFloat() + variables.want3 > quantity(string(variables.hard3)).asApproximateFloat() - quantity(string(variables.room3)).asApproximateFloat() + 0.0001 && quantity(string(variables.used3)).asApproximateFloat() <= quantity(string(variables.hard3)).asApproximateFloat() - quantity(string(variables.room3)).asApproximateFloat() + 0.0001
+          name: over3
+        - expression: '(variables.over0 ? [''requests.cpu: '' + variables.used0 + '' in use of '' + variables.hard0 + '', of which '' + variables.room0 + '' is kept''] : []) + (variables.over1 ? [''requests.memory: '' + variables.used1 + '' in use of '' + variables.hard1 + '', of which '' + variables.room1 + '' is kept''] : []) + (variables.over2 ? [''limits.memory: '' + variables.used2 + '' in use of '' + variables.hard2 + '', of which '' + variables.room2 + '' is kept''] : []) + (variables.over3 ? [''pods: '' + variables.used3 + '' in use of '' + variables.hard3 + '', of which '' + variables.room3 + '' is kept''] : [])'
+          name: over

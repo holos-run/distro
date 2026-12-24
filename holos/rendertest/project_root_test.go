@@ -131,11 +131,18 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the Namespace does not come after the atespace: %v", got)
 			}
 		case "resourceQuota":
-			// The figures of a ProjectClaim that asks for none, on marina.
-			for k, v := range map[string]string{"requests.cpu": "2", "requests.memory": "4Gi", "limits.memory": "8Gi", "pods": "20"} {
+			// The figures of a ProjectClaim that asks for none, on marina,
+			// with the room for one restore on top.
+			for k, v := range map[string]string{
+				"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
+				"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
+			} {
 				if got := fmt.Sprint(field(m, "template", "spec", "hard", k)); got != v {
 					t.Errorf("the ResourceQuota's %s is %s, want %s", k, got, v)
 				}
+			}
+			if _, err := restoreRoom(fmt.Sprint(field(m, "template", "metadata", "annotations", "holos.run/restore-room"))); err != nil {
+				t.Errorf("the ResourceQuota's room for a restore: %v", err)
 			}
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-limitRange"); got != "${limitRange.metadata.name}" {
 				t.Errorf("the ResourceQuota does not come after the LimitRange: %v", got)

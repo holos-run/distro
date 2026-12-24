@@ -174,21 +174,28 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // such as 2, or millicores, such as 500m.
 #CPUQuantity: =~"^[1-9][0-9]*m?$"
 
-// #MemoryQuantity is a memory quantity as a quota's figures are written, in
-// MiB or GiB, such as 512Mi or 4Gi.
+// #MemoryQuantity is a quantity of memory or storage as a quota's figures are
+// written, in MiB or GiB, such as 512Mi or 4Gi.
 #MemoryQuantity: =~"^[1-9][0-9]*(Mi|Gi)$"
 
 // #QuotaFigures are the figures of a claim's ResourceQuota, keyed as its
 // spec.hard is: what the pods in the claim's namespace may request of CPU and
-// memory in all, what they may be limited to of memory in all, and how many
-// may be running or pending at once. A claim (#Project.quota) and a cluster
-// (#Cluster.claimQuota, clusters.cue) write them the same way, which is also
-// the ResourceQuota's own shape.
+// memory in all, what they may be limited to of memory in all, how many
+// may be running or pending at once, what the volumes may ask for of storage
+// in all, and how many objects there may be of the kinds that take room: a
+// Postgres (CloudNativePG's Cluster), a bucket (BucketClaim) and an app on
+// Agent Substrate (Workload), whose pods are outside the namespace. A claim
+// (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
+// them the same way, which is also the ResourceQuota's own shape.
 #QuotaFigures: {
-	"requests.cpu":    #CPUQuantity
-	"requests.memory": #MemoryQuantity
-	"limits.memory":   #MemoryQuantity
-	pods:              int & >=1
+	"requests.cpu":                               #CPUQuantity
+	"requests.memory":                            #MemoryQuantity
+	"limits.memory":                              #MemoryQuantity
+	pods:                                         int & >=1
+	"requests.storage":                           #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io":          int & >=0
+	"count/bucketclaims.objectstorage.k8s.io":    int & >=0
+	"count/workloads.capabilities.holos.run":     int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
@@ -197,6 +204,10 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"requests.memory"?: #MemoryQuantity
 	"limits.memory"?:   #MemoryQuantity
 	pods?:              int & >=1
+	"requests.storage"?: #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io"?: int & >=0
+	"count/bucketclaims.objectstorage.k8s.io"?: int & >=0
+	"count/workloads.capabilities.holos.run"?: int & >=0
 }
 
 // #Project is one claim.

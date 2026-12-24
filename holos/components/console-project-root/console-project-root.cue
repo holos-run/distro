@@ -422,18 +422,15 @@ _Resources: #Resources & {
 							name:      R.names.quota
 							namespace: NS
 							annotations: {
-								"holos.run/description": "The platform's default quota for project \(Name) on cluster \(Cluster.name) (claimQuota.default, clusters.cue)."
+								"holos.run/description": "The platform's default quota for project \(Name) on cluster \(Cluster.name) (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
 								"holos.run/ask":         "For other figures, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
+								"holos.run/restore-room": R.quota.limits.room
 								// After the LimitRange, so no pod is admitted
 								// under the quota without its defaults.
 								"\(R.orderAnnotation)limitRange": "${limitRange.metadata.name}"
 							}
 						}
-						spec: hard: {
-							for F, V in R.quota.figures {
-								(F): (#QuotaQuantity & {figure: F, in: V}).canonical
-							}
-						}
+						spec: hard: R.quota.limits.hard
 					}
 				},
 				{

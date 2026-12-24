@@ -1185,6 +1185,7 @@ entries have no hand step.
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
 | `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster (Hosts outside the cluster, below) |
+| `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
 | `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, from the ConfigMap `start` the component renders (`components/start`) |
@@ -9133,13 +9134,48 @@ keyed as the quota's `spec.hard` is:
 | `requests.memory` | 4Gi | 8Gi | 256Mi | 512Mi |
 | `limits.memory` | 8Gi | 16Gi | 1Gi | 1536Mi |
 | `pods` | 20 | 50 | 10 | 20 |
+| `requests.storage` | 60Gi | 200Gi | 10Gi | 20Gi |
+| `count/clusters.postgresql.cnpg.io` | 3 | 10 | 1 | 2 |
+| `count/bucketclaims.objectstorage.k8s.io` | 5 | 20 | 2 | 5 |
+| `count/workloads.capabilities.holos.run` | 10 | 40 | 2 | 4 |
+
+The last three count objects, which no other limit does. An app on Agent
+Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
+most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
+`Database` or a `PostgresInstance` counts as one that a project makes. A preview's
+objects count too. A preview that does not fit waits and says so in its
+status, and the ones that run go on. A quota can count a kind that the cluster does not have
+yet. For up to a minute after the kind arrives, its objects are refused with `status
+unknown for quota`.
+
+A project claimed in the console gets the cluster's default
+(`components/console-project-root`), and one claimed in Git can ask for more.
 
 marina raises its cap on `requests.memory` to 16Gi and on `limits.memory` to
 24Gi for the claim `tax-assistant`, in whose namespace a Coder workspace runs
 ([docs/coder.md](../docs/coder.md)). The cap is the cluster's, so every claim
 on marina may now ask for that much; only `tax-assistant` does.
 
-A claim asks for other figures with `quota`, any of the four, and gets the
+**Room for a restore.** A restore makes a second `Cluster` beside the first, so a
+claim at its limit could not make one. `claimQuota.restore` is the room for one, and
+the `ResourceQuota`'s `spec.hard` is the claim's figures with that room on top: 500m,
+2Gi requested and limited, 2 pods, 20Gi of storage and 1 `Cluster` on the garage. So a claim with the garage's
+default sees `limits.memory: 10Gi` in its quota, and may use 8Gi. The annotation
+`holos.run/restore-room` holds the room's figures. The policies of the `restore-room`
+component keep it free (`components/restore-room.cue`). These may use it:
+
+- a `Cluster` made with `spec.bootstrap.recovery`;
+- the volumes and pods that CloudNativePG makes, since their `Cluster` was counted
+  when it was written;
+- a pod, while a restore has taken the namespace past the claim's own figures, so that
+  an app beside a restored database can restart.
+
+After a restore, delete the old `Cluster` to have the room free again. The policies
+read the figures that the quota had a moment before, so writes at the same moment
+can take some of the room. The quota itself is the bound that always holds. Keep the room as large
+as the largest database that a claim may have.
+
+A claim asks for other figures with `quota`, any of the eight, and gets the
 default for the rest:
 
 ```cue
@@ -9182,7 +9218,19 @@ reports it:
 ```
 pods "web-6cb9965649-x2v9k" is forbidden: exceeded quota:
 platform-quota-ask-site-owners, requested: limits.memory=1Gi,
-used: limits.memory=7680Mi, limited: limits.memory=8Gi
+used: limits.memory=9728Mi, limited: limits.memory=10Gi
+```
+
+One that would only take the room for a restore is refused by a policy, whose
+message says how much is in use and kept:
+
+```
+pods "web-6cb9965649-x2v9k" is forbidden: ValidatingAdmissionPolicy
+'restore-room-pods' with binding 'restore-room-pods' denied request: The project
+my-project has no room in its limits for this Pod (limits.memory: 7680Mi in use of
+10Gi, of which 2Gi is kept). What is kept is for one restore of a database. Delete
+something that the project does not need, or ask for a higher limit: the annotation
+holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.
 ```
 
 A quota on `requests.cpu`, `requests.memory` and `limits.memory` refuses a pod
