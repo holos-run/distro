@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -51,7 +52,9 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //   - its log, its metrics and its spans name the project and the Workload that
 //     called, never a session of an agent, and have no text of a prompt or an answer;
 //   - numbers of cards, accounts and people are masked in every part of a prompt, and
-//     the log says which kinds were (checkMasks).
+//     the log says which kinds were (checkMasks);
+//   - it refuses what it cannot read, says why, and lets a project send files or use the
+//     provider's tools where Git says so (checkReads).
 //
 // Run it before a new version of agentgateway is pinned:
 //
@@ -65,8 +68,28 @@ func TestAgentGatewayRefusals(t *testing.T) {
 		t.Fatalf("no cluster renders agentgateway: %v", err)
 	}
 	for _, dir := range dirs {
-		t.Run(filepath.Base(filepath.Dir(filepath.Dir(dir))), func(t *testing.T) { checkAgentGateway(t, dir) })
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		t.Run(cluster, func(t *testing.T) { checkAgentGateway(t, dir, nil) })
+		for _, u := range []unread{{}, {files: true}, {providerTools: true}, {files: true, providerTools: true}} {
+			t.Run(fmt.Sprintf("%s/files=%t,providerTools=%t", cluster, u.files, u.providerTools), func(t *testing.T) { checkAgentGateway(t, dir, &u) })
+		}
 	}
+}
+
+// unread are the two settings of a project for what the gateway cannot read
+// (#Cluster.capabilities.models.unread).
+type unread struct{ files, providerTools bool }
+
+// gatewayWith is the gateway's configuration of a cluster where a project has the
+// settings u, from the CUE.
+func gatewayWith(t *testing.T, cluster, project string, u unread) string {
+	t.Helper()
+	dir := module(t, map[string]string{"components/unread.cue": fmt.Sprintf("package holos\n\nclusters: %q: capabilities: models: unread: %q: {files: %t, providerTools: %t}\n", cluster, project, u.files, u.providerTools)})
+	out, err := run(dir, "cue", "export", "./components/agentgateway", "-t", "clusterName="+cluster, "-e", "AgentGateway.file", "--out", "text")
+	if err != nil {
+		t.Fatalf("cue export: %s", out)
+	}
+	return out
 }
 
 // gatewayConfig is what the test reads of the gateway's configuration.
@@ -113,7 +136,10 @@ func readInto(t *testing.T, path string, v any) {
 	}
 }
 
-func checkAgentGateway(t *testing.T, dir string) {
+// checkAgentGateway runs the gateway of the component's directory dir. With u it checks
+// what the gateway lets through for a project with those settings (checkReads), and
+// without it the rest.
+func checkAgentGateway(t *testing.T, dir string, u *unread) {
 	var cm struct {
 		Data map[string]string `yaml:"data"`
 	}
@@ -155,6 +181,13 @@ func checkAgentGateway(t *testing.T, dir string) {
 	}
 	if limit == 0 {
 		t.Fatal("no limit of requests")
+	}
+	if u != nil {
+		if *u != (unread{}) {
+			config = gatewayWith(t, filepath.Base(filepath.Dir(filepath.Dir(dir))), project, *u)
+		}
+		// checkReads makes more requests than the limit.
+		config = strings.ReplaceAll(config, fmt.Sprintf("maxTokens: %d\n", limit), "maxTokens: 100000\n")
 	}
 
 	// The issuer and the provider, as one server.
@@ -219,6 +252,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 	defer collector.Close()
 	attributes := maps.Clone(c.FrontendPolicies.AccessLog.Add)
 	delete(attributes, "holos.masked") // the log's alone
+	delete(attributes, "holos.refused")
 	tracing, err := json.Marshal(map[string]any{
 		"host": fmt.Sprintf("%s:%d", host, tl.Addr().(*net.TCPAddr).Port), "protocol": "http",
 		"randomSampling": "true", "attributes": attributes,
@@ -333,6 +367,30 @@ func checkAgentGateway(t *testing.T, dir string) {
 
 	if code, text := ask(good, messages, model.Name); code != 200 {
 		t.Fatalf("the project's own actor: %d %s", code, text)
+	}
+	if u != nil {
+		<-bodies
+		checkReads(t, id, *u, model.Name, func(body string) (int, string, []byte) {
+			req, err := http.NewRequest("POST", url+messages, strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("content-type", "application/json")
+			req.Header.Set("x-holos-actor", good)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			text, _ := io.ReadAll(res.Body)
+			select {
+			case b := <-bodies:
+				return res.StatusCode, string(text), b
+			default:
+				return res.StatusCode, string(text), nil
+			}
+		})
+		return
 	}
 	seen := <-got
 	if k := seen.Get("x-api-key"); k != realKey {
@@ -630,6 +688,203 @@ func checkMasks(t *testing.T, id string, send func(body map[string]any) string) 
 		}
 	}
 	t.Errorf("the log names the kinds %q, want %q last", logged, want)
+}
+
+// TestUnreadNamesAProject checks that the settings for what the gateway cannot read are
+// refused for a project that may use no model, whose name is then a mistake.
+func TestUnreadNamesAProject(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("needs cue: set %s=1 to run it", toolsVar)
+	}
+	dir := module(t, map[string]string{"components/unread.cue": "package holos\n\nclusters: marina: capabilities: models: unread: \"no-such-project\": files: true\n"})
+	if out, err := run(dir, "cue", "vet", "./components/agentgateway"); err == nil || !strings.Contains(out, "no-such-project") {
+		t.Errorf("cue vet: %v %s, want it to refuse no-such-project", err, out)
+	}
+}
+
+// checkReads sends requests that hold each kind of content and tool, by send, which
+// returns the answer and what the provider received, nil when nothing.
+func checkReads(t *testing.T, id string, u unread, model string, send func(body string) (int, string, []byte)) {
+	t.Helper()
+	// request is a request with these messages and more of its fields.
+	request := func(messages, more string) string {
+		return fmt.Sprintf(`{"model":%q,"max_tokens":1,"messages":%s%s}`, model, messages, more)
+	}
+	// user is a message with content, and result one with the result of a tool.
+	user := func(content, more string) string {
+		return request(`[{"role":"user","content":`+content+`}]`, more)
+	}
+	result := func(fields string) string {
+		return request(`[{"role":"user","content":"canary"},{"role":"assistant","content":[{"type":"text","text":"a"},{"type":"tool_use","id":"t","name":"pay","input":{"type":"image","source":{"type":"url"}}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t"`+fields+`}]}]`, `,"tools":[{"name":"pay","input_schema":{"type":"object"}}]`)
+	}
+	tools := func(list string) string { return user(`"canary"`, `,"tools":`+list) }
+	image := func(source string) string { return `{"type":"image","source":` + source + `}` }
+	pdf := func(source string) string { return `{"type":"document","title":"canary","source":` + source + `}` }
+	const (
+		text   = `{"type":"text","text":"canary"}`
+		data   = `{"type":"base64","media_type":"image/png","data":"Y2FuYXJ5"}`
+		link   = `{"type":"url","url":"https://example.com/canary"}`
+		search = `{"type":"web_search_20260318","name":"web_search"}`
+	)
+
+	// want is the reason that a request is refused for: empty when it passes, files or
+	// provider-tools when it passes with that setting, both when it needs the two, and
+	// unknown when no setting lets it pass. "the gateway" is a request that the gateway
+	// itself cannot read, whose error is its own.
+	cases := []struct{ name, want, body string }{
+		{"a text", "", user(`"canary"`, "")},
+		{"a block of text", "", user(`[{"type":"text","text":"canary","cache_control":{"type":"ephemeral"},"citations":null}]`, "")},
+		{"no blocks", "", user(`[]`, "")},
+		{"a message of the system", "", request(`[{"role":"user","content":"canary"},{"role":"system","content":[`+text+`]}]`, "")},
+		{"thinking", "", request(`[{"role":"user","content":"canary"},{"role":"assistant","content":[{"type":"thinking","thinking":"canary","signature":"c2ln"},{"type":"redacted_thinking","data":"c2ln"},`+text+`]},{"role":"user","content":"canary"}]`, `,"thinking":{"type":"adaptive"}`)},
+		{"a system prompt", "", user(`"canary"`, `,"system":"canary"`)},
+		{"a system prompt in blocks", "", user(`"canary"`, `,"system":[{"type":"text","text":"canary","cache_control":{"type":"ephemeral"}}]`)},
+		{"every other field", "", user(`"canary"`, `,"stream":false,"stop_sequences":["x"],"metadata":{"user_id":"u"},"temperature":1,"top_p":1,"top_k":1,"output_config":{"effort":"low"},"tool_choice":{"type":"auto"},"tools":[],"cache_control":{"type":"ephemeral"},"context_management":{"edits":[]},"service_tier":"auto","speed":"standard","inference_geo":"us"`)},
+		{"the app's own tools", "", tools(`[{"name":"image","description":"web_search_20260318","input_schema":{"type":"object"}},{"type":"custom","name":"b","input_schema":{"type":"object"}}]`)},
+		{"tools of the provider that the app runs", "", tools(`[{"type":"bash_20250124","name":"bash"},{"type":"text_editor_20250728","name":"str_replace_based_edit_tool"},{"type":"memory_20250818","name":"memory"},{"type":"computer_20251124","name":"computer","display_width_px":1,"display_height_px":1},{"type":"browser_toolset_20260801"}]`)},
+		{"a tool's result", "", result(`,"content":"canary","is_error":true`)},
+		{"a tool's result in blocks", "", result(`,"content":[` + text + `,` + text + `]`)},
+		{"a tool's result with nothing", "", result(``)},
+
+		{"tools that a search of the app found", "", result(`,"content":[{"type":"tool_reference","tool_name":"pay"}]`)},
+		{"a change of the app's tools", "", request(`[{"role":"user","content":"canary"},{"role":"system","clear_at":"never","content":[{"type":"tool_addition","tool":{"type":"tool_reference","name":"pay"}},{"type":"tool_removal","tool":{"type":"tool_reference","name":"b"}}]}]`, "")},
+
+		{"an image", "files", user(`[`+text+`,`+image(data)+`]`, "")},
+		{"an image alone", "files", user(`[`+image(data)+`]`, "")},
+		{"an image of the provider's store", "files", user(`[`+image(`{"type":"file","file_id":"f"}`)+`]`, "")},
+		{"an image in an old message", "files", request(`[{"role":"user","content":[`+image(data)+`]},{"role":"assistant","content":"canary"},{"role":"user","content":"canary"}]`, "")},
+		{"a PDF", "files", user(`[`+pdf(`{"type":"base64","media_type":"application/pdf","data":"Y2FuYXJ5"}`)+`]`, "")},
+		{"a document of text", "files", user(`[`+pdf(`{"type":"text","media_type":"text/plain","data":"canary"}`)+`]`, "")},
+		{"a document of blocks", "files", user(`[`+pdf(`{"type":"content","content":[`+text+`,`+image(data)+`]}`)+`]`, "")},
+		{"a search result", "files", user(`[{"type":"search_result","source":"canary","title":"t","content":[`+text+`]}]`, "")},
+		{"an image in a tool's result", "files", result(`,"content":[` + image(data) + `]`)},
+		{"a PDF in a tool's result", "files", result(`,"content":[` + text + `,` + pdf(data) + `]`)},
+
+		{"web search", "provider-tools", tools(`[{"name":"b","input_schema":{"type":"object"}},` + search + `]`)},
+		{"web fetch", "provider-tools", tools(`[{"type":"web_fetch_20260318","name":"web_fetch"}]`)},
+		{"code execution", "provider-tools", tools(`[{"type":"code_execution_20260521","name":"code_execution"}]`)},
+		{"the search of tools", "provider-tools", tools(`[{"type":"tool_search_tool_regex","name":"tool_search_tool_regex"}]`)},
+		{"a set of tools of an MCP server", "provider-tools", tools(`[{"type":"mcp_toolset","mcp_server_name":"x"}]`)},
+		{"an MCP server", "provider-tools", user(`"canary"`, `,"mcp_servers":[{"type":"url","url":"https://example.com","name":"x"}]`)},
+		{"a container", "provider-tools", user(`"canary"`, `,"container":"c"`)},
+		{"what a tool of the provider did", "provider-tools", request(`[{"role":"user","content":"canary"},{"role":"assistant","content":[{"type":"server_tool_use","id":"s","name":"web_search","input":{"query":"canary"}},{"type":"web_search_tool_result","tool_use_id":"s","content":[]}]},{"role":"user","content":"canary"}]`, "")},
+
+		{"an image by a link", "both", user(`[`+image(link)+`]`, "")},
+		{"a PDF by a link", "both", user(`[`+pdf(link)+`]`, "")},
+		{"a document with an image by a link", "both", user(`[`+pdf(`{"type":"content","content":[`+image(link)+`]}`)+`]`, "")},
+		{"an image by a link in a tool's result", "both", result(`,"content":[` + image(link) + `]`)},
+		{"an image and web search", "both", user(`[`+image(data)+`]`, `,"tools":[`+search+`]`)},
+
+		{"a block of tomorrow", "unknown", user(`[`+text+`,{"type":"video","source":`+data+`}]`, "")},
+		{"a block with no type", "unknown", user(`[{"text":"canary"}]`, "")},
+		{"a type that is a number", "unknown", user(`[{"type":1}]`, "")},
+		{"a type in capitals", "unknown", user(`[{"type":"Text","text":"canary"}]`, "")},
+		{"a block that is a text", "unknown", user(`["canary"]`, "")},
+		{"a text that is none", "unknown", user(`[{"type":"text","text":{"a":"canary"}}]`, "")},
+		{"a text that says it is signed", "unknown", user(`[{"type":"text","text":"canary","signature":"x"}]`, "")},
+		{"an argument that says it is signed", "unknown", request(`[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"pay","input":{"a":"canary"},"fingerprint":"x"}]}]`, "")},
+		{"a result that says it is signed", "unknown", result(`,"content":"canary","thought_signature":"x"`)},
+		{"a text in a result that says it is signed", "unknown", result(`,"content":[{"type":"text","text":"canary","signature":"x"}]`)},
+		{"a result of tomorrow", "unknown", result(`,"content":[{"type":"video"}]`)},
+		{"a result that is a number", "unknown", result(`,"content":5`)},
+		{"a source of tomorrow", "unknown", user(`[`+image(`{"type":"s3","uri":"s3://canary"}`)+`]`, "")},
+		{"an image with no source", "unknown", user(`[{"type":"image"}]`, "")},
+		{"content that is a number", "unknown", user(`5`, "")},
+		{"content that is null", "unknown", user(`null`, "")},
+		{"content that is a block", "unknown", user(image(data), "")},
+		{"a message with no content", "unknown", request(`[{"role":"user"}]`, "")},
+		{"messages that are a text", "unknown", request(`"canary"`, "")},
+		{"no messages", "unknown", fmt.Sprintf(`{"model":%q,"max_tokens":1}`, model)},
+		{"a system prompt with an image", "unknown", user(`"canary"`, `,"system":[`+image(data)+`]`)},
+		{"a system prompt that says it is signed", "unknown", user(`"canary"`, `,"system":[{"type":"text","text":"canary","signature":"x"}]`)},
+		{"a tool of tomorrow", "unknown", tools(`[{"type":"web_crawl_20270101","name":"web_crawl"}]`)},
+		{"a tool with a kind of ours inside its type", "unknown", tools(`[{"type":"x_bash_20250124","name":"bash"}]`)},
+		{"tools that are no list", "the gateway", tools(search)},
+		{"a whole tool in a change of tools", "unknown", request(`[{"role":"user","content":"canary"},{"role":"system","content":[{"type":"tool_addition","tool":{"type":"tool_definition","definition":{"name":"b","description":"canary"}}}]}]`, "")},
+		{"a text in the place of a tool's name", "unknown", result(`,"content":[{"type":"tool_reference","tool_name":"a canary"}]`)},
+		{"a field of tomorrow in a message", "unknown", request(`[{"role":"user","content":"canary","attachments":["canary"]}]`, "")},
+		{"a field of tomorrow", "unknown", user(`"canary"`, `,"attachments":["canary"]`)},
+		{"other models to fall back on", "unknown", user(`"canary"`, `,"fallbacks":[{"model":"claude-opus-5-5"}]`)},
+		{"the same field twice, an image last", "files", fmt.Sprintf(`{"model":%q,"max_tokens":1,"messages":[{"role":"user","content":"canary"}],"messages":[{"role":"user","content":[%s]}]}`, model, image(data))},
+		{"the word of a refusal", "files", user(`"holos-refused-files"`, "")},
+	}
+	says := map[string]string{"unknown": "does not know", "provider-tools": "a tool that the model provider runs", "files": "an image, a PDF or another file"}
+	var want []string
+	for _, x := range cases {
+		reason := x.want
+		switch {
+		case x.name == "the word of a refusal":
+		case x.want == "files" && u.files, x.want == "provider-tools" && u.providerTools, x.want == "both" && u.files && u.providerTools:
+			reason = ""
+		case x.want == "both" && u.providerTools:
+			reason = "files"
+		case x.want == "both":
+			reason = "provider-tools"
+		}
+		code, text, received := send(x.body)
+		if reason == "the gateway" {
+			// Its line in the log has no reason.
+			if code != 400 || received != nil || strings.Contains(text, "canary") {
+				t.Errorf("%s: %d %s, and the provider got %q", x.name, code, text, received)
+			}
+			continue
+		}
+		want = append(want, reason)
+		if reason == "" {
+			if code != 200 || received == nil {
+				t.Errorf("%s: %d %s, want it to pass", x.name, code, text)
+				continue
+			}
+			// The provider gets each field as the app sent it.
+			var sent, arrived map[string]any
+			if err := json.Unmarshal([]byte(x.body), &sent); err != nil {
+				t.Fatalf("%s: %v", x.name, err)
+			}
+			if err := json.Unmarshal(received, &arrived); err != nil {
+				t.Fatalf("%s: %v", x.name, err)
+			}
+			if !reflect.DeepEqual(sent, arrived) {
+				t.Errorf("%s: the provider got\n%s\nfor\n%s", x.name, received, x.body)
+			}
+			continue
+		}
+		if received != nil {
+			t.Errorf("%s: the provider got %s", x.name, received)
+		}
+		var answer struct {
+			Type  string
+			Error struct{ Type, Message string }
+		}
+		if err := json.Unmarshal([]byte(text), &answer); err != nil || code != 400 || answer.Type != "error" || answer.Error.Type != "invalid_request_error" || !strings.Contains(answer.Error.Message, says[reason]) || !strings.Contains(answer.Error.Message, "ask ") {
+			t.Errorf("%s: %d %s, want the reason %s", x.name, code, text, reason)
+		}
+	}
+
+	// The log has the reason of each, and nothing of the request.
+	var logged []string
+	for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(200 * time.Millisecond) {
+		out, err := exec.Command("docker", "logs", id).CombinedOutput()
+		if err != nil {
+			t.Fatal(err)
+		}
+		logged = nil
+		for line := range strings.Lines(string(out)) {
+			var r map[string]any
+			if json.Unmarshal([]byte(line), &r) != nil {
+				continue
+			}
+			if v, ok := r["holos.refused"].(string); ok {
+				logged = append(logged, v)
+			}
+		}
+		if n := len(logged); n >= len(want) && slices.Equal(logged[n-len(want):], want) {
+			if strings.Contains(string(out), "Y2FuYXJ5") || strings.Contains(string(out), "canary") {
+				t.Error("the log has a part of a request")
+			}
+			return
+		}
+	}
+	t.Errorf("the log has the reasons\n%q, want\n%q last", logged, want)
 }
 
 // checkNames calls the gateway, by ask, as actors of the project, and checks how its
