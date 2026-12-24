@@ -3,6 +3,7 @@ package holos
 import (
 	"list"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"struct"
@@ -194,6 +195,12 @@ import (
 			requestsPerMinute: int & >=1 | *60
 			tokensPerMinute:   int & >=1 | *200000
 		}
+
+		// masks are the bank's own numbers that the gateway masks in every prompt,
+		// beside cards, social security numbers, IBANs and account numbers
+		// (ModelMasks): a name, which the log has, and a regular expression in the
+		// syntax that Go and Rust share. The whole match is masked.
+		masks: [#DNSLabel & !~"^(card|ssn|iban|account)$"]: regexp.Valid
 	}
 
 	let Models = models

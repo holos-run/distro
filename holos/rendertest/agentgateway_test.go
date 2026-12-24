@@ -2,6 +2,7 @@ package rendertest
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"net"
 	"net/http"
@@ -47,7 +49,9 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //     cookie;
 //   - a project that is over its limit gets 429, and another does not;
 //   - its log, its metrics and its spans name the project and the Workload that
-//     called, never a session of an agent, and have no text of a prompt or an answer.
+//     called, never a session of an agent, and have no text of a prompt or an answer;
+//   - numbers of cards, accounts and people are masked in every part of a prompt, and
+//     the log says which kinds were (checkMasks).
 //
 // Run it before a new version of agentgateway is pinned:
 //
@@ -167,6 +171,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 	point := pub.Bytes()
 	jwks := fmt.Sprintf(`{"keys":[{"kty":"EC","crv":"P-256","alg":"ES256","use":"sig","kid":"k","x":%q,"y":%q}]}`, b64(point[1:33]), b64(point[33:]))
 	got := make(chan http.Header, 1000)
+	bodies := make(chan []byte, 1000)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("content-type", "application/json")
@@ -175,6 +180,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 	mux.HandleFunc("POST /v1/", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		got <- r.Header.Clone()
+		bodies <- body
 		w.Header().Set("content-type", "application/json")
 		if bytes.Contains(body, []byte("answer badly")) {
 			io.WriteString(w, `{"content":"canary-answer"}`)
@@ -196,7 +202,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 	base := fmt.Sprintf("https://%s:%d", host, l.Addr().(*net.TCPAddr).Port)
 
 	// A collector of the test's own takes the spans. No cluster has one yet
-	// (AgentGateway.traces), so the test asks for the spans, with the fields of the log.
+	// (AgentGateway.traces), so the test asks for the spans, with the names of the log.
 	spans := make(chan []byte, 1000)
 	tl, err := net.Listen("tcp", "0.0.0.0:0")
 	if err != nil {
@@ -211,9 +217,11 @@ func checkAgentGateway(t *testing.T, dir string) {
 	collector.Listener = tl
 	collector.Start()
 	defer collector.Close()
+	attributes := maps.Clone(c.FrontendPolicies.AccessLog.Add)
+	delete(attributes, "holos.masked") // the log's alone
 	tracing, err := json.Marshal(map[string]any{
 		"host": fmt.Sprintf("%s:%d", host, tl.Addr().(*net.TCPAddr).Port), "protocol": "http",
-		"randomSampling": "true", "attributes": c.FrontendPolicies.AccessLog.Add,
+		"randomSampling": "true", "attributes": attributes,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -353,6 +361,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 		{"no actor in the claims", mint(actor, nil), messages, model.Name, 403},
 		{"a project that is not listed", mint("actor/not-listed/web", own("not-listed")), messages, model.Name, 403},
 		{"a model that is not listed", good, messages, "not-listed", 404},
+		{"the count of tokens, which is not masked", good, "/v1/messages/count_tokens", model.Name, 403},
 		{"the account's files", good, "/v1/files", model.Name, 403},
 		{"the account's batches", good, "/v1/messages/batches", model.Name, 403},
 		{"a path around the rule", good, "/v1/messages/../files", model.Name, 403},
@@ -393,6 +402,77 @@ func checkAgentGateway(t *testing.T, dir string) {
 		}
 	})
 
+	// No other form of the same request goes around the masks.
+	const card = "4111 1111 1111 1111"
+	body := fmt.Appendf(nil, `{"model":%q,"max_tokens":1,"messages":[{"role":"user","content":%q}]}`, model.Name, card)
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	zw.Write(body)
+	zw.Close()
+	for _, x := range []struct {
+		name, path string
+		header     map[string]string
+		body       []byte
+	}{
+		{"with no type", messages, map[string]string{}, body},
+		{"as text", messages, map[string]string{"content-type": "text/plain"}, body},
+		{"compressed", messages, map[string]string{"content-type": "application/json", "content-encoding": "gzip"}, zipped.Bytes()},
+		{"with a query", messages + "?beta=true", map[string]string{"content-type": "application/json"}, body},
+		{"to the list of models", "/v1/models", map[string]string{"content-type": "application/json"}, body},
+	} {
+		for len(bodies) > 0 {
+			<-bodies
+		}
+		req, err := http.NewRequest("POST", url+x.path, bytes.NewReader(x.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range x.header {
+			req.Header.Set(k, v)
+		}
+		req.Header.Set("x-holos-actor", good)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if len(bodies) > 0 {
+			if b := <-bodies; bytes.Contains(b, []byte(card)) || bytes.HasPrefix(b, []byte("\x1f\x8b")) {
+				t.Errorf("a prompt %s goes to the provider with its number: %d %q", x.name, res.StatusCode, b)
+			} else {
+				t.Logf("a prompt %s: %d %s", x.name, res.StatusCode, b)
+			}
+		} else {
+			t.Logf("a prompt %s: %d, refused", x.name, res.StatusCode)
+		}
+	}
+
+	checkMasks(t, id, func(body map[string]any) string {
+		body["model"], body["max_tokens"] = model.Name, 1
+		data, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequest("POST", url+messages, bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("content-type", "application/json")
+		req.Header.Set("x-holos-actor", good)
+		for len(bodies) > 0 {
+			<-bodies
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if text, _ := io.ReadAll(res.Body); res.StatusCode != 200 {
+			t.Fatalf("a prompt with numbers: %d %s", res.StatusCode, text)
+		}
+		return string(<-bodies)
+	})
+
 	var codes []int
 	for range limit + 5 {
 		code, _ := ask(good, messages, model.Name)
@@ -405,6 +485,151 @@ func checkAgentGateway(t *testing.T, dir string) {
 	if code, _ := ask(mint("actor/not-listed/web", own("not-listed")), messages, model.Name); code != 403 {
 		t.Errorf("another project gets %d after the first is over its limit", code)
 	}
+}
+
+// checkMasks sends numbers in each part of a prompt, by send, which returns what the
+// provider received. Every number is made up, or one that is published for tests.
+func checkMasks(t *testing.T, id string, send func(body map[string]any) string) {
+	t.Helper()
+	type object = map[string]any
+	user := func(content any) object { return object{"role": "user", "content": content} }
+	block := func(text string) object { return object{"type": "text", "text": text} }
+
+	// Each has at least eight digits, and masked has at most two.
+	masked := []string{
+		"4111 1111 1111 1111", "5555555555554444", "378282246310005", "3782 822463 10005", "6011-1111-1111-1117",
+		"2223003122003222", "4111.1111.1111.1111", "4111\u00a01111\u00a01111\u00a01111", "card_4111111111111111", `{"card":4111111111111111}`,
+		"078-05-1120", "SSN 078 05 1120", "ssn: 078051120", "social security number is 078051120", `{"ssn":"078051120"}`, `{"social_security_number": 78051120}`,
+		"DE89 3704 0044 0532 0130 00", "GB29NWBK60161331926819", "NO9386011117947",
+		"account number: 000123456789", "Account 12345678", "acct no 1234-5678-90", "a/c 12345678", "routing number 021000021", "ABA: 021000021",
+		`{"account_number":"000123456789"}`, `{"accountNumber": 123456789}`, `{\"account_number\":\"000123456789\"}`, "customer_account_no=0012345678",
+		"| Account No | 0012345678 |", "Account Number:\n000123456789", "<accountNumber>000123456789</accountNumber>", "**Account:** 000123456789",
+	}
+	kept := []string{
+		"ZIP 98101-1234", "order 114-1234567-1234567", "2026-12-24T08:28:55Z", "550e8400-e29b-41d4-a716-446655440000", "206-555-0142", "+1 206 555 0142",
+		"commit 4111111aa1111111", "account created 2026-12-24", "account 42 has 3 orders", "arn:aws:iam::123456789012:role/x", "invoice 1234567890",
+		"123456789", "$1,234,567.89", "10.20.30.40", "1798088000000", "4111111111111112", "9223372036854775807", "100 20 3000", "card game of 52 cards",
+		`"x":4111111111111112,`,
+	}
+	digits := func(s string) (n int) {
+		for _, r := range s {
+			if r >= '0' && r <= '9' {
+				n++
+			}
+		}
+		return n
+	}
+	same := func(where string, texts []string) {
+		for i, want := range masked {
+			if digits(texts[i]) > 2 {
+				t.Errorf("%s: the provider got %q for %q", where, texts[i], want)
+			}
+		}
+		for i, want := range kept {
+			if got := texts[len(masked)+i]; got != want {
+				t.Errorf("%s: the provider got %q for %q", where, got, want)
+			}
+		}
+	}
+	all := slices.Concat(masked, kept)
+
+	// The four parts that the guards read, with each sample alone.
+	var messages, results []any
+	input := object{}
+	for i, s := range all {
+		messages = append(messages, user([]any{block(s)}))
+		results = append(results, object{"type": "tool_result", "tool_use_id": fmt.Sprintf("t%d", i), "content": s})
+		input[fmt.Sprintf("k%03d", i)] = []string{s}
+	}
+	messages = append(messages, object{"role": "assistant", "content": []any{object{"type": "tool_use", "id": "t", "name": "pay", "input": input}}}, user(results))
+	// Between two samples in one text, so that neither has a part in the other's match.
+	const end = "\n;\n"
+	var got struct {
+		System   string
+		Messages []struct {
+			Content []struct {
+				Text, Content string
+				Input         map[string][]string
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(send(object{"system": strings.Join(all, end), "messages": messages})), &got); err != nil {
+		t.Fatal(err)
+	}
+	parts := [4][]string{strings.Split(got.System, end)}
+	if len(parts[0]) != len(all) {
+		t.Fatalf("the provider got the system prompt %q", got.System)
+	}
+	for i := range all {
+		parts[1] = append(parts[1], got.Messages[i].Content[0].Text)
+		parts[2] = append(parts[2], got.Messages[len(all)].Content[0].Input[fmt.Sprintf("k%03d", i)][0])
+		parts[3] = append(parts[3], got.Messages[len(all)+1].Content[i].Content)
+	}
+	for i, where := range []string{"the system prompt", "a message", "a tool's argument", "a tool's result"} {
+		same(where, parts[i])
+	}
+
+	// What the transformation prepares and masks, and that it leaves the rest as it
+	// was, in the same order, since the provider's cache reads the text of a prompt.
+	const schema = `{"type":"object","zeta":1.0,"alpha":1e-7,"properties":{"account":{"type":"integer","maximum":9223372036854775807,"default":12345678,"enum":[12345678,4111111111111111]}}}`
+	const signed = `{"type":"thinking","thinking":"\"card\":4111111111111111, SSN 078-05-1120","signature":"c2lnbmVk"}`
+	call := func(input string) string {
+		return `[{"role":"user","content":"canary-prompt"},{"role":"assistant","content":[` + signed + `,{"type":"tool_use","id":"t","name":"pay","input":` + input + `}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"}]}]`
+	}
+	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
+	sent := send(object{
+		"messages":       raw(call(`{"zeta":1.0,"account_number":"000123456789","routing":21000021,"customerSSN":"078051120","ssn":78051120,"card":4111111111111111,"id":4111111111111112,"at":1798088000000,"date":"2026-12-24","account_date":"2026-12-24"}`)),
+		"tools":          raw(`[{"name":"pay","description":"Card 4111 1111 1111 1111, SSN 078-05-1120, \"account 000123456789\", DE89 3704 0044 0532 0130 00.","input_schema":` + schema + `}]`),
+		"metadata":       object{"user_id": "ssn 078051120"},
+		"stop_sequences": []string{"4111-1111-1111-1111"},
+	})
+	for _, want := range []string{
+		`"messages":` + call(`{"zeta":1.0,"account_number":"<masked>","routing":"<masked>","customerSSN":"<masked>","ssn":"<masked>","card":"<CREDIT_CARD>","id":"4111111111111112","at":1798088000000,"date":"2026-12-24","account_date":"2026-12-24"}`),
+		`"tools":[{"name":"pay","description":"Card <masked>, SSN <masked>, \"<masked>\", <masked>.","input_schema":` + schema + `}]`,
+		`"metadata":{"user_id":"<masked>"}`,
+		`"stop_sequences":["<masked>"]`,
+	} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("the provider got\n%s\nwithout\n%s", sent, want)
+		}
+	}
+	// A field that the app does not send stays away.
+	plain := send(object{"messages": []any{user("card 4111 1111 1111 1111 only"), user("ssn 078-05-1120")}})
+	for _, field := range []string{"tools", "metadata", "stop_sequences"} {
+		if strings.Contains(plain, field) {
+			t.Errorf("the provider got the field %s, which the app did not send: %s", field, plain)
+		}
+	}
+	send(object{"messages": []any{user(strings.Join(kept, "\n"))}})
+
+	// The log has the kinds of each call, and no number.
+	want := []string{"iban,card,ssn,account", "card,ssn,account", "card,ssn", ""}
+	var logged []string
+	for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(200 * time.Millisecond) {
+		out, err := exec.Command("docker", "logs", id).CombinedOutput()
+		if err != nil {
+			t.Fatal(err)
+		}
+		logged = nil
+		for line := range strings.Lines(string(out)) {
+			var r map[string]any
+			if json.Unmarshal([]byte(line), &r) != nil {
+				continue
+			}
+			if v, ok := r["holos.masked"].(string); ok {
+				logged = append(logged, v)
+			}
+		}
+		if n := len(logged); n >= len(want) && slices.Equal(logged[n-len(want):], want) {
+			for _, number := range []string{"4111 1111", "4111111111111111", "078-05-1120", "078051120", "000123456789", "0532 0130", "canary"} {
+				if strings.Contains(string(out), number) {
+					t.Errorf("the log has %s, a part of a prompt", number)
+				}
+			}
+			return
+		}
+	}
+	t.Errorf("the log names the kinds %q, want %q last", logged, want)
 }
 
 // checkNames calls the gateway, by ask, as actors of the project, and checks how its

@@ -2,6 +2,7 @@ package holos
 
 import (
 	"encoding/json"
+	"encoding/yaml"
 	"list"
 	"strings"
 )
@@ -23,9 +24,9 @@ import (
 //  3. This gateway checks the token: Substrate's signature (Substrate.issuer), the
 //     audience host, and that it is an actor's. A token that Substrate signs for a
 //     worker on an actor's behalf is refused. The project is the actor's atespace.
-//  4. It checks the project and the model against Git (Capabilities.models), takes
-//     the token, the cookies and the placeholder off, puts the key on, and sends
-//     the request to the provider.
+//  4. It checks the project and the model against Git (Capabilities.models), masks
+//     the numbers in the prompt (ModelMasks), takes the token, the cookies and the
+//     placeholder off, puts the key on, and sends the request to the provider.
 //
 // The mesh admits Substrate's egress gateway alone, so no pod can reach it.
 //
@@ -74,7 +75,9 @@ AgentGateway: {
 	// providers are the model providers that it knows: the platform's Secret that
 	// has the key (SecretsManager.platform), and the paths of the provider's API
 	// that a project may call. The key opens more of the API than that, such as
-	// files and batches, which are the whole account's and not a project's.
+	// files and batches, which are the whole account's and not a project's. The path
+	// /v1/messages/count_tokens stays closed: it sends the whole prompt, and the
+	// gateway does not mask it.
 	providers: [string]: {
 		secret: string
 		key:    string
@@ -83,7 +86,7 @@ AgentGateway: {
 	providers: anthropic: {
 		secret: "anthropic-api-key"
 		key:    "ANTHROPIC_API_KEY"
-		paths: ["/v1/messages", "/v1/messages/count_tokens", "/v1/models"]
+		paths: ["/v1/messages", "/v1/models"]
 	}
 
 	if enabled {
@@ -123,7 +126,9 @@ AgentGateway: {
 		}
 
 		// data is the configuration, which it reads again when it changes. Only a
-		// change under config: needs a new pod, which the Deployment makes.
+		// change under config: needs a new pod, which the Deployment makes. The gateway
+		// expands $NAME from its environment in the whole file, so the file is made
+		// with each $ doubled (file).
 		data: {
 			config: {
 				statsAddr:     "0.0.0.0:\(ports.metrics)"
@@ -142,7 +147,12 @@ AgentGateway: {
 			}
 			frontendPolicies: {
 				accessLog: {
-					add: Records
+					add: {
+						Records
+
+						// What was masked, by the name of its kind, and never the text.
+						"holos.masked": ModelMasks.masked
+					}
 					remove: ["error"]
 				}
 				if traces != _|_ {
@@ -185,6 +195,7 @@ AgentGateway: {
 						fillInterval:  "60s"
 						key:           Project
 					}]
+					guardrails: request: ModelMasks.guards
 				}
 				models: [for P in Used
 					let By = M.providers[P].projects
@@ -199,9 +210,11 @@ AgentGateway: {
 						// Not authorization or x-api-key: the gateway replaces them
 						// with the key, and this runs before that.
 						requestHeaders: remove: [tokenHeader, "cookie"]
+						transformation: ModelMasks.transformation
 					}]
 			}
 		}
+		file: strings.Replace(yaml.Marshal(data), "$", "$$", -1)
 	}
 }
 

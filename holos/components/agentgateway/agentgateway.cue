@@ -31,7 +31,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 
 		ConfigMap: (G.name): {
 			metadata: namespace: NS
-			data: "config.yaml": yaml.Marshal(G.data)
+			data: "config.yaml": G.file
 		}
 
 		// Each provider's key is a file with the provider's name.
