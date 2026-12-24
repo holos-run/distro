@@ -427,7 +427,7 @@ Patterns do not find everything:
 - A number with no word beside it, when it is not a card, an IBAN or a social security
   number with dashes. A number in words, or in an image or a PDF where they are allowed.
 - In the arguments of a tool, a number in a list, or as a key.
-- In the description of a tool, a card number without spaces and without the word
+- In the description of a tool, or a schema for the answer, a card number without spaces and without the word
   `card`, and a bank's own kinds. What is masked there is not in the log.
 - What the model answers. An answer is not masked.
 
@@ -436,14 +436,15 @@ those with 13 to 17 digits pass as a card, 10% of those with 16, and 9% of times
 microseconds.
 
 **What is refused.** The masks read text alone. So the gateway lets through text, thinking,
-the calls of an app's own tools, and results of tools that are text. It refuses the rest
+the calls of an app's own tools, results of tools that are text, and the summary of a long
+conversation. It refuses the rest
 with the status 400, and an error that says what it found and whom to ask. Two settings
 let a project send more. Both are off:
 
 | Setting | What it lets through |
 | --- | --- |
-| `files` | images, PDFs and other files, also in the result of a tool, and search results |
-| `providerTools` | tools that the model provider runs, such as its web search, web fetch and code execution, MCP servers that a request names, and the results of these |
+| `files` | images, PDFs and other files, also in the result of a tool, search results, and quotes from a file |
+| `providerTools` | tools that the model provider runs, such as its web search, web fetch and code execution, MCP servers that a request names, and the text that these found |
 
 ```cue
 capabilities: models: unread: "my-project": files: true
@@ -455,15 +456,16 @@ Think of the bank's data before you set one:
 - **With `providerTools`, the provider reaches the internet for the project.** No list of
   hosts of the bank holds there. A model that was misled can put what it knows into an
   address that it opens.
-- An image or a PDF by a link needs both, since the provider opens the link.
+- An image or a PDF by a link needs both, since the provider opens the link. So does one
+  that a tool of the provider found, and a file for its code execution.
 
 A project that may use no model cannot have a setting: the render refuses it. A tool that
 the app runs itself needs none, also one that the provider describes, such as `bash`,
 `text_editor` or `computer`. The screenshots of `computer` are images, and need `files`.
 
 The rules list what passes, by name, and not what is refused. So a field, a kind of content
-or a tool that the provider adds later is refused until someone adds it to
-`holos/components/modelreads.cue`. The field `fallbacks` is left out on purpose: it names
+or a tool with a new name that the provider adds later is refused until someone adds it to
+`holos/components/modelreads.cue`. A new version of a tool that is in the list passes. The field `fallbacks` is left out on purpose: it names
 models that the project may not use. A rule that cannot be worked out refuses.
 
 The log's field `holos.refused` has the reason of a refused call: `files`,

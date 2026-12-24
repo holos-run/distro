@@ -636,16 +636,20 @@ func checkMasks(t *testing.T, id string, send func(body map[string]any) string) 
 	}
 	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
 	sent := send(object{
-		"messages":       raw(call(`{"zeta":1.0,"account_number":"000123456789","routing":21000021,"customerSSN":"078051120","ssn":78051120,"card":4111111111111111,"id":4111111111111112,"at":1798088000000,"date":"2026-12-24","account_date":"2026-12-24"}`)),
-		"tools":          raw(`[{"name":"pay","description":"Card 4111 1111 1111 1111, SSN 078-05-1120, \"account 000123456789\", DE89 3704 0044 0532 0130 00.","input_schema":` + schema + `}]`),
-		"metadata":       object{"user_id": "ssn 078051120"},
-		"stop_sequences": []string{"4111-1111-1111-1111"},
+		"messages":           raw(call(`{"zeta":1.0,"account_number":"000123456789","routing":21000021,"customerSSN":"078051120","ssn":78051120,"card":4111111111111111,"id":4111111111111112,"at":1798088000000,"date":"2026-12-24","account_date":"2026-12-24"}`)),
+		"tools":              raw(`[{"name":"pay","description":"Card 4111 1111 1111 1111, SSN 078-05-1120, \"account 000123456789\", DE89 3704 0044 0532 0130 00.","input_schema":` + schema + `}]`),
+		"metadata":           object{"user_id": "ssn 078051120"},
+		"stop_sequences":     []string{"4111-1111-1111-1111"},
+		"context_management": raw(`{"edits":[{"type":"compact_20260112","instructions":"Keep SSN 078-05-1120"}]}`),
+		"output_config":      raw(`{"effort":"low","format":{"type":"json_schema","schema":{"description":"SSN 078-05-1120"}}}`),
 	})
 	for _, want := range []string{
 		`"messages":` + call(`{"zeta":1.0,"account_number":"<masked>","routing":"<masked>","customerSSN":"<masked>","ssn":"<masked>","card":"<CREDIT_CARD>","id":"4111111111111112","at":1798088000000,"date":"2026-12-24","account_date":"2026-12-24"}`),
 		`"tools":[{"name":"pay","description":"Card <masked>, SSN <masked>, \"<masked>\", <masked>.","input_schema":` + schema + `}]`,
 		`"metadata":{"user_id":"<masked>"}`,
 		`"stop_sequences":["<masked>"]`,
+		`"context_management":{"edits":[{"type":"compact_20260112","instructions":"Keep SSN <masked>"}]}`,
+		`"output_config":{"effort":"low","format":{"type":"json_schema","schema":{"description":"SSN <masked>"}}}`,
 	} {
 		if !strings.Contains(sent, want) {
 			t.Errorf("the provider got\n%s\nwithout\n%s", sent, want)
@@ -653,7 +657,7 @@ func checkMasks(t *testing.T, id string, send func(body map[string]any) string) 
 	}
 	// A field that the app does not send stays away.
 	plain := send(object{"messages": []any{user("card 4111 1111 1111 1111 only"), user("ssn 078-05-1120")}})
-	for _, field := range []string{"tools", "metadata", "stop_sequences"} {
+	for _, field := range []string{"tools", "metadata", "stop_sequences", "context_management", "output_config", "output_format"} {
 		if strings.Contains(plain, field) {
 			t.Errorf("the provider got the field %s, which the app did not send: %s", field, plain)
 		}
@@ -728,7 +732,7 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 	)
 
 	// want is the reason that a request is refused for: empty when it passes, files or
-	// provider-tools when it passes with that setting, both when it needs the two, and
+	// provider-tools when it passes with that setting, either and both of them, and
 	// unknown when no setting lets it pass. "the gateway" is a request that the gateway
 	// itself cannot read, whose error is its own.
 	cases := []struct{ name, want, body string }{
@@ -748,6 +752,13 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 
 		{"tools that a search of the app found", "", result(`,"content":[{"type":"tool_reference","tool_name":"pay"}]`)},
 		{"a change of the app's tools", "", request(`[{"role":"user","content":"canary"},{"role":"system","clear_at":"never","content":[{"type":"tool_addition","tool":{"type":"tool_reference","name":"pay"}},{"type":"tool_removal","tool":{"type":"tool_reference","name":"b"}}]}]`, "")},
+
+		{"a tool with no type", "", tools(`[{"type":null,"name":"b","input_schema":{"type":"object"}}]`)},
+		{"no container and no MCP server", "", user(`"canary"`, `,"container":null,"mcp_servers":[]`)},
+		{"a summary of the conversation", "", request(`[{"role":"user","content":"canary"},{"role":"assistant","content":[{"type":"compaction","content":"canary","encrypted_content":null}]},{"role":"user","content":"canary"}]`, `,"context_management":{"edits":[{"type":"compact_20260112","instructions":"canary"}]}`)},
+		{"a text with no citations", "", user(`[{"type":"text","text":"canary","citations":[]}]`, "")},
+
+		{"a text with a quote", "either", user(`[{"type":"text","text":"canary","citations":[{"type":"char_location","cited_text":"canary","document_index":0,"document_title":"canary","start_char_index":0,"end_char_index":9}]}]`, "")},
 
 		{"an image", "files", user(`[`+text+`,`+image(data)+`]`, "")},
 		{"an image alone", "files", user(`[`+image(data)+`]`, "")},
@@ -769,6 +780,11 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 		{"a container", "provider-tools", user(`"canary"`, `,"container":"c"`)},
 		{"what a tool of the provider did", "provider-tools", request(`[{"role":"user","content":"canary"},{"role":"assistant","content":[{"type":"server_tool_use","id":"s","name":"web_search","input":{"query":"canary"}},{"type":"web_search_tool_result","tool_use_id":"s","content":[]}]},{"role":"user","content":"canary"}]`, "")},
 
+		{"what the provider's web fetch read", "provider-tools", request(`[{"role":"assistant","content":[{"type":"web_fetch_tool_result","tool_use_id":"s","content":{"type":"web_fetch_result","url":"https://example.com","content":{"type":"document","source":{"type":"text","media_type":"text/plain","data":"\"type\":\"image\""}}}}]}]`, "")},
+
+		{"a PDF that the provider's web fetch read", "both", request(`[{"role":"assistant","content":[{"type":"web_fetch_tool_result","tool_use_id":"s","content":{"type":"web_fetch_result","url":"https://example.com","content":`+pdf(`{"type":"base64","media_type":"application/pdf","data":"Y2FuYXJ5"}`)+`}}]}]`, "")},
+		{"an image from an MCP server", "both", request(`[{"role":"assistant","content":[{"type":"mcp_tool_result","tool_use_id":"s","content":[`+image(data)+`]}]}]`, "")},
+		{"a file for the provider's code execution", "both", user(`[{"type":"container_upload","file_id":"f"}]`, "")},
 		{"an image by a link", "both", user(`[`+image(link)+`]`, "")},
 		{"a PDF by a link", "both", user(`[`+pdf(link)+`]`, "")},
 		{"a document with an image by a link", "both", user(`[`+pdf(`{"type":"content","content":[`+image(link)+`]}`)+`]`, "")},
@@ -785,6 +801,11 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 		{"an argument that says it is signed", "unknown", request(`[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"pay","input":{"a":"canary"},"fingerprint":"x"}]}]`, "")},
 		{"a result that says it is signed", "unknown", result(`,"content":"canary","thought_signature":"x"`)},
 		{"a text in a result that says it is signed", "unknown", result(`,"content":[{"type":"text","text":"canary","signature":"x"}]`)},
+		{"a document that says it is signed", "unknown", user(`[{"type":"document","fingerprint":"x","source":{"type":"text","media_type":"text/plain","data":"canary"}}]`, "")},
+		{"a document with a text that says it is signed", "unknown", user(`[`+pdf(`{"type":"content","content":[{"type":"text","text":"canary","signature":"x"}]}`)+`]`, "")},
+		{"a search result with an image", "unknown", user(`[{"type":"search_result","source":"s","title":"t","content":[`+image(link)+`]}]`, "")},
+		{"an MCP server's result that says it is signed", "unknown", request(`[{"role":"assistant","content":[{"type":"mcp_tool_result","tool_use_id":"s","content":"canary","signature":"x"}]}]`, "")},
+		{"a summary that is encrypted", "unknown", request(`[{"role":"assistant","content":[{"type":"compaction","content":null,"encrypted_content":"x"}]}]`, "")},
 		{"a result of tomorrow", "unknown", result(`,"content":[{"type":"video"}]`)},
 		{"a result that is a number", "unknown", result(`,"content":5`)},
 		{"a source of tomorrow", "unknown", user(`[`+image(`{"type":"s3","uri":"s3://canary"}`)+`]`, "")},
@@ -816,6 +837,10 @@ func checkReads(t *testing.T, id string, u unread, model string, send func(body 
 		case x.name == "the word of a refusal":
 		case x.want == "files" && u.files, x.want == "provider-tools" && u.providerTools, x.want == "both" && u.files && u.providerTools:
 			reason = ""
+		case x.want == "either" && (u.files || u.providerTools):
+			reason = ""
+		case x.want == "either":
+			reason = "files"
 		case x.want == "both" && u.providerTools:
 			reason = "files"
 		case x.want == "both":
