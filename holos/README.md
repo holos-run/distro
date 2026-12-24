@@ -6125,6 +6125,15 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   no Anthropic key and no tool server, so marina's kagent runs no agent of the
   platform's there (`Closed`, `components/kagent/kagent.cue`). The tool server's subchart is
   not scoped: its read-only role covers the cluster, so agents can read it.
+- **A project that turns agents on.** Where the cluster sets
+  `agents.workers` in `clusters.cue`, as marina does, an owner of any project that the
+  cluster offers `agents` to turns it on in the console, and the program
+  `capabilities-projects` puts the RoleBinding, the pools and the harnesses there
+  ([Agents in a project](../docs/project-agents.md)). The controller follows the
+  ConfigMap `kagent-namespaces` without a restart. It has the rights of the
+  `ClusterRole` `kagent-controller-project` in such a project, which let it write
+  Agents and AgentTemplates alone. The controller runs with no leader election,
+  and a new version stops the old one first.
 - **Exposure.** `kagent.treasury.bank.internal` is under the Gateway's
   wildcard. The `HTTPRoute` `kagent` sends every path to oauth2-proxy on 4180,
   never to the UI or the controller; the chart's own route is off.
@@ -6160,8 +6169,9 @@ waits on the key, as it does on Quay's step.
 
 A harness is the program that runs an agent. The platform keeps a list of them,
 `Harnesses` in `holos/harnesses.cue`, and the kagent component renders one
-kagent `Harness` for each entry into each project with agents that may use it,
-under the entry's name. An `Agent` names one in `spec.harnessRef`.
+kagent `Harness` for each entry into each project with `kagent: true` that may use it,
+under the entry's name. A project that turned agents on gets them from the program
+`capabilities-projects`. An `Agent` names one in `spec.harnessRef`.
 
 To add a harness, add an entry and render. Nothing else changes:
 
@@ -6204,9 +6214,9 @@ the gateway has a model that it can use.
   Claude kinds make declare nothing.
 - **A project cannot change the platform's entries.** The policy
   `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
-  but Argo CD, syncing the `kagent` Application, who changes or deletes one,
-  writes an annotation of `harnesses.holos.run`, or makes a Harness under a name
-  of the list. kagent's page is refused as a person is. A project may make a
+  but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who
+  changes or deletes one, writes an annotation of `harnesses.holos.run`, or makes a
+  Harness under a name of the list. kagent's page is refused as a person is. A project may make a
   Harness of its own under another name.
 - **The platform does not take over a project's Harness.** Where a project
   already has a Harness of a new entry's name, the sync of the `kagent`

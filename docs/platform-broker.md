@@ -214,6 +214,9 @@ package's test holds the render to.
 <each root's namespace>: secrets [holos-agent-provisioning] create,patch
 cluster: api.holos.run/staticsites get,list,watch
 cluster: api.holos.run/staticsites list
+cluster: api.kagent.dev/agents get,list,watch
+cluster: api.kagent.dev/agents list
+cluster: api.kagent.dev/agenttemplates list
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: example.holos.run/maintenancewindows get,list,watch

@@ -63,6 +63,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
@@ -122,6 +123,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
@@ -190,6 +192,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
@@ -253,6 +256,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager
@@ -320,6 +324,7 @@ spec:
       - ate-system
       - ate-workers
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
       - ceph-csi-rbd
       - cert-manager

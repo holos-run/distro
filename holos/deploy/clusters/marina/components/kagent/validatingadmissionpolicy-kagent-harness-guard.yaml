@@ -57,7 +57,8 @@ spec:
     name: becomes
   - expression: 'variables.user == ''system:serviceaccount:argocd:argocd-application-controller''
       && (request.operation == ''DELETE'' ? oldObject.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''kagent:'')
-      : object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''kagent:''))'
+      : object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''kagent:''))
+      || variables.user == ''system:serviceaccount:capabilities-projects:capabilities-projects'''
     name: platform
   - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec)
       && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k,

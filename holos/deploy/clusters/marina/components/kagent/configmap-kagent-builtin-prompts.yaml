@@ -108,8 +108,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.1ff55c9
-    helm.sh/chart: kagent-0.0.0-holos.20261224.1ff55c9
+    app.kubernetes.io/version: 0.0.0-holos.20261224.7eaadfd
+    helm.sh/chart: kagent-0.0.0-holos.20261224.7eaadfd
     kagent.dev/prompt-library: "true"
   name: kagent-builtin-prompts
   namespace: kagent

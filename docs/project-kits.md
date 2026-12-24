@@ -1,0 +1,106 @@
+---
+# A maintainer page: kept off holos.run (the docsite contract).
+docsite: false
+---
+
+# Set up a project when it turns a capability on
+
+This page is for a platform engineer. It says how to give each project that uses a
+capability what the capability's controller needs there, with no change in Git for each
+project.
+
+Some controllers need something in every project that they serve. kagent, for example,
+needs a `RoleBinding` in the project, a worker pool, a `Harness`, and the project on a list
+that it reads. The set of these is the capability's **kit**. When an owner turns the
+capability on, in the console, the program `capabilities-projects` puts the kit in the
+project. It holds for a project that is claimed in Git and for one that is claimed in the
+console.
+
+## What a project gets, and when
+
+| The project | What happens |
+| --- | --- |
+| Turns the capability on, and may use it | The program makes the kit's objects in their order, then puts the project on the list |
+| Turns it off | Nothing goes. The capability's admission rule ([Hand an upstream kind to projects](upstream-kinds.md)) refuses each new object and each change, so what the project made is frozen |
+| Is released from the cluster | It stays on the list, with the value that the kit has for a released project |
+| Is deleted | The project goes off the list when the last of its objects is gone. Then the kit's own objects go |
+
+The program asks the same question as the admission rule: is the capability available to
+the project, and is it enabled. It never takes over an object that somebody else made.
+When an object of a kit already exists without its labels, the project waits, and the log says
+why.
+
+## Write a kit
+
+The kit is data in the component that runs the capability's controller:
+
+```cue
+Capabilities: projects: kits: widgets: {
+	objects: [{
+		resource: "rolebindings"
+		object: {
+			metadata: name: "widget-controller"
+			roleRef: name:  "widget-controller-project"
+			subjects: [{name: "widget-controller", namespace: "widgets"}]
+		}
+	}, {
+		resource: "widgetpools"
+		object: {
+			apiVersion: "example.com/v1"
+			kind:       "WidgetPool"
+			metadata: {name: "default", namespace: "$(project)"}
+			spec: size: 1
+		}
+	}]
+	last: [{apiVersion: "example.com/v1", kind: "Widget", resource: "widgets"}]
+	list: {
+		namespace: "widgets"
+		name:      "widget-namespaces"
+		key:       "namespaces.yaml"
+		field:     "namespaces"
+		value: ["/projects/$(project)/roles/owner"]
+		released: []
+	}
+}
+```
+
+- `$(project)` is the project's name. An object outside the project's namespace has it in
+  its own name.
+- Put the `RoleBinding` first. A controller that finds a project on its list without
+  its rights cannot work there.
+- `last` are the kinds that the controller cleans up after. The `RoleBinding` stays until
+  they are gone from a project that is deleted.
+- `except` leaves out the projects whose objects Git has.
+- The controller has to follow the list without a restart. If it cannot, a new project
+  stops the work of all the others.
+
+`#CapabilityKit` in `holos/components/capability-kits.cue` has every field.
+
+## What the program may do
+
+It gives another program its rights in a project, so it is a program apart, in a
+namespace of its own that nobody can reach. RBAC lets it bind the roles that the kits name,
+and no other. An admission rule for this one user, `capabilities-projects`, lets it write
+only the objects that the kits name, only in the namespace of a project or where the kit
+says, and with only the subject that the kit names. Both follow from the kits, so a new
+kit needs no change to them.
+
+Its component needs one more thing: a `Role` for the program on the list's `ConfigMap`, in
+the controller's namespace.
+
+## Turn it on
+
+The image is private, so the cluster needs the component `capabilities` and its Quay. Set
+`capabilities: projects` in `holos/pins/<cluster>.cue`. The component of the site renders
+the program from `Capabilities.projects`.
+
+## Check it
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n capabilities-projects logs deploy/capabilities-projects
+kubectl get rolebindings -A -l capabilities.holos.run/kit   # the projects with a kit
+```
+
+The log has one line for each project that got a kit, each change of a list, and each
+project that waits, with the reason.
