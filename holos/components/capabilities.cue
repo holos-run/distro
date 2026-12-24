@@ -48,6 +48,9 @@ Capabilities: {
 			// The program that says which app or agent is behind an actor's token.
 			// Nothing runs it yet.
 			callers: "caller-lookup"
+			// The program that makes the Temporal namespace of a project. Nothing
+			// runs it yet.
+			temporal: "capabilities-temporal"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
