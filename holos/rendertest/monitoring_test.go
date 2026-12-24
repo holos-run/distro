@@ -38,7 +38,7 @@ var builtinNamespaces = []string{"default", "kube-system"}
 
 // siteNamespaces are those of components that only the site's private
 // repository renders (docs/sites.md).
-var siteNamespaces = []string{"holos-api", "capabilities", "capabilities-repositories"}
+var siteNamespaces = []string{"holos-api", "capabilities", "capabilities-repositories", "capabilities-projects"}
 
 // TestMonitoringNamespaces checks the committed render of each cluster. On one
 // with the monitoring, the namespaces that the platform's Prometheus reads

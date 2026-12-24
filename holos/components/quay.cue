@@ -86,12 +86,13 @@ Quay: {
 		name:     NAME
 		rendered: bool | *true
 		// robots are the Organization's spec.robots, by short name, each
-		// with the Secrets its credential is delivered to.
+		// with the Secrets its credential is delivered to: never into
+		// Kargo's shared namespace, which every Kargo Project reads.
 		robots: [string]: {
 			name: string
 			role: "read" | "write"
 			secrets: [...{
-				namespace: string
+				namespace: string & !=Kargo.sharedNamespace
 				name:      string
 				format:    "DockerConfigJSON" | "ArgoCD" | "Kargo"
 			}]

@@ -249,6 +249,11 @@ import (
 		// the chart before it ignores the values, so the pin and the commit
 		// move together.
 		authorizer?: bool
+		// liveNamespaces says that the commit follows a list of namespaces that
+		// changes while the controller runs (--namespaces-file, docs/forks.md),
+		// from the fork's holos-2026-12-16 at 7eaadfd0. It lets an owner of a
+		// project turn agents on (Kagent.projects). It needs the authorizer.
+		liveNamespaces?: bool
 	}
 
 	// keycloak is the operator's release and the server's, and postgresql the
@@ -687,6 +692,11 @@ import (
 		// same Quay. It is set exactly where the cluster sets
 		// capabilities.previews.connect (clusters.cue).
 		repositories?: #Image
+		// projects is the image of capabilities-projects, which puts in place what
+		// a capability needs in each project that uses it (Capabilities.projects),
+		// in the same Quay. Unset, an owner of a project cannot turn on a
+		// capability that needs something there.
+		projects?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

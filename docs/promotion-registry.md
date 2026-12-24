@@ -39,7 +39,7 @@ hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
 | `candidates+render` | write | `seabank-prj-platform/candidates-render` | `seabank-render/<cluster>-candidates-render` | the worker's render step |
 | `candidates+promote` | read | `seabank-prj-platform/candidates-promote` | `seabank-render/<cluster>-candidates-promote` | the worker's promote step, for the gates and the copy |
 | `trusted+promote` | write | `seabank-prj-platform/trusted-promote` | `seabank-render/<cluster>-trusted-promote` | the worker's promote step alone |
-| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`), `seabank-promotion/trusted-sync` (Kargo image credential; `kargo-shared-resources/trusted-sync` until the cluster has moved, The move out of the shared namespace, below) and `kyverno/trusted-sync` (a Docker config) | none | Argo CD, the platform's own Kargo `Warehouse`, and Kyverno's check of each `Application`'s digest |
+| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`), `seabank-promotion/trusted-sync` (Kargo image credential) and `kyverno/trusted-sync` (a Docker config) | none | Argo CD, the platform's own Kargo `Warehouse`, and Kyverno's check of each `Application`'s digest |
 | `candidates+breakglass` | write | `seabank-prj-platform/candidates-breakglass` | none: never copied | break-glass, by hand from a laptop |
 | `trusted+breakglass` | write | `seabank-prj-platform/trusted-breakglass` | none: never copied | break-glass, by hand from a laptop |
 
@@ -52,9 +52,11 @@ owners read. `seabank-promotion` is the namespace of the platform's own Kargo
 reads the credentials of its own namespace and of `kargo-shared-resources`,
 the Kargo chart's shared namespace, and of no other. Nothing goes into the
 shared namespace, since every `Project` on the cluster could use it there.
+A robot that names it as the namespace of a Secret does not render
+(`Quay.organizations`, `holos/components/quay.cue`), and
 `TestKargoCredentialIsTheProjects` (`holos/rendertest`) fails when the
-committed render of any cluster puts a Secret in it, or lets something put
-one there.
+committed render of any cluster puts a Secret in it by any other way, or lets
+something put one there.
 
 Each Secret has a `ReferenceGrant` that names it alone. The one in
 `seabank-promotion` is the kargo component's, since the quay component syncs
@@ -639,18 +641,15 @@ done
 ## The move out of the shared namespace
 
 Until 2026-12-24 Kargo read `trusted+sync`'s credential from
-`kargo-shared-resources`. A cluster moves in two changes of its
-`promotion.kargoCredential` in `holos/clusters.cue`, with a promotion between
-them:
+`kargo-shared-resources`. Each cluster moved in two changes, with a promotion
+between them. Move any other credential of Kargo's in the same way:
 
-1. **`both`.** The controller writes the credential to `seabank-promotion`
+1. **Both.** The controller writes the credential to `seabank-promotion`
    too. Kargo looks in the `Project`'s own namespace first, so the next
    promotion runs on the new Secret, with the old one still there.
-2. **`project`.** The controller deletes the Secret in
+2. **The `Project`'s alone.** The controller deletes the Secret in
    `kargo-shared-resources`. It then regenerates the robot's token and
    rewrites the three that stay, so a copy of the old one is worth nothing.
-
-ate1 promotes by hand, so its two steps are two `Freight`s.
 
 Expect the old Secret to go when the root's sync reaches `quay`, and the new
 token about ten seconds later. In between, Argo CD, Kyverno and Kargo can get
@@ -697,7 +696,7 @@ kubectl -n seabank-promotion annotate warehouse apps \
   kargo.akuity.io/refresh=$(date -u +%Y%m%dT%H%M%SZ) --overwrite
 ```
 
-Then fix the cause, or set the cluster back to `both`, and merge. Delete
+Then fix the cause, or revert the change that broke it, and merge. Delete
 `trusted-sync-by-hand` when `seabank-promotion/trusted-sync` is back: it goes
 stale when the token changes.
 

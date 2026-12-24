@@ -484,17 +484,6 @@ import (
 	// false must set it false: a promotion syncs the root, which such a
 	// cluster does only when someone asks.
 	promotion: autoPromote: bool | *true
-
-	// promotion.kargoCredential is where the cluster's Kargo finds the
-	// credential of its trusted organization while the credential moves
-	// (From_Test_To_Production,
-	// the-registry-credential-leaves-kargos-shared-namespace): "shared", the
-	// chart's shared namespace, which every Kargo Project reads; "both", the
-	// platform's own Project's namespace too, which Kargo reads first; or
-	// "project", the Project's namespace alone. A cluster goes through
-	// "both", so a promotion has proved the new Secret before the old one
-	// goes. The field goes when every cluster is at "project".
-	promotion: kargoCredential: *"shared" | "both" | "project"
 	if !autoSync {
 		promotion: autoPromote: false
 	}
@@ -560,6 +549,23 @@ import (
 	// carry the admin label the pool selects, and the assets staged by hand
 	// (README.md, Substrate, The microVM class).
 	sandboxClasses: *["gvisor"] | ["gvisor", "microvm"]
+	// agents are the agents of the projects whose owners turned the capability
+	// agents on (Kagent.projects, components/kagent-projects.cue), on a cluster
+	// that pins kagent.liveNamespaces. Each such project has workers of its own, of
+	// one of the cluster's sandbox classes. count is how many, and so how many of
+	// its agents work at the same time; projects is another count, by project. A
+	// microvm worker reports its whole node as its capacity, so a count is a limit
+	// for the project and no reservation on the node. The workers of a claim with
+	// kagent: true are not here (Kagent.pools).
+	agents?: workers: {
+		sandboxClass: "gvisor" | "microvm"
+		sandboxClass: or(sandboxClasses)
+		count:        int & >=1 | *1
+		projects: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: int & >=1
+		if sandboxClass == "gvisor" && sizing.gvisorWorkerMemory != _|_ {
+			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
+		}
+	}
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -1749,10 +1755,10 @@ import (
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":    _ | *"4"
-			"requests.memory": _ | *"8Gi"
-			"limits.memory":   _ | *"16Gi"
-			pods:              _ | *50
+			"requests.cpu":                            _ | *"4"
+			"requests.memory":                         _ | *"8Gi"
+			"limits.memory":                           _ | *"16Gi"
+			pods:                                      _ | *50
 			"requests.storage":                        _ | *"200Gi"
 			"count/clusters.postgresql.cnpg.io":       _ | *10
 			"count/bucketclaims.objectstorage.k8s.io": _ | *20
@@ -2031,8 +2037,6 @@ clusters: treasury: {
 	// it (distro #522), and refuses since: from 00001348, the merge of the
 	// change that turned it on, its floor.
 	promotion: floor: "00001348"
-	// Its Kargo credential is in the Project's namespace alone.
-	promotion: kargoCredential: "project"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
@@ -2081,8 +2085,6 @@ clusters: marina: {
 	// The check before the sync refuses from 00000878, the merge of distro
 	// #367, which turned it on.
 	promotion: floor: "00000878"
-	// Its Kargo credential is moving to the Project's namespace.
-	promotion: kargoCredential: "both"
 	components: [
 		"substrate",
 		"substrate-shim",
@@ -2235,6 +2237,18 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
+	// Agents (docs/project-agents.md), limited to the project of the console that they
+	// are tried in, and off by default, so an owner turns them on. tax-assistant has
+	// its agents from Git, and needs the capability to change one.
+	providers: holosAPI: capabilities: agents: _Agents & {
+		access: "Limited"
+		projects: ["static-site-testing", "tax-assistant"]
+		enabledByDefault: false
+		enabledProjects: ["tax-assistant"]
+		contact: "the platform team"
+	}
+	// The general nodes have no room for more gVisor workers (sizing).
+	agents: workers: sandboxClass: "microvm"
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, and to tax-assistant, whose previews of Onyx use them all
@@ -2248,7 +2262,8 @@ clusters: marina: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
 				(ID): {
 					access: "Limited"
-					projects: ["capability-lab", "tax-assistant"]
+					// static-site-testing tries agents, which use a model.
+					projects: ["capability-lab", if ID == "model-access" {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2263,6 +2278,8 @@ clusters: marina: {
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
+				// The project of the staging console that tries agents.
+				"static-site-testing": ["claude-haiku-5-5"]
 				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
 				// of the stack priya-items (docs/claude-agent-stack.md): kagent's Claude
 				// harness calls no model but the one that its tools layer names.
@@ -2459,8 +2476,6 @@ clusters: shipyard: {
 	// promotion.enforce does unless a cluster says otherwise: from
 	// 00000897, the merge of #376, its floor.
 	promotion: floor: "00000897"
-	// Its Kargo credential is in the Project's namespace alone.
-	promotion: kargoCredential: "project"
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.
@@ -2542,8 +2557,6 @@ clusters: ate1: {
 	promotion: {
 		enforce:     false
 		autoPromote: false
-		// Its Kargo credential is moving to the Project's namespace.
-		kargoCredential: "both"
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.3"
@@ -2733,20 +2746,20 @@ clusters: tidepool: {
 	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
-			"requests.cpu":    "1"
-			"requests.memory": "256Mi"
-			"limits.memory":   "1Gi"
-			pods:              10
+			"requests.cpu":                            "1"
+			"requests.memory":                         "256Mi"
+			"limits.memory":                           "1Gi"
+			pods:                                      10
 			"requests.storage":                        "10Gi"
 			"count/clusters.postgresql.cnpg.io":       1
 			"count/bucketclaims.objectstorage.k8s.io": 2
 			"count/workloads.capabilities.holos.run":  2
 		}
 		max: {
-			"requests.cpu":    "2"
-			"requests.memory": "512Mi"
-			"limits.memory":   "1536Mi"
-			pods:              20
+			"requests.cpu":                            "2"
+			"requests.memory":                         "512Mi"
+			"limits.memory":                           "1536Mi"
+			pods:                                      20
 			"requests.storage":                        "20Gi"
 			"count/clusters.postgresql.cnpg.io":       2
 			"count/bucketclaims.objectstorage.k8s.io": 5

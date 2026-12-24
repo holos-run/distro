@@ -1,0 +1,21 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: capabilities-projects-list
+  namespace: kagent
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - create
+- apiGroups:
+  - ""
+  resourceNames:
+  - kagent-namespaces
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - patch

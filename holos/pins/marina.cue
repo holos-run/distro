@@ -153,25 +153,27 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#3:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#5:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
-	// group-to-namespace authorizer, which authorizer turns on, and the
-	// check that holds an Agent whose harness does not declare approval
-	// (docs/forks.md). Published by run 51560041108. v1.0.2 changes no Go
-	// harness, so upstream stays on v1.0.1's images.
+	// group-to-namespace authorizer, which authorizer turns on, the check that
+	// holds an Agent whose harness does not declare approval, and the list of
+	// namespaces that changes while the controller runs, which liveNamespaces
+	// turns on (docs/forks.md). Published by run 51620264658. v1.0.2 changes no
+	// Go harness, so upstream stays on v1.0.1's images.
 	kagent: {
-		commit:  "1ff55c964162360020d5027de8b13462cedd86b8"
-		version: "0.0.0-holos.20261224.1ff55c9"
+		commit:  "7eaadfd08f85475ca6c0ea787c06ea0ee14343ab"
+		version: "0.0.0-holos.20261224.7eaadfd"
 		charts: {
-			crds:   "sha256:8ac8ae3c226ab3b226477dcd6a21b8915644c1097de47d3f1efd52a4a4599d9b"
-			kagent: "sha256:b766396f5f3556d636daed160a8be79c11f029fc1e7f08a58811100015035ae2"
+			crds:   "sha256:f93db1ac5bc487182672549990cf0f2fb5d4025400a398be67b1385b895b99bb"
+			kagent: "sha256:efcd7e88e592b12f330b651ea3f78d5115efa1c485f5f48b69b523bc64197115"
 		}
 		digests: {
-			controller: "sha256:443a63900ce144588da233f10d8c4122378f3b7eda245f0bf9bc971067080192"
-			ui:         "sha256:30686e9e3a105053c5c5b78b92c673f762660ec54b5fd51ec5995799199da2d5"
+			controller: "sha256:f3865ffc43ab1bded58e7ba26a952f141cace1b4c8891d86216b94af2cc479ee"
+			ui:         "sha256:136de5bd14facc313f8068fb09c1bfb8a6a3ff97c6193cfb8c7cc7d751ac1d36"
 		}
-		authorizer: true
+		authorizer:     true
+		liveNamespaces: true
 		upstream: {
 			release: "1.0.1"
 			harnesses: {
@@ -345,6 +347,11 @@ pins: marina: {
 		repositories: {
 			version: "2a14bc4"
 			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
+		}
+		// Sets up a project when its owners turn a capability on.
+		projects: {
+			version: "852922b"
+			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.

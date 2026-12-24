@@ -107,8 +107,8 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		}
 		denied, one, logs, client := false, false, false, false
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
-			// The program that connects repositories is another one, beside the gate.
-			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") {
+			// The programs that connect repositories and that set up projects are others, beside the gate.
+			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") {
 				continue
 			}
 			switch o["kind"] {

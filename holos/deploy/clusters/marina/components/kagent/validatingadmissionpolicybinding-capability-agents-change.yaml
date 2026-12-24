@@ -1,0 +1,40 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: capability-agents-change
+spec:
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - UPDATE
+      resources:
+      - agents
+      - agents/scale
+      scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - UPDATE
+      resources:
+      - agenttemplates
+      - agenttemplates/scale
+      scope: Namespaced
+  paramRef:
+    name: agents
+    namespace: holos-api
+    parameterNotFoundAction: Allow
+  policyName: capability-agents
+  validationActions:
+  - Deny

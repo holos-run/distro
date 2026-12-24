@@ -32,3 +32,11 @@ rules:
         - get
         - list
         - watch
+    - apiGroups:
+        - api.kagent.dev
+      resources:
+        - agents
+      verbs:
+        - get
+        - list
+        - watch

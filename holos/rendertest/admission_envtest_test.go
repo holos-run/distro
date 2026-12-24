@@ -217,6 +217,9 @@ func (s *apiServer) call(method, path string, body any, id *identity, dryRun boo
 	}
 	req.Header.Set("Authorization", "Bearer "+s.token)
 	req.Header.Set("Content-Type", "application/json")
+	if method == "PATCH" && strings.Contains(path, "fieldManager=") {
+		req.Header.Set("Content-Type", "application/apply-patch+yaml")
+	}
 	if id != nil && id.user != "" {
 		req.Header.Set("Impersonate-User", id.user)
 		for _, g := range id.groups {
