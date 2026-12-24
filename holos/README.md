@@ -7591,7 +7591,24 @@ private CA, The realm and Logging in with kubectl.
   other's. It fetches each issuer's keys itself and keeps the last ones while
   an issuer does not answer. The API server gives its keys only to a caller
   that is signed in, so the frontend sends it the token of its own
-  ServiceAccount, and no other issuer. This needs the server
+  ServiceAccount, and no other issuer. An app never holds its token: Substrate's
+  egress gateway adds it, by the actor's egress policy, and Substrate takes no
+  audience there that is not one of the rule's `hostnames`. So the rule names the
+  audience beside the frontend's host, or Substrate refuses the policy:
+
+  ```yaml
+  rules:
+  - http:
+      hostnames: [temporal-test-frontend.temporal-test.svc.cluster.local, temporal-test]
+      ports: {numbers: [7233]}
+      effects:
+        setHeaders:
+        - header: Authorization
+          prefix: "Bearer "
+          actorJwt: {audiences: [temporal-test], expirationSeconds: 300}
+  ```
+
+  This needs the server
   `1.33.0-holos.1` or later, and cue vet refuses an older pin.
 - **What the two reserve.** Each server Deployment reserves 20m of CPU and
   64 MiB (history 192 MiB), and the database 50m and 256 MiB: 170m and 800 MiB
@@ -7781,6 +7798,11 @@ Know what a restore does before you start one:
   result, and the step runs again.
 - **You need free space** for a second volume of the same size, until you delete
   the old database.
+- **The cluster is slow for about a minute.** The new volume is on the disks that
+  also hold the control plane's etcd. On marina, a restore of a new instance's
+  small database made a third of etcd's writes take longer than a second for 30
+  seconds. Nothing restarted. Do not restore during a rollout. A larger database
+  takes longer.
 
 A restore makes a new `Cluster`, the next generation, beside the old one:
 
