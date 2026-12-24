@@ -22,6 +22,7 @@ The kit of the capability ([Set up a project](project-kits.md)) has these, in th
 | `RoleBinding` `kagent-controller` | the project | kagent's rights there. It has none on the whole cluster |
 | `WorkerPool` `agents`, with no worker | the project | the pool that a `Harness` names |
 | `WorkerPool` `<class>-<project>` | `ate-workers` | the project's own workers |
+| `EgressPolicy` `telemetry`, where the cluster runs `opentelemetry-gateway` | the project | the way for an agent's metrics and traces ([Agents of kagent](../holos/README.md#agents-of-kagent)) |
 | a `Harness` for each entry that it may use | the project | the programs that run an agent ([The list of harnesses](../holos/README.md#the-list-of-harnesses)) |
 | an entry in the `ConfigMap` `kagent-namespaces` | `kagent` | kagent watches the project, and its owners and editors may use its agents on kagent's page |
 
@@ -76,7 +77,7 @@ enables it again, all goes on.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-kubectl -n $project get rolebinding,harness,workerpool,agents
+kubectl -n $project get rolebinding,harness,egresspolicies,workerpool,agents
 kubectl -n ate-workers get workerpool -l holos.run/project=$project
 kubectl -n kagent get configmap kagent-namespaces -o yaml
 kubectl -n kagent logs deploy/kagent-controller | grep '"namespace"'

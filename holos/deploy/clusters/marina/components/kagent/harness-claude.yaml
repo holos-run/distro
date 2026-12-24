@@ -12,6 +12,15 @@ metadata:
   namespace: tax-assistant
 spec:
   claude: {}
+  env:
+  - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+    value: http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318/v1/traces
+  - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+    value: http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318/v1/metrics
+  - name: OTEL_EXPORTER_OTLP_PROTOCOL
+    value: http/protobuf
+  - name: OTEL_EXPORTER_OTLP_HEADERS
+    value: Authorization=Bearer%20kagent-credential-injected
   substrate:
     snapshotPolicy:
       location: s3://substrate/tax-assistant/
