@@ -634,7 +634,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// grant here would fail this sync on a new cluster until the
 		// component, later in the stack, made it.
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Kargo.sharedNamespace && S.namespace != Promotion.kargo.project && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name && S.namespace != Capabilities.controller.namespace && S.namespace != Capabilities.repositories.namespace && S.namespace != TelemetryReader.namespace {
+		if S.namespace != Promotion.kargo.project && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name && S.namespace != Capabilities.controller.namespace && S.namespace != Capabilities.repositories.namespace && S.namespace != TelemetryReader.namespace {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 

@@ -208,9 +208,9 @@ Promotion: {
 	//   - candidates+promote pulls them for the promote step's gates and copy.
 	//   - trusted+promote pushes, and only the worker's promote step uses it.
 	//   - trusted+sync pulls: Argo CD's credential for every OCI source under
-	//     trusted/, Kargo's for every Warehouse, from the chart's shared
-	//     namespace, which every Project's Warehouses read, and Kyverno's,
-	//     to read the attestations the check before the sync verifies.
+	//     trusted/, Kargo's for the Warehouse of the platform's own Project,
+	//     in that Project's namespace, and Kyverno's, to read the
+	//     attestations the check before the sync verifies.
 	//   - candidates+breakglass and trusted+breakglass push for break-glass,
 	//     run by hand from a laptop (interview Q16): separate from the
 	//     worker's, so the worker's trusted push robot is the worker's alone,
@@ -230,11 +230,8 @@ Promotion: {
 				secrets: [
 					{namespace: ArgoCD.namespace, format: "ArgoCD"},
 					// Kargo's, in the platform's own Project's namespace,
-					// so no other Project reads it, or in the chart's shared
-					// namespace until the cluster has moved
-					// (#Cluster.promotion.kargoCredential).
-					if Cluster.promotion.kargoCredential != "project" {namespace: Kargo.sharedNamespace, format: "Kargo"},
-					if Cluster.promotion.kargoCredential != "shared" {namespace: Promotion.kargo.project, format: "Kargo"},
+					// so no other Project reads it.
+					{namespace: Promotion.kargo.project, format: "Kargo"},
 					// Kyverno's, for the policy that checks each
 					// Application's digest (policy, above), which reads
 					// credentials only in Kyverno's own namespace.

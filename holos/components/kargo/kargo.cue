@@ -260,13 +260,6 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 		if S.namespace == Promotion.kargo.project {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S, wave: 1}).grant
 		}
-		// The same into the chart's shared namespace, which every Project's
-		// Warehouses read, on a cluster whose credential has not moved
-		// (#Cluster.promotion.kargoCredential).
-		for O in Quay.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace == K.sharedNamespace {
-			ReferenceGrant: "\(S.name)-shared": (#RobotGrant & {secret: S}).grant
-		}
 
 		// The cluster's own promotion, on a cluster that promotes
 		// (Promotion.kargo): a Project, its Warehouse on the trusted apps

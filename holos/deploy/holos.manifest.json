@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e1190e77b7c0eef1a022155e5a6f3d2887ea3cb17ae6fe83e1b7f9e85a18b942",
+  "tree": "4489faf7aee27a1b981a66811371af24f5dd40d1be5378b3cd0107324c5681fa",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -3374,7 +3374,7 @@
     {
       "path": "clusters/ate1/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
-        "sha256": "1dd56814b48e0646f1266a35e23dd73524e756117245e8aaa88257181bdf6290"
+        "sha256": "6d21f83cd7c30f373327e1db76d86390073c075174c5e2892fa198e828c20a80"
       },
       "component": "ate1:kargo",
       "task": "ate1:kargo:slice"
@@ -5302,7 +5302,7 @@
     {
       "path": "clusters/ate1/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "526dab55f21cc84da0e1da633a2f3a04ab360db5e2ad6f6e6cde6652daad5e72"
+        "sha256": "328da9f0712c4d107b7b842b7b9db8cb935f995a916506fa04199b9078e2c9c4"
       },
       "component": "ate1:quay",
       "task": "ate1:quay:slice"
@@ -12606,7 +12606,7 @@
     {
       "path": "clusters/marina/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
-        "sha256": "1dd56814b48e0646f1266a35e23dd73524e756117245e8aaa88257181bdf6290"
+        "sha256": "6d21f83cd7c30f373327e1db76d86390073c075174c5e2892fa198e828c20a80"
       },
       "component": "marina:kargo",
       "task": "marina:kargo:slice"
@@ -17662,7 +17662,7 @@
     {
       "path": "clusters/marina/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "526dab55f21cc84da0e1da633a2f3a04ab360db5e2ad6f6e6cde6652daad5e72"
+        "sha256": "328da9f0712c4d107b7b842b7b9db8cb935f995a916506fa04199b9078e2c9c4"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
