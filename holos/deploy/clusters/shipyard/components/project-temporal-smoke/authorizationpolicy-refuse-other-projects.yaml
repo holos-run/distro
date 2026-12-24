@@ -1,0 +1,14 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: refuse-other-projects
+    namespace: temporal-smoke
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                namespaces:
+                    - temporal-smoke

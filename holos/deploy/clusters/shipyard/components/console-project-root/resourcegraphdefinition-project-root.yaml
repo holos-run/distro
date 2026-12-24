@@ -238,8 +238,6 @@ spec:
                     matchLabels:
                         cnpg.io/podRole: instance
         - id: otherProjects
-          includeWhen:
-            - ${!(schema.metadata.name in ["holos-run","temporal-smoke"])}
           template:
             apiVersion: security.istio.io/v1
             kind: AuthorizationPolicy

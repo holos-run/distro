@@ -1828,8 +1828,6 @@ clusters: treasury: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["checkout", "ledger", "payments"]
 	// It promotes from its own trusted organization, the way marina and
 	// shipyard do (the Private_Site_Overlay planning project,
 	// cut-treasury-over-to-its-trusted-artifact). The check before the sync
@@ -1937,8 +1935,6 @@ clusters: marina: {
 		// production here (Clair, components/clair.cue).
 		"clair",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
 	// the-platforms-own-temporal-on-marina).
@@ -2205,8 +2201,6 @@ clusters: shipyard: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["holos-run", "temporal-smoke"]
 	// It promotes from its own trusted organization, the way marina does
 	// (Attested_Promotion, move-shipyard-the-way-marina-moved). The check
 	// before the sync warned only until its cutover on 2026-12-09 and a
@@ -2285,8 +2279,6 @@ clusters: ate1: {
 		"kyverno",
 		"kargo",
 	]
-	// The projects that were there before projects were closed to each other.
-	watchedProjects: ["ateone"]
 	// It promotes from its own trusted organization. The check before the
 	// sync only warns, for good, so its owner can still point an Application
 	// at a branch or a chart and change sync settings in Argo CD's UI (Jeff,
