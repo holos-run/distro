@@ -32,8 +32,10 @@ Capabilities: {
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
 	// the system instance, the controller's, that of the program that connects
-	// repositories, and the telemetry reader's (TelemetryReader).
+	// repositories, the telemetry reader's (TelemetryReader), and that of the
+	// program that sets up a project (capability-kits.cue).
 	let Connect = repositories
+	let Kits = Capabilities.projects
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -43,7 +45,7 @@ Capabilities: {
 			repositories: "capabilities-repositories"
 			reader:       "telemetry-reader"
 			// The program that puts in place what a capability needs in each
-			// project that uses it. Nothing runs it yet.
+			// project that uses it (capability-kits.cue).
 			projects: "capabilities-projects"
 			// The program that says which app or agent is behind an actor's token.
 			// Nothing runs it yet.
@@ -66,6 +68,9 @@ Capabilities: {
 			}
 			if rendered && TelemetryReader.enabled {
 				reader: TelemetryReader.namespace
+			}
+			if rendered && Kits.enabled {
+				"projects": Kits.namespace
 			}
 		}
 	}

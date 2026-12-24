@@ -185,7 +185,7 @@ holos: spec: tasks: (#HelmTasks & {
 	}
 	values:    Values
 	resources: _Resources
-	patches:   ClosedPatches
+	patches: list.Concat([ClosedPatches, AlonePatches])
 }).tasks
 
 // ClosedPatches drop what the chart renders in this namespace and no value
@@ -206,6 +206,19 @@ let ClosedPatches = [if Closed for P in [
 		metadata: {name: P.name, namespace: NS}
 		"$patch": "delete"
 	})
+}]
+
+// AlonePatches stop the old controller before the new one starts, where no
+// leader election keeps the two apart (config.kubernetes.leaderElection, below).
+// It is not Recreate: a server-side apply, as Argo CD's, cannot take the default
+// rollingUpdate away, which the API server refuses beside Recreate.
+let AlonePatches = [if K.projects.enabled {
+	target: {group: "apps", version: "v1", kind: "Deployment", name: "\(K.release)-controller"}
+	patch: yaml.Marshal([{
+		op:   "add"
+		path: "/spec/strategy"
+		value: {type: "RollingUpdate", rollingUpdate: {maxSurge: 0, maxUnavailable: 1}}
+	}])
 }]
 
 // Values are the chart's. Every image is pinned by digest: the chart puts a
@@ -241,6 +254,14 @@ let Values = {
 					caKey:       PrivateCA.bundleKey
 				}
 			}
+		}
+
+		// The projects whose owners turned agents on (Kagent.projects): a
+		// ConfigMap that capabilities-projects writes and the controller reads
+		// again when it changes. It is not in Git, and the controller starts
+		// without it. It adds to rbac.namespaces, below, and to the policy.
+		if K.projects.enabled {
+			namespacesConfigMap: K.projects.listConfigMap
 		}
 	}
 
@@ -285,6 +306,13 @@ let Values = {
 			readWrite: role: R.readwrite.role
 			schema:        R.schema
 			vectorEnabled: false
+		}
+
+		// One controller runs, so it needs no lease. A lease that it could not
+		// renew in time, on a slow API server, would restart it, and cut the
+		// answers of every project's agents.
+		if K.projects.enabled {
+			kubernetes: leaderElection: false
 		}
 
 		// Substrate by its Services' names. The router is mutual TLS on
@@ -417,9 +445,15 @@ let Values = {
 		// value joined by commas, which the flag, a pflag StringSlice read
 		// through viper, splits again. On a cluster with no such claim the
 		// flag is not set and any user of the realm may log in, as before.
+		//
+		// Nor is it set where an owner of a project turns agents on
+		// (Kagent.projects): the flag is read once, so each new project would
+		// restart the proxy and end the open streams of all. The controller's
+		// authorizer decides then, and refuses a person in no group of its
+		// policy or of its list everything but their own name.
 		extraArgs: {
 			"cookie-refresh": "1m"
-			if len(K.claims) > 0 {
+			if len(K.claims) > 0 if !K.projects.enabled {
 				"allowed-group": strings.Join(K.allowedGroups, ",")
 			}
 		}
@@ -522,6 +556,127 @@ _Resources: #Resources & {
 	// pool above. An Agent of the claim's names one of them.
 	for C, HS in K.harnesses for N, H in HS {
 		Harness: "\(C)/\(N)": H
+	}
+
+	// What the controller may do in a project whose owners turned agents on
+	// (Kagent.projects), by a RoleBinding in each that capabilities-projects
+	// makes. It is not bound here, and never for the whole cluster. The first
+	// rules are the chart's reconciliation Role (rendertest holds them to it), and
+	// the last lets kagent's page write the kinds of the capability.
+	if K.projects.enabled {
+		let P = K.projects
+		let Group = P.kinds.group
+		ClusterRole: (P.role): rules: [{
+			apiGroups: [Group]
+			resources: ["harnesses", "agents", "egresspolicies", "sandboxtemplates", "agenttemplates", "modelconfigs", "modelproviderconfigs", "remotemcpservers"]
+			verbs: ["get", "list", "watch"]
+		}, {
+			apiGroups: [Group]
+			resources: ["harnesses/finalizers", "agents/finalizers", "sandboxtemplates/finalizers", "modelconfigs/finalizers", "modelproviderconfigs/finalizers", "remotemcpservers/finalizers"]
+			verbs: ["update"]
+		}, {
+			apiGroups: [Group]
+			resources: ["agents/status", "modelconfigs/status", "modelproviderconfigs/status", "remotemcpservers/status"]
+			verbs: ["get", "patch", "update"]
+		}, {
+			apiGroups: [Group]
+			resources: ["sandboxtemplates/status"]
+			verbs: ["update", "patch"]
+		}, {
+			apiGroups: [Group]
+			resources: ["sandboxtemplates"]
+			verbs: ["update"]
+		}, {
+			apiGroups: [""]
+			resources: ["secrets", "configmaps", "services"]
+			verbs: ["get", "list", "watch"]
+		}, {
+			apiGroups: ["ate.dev"]
+			resources: ["workerpools"]
+			verbs: ["get", "list", "watch"]
+		}, {
+			apiGroups: [Group]
+			resources: P.kinds.resources
+			verbs: ["create", "update", "patch", "delete"]
+		}]
+
+		// A project's people read its harnesses, whose names an Agent takes.
+		ClusterRole: "\(K.release)-harnesses-view": {
+			metadata: labels: {for A in ["admin", "edit", "view"] {"rbac.authorization.k8s.io/aggregate-to-\(A)": "true"}}
+			rules: [{
+				apiGroups: [Group]
+				resources: ["harnesses"]
+				verbs: ["get", "list", "watch"]
+			}]
+		}
+
+		// The program's right to the list, which it alone writes. RBAC cannot
+		// name an object that is to be made; the program's guard does
+		// (Capabilities.projects).
+		Role: "\(Capabilities.projects.name)-list": {
+			metadata: namespace: NS
+			rules: [{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				verbs: ["create"]
+			}, {
+				apiGroups: [""]
+				resources: ["configmaps"]
+				resourceNames: [P.listConfigMap]
+				verbs: ["get", "patch"]
+			}]
+		}
+		RoleBinding: "\(Capabilities.projects.name)-list": {
+			metadata: namespace: NS
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     "\(Capabilities.projects.name)-list"
+			}
+			subjects: [{
+				kind:      "ServiceAccount"
+				name:      Capabilities.projects.name
+				namespace: Capabilities.projects.namespace
+			}]
+		}
+
+		// Who may write an agent, and what in it. A reference names an object of
+		// the agent's own project, since the fields for another namespace are not
+		// allowed. KRO writes the agents of the Holos API's Claude kinds. kagent's
+		// page writes as the controller, which is held as a person is.
+		(#CapabilityAdmission & {
+			capability: P.capability
+			resources: [for N in P.kinds.resources {group: Group, resource: N}]
+			contact: Cluster.providers.holosAPI.capabilities[P.capability].contact
+			let Template = {in: string, out: [for F in [
+				"description",
+				"modelConfig.name",
+				"systemPrompt",
+				"systemPromptFrom",
+				"promptTemplate",
+				"outputSchema",
+				"outputSchemaFrom",
+				"outputSchemaStrict",
+				"tools[].mcp.server.apiGroup",
+				"tools[].mcp.server.kind",
+				"tools[].mcp.server.name",
+				"tools[].mcp.tools",
+				"tools[].mcp.requireApproval",
+				"tools[].subAgent",
+			] {"\(in).\(F)"}]}
+			rules: {
+				"agents.\(Group)": {
+					version: P.kinds.version
+					allowed: list.Concat([["spec.harnessRef", "spec.egressPolicyRefs", "spec.template.ref"], (Template & {in: "spec.template.inline"}).out])
+					exempt: [KRO.admission.users.kro]
+				}
+				"agenttemplates.\(Group)": {
+					version: P.kinds.version
+					allowed: (Template & {in: "spec"}).out
+					exempt: [KRO.admission.users.kro]
+				}
+			}
+		}).out
 	}
 
 	// The route: every path of the host to oauth2-proxy, which forwards a

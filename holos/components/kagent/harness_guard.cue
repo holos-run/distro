@@ -14,7 +14,8 @@ import (
 //   - only Argo CD, syncing this component's Application, makes, changes or
 //     deletes one. Argo CD writes an object's tracking ID itself, so another
 //     Application, such as one that syncs a project's own manifests, is
-//     refused by the ID it carries.
+//     refused by the ID it carries. In a project whose owners turned agents on,
+//     capabilities-projects does (Kagent.projects), whose own guard says what.
 //   - so nobody else writes those annotations: a project's own Harness cannot
 //     declare that it waits for a person.
 //   - nobody else makes a Harness under a name of the list, on or off, since
@@ -54,9 +55,9 @@ _Resources: {
 			{name: "was", expression: "request.operation != 'CREATE' && \((Declares & {in: "oldObject"}).out)"},
 			{name: "becomes", expression: "request.operation != 'DELETE' && \((Declares & {in: "object"}).out)"},
 			{name: "platform", expression: strings.Join([
-				"variables.user == '\(U.argoCD)'",
-				"(request.operation == 'DELETE' ? \((Tracked & {in: "oldObject"}).out) : \((Tracked & {in: "object"}).out))",
-			], " && ")
+				"variables.user == '\(U.argoCD)' && (request.operation == 'DELETE' ? \((Tracked & {in: "oldObject"}).out) : \((Tracked & {in: "object"}).out))",
+				if Kagent.projects.enabled {"variables.user == '\(Capabilities.projects.user)'"},
+			], " || ")
 			},
 		], (#FinalizersOnly & {omitEmpty: {}}).variables, [
 			{name: "cleanup", expression: "(variables.user == '\(U.garbageCollector)' && (request.operation == 'DELETE' || variables.finalizersOnly)) || (variables.user == '\(U.namespaceController)' && request.operation == 'DELETE')"},

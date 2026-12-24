@@ -115,6 +115,9 @@ capability to nobody. `Open` offers it to every project. The entry renders a
 The rule is there for each capability, offered or not. To take one away, set
 `access: "Withdrawn"`, and remove the entry when no project has an object.
 
+A capability whose controller needs something in each project, as agents do, has a kit
+([Set up a project when it turns a capability on](project-kits.md)).
+
 ## Limits
 
 `capabilities: limits` are the most that one object may ask for. They hold for

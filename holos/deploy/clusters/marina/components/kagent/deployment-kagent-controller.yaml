@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.1ff55c9
-    helm.sh/chart: kagent-0.0.0-holos.20261224.1ff55c9
+    app.kubernetes.io/version: 0.0.0-holos.20261224.7eaadfd
+    helm.sh/chart: kagent-0.0.0-holos.20261224.7eaadfd
   name: kagent-controller
   namespace: kagent
 spec:
@@ -18,10 +18,15 @@ spec:
       app.kubernetes.io/component: controller
       app.kubernetes.io/instance: kagent
       app.kubernetes.io/name: kagent
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
   template:
     metadata:
       annotations:
-        checksum/configmap: a0617a879bdc40aa86a456e967d5194238e2bba68b4618cbbe732218d5a54f8e
+        checksum/configmap: dafe0e88e1d260ef3e282a3a809b78ba039f21bb8b2ede11a11d337a6e6bd18c
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent
@@ -31,6 +36,7 @@ spec:
       - args:
         - --config=/etc/kagent/controller.yaml
         - --authorization-config=/etc/kagent/authorization/authorization.yaml
+        - --namespaces-file=/etc/kagent/namespaces/namespaces.yaml
         - --oidc-issuer=https://keycloak.marina.aavis.dev/realms/default
         - --oidc-audience=kagent
         - --oidc-ca-file=/etc/kagent/oidc-ca/ca.crt
@@ -47,7 +53,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261224.1ff55c9@sha256:443a63900ce144588da233f10d8c4122378f3b7eda245f0bf9bc971067080192
+        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261224.7eaadfd@sha256:f3865ffc43ab1bded58e7ba26a952f141cace1b4c8891d86216b94af2cc479ee
         imagePullPolicy: IfNotPresent
         name: controller
         ports:
@@ -87,6 +93,9 @@ spec:
           readOnly: true
         - mountPath: /etc/kagent/authorization
           name: controller-authorization
+          readOnly: true
+        - mountPath: /etc/kagent/namespaces
+          name: controller-namespaces
           readOnly: true
         - mountPath: /etc/kagent/oidc-ca
           name: controller-oidc-ca
@@ -128,6 +137,13 @@ spec:
             path: authorization.yaml
           name: kagent-authorization
         name: controller-authorization
+      - configMap:
+          items:
+          - key: namespaces.yaml
+            path: namespaces.yaml
+          name: kagent-namespaces
+          optional: true
+        name: controller-namespaces
       - configMap:
           items:
           - key: ca.crt

@@ -1,0 +1,28 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+  name: capability-agents-edit
+rules:
+- apiGroups:
+  - api.kagent.dev
+  resources:
+  - agents
+  verbs:
+  - create
+  - delete
+  - deletecollection
+  - patch
+  - update
+- apiGroups:
+  - api.kagent.dev
+  resources:
+  - agenttemplates
+  verbs:
+  - create
+  - delete
+  - deletecollection
+  - patch
+  - update
