@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: caller-lookup
+    namespace: caller-lookup
+spec:
+    groups:
+        - name: caller-lookup
+          rules:
+            - alert: CallersHaveNoName
+              annotations:
+                description: More than a tenth of the lookups of a caller's name fail. Model calls go on. The log of caller-lookup has the reason.
+                summary: The model gateway's records do not say which agent called.
+              expr: sum(rate(caller_lookup_seconds_count{namespace="caller-lookup",result=~"failed|refused"}[30m])) > 0.1 * sum(rate(caller_lookup_seconds_count{namespace="caller-lookup"}[30m]))
+              for: 30m
+              labels:
+                severity: warning

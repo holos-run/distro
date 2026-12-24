@@ -32,8 +32,9 @@ Capabilities: {
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
 	// the system instance, the controller's, that of the program that connects
-	// repositories, the telemetry reader's (TelemetryReader), and that of the
-	// program that sets up a project (capability-kits.cue).
+	// repositories, the telemetry reader's (TelemetryReader), that of the
+	// program that sets up a project (capability-kits.cue), and that of the
+	// program that names an actor's app or agent (CallerLookup).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	registry: {
@@ -48,7 +49,6 @@ Capabilities: {
 			// project that uses it (capability-kits.cue).
 			projects: "capabilities-projects"
 			// The program that says which app or agent is behind an actor's token.
-			// Nothing runs it yet.
 			callers: "caller-lookup"
 			// The program that makes the Temporal namespace of a project. Nothing
 			// runs it yet.
@@ -71,6 +71,9 @@ Capabilities: {
 			}
 			if rendered && Kits.enabled {
 				"projects": Kits.namespace
+			}
+			if rendered && CallerLookup.enabled {
+				callers: CallerLookup.namespace
 			}
 		}
 	}

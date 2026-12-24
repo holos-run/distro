@@ -591,6 +591,17 @@ import (
 		_agentgateway: "\(name) names agentgateway, which serves the capability model-access: name capabilities too (clusters.cue)"
 	}
 
+	// A cluster that names caller-lookup sets its pin. The gateway asks it for the
+	// names of its callers, and the image is in the capabilities' organization
+	// (CallerLookup, components/caller-lookup.cue).
+	_callerLookup: "names caller-lookup with its pin, agentgateway and capabilities"
+	if list.Contains(components, "caller-lookup") && pins.callerLookup == _|_ {
+		_callerLookup: "\(name) names caller-lookup but sets no pins.callerLookup (pins/\(name).cue)"
+	}
+	if list.Contains(components, "caller-lookup") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
+		_callerLookup: "\(name) names caller-lookup but not \(C), which it needs (clusters.cue)"
+	}
+
 	// A cluster that names coder sets the pin it runs, pins.coder
 	// (components/coder.cue), and names kro, which expands its workspaces:
 	// without it the component has no image, and a workspace no pod.
@@ -2124,6 +2135,8 @@ clusters: marina: {
 		// The model gateway, which has the keys of the model providers
 		// (components/agentgateway.cue).
 		"agentgateway",
+		// What says which agent called it (components/caller-lookup.cue).
+		"caller-lookup",
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",

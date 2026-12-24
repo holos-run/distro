@@ -954,7 +954,8 @@ _Resources: #Resources & {
 	// gateway and the kagent-api MCP server are all this port. oauth2-proxy
 	// forwards to the UI, and the tool server never calls it. Where kagent
 	// runs claims' agents, also each agent's A2A front in its claim's
-	// namespace (Kagent.a2a), whose callers bring their own token.
+	// namespace (Kagent.a2a), whose callers bring their own token. And
+	// caller-lookup, which asks whose session a token is of, with that token.
 	NetworkPolicy: "\(K.release)-controller": {
 		metadata: namespace: NS
 		spec: {
@@ -974,6 +975,10 @@ _Resources: #Resources & {
 							values:   K.claims
 						}]
 						podSelector: matchLabels: K.a2a.podLabels
+					},
+					if CallerLookup.enabled {
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": CallerLookup.namespace
+						podSelector: matchLabels: CallerLookup.labels
 					},
 				]
 				ports: [{protocol: "TCP", port: K.controller.port}]

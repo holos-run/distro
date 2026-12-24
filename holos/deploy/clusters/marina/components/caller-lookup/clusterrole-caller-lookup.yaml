@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: caller-lookup
+rules:
+    - apiGroups:
+        - capabilities.holos.run
+      resources:
+        - workloads
+      verbs:
+        - list
