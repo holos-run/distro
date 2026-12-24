@@ -54,6 +54,10 @@ PATH=$("$here/tools.sh" bin):$PATH
 cd "$here"
 log "cue vet ./..."
 cue vet ./... || die "cue vet failed; nothing was rendered"
+# What the platform warns of and still renders (Harnesses.warnings,
+# harnesses.cue).
+warnings=$(cue export . --out text -e 'strings.Join(Harnesses.warnings, "\n")') || die "cue export failed; nothing was rendered"
+[[ -z $warnings ]] || while IFS= read -r warning; do log "warning: $warning"; done <<<"$warnings"
 log "holos render platform"
 holos render platform ||
   die "the render failed and pruned nothing; fix the error and run render.sh again"

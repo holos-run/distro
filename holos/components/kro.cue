@@ -116,8 +116,9 @@ KRO: {
 	//   - there, the AppProject of a ProjectRoot, in Argo CD's namespace
 	//     (ProjectRoot.git): an AppProject says what an Application may
 	//     sync, so no other platform definition writes one;
-	//   - there, the AuthorizationPolicy of a ProjectRoot, which lets the
-	//     platform's services in at its databases (ProjectCallers.databases):
+	//   - there, the AuthorizationPolicies of a ProjectRoot, which close it to
+	//     every other namespace (ProjectCallers.others) and let the platform's
+	//     services in at its databases (ProjectCallers.databases):
 	//     one says who may reach a pod, so no other platform definition
 	//     writes one;
 	//   - there, on a cluster with static sites, the Atespace, Certificate,

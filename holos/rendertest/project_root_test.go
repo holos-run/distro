@@ -77,6 +77,7 @@ func TestProjectRootRender(t *testing.T) {
 		"resourceQuota":     "ResourceQuota",
 		"limitRange":        "LimitRange",
 		"databaseCallers":   "AuthorizationPolicy",
+		"otherProjects":     "AuthorizationPolicy",
 		"kubectlGroupGrant": "GroupGrant",
 		"kubectlIdentity":   "ClusterRole",
 		// marina names holos-broker: each root binds the broker's seeding
@@ -143,6 +144,15 @@ func TestProjectRootRender(t *testing.T) {
 			want := []string{"${projectNamespace.metadata.name} on any port", egressIdentity + " on 5432", operatorIdentity + " on 8000"}
 			if tpl, _ := m["template"].(map[string]any); !slices.Equal(allowed(tpl), want) || field(tpl, "metadata", "name") != databaseCallers {
 				t.Errorf("the databases' AuthorizationPolicy %v lets in %q, want %s to let in %q", field(tpl, "metadata", "name"), allowed(tpl), databaseCallers, want)
+			}
+		case "otherProjects":
+			tpl, _ := m["template"].(map[string]any)
+			if got, want := closes(tpl), "${projectNamespace.metadata.name}"; got != want || field(tpl, "metadata", "name") != otherProjects {
+				t.Errorf("the AuthorizationPolicy %v closes the namespace to all but %q, want %s to close it to all but %q", field(tpl, "metadata", "name"), got, otherProjects, want)
+			}
+			// It is left out only for a project that the cluster still watches.
+			if got := strs(m["includeWhen"]); len(got) > 1 || len(got) == 1 && !strings.HasPrefix(got[0], "${!(schema.metadata.name in [") {
+				t.Errorf("the AuthorizationPolicy %s is included when %q, want always but for the watched projects", otherProjects, got)
 			}
 		case "kubectlGroupGrant":
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
@@ -925,6 +935,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"HTTPRoute of its static sites", rendered("sitesRoute")},
 		{"AppProject", rendered("appProject")},
 		{"AuthorizationPolicy of its databases' callers", rendered("databaseCallers")},
+		{"AuthorizationPolicy that closes it to the others", rendered("otherProjects")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -995,6 +1006,18 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"AuthorizationPolicy that lets another project in", children, changed("databaseCallers", func(_, spec map[string]any) {
 			spec["rules"] = []any{map[string]any{"from": []any{map[string]any{"source": map[string]any{"namespaces": []any{"other"}}}}}}
 		})},
+		{"closing AuthorizationPolicy of another name", children, changed("otherProjects", func(o, _ map[string]any) { meta(o)["name"] = "open" })},
+		{"closing AuthorizationPolicy that lets another project in", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = []any{map[string]any{"from": []any{map[string]any{"source": map[string]any{"namespaces": []any{"acme", "other"}}}}}}
+		})},
+		{"closing AuthorizationPolicy with a second rule", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = append(spec["rules"].([]any), map[string]any{})
+		})},
+		{"closing AuthorizationPolicy of no rule", children, changed("otherProjects", func(_, spec map[string]any) { delete(spec, "rules") })},
+		{"closing AuthorizationPolicy on some pods alone", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["selector"] = map[string]any{"matchLabels": map[string]any{"app": "web"}}
+		})},
+		{"closing AuthorizationPolicy that denies", children, changed("otherProjects", func(_, spec map[string]any) { spec["action"] = "DENY" })},
 		{"kubectl GroupGrant of the viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
 		{"kubectl GroupGrant of another project's editor group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
 		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},

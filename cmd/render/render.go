@@ -408,7 +408,7 @@ func (r *renderer) checkExamples(clusters []string, out string) error {
 func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap, own []string) ([]string, error) {
 	var stdout bytes.Buffer
 	c := r.command(ctx, dir, paths, "cue", "export", ".", "--out", "json",
-		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}], components: *site.components | [], siteOnly: {for k, v in clusterRegistry {(k): [for C in v if C.siteOnly {C.name}]}}}`)
+		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}], components: *site.components | [], warnings: Harnesses.warnings, siteOnly: {for k, v in clusterRegistry {(k): [for C in v if C.siteOnly {C.name}]}}}`)
 	c.Stdout = &stdout
 	if err := r.runCommand(c); err != nil {
 		return nil, fmt.Errorf("reading site.clusters: %w", err)
@@ -417,6 +417,7 @@ func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap,
 		Listed     []string            `json:"listed"`
 		Defined    []string            `json:"defined"`
 		Components []string            `json:"components"`
+		Warnings   []string            `json:"warnings"`
 		SiteOnly   map[string][]string `json:"siteOnly"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &v); err != nil {
@@ -428,6 +429,10 @@ func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap,
 	clusters, err := checkSiteClusters(v.Listed, v.Defined)
 	if err != nil {
 		return nil, err
+	}
+	// What the platform warns of and still renders (harnesses.cue).
+	for _, w := range v.Warnings {
+		fmt.Fprintf(r.stderr, "render: warning: %s\n", w)
 	}
 	// A site that leaves out a siteOnly entry its cluster takes still
 	// renders, such as examples/site, which no private component of the
