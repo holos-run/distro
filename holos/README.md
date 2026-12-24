@@ -6395,8 +6395,8 @@ database is CloudNativePG.
 - **The promotion organizations.** On a cluster that names `kargo`, marina,
   shipyard, treasury and ate1, two more: `candidates` and `trusted`, for attested promotion
   (`Promotion`, `components/promotion.cue`), each with its robots, whose
-  tokens go to `seabank-prj-platform`, and, for `trusted+sync`, to `argocd`
-  and `kargo-shared-resources`, and the private `Repository` records
+  tokens go to `seabank-prj-platform`, and, for `trusted+sync`, to `argocd`,
+  `seabank-promotion` and `kyverno`, and the private `Repository` records
   `components` and `apps` in each, since a robot cannot make a repository
   by pushing. The names are reserved on every cluster that runs Quay.
   [docs/promotion-registry.md](../docs/promotion-registry.md) is their
@@ -7929,10 +7929,11 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
   controller (`kubectl -n kargo rollout restart deploy/kargo-controller`).
   The chart's own `cabundle` is not used, since its init container runs as
   root, which the namespace refuses. A `Warehouse` pulls with a credential
-  `Secret` in its `Project`'s namespace, or in `kargo-shared-resources`,
-  which every `Project` may use, labelled `kargo.akuity.io/cred-type: image`.
-  The pull robot of Quay's `trusted` organization, `trusted+sync`, is there
-  as `trusted-sync`, under the kargo component's `ReferenceGrant`
+  `Secret` in its `Project`'s namespace, labelled
+  `kargo.akuity.io/cred-type: image`. The pull robot of Quay's `trusted`
+  organization, `trusted+sync`, is in `seabank-promotion` as `trusted-sync`.
+  Kargo reads `kargo-shared-resources` for every `Project` too, so nothing
+  goes there, and a render test holds it. The credential comes under the kargo component's `ReferenceGrant`
   ([docs/promotion-registry.md](../docs/promotion-registry.md)).
 - **Argo CD's repo-server.** On a cluster that takes Kargo, the
   repo-server pulls OCI sources from the cluster's Quay, and trusts the

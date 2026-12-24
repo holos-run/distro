@@ -1354,7 +1354,7 @@ does, with this `d`: skip the block there that sets it.
    repositories must exist before anything is pushed
    (`promotion-registry.md`, What is there). `candidates` turns Ready with
    `RobotsReady` True here. `trusted` does not yet: `trusted+sync` is
-   delivered into `kargo-shared-resources` too, under the kargo
+   delivered into `seabank-promotion` too, under the kargo
    component's `ReferenceGrant`, which step 4 applies. So check the
    repositories and the Secrets break-glass needs, not `trusted`'s
    conditions:
@@ -1369,9 +1369,11 @@ does, with this `d`: skip the block there that sets it.
    are `components` and `apps`, in both organizations.
 
 4. **Kargo.** Apply the `kargo` component as in step 2, but not the
-   cluster's own `Project` and its objects, which the component renders
-   beside the chart (`Promotion.kargo`): the root does not exist yet, and a
-   `Stage` that promoted into no root would fail its first `Promotion`.
+   cluster's own `Project`, `ProjectConfig`, `Warehouse` and `Stage`, which
+   the component renders beside the chart (`Promotion.kargo`): the root does
+   not exist yet, and a `Stage` that promoted into no root would fail its
+   first `Promotion`. The `Project`'s namespace is applied, since the pull
+   robot's credential goes there.
    The `kargo` `Application` syncs them once the root makes it, in step 8.
    Its controller reads the private root once, at start, from the
    `private-ca` ConfigMap that trust-manager writes into `kargo`, which may
@@ -1382,18 +1384,16 @@ does, with this `d`: skip the block there that sets it.
    project=seabank-promotion stage=$cluster
    c=$d/kargo
    for f in "$c"/namespace-*.yaml; do
-     [ "$f" = "$c/namespace-$project.yaml" ] && continue
      kubectl apply --server-side --field-manager=argocd-controller -f "$f"
    done
    for f in $(grep -L -E '^kind: (Project|ProjectConfig|Warehouse|Stage)$' "$c"/*.yaml); do
-     [ "$f" = "$c/namespace-$project.yaml" ] && continue
      kubectl apply --server-side --field-manager=argocd-controller -f "$f"
    done
    until kubectl -n kargo get configmap private-ca >/dev/null 2>&1; do sleep 5; done
    kubectl -n kargo rollout restart deploy/kargo-controller
    kubectl -n kargo rollout status deploy/kargo-controller
    kubectl -n quay get organization trusted
-   kubectl -n kargo-shared-resources get secret trusted-sync
+   kubectl -n seabank-promotion get secret trusted-sync
    kubectl -n argocd get secret trusted-sync
    ```
 
