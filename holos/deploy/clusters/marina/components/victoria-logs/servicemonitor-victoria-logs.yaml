@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+    name: victoria-logs
+    namespace: telemetry
+spec:
+    endpoints:
+        - interval: 30s
+          port: https
+          scheme: https
+          tlsConfig:
+            caFile: /etc/prometheus/configmaps/private-ca/ca.crt
+            serverName: victoria-logs.telemetry.svc
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: victoria-logs

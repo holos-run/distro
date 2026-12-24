@@ -51,7 +51,7 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	kroObjs := committed(t, "kro")
 	rootObjs := committed(t, "console-project-root")
 	image := fmt.Sprint(field(findKind(t, kroObjs, "Deployment", "kro"), "spec", "template", "spec", "containers").([]any)[0].(map[string]any)["image"])
-	bin, err := kroControllerRetry(t, image)
+	bin, err := imageBinaryRetry(t, image, "kro", kroController)
 	if err != nil {
 		need("KRO's controller from %s: %v", image, err)
 	}

@@ -15,6 +15,8 @@ data:
             add:
               project: jwt["actor.ate.dev"].atespace
               actor: jwt["actor.ate.dev"].actorName
+              holos.project: jwt["actor.ate.dev"].atespace
+              client.service.name: jwt["actor.ate.dev"].actorName
           http:
             maxBufferSize: 33554432
         gateways:

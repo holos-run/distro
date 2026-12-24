@@ -1211,6 +1211,8 @@ entries have no hand step.
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
+| `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
+| `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1448,6 +1450,115 @@ against the component's values, vet and render. A chart that moves the rules of
 the operator's ClusterRole fails the render, which names the patch: read the
 new rules, then set the indexes in `NamespacedRules`
 (`components/kube-prometheus-stack`).
+
+### Logs
+
+`opentelemetry-collector` reads the log of every pod on every node, and
+`victoria-logs` keeps it for 30 days, so a log outlives the pod, the node and,
+for an app on Agent Substrate, the time the app is awake. marina takes both. A
+cluster names the two together and sets the pins `victoriaLogs` and
+`openTelemetryCollector`; `cue vet` refuses one without the others
+(`clusters.cue`). `Monitoring.logs` (`components/monitoring.cue`) holds the
+names.
+
+An app on Agent Substrate is not a pod. A worker pod runs the apps of many
+projects, and its log has their lines side by side. So the collector gives each
+record these fields, and a reader of the logs relies on the first:
+
+| Field in the store | What it is |
+| --- | --- |
+| `resource.attribute.holos.project` | The project whose record it is. A record of the platform has none. |
+| `resource.attribute.service.name` | The app: a Workload's name, a kagent agent's, or what Kubernetes says of a pod |
+| `resource.attribute.k8s.namespace.name`, `.k8s.pod.name`, `.k8s.container.name`, `.k8s.node.name` | Where the line was written: for an app on Substrate, the worker's |
+| `log.attribute.ate.actor.name`, `.ate.actor.uid`, `.ate.actor.container.name`, `.ate.template.name` | The app's actor on Substrate. The worker's own records about an actor have no container name. |
+| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, or for a session of a kagent agent, its actor |
+| `log.attribute.user.id`, `trace_id`, `span_id`, `severity_text` | What the line says of itself, where it is JSON |
+| `_msg` | The line, or the JSON object that the app printed, as text |
+
+The project comes from what an app cannot write:
+
+- In Substrate's namespaces, from the group of labels that the worker adds to
+  each line, over whatever the app put there.
+- In a namespace that `Monitoring.logs.sharedServices` lists, today the model
+  gateway's, from the line's own `holos.project`. A service goes on that list
+  when it fills the field from the caller's token and prints nothing else that
+  a caller could shape into a line.
+- Anywhere else, from the namespace, when the namespace is a claimed project's.
+
+A record that matches none of them has no project, so a mistake hides a line
+from its project and never shows it to another. `TestLogCollectorRules`
+(`holos/rendertest`) runs the collector of the render on such lines.
+
+- **What is lost.** The collector remembers its place in each file, and queues
+  what it read on the node's disk, 64 MB of it, so a restart loses nothing, and
+  neither does a store that is down for a while: when the queue is full, the
+  collector stops reading, and later reads the files that the kubelet renamed
+  and compressed meanwhile. The kubelet keeps the last 50 MB of each
+  container's log, and what is older is lost. A collector that is killed can
+  lose the last tenth of a second and send one batch twice. A line of more than
+  16 KB that is being written when the kubelet renames its file is kept in
+  parts, with no project. The alert `LogsNotSent` says that a node's logs wait,
+  `LogsRefused` and `LogsDropped` that the store refused a batch or a record
+  for good, and `LogsNotKept` that its volume is full.
+- **What is in a log.** Whatever an app prints. The platform does not look for
+  a password or a person's data in it, and an agent can print its prompt. The
+  store is not the audit trail either: what a project's people did is in the
+  API server's and the Secrets Manager's audit logs.
+- **Who reads it.** The store has no sign-in and answers with every project's
+  logs. So it has no route, and its NetworkPolicies admit the collector, and the
+  platform's Prometheus for its metrics. A platform engineer reads it with
+  `kubectl port-forward`, below.
+
+The settings are in the cluster's `monitoring` block, with these defaults:
+
+```cue
+clusters: marina: monitoring: logs: {
+	retentionDays: 30
+	volumeSize:    "50Gi"
+	memory: {request: "512Mi", limit: "2Gi"}
+}
+```
+
+The store drops its oldest days sooner when they fill 80% of the volume. All
+projects share it, so one that prints far too much shortens what is kept of the
+others. It never drops the last two days: when those alone fill the volume, it
+stores nothing from anyone until there is room, and no limit for each project
+prevents that yet. `Reading the logs`, below, shows which project writes the
+most.
+
+#### Reading the logs
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n telemetry port-forward svc/victoria-logs 9428
+```
+
+In a second terminal, the last hour of the app `web` of the project `demo`, in
+[LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/). The certificate
+is for the name in the cluster, so `curl` does not check it here:
+
+```sh
+curl -sk https://localhost:9428/select/logsql/query --data-urlencode 'query=_time:1h {"resource.attribute.holos.project"="demo","resource.attribute.service.name"="web"} | sort by (_time) | limit 100' | jq -r '[._time, ._msg] | @tsv'
+```
+
+Which projects wrote the most in the last day, the platform's records under an
+empty name:
+
+```sh
+curl -sk https://localhost:9428/select/logsql/query --data-urlencode 'query=_time:1d | stats by ("resource.attribute.holos.project") count() records, sum_len(_msg) bytes | sort by (bytes) desc'
+```
+
+#### Bumping the logs
+
+Set the cluster's `victoriaLogs` or `openTelemetryCollector` pin to the new
+version and its image's index digest, and read the release notes: the collector
+renames settings between minor releases, and VictoriaLogs' fields come from its
+flag `-opentelemetry.consistentPrefix`. Then vet, render, and run the new
+collector on the sample logs:
+
+```sh
+RENDERTEST_TOOLS=1 go test -count=1 -run TestLogCollector ./holos/rendertest
+```
 
 ### Admission webhooks
 

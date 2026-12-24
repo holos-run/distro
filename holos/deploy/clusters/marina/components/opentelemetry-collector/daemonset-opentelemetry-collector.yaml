@@ -1,0 +1,88 @@
+kind: DaemonSet
+metadata:
+    name: opentelemetry-collector
+    namespace: opentelemetry-collector
+spec:
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: opentelemetry-collector
+    template:
+        metadata:
+            annotations:
+                holos.run/config-sha256: 0a79450479c23eaaace88f4fb892addb228e6dbe4a5a4249c0f1e6d75613be0b
+            labels:
+                app.kubernetes.io/name: opentelemetry-collector
+        spec:
+            containers:
+                - args:
+                    - --config=/etc/opentelemetry-collector/config.yaml
+                  env:
+                    - name: NODE_NAME
+                      valueFrom:
+                        fieldRef:
+                            fieldPath: spec.nodeName
+                    - name: GOMEMLIMIT
+                      value: 320MiB
+                  image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+                  name: opentelemetry-collector
+                  ports:
+                    - containerPort: 8888
+                      name: metrics
+                    - containerPort: 13133
+                      name: health
+                  readinessProbe:
+                    httpGet:
+                        path: /
+                        port: health
+                  resources:
+                    limits:
+                        cpu: 500m
+                        memory: 448Mi
+                    requests:
+                        cpu: 25m
+                        memory: 128Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/opentelemetry-collector
+                      name: config
+                      readOnly: true
+                    - mountPath: /etc/private-ca
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /var/log/pods
+                      name: pod-logs
+                      readOnly: true
+                    - mountPath: /var/lib/opentelemetry-collector
+                      name: state
+            securityContext:
+                runAsGroup: 0
+                runAsUser: 0
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: opentelemetry-collector
+            terminationGracePeriodSeconds: 30
+            tolerations:
+                - operator: Exists
+            volumes:
+                - configMap:
+                    name: opentelemetry-collector
+                  name: config
+                - configMap:
+                    name: private-ca
+                  name: private-ca
+                - hostPath:
+                    path: /var/log/pods
+                    type: Directory
+                  name: pod-logs
+                - hostPath:
+                    path: /var/lib/opentelemetry-collector
+                    type: DirectoryOrCreate
+                  name: state
+    updateStrategy:
+        rollingUpdate:
+            maxUnavailable: 34%

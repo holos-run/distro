@@ -212,6 +212,7 @@ Projects: {
 			Kargo.sharedNamespace,
 			Monitoring.namespace,
 			Monitoring.nodeExporter.namespace,
+			Monitoring.logs.store.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

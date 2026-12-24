@@ -115,7 +115,7 @@ func childCRDFiles(t *testing.T, worlds ...[]map[string]any) []string {
 // imageRE splits an image reference pinned by digest.
 var imageRE = regexp.MustCompile(`^([^/]+)/([^:@]+)(:[^@]+)?@(sha256:[0-9a-f]{64})$`)
 
-// What kroController reads may be at most this large.
+// What imageBinary reads may be at most this large.
 const (
 	maxManifest = 4 << 20
 	maxLayer    = 200 << 20
@@ -136,31 +136,34 @@ func fileSHA256(name string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-var kroControllerMu sync.Mutex
+var imageBinaryMu sync.Mutex
 
-// kroControllerRetry is kroController, tried a second time after a failure,
-// as a registry or its storage can fail one request.
+// imageBinaryRetry is imageBinary, tried a second time after a failure, as a
+// registry or its storage can fail one request.
 //
 // One test at a time reads it, so that tests in parallel neither read the
 // image twice nor find a binary another is still writing.
-func kroControllerRetry(t *testing.T, image string) (string, error) {
+func imageBinaryRetry(t *testing.T, image, name, file string) (string, error) {
 	t.Helper()
-	kroControllerMu.Lock()
-	defer kroControllerMu.Unlock()
-	bin, err := kroController(t, image)
+	imageBinaryMu.Lock()
+	defer imageBinaryMu.Unlock()
+	bin, err := imageBinary(t, image, name, file)
 	if err != nil {
-		t.Logf("reading KRO's controller from %s: %v; trying once more", image, err)
+		t.Logf("reading /%s from %s: %v; trying once more", file, image, err)
 		time.Sleep(3 * time.Second)
-		bin, err = kroController(t, image)
+		bin, err = imageBinary(t, image, name, file)
 	}
 	return bin, err
 }
 
-// kroController is the path of KRO's controller binary from image, the
-// image the kro component runs, pinned by its index digest: read from the
-// registry, each manifest and layer checked against its digest, and cached
-// by the digest in the user's cache directory.
-func kroController(t *testing.T, image string) (string, error) {
+// kroController is KRO's controller in its image, which ko builds.
+const kroController = "ko-app/controller"
+
+// imageBinary is the path of a copy of file, a program in image, pinned by its
+// index digest: read from the registry, each manifest and layer checked against
+// its digest, and cached by the digest in the directory name of the user's
+// cache.
+func imageBinary(t *testing.T, image, name, file string) (string, error) {
 	t.Helper()
 	m := imageRE.FindStringSubmatch(image)
 	if m == nil {
@@ -171,8 +174,8 @@ func kroController(t *testing.T, image string) (string, error) {
 	if err != nil {
 		cache = os.TempDir()
 	}
-	dir := filepath.Join(cache, "holos-rendertest", "kro", strings.TrimPrefix(digest, "sha256:"), runtime.GOARCH)
-	bin := filepath.Join(dir, "controller")
+	dir := filepath.Join(cache, "holos-rendertest", name, strings.TrimPrefix(digest, "sha256:"), runtime.GOARCH)
+	bin := filepath.Join(dir, path.Base(file))
 	sumFile := bin + ".sha256"
 	// A cached binary is used only if it still hashes to the sum recorded
 	// when it was extracted from the verified layer; otherwise it is read
@@ -188,8 +191,12 @@ func kroController(t *testing.T, image string) (string, error) {
 		return "", fmt.Errorf("%s runs on linux, not %s", image, runtime.GOOS)
 	}
 	client := &http.Client{Timeout: 5 * time.Minute}
+	token, err := pullToken(client, registry, repo)
+	if err != nil {
+		return "", err
+	}
 	// limit bounds what a response may be: an index or a manifest is a few
-	// KiB, a layer of this image tens of MiB.
+	// KiB, a layer of these images up to a hundred MiB.
 	fetch := func(kind, ref, want string, limit int64, accept ...string) ([]byte, error) {
 		req, err := http.NewRequest("GET", fmt.Sprintf("https://%s/v2/%s/%s/%s", registry, repo, kind, ref), nil)
 		if err != nil {
@@ -197,6 +204,9 @@ func kroController(t *testing.T, image string) (string, error) {
 		}
 		for _, a := range accept {
 			req.Header.Add("Accept", a)
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		resp, err := client.Do(req)
 		if err != nil {
@@ -256,8 +266,7 @@ func kroController(t *testing.T, image string) (string, error) {
 	if err := json.Unmarshal(mb, &manifest); err != nil {
 		return "", err
 	}
-	// ko puts the binary, /ko-app/controller, in the last layer; look from
-	// the last.
+	// The program is in one of the last layers; look from the last.
 	for i := len(manifest.Layers) - 1; i >= 0; i-- {
 		layer, err := fetch("blobs", manifest.Layers[i].Digest, manifest.Layers[i].Digest, maxLayer)
 		if err != nil {
@@ -275,13 +284,13 @@ func kroController(t *testing.T, image string) (string, error) {
 			} else if err != nil {
 				return "", err
 			}
-			if strings.TrimPrefix(h.Name, "/") != "ko-app/controller" || h.Typeflag != tar.TypeReg {
+			if strings.TrimPrefix(h.Name, "/") != file || h.Typeflag != tar.TypeReg {
 				continue
 			}
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return "", err
 			}
-			tmp, err := os.CreateTemp(dir, "controller-*")
+			tmp, err := os.CreateTemp(dir, path.Base(file)+"-*")
 			if err != nil {
 				return "", err
 			}
@@ -292,7 +301,7 @@ func kroController(t *testing.T, image string) (string, error) {
 				return "", err
 			}
 			if n > maxBinary {
-				return "", fmt.Errorf("%s: /ko-app/controller is larger than %d bytes", image, maxBinary)
+				return "", fmt.Errorf("%s: /%s is larger than %d bytes", image, file, maxBinary)
 			}
 			if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 				return "", err
@@ -303,7 +312,28 @@ func kroController(t *testing.T, image string) (string, error) {
 			return bin, os.WriteFile(sumFile, []byte(hex.EncodeToString(h256.Sum(nil))+"\n"), 0o644)
 		}
 	}
-	return "", fmt.Errorf("%s has no /ko-app/controller", image)
+	return "", fmt.Errorf("%s has no /%s", image, file)
+}
+
+// pullToken is an anonymous token to read repo with, from GitHub's registry,
+// which wants one for a public image too, and is empty for any other.
+func pullToken(client *http.Client, registry, repo string) (string, error) {
+	if registry != "ghcr.io" {
+		return "", nil
+	}
+	resp, err := client.Get("https://ghcr.io/token?service=ghcr.io&scope=repository:" + repo + ":pull")
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("a token for %s: %s", repo, resp.Status)
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxManifest)).Decode(&out)
+	return out.Token, err
 }
 
 // kroArgs are the kro Deployment's arguments with its environment

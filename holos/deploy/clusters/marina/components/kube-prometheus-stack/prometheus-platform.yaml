@@ -37,6 +37,8 @@ spec:
       pathPrefix: /
       port: http-web
   automountServiceAccountToken: true
+  configMaps:
+  - private-ca
   enableAdminAPI: false
   enableOTLPReceiver: false
   externalLabels:
@@ -86,6 +88,7 @@ spec:
       - local-path-storage
       - monitoring
       - node-exporter
+      - opentelemetry-collector
       - podcertificate-controller-system
       - pr-previews
       - quay
@@ -99,6 +102,7 @@ spec:
       - secrets-manager
       - start
       - substrate-shim
+      - telemetry
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -140,6 +144,7 @@ spec:
       - local-path-storage
       - monitoring
       - node-exporter
+      - opentelemetry-collector
       - podcertificate-controller-system
       - pr-previews
       - quay
@@ -153,6 +158,7 @@ spec:
       - secrets-manager
       - start
       - substrate-shim
+      - telemetry
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -203,6 +209,7 @@ spec:
       - local-path-storage
       - monitoring
       - node-exporter
+      - opentelemetry-collector
       - podcertificate-controller-system
       - pr-previews
       - quay
@@ -216,6 +223,7 @@ spec:
       - secrets-manager
       - start
       - substrate-shim
+      - telemetry
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -261,6 +269,7 @@ spec:
       - local-path-storage
       - monitoring
       - node-exporter
+      - opentelemetry-collector
       - podcertificate-controller-system
       - pr-previews
       - quay
@@ -274,6 +283,7 @@ spec:
       - secrets-manager
       - start
       - substrate-shim
+      - telemetry
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -323,6 +333,7 @@ spec:
       - local-path-storage
       - monitoring
       - node-exporter
+      - opentelemetry-collector
       - podcertificate-controller-system
       - pr-previews
       - quay
@@ -336,6 +347,7 @@ spec:
       - secrets-manager
       - start
       - substrate-shim
+      - telemetry
       - temporal-system
       - temporal-worker-controller
       - toolhive

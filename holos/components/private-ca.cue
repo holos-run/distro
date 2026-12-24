@@ -80,6 +80,12 @@ PrivateCA: requesters: {
 		_rendered: Monitoring.enabled
 		dnsNames: ["\(Monitoring.operator.name).\(Monitoring.namespace).svc"]
 	}
+	// The store of the logs, on a cluster that keeps them
+	// (components/victoria-logs).
+	(Monitoring.logs.store.namespace): (Monitoring.logs.store.certificate): {
+		_rendered: Monitoring.logs.enabled
+		dnsNames: [Monitoring.logs.store.host]
+	}
 	// Kargo's webhook server, on a cluster that names it (components/kargo).
 	(KG.namespace): (KG.webhook.certificate): {
 		_rendered: Takes.kargo

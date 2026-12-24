@@ -664,11 +664,32 @@ jobs:
       # and an email address each render as Alertmanager's receiver, and that
       # the Secrets Manager's controller brings its monitor and rules, which
       # no committed render does yet (holos/components/monitoring.cue).
+      #
+      # TestLogsRefused checks that cue vet refuses a cluster that names half
+      # of the logs, or names them with no pin. TestLogCollectorRules runs the
+      # collector of the committed render, the program in the image marina
+      # pins, on sample logs of pods, and checks which project and app each
+      # record gets, and that no line an app writes gives a record another
+      # project (holos/components/opentelemetry-collector).
+      # TestLogCollectorRotation checks that it reads what was written while it
+      # was down, in the files the kubelet renamed too. The program is
+      # cached by the image's digest, as the KRO controller job caches KRO's.
+      - name: the collector's image digest
+        id: otelcol
+        run: |
+          digest="$(grep -o 'image: .*/opentelemetry-collector-contrib:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
+          test -n "${digest}"
+          echo "digest=${digest#sha256:}" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/holos-rendertest/otelcol
+          key: otelcol-${{ runner.os }}-${{ runner.arch }}-${{ steps.otelcol.outputs.digest }}
 
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector' ./holos/rendertest
 
   site-render:
     name: Site render

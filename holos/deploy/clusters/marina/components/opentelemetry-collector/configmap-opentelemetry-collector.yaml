@@ -1,0 +1,214 @@
+apiVersion: v1
+data:
+    config.yaml: |
+        extensions:
+          health_check:
+            endpoint: "0.0.0.0:13133"
+          file_storage:
+            directory: /var/lib/opentelemetry-collector
+        receivers:
+          file_log:
+            include:
+              - /var/log/pods/*/*/*.log
+              - /var/log/pods/*/*/*.log.*
+            compression: auto
+            exclude:
+              - /var/log/pods/opentelemetry-collector_*/*/*
+              - /var/log/pods/*/*/*.tmp
+            start_at: beginning
+            include_file_path: true
+            include_file_name: false
+            storage: file_storage
+            retry_on_failure:
+              enabled: true
+              max_elapsed_time: 0s
+            resource:
+              k8s.node.name: ${env:NODE_NAME}
+            operators:
+              - id: cri
+                type: regex_parser
+                regex: ^(?P<time>[^ ]+) (?P<stream>stdout|stderr) (?P<logtag>[FP])[^ ]*( (?P<text>.*))?$
+                timestamp:
+                  parse_from: attributes.time
+                  layout_type: gotime
+                  layout: 2006-01-02T15:04:05.999999999Z07:00
+              - id: path
+                type: regex_parser
+                parse_from: attributes["log.file.path"]
+                parse_to: attributes.path
+                regex: ^.*/(?P<namespace>[^_/]+)_(?P<pod>[^_/]+)_(?P<uid>[^/]+)/(?P<container>[^/]+)/[0-9]+[.]log([.][^/]+)?$
+                cache:
+                  size: 512
+              - type: add
+                field: attributes.source
+                value: EXPR(attributes["log.file.path"] + " " + attributes.stream)
+              - id: parts
+                type: recombine
+                combine_field: attributes.text
+                combine_with: ""
+                is_last_entry: attributes.logtag == 'F'
+                source_identifier: attributes.source
+                overwrite_with: newest
+                max_batch_size: 0
+                max_log_size: 1MiB
+                force_flush_period: 10s
+              - type: move
+                from: attributes.path.namespace
+                to: resource["k8s.namespace.name"]
+              - type: move
+                from: attributes.path.pod
+                to: resource["k8s.pod.name"]
+              - type: move
+                from: attributes.path.uid
+                to: resource["k8s.pod.uid"]
+              - type: move
+                from: attributes.path.container
+                to: resource["k8s.container.name"]
+              - type: move
+                from: attributes.stream
+                to: attributes["log.iostream"]
+              - type: move
+                from: attributes.text
+                to: body
+              - type: remove
+                field: attributes.path
+              - type: remove
+                field: attributes.time
+              - type: remove
+                field: attributes.source
+              - type: remove
+                field: attributes["log.file.path"]
+        processors:
+          memory_limiter:
+            check_interval: 1s
+            limit_percentage: 75
+            spike_limit_percentage: 15
+          k8s_attributes:
+            auth_type: serviceAccount
+            wait_for_metadata: true
+            wait_for_metadata_timeout: 60s
+            filter:
+              node_from_env_var: NODE_NAME
+            extract:
+              metadata:
+                - service.name
+              labels:
+                - from: namespace
+                  key: holos.run/project
+                  tag_name: namespace.project
+              otel_annotations: false
+            pod_association:
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.uid
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.name
+                  - from: resource_attribute
+                    name: k8s.namespace.name
+          transform/identify:
+            error_mode: silent
+            log_statements:
+              - context: log
+                statements:
+                  - set(log.cache["substrate"], true) where resource.attributes["k8s.namespace.name"] == "ate-workers"
+                  - set(log.cache["substrate"], true) where resource.attributes["k8s.namespace.name"] == "ate-system"
+                  - set(log.cache["shared"], true) where resource.attributes["k8s.namespace.name"] == "agentgateway"
+                  - set(log.cache["line"], ParseJSON(log.body, parse_ints=true)) where log.attributes["logtag"] == "F" and IsMatch(log.body, "^\\{")
+                  - set(log.cache["line"]["labels"], log.cache["line"]["logging.googleapis.com/labels"]) where log.cache["substrate"] == true and log.cache["line"]["labels"] == nil and IsMap(log.cache["line"]["logging.googleapis.com/labels"])
+                  - set(log.cache["wrapped"], true) where log.cache["substrate"] == true and IsMap(log.cache["line"]["labels"])
+                  - set(log.cache["ids"], log.cache["line"]) where log.cache["substrate"] == true and log.cache["line"]["labels"] == nil
+                  - set(log.cache["ids"], log.cache["line"]["labels"]) where log.cache["wrapped"] == true
+                  - set(log.attributes["holos.project"], log.cache["ids"]["ate.atespace"]) where log.cache["substrate"] == true and IsString(log.cache["ids"]["ate.atespace"]) and IsMatch(log.cache["ids"]["ate.atespace"], "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(log.attributes["service.name"], log.cache["ids"]["ate.actor.name"]) where log.cache["substrate"] == true and log.attributes["holos.project"] != nil and IsString(log.cache["ids"]["ate.actor.name"])
+                  - set(log.attributes["ate.actor.name"], log.cache["ids"]["ate.actor.name"]) where log.cache["substrate"] == true and IsString(log.cache["ids"]["ate.actor.name"])
+                  - set(log.attributes["ate.actor.uid"], log.cache["ids"]["ate.actor.uid"]) where log.cache["substrate"] == true and IsString(log.cache["ids"]["ate.actor.uid"])
+                  - set(log.attributes["ate.actor.container.name"], log.cache["ids"]["ate.actor.container.name"]) where log.cache["substrate"] == true and IsString(log.cache["ids"]["ate.actor.container.name"])
+                  - set(log.attributes["ate.template.name"], log.cache["ids"]["ate.template.name"]) where log.cache["substrate"] == true and IsString(log.cache["ids"]["ate.template.name"])
+                  - set(log.attributes["log.iostream"], log.cache["line"]["log.iostream"]) where log.cache["wrapped"] == true and IsString(log.cache["line"]["log.iostream"])
+                  - delete_matching_keys(log.cache["line"]["labels"], "^ate[.]") where log.cache["wrapped"] == true
+                  - delete_matching_keys(log.cache["line"], "^(time|log[.]iostream|log[.]partial|logging[.]googleapis[.]com/labels)$$") where log.cache["wrapped"] == true
+                  - delete_key(log.cache["line"], "labels") where log.cache["wrapped"] == true and Len(log.cache["line"]["labels"]) == 0
+                  - set(log.body, String(log.cache["line"])) where log.cache["wrapped"] == true
+                  - set(log.body, log.cache["line"]["message"]) where log.cache["wrapped"] == true and Len(log.cache["line"]) == 1 and IsString(log.cache["line"]["message"])
+                  - set(log.attributes["holos.project"], log.cache["line"]["holos.project"]) where log.cache["shared"] == true and IsString(log.cache["line"]["holos.project"]) and IsMatch(log.cache["line"]["holos.project"], "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(log.attributes["client.service.name"], log.cache["line"]["client.service.name"]) where log.cache["shared"] == true and log.attributes["holos.project"] != nil and IsString(log.cache["line"]["client.service.name"])
+                  - set(log.attributes["holos.project"], resource.attributes["k8s.namespace.name"]) where not (log.cache["substrate"] == true) and not (log.cache["shared"] == true) and resource.attributes["namespace.project"] == resource.attributes["k8s.namespace.name"]
+                  - replace_pattern(log.attributes["service.name"], "^workload-", "") where log.attributes["service.name"] != nil and not IsMatch(log.attributes["service.name"], "^workload-.{30,}-[0-9a-f]{10}$$")
+                  - replace_pattern(log.attributes["client.service.name"], "^workload-", "") where log.attributes["client.service.name"] != nil and not IsMatch(log.attributes["client.service.name"], "^workload-.{30,}-[0-9a-f]{10}$$")
+                  - set(log.attributes["service.name"], log.cache["ids"]["ate.template.name"]) where log.cache["substrate"] == true and log.attributes["holos.project"] != nil and log.attributes["ate.actor.name"] != nil and IsMatch(log.attributes["ate.actor.name"], "^session-") and IsString(log.cache["ids"]["ate.template.name"]) and IsMatch(log.cache["ids"]["ate.template.name"], "-[0-9a-f]{12}$$")
+                  - replace_pattern(log.attributes["service.name"], "-[0-9a-f]{12}$$", "") where log.cache["substrate"] == true and log.attributes["holos.project"] != nil and log.attributes["ate.actor.name"] != nil and IsMatch(log.attributes["ate.actor.name"], "^session-")
+                  - set(log.attributes["user.id"], log.cache["line"]["user.id"]) where IsString(log.cache["line"]["user.id"])
+                  - set(log.trace_id.string, log.cache["line"]["trace_id"]) where IsString(log.cache["line"]["trace_id"]) and IsMatch(log.cache["line"]["trace_id"], "^[0-9a-f]{32}$$")
+                  - set(log.span_id.string, log.cache["line"]["span_id"]) where IsString(log.cache["line"]["span_id"]) and IsMatch(log.cache["line"]["span_id"], "^[0-9a-f]{16}$$")
+                  - set(log.severity_text, ToUpperCase(log.cache["line"]["severity"])) where IsString(log.cache["line"]["severity"]) and Len(log.cache["line"]["severity"]) <= 16
+                  - set(log.severity_text, ToUpperCase(log.cache["line"]["level"])) where IsString(log.cache["line"]["level"]) and Len(log.cache["line"]["level"]) <= 16
+                  - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMatch(log.severity_text, "^(TRACE|DEBUG)")
+                  - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.severity_text, "^(INFO|NOTICE)")
+                  - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.severity_text, "^WARN")
+                  - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "^ERR")
+                  - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "^(FATAL|PANIC|CRIT|EMERG|ALERT)")
+                  - delete_key(log.attributes, "logtag")
+          groupbyattrs:
+            keys:
+              - holos.project
+              - service.name
+          transform/resource:
+            error_mode: silent
+            log_statements:
+              - context: resource
+                statements:
+                  - set(resource.attributes["service.name"], resource.attributes["k8s.container.name"]) where resource.attributes["service.name"] == nil
+                  - delete_key(resource.attributes, "namespace.project")
+                  - delete_key(resource.attributes, "k8s.pod.uid")
+        exporters:
+          otlp_http/logs:
+            logs_endpoint: https://victoria-logs.telemetry.svc:9428/insert/opentelemetry/v1/logs
+            tls:
+              ca_file: /etc/private-ca/ca.crt
+            timeout: 30s
+            retry_on_failure:
+              enabled: true
+              max_interval: 30s
+              max_elapsed_time: 0s
+            sending_queue:
+              enabled: true
+              storage: file_storage
+              block_on_overflow: true
+              num_consumers: 2
+              sizer: bytes
+              queue_size: 67108864
+              batch:
+                flush_timeout: 1s
+                min_size: 1048576
+                max_size: 4194304
+        service:
+          extensions:
+            - health_check
+            - file_storage
+          pipelines:
+            logs:
+              receivers:
+                - file_log
+              processors:
+                - memory_limiter
+                - k8s_attributes
+                - transform/identify
+                - groupbyattrs
+                - transform/resource
+              exporters:
+                - otlp_http/logs
+          telemetry:
+            logs:
+              encoding: json
+            metrics:
+              readers:
+                - pull:
+                    exporter:
+                      prometheus:
+                        host: 0.0.0.0
+                        port: 8888
+kind: ConfigMap
+metadata:
+    name: opentelemetry-collector
+    namespace: opentelemetry-collector
