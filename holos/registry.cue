@@ -701,21 +701,9 @@ registryLevels: [
 		// it (clusters.cue). It is alone at its level, as a siteOnly entry must be
 		// (_siteOnlyLevels).
 		//
-		// The Secret of the tokens of connected repositories is made empty, and
-		// capabilities-repositories fills it in (Capabilities.repositories).
-		{
-			name:     "capabilities"
-			priority: "optional"
-			siteOnly: true
-			ignoreDifferences: [{
-				group:     ""
-				kind:      "Secret"
-				name:      "capabilities-repository-tokens"
-				namespace: "seabank-previews"
-				jsonPointers: ["/data"]
-			}]
-			syncOptions: ["RespectIgnoreDifferences=true"]
-		},
+		// The entry stays on one line, with no ignoreDifferences: cmd/promote takes a
+		// site's own component only so (cmd/promote/sitecomponents.go).
+		{name: "capabilities", priority: "optional", siteOnly: true},
 	],
 	[
 		// holos-broker is the platform broker, the platform team's agent on the
