@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:8f4fe76963979a944369cbd4ab14e94e7092147237a66c3b03445f47be216fa3
-        console.holos.run/broker-version: v0.27.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd
+        console.holos.run/broker-version: v0.28.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -62,7 +62,7 @@ spec:
                       value: https://k8s-delegated-form-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_HOLOS_API_URL
                       value: https://holos-api.marina.aavis.dev
-                  image: ghcr.io/holos-run/holos-broker@sha256:8f4fe76963979a944369cbd4ab14e94e7092147237a66c3b03445f47be216fa3
+                  image: ghcr.io/holos-run/holos-broker@sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd
                   name: broker
                   resources:
                     limits:

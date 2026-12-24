@@ -11,9 +11,9 @@ a preview of a pull request, who may use each, and how to limit them. It is
 part of the Capabilities_And_Controls planning project.
 
 A project asks for one with an object of the group `capabilities.holos.run` in
-its own namespace, with `kubectl` or in Git, and reads the result from the
-object's status. No object names what makes it real. That is the provider,
-which the platform owner picks here.
+its own namespace, with `kubectl`, in Git or with the tools of the cluster's
+connector, and reads the result from the object's status. No object names what
+makes it real. That is the provider, which the platform owner picks here.
 
 **Each has a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
 [Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
@@ -48,6 +48,26 @@ platform writes it, and a project's owners and editors may only delete one.
 | The version, and the switch | `capabilities` in `holos/pins/<cluster>.cue` |
 | The shape that other components read | `Capabilities` in `holos/components/capabilities.cue` |
 | The kinds, the roles, the rules and each definition | the private `holos-run/capabilities`, vendored in the site directory's `cue/components/capabilities/` ([A site's own component](sites.md)) |
+
+## With the tools of the connector
+
+A person whose client has no shell uses each of these through the Holos API,
+which also serves `/mcp`. One set of tools gets, lists, makes, changes and
+deletes the objects of every kind that a `Capability` names, and reads the log
+of a workload. So a new capability needs no change of the Holos API.
+
+- `GetCapability` returns the instructions and, as `object_types`, the kinds.
+  `GetObjectType` returns the schema of a kind.
+- **The same rules as `kubectl` hold.** The Holos API asks the `Capability` first
+  and then writes as the person, so the project's roles, the limits and the
+  admission rules decide.
+- **A kind that no `Capability` names is refused**, such as a Secret, `PreviewSource`
+  or `SharedSet`. No tool returns the content of a Secret: a status names it.
+- **A person needs a role in the project now.** The Holos API compares them with the
+  people of the claim, so a removed person is refused at once, not when their
+  token ends.
+- **Keep a `Capability` that you withdraw** until no project has an object of it.
+  Without the `Capability`, the tools do not reach what is left.
 
 ## Offer one
 
