@@ -515,6 +515,20 @@ import (
 			spec: (ProjectCallers.databases.#Spec & {namespace: NAME}).out
 		}
 
+		// The claim is closed to every other namespace (ProjectCallers.others),
+		// unless the cluster still watches who calls it. What is let in, such
+		// as the ingress gateway at the sign-in proxy (ClaimRoute), has a
+		// policy of its own.
+		if !(ProjectCallers.others.#Watched & {project: NAME}).out {
+			AuthorizationPolicy: (ProjectCallers.others.name): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: (ProjectCallers.others.#Spec & {namespace: NAME}).out
+			}
+		}
+
 		// The project's Quay organization, named for it, with a team synced
 		// from each of its groups by claim, and platformowners, as every
 		// organization has (Quay.ownersTeam). In the project's namespace:

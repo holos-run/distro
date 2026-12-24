@@ -1,0 +1,14 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: sample
+    name: refuse-other-projects
+    namespace: sample
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                namespaces:
+                    - sample

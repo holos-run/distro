@@ -237,6 +237,22 @@ spec:
                 selector:
                     matchLabels:
                         cnpg.io/podRole: instance
+        - id: otherProjects
+          includeWhen:
+            - ${!(schema.metadata.name in ["holos-run","temporal-smoke"])}
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                name: refuse-other-projects
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                action: ALLOW
+                rules:
+                    - from:
+                        - source:
+                            namespaces:
+                                - ${projectNamespace.metadata.name}
         - id: kubectlGroupGrant
           template:
             apiVersion: authenticator.holos.run/v1alpha1

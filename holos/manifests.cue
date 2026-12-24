@@ -121,23 +121,42 @@ import (
 // ztunnel does not capture either: a policy in front of a claim's workload,
 // such as its route's (ClaimRoute, components/project.cue), would then never
 // see a request, and another claim's pod would reach the workload past
-// sign-in. Every claim's pods are refused them, routed or not, so a claim that
-// adds a route later has nothing to undo. istio.io/dataplane-mode may be
-// ambient, as the namespace is, and nothing else.
+// sign-in, and past the policy that closes the claim (ProjectCallers.others).
+// Every claim's pods are refused them, routed or not. allowed are the values
+// that do neither: istio.io/dataplane-mode may be ambient, as the namespace is,
+// and sidecar.istio.io/inject false, which many charts set.
+//
+// A claim's files are refused here, at the render, and a pod or a workload that
+// anybody writes in a project's namespace by the admission policy
+// project-pods-stay-in-the-mesh (components/istio-cni), from this same list. It
+// is what istio-cni reads of a pod (cni/pkg/nodeagent/net.go and
+// cni/pkg/util/podutil.go of istio/istio): read them again when Istio is bumped.
 #MeshOptOuts: {
+	[string]: [string]: {
+		why: string
+		allowed: [...string]
+	}
 	labels: {
 		"istio.io/dataplane-mode": {
 			why: "takes them out of the ambient mesh unless it is ambient"
 			allowed: ["ambient"]
 		}
-		"sidecar.istio.io/inject": why: "asks for a sidecar, whose pods ztunnel does not capture"
-		"istio-injection": why:         "asks for a sidecar, whose pods ztunnel does not capture"
-		"istio.io/rev": why:            "asks a revision of istiod for a sidecar, whose pods ztunnel does not capture"
+		"sidecar.istio.io/inject": {
+			why: "asks for a sidecar, whose pods ztunnel does not capture"
+			allowed: ["false"]
+		}
+		"istio-injection": why: "asks for a sidecar, whose pods ztunnel does not capture"
+		"istio.io/rev": why:    "asks a revision of istiod for a sidecar, whose pods ztunnel does not capture"
 	}
 	annotations: {
-		"ambient.istio.io/bypass-inbound-capture": "has ztunnel leave their inbound traffic alone"
-		"ambient.istio.io/redirection":            "is istio-cni's to set, and says whether ztunnel captures them"
-		"sidecar.istio.io/inject":                 "asks for a sidecar, whose pods ztunnel does not capture"
+		"ambient.istio.io/bypass-inbound-capture": why: "has ztunnel leave their inbound traffic alone"
+		"ambient.istio.io/redirection": why:            "is istio-cni's to set, and says whether ztunnel captures them"
+		"sidecar.istio.io/inject": {
+			why: "asks for a sidecar, whose pods ztunnel does not capture"
+			allowed: ["false"]
+		}
+		"sidecar.istio.io/status": why:             "says that they have a sidecar, whose pods ztunnel does not capture"
+		"istio.io/reroute-virtual-interfaces": why: "has ztunnel take what comes in for what they send, as if they had called themselves"
 	}
 }
 
@@ -321,8 +340,8 @@ projectManifestDocuments: {
 							if SPEC.type != _|_ if SPEC.type != "ClusterIP" {"\(WHERE): Service \(OBJ) is of type \(SPEC.type), and a claim's Service is a ClusterIP, reached from outside the cluster only through the route the platform renders"},
 							for F in #ServiceRefusedFields if SPEC[F] != _|_ {"\(WHERE): Service \(OBJ) sets \(F), which reaches it from outside the cluster or sends it outside the namespace"},
 							for P in PORTS if (P & {...}) != _|_ if P.nodePort != _|_ {"\(WHERE): Service \(OBJ) sets a nodePort, which opens it on every node"},
-							for K, WHY in #MeshOptOuts.labels if TLABELS[K] != _|_ if !list.Contains(*WHY.allowed | [], TLABELS[K]) {"\(WHERE): \(KIND) \(OBJ)'s pods carry the label \(K), which \(WHY.why); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
-							for K, WHY in #MeshOptOuts.annotations if TANNOTATIONS[K] != _|_ {"\(WHERE): \(KIND) \(OBJ)'s pods carry the annotation \(K), which \(WHY); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
+							for K, WHY in #MeshOptOuts.labels if TLABELS[K] != _|_ if !list.Contains(WHY.allowed, TLABELS[K]) {"\(WHERE): \(KIND) \(OBJ)'s pods carry the label \(K), which \(WHY.why); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
+							for K, WHY in #MeshOptOuts.annotations if TANNOTATIONS[K] != _|_ if !list.Contains(WHY.allowed, TANNOTATIONS[K]) {"\(WHERE): \(KIND) \(OBJ)'s pods carry the annotation \(K), which \(WHY.why); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
 						]
 						{
 							file:     FILE

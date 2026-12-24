@@ -13,6 +13,7 @@ import "strings"
 
 holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
+	resources: _MeshGuard
 	chart: {
 		name:    "\(Istio.charts)/cni"
 		version: Istio.version
