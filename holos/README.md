@@ -1178,7 +1178,7 @@ entries have no hand step.
 | `private-ca-bundle` | The `private-ca` `Bundle`: the root as ConfigMap `private-ca`, key `ca.crt`, in every namespace |
 | `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins, the `istio-system` namespace (privileged) and the default revision's validating webhook |
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
-| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
+| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled; and the admission policy `project-pods-stay-in-the-mesh` |
 | `ztunnel` | Ambient's node proxy on every worker |
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
@@ -1211,7 +1211,7 @@ entries have no hand step.
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina, in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
-| `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
@@ -7278,9 +7278,10 @@ the providers break a rule of `apps.#Check`.
   namespace to what a claim's gets (the Platform_Broker_Agent
   planning project, the-project-root-composition-in-full): the Namespace is
   in the mesh (`istio.io/dataplane-mode: ambient`) and labelled
-  `holos.run/project`; the `AuthorizationPolicy` `platform-callers-databases`
-  lets the platform's services in at its databases (The platform's callers,
-  under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
+  `holos.run/project`; the `AuthorizationPolicy` `refuse-other-projects` closes
+  it to every other namespace, and `platform-callers-databases` lets the
+  platform's services in at its databases (A project is closed to the others
+  and The platform's callers, under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
   `claimQuota.default` and `containerDefaults`, the LimitRange first; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
@@ -8055,6 +8056,9 @@ Q66), and on any other cluster it renders nothing:
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
   Where the claim has a `displayName` or a `description`, the namespace has it
   as the annotation `holos.run/display-name` or `holos.run/description`.
+- **Who may call it**: the `AuthorizationPolicy` `refuse-other-projects`, which
+  closes it to every other namespace (A project is closed to the others,
+  below), unless the cluster still watches it (`watchedProjects`).
 - **The platform's callers**: the `AuthorizationPolicy`
   `platform-callers-databases` in it, which lets the platform's services in at
   the project's databases by name (The platform's callers, below).
@@ -8159,6 +8163,40 @@ viewer group, whose members have Quay, and nothing else of the project. `project
 `sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
+
+**A project is closed to the others.** Each project's namespace has the
+`AuthorizationPolicy` `refuse-other-projects`, a claim's from the component
+`project` and a console project's from its `ProjectRoot`. It allows calls from
+the namespace itself, so Istio refuses every other caller that no other policy
+lets in: a pod of another project, a pod of the platform, and a pod outside the
+mesh, which has no identity. ztunnel enforces it in front of each pod, so it
+needs no waypoint. The refused caller sees a closed connection, not a status
+code. An owner cannot change the policy, since no project role holds Istio's
+kinds.
+
+- **Its pods stay in the mesh.** A pod that ztunnel does not capture would be
+  open to the whole cluster. The admission policy
+  `project-pods-stay-in-the-mesh`, from the component `istio-cni`, refuses the
+  labels and annotations of `#MeshOptOuts` (`manifests.cue`) on each pod and
+  each pod template in a project's namespace, whoever writes it. KRO is exempt,
+  for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in. Read
+  the list again when Istio is bumped: `cni/pkg/util/podutil.go` and
+  `cni/pkg/nodeagent/net.go` of istio/istio say what a pod can ask for.
+- **Existing projects are watched first.** `watchedProjects` of the cluster
+  (`clusters.cue`) names the projects that do not have the policy yet. A new
+  project is closed from the start. To close the others, list who calls them:
+
+  ```sh
+  go run ./cmd/project-callers -since 7d
+  ```
+
+  Let in each caller that has to stay (The platform's callers, below), then
+  take the project off the list. The list ends empty. A project's databases and
+  caches are closed also while it is on the list, by the policies below.
+- **What it does not hold.** To the mesh, the apps on Agent Substrate are one
+  caller, `ate-system/atenet-egress`, which the policy refuses too. The pods of
+  one project reach each other. What a project calls outside the cluster is not
+  its concern.
 
 **The platform's callers.** The services of the platform that call into
 projects are each let in by name, at the servers that expect them and on the
@@ -8553,10 +8591,11 @@ networking, host paths and privileged pods in any of them.
   a sidecar, whose pods ztunnel would not capture, so no policy in front of
   them, such as a route's (A claim's route, below), would hold: the label
   `istio.io/dataplane-mode` with any value but `ambient`, the label or
-  annotation `sidecar.istio.io/inject`, the labels `istio-injection` and
-  `istio.io/rev`, and the annotations
-  `ambient.istio.io/bypass-inbound-capture` and
-  `ambient.istio.io/redirection` (`#MeshOptOuts`);
+  annotation `sidecar.istio.io/inject` with any value but `false`, the labels
+  `istio-injection` and `istio.io/rev`, and the annotations
+  `ambient.istio.io/bypass-inbound-capture`, `ambient.istio.io/redirection`,
+  `sidecar.istio.io/status` and `istio.io/reroute-virtual-interfaces`
+  (`#MeshOptOuts`). Admission refuses the same on the cluster;
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
   `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private

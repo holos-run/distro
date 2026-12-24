@@ -226,6 +226,18 @@ import (
 		// (ModelMasks): a name, which the log has, and a regular expression in the
 		// syntax that Go and Rust share. The whole match is masked.
 		masks: [#DNSLabel & !~"^(card|ssn|iban|account)$"]: regexp.Valid
+
+		// unread lets a project send what the gateway's checks cannot read, by the
+		// project's name. Both are off unless set (ModelReads).
+		unread: [#DNSLabel]: {
+			// files are images, PDFs and other files.
+			files: bool | *false
+			// providerTools are the tools that the model provider runs, such as its web
+			// search, web fetch and code execution, the MCP servers that a call asks the
+			// provider to use, and links that it opens. They reach the internet from the
+			// provider's side, where no list of hosts holds.
+			providerTools: bool | *false
+		}
 	}
 
 	let Models = models
@@ -705,6 +717,15 @@ import (
 			hold:                 =~"^([0-9]+h)?([0-9]+m)?([0-9]+s)?$" | *"720h"
 		}
 	}
+
+	// watchedProjects are the projects on the cluster that are not closed to the
+	// other projects yet, claims and console projects alike, by name. Every other
+	// project refuses the pods of every other namespace from the start
+	// (ProjectCallers.others, components/project-callers.cue). List the ones that
+	// exist when a cluster takes this rule, read who calls them with
+	// cmd/project-callers, let in what has to stay (README.md, A project is
+	// closed to the others), and take each off the list. It ends empty.
+	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
 	// projectRepositories are the git repositories the owners of a console
 	// project may sync its contract instances from (ProjectRoot.git,
@@ -1807,6 +1828,8 @@ clusters: treasury: {
 		"kyverno",
 		"kargo",
 	]
+	// The projects that were there before projects were closed to each other.
+	watchedProjects: ["checkout", "ledger", "payments"]
 	// It promotes from its own trusted organization, the way marina and
 	// shipyard do (the Private_Site_Overlay planning project,
 	// cut-treasury-over-to-its-trusted-artifact). The check before the sync
@@ -1914,6 +1937,8 @@ clusters: marina: {
 		// production here (Clair, components/clair.cue).
 		"clair",
 	]
+	// The projects that were there before projects were closed to each other.
+	watchedProjects: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
 	// the-platforms-own-temporal-on-marina).
@@ -1991,8 +2016,7 @@ clusters: marina: {
 	// project of the console and off by default, so an owner of the project
 	// enables it there.
 	providers: holosAPI: capabilities: "maintenance-windows": _MaintenanceWindows & {
-		access: "Limited"
-		projects: ["static-site-testing"]
+		access:           "Withdrawn"
 		enabledByDefault: false
 		enabledProjects: ["static-site-testing"]
 		contact: "the platform team"
@@ -2181,6 +2205,8 @@ clusters: shipyard: {
 		"kyverno",
 		"kargo",
 	]
+	// The projects that were there before projects were closed to each other.
+	watchedProjects: ["holos-run", "temporal-smoke"]
 	// It promotes from its own trusted organization, the way marina does
 	// (Attested_Promotion, move-shipyard-the-way-marina-moved). The check
 	// before the sync warned only until its cutover on 2026-12-09 and a
@@ -2259,6 +2285,8 @@ clusters: ate1: {
 		"kyverno",
 		"kargo",
 	]
+	// The projects that were there before projects were closed to each other.
+	watchedProjects: ["ateone"]
 	// It promotes from its own trusted organization. The check before the
 	// sync only warns, for good, so its owner can still point an Application
 	// at a branch or a chart and change sync settings in Argo CD's UI (Jeff,

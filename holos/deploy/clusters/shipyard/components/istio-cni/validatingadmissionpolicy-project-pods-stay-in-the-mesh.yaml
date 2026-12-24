@@ -1,0 +1,109 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: project-pods-stay-in-the-mesh
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro"])'
+    name: not-exempt
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+      - replicationcontrollers
+      scope: Namespaced
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+      scope: Namespaced
+    - apiGroups:
+      - batch
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - cronjobs
+      - jobs
+      scope: Namespaced
+  validations:
+  - expression: size(variables.found) == 0
+    message: A project's pods stay in the mesh, which keeps the other projects out
+      of them.
+    messageExpression: '''The pods of the project '' + request.namespace + '' stay
+      in the mesh, which keeps the other projects out of them. Take away from '' +
+      (request.resource.resource == ''pods'' ? ''the pod '' : ''the pod template of
+      '') + (request.name == '''' ? object.metadata.?name.orValue('''') : request.name)
+      + '' '' + variables.found.join(''; '') + ''.'''
+    reason: Forbidden
+  variables:
+  - expression: '(request.resource.resource == ''pods'' ? dyn(object).?metadata :
+      request.resource.resource == ''cronjobs'' ? dyn(object).?spec.?jobTemplate.?spec.?template.?metadata
+      : dyn(object).?spec.?template.?metadata).orValue({})'
+    name: new
+  - expression: 'request.operation == ''UPDATE'' ? (request.resource.resource == ''pods''
+      ? dyn(oldObject).?metadata : request.resource.resource == ''cronjobs'' ? dyn(oldObject).?spec.?jobTemplate.?spec.?template.?metadata
+      : dyn(oldObject).?spec.?template.?metadata).orValue({}) : {}'
+    name: old
+  - expression: '[(variables.new.?labels[?''istio.io/dataplane-mode''].hasValue()
+      && !(variables.new.?labels[?''istio.io/dataplane-mode''].orValue('''') in ["ambient"])
+      && variables.old.?labels[?''istio.io/dataplane-mode''] != variables.new.?labels[?''istio.io/dataplane-mode'']
+      ? "the label istio.io/dataplane-mode, which takes them out of the ambient mesh
+      unless it is ambient" : ''''), (variables.new.?labels[?''sidecar.istio.io/inject''].hasValue()
+      && !(variables.new.?labels[?''sidecar.istio.io/inject''].orValue('''') in ["false"])
+      && variables.old.?labels[?''sidecar.istio.io/inject''] != variables.new.?labels[?''sidecar.istio.io/inject'']
+      ? "the label sidecar.istio.io/inject, which asks for a sidecar, whose pods ztunnel
+      does not capture" : ''''), (variables.new.?labels[?''istio-injection''].hasValue()
+      && !(variables.new.?labels[?''istio-injection''].orValue('''') in []) && variables.old.?labels[?''istio-injection'']
+      != variables.new.?labels[?''istio-injection''] ? "the label istio-injection,
+      which asks for a sidecar, whose pods ztunnel does not capture" : ''''), (variables.new.?labels[?''istio.io/rev''].hasValue()
+      && !(variables.new.?labels[?''istio.io/rev''].orValue('''') in []) && variables.old.?labels[?''istio.io/rev'']
+      != variables.new.?labels[?''istio.io/rev''] ? "the label istio.io/rev, which
+      asks a revision of istiod for a sidecar, whose pods ztunnel does not capture"
+      : ''''), (variables.new.?annotations[?''ambient.istio.io/bypass-inbound-capture''].hasValue()
+      && !(variables.new.?annotations[?''ambient.istio.io/bypass-inbound-capture''].orValue('''')
+      in []) && variables.old.?annotations[?''ambient.istio.io/bypass-inbound-capture'']
+      != variables.new.?annotations[?''ambient.istio.io/bypass-inbound-capture'']
+      ? "the annotation ambient.istio.io/bypass-inbound-capture, which has ztunnel
+      leave their inbound traffic alone" : ''''), (variables.new.?annotations[?''ambient.istio.io/redirection''].hasValue()
+      && !(variables.new.?annotations[?''ambient.istio.io/redirection''].orValue('''')
+      in []) && variables.old.?annotations[?''ambient.istio.io/redirection''] != variables.new.?annotations[?''ambient.istio.io/redirection'']
+      ? "the annotation ambient.istio.io/redirection, which is istio-cni''s to set,
+      and says whether ztunnel captures them" : ''''), (variables.new.?annotations[?''sidecar.istio.io/inject''].hasValue()
+      && !(variables.new.?annotations[?''sidecar.istio.io/inject''].orValue('''')
+      in ["false"]) && variables.old.?annotations[?''sidecar.istio.io/inject''] !=
+      variables.new.?annotations[?''sidecar.istio.io/inject''] ? "the annotation sidecar.istio.io/inject,
+      which asks for a sidecar, whose pods ztunnel does not capture" : ''''), (variables.new.?annotations[?''sidecar.istio.io/status''].hasValue()
+      && !(variables.new.?annotations[?''sidecar.istio.io/status''].orValue('''')
+      in []) && variables.old.?annotations[?''sidecar.istio.io/status''] != variables.new.?annotations[?''sidecar.istio.io/status'']
+      ? "the annotation sidecar.istio.io/status, which says that they have a sidecar,
+      whose pods ztunnel does not capture" : ''''), (variables.new.?annotations[?''istio.io/reroute-virtual-interfaces''].hasValue()
+      && !(variables.new.?annotations[?''istio.io/reroute-virtual-interfaces''].orValue('''')
+      in []) && variables.old.?annotations[?''istio.io/reroute-virtual-interfaces'']
+      != variables.new.?annotations[?''istio.io/reroute-virtual-interfaces''] ? "the
+      annotation istio.io/reroute-virtual-interfaces, which has ztunnel take what
+      comes in for what they send, as if they had called themselves" : '''')].filter(s,
+      s != '''')'
+    name: found

@@ -1,22 +1,27 @@
-# Source: cni/templates/clusterrole.yaml
-# Created if cluster resources are not omitted
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: istio-cni
   labels:
     app: istio-cni
-    release: istio-cni
-    istio.io/rev: default
-    install.operator.istio.io/owning-resource: unknown
-    operator.istio.io/component: "Cni"
+    app.kubernetes.io/instance: istio-cni
+    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: istio-cni
-    app.kubernetes.io/managed-by: "Helm"
-    app.kubernetes.io/instance: "istio-cni"
-    app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.32.2"
+    app.kubernetes.io/part-of: istio
+    app.kubernetes.io/version: 1.32.2
     helm.sh/chart: cni-1.32.2
+    install.operator.istio.io/owning-resource: unknown
+    istio.io/rev: default
+    operator.istio.io/component: Cni
+    release: istio-cni
+  name: istio-cni
 rules:
-- apiGroups: [""]
-  resources: ["pods","nodes","namespaces"]
-  verbs: ["get", "list", "watch"]
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - nodes
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch

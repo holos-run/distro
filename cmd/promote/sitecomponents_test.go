@@ -2,6 +2,8 @@ package main
 
 import (
 	"maps"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -116,6 +118,21 @@ registry: [
 	{name: "notsite", priority: "optional", siteOnly: false},
 ]
 `
+
+// The gate refuses a site's component whose entry it cannot read, and with it
+// every promotion, so each siteOnly entry of the distro's own registry must be in
+// the form it reads.
+func TestRegistrySiteOnlyEntries(t *testing.T) {
+	registry, err := os.ReadFile("../../holos/registry.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code := cueStrings(string(registry))
+	marked := len(regexp.MustCompile(`siteOnly:[ \t]*true`).FindAllString(code, -1))
+	if got := siteOnlyEntries(registry); marked == 0 || len(got) != marked {
+		t.Errorf("registry.cue marks %d entries siteOnly, and the gate reads %v: write each on a line of its own", marked, got)
+	}
+}
 
 func TestSiteOnlyEntries(t *testing.T) {
 	if got := strings.Join(siteOnlyEntries([]byte(testRegistry)), ","); got != "api,late,twice,public" {

@@ -175,6 +175,9 @@ func TestHolosBrokerUninstall(t *testing.T) {
 		stub("v1", "ConfigMap", "acme", "project"),
 		stub("authenticator.holos.run/v1alpha1", "GroupGrant", "seabank-authenticator", "project-acme"),
 		stub("argoproj.io/v1alpha1", "AppProject", "argocd", "project-acme"),
+		// What closes it to the other projects, since it is not one of
+		// marina's watchedProjects.
+		stub("security.istio.io/v1", "AuthorizationPolicy", "acme", otherProjects),
 		// What a site's actor needs, since marina has static sites
 		// (ProjectRoot.sites).
 		stub("substrate.holos.run/v1alpha1", "Atespace", "ate-system", "acme"),
