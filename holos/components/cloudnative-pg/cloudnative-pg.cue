@@ -1,6 +1,9 @@
 package holos
 
-import "encoding/yaml"
+import (
+	"encoding/yaml"
+	"list"
+)
 
 // cloudnative-pg is the CloudNativePG operator, its CRDs and its webhooks. It
 // runs no PostgreSQL itself: every consumer writes its own Cluster in its
@@ -119,9 +122,12 @@ holos: spec: tasks: (#HelmTasks & {
 		})
 	}
 
+	// The kinds that provide something carry its label (Provides,
+	// components/provides.cue).
+	//
 	// Both webhook configurations are served by the one webhook Service, and
 	// cainjector fills their caBundle from the cnpg-webhook Certificate.
-	patches: [
+	patches: list.Concat([(#ProvidesPatches & {component: "cloudnative-pg"}).out, [
 		InjectCA & {target: {kind: "MutatingWebhookConfiguration", name: "cnpg-mutating-webhook-configuration"}},
 		InjectCA & {target: {kind: "ValidatingWebhookConfiguration", name: "cnpg-validating-webhook-configuration"}},
 		// Argo CD neither prunes nor deletes the CRDs. Deleting one deletes
@@ -172,5 +178,5 @@ holos: spec: tasks: (#HelmTasks & {
 				}]
 			})
 		},
-	]
+	]])
 }).tasks

@@ -190,6 +190,78 @@ The refusals and the instructions name the same fields, so change them together.
 Run both tests again at each upgrade of the operator. A new default fails
 `TestKindRulesFields`, and a new field is refused by `allowed`.
 
+## Label what it provides
+
+A label on an object says what it is for, in the platform's words and not the
+product's. So a project, an agent or KRO finds a Postgres without knowing that
+CloudNativePG runs it, and the product can change later. There is one label
+for each thing, such as `provides.holos.run/postgres: "true"`, since one object can
+provide several.
+
+```bash
+# The kinds that provide it. This needs the right to read definitions, which
+# projects do not have.
+kubectl get customresourcedefinitions -l provides.holos.run/postgres
+# The project's objects of one of them.
+kubectl get clusters.postgresql.cnpg.io -l provides.holos.run/postgres
+```
+
+Select on the label's key, as here. Find an object by its label, and connect to it by its
+name, so that a second match never changes what an app uses. The label does not say that the
+object is ready, and it grants nothing.
+
+The cluster sets the labels. A project does not write them:
+
+- One that is missing, wrong or not true is put right at each write, without a message.
+- One on a kind that is not in the map is refused.
+- Keep the labels out of manifests in Git. Argo CD would show one that the cluster takes away as a difference that
+  never ends.
+- Only what the project made is labelled. An object whose owner is a controller is not, and
+  neither is one that KRO made, which has the label `kro.run/owned` and no owner.
+
+### Add a kind to the map
+
+1. Add the kind to `Provides.kinds` in `holos/components/provides.cue`:
+
+   ```cue
+   "widgets.example.com": {
+   	component: "widgets"
+   	version:   "v1"
+   	labels: {
+   		widget: {}
+   		"widget-http": when: "object.?spec.?transport.orValue('') == 'http'"
+   	}
+   }
+   ```
+
+   `component` is the component that installs the kind. `when` is a condition in CEL on the
+   object's own fields, for a label that is true of some objects alone. Read each field that can be absent as
+   an optional, the `spec` too, with `?` and `orValue`. An object for which the condition fails gets no label.
+2. Add `(#ProvidesPatches & {component: "widgets"}).out` to the patches of that component, which
+   puts the labels on the kind's definition. `TestProvidesDefinitions` fails without it.
+3. Add a case to `TestProvidesLabels` for each condition.
+4. Name the label in the capability's `instructions`.
+
+### Label the objects that are there
+
+The policies see a write. After the map changes, write each object of the kind once, with
+a patch that changes nothing:
+
+```bash
+KIND=clusters.postgresql.cnpg.io
+for ns in $(kubectl get namespaces -l holos.run/project -o name | cut -d/ -f2); do
+  for o in $(kubectl -n "$ns" get "$KIND" -o name); do
+    kubectl -n "$ns" patch "$o" --type=merge -p '{}'
+  done
+done
+```
+
+Argo CD shows no difference for a label that the cluster added. An object of Argo CD's with no labels at all can show
+as out of sync once, and that sync writes the label.
+
+When a kind leaves the map, its objects keep their labels, and stay free to change and to be deleted.
+Take the labels off by hand.
+
 ## A kind of a group that ends in .k8s.io
 
 `#CapabilityAdmission` and the definition of the `Capability` both refuse such a group, since most of
