@@ -247,6 +247,12 @@ registryLevels: [
 		{name: "gateway-api", priority: "important"},
 		// cert-manager, its CRDs and its webhook.
 		{name: "cert-manager", priority: "important"},
+		// prometheus-operator-crds is the Prometheus Operator's CRDs, from a
+		// chart of their own, which Argo CD neither prunes nor deletes. It
+		// needs nothing, and comes this early because the components from
+		// cloudnative-pg on render a ServiceMonitor or a PodMonitor of their own
+		// on a cluster that takes kube-prometheus-stack.
+		{name: "prometheus-operator-crds", priority: "optional"},
 	],
 	[
 		// approver-policy approves cert-manager's CertificateRequests by policy,
@@ -454,6 +460,17 @@ registryLevels: [
 	],
 	[
 		{name: "toolhive", priority: "optional"},
+		// kube-prometheus-stack is the platform's monitoring
+		// (components/monitoring.cue): the Prometheus Operator, Prometheus,
+		// Alertmanager, node-exporter, kube-state-metrics and the default
+		// rules. It needs prometheus-operator-crds, a volume of the default
+		// class and the private-ca ClusterIssuer for its webhook. Where the
+		// cluster names a receiver of its alerts, it needs the platform secret
+		// with the receiver's key too, and is Degraded without it, so it comes
+		// after secrets-manager, through whose UI a person makes the secret on
+		// a new cluster. Only a cluster that names it, with its CRDs and its
+		// pin, takes it.
+		{name: "kube-prometheus-stack", priority: "optional"},
 		// substrate is Agent Substrate's control plane, rendered from the fork's
 		// install tree in vendor/substrate/<commit> (components/substrate.cue):
 		// its CRDs, the pod

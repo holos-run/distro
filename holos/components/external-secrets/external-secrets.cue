@@ -12,8 +12,8 @@ package holos
 // and the webhook are one replica each, Deployments that tolerate no taint, so the control plane's
 // NoSchedule taint keeps them on the workers. Their pods meet the restricted
 // Pod Security standard, so external-secrets needs no label. The
-// ServiceMonitor, the Grafana dashboard and the Bitwarden SDK server are off
-// by default: the cluster has no Prometheus Operator and no Bitwarden.
+// ServiceMonitor is on where the cluster has a Prometheus (Monitoring). The
+// Grafana dashboard and the Bitwarden SDK server are off by default.
 let Pins = Cluster.pins.externalSecrets
 
 // Webhook is the Service that serves both webhook configurations.
@@ -80,6 +80,16 @@ holos: spec: tasks: (#HelmTasks & {
 		// valid, and cert-manager, which renews 30 days ahead, is the only
 		// thing that rotates it.
 		webhook: lookaheadInterval: "1h"
+
+		// The controller's and the webhook's metrics, on a cluster with a
+		// Prometheus (Monitoring). alwaysRender: holos renders the chart with no
+		// cluster to ask whether the kind exists, and the CRDs come earlier.
+		if Monitoring.enabled {
+			serviceMonitor: {
+				enabled:    true
+				renderMode: "alwaysRender"
+			}
+		}
 	}
 
 	resources: {

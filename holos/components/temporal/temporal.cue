@@ -500,8 +500,8 @@ _Resources: #Resources & {
 	// through the gateway at the public name. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
-	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: no
-	// scraper runs on the cluster, and one that comes needs a rule here.
+	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: the
+	// platform's Prometheus does not scrape it, and needs a rule here to.
 	// The kubelet's probes do not pass through ztunnel.
 	//
 	// The system instance's frontend (K.system) admits the web UI and the

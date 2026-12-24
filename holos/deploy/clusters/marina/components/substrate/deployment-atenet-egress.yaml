@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        holos.run/config-hash: c833980c
+        holos.run/config-hash: 331ac222
       labels:
         app: atenet-egress
         istio.io/dataplane-mode: ambient

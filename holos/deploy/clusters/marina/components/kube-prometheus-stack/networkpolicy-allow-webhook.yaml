@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook
+  namespace: monitoring
+spec:
+  ingress:
+  - ports:
+    - port: 10250
+      protocol: TCP
+  podSelector:
+    matchLabels:
+      app: kube-prometheus-stack-operator
+      release: kube-prometheus-stack
+  policyTypes:
+  - Ingress

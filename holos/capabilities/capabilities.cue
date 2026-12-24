@@ -184,7 +184,15 @@ capability: monitoring: {
 	name:    "Monitoring"
 	group:   "monitor"
 	outcome: "Holos offers a robust configuration layer that lets your existing SRE, platform and product teams add the dashboards and alerts they need most."
-	planned: true
+	components: [
+		"prometheus-operator-crds",
+		"kube-prometheus-stack",
+	]
+	projects: [
+		{name: "Prometheus", url: "https://prometheus.io/"},
+		{name: "Prometheus Operator", url: "https://prometheus-operator.dev/"},
+		{name: "kube-prometheus-stack", url: "https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack"},
+	]
 }
 
 capability: "controls-and-evidence": {

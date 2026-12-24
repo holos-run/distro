@@ -1,0 +1,26 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    app: kube-prometheus-stack-coredns
+    app.kubernetes.io/instance: kube-prometheus-stack
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kube-prometheus-stack
+    app.kubernetes.io/version: 96.9.5
+    chart: kube-prometheus-stack-96.9.5
+    heritage: Helm
+    release: kube-prometheus-stack
+  name: platform-coredns
+  namespace: monitoring
+spec:
+  endpoints:
+  - port: http-metrics
+  jobLabel: jobLabel
+  namespaceSelector:
+    matchNames:
+    - kube-system
+  scrapeClass: control-plane
+  selector:
+    matchLabels:
+      app: kube-prometheus-stack-coredns
+      release: kube-prometheus-stack

@@ -210,6 +210,8 @@ Projects: {
 			ToolHive.operator.namespace,
 			Kargo.systemNamespace,
 			Kargo.sharedNamespace,
+			Monitoring.namespace,
+			Monitoring.nodeExporter.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

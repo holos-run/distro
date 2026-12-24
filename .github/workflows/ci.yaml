@@ -658,11 +658,17 @@ jobs:
       # TestDelegatedWritesBackends checks the Backends that take the
       # console's records: the groups that each forwards, and the one workload
       # that each admits (holos/components/holos-authenticator).
+      #
+      # TestMonitoringRender checks that cue vet refuses a cluster that names
+      # half of the monitoring, or names it with no pin, that a Slack channel
+      # and an email address each render as Alertmanager's receiver, and that
+      # the Secrets Manager's controller brings its monitor and rules, which
+      # no committed render does yet (holos/components/monitoring.cue).
 
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender' ./holos/rendertest
 
   site-render:
     name: Site render

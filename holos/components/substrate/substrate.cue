@@ -187,15 +187,18 @@ let DSNs = {
 	ATE_API_POSTGRES_SCHEMA: Roles.schema
 }
 
-// OTel is ate-otel-config's data. There is no collector, so every signal's
-// exporter is none rather than an endpoint left unset, which the OTel SDK
-// takes as localhost:4317 and logs errors against. Logs go to stdout as the
+// OTel is ate-otel-config's data. There is no collector, so an exporter is
+// none rather than an endpoint left unset, which the OTel SDK takes as
+// localhost:4317 and logs errors against. The metrics' is prometheus on a
+// cluster with a Prometheus (Monitoring): each component then serves /metrics on
+// its own port, for PodMonitor substrate, below. A worker pod serves none, so its
+// own stays none. Logs go to stdout as the
 // components' JSON lines either way; console adds the actor events there.
 // ATE_WORKER_* are what ate-controller hands the worker pods. With no
 // endpoint, atenet-router configures no Envoy tracer.
 let OTel = {
-	OTEL_TRACES_EXPORTER:             "none"
-	OTEL_METRICS_EXPORTER:            "none"
+	OTEL_TRACES_EXPORTER: "none"
+	OTEL_METRICS_EXPORTER: [if Monitoring.enabled {"prometheus"}, "none"][0]
 	OTEL_LOGS_EXPORTER:               "console"
 	ATE_WORKER_OTEL_TRACES_EXPORTER:  "none"
 	ATE_WORKER_OTEL_METRICS_EXPORTER: "none"
@@ -1063,7 +1066,35 @@ _Resources: #Resources & {
 					]
 					ports: [{protocol: "TCP", port: 5432}]
 				},
+				// Its metrics, for Prometheus (components/cloudnative-pg).
+				if Monitoring.enabled {
+					from: [{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Monitoring.namespace}]
+					ports: [{protocol: "TCP", port: 9187}]
+				},
 			]
+		}
+	}
+
+	// The metrics of Substrate's components and of the two gateways' Envoys, on a
+	// cluster with a Prometheus. Upstream's ate-system-observability policy
+	// admits the ports from anywhere, but for the credential provider's, which
+	// it leaves out on purpose, and so does this.
+	if Monitoring.enabled {
+		PodMonitor: substrate: {
+			metadata: namespace: NS
+			spec: {
+				jobLabel: "app"
+				selector: matchExpressions: [{
+					key:      "app"
+					operator: "In"
+					values: ["ate-api-server", "ate-controller", "atelet", "atenet-egress", "atenet-router"]
+				}]
+				podMetricsEndpoints: [
+					{port: "prometheus"},
+					{port: "metrics"},
+					{port: "envoy-metrics", path: "/stats/prometheus"},
+				]
+			}
 		}
 	}
 

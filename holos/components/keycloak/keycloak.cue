@@ -57,33 +57,33 @@ let Admin = "admin"
 // realm's admin log in with keycloak-admin's password, and changes nothing
 // when it already does.
 let AdminReconcileScript = #"""
-#!/bin/bash
-set -euo pipefail
-KCADM=/opt/keycloak/bin/kcadm.sh
-CFG=/tmp/kcadm.config
-login() { $KCADM config credentials --config "$CFG" --server "$SERVER" --realm master --user "$1" --password "$2" >/dev/null 2>&1; }
-if login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"; then
-  echo "admin logs in with keycloak-admin; nothing to do"; exit 0
-fi
-echo "admin does not log in with keycloak-admin; recovering"
-export RECOVERY_USERNAME="recovery-$(date +%s)"
-export RECOVERY_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
-/opt/keycloak/bin/kc.sh bootstrap-admin user --username:env RECOVERY_USERNAME --password:env RECOVERY_PASSWORD --no-prompt
-login "$RECOVERY_USERNAME" "$RECOVERY_PASSWORD"
-k() { $KCADM "$@" --config "$CFG"; }
-id=$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes)
-if [ -z "$id" ]; then
-  k create users -r master -s username="$ADMIN_USERNAME" -s enabled=true
-fi
-k update users/$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes) -r master -s enabled=true
-k add-roles -r master --uusername "$ADMIN_USERNAME" --rolename admin
-k set-password -r master --username "$ADMIN_USERNAME" --new-password "$ADMIN_PASSWORD"
-rid=$(k get users -r master -q username="$RECOVERY_USERNAME" -q exact=true --fields id --format csv --noquotes)
-k delete users/$rid -r master
-rm -f "$CFG"
-login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
-echo "admin's password set from keycloak-admin"
-"""#
+	#!/bin/bash
+	set -euo pipefail
+	KCADM=/opt/keycloak/bin/kcadm.sh
+	CFG=/tmp/kcadm.config
+	login() { $KCADM config credentials --config "$CFG" --server "$SERVER" --realm master --user "$1" --password "$2" >/dev/null 2>&1; }
+	if login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"; then
+	  echo "admin logs in with keycloak-admin; nothing to do"; exit 0
+	fi
+	echo "admin does not log in with keycloak-admin; recovering"
+	export RECOVERY_USERNAME="recovery-$(date +%s)"
+	export RECOVERY_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+	/opt/keycloak/bin/kc.sh bootstrap-admin user --username:env RECOVERY_USERNAME --password:env RECOVERY_PASSWORD --no-prompt
+	login "$RECOVERY_USERNAME" "$RECOVERY_PASSWORD"
+	k() { $KCADM "$@" --config "$CFG"; }
+	id=$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes)
+	if [ -z "$id" ]; then
+	  k create users -r master -s username="$ADMIN_USERNAME" -s enabled=true
+	fi
+	k update users/$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes) -r master -s enabled=true
+	k add-roles -r master --uusername "$ADMIN_USERNAME" --rolename admin
+	k set-password -r master --username "$ADMIN_USERNAME" --new-password "$ADMIN_PASSWORD"
+	rid=$(k get users -r master -q username="$RECOVERY_USERNAME" -q exact=true --fields id --format csv --noquotes)
+	k delete users/$rid -r master
+	rm -f "$CFG"
+	login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
+	echo "admin's password set from keycloak-admin"
+	"""#
 
 // PostgreSQLImage is the image CloudNativePG 1.30.1 runs by default,
 // PostgreSQL 18.6, pinned by tag (Cluster.pins.keycloak.postgresql) so an
@@ -186,10 +186,15 @@ holos: spec: tasks: (#ResourcesTasks & {
 				// network.
 				proxy: headers: "xforwarded"
 
-				// No Prometheus Operator, so no ServiceMonitor. Without
-				// this the operator reports a warning on the resource that
-				// it is not creating one.
-				serviceMonitor: enabled: false
+				// The server's metrics, on its management port, 9000, and
+				// the ServiceMonitor that the operator makes for them, on a
+				// cluster with a Prometheus (Monitoring). Elsewhere the
+				// ServiceMonitor is off, or the operator reports a warning on
+				// the resource that it is not creating one.
+				serviceMonitor: enabled: Monitoring.enabled
+				if Monitoring.enabled {
+					additionalOptions: [{name: "metrics-enabled", value: "true"}]
+				}
 
 				// The route below is the way in. The operator's default, an
 				// Ingress for the hostname, is off.
@@ -266,7 +271,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// it. So keycloak-admin is always the master realm's credential,
 		// and a kubeconfig that reads the Secret can log in.
 		ConfigMap: "keycloak-admin": {
-			metadata: namespace: Namespace
+			metadata: namespace:  Namespace
 			data: "reconcile.sh": AdminReconcileScript
 		}
 
