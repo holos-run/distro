@@ -66,6 +66,7 @@ spec:
       - capabilities
       - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -127,6 +128,7 @@ spec:
       - capabilities
       - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -197,6 +199,7 @@ spec:
       - capabilities
       - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -262,6 +265,7 @@ spec:
       - capabilities
       - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -331,6 +335,7 @@ spec:
       - capabilities
       - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets

@@ -7,7 +7,7 @@ import (
 
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
-// model, or a preview of a pull request (the Capabilities_And_Controls planning
+// model, a Temporal namespace, or a preview of a pull request (the Capabilities_And_Controls planning
 // project, docs/project-capabilities.md). The kinds are of the group
 // capabilities.holos.run, from the private holos-run/capabilities.
 //
@@ -33,10 +33,12 @@ Capabilities: {
 	// the worker's, which the temporal-worker-controller component renders on
 	// the system instance, the controller's, that of the program that connects
 	// repositories, the telemetry reader's (TelemetryReader), that of the
-	// program that sets up a project (capability-kits.cue), and that of the
-	// program that names an actor's app or agent (CallerLookup).
+	// program that sets up a project (capability-kits.cue), that of the
+	// program that names an actor's app or agent (CallerLookup), and that of
+	// the program that makes Temporal namespaces (capabilities-temporal.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
+	let Namespaces = Capabilities.temporal
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -50,8 +52,8 @@ Capabilities: {
 			projects: "capabilities-projects"
 			// The program that says which app or agent is behind an actor's token.
 			callers: "caller-lookup"
-			// The program that makes the Temporal namespace of a project. Nothing
-			// runs it yet.
+			// The program that makes the Temporal namespace of a project
+			// (capabilities-temporal.cue).
 			temporal: "capabilities-temporal"
 		}
 		pushSecret: "\(org)-push"
@@ -74,6 +76,9 @@ Capabilities: {
 			}
 			if rendered && CallerLookup.enabled {
 				callers: CallerLookup.namespace
+			}
+			if rendered && Namespaces.enabled {
+				temporal: Namespaces.namespace
 			}
 		}
 	}
@@ -557,6 +562,7 @@ Capabilities: {
 				buckets:          "buckets"
 				"search-indexes": "searchindexes"
 				"model-access":   "modelaccesses"
+				temporal:         "temporalnamespaces"
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}

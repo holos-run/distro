@@ -111,6 +111,11 @@ import (
 	// definition is (HolosAgent, components/holos-agent.cue). Namespaced.
 	HolosAgent?: [_]: {apiVersion: "console.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// A project's TemporalNamespace, which a claim's own manifests may hold
+	// (#ProjectKinds, manifests.cue), where the cluster has the capability
+	// (Capabilities.temporal). Namespaced.
+	TemporalNamespace?: [_]: {apiVersion: "capabilities.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// The platform broker's ClaimPolicy (HolosBroker.claimPolicy,
 	// components/holos-broker.cue), whose CRD the holos-broker component
 	// renders beside it. Namespaced.

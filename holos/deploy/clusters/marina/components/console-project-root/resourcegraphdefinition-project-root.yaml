@@ -505,6 +505,8 @@ spec:
                     - namespace: ${projectNamespace.metadata.name}
                       server: https://kubernetes.default.svc
                 namespaceResourceWhitelist:
+                    - group: capabilities.holos.run
+                      kind: TemporalNamespace
                     - group: console.holos.run
                       kind: HolosAgent
                 sourceNamespaces:

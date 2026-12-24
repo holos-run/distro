@@ -4083,9 +4083,10 @@ controller or a KRO definition, that the component declares in
 `Contracts` (`components/console-project-root.cue`), with the
 `ClusterRole` that aggregates its write into `admin`: the impersonated
 owner is authorized as themselves, so a kind `admin` does not write is
-refused. Today they are the `HolosAgent`, on a cluster that runs KRO, and
+refused. Today they are the `HolosAgent`, on a cluster that runs KRO,
 Temporal's `WorkerDeployment` and `WorkerResourceTemplate`, where the
-worker controller runs. A cluster below Kubernetes 1.36, or with the
+worker controller runs for claims, and the `TemporalNamespace`, on a cluster with
+the capability `temporal`. A cluster below Kubernetes 1.36, or with the
 `ConstrainedImpersonation` gate off, refuses every request of both
 accounts: no classic grant stands behind them.
 
@@ -7695,8 +7696,9 @@ private CA, The realm and Logging in with kubectl.
   namespace, its audience and its CLI client, and the first part of its hosts
   (`<name>` and `<name>-grpc`), its UI client, its database and its
   permissions attribute. So no two share one, and each refuses a token for
-  another. marina takes the test one, and no cluster the production one. No
-  project has a Temporal namespace on them yet. A cluster refuses a project
+  another. marina takes the test one, and no cluster the production one. A
+  project gets its Temporal namespace on the test one with a `TemporalNamespace`
+  ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)). A cluster refuses a project
   with an instance's name only where it takes the instance, so before a
   cluster takes one, make sure that no project there has its name.
 - **More than one issuer.** The two accept tokens of three issuers, and no
@@ -8937,6 +8939,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
+| `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
