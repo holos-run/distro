@@ -838,9 +838,12 @@ jobs:
       # that label what a project makes with what it provides
       # (holos/components/provides.cue); TestHarnessGuard who may write
       # one of the platform's harnesses in a project
-      # (holos/components/kagent/harness_guard.cue); and
+      # (holos/components/kagent/harness_guard.cue);
       # TestProjectPodsStayInTheMesh the policy that refuses a project's pod
-      # the ways out of the mesh (holos/components/istio-cni). setup-envtest, at a
+      # the ways out of the mesh (holos/components/istio-cni); and
+      # TestOutsideHosts the policies that hold the hosts that a project's
+      # objects name to the lists in Git (holos/components/outside-hosts.cue).
+      # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -851,7 +854,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestHarnessGuard$|TestProjectPodsStayInTheMesh' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

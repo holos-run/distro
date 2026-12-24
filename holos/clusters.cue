@@ -243,14 +243,13 @@ import (
 	let Models = models
 	limits: {
 		// workload are the limits of one Workload: the containers, and their CPU
-		// and memory together; the starts of the images that they may run, each up
-		// to a slash; and the hosts outside the cluster that they may reach.
+		// and memory together; and the starts of the images that they may run, each up
+		// to a slash.
 		workload: {
 			containers: int & >=1 & <=16
 			cpu:        =~"^[1-9][0-9]*m?$"
 			memory:     #Quantity
 			imagePrefixes: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([a-z0-9][-._a-z0-9]*/)*$"]
-			hosts: [...=~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?[.])+[a-z]([-a-z0-9]*[a-z0-9])?$"]
 		}
 		// The most storage of one Database and of one SearchIndex, and the most
 		// memory of one Cache. A SearchIndex holds its storage in memory, and takes
@@ -271,6 +270,39 @@ import (
 	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
 	#ModelProviders: ["anthropic"]
 }
+
+// #OutsideHosts are the lists of the hosts outside the cluster that the objects
+// of its projects may name (#Cluster.outsideHosts, clusters.cue;
+// docs/outside-hosts.md).
+//
+//   - allow are the hosts that every project may use, and deny those that none
+//     may. A deny wins over each allow, whoever wrote it.
+//   - projects are the same for one project, added to those of the cluster.
+//     stillUses are hosts that the deny list names and that the project used
+//     before it did. They stay open for that project until it has moved.
+//
+// A * in deny stands for any characters of a name, dots too, and in allow for
+// characters of one label.
+#OutsideHosts: {
+	allow: [...#AllowedHost]
+	deny: [...#DeniedHost]
+	projects: [=~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"]: {
+		allow: [...#AllowedHost]
+		deny: [...#DeniedHost]
+		stillUses: [...#HostName]
+	}
+}
+
+// #HostName is a host's name in lower case, with a dot in it and with no
+// scheme, port or dot at the end. The last label starts with a letter, so it is
+// never an address.
+#HostName: strings.MaxRunes(253) & =~"^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+
+// #AllowedHost has at least two whole labels at its end, so that no entry
+// allows a whole top-level domain.
+#AllowedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])*[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.][a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+
+#DeniedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
@@ -492,6 +524,12 @@ import (
 	// its own, such as a Database (#ProjectCapabilities, above). A cluster whose
 	// pin enables the component capabilities sets them.
 	capabilities?: #ProjectCapabilities
+
+	// outsideHosts are the hosts outside the cluster that the objects of its
+	// projects may and may not name (docs/outside-hosts.md). Every cluster denies
+	// the hosts of the model providers too (ModelProviderHosts,
+	// components/outside-hosts.cue).
+	outsideHosts: #OutsideHosts
 
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of
@@ -2039,12 +2077,25 @@ clusters: marina: {
 				cpu:        "4"
 				memory:     "10Gi"
 				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
-				hosts: ["holos.run"]
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"
 			bucketStore: size: "1Gi"
 			searchIndex: size: "10Gi"
+		}
+	}
+	// The two projects have a key of a model provider of their own, for the layers
+	// and stacks of the Holos API (providers.holosAPI.credentials, above), so that
+	// provider's host stays open to them until those are gone. The agents and
+	// workspaces of tax-assistant work on GitHub.
+	outsideHosts: {
+		allow: ["holos.run"]
+		projects: {
+			"hello-two": stillUses: ["api.anthropic.com"]
+			"tax-assistant": {
+				allow: ["github.com", "api.github.com"]
+				stillUses: ["api.anthropic.com"]
+			}
 		}
 	}
 	// The console project the page data is tried in (Static_Sites,

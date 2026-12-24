@@ -124,7 +124,6 @@ everyone who writes one, a controller and Argo CD too.
 | --- | --- |
 | `workload.containers`, `cpu`, `memory` | the containers of one Workload, and their CPU and memory together |
 | `workload.imagePrefixes` | the starts of the images that a Workload may run. With none, it runs none |
-| `workload.hosts` | the hosts outside the cluster that it may reach |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
 | `modelAccess.modelProviders` | the model providers that a `ModelAccess` may name. It comes from `capabilities: models` |
@@ -132,6 +131,9 @@ everyone who writes one, a controller and Argo CD too.
 A refusal says the limit. A smaller limit stops nothing that is there: a write
 that leaves the spec as it was passes, and so does a delete. How many objects a
 project may have is not limited here.
+
+The hosts outside the cluster that a Workload may name in `egress` are on the cluster's
+lists, with those of every other kind ([Hosts outside the cluster](outside-hosts.md)).
 
 ## Who may write them
 
