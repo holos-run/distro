@@ -679,6 +679,12 @@ jobs:
       # TestLogCollectorRotation checks that it reads what was written while it
       # was down, in the files the kubelet renamed too. The program is
       # cached by the image's digest, as the KRO controller job caches KRO's.
+      #
+      # TestHarnessEntry checks that one entry in the list of harnesses is all
+      # that a new harness takes, and that cue vet refuses an entry with a part
+      # missing. TestHarnessWarnings checks what the render says of an Agent
+      # whose entry is gone, and TestNoHarnessByName that no rule, policy or
+      # page compares a harness by name or type (holos/harnesses.cue).
       - name: the collector's image digest
         id: otelcol
         run: |
@@ -694,7 +700,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -830,9 +836,11 @@ jobs:
       # what a project may write in a kind of another project's
       # (holos/components/kind-rules.cue); TestProvidesLabels the policies
       # that label what a project makes with what it provides
-      # (holos/components/provides.cue); TestOutsideHosts the policies that
-      # hold the hosts that a project's objects name to the lists in Git
-      # (holos/components/outside-hosts.cue). setup-envtest, at a
+      # (holos/components/provides.cue); TestHarnessGuard who may write
+      # one of the platform's harnesses in a project
+      # (holos/components/kagent/harness_guard.cue); and TestOutsideHosts the
+      # policies that hold the hosts that a project's objects name to the lists
+      # in Git (holos/components/outside-hosts.cue). setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -843,7 +851,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestOutsideHosts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestHarnessGuard$|TestOutsideHosts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

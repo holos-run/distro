@@ -5980,6 +5980,75 @@ kagent-anthropic not found`. Nothing comes between kagent and `argocd-apps`
 (`registry.cue`), so on a new cluster only the root Application's own sync
 waits on the key, as it does on Quay's step.
 
+#### The list of harnesses
+
+A harness is the program that runs an agent. The platform keeps a list of them,
+`Harnesses` in `holos/harnesses.cue`, and the kagent component renders one
+kagent `Harness` for each entry into each project with agents that may use it,
+under the entry's name. An `Agent` names one in `spec.harnessRef`.
+
+To add a harness, add an entry and render. Nothing else changes:
+
+```cue
+Harnesses: entries: acme: {
+	type:  "byo"
+	image: "registry.example.com/acme@sha256:<digest>"
+	command: ["/acme"]
+	modelFormats: ["openai"]
+	approval: false
+	memory:   false
+	projects: ["tax-assistant"]
+}
+```
+
+| Field | What it says |
+| --- | --- |
+| `type` | kagent's type: `kagent`, `claude` or `codex`, which kagent ships, or `byo` for any other, whose image speaks kagent's runtime contract |
+| `image`, `command` | Its image, by digest, and its entrypoint. A `byo` entry needs both; the others take the release that the cluster pins (`Kagent.harnessImages`) |
+| `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
+| `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
+| `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
+| `projects` | Who may use it: `"all"`, the default, or a list of projects |
+| `default` | Whether the instructions and the console offer it first. Exactly one entry does |
+| `enabled` | `false` renders it nowhere and keeps its name reserved |
+
+`kagent` is the default, `claude` is the second entry, and `codex` is off until
+the gateway has a model that it can use.
+
+- **What a harness can do is declared.** kagent's `Harness` has no field for the
+  formats, approval and memory, so the render writes them as annotations of
+  `harnesses.holos.run`.
+- **Approval is given or the agent does not start.** Our build of kagent leaves
+  an `Agent` with a `requireApproval` tool not ready, with the reason
+  `UndeclaredByHarness`, where its harness does not declare approval
+  ([docs/forks.md](../docs/forks.md)). An agent that ran before the mark starts
+  no new session either. This holds on a cluster whose `pins.kagent` names a
+  commit with the check, as marina's does. kagent does not test the image, so set `approval: true`
+  only for an image that somebody has seen wait. The harnesses that the demo's
+  Claude kinds make declare nothing.
+- **A project cannot change the platform's entries.** The policy
+  `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
+  but Argo CD, syncing the `kagent` Application, who changes or deletes one,
+  writes an annotation of `harnesses.holos.run`, or makes a Harness under a name
+  of the list. kagent's page is refused as a person is. A project may make a
+  Harness of its own under another name.
+- **The platform does not take over a project's Harness.** Where a project
+  already has a Harness of a new entry's name, the sync of the `kagent`
+  Application fails and names it. Give the entry another name, or have the
+  project delete its Harness.
+- **To take a harness away**, set `enabled: false`, or delete the entry. A
+  session that runs keeps its version. An Agent that was ready on it keeps its
+  last good version too, for new sessions, but reports that its harness is not
+  found, and no change to it takes effect. Where one of its tools needs approval,
+  it starts no new session. A new Agent does not become ready. The render prints
+  a warning for each Agent in a claim's own manifests that still names it. A
+  claim's manifests may not hold an Agent yet (`#ProjectKinds`,
+  `manifests.cue`), and the render does not see one that is made in the cluster:
+  `kubectl get agents.api.kagent.dev -A` lists those.
+- **No name of a harness outside the list.** `TestNoHarnessByName` fails when a
+  rule, a policy or a page here tells one harness from another by its name or
+  type. Read a field of the entry, or the annotation, instead.
+
 #### Agents and the worker pool
 
 A Harness's `workerPoolRef` names a `WorkerPool` in the Harness's own
@@ -6005,7 +6074,7 @@ bucket:
 ```yaml
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
-metadata: {name: kagent, namespace: kagent}
+metadata: {name: platform, namespace: kagent}
 spec:
   kagent: {}
   substrate:

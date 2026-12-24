@@ -178,6 +178,62 @@ Kagent: {
 		}
 	}
 
+	// harnesses are the kagent Harness objects of each of claims, by claim and
+	// then entry: one for each entry of the platform's list the claim may use
+	// (Harnesses, harnesses.cue).
+	harnesses: {
+		for C in claims {
+			(C): {
+				for N, E in (Harnesses.#For & {project: C}).out {
+					(N): (#HarnessObject & {entry: E, project: C}).out
+				}
+			}
+		}
+	}
+
+	// #HarnessObject is the Harness of an entry in a project's namespace. It
+	// runs on the project's own workers, through the placeholder pool
+	// (placeholderName), and its snapshots go under a directory of the
+	// namespace's own in Substrate's bucket, which ate-api-server's
+	// PerTemplateSnapshotLocation gate admits (components/substrate). Its
+	// annotations say what the harness can do: kagent reads approval, and
+	// people, the console and the instructions read them all.
+	#HarnessObject: {
+		entry:   #Harness
+		project: string
+		let Image = [if entry.image != _|_ {entry.image}, harnessImages[entry.type]][0]
+		out: {
+			metadata: {
+				name:      entry.name
+				namespace: project
+				labels: "holos.run/project": project
+				annotations: {
+					"\(Harnesses.domain)/model-formats": strings.Join(entry.modelFormats, ",")
+					"\(Harnesses.domain)/approval":      "\(entry.approval)"
+					"\(Harnesses.domain)/memory":        "\(entry.memory)"
+					"\(Harnesses.domain)/default":       "\(entry.default)"
+				}
+			}
+			spec: {
+				(entry.type): {}
+				workload: {
+					image: Image
+					if entry.command != _|_ {
+						command: entry.command
+					}
+				}
+				substrate: {
+					workerPoolRef: name:      placeholderName
+					snapshotPolicy: location: "\(Substrate.snapshots.location)\(project)/"
+				}
+			}
+		}
+	}
+
+	// harnessGuard is the admission policy that keeps the platform's
+	// harnesses the platform's (components/kagent/harness_guard.cue).
+	harnessGuard: "\(Kagent.release)-harness-guard"
+
 	// a2a is the front of a claim's agent on kagent's A2A gateway, which the
 	// Claude agent stack's graph runs in the claim's namespace
 	// (HolosAPI.claude, components/holos-api): an nginx whose pods carry

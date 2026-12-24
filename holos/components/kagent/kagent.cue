@@ -40,7 +40,10 @@ import (
 //     and the credential provider's grant to read it;
 //   - the NetworkPolicies and the route;
 //   - each claim's worker pool in ate-workers and its placeholder in the
-//     claim's namespace (Kagent.pools).
+//     claim's namespace (Kagent.pools);
+//   - each claim's Harnesses, one for each entry of the platform's list it may
+//     use (Kagent.harnesses), and the admission policy that keeps them the
+//     platform's (harness_guard.cue).
 //
 // The controller decodes bearer tokens without verifying them and has no
 // authorizer for users, so oauth2-proxy is the only way in and the network
@@ -513,6 +516,12 @@ _Resources: #Resources & {
 				spec: gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
 			}
 		}
+	}
+
+	// Each claim's Harnesses (Kagent.harnesses), which name its placeholder
+	// pool above. An Agent of the claim's names one of them.
+	for C, HS in K.harnesses for N, H in HS {
+		Harness: "\(C)/\(N)": H
 	}
 
 	// The route: every path of the host to oauth2-proxy, which forwards a
