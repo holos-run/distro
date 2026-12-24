@@ -1747,14 +1747,7 @@ clusters: marina: {
 	// use it too (components/pr-previews.cue).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
-	// Off by default for the milestone of the capability catalog that sees an
-	// owner turn them on. m10-seed is the one project that is not listed, and
-	// the next change makes them on by default again.
-	providers: holosAPI: capabilities: "static-sites": {
-		contact:          "the platform team"
-		enabledByDefault: false
-		enabledProjects: ["capability-lab", "choria", "hello-two", "practice-manager", "static-site-testing", "tax-assistant"]
-	}
+	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
