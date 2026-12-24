@@ -484,8 +484,8 @@ pins: marina: {
 	}
 
 	clair: {
-		version:    "nightly-2026-12-23"
-		digest:     "sha256:9f0806317526fd197027189158d327c17f8d0e8f3e2db6f9847fbaf569f8d8d5"
+		version:    "20261224.2"
+		digest:     "sha256:4a2f404a2090f6415194c0c19fe4fa19dad2fa3d24d166f3eda23f68c178553e"
 		postgresql: "18.6-system-trixie"
 	}
 
