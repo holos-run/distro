@@ -494,6 +494,17 @@ import (
 	victoriaLogs?:           #Image
 	openTelemetryCollector?: #Image
 
+	// clair is the image quay.io/projectquay/clair, a tag and its index digest,
+	// and the tag of its database's image (Clair, components/clair.cue). Release
+	// 4.9.0 crashes in its first import, and no later release is out, so the tag
+	// is a nightly build until 4.10.0. Optional, as only a cluster that names the
+	// component pins it, and cue vet refuses one that names it without this pin
+	// (clusters.cue).
+	clair?: {
+		#Image
+		postgresql: #Version
+	}
+
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds
 	// components run (components/temporal-worker-controller.cue): version is

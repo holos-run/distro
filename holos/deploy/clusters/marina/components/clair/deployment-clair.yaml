@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    labels:
+        app.kubernetes.io/name: clair
+    name: clair
+    namespace: clair
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: clair
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            annotations:
+                holos.run/config-hash: e43f1812
+            labels:
+                app.kubernetes.io/name: clair
+        spec:
+            affinity:
+                podAntiAffinity:
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                        - podAffinityTerm:
+                            labelSelector:
+                                matchLabels:
+                                    app.kubernetes.io/name: quay
+                            namespaces:
+                                - quay
+                            topologyKey: kubernetes.io/hostname
+                          weight: 100
+            automountServiceAccountToken: false
+            containers:
+                - command:
+                    - /usr/bin/timeout
+                    - --preserve-status
+                    - 1d
+                    - /usr/bin/clair
+                  env:
+                    - name: CLAIR_CONF
+                      value: /config/config.yaml
+                    - name: CLAIR_MODE
+                      value: combo
+                    - name: GOMAXPROCS
+                      value: "2"
+                    - name: TMPDIR
+                      value: /tmp
+                    - name: PGPASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                            key: password
+                            name: clair-db
+                  image: quay.io/projectquay/clair:nightly-2026-12-23@sha256:9f0806317526fd197027189158d327c17f8d0e8f3e2db6f9847fbaf569f8d8d5
+                  livenessProbe:
+                    failureThreshold: 12
+                    httpGet:
+                        path: /healthz
+                        port: introspection
+                    timeoutSeconds: 10
+                  name: clair
+                  ports:
+                    - containerPort: 6060
+                      name: http
+                    - containerPort: 8089
+                      name: introspection
+                  readinessProbe:
+                    httpGet:
+                        path: /readyz
+                        port: introspection
+                    timeoutSeconds: 5
+                  resources:
+                    limits:
+                        memory: 4Gi
+                    requests:
+                        cpu: 250m
+                        memory: 1Gi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  startupProbe:
+                    failureThreshold: 60
+                    httpGet:
+                        path: /readyz
+                        port: introspection
+                    periodSeconds: 10
+                    timeoutSeconds: 5
+                  volumeMounts:
+                    - mountPath: /config
+                      name: config
+                      readOnly: true
+                    - mountPath: /var/run/certs
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /tmp
+                      name: tmp
+            securityContext:
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: clair
+            volumes:
+                - configMap:
+                    name: clair
+                  name: config
+                - configMap:
+                    items:
+                        - key: ca.crt
+                          path: private-ca.crt
+                    name: private-ca
+                  name: private-ca
+                - emptyDir: {}
+                  name: tmp

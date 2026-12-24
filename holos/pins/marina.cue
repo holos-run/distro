@@ -483,6 +483,12 @@ pins: marina: {
 		digest:  "sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
 	}
 
+	clair: {
+		version:    "nightly-2026-12-23"
+		digest:     "sha256:9f0806317526fd197027189158d327c17f8d0e8f3e2db6f9847fbaf569f8d8d5"
+		postgresql: "18.6-system-trixie"
+	}
+
 	temporalWorkerController: {
 		version: "1.15.0"
 		chart:   "0.34.0"

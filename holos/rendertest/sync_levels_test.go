@@ -108,6 +108,8 @@ var syncChains = [][]string{
 	// The registry, the check before the sync, then the promotions.
 	{"keycloak-realm", "quay", "kyverno", "kargo"},
 	{"quay", "holos-broker"},
+	// The scanner after its database's operator and the registry it scans.
+	{"cloudnative-pg", "quay", "clair"},
 	// KRO and the definitions, before the claims.
 	{"kro", "console-project-root", "holos-broker"},
 	{"kro", "holos-agent"},

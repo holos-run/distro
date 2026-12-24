@@ -1,0 +1,28 @@
+apiVersion: v1
+data:
+    queries: |
+        clair_updater:
+          query: |-
+            SELECT updater_name AS updater,
+              coalesce(extract(epoch FROM last_success), 0) AS last_success_timestamp_seconds,
+              coalesce(last_run_succeeded, false)::int AS last_run_succeeded
+            FROM public.updater_status
+          predicate_query: SELECT to_regclass('public.updater_status') IS NOT NULL
+          target_databases:
+            - clair
+          metrics:
+            - updater:
+                usage: LABEL
+                description: The source of the data
+            - last_success_timestamp_seconds:
+                usage: GAUGE
+                description: When the source was last good, as a Unix time, or 0
+            - last_run_succeeded:
+                usage: GAUGE
+                description: Whether the last import of the source ended well
+kind: ConfigMap
+metadata:
+    labels:
+        cnpg.io/reload: ""
+    name: clair-db-queries
+    namespace: clair

@@ -158,11 +158,13 @@ capability: "signed-and-governed-delivery": {
 		"argocd-apps",
 		"kro",
 		"quay",
+		"clair",
 	]
 	projects: [
 		{name: "Argo CD", url: "https://argo-cd.readthedocs.io/"},
 		{name: "KRO", url: "https://kro.run/"},
 		{name: "Quay", url: "https://www.projectquay.io/"},
+		{name: "Clair", url: "https://quay.github.io/clair/"},
 	]
 	vendors: [
 		{

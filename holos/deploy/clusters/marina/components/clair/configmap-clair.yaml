@@ -1,0 +1,44 @@
+apiVersion: v1
+data:
+    config.yaml: |
+        http_listen_addr: :6060
+        introspection_addr: :8089
+        log_level: error
+        indexer:
+          connstring: host=clair-db-rw port=5432 dbname=clair user=clair sslmode=require pool_max_conns=20
+          migrations: true
+          scanlock_retry: 10
+          layer_scan_concurrency: 5
+          scanner:
+            package:
+              java:
+                disable_api: true
+              rhel_containerscanner:
+                name2repos_mapping_file: /config/no-red-hat.json
+            repo:
+              rhel-repository-scanner:
+                repo2cpe_mapping_file: /config/no-red-hat.json
+        matcher:
+          connstring: host=clair-db-rw port=5432 dbname=clair user=clair sslmode=require pool_max_conns=20
+          migrations: true
+          indexer_addr: localhost:6060
+          update_retention: 2
+        notifier:
+          connstring: host=clair-db-rw port=5432 dbname=clair user=clair sslmode=require pool_max_conns=20
+          migrations: true
+          indexer_addr: localhost:6060
+          matcher_addr: localhost:6060
+        updaters:
+          sets:
+            - alpine
+            - debian
+            - ubuntu
+            - osv
+            - clair.cvss
+        metrics:
+          name: prometheus
+    no-red-hat.json: '{"data":{}}'
+kind: ConfigMap
+metadata:
+    name: clair
+    namespace: clair

@@ -9,7 +9,8 @@ import (
 
 // quay is the platform's registry (interview Q13, Q56, Q57 and Q59), at
 // https://quay.treasury.bank.internal: Quay 3.17.6 as one plain Deployment,
-// with no Quay Operator, no Clair, no mirror worker and no config editor. Its database is its own one-instance
+// with no Quay Operator, no mirror worker and no config editor. Clair scans its images on a cluster that names it
+// (components/clair). Its database is its own one-instance
 // CloudNativePG cluster, its blobs are in RustFS's bucket quay, and its
 // build-log and event queues are in an ephemeral Redis beside it. It holds
 // the demo actor's image, public, where the cluster names substrate; the
@@ -45,6 +46,7 @@ import (
 
 let Q = Quay
 let NS = Q.namespace
+let Room = Cluster.sizing.quay
 let Name = Q.name
 let Labels = {"app.kubernetes.io/name": Name}
 
@@ -150,6 +152,10 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //     not in the image's memcached, whose endpoint has to be a Python tuple,
 //     which a YAML file cannot hold: set here, it would turn off the whole
 //     cache. When Redis is down, Quay reads the database.
+//   - FEATURE_SECURITY_SCANNER, on a cluster that names clair: Quay sends each
+//     image to Clair and shows the report to whoever may read the image. Clair
+//     fetches the layers through FEATURE_PROXY_STORAGE's address. Quay takes no
+//     notification of a new flaw (FEATURE_SECURITY_NOTIFICATIONS).
 let Config = {
 	SERVER_HOSTNAME:          Q.host
 	PREFERRED_URL_SCHEME:     "https"
@@ -206,6 +212,11 @@ let Config = {
 		engine: "redis"
 		redis_config: primary: {host: Redis.name, port: Redis.port}
 		active_repo_tags_cache_ttl: "1s"
+	}
+	if Clair.enabled {
+		FEATURE_SECURITY_SCANNER:       true
+		SECURITY_SCANNER_V4_ENDPOINT:   Clair.url
+		FEATURE_SECURITY_NOTIFICATIONS: false
 	}
 	FEATURE_MAILING:         false
 	FEATURE_USER_LOG_ACCESS: false
@@ -374,7 +385,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 							// unpinned pools OOMKilled at 4Gi.
 							env: [
 								{name: "WORKER_COUNT_WEB", value: "2"},
-								{name: "WORKER_COUNT_REGISTRY", value: "2"},
+								{name: "WORKER_COUNT_REGISTRY", value: "\(Room.registryWorkers)"},
 								{name: "WORKER_COUNT_SECSCAN", value: "1"},
 								{name: "WORKER_COUNT_UNSUPPORTED_MINIMUM", value: "1"},
 							]
@@ -393,25 +404,35 @@ holos: spec: tasks: (#ResourcesTasks & {
 								failureThreshold: 60
 								timeoutSeconds:   5
 							}
+							// The check fails too when no registry worker
+							// answers it within two seconds, which Quay sets
+							// and which happens under a load of pulls and
+							// deletions. marina's Quay was restarted for it
+							// three times in a day. It is the only pod, so to
+							// take it out of the Service or restart it helps
+							// no client: it has one minute, then two.
 							readinessProbe: {
 								httpGet: {path: "/health/instance", port: "http"}
-								timeoutSeconds: 5
+								timeoutSeconds:   5
+								failureThreshold: 6
 							}
 							livenessProbe: {
 								httpGet: {path: "/health/instance", port: "http"}
-								timeoutSeconds: 5
+								timeoutSeconds:   5
+								failureThreshold: 12
 							}
 							// About twenty Python workers, each with the
 							// whole codebase: treasury measured Quay at
 							// 3.6Gi idle, as an earlier deployment had,
 							// and 3.8Gi after a push; that deployment saw
-							// OOMKills at 2Gi and 4Gi limits. The request is that
+							// OOMKills at 2Gi and 4Gi limits. The default
+							// request (sizing.quay, clusters.cue) is that
 							// measurement rounded up, so the scheduler
 							// places nothing on memory Quay is using, and
 							// the limit leaves headroom for a push.
 							resources: {
-								requests: {cpu: "500m", memory: "4Gi"}
-								limits: memory: "6Gi"
+								requests: {cpu: Room.cpu, memory: Room.memory.request}
+								limits: memory: Room.memory.limit
 							}
 							// The root stays writable: the entrypoint writes
 							// supervisord's state and the extracted trust

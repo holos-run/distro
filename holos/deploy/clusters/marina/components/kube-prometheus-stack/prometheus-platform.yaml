@@ -66,6 +66,7 @@ spec:
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
+      - clair
       - cnpg-system
       - coder
       - coder-agents
@@ -122,6 +123,7 @@ spec:
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
+      - clair
       - cnpg-system
       - coder
       - coder-agents
@@ -187,6 +189,7 @@ spec:
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
+      - clair
       - cnpg-system
       - coder
       - coder-agents
@@ -247,6 +250,7 @@ spec:
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
+      - clair
       - cnpg-system
       - coder
       - coder-agents
@@ -311,6 +315,7 @@ spec:
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
+      - clair
       - cnpg-system
       - coder
       - coder-agents

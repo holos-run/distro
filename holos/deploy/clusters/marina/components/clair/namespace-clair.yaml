@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    labels:
+        istio.io/dataplane-mode: ambient
+        kubernetes.io/metadata.name: clair
+        pod-security.kubernetes.io/enforce: restricted
+    name: clair

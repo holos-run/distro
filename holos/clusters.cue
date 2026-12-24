@@ -805,6 +805,49 @@ import (
 		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
 	}
 
+	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
+	// pin (Clair, components/clair.cue).
+	_clair: "names clair with its pin and runs Quay"
+	if list.Contains(components, "clair") && pins.clair == _|_ {
+		_clair: "\(name) names clair but sets no pins.clair (pins/\(name).cue)"
+	}
+	if list.Contains(components, "clair") && registry.quay == _|_ {
+		_clair: "\(name) names clair but runs no Quay, whose images it scans (clusters.cue)"
+	}
+	if clair.updates == "import" && list.Contains(clair.sources, "rhel-vex") {
+		_clair: "\(name) imports rhel-vex from a file, which lacks Red Hat's map of its repositories (clusters.cue)"
+	}
+
+	// clair is how Clair knows of flaws on a cluster that names it (Clair,
+	// components/clair.cue). On any other it has no effect.
+	//
+	//   - sources are Clair's names of the sources that it imports. An image of a
+	//     distribution whose source is not among them is scanned without a word
+	//     about its packages: Red Hat's, rhel-vex, is left out, since its import
+	//     took more than 4Gi of memory, and so are aws, oracle, photon and suse.
+	//     osv is the languages': Go, Java, JavaScript, Python, Ruby and more.
+	//     clair.cvss adds the scores of the National Vulnerability Database.
+	//   - updates is where they come from: the internet, every six hours, and osv
+	//     once a day, or a file that a person imports, on a cluster with no way to
+	//     the internet
+	//     (README.md, "Clair without the internet").
+	//   - maxAgeDays is the age at which the data of a source is too old. An alert
+	//     says so.
+	//   - volumeSize is the database's, on a node's own disk, which does not hold
+	//     it to the size: keep that much free on the workers.
+	//   - memory is Clair's. It fills 95% of the limit while it imports, and then
+	//     holds about 0.8Gi.
+	clair: {
+		sources: [string, ...string] | *["alpine", "debian", "ubuntu", "osv", "clair.cvss"]
+		updates:    *"internet" | "import"
+		maxAgeDays: int & >=1 | *3
+		volumeSize: =~"^[1-9][0-9]*Gi$" | *"20Gi"
+		memory: {
+			request: #MemoryQuantity | *"1Gi"
+			limit:   #MemoryQuantity | *"4Gi"
+		}
+	}
+
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
 	// the platform's own alerts go (Monitoring, components/monitoring.cue).
 	// metrics and alerts have an effect only on a cluster that names
@@ -1432,6 +1475,17 @@ import (
 			cpu:      proj.#CPUQuantity
 			memory:   #MemoryQuantity
 		}
+		// quay is Quay's room (components/quay). Its registry's workers answer
+		// the pushes, the pulls and Quay's own health check, which fails when
+		// both of two are busy for two seconds.
+		quay: {
+			registryWorkers: int & >=1 | *2
+			cpu:             proj.#CPUQuantity | *"500m"
+			memory: {
+				request: #MemoryQuantity | *"4Gi"
+				limit:   #MemoryQuantity | *"6Gi"
+			}
+		}
 		// memoryRequests replace the memory request of a container that
 		// asks for far more than it uses. Each is left out unless set, and
 		// the component then renders its chart's or upstream's request.
@@ -1775,6 +1829,9 @@ clusters: marina: {
 		// and kept (Monitoring.logs, components/monitoring.cue).
 		"victoria-logs",
 		"opentelemetry-collector",
+		// The scanner of the images in its Quay, for the projects that run
+		// production here (Clair, components/clair.cue).
+		"clair",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -1950,6 +2007,13 @@ clusters: marina: {
 	// limit less the 64 MiB it keeps, 16384 MiB (Preview_Environments,
 	// gvisor-workers-book-memory-their-node-does-not-have).
 	sizing: gvisorWorkerMemory: "16448Mi"
+	// Its Quay serves the promotions, the copies and Clair at once. With two
+	// registry workers it failed its health check and restarted.
+	sizing: quay: {
+		registryWorkers: 4
+		cpu:             "1"
+		memory: {request: "5Gi", limit: "8Gi"}
+	}
 	// holos-api's actors, its projects' RustFS, layers and stacks, run on a
 	// gVisor pool of their own, so neither they nor the actors on the
 	// platform's pool take the other's room. Two workers on the holos-api

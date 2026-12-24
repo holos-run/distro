@@ -100,6 +100,7 @@ Monitoring: {
 	databases: [
 		Keycloak.namespace,
 		if Quay.enabled {Quay.namespace},
+		if Clair.enabled {Clair.namespace},
 		if Takes.substrate {Substrate.namespace},
 		if Takes.temporal {Temporal.namespace},
 		if Takes.coder {Coder.namespace},
@@ -136,6 +137,7 @@ Monitoring: {
 		Headlamp.namespace,
 		if Cluster.variant.storage == "ceph" {"ceph-csi-rbd"},
 		if Quay.enabled {Quay.namespace},
+		if Clair.enabled {Clair.namespace},
 		if Takes.substrate for NS in [Substrate.namespace, Substrate.workerPool.namespace, "podcertificate-controller-system"] {NS},
 		if Takes["substrate-shim"] {AteGateway.namespace},
 		if Takes.kagent {Kagent.namespace},
