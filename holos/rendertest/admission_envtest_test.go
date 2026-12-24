@@ -258,6 +258,10 @@ func objectPath(o map[string]any, named bool) string {
 		resource = "validatingadmissionpolicies"
 	case "ValidatingAdmissionPolicyBinding":
 		resource = "validatingadmissionpolicybindings"
+	case "MutatingAdmissionPolicy":
+		resource = "mutatingadmissionpolicies"
+	case "MutatingAdmissionPolicyBinding":
+		resource = "mutatingadmissionpolicybindings"
 	case "ResourceGraphDefinition":
 		resource = "resourcegraphdefinitions"
 	}

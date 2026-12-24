@@ -34,7 +34,7 @@ Clair: {
 	postgresql?: string
 	let P = Cluster.pins.clair
 	if P != _|_ {
-		image:      "quay.io/projectquay/clair:\(P.version)@\(P.digest)"
+		image:      "ghcr.io/holos-run/clair:\(P.version)@\(P.digest)"
 		postgresql: "ghcr.io/cloudnative-pg/postgresql:\(P.postgresql)"
 	}
 

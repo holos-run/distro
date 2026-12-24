@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "47ba162772508da06e1e3602b78e9ead7d7cffeade4284f839cdfc6f9426d096",
+  "tree": "e109e3a4acb2be76ae93b6f3c13139e8a261aedaf95e87b1c3ab63bcb4e8393c",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -319,6 +319,14 @@
       "path": "clusters/ate1/components/argocd-apps/application-project-ateone.yaml",
       "digest": {
         "sha256": "c61092a1aa15c1e60d60e2b35d9a77f3f03577018b1455410201009fe01866d2"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-provides-labels.yaml",
+      "digest": {
+        "sha256": "07ff0dac8a7662465ab936775afac197035da3b678ecc0b7d98999f46703d648"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -1726,7 +1734,7 @@
     {
       "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
       },
       "component": "ate1:cloudnative-pg",
       "task": "ate1:cloudnative-pg:slice"
@@ -5044,6 +5052,54 @@
       "task": "ate1:project-ateone:slice"
     },
     {
+      "path": "clusters/ate1/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
+      "path": "clusters/ate1/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
+      "path": "clusters/ate1/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
+      "path": "clusters/ate1/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
+      "path": "clusters/ate1/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
+      "path": "clusters/ate1/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "ate1:provides-labels",
+      "task": "ate1:provides-labels:slice"
+    },
+    {
       "path": "clusters/ate1/components/quay/authorizationpolicy-quay-redis.yaml",
       "digest": {
         "sha256": "4be4eddb6ac0125113b6d67de13057f6b0cd917610cd792cbc4568ac56a37a1a"
@@ -7596,6 +7652,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-provides-labels.yaml",
+      "digest": {
+        "sha256": "a33ab74bfb5f38416ac2e8c79b567593e06b5e977a5b4b34963f910c1513d5a5"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-quay.yaml",
       "digest": {
         "sha256": "74f6db494c97a711604c29720b938cb84aadf071995dc55d975c9eba85256d78"
@@ -9022,7 +9086,7 @@
     {
       "path": "clusters/marina/components/clair/deployment-clair.yaml",
       "digest": {
-        "sha256": "914f0637963a9570a9ff99f19c315f7657738200420ad2470a2d07ec3cff0254"
+        "sha256": "ae29f6af6935f4bff24aeae04f8eb817e0ac989265bb6904f15f86125c45a261"
       },
       "component": "marina:clair",
       "task": "marina:clair:slice"
@@ -9150,7 +9214,7 @@
     {
       "path": "clusters/marina/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
       },
       "component": "marina:cloudnative-pg",
       "task": "marina:cloudnative-pg:slice"
@@ -9646,7 +9710,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "1b2cacaca09c6fe83d50c5b476cc4101b23ee5f6942ac4d6c29551d6406cccd8"
+        "sha256": "ad57f4a1223ffb1fef46a17a91e4cd889a9610724a1befc02fdf78fbf77c02dc"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9662,7 +9726,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "9edf5300467e96443070ef6f5d13cda996103db85b13eaa8fae4c309d2a531f9"
+        "sha256": "a498b7983822aa421fec091a264839f4ae0bbcc4e25bcfbf36cd29820cb0feb6"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10614,7 +10678,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "e5c1222784f00e771495d88cc59f406b8e2e53ac766199581e60537fb515f7a8"
+        "sha256": "33b508d40cf91c359d8ce44d0dc95c5fb7c79299b31ef6d06f6130fe63535ec6"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13486,7 +13550,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "7cb19a448899f3022586a27c7b63e8770b3fa7cd7d92f004917dde6f2e7b58c1"
+        "sha256": "6aaf89ea844326904a50eff792bde30d554f355f2efec6a71f33a033e4202d67"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13638,7 +13702,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "0cb27e0303db1ac584e139f55f9ec992923ddd5eed780f94da771b85d91c7d43"
+        "sha256": "1f0c83024c440fbf6981a6194f0edda42053cb3102c22de85b42ce39c268910b"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13654,7 +13718,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "7263a8eb91555043790d41aaca6a86894c59498a83fe44850a4ff7c8cf62a88e"
+        "sha256": "14c1eb431d24554c48662f838f44186635f41f1f9e22c10fd6880baf84a11c4e"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -16852,6 +16916,54 @@
       "task": "marina:prometheus-operator-crds:slice"
     },
     {
+      "path": "clusters/marina/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
       "path": "clusters/marina/components/quay/authorizationpolicy-quay-redis.yaml",
       "digest": {
         "sha256": "4be4eddb6ac0125113b6d67de13057f6b0cd917610cd792cbc4568ac56a37a1a"
@@ -16974,7 +17086,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "90a97f96f9dbcba12d1eb80b4043fc5576081e82ccc4b57481757e28d15cbed4"
+        "sha256": "31256f7ad19df277c0ac5d6321dae22e4beccd30f52de0a8cc79f74e4105cd23"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17119,6 +17231,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-controller.yaml",
       "digest": {
         "sha256": "2635c90249f704001ad83fbbb4e00b383b21408cd8b16a4ad4e3ba331681785a"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-repositories.yaml",
+      "digest": {
+        "sha256": "6a6b589a17259d20dd38bb0e0b4bd1c7fa888bd8e4123d32ae9bf1071e7cf478"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17598,7 +17718,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "8b0fbb9d01262da1ca5012913951b359dadfd02fed5ac7e54fed97ee57e117fa"
+        "sha256": "58b6a29f7b7b590bc89769a708172ac940f4d62c8ba3f0397d24e5da86aa38f0"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17958,7 +18078,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writers.yaml",
       "digest": {
-        "sha256": "0b26170c795ffcc3092caf42493004e48c623abe75b96a0ea0620c35c34650a7"
+        "sha256": "4d744139b723a69cdc272664d18dd303d6208dd1a9229fae97379dfe40c10ec3"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17966,7 +18086,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "00f11d4a993ad3a6fbc206125815a0630aa6f5dc15b83791bc36d5f74f9569b7"
+        "sha256": "db45251b0a45b582e1d4026986c3afd8440abf7552ea0906e99a511d417071d9"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -20716,6 +20836,14 @@
       "task": "shipyard:argocd-apps:slice"
     },
     {
+      "path": "clusters/shipyard/components/argocd-apps/application-provides-labels.yaml",
+      "digest": {
+        "sha256": "abdf3fffe0b17b22313a622bdfb2dbc78583ce3bfc39af7de506358ffd44ac23"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:slice"
+    },
+    {
       "path": "clusters/shipyard/components/argocd-apps/application-quay.yaml",
       "digest": {
         "sha256": "f34a662de93200efd2f1e273f1cadf1f895f549b38fc5fe24c59ba2d42e992b3"
@@ -22150,7 +22278,7 @@
     {
       "path": "clusters/shipyard/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
       },
       "component": "shipyard:cloudnative-pg",
       "task": "shipyard:cloudnative-pg:slice"
@@ -22398,7 +22526,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "d91794e3d3ae5d568e76aa592f27b85edf4fb41279d959e917bc1dda1aac8ce5"
+        "sha256": "be3140e9b5a0e47a92c013847a2d2ec725be069accf49620eae839e46eae7e8a"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22414,7 +22542,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "3a57e62730f9404ae1af1283165b598cc667a678c935a66ca5352cdb34c8e52c"
+        "sha256": "78ea061af136b4c04da04e6f868b6f10843d17200f901f9c3d91707001edc550"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26420,6 +26548,54 @@
       "task": "shipyard:project-temporal-smoke:slice"
     },
     {
+      "path": "clusters/shipyard/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
       "path": "clusters/shipyard/components/quay/authorizationpolicy-quay-redis.yaml",
       "digest": {
         "sha256": "4be4eddb6ac0125113b6d67de13057f6b0cd917610cd792cbc4568ac56a37a1a"
@@ -30196,6 +30372,14 @@
       "task": "tidepool:argocd-apps:slice"
     },
     {
+      "path": "clusters/tidepool/components/argocd-apps/application-provides-labels.yaml",
+      "digest": {
+        "sha256": "8e6fd854fbd9bb134975ac094a438b925ab68a34b0aee9974c015c5d4c3177e7"
+      },
+      "component": "tidepool:argocd-apps",
+      "task": "tidepool:argocd-apps:slice"
+    },
+    {
       "path": "clusters/tidepool/components/argocd-apps/application-rustfs.yaml",
       "digest": {
         "sha256": "c59478f7643a0b863397051cef6d2c3f131fe5c8f8aef3227e5a3ec3981eabd4"
@@ -31382,7 +31566,7 @@
     {
       "path": "clusters/tidepool/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
       },
       "component": "tidepool:cloudnative-pg",
       "task": "tidepool:cloudnative-pg:slice"
@@ -33482,6 +33666,54 @@
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "tidepool:provides-labels",
+      "task": "tidepool:provides-labels:slice"
     },
     {
       "path": "clusters/tidepool/components/rustfs/configmap-rustfs-config.yaml",
@@ -35844,6 +36076,14 @@
       "task": "treasury:argocd-apps:slice"
     },
     {
+      "path": "clusters/treasury/components/argocd-apps/application-provides-labels.yaml",
+      "digest": {
+        "sha256": "49404e81fe245cf9f18acf470d197424b499bc1263da40805c1ac4596811f150"
+      },
+      "component": "treasury:argocd-apps",
+      "task": "treasury:argocd-apps:slice"
+    },
+    {
       "path": "clusters/treasury/components/argocd-apps/application-quay.yaml",
       "digest": {
         "sha256": "168a772d0859b5dcb1b6fc057bd8404c847db75eae8e53c8f40084ceb08ed119"
@@ -37270,7 +37510,7 @@
     {
       "path": "clusters/treasury/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
       },
       "component": "treasury:cloudnative-pg",
       "task": "treasury:cloudnative-pg:slice"
@@ -41978,6 +42218,54 @@
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
+    },
+    {
+      "path": "clusters/treasury/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
+      "digest": {
+        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "treasury:provides-labels",
+      "task": "treasury:provides-labels:slice"
     },
     {
       "path": "clusters/treasury/components/quay/authorizationpolicy-quay-redis.yaml",

@@ -318,6 +318,12 @@ registryLevels: [
 		// artifact drops invalid resources silently, nor of secrets-manager,
 		// which comes too late.
 		{name: "management-namespaces", priority: "important"},
+		// provides-labels is the admission policies that label what a project
+		// makes with what it provides (Provides, components/provides.cue). It
+		// needs nothing before it: a policy of a kind that is not there yet waits
+		// for it. It comes ahead of every project, so that the first object of
+		// one gets its label.
+		{name: "provides-labels", priority: "important"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and
@@ -694,7 +700,22 @@ registryLevels: [
 		// (components/capabilities.cue). Only a cluster whose pin enables it names
 		// it (clusters.cue). It is alone at its level, as a siteOnly entry must be
 		// (_siteOnlyLevels).
-		{name: "capabilities", priority: "optional", siteOnly: true},
+		//
+		// The Secret of the tokens of connected repositories is made empty, and
+		// capabilities-repositories fills it in (Capabilities.repositories).
+		{
+			name:     "capabilities"
+			priority: "optional"
+			siteOnly: true
+			ignoreDifferences: [{
+				group:     ""
+				kind:      "Secret"
+				name:      "capabilities-repository-tokens"
+				namespace: "seabank-previews"
+				jsonPointers: ["/data"]
+			}]
+			syncOptions: ["RespectIgnoreDifferences=true"]
+		},
 	],
 	[
 		// holos-broker is the platform broker, the platform team's agent on the

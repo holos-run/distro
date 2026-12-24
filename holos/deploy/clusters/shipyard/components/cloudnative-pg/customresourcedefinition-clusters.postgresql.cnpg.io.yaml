@@ -5,6 +5,8 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     controller-gen.kubebuilder.io/version: v0.22.0
     helm.sh/resource-policy: keep
+  labels:
+    provides.holos.run/postgres: "true"
   name: clusters.postgresql.cnpg.io
 spec:
   group: postgresql.cnpg.io

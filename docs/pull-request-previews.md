@@ -7,8 +7,9 @@ docsite: false
 
 This page is for a person who works on an app. It says how to give each pull
 request of its repository a preview: a running copy of the app, at a URL that
-only your project's members can open. You write one file, the recipe. Your
-platform team first connects the repository to your project
+only your project's members can open. You write one file, the recipe. First an
+owner of the project connects the repository
+([Connect your repository](#connect-your-repository)), or your platform team does
 ([Connect a repository](pull-request-preview-sources.md)).
 
 This is the capability `pull-request-previews`. It is apart from the older
@@ -26,6 +27,48 @@ This is the capability `pull-request-previews`. It is apart from the older
    `github.event.pull_request.head.sha`. `github.sha` is another one, a merge
    commit.
 3. **The recipe**, in the repository.
+
+## Connect your repository
+
+You must be an owner of the project, and an administrator of the repository at
+GitHub. Where your platform team does not offer this, ask them.
+
+1. **Ask for it.** In the console, open the project, then pull request previews, and
+   choose **Connect a repository**. Or make a `PreviewRepository`:
+
+   ```yaml
+   apiVersion: capabilities.holos.run/v1alpha1
+   kind: PreviewRepository
+   metadata:
+     name: web
+     namespace: my-project
+   spec:
+     repository: https://github.com/example/app
+     baseBranch: main
+     previews: 2
+   ```
+
+2. **Open the link** in the column **Next step**, or in `.status.url`. Sign in to the
+   platform, and then to GitHub. This shows that you administer the repository. The
+   platform keeps your account's name and number, and no password or token of yours.
+3. **Install the GitHub App** if the page asks for it. An owner of the organization
+   may have to approve it first.
+
+The state is `Ready` when the repository is connected. The table says what else it
+can be.
+
+| What it says | What to do |
+| --- | --- |
+| Sign in to GitHub | open the link. A sign-in counts for a week, until the repository is connected |
+| you are not an administrator, or the App is not installed | ask an administrator of the repository. The platform does not say which, since a repository can be private |
+| waiting for the organization | an owner of the organization approves the App at GitHub |
+| another project has it | that project disconnects it first. Your platform team knows which one it is |
+| a limit | disconnect another repository, or ask for fewer previews |
+| access was lost | give it back within a day. The previews are deleted after that |
+
+**To disconnect it**, choose **Disconnect**, or set `disconnect: true`. This deletes
+the previews in the column **Previews**, with their data. A delete of the
+`PreviewRepository` does the same.
 
 ## The recipe
 

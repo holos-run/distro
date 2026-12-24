@@ -1,0 +1,47 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: provides-labels-other-kinds
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: has(object.metadata) && object.metadata.?labels.orValue({}).exists(k, k.startsWith('provides.holos.run/'))
+          name: has-label
+    matchConstraints:
+        excludeResourceRules:
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - clusters
+              scope: Namespaced
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - '*'
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - '*'
+                - pods/status
+              scope: Namespaced
+    validations:
+        - expression: size(variables.wrong) == 0
+          message: The cluster sets the labels provides.holos.run/ itself. Take the label off.
+          messageExpression: '''The cluster sets the labels provides.holos.run/ itself, and this is not true of the '' + request.kind.kind + '' '' + request.name + '': '' + variables.wrong.join('', '') + ''. Take the label off.'''
+          reason: Forbidden
+    variables:
+        - expression: '(request.operation == ''UPDATE'' ? oldObject.metadata.?labels.orValue({}) : {})'
+          name: old
+        - expression: object.metadata.?labels.orValue({}).filter(k, k.startsWith('provides.holos.run/') && !(k in variables.old && variables.old[k] == object.metadata.labels[k]) && !(k in [] && object.metadata.labels[k] == 'true'))
+          name: wrong

@@ -1,0 +1,359 @@
+package rendertest
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// providesExample is the map of the tree with a kind added to it that provides
+// something under a condition. The test adds it to a copy of the module, never
+// to the tree.
+const providesExample = `package holos
+
+widgets: #Resources & (#ProvidesPolicies & {
+	kinds: {
+		Provides.kinds
+		"widgets.example.com": {
+			component: "widgets"
+			version:   "v1alpha1"
+			labels: {
+				widget: {}
+				"widget-http": when: "object.?spec.?transport.orValue('') == 'http' || object.spec.transport == 'sse'"
+			}
+		}
+	}
+}).out
+`
+
+const providesDomain = "provides.holos.run/"
+
+// providesLabels are the labels of the domain on o, by the name after the slash.
+func providesLabels(o map[string]any) map[string]string {
+	out := map[string]string{}
+	labels, _ := meta(o)["labels"].(map[string]any)
+	for k, v := range labels {
+		if name, ok := strings.CutPrefix(k, providesDomain); ok {
+			out[name] = fmt.Sprint(v)
+		}
+	}
+	return out
+}
+
+// TestProvidesLabels loads the policies of #ProvidesPolicies
+// (holos/components/provides.cue) into a real API server and writes objects of
+// CloudNativePG's Cluster, of a kind with a condition, and of a kind that is not
+// in the map, as a project, as KRO and as a controller makes them.
+func TestProvidesLabels(t *testing.T) {
+	assets := envtestAssets()
+	_, cueErr := exec.LookPath("cue")
+	if assets == "" || cueErr != nil {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1, and etcd, kube-apiserver or cue is missing: set KUBEBUILDER_ASSETS (setup-envtest use -p path) and put cue on PATH", envtestVar)
+		}
+		t.Skipf("no etcd and kube-apiserver, or no cue: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
+	}
+	policies, err := capabilityRule(t, providesExample, "marina")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := startAPIServer(t, assets)
+
+	widgets := kindCRD("Widget", "widgets")
+	spec := widgets["spec"].(map[string]any)
+	spec["scope"] = "Namespaced"
+	v2 := copyObject(spec["versions"].([]any)[0].(map[string]any))
+	v2["name"], v2["storage"] = "v2", false
+	spec["versions"] = append(spec["versions"].([]any), v2)
+	s.create(widgets)
+	s.create(findKind(t, committed(t, "cloudnative-pg"), "CustomResourceDefinition", "clusters.postgresql.cnpg.io"))
+	for _, p := range []string{"example.com/v1alpha1/widgets", "example.com/v2/widgets", "postgresql.cnpg.io/v1/clusters"} {
+		waitFor(t, p+" to be served", func() bool {
+			code, _ := s.call("GET", "/apis/"+p, nil, nil, false)
+			return code == 200
+		})
+	}
+	for ns, project := range map[string]string{"acme": "acme", "acme-data": "acme", "platform": ""} {
+		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}}
+		if project != "" {
+			setLabel(o, "holos.run/project", project)
+		}
+		s.create(o)
+	}
+
+	// of is an object of the kind with the spec and the labels.
+	of := func(apiVersion, kind, ns, name, spec string, labels ...string) map[string]any {
+		t.Helper()
+		o := map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": map[string]any{"name": name, "namespace": ns}}
+		var sp map[string]any
+		if err := json.Unmarshal([]byte(spec), &sp); err != nil {
+			t.Fatalf("%s: %v", spec, err)
+		}
+		if kind == "ConfigMap" {
+			o["data"] = sp
+		} else {
+			o["spec"] = sp
+		}
+		for _, l := range labels {
+			k, v, _ := strings.Cut(l, "=")
+			setLabel(o, k, v)
+		}
+		return o
+	}
+	const small = `{"instances":1,"storage":{"size":"1Gi"}}`
+	cluster := func(ns, name string, labels ...string) map[string]any {
+		return of("postgresql.cnpg.io/v1", "Cluster", ns, name, small, labels...)
+	}
+	widget := func(name, spec string, labels ...string) map[string]any {
+		return of("example.com/v1alpha1", "Widget", "acme", name, spec, labels...)
+	}
+	note := func(name string, labels ...string) map[string]any {
+		return of("v1", "ConfigMap", "acme", name, `{"a":"1"}`, labels...)
+	}
+	write := func(method string, o map[string]any) (map[string]any, string) {
+		t.Helper()
+		code, body := s.call(method, objectPath(o, method == "PUT"), o, nil, false)
+		// 422 is the refusal of a rule whose expression fails.
+		if code == 403 || code == 422 && strings.Contains(body, "ValidatingAdmissionPolicy") {
+			return nil, body
+		}
+		if code != 200 && code != 201 {
+			t.Fatalf("%s %s: %d %s", method, objectPath(o, true), code, body)
+		}
+		var out map[string]any
+		if err := json.Unmarshal([]byte(body), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out, ""
+	}
+	want := func(t *testing.T, what string, o map[string]any, names ...string) {
+		t.Helper()
+		w := map[string]string{}
+		for _, n := range names {
+			w[n] = "true"
+		}
+		if got := providesLabels(o); !maps.Equal(got, w) {
+			t.Errorf("%s: the labels are %v; want %v", what, got, w)
+		}
+	}
+	created := func(t *testing.T, what string, o map[string]any, names ...string) map[string]any {
+		t.Helper()
+		out, refusal := write("POST", o)
+		if refusal != "" {
+			t.Fatalf("%s: refused with %q", what, refusal)
+		}
+		want(t, what, out, names...)
+		return out
+	}
+	changed := func(t *testing.T, what string, o map[string]any, f func(map[string]any), names ...string) map[string]any {
+		t.Helper()
+		got := s.get(o)
+		f(got)
+		out, refusal := write("PUT", got)
+		if refusal != "" {
+			t.Fatalf("%s: refused with %q", what, refusal)
+		}
+		want(t, what, out, names...)
+		return out
+	}
+	refused := func(t *testing.T, what, method string, o map[string]any, words string) {
+		t.Helper()
+		if _, refusal := write(method, o); refusal == "" || !strings.Contains(refusal, words) {
+			t.Errorf("%s: the refusal is %q; want %q", what, refusal, words)
+		}
+	}
+	nothing := func(map[string]any) {}
+
+	// What is there from before the policies.
+	before := cluster("acme", "before")
+	s.create(before)
+	old := note("old", providesDomain+"postgres=true")
+	s.create(old)
+
+	for _, o := range policies {
+		s.create(o)
+	}
+	waitFor(t, "the labels", func() bool {
+		code, body := s.call("POST", objectPath(cluster("acme", "try"), false), cluster("acme", "try"), nil, true)
+		return code == 201 && strings.Contains(body, providesDomain)
+	})
+	waitFor(t, "a widget's labels", func() bool {
+		code, body := s.call("POST", objectPath(widget("try", `{"transport":"stdio"}`), false), widget("try", `{"transport":"stdio"}`), nil, true)
+		return code == 201 && strings.Contains(body, providesDomain)
+	})
+	waitFor(t, "the refusal on another kind", func() bool {
+		o := note("try", providesDomain+"postgres=true")
+		code, _ := s.call("POST", objectPath(o, false), o, nil, true)
+		return code == 403
+	})
+
+	t.Run("a Postgres", func(t *testing.T) {
+		o := created(t, "one with no labels", cluster("acme", "db"), "postgres")
+		created(t, "one with a label of its own", cluster("acme", "db2", "app=shop"), "postgres")
+		o = changed(t, "a write that changes nothing", o, nothing, "postgres")
+		generation := meta(o)["generation"]
+		o = changed(t, "the label taken off", o, func(o map[string]any) { delete(meta(o), "labels") }, "postgres")
+		o = changed(t, "the label set to false", o, func(o map[string]any) { setLabel(o, providesDomain+"postgres", "false") }, "postgres")
+		o = changed(t, "a label that is not true", o, func(o map[string]any) { setLabel(o, providesDomain+"vectors", "true") }, "postgres")
+		if meta(o)["generation"] != generation {
+			t.Errorf("the generation went from %v to %v", generation, meta(o)["generation"])
+		}
+		changed(t, "one from before the map", before, nothing, "postgres")
+		code, body := s.call("GET", "/apis/postgresql.cnpg.io/v1/namespaces/acme/clusters?labelSelector="+providesDomain+"postgres", nil, nil, false)
+		var found struct{ Items []any }
+		if err := json.Unmarshal([]byte(body), &found); code != 200 || err != nil || len(found.Items) != 3 {
+			t.Errorf("found by label: %d, %d objects; want 3", code, len(found.Items))
+		}
+	})
+	t.Run("what the project did not make", func(t *testing.T) {
+		owned := func(name string, controller bool) map[string]any {
+			o := cluster("acme", name)
+			meta(o)["ownerReferences"] = []any{map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "name": "old", "uid": meta(s.get(old))["uid"], "controller": controller}}
+			return o
+		}
+		created(t, "by KRO", cluster("acme", "of-kro", "kro.run/owned=true"))
+		created(t, "by KRO, with the label", cluster("acme", "of-kro2", "kro.run/owned=true", providesDomain+"postgres=true"))
+		created(t, "by a controller", owned("of-controller", true))
+		created(t, "with an owner that is no controller", owned("of-owner", false), "postgres")
+		created(t, "in a namespace with the label of another project", cluster("acme-data", "db"))
+		created(t, "in a namespace of the platform", cluster("platform", "db"))
+	})
+	t.Run("a condition", func(t *testing.T) {
+		transport := func(v string) func(map[string]any) {
+			return func(o map[string]any) { o["spec"] = map[string]any{"transport": v} }
+		}
+		o := created(t, "one that is not true", widget("a", `{"transport":"stdio"}`), "widget")
+		o = changed(t, "one that becomes true", o, transport("http"), "widget", "widget-http")
+		o = changed(t, "its second half", o, transport("sse"), "widget", "widget-http")
+		changed(t, "one that ends", o, transport("stdio"), "widget")
+		created(t, "one that is written by hand", widget("b", `{"transport":"stdio"}`, providesDomain+"widget-http=true"), "widget")
+		o = widget("c", `{"transport":"http"}`)
+		o["apiVersion"] = "example.com/v2"
+		created(t, "through another version", o, "widget", "widget-http")
+	})
+	t.Run("a condition that fails", func(t *testing.T) {
+		// The second half of the condition reads a field that is not there.
+		o := widget("bare", `{}`)
+		delete(o, "spec")
+		meta(o)["finalizers"] = []any{"example.com/hold"}
+		created(t, "a create", o)
+		refused(t, "a label that is written then", "POST", widget("bare2", `{}`, providesDomain+"widget-http=true"), "")
+		if code, msg := s.call("DELETE", objectPath(o, true), nil, nil, false); code != 200 {
+			t.Fatalf("delete: %d %s", code, msg)
+		}
+		got := s.get(o)
+		delete(meta(got), "finalizers")
+		if _, refusal := write("PUT", got); refusal != "" {
+			t.Errorf("the last finalizer: refused with %q", refusal)
+		}
+	})
+	t.Run("another kind", func(t *testing.T) {
+		created(t, "with no such label", note("plain", "app=shop"))
+		refused(t, "with one", "POST", note("new", providesDomain+"postgres=true"), "this is not true of the ConfigMap new: "+providesDomain+"postgres. Take the label off.")
+		pod := map[string]any{"apiVersion": "v1", "kind": "Pod", "metadata": map[string]any{"name": "pod", "namespace": "acme"},
+			"spec": map[string]any{"automountServiceAccountToken": false, "containers": []any{map[string]any{"name": "a", "image": "a"}}}}
+		s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": "default", "namespace": "acme"}})
+		s.create(pod)
+		pod = s.get(pod)
+		setLabel(pod, providesDomain+"postgres", "true")
+		if code, msg := s.call("PUT", objectPath(pod, true)+"/status", pod, nil, false); code != 403 {
+			t.Errorf("one that comes with a pod's status: %d %s; want it refused", code, msg)
+		}
+		plain := s.get(note("plain"))
+		setLabel(plain, providesDomain+"cache", "true")
+		refused(t, "one that is added", "PUT", plain, providesDomain+"cache")
+		had := s.get(old)
+		had["data"] = map[string]any{"a": "2"}
+		if _, refusal := write("PUT", had); refusal != "" {
+			t.Errorf("a change of one that had it: refused with %q", refusal)
+		}
+		had = s.get(old)
+		setLabel(had, providesDomain+"postgres", "false")
+		refused(t, "one that had it, with another value", "PUT", had, providesDomain+"postgres")
+		had = s.get(old)
+		delete(meta(had), "labels")
+		if _, refusal := write("PUT", had); refusal != "" {
+			t.Errorf("taking it off: refused with %q", refusal)
+		}
+	})
+	t.Run("without the policy that labels", func(t *testing.T) {
+		for _, o := range policies {
+			if o["kind"] == "MutatingAdmissionPolicyBinding" {
+				if code, msg := s.call("DELETE", objectPath(o, true), nil, nil, false); code != 200 {
+					t.Fatalf("delete: %d %s", code, msg)
+				}
+			}
+		}
+		waitFor(t, "the labels to stop", func() bool {
+			_, body := s.call("POST", objectPath(cluster("acme", "try"), false), cluster("acme", "try"), nil, true)
+			return !strings.Contains(body, providesDomain)
+		})
+		created(t, "none", cluster("acme", "bare"))
+		created(t, "a true one", cluster("acme", "true", providesDomain+"postgres=true"), "postgres")
+		refused(t, "a false value", "POST", cluster("acme", "f", providesDomain+"postgres=false"), "not true of the Cluster f")
+		refused(t, "another label", "POST", cluster("acme", "f", providesDomain+"cache=true"), providesDomain+"cache")
+		refused(t, "on one of KRO's", "POST", cluster("acme", "f", "kro.run/owned=true", providesDomain+"postgres=true"), providesDomain+"postgres")
+	})
+}
+
+// TestProvidesDefinitions checks the committed render of each cluster: each
+// kind that a policy labels has a definition there, which serves the version of
+// the policy, and which has each label that the policy can give and no other.
+// No other definition has one.
+func TestProvidesDefinitions(t *testing.T) {
+	clusters, err := filepath.Glob("../deploy/clusters/*")
+	if err != nil || len(clusters) == 0 {
+		t.Fatalf("no cluster in the render: %v", err)
+	}
+	for _, dir := range clusters {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			crds := map[string]map[string]any{}
+			files, _ := filepath.Glob(filepath.Join(dir, "components", "*", "customresourcedefinition-*.yaml"))
+			for _, f := range files {
+				o := readYAMLMap(t, f)
+				crds[fmt.Sprint(meta(o)["name"])] = o
+			}
+			labelled := map[string]bool{}
+			for _, p := range ofKind(decodeAll(t, filepath.Join(dir, "components", "provides-labels")), "MutatingAdmissionPolicy") {
+				name := strings.TrimPrefix(fmt.Sprint(meta(p)["name"]), "provides-labels-")
+				labelled[name] = true
+				crd := crds[name]
+				if crd == nil {
+					t.Errorf("%s is in the map, and the cluster has no such kind", name)
+					continue
+				}
+				rule := field(p, "spec", "matchConstraints", "resourceRules").([]any)[0]
+				version := strs(field(rule, "apiVersions"))[0]
+				if !slices.ContainsFunc(field(crd, "spec", "versions").([]any), func(v any) bool {
+					return field(v, "name") == version && field(v, "served") == true
+				}) {
+					t.Errorf("%s does not serve %s, the version in the map", name, version)
+				}
+				want := guardVariable(t, p, "want")
+				labels := providesLabels(crd)
+				if len(labels) == 0 || strings.Count(want, providesDomain) != len(labels) {
+					t.Errorf("the definition of %s has the labels %v, and its policy gives %s", name, labels, want)
+				}
+				for l := range labels {
+					if !strings.Contains(want, "'"+providesDomain+l+"'") {
+						t.Errorf("the definition of %s has the label %s, which its policy does not give", name, l)
+					}
+				}
+			}
+			if len(labelled) == 0 {
+				t.Error("no kind is labelled")
+			}
+			for name, crd := range crds {
+				if l := providesLabels(crd); len(l) > 0 && !labelled[name] {
+					t.Errorf("the definition of %s has the labels %v and is not in the map", name, l)
+				}
+			}
+		})
+	}
+}

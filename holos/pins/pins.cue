@@ -494,12 +494,13 @@ import (
 	victoriaLogs?:           #Image
 	openTelemetryCollector?: #Image
 
-	// clair is the image quay.io/projectquay/clair, a tag and its index digest,
-	// and the tag of its database's image (Clair, components/clair.cue). Release
-	// 4.9.0 crashes in its first import, and no later release is out, so the tag
-	// is a nightly build until 4.10.0. Optional, as only a cluster that names the
-	// component pins it, and cue vet refuses one that names it without this pin
-	// (clusters.cue).
+	// clair is the image ghcr.io/holos-run/clair, a tag and its digest, and the
+	// tag of its database's image (Clair, components/clair.cue). It is upstream's
+	// nightly build of 2026-12-23 with one fix, for amd64 alone, built by
+	// holos-run/container-images, whose clair/readme.md says when upstream's own
+	// image serves again. Release 4.9.0 crashes in its first import. Optional, as
+	// only a cluster that names the component pins it, and cue vet refuses one that
+	// names it without this pin (clusters.cue).
 	clair?: {
 		#Image
 		postgresql: #Version
@@ -656,6 +657,11 @@ import (
 		// workloads real on Agent Substrate, in the same Quay. Unset, nothing
 		// does. It needs Substrate and its shim (clusters.cue).
 		controller?: #Image
+		// repositories is the image of capabilities-repositories, which connects
+		// the repositories that projects ask for (Capabilities.repositories), in the
+		// same Quay. It is set exactly where the cluster sets
+		// capabilities.previews.connect (clusters.cue).
+		repositories?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

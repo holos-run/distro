@@ -31,13 +31,16 @@ Capabilities: {
 	// to the management project, for whoever pushes. pull reads, and is the
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
-	// the system instance, and the controller's.
+	// the system instance, the controller's, and that of the program that connects
+	// repositories.
+	let Connect = repositories
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
 		repositories: {
-			worker:     "capabilities-worker"
-			controller: "capabilities-controller"
+			worker:       "capabilities-worker"
+			controller:   "capabilities-controller"
+			repositories: "capabilities-repositories"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -47,6 +50,9 @@ Capabilities: {
 			}
 			if rendered && controller.enabled {
 				"controller": controller.namespace
+			}
+			if rendered && Connect.enabled {
+				"repositories": Connect.namespace
 			}
 		}
 	}
@@ -180,6 +186,86 @@ Capabilities: {
 					owner: R[0]
 				}
 				repositories: list.SortStrings([for N, _ in {for R in Repos {(R[1]): true}} {N}])
+			}
+		}
+	}
+
+	// repositories is capabilities-repositories, by which an owner of a project
+	// connects a repository with a PreviewRepository, and no change in Git
+	// (connect-a-repository-from-the-console), where the pin names its image.
+	//
+	//   - It makes the PreviewSource, once the owner has shown at GitHub that they
+	//     administer the repository. No role of a project can write a source, or the
+	//     status that says who signed in.
+	//   - host is its page. The person signs in there twice: to the platform, with
+	//     client, a confidential Keycloak client, and to GitHub, with the App's.
+	//   - app holds the App's private key, in PEM, and clientSecret the App's client
+	//     secret. Both are copies of Secrets in the platform's management namespace,
+	//     which its owner makes by hand: the App's own (previews.token.appSecret) and
+	//     one with the key client-secret.
+	//   - namespace is its own, so that no other program of the platform can read
+	//     the key there. The project names are apart from it (Projects.reserved).
+	//   - tokens is a Secret in the worker's namespace, with a token for each
+	//     connected repository, which can reach that one alone. The program may read and
+	//     write that Secret and no other there. Git makes it empty, and Argo CD leaves
+	//     its data alone (registry.cue).
+	//   - The worker's role in the project comes with the source. The program may
+	//     bind that one role and no other.
+	//   - settings are the limits, from clusters.cue (previews: connect). projects are
+	//     those that have the URLs a preview needs: they may use previews and
+	//     workloads, and are claims (atespaces).
+	repositories: {
+		enabled: [if Enabled if previews.enabled {Cluster.pins.capabilities.repositories != _|_}, false][0]
+
+		name:      "capabilities-repositories"
+		namespace: name
+		host:      "repositories.\(IngressGateway.domain)"
+		url:       "https://\(host)"
+		client: {
+			id:       name
+			callback: "\(url)/oauth2/callback"
+			lifespan: "5m"
+			secret:   "\(name)-client"
+			key:      "client-secret"
+			dir:      "/var/run/capabilities/client"
+		}
+		sessionKeys: {
+			name: "\(repositories.name)-session-keys"
+			keys: ["current", "previous"]
+			dir: "/var/run/capabilities/session-keys"
+		}
+		tokens: {
+			name:      "capabilities-repository-tokens"
+			namespace: Temporal.previews.name
+			// dir is where the worker reads them.
+			dir: "/var/run/capabilities/github-tokens"
+		}
+
+		if enabled {
+			let R = Cluster.pins.capabilities.repositories
+			image: "\(Quay.host)/\(Registry.org)/\(Registry.repositories.repositories):\(R.version)@\(R.digest)"
+
+			app: {
+				slug:         previews.app
+				clientID:     Cluster.capabilities.previews.connect.clientID
+				store:        "github-app"
+				appSecret:    previews.token.appSecret
+				keyName:      "privateKey"
+				oauthSecret:  "\(slug)-github-oauth"
+				oauthKeyName: "client-secret"
+				dir:          "/var/run/capabilities/github-app"
+			}
+
+			settings: {
+				for K, V in Cluster.capabilities.previews.connect if K != "clientID" {(K): V}
+				"projects": [for NAME, _ in atespaces if _mayPreview[NAME] != _|_ {NAME}]
+			}
+			_mayPreview: {
+				let O = Cluster.capabilities.offered["pull-request-previews"]
+				for NAME, _ in clusterProjects[Cluster.name]
+				if O.access != "Limited" || list.Contains([if O.access == "Limited" for P in O.projects {P}], NAME) {
+					(NAME): true
+				}
 			}
 		}
 	}
@@ -440,8 +526,9 @@ Capabilities: {
 	// component refuses a list here that is not theirs. The authenticator gives
 	// the console's forms the kinds that are here
 	// (PlatformAuthenticator.formChanges.kinds). A workload has no form, since a
-	// form cannot fill in its containers, and a preview has none, since each pull
-	// request gets one by itself.
+	// form cannot fill in its containers. A preview has none, since each pull
+	// request gets one by itself: the form of pull-request-previews connects a
+	// repository, where the cluster runs the program for it (repositories).
 	forms: {
 		if enabled {
 			let Kinds = {
@@ -452,6 +539,7 @@ Capabilities: {
 				"model-access":   "modelaccesses"
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
+			if repositories.enabled {"pull-request-previews": "previewrepositories"}
 		}
 	}
 }
