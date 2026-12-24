@@ -55,6 +55,9 @@ Capabilities: {
 			// The program that makes the Temporal namespace of a project
 			// (capabilities-temporal.cue).
 			temporal: "capabilities-temporal"
+			// The program that opens the hosts that a project may use for its pods.
+			// Nothing runs it yet.
+			hosts: "capabilities-hosts"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
