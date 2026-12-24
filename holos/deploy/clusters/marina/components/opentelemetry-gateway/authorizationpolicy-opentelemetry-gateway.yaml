@@ -1,0 +1,29 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: opentelemetry-gateway
+    namespace: opentelemetry-collector
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - '*'
+          to:
+            - operation:
+                ports:
+                    - "4317"
+                    - "4318"
+        - from:
+            - source:
+                notPrincipals:
+                    - '*'
+          to:
+            - operation:
+                ports:
+                    - "8888"
+                    - "8889"
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: opentelemetry-gateway

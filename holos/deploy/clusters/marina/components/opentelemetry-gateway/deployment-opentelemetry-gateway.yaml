@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    labels:
+        app.kubernetes.io/name: opentelemetry-gateway
+    name: opentelemetry-gateway
+    namespace: opentelemetry-collector
+spec:
+    replicas: 2
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: opentelemetry-gateway
+    template:
+        metadata:
+            annotations:
+                holos.run/config-sha256: 51ffb7c15111761ea7bf6a1787fad699edbb7251291d7e9d14ba7630c5c7c184
+            labels:
+                app.kubernetes.io/name: opentelemetry-gateway
+                istio.io/dataplane-mode: ambient
+        spec:
+            containers:
+                - args:
+                    - --config=/etc/opentelemetry-gateway/config.yaml
+                  env:
+                    - name: GOMEMLIMIT
+                      value: 400MiB
+                  image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+                  name: opentelemetry-gateway
+                  ports:
+                    - containerPort: 4317
+                      name: grpc
+                    - containerPort: 4318
+                      name: http
+                    - containerPort: 13133
+                      name: health
+                    - containerPort: 8888
+                      name: metrics
+                    - containerPort: 8889
+                      name: counts
+                  readinessProbe:
+                    httpGet:
+                        path: /
+                        port: health
+                  resources:
+                    limits:
+                        cpu: "1"
+                        memory: 512Mi
+                    requests:
+                        cpu: 50m
+                        memory: 128Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/opentelemetry-gateway
+                      name: config
+                      readOnly: true
+                    - mountPath: /etc/token-keys
+                      name: keys
+                      readOnly: true
+            securityContext:
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: opentelemetry-gateway
+            topologySpreadConstraints:
+                - labelSelector:
+                    matchLabels:
+                        app.kubernetes.io/name: opentelemetry-gateway
+                  maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: ScheduleAnyway
+            volumes:
+                - configMap:
+                    name: opentelemetry-gateway
+                  name: config
+                - configMap:
+                    items:
+                        - key: k8s.json
+                          path: k8s.json
+                        - key: ate.json
+                          path: ate.json
+                    name: token-keys
+                  name: keys

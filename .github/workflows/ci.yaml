@@ -626,8 +626,12 @@ jobs:
       # record gets, and that no line an app writes gives a record another
       # project (holos/components/opentelemetry-collector).
       # TestLogCollectorRotation checks that it reads what was written while it
-      # was down, in the files the kubelet renamed too. The program is
-      # cached by the image's digest, as the KRO controller job caches KRO's.
+      # was down, in the files the kubelet renamed too.
+      # TestTelemetryGateway checks the door for the projects' metrics and
+      # traces: its render, and with the same program and tokens that it signs,
+      # which tokens it takes, and that no field that a sender writes gives a
+      # record another project (holos/components/opentelemetry-gateway). The
+      # program is cached by the image's digest, as the KRO controller job caches KRO's.
       #
       # TestHarnessEntry checks that one entry in the list of harnesses is all
       # that a new harness takes, and that cue vet refuses an entry with a part
@@ -649,7 +653,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessWarnings$|TestNoHarnessByName$' ./holos/rendertest
 
   site-render:
     name: Site render

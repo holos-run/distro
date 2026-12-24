@@ -13,6 +13,7 @@ components:
   - victoria-logs
   - opentelemetry-collector
   - telemetry-reader
+  - opentelemetry-gateway
 projects:
   - name: Prometheus
     url: https://prometheus.io/
@@ -51,6 +52,12 @@ A project's owners and editors read the logs of their own project with one
 `kubectl` command, also those of an app that no longer runs. Kubernetes decides
 who may, by their role in the project, and nobody sees another project's lines.
 
+An app can also send metrics and traces of its own to one address in the cluster.
+The app proves who it is with a token that the cluster signed for it, and the
+platform writes the project's name on each record from that token, so no app can
+send as another project. The platform counts the records and does not keep them
+yet.
+
 ## How Holos delivers it
 
 Holos renders the Prometheus Operator, one Prometheus, one Alertmanager, and
@@ -76,6 +83,11 @@ rights that Kubernetes gives them. A project's people reach their own logs throu
 an API of the cluster: Kubernetes checks the person's role, and a small program
 then adds the project's name to each query, which nothing in the query can take
 away.
+
+A second collector, apart from the one for the logs, takes the metrics and the
+traces of the projects' apps. It refuses a request without a token that was signed
+for it alone, deletes every field in which a sender names a project or an app, and
+then writes both from the token.
 
 ## Evidence
 

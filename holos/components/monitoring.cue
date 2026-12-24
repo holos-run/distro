@@ -227,6 +227,36 @@ Monitoring: {
 		cutName: "^workload-.{30,}-[0-9a-f]{10}$"
 	}
 
+	// gateway is the door by which the projects' apps and agents send their own
+	// metrics and traces, on a cluster that names opentelemetry-gateway: the
+	// OpenTelemetry Collector once more, as a Deployment that no log passes
+	// through (components/opentelemetry-gateway). A sender needs a token that
+	// Kubernetes or Agent Substrate signed for host, and the project comes from it.
+	gateway: {
+		enabled: Takes["opentelemetry-gateway"]
+
+		name:      "opentelemetry-gateway"
+		namespace: logs.collector.namespace
+		labels: "app.kubernetes.io/name": name
+
+		// host is the name that a sender reaches it at, and the audience of the
+		// token.
+		host: "\(name).\(namespace).svc.\(Cluster.network.dnsDomain)"
+
+		// ports are OTLP's, over gRPC and over HTTP, and those of its health, of
+		// its own metrics and of the records it counts for each project.
+		ports: {
+			grpc:    4317
+			http:    4318
+			health:  13133
+			metrics: 8888
+			counts:  8889
+		}
+
+		// agentName is service.name on what a kagent agent sends.
+		agentName: "unknown_agent"
+	}
+
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
 	// slack or email, or none.
 	receiver: {

@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+    name: opentelemetry-gateway
+    namespace: opentelemetry-collector
+spec:
+    podMetricsEndpoints:
+        - interval: 30s
+          port: metrics
+        - interval: 30s
+          port: counts
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: opentelemetry-gateway
