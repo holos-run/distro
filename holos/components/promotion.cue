@@ -229,7 +229,12 @@ Promotion: {
 				role: "read"
 				secrets: [
 					{namespace: ArgoCD.namespace, format: "ArgoCD"},
-					{namespace: Kargo.sharedNamespace, format: "Kargo"},
+					// Kargo's, in the platform's own Project's namespace,
+					// so no other Project reads it, or in the chart's shared
+					// namespace until the cluster has moved
+					// (#Cluster.promotion.kargoCredential).
+					if Cluster.promotion.kargoCredential != "project" {namespace: Kargo.sharedNamespace, format: "Kargo"},
+					if Cluster.promotion.kargoCredential != "shared" {namespace: Promotion.kargo.project, format: "Kargo"},
 					// Kyverno's, for the policy that checks each
 					// Application's digest (policy, above), which reads
 					// credentials only in Kyverno's own namespace.
@@ -257,7 +262,11 @@ Promotion: {
 // Organization in Quay's namespace write one robot Secret, secret, into its
 // namespace, by that one name. A to entry without a name would let it write
 // any Secret there.
+//
+// wave is the grant's sync wave: before the rest of its component, unless the
+// component makes the namespace itself at a later one.
 #RobotGrant: {
+	wave: int | *-1
 	secret: {
 		namespace: string
 		name:      string
@@ -269,7 +278,7 @@ Promotion: {
 		metadata: {
 			name:      secret.name
 			namespace: secret.namespace
-			annotations: "argocd.argoproj.io/sync-wave": "-1"
+			annotations: "argocd.argoproj.io/sync-wave": "\(wave)"
 		}
 		spec: {
 			from: [{

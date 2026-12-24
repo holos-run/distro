@@ -251,13 +251,21 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 		}
 
 		// The grant that lets Quay's trusted Organization write its pull
-		// robot's Kargo credential into the chart's shared namespace, which
-		// every Project's Warehouses read (Promotion,
-		// components/promotion.cue). Here and not in the quay component,
-		// which syncs before the chart makes the namespace.
+		// robot's Kargo credential into the namespace of the platform's own
+		// Project, below, whose Warehouse reads it, and no other Project's
+		// (Promotion, components/promotion.cue). Here and not in the quay
+		// component, which syncs before this one makes the namespace, at
+		// wave 1, so the grant is at that wave too, after the namespace.
+		for O in Quay.organizations if O.rendered for R in O.robots for S in R.secrets
+		if S.namespace == Promotion.kargo.project {
+			ReferenceGrant: (S.name): (#RobotGrant & {secret: S, wave: 1}).grant
+		}
+		// The same into the chart's shared namespace, which every Project's
+		// Warehouses read, on a cluster whose credential has not moved
+		// (#Cluster.promotion.kargoCredential).
 		for O in Quay.organizations if O.rendered for R in O.robots for S in R.secrets
 		if S.namespace == K.sharedNamespace {
-			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
+			ReferenceGrant: "\(S.name)-shared": (#RobotGrant & {secret: S}).grant
 		}
 
 		// The cluster's own promotion, on a cluster that promotes
