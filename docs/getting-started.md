@@ -654,8 +654,10 @@ cluster up, and its ending prints the trust step.
 - **Your claim's quota.** On tidepool a claim's namespace may request 1 CPU
   and 256 MiB of memory in all, limit its pods to 1 GiB, and run 10 pods,
   and a container that states no resources gets 10m, 32 MiB and a 256 MiB
-  limit. A pod past that is refused with `exceeded quota:
-  platform-quota-ask-site-owners`; a claim asks for more, up to the
+  limit. It may also ask for 10 GiB of storage, and have one database cluster, two
+  buckets and two workloads. The quota is a little larger than this, and keeps the rest for one
+  restore of a database. A pod past that is refused with a message that names
+  `platform-quota-ask-site-owners`; a claim asks for more, up to the
   cluster's cap, with `quota` in its file (`holos/README.md`, A claim's
   quota).
 - **What sign-in keeps out.** A claim's route lets in its owners, editors and

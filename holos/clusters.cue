@@ -1617,7 +1617,9 @@ import (
 	//
 	// A claim's actors run in a worker pool's namespace, ate-workers, not in
 	// the claim's, so these bound what runs in the claim's namespace: its own
-	// manifests and its route's sign-in proxy.
+	// manifests and its route's sign-in proxy. An app on Agent Substrate runs
+	// there too, so the number of Workload objects times the most that one may
+	// ask for (capabilities.limits.workload) is what bounds those.
 	claimQuota: {
 		// default is the ResourceQuota's figures for a claim that asks for
 		// none (#Project.quota), and for each figure a claim leaves out.
@@ -1626,6 +1628,12 @@ import (
 			"requests.memory": _ | *"4Gi"
 			"limits.memory":   _ | *"8Gi"
 			pods:              _ | *20
+			// Three databases of the largest size
+			// (capabilities.limits.database).
+			"requests.storage":                        _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *3
+			"count/bucketclaims.objectstorage.k8s.io": _ | *5
+			"count/workloads.capabilities.holos.run":  _ | *10
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1636,6 +1644,27 @@ import (
 			"requests.memory": _ | *"8Gi"
 			"limits.memory":   _ | *"16Gi"
 			pods:              _ | *50
+			"requests.storage":                        _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *10
+			"count/bucketclaims.objectstorage.k8s.io": _ | *20
+			"count/workloads.capabilities.holos.run":  _ | *40
+		}
+		// restore is the room for one restore of a database, on top of each
+		// claim's figures: a restore makes a second Cluster beside the first, so
+		// a claim at its limit could not make one. The ResourceQuota is the
+		// figures and the room together, and says the room in its annotation
+		// holos.run/restore-room. The policies of the restore-room
+		// component keep it free: only a Cluster that recovers from a backup may
+		// use it (components/restore-room.cue). It is the largest database
+		// that a project may have (capabilities.limits.database), and a pod
+		// beside it for the job that brings the data back.
+		restore: proj.#Quota & {
+			"requests.cpu":                      _ | *"500m"
+			"requests.memory":                   _ | *"2Gi"
+			"limits.memory":                     _ | *"2Gi"
+			pods:                                _ | *2
+			"requests.storage":                  _ | *"20Gi"
+			"count/clusters.postgresql.cnpg.io": _ | *1
 		}
 		// containerDefaults are the LimitRange's defaults for a container
 		// that states no requests or no memory limit: request its default
@@ -1685,14 +1714,16 @@ import (
 }
 
 // #QuotaQuantity is a figure of a claim's quota as a number to compare by,
-// out: millicores for requests.cpu, MiB for a memory figure, and the count for
-// pods. canonical is the figure as the API server writes it back, the largest
+// out: millicores for requests.cpu, MiB for a figure of memory or storage, and the
+// count for pods and for the objects of a kind. canonical is the figure as the API server writes it back, the largest
 // unit that keeps it whole, 4 for 4000m and 1Gi for 1024Mi, which is what the
 // render writes, so the object Argo CD applies is the object it reads back.
 #QuotaQuantity: {
-	figure: "requests.cpu" | "requests.memory" | "limits.memory" | "pods"
+	figure: "requests.cpu" | "requests.memory" | "limits.memory" | "requests.storage" | "pods" | =~"^count/"
 	in:     _
-	if figure == "pods" {
+	let Bytes = figure == "requests.memory" || figure == "limits.memory" || figure == "requests.storage"
+	let Count = figure == "pods" || strings.HasPrefix(figure, "count/")
+	if Count {
 		out: in
 	}
 	if figure == "requests.cpu" {
@@ -1703,7 +1734,7 @@ import (
 			out: strconv.Atoi(in) * 1000
 		}
 	}
-	if figure == "requests.memory" || figure == "limits.memory" {
+	if Bytes {
 		if strings.HasSuffix(in, "Gi") {
 			out: strconv.Atoi(strings.TrimSuffix(in, "Gi")) * 1024
 		}
@@ -1713,17 +1744,45 @@ import (
 	}
 	out: int
 
-	if figure == "pods" {
-		canonical: "\(out)"
+	let F = figure
+	let N = out
+	canonical: (#QuotaCanonical & {figure: F, in: N}).out
+}
+
+// #QuotaCanonical writes a number of #QuotaQuantity, in, as the API server does.
+#QuotaCanonical: {
+	figure: string
+	in:     int
+	out:    string
+	if figure == "pods" || strings.HasPrefix(figure, "count/") {
+		out: "\(in)"
 	}
 	if figure == "requests.cpu" {
-		if mod(out, 1000) == 0 {canonical: "\(div(out, 1000))"}
-		if mod(out, 1000) != 0 {canonical: "\(out)m"}
+		if mod(in, 1000) == 0 {out: "\(div(in, 1000))"}
+		if mod(in, 1000) != 0 {out: "\(in)m"}
 	}
-	if figure == "requests.memory" || figure == "limits.memory" {
-		if mod(out, 1024) == 0 {canonical: "\(div(out, 1024))Gi"}
-		if mod(out, 1024) != 0 {canonical: "\(out)Mi"}
+	if figure == "requests.memory" || figure == "limits.memory" || figure == "requests.storage" {
+		if mod(in, 1024) == 0 {out: "\(div(in, 1024))Gi"}
+		if mod(in, 1024) != 0 {out: "\(in)Mi"}
 	}
+}
+
+// #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota, and the
+// value of its annotation holos.run/restore-room: figures, with the room for
+// one restore on top (#Cluster.claimQuota.restore), each as the API server writes
+// it back.
+#QuotaHard: {
+	figures: {...}
+	restore: {...}
+	let R = restore
+	hard: {
+		for K, V in figures {
+			let Own = (#QuotaQuantity & {figure: K, in: V}).out
+			if R[K] == _|_ {(K): (#QuotaCanonical & {figure: K, in: Own}).out}
+			if R[K] != _|_ {(K): (#QuotaCanonical & {figure: K, in: Own + (#QuotaQuantity & {figure: K, in: R[K]}).out}).out}
+		}
+	}
+	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
 }
 
 // #AlertReceiver is where the platform's alerts go (#Cluster.monitoring): slack,
@@ -2482,12 +2541,27 @@ clusters: tidepool: {
 			"requests.memory": "256Mi"
 			"limits.memory":   "1Gi"
 			pods:              10
+			"requests.storage":                        "10Gi"
+			"count/clusters.postgresql.cnpg.io":       1
+			"count/bucketclaims.objectstorage.k8s.io": 2
+			"count/workloads.capabilities.holos.run":  2
 		}
 		max: {
 			"requests.cpu":    "2"
 			"requests.memory": "512Mi"
 			"limits.memory":   "1536Mi"
 			pods:              20
+			"requests.storage":                        "20Gi"
+			"count/clusters.postgresql.cnpg.io":       2
+			"count/bucketclaims.objectstorage.k8s.io": 5
+			"count/workloads.capabilities.holos.run":  4
+		}
+		// A small database, since the worker has no room for more.
+		restore: {
+			"requests.cpu":     "100m"
+			"requests.memory":  "128Mi"
+			"limits.memory":    "512Mi"
+			"requests.storage": "5Gi"
 		}
 		containerDefaults: {
 			request: {cpu: "10m", memory: "32Mi"}

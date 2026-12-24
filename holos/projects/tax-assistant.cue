@@ -42,5 +42,9 @@ projects: "tax-assistant": {
 		"requests.cpu":    "4"
 		"requests.memory": "16Gi"
 		"limits.memory":   "24Gi"
+		// The workspace has a volume of 50 GiB, and each data layer of the
+		// previews a database and a cache of 1 GiB.
+		"requests.storage":                  "100Gi"
+		"count/clusters.postgresql.cnpg.io": 5
 	}
 }
