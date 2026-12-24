@@ -91,12 +91,27 @@ object. These are not held either:
 
 ## When a project needs a host
 
-The refusal names the host and what to do:
+On a cluster with the [platform broker](platform-broker.md), an owner of the project can approve most hosts. The refusal
+says so, and has the host, the kind and the name to ask with:
+
+```text
+The EgressPolicy payments of the project shop may not use the host api.payments.example.com, which nobody
+allowed for it. An owner of the project can approve it, on the page of the project in the Holos console or
+with an assistant that is connected to the console. Ask for the host api.payments.example.com for the
+EgressPolicy payments, and say why. Then write the object again.
+```
+
+An owner or an editor asks, in the section Outside hosts of the project's page or with the tool `request_host`.
+An owner answers there or with `approve_host`. You do nothing, and [your lists still win](#what-an-owner-can-approve).
+
+The refusal names you when no owner can approve the host, and on a cluster without the platform broker:
 
 ```text
 The EgressPolicy payments of the project shop may not use the host api.payments.example.com, which is
 on no list of the cluster. Ask your platform team to allow it for the project.
 ```
+
+Then, or to allow a host without an approval:
 
 1. Add the host to `allow` of the project. Use `allow` of the cluster only for a host that each project may reach.
 2. Render, review and merge.
@@ -115,6 +130,9 @@ name. An owner cannot approve:
 - a host that you deny, for all projects or for theirs
 - a host of a model provider, or any host for a `ModelConfig` or a `ModelProviderConfig`
 - a name in the cluster, an address or a wildcard
+
+Tell the owners what an approval means: the app can then send any of its data to the host, and nothing here reads
+what it sends. The console says so before an owner approves.
 
 An approval of the kind `Pod` names the pods with that value of the label `app.kubernetes.io/name`. No rule here
 reads it, since a pod names no host.
