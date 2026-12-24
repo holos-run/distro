@@ -1548,6 +1548,16 @@ empty name:
 curl -sk https://localhost:9428/select/logsql/query --data-urlencode 'query=_time:1d | stats by ("resource.attribute.holos.project") count() records, sum_len(_msg) bytes | sort by (bytes) desc'
 ```
 
+Who calls the pods of each claimed project from outside its namespace, with the
+port and the caller's identity, from ztunnel's log of connections and its
+metrics. It only reads, and says how far back the log goes and what it cannot
+see (`cmd/project-callers`, header). Run it from the repository root, with no
+port-forward of your own:
+
+```sh
+go run ./cmd/project-callers -since 7d
+```
+
 #### Bumping the logs
 
 Set the cluster's `victoriaLogs` or `openTelemetryCollector` pin to the new
