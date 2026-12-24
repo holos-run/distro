@@ -870,8 +870,10 @@ jobs:
       # setup-envtest's kube-apiserver, and sees a project's root stay ACTIVE
       # and still be deleted whole (docs/platform-broker.md, Uninstall). It
       # runs on every change: a CRD of a child's kind, KRO's pin or a policy
-      # can break a root too. KRO_CONTROLLER_ENVTEST=1 makes anything missing
-      # a failure rather than a skip.
+      # can break a root too. TestMaintenanceWindows makes, changes and
+      # deletes an object of the example capability there
+      # (docs/your-own-capability.md). KRO_CONTROLLER_ENVTEST=1 makes anything
+      # missing a failure rather than a skip.
       #
       # The controller binary the test extracts is cached by the digest of
       # the image this commit pins, the key, and restored from any earlier
@@ -896,7 +898,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run TestHolosBrokerUninstall ./holos/rendertest
+          go test -count=1 -v -run 'TestHolosBrokerUninstall|TestMaintenanceWindows' ./holos/rendertest
 
   docs:
     name: Docs

@@ -216,6 +216,8 @@ cluster: api.holos.run/staticsites get,list,watch
 cluster: api.holos.run/staticsites list
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
+cluster: example.holos.run/maintenancewindows get,list,watch
+cluster: example.holos.run/maintenancewindows list
 cluster: namespaces get,patch
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: rbac.authorization.k8s.io/clusterroles delete
@@ -239,14 +241,15 @@ Admission policies hold five of these to less than RBAC can say:
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
-nothing. The two `staticsites` lines come from the capability `static-sites`. The
-one with `list` alone is there for each kind that a capability offers, so that the
-broker can [count its objects](#how-many-objects-each-project-made). The other is
-there for each kind that a capability
-[lists in the console](#what-a-project-made). The `holos-api` line is there only
-where the cluster runs the Holos API, and the `istio-ingress` line only where it
-has [static sites](static-sites.md). Where `constrainedImpersonation` is `false`,
-the broker may also create roots.
+nothing. The two `staticsites` lines come from the capability `static-sites`, and
+the two `maintenancewindows` lines from the [example](your-own-capability.md) of a
+capability of your own. Of each pair, the one with `list` alone is there for each
+kind that a capability offers, so that the broker can [count its
+objects](#how-many-objects-each-project-made). The other is there for each kind that
+a capability [lists in the console](#what-a-project-made). The `holos-api` line is
+there only where the cluster runs the Holos API, and the `istio-ingress` line only
+where it has [static sites](static-sites.md). Where `constrainedImpersonation` is
+`false`, the broker may also create roots.
 
 The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)

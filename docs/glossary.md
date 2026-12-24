@@ -191,6 +191,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   ([Capabilities that a project uses with an object](project-capabilities.md)),
   which renders a `Capability` object of `api.holos.run/v1alpha1`. The object says which projects
   it is available to and whether it is on by default, and the cluster enforces that.
+  [Offer a capability of your own](your-own-capability.md) says how to make one.
 
 **person**, **people collection**
 : A CUE collection in `holos/people/`, keyed by email, each person with a required `clusterSelector`.

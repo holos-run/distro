@@ -173,11 +173,23 @@ KRO: {
 	}]])
 
 	// platformCRDs are the CRDs KRO generates for the platform's
-	// definitions, beside the providers' (providerCRDs): the Coder workspace's, on a
-	// cluster that names coder, the HolosAgent's, on a cluster that runs
-	// KRO, and the ProjectRoot's, on a cluster that names console-project-root.
+	// definitions, beside the providers' (providerCRDs): the Coder workspace's,
+	// on a cluster that names coder, the HolosAgent's, on a cluster that runs
+	// KRO, the ProjectRoot's, on a cluster that names console-project-root, and
+	// the platform team's own (teamCRDs).
 	// kro-crd-guard admits them with providerCRDs.
-	platformCRDs: [if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}, if ProjectRoot.enabled {ProjectRoot.crd}]
+	platformCRDs: list.Concat([
+		[if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}, if ProjectRoot.enabled {ProjectRoot.crd}],
+		[for CRD, _ in teamCRDs {CRD}],
+	])
+
+	// teamCRDs are the CRDs KRO generates for the definitions of the platform
+	// team's own capabilities, <plural>.<group>, which platformCRDs adds
+	// (docs/your-own-capability.md). The file that names a capability's kind
+	// adds its CRD here where the cluster takes the component, as
+	// components/maintenance-windows.cue does. Without it KRO cannot make the
+	// kind, and the definition says that it is refused.
+	teamCRDs: [=~"^[a-z][a-z0-9]*([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"]: true
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get, and,

@@ -38,6 +38,8 @@ Climb it one rung at a time:
   what capabilities and controls stand on.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.
+- [Offer a capability of your own](your-own-capability.md) takes something that
+  your team built, and lets projects find it and use it.
 - [Keep a project's resources in git](project-git.md) says how a project's
   owners sync its resources from a repository, and how to allow it.
 - [Glossary](glossary.md) defines the distro's own words.
