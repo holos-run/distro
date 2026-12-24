@@ -1,0 +1,239 @@
+apiVersion: v1
+data:
+    config.yaml: |
+        extensions:
+          health_check:
+            endpoint: "0.0.0.0:13133"
+          oidc:
+            attribute: authorization
+            providers:
+              - issuer_url: https://api.marina.bank.internal:6443
+                audience: opentelemetry-gateway.opentelemetry-collector.svc.cluster.local
+                public_keys_file: /etc/token-keys/k8s.json
+              - issuer_url: https://idp.ate-system.svc
+                audience: opentelemetry-gateway.opentelemetry-collector.svc.cluster.local
+                public_keys_file: /etc/token-keys/ate.json
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: "0.0.0.0:4317"
+                auth:
+                  authenticator: oidc
+                max_recv_msg_size_mib: 4
+              http:
+                endpoint: "0.0.0.0:4318"
+                auth:
+                  authenticator: oidc
+                max_request_body_size: 4194304
+        processors:
+          memory_limiter:
+            check_interval: 1s
+            limit_percentage: 75
+            spike_limit_percentage: 15
+          transform/claim:
+            error_mode: propagate
+            trace_statements:
+              - context: resource
+                statements:
+                  - delete_matching_keys(resource.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[pP][oO][dD][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[pP][oO][dD][^a-zA-Z0-9]+[uU][iI][dD]|[nN][aA][mM][eE][sS][pP][aA][cC][eE][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD]|[tT][rR][aA][cC][eE][^a-zA-Z0-9]+[iI][dD]|[sS][pP][aA][nN][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(resource.attributes, "^service$$") where IsMap(resource.attributes["service"])
+                  - delete_matching_keys(resource.attributes, "^client$$") where IsMap(resource.attributes["client"])
+                  - delete_matching_keys(resource.attributes, "^client[.]service$$") where IsMap(resource.attributes["client.service"])
+                  - delete_matching_keys(resource.attributes, "^user$$") where IsMap(resource.attributes["user"])
+                  - set(resource.attributes["k8s.namespace.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^actor/(?P<p>[^/]+)/")["p"]) where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(resource.attributes["service.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^actor/[^/]+/(?P<a>[^/]+)$$")["a"]) where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(resource.attributes["k8s.namespace.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:(?P<p>[^:]+):")["p"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$")
+                  - set(resource.attributes["k8s.pod.name"], otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"]["name"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"] != nil
+                  - set(resource.attributes["k8s.pod.uid"], otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"]["uid"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"] != nil
+              - context: scope
+                statements:
+                  - delete_matching_keys(scope.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD]|[tT][rR][aA][cC][eE][^a-zA-Z0-9]+[iI][dD]|[sS][pP][aA][nN][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(scope.attributes, "^service$$") where IsMap(scope.attributes["service"])
+                  - delete_matching_keys(scope.attributes, "^client$$") where IsMap(scope.attributes["client"])
+                  - delete_matching_keys(scope.attributes, "^client[.]service$$") where IsMap(scope.attributes["client.service"])
+                  - delete_matching_keys(scope.attributes, "^user$$") where IsMap(scope.attributes["user"])
+              - context: span
+                statements:
+                  - set(span.cache["person"], span.attributes["user.id"]) where IsString(span.attributes["user.id"]) and IsMatch(span.attributes["user.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$$")
+                  - delete_matching_keys(span.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(span.attributes, "^service$$") where IsMap(span.attributes["service"])
+                  - delete_matching_keys(span.attributes, "^client$$") where IsMap(span.attributes["client"])
+                  - delete_matching_keys(span.attributes, "^client[.]service$$") where IsMap(span.attributes["client.service"])
+                  - delete_matching_keys(span.attributes, "^user$$") where IsMap(span.attributes["user"])
+                  - set(span.attributes["user.id"], span.cache["person"]) where span.cache["person"] != nil
+              - context: spanevent
+                statements:
+                  - set(spanevent.cache["person"], spanevent.attributes["user.id"]) where IsString(spanevent.attributes["user.id"]) and IsMatch(spanevent.attributes["user.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$$")
+                  - delete_matching_keys(spanevent.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(spanevent.attributes, "^service$$") where IsMap(spanevent.attributes["service"])
+                  - delete_matching_keys(spanevent.attributes, "^client$$") where IsMap(spanevent.attributes["client"])
+                  - delete_matching_keys(spanevent.attributes, "^client[.]service$$") where IsMap(spanevent.attributes["client.service"])
+                  - delete_matching_keys(spanevent.attributes, "^user$$") where IsMap(spanevent.attributes["user"])
+                  - set(spanevent.attributes["user.id"], spanevent.cache["person"]) where spanevent.cache["person"] != nil
+            metric_statements:
+              - context: resource
+                statements:
+                  - delete_matching_keys(resource.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[pP][oO][dD][^a-zA-Z0-9]+[nN][aA][mM][eE]|[kK][88][sS][^a-zA-Z0-9]+[pP][oO][dD][^a-zA-Z0-9]+[uU][iI][dD]|[nN][aA][mM][eE][sS][pP][aA][cC][eE][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD]|[tT][rR][aA][cC][eE][^a-zA-Z0-9]+[iI][dD]|[sS][pP][aA][nN][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(resource.attributes, "^service$$") where IsMap(resource.attributes["service"])
+                  - delete_matching_keys(resource.attributes, "^client$$") where IsMap(resource.attributes["client"])
+                  - delete_matching_keys(resource.attributes, "^client[.]service$$") where IsMap(resource.attributes["client.service"])
+                  - delete_matching_keys(resource.attributes, "^user$$") where IsMap(resource.attributes["user"])
+                  - set(resource.attributes["k8s.namespace.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^actor/(?P<p>[^/]+)/")["p"]) where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(resource.attributes["service.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^actor/[^/]+/(?P<a>[^/]+)$$")["a"]) where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+                  - set(resource.attributes["k8s.namespace.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:(?P<p>[^:]+):")["p"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$")
+                  - set(resource.attributes["k8s.pod.name"], otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"]["name"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"] != nil
+                  - set(resource.attributes["k8s.pod.uid"], otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"]["uid"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and otelcol.client.auth.attributes["claims.kubernetes.io"]["pod"] != nil
+              - context: scope
+                statements:
+                  - delete_matching_keys(scope.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD]|[tT][rR][aA][cC][eE][^a-zA-Z0-9]+[iI][dD]|[sS][pP][aA][nN][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(scope.attributes, "^service$$") where IsMap(scope.attributes["service"])
+                  - delete_matching_keys(scope.attributes, "^client$$") where IsMap(scope.attributes["client"])
+                  - delete_matching_keys(scope.attributes, "^client[.]service$$") where IsMap(scope.attributes["client.service"])
+                  - delete_matching_keys(scope.attributes, "^user$$") where IsMap(scope.attributes["user"])
+              - context: datapoint
+                statements:
+                  - delete_matching_keys(datapoint.attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD]|[tT][rR][aA][cC][eE][^a-zA-Z0-9]+[iI][dD]|[sS][pP][aA][nN][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(datapoint.attributes, "^service$$") where IsMap(datapoint.attributes["service"])
+                  - delete_matching_keys(datapoint.attributes, "^client$$") where IsMap(datapoint.attributes["client"])
+                  - delete_matching_keys(datapoint.attributes, "^client[.]service$$") where IsMap(datapoint.attributes["client.service"])
+                  - delete_matching_keys(datapoint.attributes, "^user$$") where IsMap(datapoint.attributes["user"])
+              - context: exemplar
+                statements:
+                  - delete_matching_keys(exemplar.filtered_attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
+                  - delete_matching_keys(exemplar.filtered_attributes, "^service$$") where IsMap(exemplar.filtered_attributes["service"])
+                  - delete_matching_keys(exemplar.filtered_attributes, "^client$$") where IsMap(exemplar.filtered_attributes["client"])
+                  - delete_matching_keys(exemplar.filtered_attributes, "^client[.]service$$") where IsMap(exemplar.filtered_attributes["client.service"])
+                  - delete_matching_keys(exemplar.filtered_attributes, "^user$$") where IsMap(exemplar.filtered_attributes["user"])
+          k8s_attributes:
+            auth_type: serviceAccount
+            wait_for_metadata: true
+            wait_for_metadata_timeout: 60s
+            extract:
+              metadata:
+                - service.name
+              labels:
+                - from: namespace
+                  key: holos.run/project
+                  tag_name: namespace.project
+              otel_annotations: false
+            pod_association:
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.uid
+          transform/project:
+            error_mode: propagate
+            trace_statements:
+              - context: resource
+                statements:
+                  - set(resource.attributes["holos.project"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil and resource.attributes["namespace.project"] == resource.attributes["k8s.namespace.name"]
+                  - set(resource.attributes["service.namespace"], resource.attributes["holos.project"]) where resource.attributes["holos.project"] != nil
+                  - set(resource.attributes["service.name"], "unknown_agent") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$") and IsMatch(resource.attributes["service.name"], "^session-")
+                  - replace_pattern(resource.attributes["service.name"], "^workload-", "") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$") and not IsMatch(resource.attributes["service.name"], "^workload-.{30,}-[0-9a-f]{10}$$")
+                  - set(resource.attributes["service.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], ":(?P<a>[^:]+)$$")["a"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and resource.attributes["service.name"] == nil
+                  - delete_key(resource.attributes, "namespace.project")
+                  - delete_key(resource.attributes, "k8s.pod.uid")
+                  - delete_key(resource.attributes, "k8s.namespace.name") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+            metric_statements:
+              - context: resource
+                statements:
+                  - set(resource.attributes["holos.project"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil and resource.attributes["namespace.project"] == resource.attributes["k8s.namespace.name"]
+                  - set(resource.attributes["service.namespace"], resource.attributes["holos.project"]) where resource.attributes["holos.project"] != nil
+                  - set(resource.attributes["service.name"], "unknown_agent") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$") and IsMatch(resource.attributes["service.name"], "^session-")
+                  - replace_pattern(resource.attributes["service.name"], "^workload-", "") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$") and not IsMatch(resource.attributes["service.name"], "^workload-.{30,}-[0-9a-f]{10}$$")
+                  - set(resource.attributes["service.name"], ExtractPatterns(otelcol.client.auth.attributes["subject"], ":(?P<a>[^:]+)$$")["a"]) where otelcol.client.auth.attributes["claims.iss"] == "https://api.marina.bank.internal:6443" and IsMatch(otelcol.client.auth.attributes["subject"], "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[^:/]+$$") and resource.attributes["service.name"] == nil
+                  - delete_key(resource.attributes, "namespace.project")
+                  - delete_key(resource.attributes, "k8s.pod.uid")
+                  - delete_key(resource.attributes, "k8s.namespace.name") where otelcol.client.auth.attributes["claims.iss"] == "https://idp.ate-system.svc" and IsMatch(otelcol.client.auth.attributes["subject"], "^actor/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$$")
+              - context: datapoint
+                statements:
+                  - set(datapoint.attributes["holos.project"], resource.attributes["holos.project"]) where resource.attributes["holos.project"] != nil
+                  - set(datapoint.attributes["service.name"], resource.attributes["service.name"]) where resource.attributes["service.name"] != nil
+          filter/proven:
+            error_mode: propagate
+            traces:
+              span:
+                - resource.attributes["holos.project"] == nil
+            metrics:
+              datapoint:
+                - resource.attributes["holos.project"] == nil
+          transform/counts:
+            error_mode: propagate
+            metric_statements:
+              - context: resource
+                statements:
+                  - keep_keys(resource.attributes, [])
+              - context: datapoint
+                statements:
+                  - set(datapoint.start_time, Now())
+                  - set(datapoint.time, Now())
+          batch:
+            timeout: 1s
+          delta_to_cumulative:
+            max_stale: 1h
+        connectors:
+          count:
+            spans:
+              telemetry.received.spans:
+                description: Spans that a project's apps and agents sent.
+                attributes:
+                  - key: holos.project
+            datapoints:
+              telemetry.received.datapoints:
+                description: Data points of metrics that a project's apps and agents sent.
+                attributes:
+                  - key: holos.project
+        exporters:
+          prometheus:
+            endpoint: "0.0.0.0:8889"
+            metric_expiration: 1h
+        service:
+          extensions:
+            - health_check
+            - oidc
+          pipelines:
+            traces:
+              receivers:
+                - otlp
+              processors:
+                - memory_limiter
+                - transform/claim
+                - k8s_attributes
+                - transform/project
+                - filter/proven
+              exporters:
+                - count
+            metrics:
+              receivers:
+                - otlp
+              processors:
+                - memory_limiter
+                - transform/claim
+                - k8s_attributes
+                - transform/project
+                - filter/proven
+              exporters:
+                - count
+            metrics/counts:
+              receivers:
+                - count
+              processors:
+                - batch
+                - transform/counts
+                - delta_to_cumulative
+              exporters:
+                - prometheus
+          telemetry:
+            logs:
+              encoding: json
+            metrics:
+              readers:
+                - pull:
+                    exporter:
+                      prometheus:
+                        host: 0.0.0.0
+                        port: 8888
+kind: ConfigMap
+metadata:
+    name: opentelemetry-gateway
+    namespace: opentelemetry-collector

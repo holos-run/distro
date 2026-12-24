@@ -1,0 +1,53 @@
+apiVersion: v1
+data:
+    limits.json: |-
+        {
+          "quota": "platform-quota-ask-site-owners",
+          "figures": {
+            "requests.cpu": {
+              "default": "2",
+              "maximum": "4",
+              "restore": "500m"
+            },
+            "requests.memory": {
+              "default": "4Gi",
+              "maximum": "16Gi",
+              "restore": "2Gi"
+            },
+            "limits.memory": {
+              "default": "8Gi",
+              "maximum": "24Gi",
+              "restore": "2Gi"
+            },
+            "pods": {
+              "default": "20",
+              "maximum": "50",
+              "restore": "2"
+            },
+            "requests.storage": {
+              "default": "60Gi",
+              "maximum": "200Gi",
+              "restore": "20Gi"
+            },
+            "count/clusters.postgresql.cnpg.io": {
+              "default": "3",
+              "maximum": "10",
+              "restore": "1"
+            },
+            "count/bucketclaims.objectstorage.k8s.io": {
+              "default": "5",
+              "maximum": "20"
+            },
+            "count/workloads.capabilities.holos.run": {
+              "default": "10",
+              "maximum": "40"
+            }
+          }
+        }
+kind: ConfigMap
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-limits
+    namespace: holos-broker

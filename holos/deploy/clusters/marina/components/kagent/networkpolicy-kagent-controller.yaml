@@ -26,6 +26,12 @@ spec:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: kagent-a2a
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: caller-lookup
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: caller-lookup
     ports:
     - port: 8083
       protocol: TCP

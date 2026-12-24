@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.1ff55c9
-    helm.sh/chart: kagent-0.0.0-holos.20261224.1ff55c9
+    app.kubernetes.io/version: 0.0.0-holos.20261224.7eaadfd
+    helm.sh/chart: kagent-0.0.0-holos.20261224.7eaadfd
   name: kagent-ui
   namespace: kagent
 spec:
@@ -20,8 +20,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: 2112f37d277028b645ee048c5cc94197d05d9dc50bc5edf7e4f70b663b3ea723
-        checksum/ui-config: 6959b4d4142e39ba84e653f63aade9422144a2c2a930b7348c267b19fa4169d1
+        checksum/configmap: ef9ea38d374797ef7e1446265cef01fe2bd30639c3e8defc5ad92be9f90fc40b
+        checksum/ui-config: 8f2549e49a7e018f6a5eac4e2fcafde0d0dc4c752ab3076c3003517f43521091
       labels:
         app.kubernetes.io/component: ui
         app.kubernetes.io/instance: kagent
@@ -31,7 +31,7 @@ spec:
       - envFrom:
         - configMapRef:
             name: kagent-ui
-        image: ghcr.io/holos-run/kagent/ui:0.0.0-holos.20261224.1ff55c9@sha256:30686e9e3a105053c5c5b78b92c673f762660ec54b5fd51ec5995799199da2d5
+        image: ghcr.io/holos-run/kagent/ui:0.0.0-holos.20261224.7eaadfd@sha256:136de5bd14facc313f8068fb09c1bfb8a6a3ff97c6193cfb8c7cc7d751ac1d36
         imagePullPolicy: IfNotPresent
         name: ui
         ports:

@@ -6,20 +6,21 @@ docsite: false
 # Capabilities that a project uses with an object
 
 This page is for a platform owner. It says how a cluster offers a project a
-workload, a database, a cache, a bucket, a search index, the use of a model or
-a preview of a pull request, who may use each, and how to limit them. It is
-part of the Capabilities_And_Controls planning project.
+workload, a database, a cache, a bucket, a search index, the use of a model, a
+namespace on Temporal or a preview of a pull request, who may use each, and how to
+limit them. It is part of the Capabilities_And_Controls planning project.
 
 A project asks for one with an object of the group `capabilities.holos.run` in
 its own namespace, with `kubectl`, in Git or with the tools of the cluster's
 connector, and reads the result from the object's status. No object names what
 makes it real. That is the provider, which the platform owner picks here.
 
-**Each has a provider**, on marina, in `capability-lab` alone ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
+**Each has a provider**, on marina, in `capability-lab` and `tax-assistant` ([Workloads on Agent Substrate](#workloads-on-agent-substrate),
 [Databases and caches in the cluster](#databases-and-caches-in-the-cluster),
 [Buckets in the cluster](#buckets-in-the-cluster),
 [Search indexes in the cluster](#search-indexes-in-the-cluster),
 [Models through a gateway](#models-through-a-gateway),
+[Temporal namespaces](#temporal-namespaces),
 [Previews of pull requests](#previews-of-pull-requests)).
 
 | Capability | Kind | Short name |
@@ -30,6 +31,7 @@ makes it real. That is the provider, which the platform owner picks here.
 | `buckets` | `Bucket` | `hbucket` |
 | `search-indexes` | `SearchIndex` | `hsearch` |
 | `model-access` | `ModelAccess` | `hmodel` |
+| `temporal` | `TemporalNamespace` | `htemporal` |
 | `pull-request-previews` | `Preview`, `PreviewRepository` | `hpreview`, `hpreviewrepo` |
 
 Say the group in full in a script, such as `databases.capabilities.holos.run`:
@@ -77,13 +79,15 @@ The console lists what a project made with each capability, for the members of
 the project: the name, the state and the age. A preview also has a link to its
 URL and one to its pull request, by repository and number. An owner or an editor
 can make a database, a cache, a bucket, a search index or a model access there with
-a form, and change the size of the first two and of a search index.
+a form, and change the size of the first two and of a search index. An owner can
+make the project's Temporal namespace, and change its retention.
 
 - **Nothing else leaves the cluster.** The broker reports the fields that a list or a
   form names. None is a connection, a reference to a Secret or a message, so the
   reason of a failure is only in `.status.message` on the cluster.
 - **A form offers only what the cluster takes**: the sizes up to its limit, its version
-  of PostgreSQL, and the model providers that some project may use.
+  of PostgreSQL, the model providers that some project may use, and the retentions up
+  to its limit.
 - **The change is the person's own.** The project's roles, the limits and the admission
   rules decide, as they do for `kubectl`.
 - **A workload and a preview have no form.** A form cannot fill in the containers of a
@@ -115,6 +119,9 @@ capability to nobody. `Open` offers it to every project. The entry renders a
 The rule is there for each capability, offered or not. To take one away, set
 `access: "Withdrawn"`, and remove the entry when no project has an object.
 
+A capability whose controller needs something in each project, as agents do, has a kit
+([Set up a project when it turns a capability on](project-kits.md)).
+
 ## Limits
 
 `capabilities: limits` are the most that one object may ask for. They hold for
@@ -126,6 +133,7 @@ everyone who writes one, a controller and Argo CD too.
 | `workload.imagePrefixes` | the starts of the images that a Workload may run. With none, it runs none |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
+| `temporalNamespace.retentionDays` | how long a `TemporalNamespace` may keep the history of a closed workflow, 30 days unless set |
 | `modelAccess.modelProviders` | the model providers that a `ModelAccess` may name. It comes from `capabilities: models` |
 
 A refusal says the limit. A smaller limit stops nothing that is there: a write
@@ -140,8 +148,9 @@ lists, with those of every other kind ([Hosts outside the cluster](outside-hosts
 ## Who may write them
 
 The kinds add to the `edit`, `admin` and `view` roles of Kubernetes, so a
-project's editors and owners write them and its viewers read them. Nobody in a
-project writes a status.
+project's editors and owners write them and its viewers read them. Only an owner
+writes a `PreviewRepository` or a `TemporalNamespace`. Nobody in a project writes a
+status.
 
 ## Workloads on Agent Substrate
 
@@ -529,10 +538,10 @@ kubectl -n agentgateway port-forward deploy/agentgateway 15020 &
 curl -s localhost:15020/metrics | grep -E '^agentgateway_gen_ai_client_token_usage_sum'
 ```
 
-The label `holos_project` is the project, `client_service_name` is the workload, and
-`gen_ai_token_type` says input or output. An agent of kagent has no name here yet, so
-its label is empty. Its log has a line for each request, with the project
-(`holos.project`), the workload (`client.service.name`), its actor on Agent Substrate
+The label `holos_project` is the project, `client_service_name` is the workload or the
+kagent agent, and `gen_ai_token_type` says input or output. Its log has a line for each
+request, with the project (`holos.project`), the workload or the agent
+(`client.service.name`), its actor on Agent Substrate
 (`ate.actor.name`), the model and the tokens. The text of a prompt or of an answer is
 not in it. For a call that failed it has the `reason` and not the whole error, which
 can quote the prompt:
@@ -540,6 +549,36 @@ can quote the prompt:
 ```bash
 kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep gen_ai
 ```
+
+**The name of the caller** is not in every token. kagent runs each session of an agent as
+an actor of its own, and the actor's name of a workload with a long name is cut. On a
+cluster that names the component `caller-lookup`, the gateway asks that service, which
+asks kagent, or lists the project's workloads. It remembers the name while the token is
+valid. The first call of a session waits for it, 1.5 seconds at most. After a fault, the
+session's calls do not wait again for 10 seconds.
+
+Without an answer the call goes on, and the name is empty. So an empty name can be a
+fault of the lookup, and is no proof that an agent did not call. The alert
+`CallersHaveNoName` fires when a tenth of the lookups fail. The service's log has the
+reason of each caller without a name. When the gateway cannot reach the service, only
+the gateway's log says so:
+
+```bash
+kubectl -n caller-lookup logs deploy/caller-lookup --since 1h
+kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep ext_authz
+```
+
+A workload with a cut name has its whole name here, and the cut one in its own records.
+Join the two by `ate.actor.name`.
+
+To take a new version, push the image from a clone of holos-run/capabilities with
+`TARGET=caller-lookup`, and set `callerLookup` in the cluster's pins to its tag and
+digest.
+
+A workload and an agent of one name are one in these records. To give another shared
+service the names, add its ServiceAccount to `CallerLookup.callers`
+(`holos/components/caller-lookup.cue`). It speaks Envoy's external authorization, and
+its answer has `name`, `kind` and `project`.
 
 **A new key** needs no restart. Change the platform's Secret. The gateway has it
 within an hour and a few minutes, so keep the old key good until then. A change to the
@@ -567,9 +606,75 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | The app gets 403 | the project is not listed for the model, or the path is not one of the two |
 | The app gets 400, and the error names an image, a file, a tool or a field | What is refused, above. `holos.refused` in the gateway's log has the reason |
 | The model answers that a number is missing | `holos.masked` in the gateway's log. The number was masked |
+| An agent's calls have no `client.service.name` | `caller-lookup`, above. A session of another audience than `kagent-agent-info` has no name |
 | The app gets 404 | no project of the cluster has the model |
 | The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |
 | The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |
+
+## Temporal namespaces
+
+With `provider: "temporal"`, an owner of a project makes its namespace on the cluster's
+[Temporal](https://docs.temporal.io) with a `TemporalNamespace`, and no change in Git by
+the platform team:
+
+```yaml
+apiVersion: capabilities.holos.run/v1alpha1
+kind: TemporalNamespace
+metadata:
+  name: my-project
+  namespace: my-project
+spec:
+  retention: 7d
+  searchAttributes:
+    - {name: CustomerId, type: Keyword}
+```
+
+A project has one, named for the project. It does not choose the server: it is on the
+test instance, `temporal-test`. The object works the same in a project that is claimed in
+Git and in one that is claimed in the console, and an owner may keep it in Git
+([Keep a project's resources in git](project-git.md)).
+
+**To turn it on**, set `capabilities.temporal` in the cluster's pin to the image of
+`capabilities-temporal`, and `provider` of `temporal` to `temporal`. The render refuses one
+without the other. It also refuses a cluster without `temporal-test`, the system instance
+of Temporal, Temporal's worker controller or `capabilities-projects`.
+
+**What the project gets:**
+
+| What | Name | For |
+| --- | --- | --- |
+| The Temporal namespace | the project's | its workflows and their history |
+| Roles on it | | owners and editors `write`, viewers `read`. Nobody has `admin`, which could delete the namespace past the object |
+| `ServiceAccount` | `temporal-worker` | the workers. A pod with it mounts a projected token for the audience in the status |
+| `Connection` | `temporal` | Temporal's worker controller |
+| `Secret` | `temporal-worker-token` | the `Connection`, which reads a token only from a Secret. The program renews the token |
+
+The status says where to connect, inside the cluster and from outside it.
+
+**The program** is `capabilities-temporal`. It calls the server's internal frontend, which
+asks for no token and lets its callers do everything. So it is a program apart, in a
+namespace that nobody reaches, and the mesh lets it alone in there beside the server's
+own. Its rights in a project come with the capability's
+[kit](project-kits.md), and it has none in another.
+
+**A delete** takes the workflows and their history away for good. The server first
+refuses each new workflow. The object then stays until no workflow is open, and
+`.status.message` says how many are. The schedules go too, and are not counted. When the
+whole project is deleted, nothing waits: its workers and its people's roles go at the same
+time, so nobody could end a workflow. Deleting the object is the only way to delete
+the namespace.
+
+**While the program does not run**, all that is there works on, but the token in the
+Secret, which lives four hours, is not renewed. A worker's own token is not the program's.
+
+| What you see | Look at |
+| --- | --- |
+| No state | `kubectl -n capabilities-temporal logs deploy/capabilities-temporal` |
+| `Creating`, `Retrying` | the message. The program tries again by itself. When it says `forbidden`, the kit is not there yet: `kubectl -n capabilities-projects logs deploy/capabilities-projects` |
+| `Creating`, `WaitingForRoles` | `kubectl get groupattributes.keycloak.holos.run -n my-project` |
+| `Failed`, `NamespaceTaken` | the server has a namespace of that name that was made for another object. Read its history before you delete it |
+| `Failed`, `NameTaken` | somebody else made an object with a name of the table above. Delete it, and the program makes its own |
+| `Failed`, `SearchAttributeDiffers` | an attribute is there with another type. Temporal cannot change it: use another name |
 
 ## Previews of pull requests
 
@@ -582,7 +687,8 @@ people who work on the app.
 
 ## Update the version
 
-1. Where the controller, the worker or `capabilities-repositories` changes too, push its
+1. Where the controller, the worker, `capabilities-repositories` or `capabilities-temporal`
+   changes too, push its
    image and set its pin.
 2. Copy the new commit's `config/` into the site directory with
    `cue/components/capabilities/vendor.sh <capabilities clone> <commit>`.

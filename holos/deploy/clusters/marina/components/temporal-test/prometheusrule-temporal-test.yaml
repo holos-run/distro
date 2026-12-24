@@ -1,0 +1,68 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: temporal-test
+  namespace: temporal-test
+spec:
+  groups:
+  - name: temporal-test
+    rules:
+    - alert: TemporalDown
+      annotations:
+        description: '{{ $labels.deployment }} has no pod that is ready. Workflows
+          of the projects that use temporal-test do not run.'
+        summary: A service of temporal-test is down.
+      expr: kube_deployment_status_replicas_available{namespace="temporal-test",deployment=~"temporal-test-(frontend|history|matching|worker)"}
+        < 1
+      for: 5m
+      labels:
+        severity: critical
+    - alert: TemporalRefusesWork
+      annotations:
+        description: '{{ $value | humanizePercentage }} of the calls to temporal-test
+          failed for 10 minutes, and not for a mistake of the caller''s: they were
+          over a limit, or its database or another of its services did not answer.'
+        summary: temporal-test refuses work.
+      expr: |-
+        (
+          (sum(rate(service_errors{namespace="temporal-test",service_name=~"frontend|internal_frontend",operation!~"Poll.*"}[5m])) or vector(0))
+          + (sum(rate(service_errors_resource_exhausted{namespace="temporal-test",service_name=~"frontend|internal_frontend",operation!~"Poll.*",resource_exhausted_scope="Namespace",resource_exhausted_cause!="BusyWorkflow"}[5m])) or vector(0))
+        ) / sum(rate(service_requests{namespace="temporal-test",service_name=~"frontend|internal_frontend",operation!~"Poll.*"}[5m])) > 0.1
+      for: 10m
+      labels:
+        severity: critical
+    - alert: TemporalDatabaseNearlyFull
+      annotations:
+        description: The volume {{ $labels.persistentvolumeclaim }} is {{ $value |
+          humanizePercentage }} full. The database stops when it is full. Make the
+          volume larger, or find the project that keeps the most.
+        summary: The database of temporal-test is nearly full.
+      expr: max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace="temporal-test"}
+        / kubelet_volume_stats_capacity_bytes{namespace="temporal-test"}) > 0.8
+      for: 15m
+      labels:
+        severity: critical
+    - alert: BackupOld
+      annotations:
+        description: The database of temporal-test takes a full copy each day, and
+          the last good one is older than 36 hours, or there is none. Read the Backup
+          objects in the namespace.
+        summary: A database has no full copy of the last 36 hours.
+      expr: time() - max by (namespace) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="temporal-test"})
+        > 36 * 3600 or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="temporal-test"})
+      for: 2h
+      labels:
+        namespace: temporal-test
+        severity: warning
+    - alert: BackupLogNotArchived
+      annotations:
+        description: The database of temporal-test keeps its log on its own volume
+          until the bucket takes it. What changes now cannot be restored, and the
+          database stops when the volume is full. Read the Cluster's condition ContinuousArchiving.
+        summary: The log of a database does not reach its bucket.
+      expr: max by (namespace) (cnpg_pg_stat_archiver_last_failed_time{namespace="temporal-test"}
+        > cnpg_pg_stat_archiver_last_archived_time{namespace="temporal-test"})
+      for: 15m
+      labels:
+        namespace: temporal-test
+        severity: critical

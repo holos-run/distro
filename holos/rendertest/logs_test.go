@@ -137,6 +137,7 @@ func TestLogsRefused(t *testing.T) {
 		{"the reader with no offer", "names telemetry-reader or offers telemetry", `(?s)\n\tproviders: holosAPI: capabilities: telemetry: \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
 		{"an offer with no reader", "names telemetry-reader or offers telemetry", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
 		{"no pin of the reader", "sets no pins.telemetryReader", `(?s)\n\ttelemetryReader: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
+		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
 		{"no pin of the collector", "sets no pins.openTelemetryCollector", `(?s)\n\topenTelemetryCollector: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

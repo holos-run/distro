@@ -28,6 +28,7 @@ rules:
   - modelaccesses
   - previewrepositories
   - searchindexes
+  - temporalnamespaces
   verbs:
   - impersonate-on:user-info:create
   - impersonate-on:user-info:get

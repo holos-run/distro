@@ -1,0 +1,29 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: temporal-test-matching
+  namespace: temporal-test
+spec:
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/temporal-test/sa/temporal-test-frontend
+        - cluster.local/ns/temporal-test/sa/temporal-test-internal-frontend
+        - cluster.local/ns/temporal-test/sa/temporal-test-history
+        - cluster.local/ns/temporal-test/sa/temporal-test-matching
+        - cluster.local/ns/temporal-test/sa/temporal-test-worker
+  - from:
+    - source:
+        notPrincipals:
+        - '*'
+    to:
+    - operation:
+        ports:
+        - "9090"
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: matching
+      app.kubernetes.io/instance: temporal-test
+      app.kubernetes.io/name: temporal

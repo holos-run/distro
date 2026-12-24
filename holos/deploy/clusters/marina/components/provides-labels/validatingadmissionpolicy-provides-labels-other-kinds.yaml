@@ -19,6 +19,16 @@ spec:
               resources:
                 - clusters
               scope: Namespaced
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - temporalnamespaces
+              scope: Namespaced
         namespaceSelector:
             matchExpressions:
                 - key: holos.run/project

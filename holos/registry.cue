@@ -361,6 +361,12 @@ registryLevels: [
 		// it is localPath (Storage, components/storage.cue). It too comes ahead of
 		// every component that claims a volume.
 		{name: "local-path", priority: "important"},
+		// barman-cloud is CloudNativePG's plugin for backups: its ObjectStore
+		// kind and its server, whose two certificates the private-ca
+		// ClusterIssuer signs. It runs in cloudnative-pg's namespace, and comes
+		// ahead of every Cluster that names it. Only a cluster that names it,
+		// with its pin, takes it.
+		{name: "barman-cloud", priority: "optional"},
 		{name: "metrics-server", priority: "important"},
 	],
 	[
@@ -764,6 +770,11 @@ registryLevels: [
 		// three, and before the claims, whose RoleBindings name its ClusterRoles.
 		// Only a cluster that names it, with its pin, takes it.
 		{name: "telemetry-reader", priority: "optional"},
+		// caller-lookup says which app or agent is behind an actor's token
+		// (components/caller-lookup.cue), for the records of agentgateway. That one works without it, so it comes later, after quay,
+		// which has its image, and capabilities, whose Workloads it lists. Only a
+		// cluster that names it, with its pin, takes it.
+		{name: "caller-lookup", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per
@@ -781,6 +792,13 @@ registryLevels: [
 		// ClusterIssuer from private-ca and approver-policy to approve their own
 		// policies. So they come after all of them.
 		for R in #ProjectRegistrations {R},
+		// opentelemetry-gateway is the door by which the projects' apps and agents
+		// send their metrics and traces (Monitoring.gateway,
+		// components/monitoring.cue). It is in opentelemetry-collector's namespace,
+		// and its pods start once telemetry-reader has written the keys that it
+		// checks the tokens with, so it comes after both. Only a cluster that names
+		// it takes it.
+		{name: "opentelemetry-gateway", priority: "optional"},
 	],
 	[
 		// coder is upstream Coder's Community edition (components/coder): coderd,
@@ -795,16 +813,6 @@ registryLevels: [
 		// claim's namespace, so it comes straight after the claims. Only a
 		// cluster that names it, with kro and its pin, takes it.
 		{name: "coder", priority: "optional"},
-		// pr-previews is the PR previews controller (components/pr-previews):
-		// its namespace, Deployment, NetworkPolicy, Keycloak Client and the
-		// memberships that make it an editor of the previews' project, and its
-		// GitHub App installation token, minted in the platform's management
-		// namespace and copied into its own. It needs External Secrets,
-		// trust-manager's private-ca bundle, holos-controller's kinds and the
-		// Instance from keycloak-realm, holos-api, and the previews' claim,
-		// whose editor group it joins, so it comes after the claims. Only a
-		// cluster that pins it names it (clusters.cue).
-		{name: "pr-previews", priority: "optional"},
 		// kagent-crds is kagent's CRDs, from the fork's kagent-crds chart, which
 		// Argo CD neither prunes nor deletes. It needs nothing, and comes
 		// a level before kagent, whose chart writes objects of its kinds.

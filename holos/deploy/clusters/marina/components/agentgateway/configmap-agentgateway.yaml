@@ -11,14 +11,14 @@ data:
             fields:
               add:
                 holos_project: coalesce(jwt["actor.ate.dev"].atespace, "")
-                client_service_name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
+                client_service_name: 'coalesce(extauthz.name, jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
         frontendPolicies:
           accessLog:
             add:
               ate.actor.name: jwt["actor.ate.dev"].actorName
               holos.masked: '((guardrails[0].action == "mask" ? ["iban"] : []) + (guardrails[1].action == "mask" ? ["card"] : []) + (guardrails[2].action == "mask" ? ["ssn"] : []) + (guardrails[3].action == "mask" ? ["account"] : [])).join(",")'
               holos.project: coalesce(jwt["actor.ate.dev"].atespace, "")
-              client.service.name: 'coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
+              client.service.name: 'coalesce(extauthz.name, jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
               holos.refused: 'default(guardrails[4].action == "reject", false) ? "unknown" : default(guardrails[5].action == "reject", false) ? "provider-tools" : default(guardrails[6].action == "reject", false) ? "files" : ""'
             remove:
               - error
@@ -30,6 +30,19 @@ data:
             protocol: HTTP
         llm:
           policies:
+            extAuthz:
+              conditional:
+                - condition: '!coalesce(jwt["actor.ate.dev"].actorName.startsWith("workload-") && !jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$"), true)'
+                  host: caller-lookup.caller-lookup.svc.cluster.local:8080
+                  protocol:
+                    grpc: {}
+                  failureMode: allow
+                  includeRequestHeaders:
+                    - x-holos-actor
+                    - x-api-key
+                  policies:
+                    http:
+                      requestTimeout: 2000ms
             jwtAuth:
               mode: strict
               location:
@@ -142,7 +155,7 @@ data:
                 root: /etc/ssl/certs/ca-certificates.crt
               authorization:
                 rules:
-                  - require: jwt["actor.ate.dev"].atespace in ["capability-lab"]
+                  - require: jwt["actor.ate.dev"].atespace in ["capability-lab","static-site-testing","tax-assistant"]
               requestHeaders:
                 remove:
                   - x-holos-actor

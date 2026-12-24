@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/cel-go/cel"
 )
 
 // The ProjectRoot kind (ProjectRoot, components/project-root.cue), the names
@@ -26,6 +28,68 @@ const (
 	// impersonator.
 	kubectlIdentityLabel = "console.holos.run/aggregate-to-kubectl-identity"
 )
+
+// checkRaisedQuota evaluates the figures of a root's ResourceQuota on marina, as
+// KRO does, for the limits that a root holds: the room for one restore is on
+// top, a figure that no owner raised is the default, as of a ProjectClaim that
+// asks for none, and no limit is above the maximum or below the default.
+func checkRaisedQuota(t *testing.T, hard map[string]any) {
+	t.Helper()
+	env, err := cel.NewEnv(cel.Variable("schema", cel.DynType), cel.OptionalTypes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := map[string]string{
+		"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
+		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
+	}
+	if len(hard) != len(defaults) {
+		t.Errorf("the ResourceQuota has %d figures, want %d", len(hard), len(defaults))
+	}
+	for name, tc := range map[string]struct {
+		limits any
+		want   map[string]string
+	}{
+		"no limits": {nil, nil},
+		"a raise of each": {
+			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20},
+			map[string]string{"requests.cpu": "3750m", "requests.memory": "14Gi", "limits.memory": "14848Mi", "pods": "42", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20"},
+		},
+		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4500m", "limits.memory": "26Gi", "pods": "52"}},
+		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
+		"a figure of no quota": {map[string]any{"services": 5}, nil},
+	} {
+		spec := map[string]any{"owners": []any{"ann@example.com"}}
+		if tc.limits != nil {
+			spec["limits"] = tc.limits
+		}
+		for k, v := range defaults {
+			if w, ok := tc.want[k]; ok {
+				v = w
+			}
+			expr, ok := strings.CutPrefix(fmt.Sprint(hard[k]), "${")
+			expr, end := strings.CutSuffix(expr, "}")
+			if !ok || !end {
+				t.Fatalf("the ResourceQuota's %s is %v, want one expression", k, hard[k])
+			}
+			ast, iss := env.Compile(expr)
+			if iss.Err() != nil {
+				t.Fatalf("%s: %v", k, iss.Err())
+			}
+			prg, err := env.Program(ast)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, _, err := prg.Eval(map[string]any{"schema": map[string]any{"spec": spec}})
+			if err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+			if out.Value() != v {
+				t.Errorf("%s: the ResourceQuota's %s is %v, want %s", name, k, out.Value(), v)
+			}
+		}
+	}
+}
 
 // TestProjectRootRender checks what the committed render gives the
 // ProjectRoot kind on marina, which names console-project-root: a
@@ -45,7 +109,7 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
@@ -134,16 +198,8 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the Namespace does not come after the atespace: %v", got)
 			}
 		case "resourceQuota":
-			// The figures of a ProjectClaim that asks for none, on marina,
-			// with the room for one restore on top.
-			for k, v := range map[string]string{
-				"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
-				"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
-			} {
-				if got := fmt.Sprint(field(m, "template", "spec", "hard", k)); got != v {
-					t.Errorf("the ResourceQuota's %s is %s, want %s", k, got, v)
-				}
-			}
+			hard, _ := field(m, "template", "spec", "hard").(map[string]any)
+			checkRaisedQuota(t, hard)
 			if _, err := restoreRoom(fmt.Sprint(field(m, "template", "metadata", "annotations", "holos.run/restore-room"))); err != nil {
 				t.Errorf("the ResourceQuota's room for a restore: %v", err)
 			}
@@ -186,8 +242,8 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the AppProject is included when %s, want while the root is not released", got)
 			}
 			// The kinds whose packages mark them for git, and no other.
-			if got := fmt.Sprint(field(m, "template", "spec", "namespaceResourceWhitelist")); got != "[map[group:console.holos.run kind:HolosAgent]]" {
-				t.Errorf("marina's AppProject allows %s, want the HolosAgent alone", got)
+			if got := fmt.Sprint(field(m, "template", "spec", "namespaceResourceWhitelist")); got != "[map[group:capabilities.holos.run kind:TemporalNamespace] map[group:console.holos.run kind:HolosAgent]]" {
+				t.Errorf("marina's AppProject allows %s, want the TemporalNamespace and the HolosAgent alone", got)
 			}
 		case "kubectlIdentity":
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
@@ -659,6 +715,20 @@ func TestProjectRootPolicies(t *testing.T) {
 	hostsRoot := root("other", "ann@example.com")
 	hostsRoot["spec"].(map[string]any)["approvedHosts"] = []any{"EgressPolicy/pay/api.example.com"}
 	do("a root created with an approved host", "POST", hostsRoot, false, ann, "a root is created", false)
+	// And the limits they raised.
+	withLimits := func(limits map[string]any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["limits"] = limits
+		return o
+	}
+	do("the broker sets the limits at the same revision", "PUT", withLimits(map[string]any{"requests.cpu": 3500, "count/clusters.postgresql.cnpg.io": 5}), true, broker, "", false)
+	do("the broker sets a limit of 0", "PUT", withLimits(map[string]any{"pods": 0}), true, broker, "The limit pods of", false)
+	do("the broker sets a limit by another name", "PUT", withLimits(map[string]any{"PODS": 30}), true, broker, "The limit PODS of", false)
+	do("an owner sets a limit", "PUT", withLimits(map[string]any{"pods": 30}), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a limit", "PUT", withLimits(map[string]any{"pods": 30}), true, asKRO, "KRO may change only", false)
+	limitsRoot := root("other", "ann@example.com")
+	limitsRoot["spec"].(map[string]any)["limits"] = map[string]any{"pods": 30}
+	do("a root created with a limit", "POST", limitsRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)

@@ -238,6 +238,9 @@ OutsideHosts: {
 	let Projects = {matchExpressions: [{key: LABEL, operator: "Exists"}]}
 	let CLUSTER = "[-*a-z0-9_.]*"
 	let ONE = "[-a-z0-9_]*"
+	// APPROVABLE is a name that an approval can have: what ValidHost of
+	// holos-run/api/delegation takes.
+	let APPROVABLE = "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
 	// Denied and Allowed are the lists of a project (of), or of a namespace that
 	// has none, as regular expressions: the cluster's and its own.
@@ -300,15 +303,20 @@ OutsideHosts: {
 				// no dot at the end, or an empty one where the text is no address of
 				// a host.
 				{name: "hosts", expression: "variables.named.map(t, string(t)).map(t, [t, !t.matches('^(https?://)?[-_A-Za-z0-9.*]+(:[0-9]{1,5})?([/?].*)?$') ? '' : t.find('^(https?://)?[-_A-Za-z0-9.*]+').find('[-_A-Za-z0-9.*]+$').find('^.*[^.]').lowerAscii()])"},
+				// takesApproval is whether an owner of the project can approve a host
+				// for this object. On a cluster without the platform broker nobody can.
+				if HolosBroker.enabled {
+					let KINDS = json.Marshal([for K, V in kinds if V.approvable {K}])
+					{name: "takesApproval", expression: "variables.kind in \(KINDS) && namespaceObject.metadata.?labels[?'\(LABEL)'].orValue('') == request.namespace && dyn(object).metadata.?name.orValue('') != ''"}
+				},
 				// approved are the hosts that the project's owners approved for this
 				// object, which the platform broker keeps on the namespace
 				// (ProjectRoot.approvedHosts), and nobody else can write
-				// (HolosBroker.choicesGuard). On a cluster without the broker
-				// nothing holds that annotation, so the rule does not read it.
+				// (HolosBroker.choicesGuard). Without the broker nothing holds that
+				// annotation, so the rule does not read it.
 				if HolosBroker.enabled {
 					let A = "namespaceObject.metadata.?annotations[?'\(ProjectRoot.approvedHosts.annotation)'].orValue('')"
-					let KINDS = json.Marshal([for K, V in kinds if V.approvable {K}])
-					{name: "approved", expression: "variables.kind in \(KINDS) && namespaceObject.metadata.?labels[?'\(LABEL)'].orValue('') == request.namespace ? \(A).split(',').map(a, a.split('/')).filter(a, size(a) == 3 && a[0] == request.kind.kind && a[1] == dyn(object).metadata.?name.orValue('')).map(a, a[2]) : []"}
+					{name: "approved", expression: "variables.takesApproval ? \(A).split(',').map(a, a.split('/')).filter(a, size(a) == 3 && a[0] == request.kind.kind && a[1] == dyn(object).metadata.name).map(a, a[2]) : []"}
 				},
 				// A name is one of the cluster's Services when it has no dot, not at its
 				// end either, or is in the domain svc. Another name in the cluster's domain can
@@ -324,6 +332,10 @@ OutsideHosts: {
 					"!h[1].contains('.') && !h[0].matches('^(https?://)?[^.:/?]+[.]') || h[1].endsWith('.svc') || h[1].endsWith('.svc.\(Cluster.network.dnsDomain)') ? (variables.services ? '' : h[1] + ', which is in the cluster. egress is for hosts outside it, and connections for what is in it')",
 					"h[1].matches(\(json.Marshal((#HostPattern & {in: lists.allow, star: ONE}).out))) || h[1].matches(variables.lists.allow) ? ''",
 					if HolosBroker.enabled {"h[1] in variables.approved && !h[1].matches(\(json.Marshal(owners.inCluster))) ? ''"},
+					// The words that a person, or their assistant, asks an owner with. A
+					// name in the cluster, and one that no approval can have, stays with the
+					// platform team.
+					if HolosBroker.enabled {"variables.takesApproval && size(h[1]) <= 253 && h[1].matches('\(APPROVABLE)') && !h[1].matches(\(json.Marshal(owners.inCluster))) ? h[1] + ', which nobody allowed for it. An owner of the project can approve it, on the page of the project in the Holos console or with an assistant that is connected to the console. Ask for the host ' + h[1] + ' for the ' + request.kind.kind + ' ' + dyn(object).metadata.name + ', and say why. Then write the object again'"},
 					"h[1] + ', which is on no list of the cluster. Ask your platform team to allow it for the project'",
 				], " : ") + ").filter(p, p != '')"
 				},

@@ -62,8 +62,11 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -92,7 +95,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -107,6 +109,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -121,8 +124,11 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -151,7 +157,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -166,6 +171,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -189,8 +195,11 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -219,7 +228,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -234,6 +242,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -252,8 +261,11 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -282,7 +294,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -297,6 +308,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system
@@ -319,8 +331,11 @@ spec:
       - argocd
       - ate-system
       - ate-workers
+      - caller-lookup
       - capabilities
+      - capabilities-projects
       - capabilities-repositories
+      - capabilities-temporal
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -349,7 +364,6 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
-      - pr-previews
       - quay
       - rustfs
       - seabank-authenticator
@@ -364,6 +378,7 @@ spec:
       - telemetry
       - telemetry-reader
       - temporal-system
+      - temporal-test
       - temporal-worker-controller
       - toolhive
       - toolhive-system

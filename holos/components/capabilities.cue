@@ -7,7 +7,7 @@ import (
 
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
-// model, or a preview of a pull request (the Capabilities_And_Controls planning
+// model, a Temporal namespace, or a preview of a pull request (the Capabilities_And_Controls planning
 // project, docs/project-capabilities.md). The kinds are of the group
 // capabilities.holos.run, from the private holos-run/capabilities.
 //
@@ -32,8 +32,13 @@ Capabilities: {
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
 	// the system instance, the controller's, that of the program that connects
-	// repositories, and the telemetry reader's (TelemetryReader).
+	// repositories, the telemetry reader's (TelemetryReader), that of the
+	// program that sets up a project (capability-kits.cue), that of the
+	// program that names an actor's app or agent (CallerLookup), and that of
+	// the program that makes Temporal namespaces (capabilities-temporal.cue).
 	let Connect = repositories
+	let Kits = Capabilities.projects
+	let Namespaces = Capabilities.temporal
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -43,8 +48,13 @@ Capabilities: {
 			repositories: "capabilities-repositories"
 			reader:       "telemetry-reader"
 			// The program that puts in place what a capability needs in each
-			// project that uses it. Nothing runs it yet.
+			// project that uses it (capability-kits.cue).
 			projects: "capabilities-projects"
+			// The program that says which app or agent is behind an actor's token.
+			callers: "caller-lookup"
+			// The program that makes the Temporal namespace of a project
+			// (capabilities-temporal.cue).
+			temporal: "capabilities-temporal"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -60,6 +70,15 @@ Capabilities: {
 			}
 			if rendered && TelemetryReader.enabled {
 				reader: TelemetryReader.namespace
+			}
+			if rendered && Kits.enabled {
+				"projects": Kits.namespace
+			}
+			if rendered && CallerLookup.enabled {
+				callers: CallerLookup.namespace
+			}
+			if rendered && Namespaces.enabled {
+				temporal: Namespaces.namespace
 			}
 		}
 	}
@@ -131,8 +150,7 @@ Capabilities: {
 	// repository (the-preview-workflow-for-a-small-app): the worker, on the
 	// system instance of Temporal, runs a workflow for each Preview, which makes
 	// Workloads and nothing else. It is on where the cluster names temporal as the
-	// provider of pull-request-previews. It shares nothing with the older
-	// pr-previews (components/pr-previews.cue).
+	// provider of pull-request-previews.
 	//
 	//   - The cluster takes no request from GitHub. The worker asks GitHub for the
 	//     pull requests each minute.
@@ -544,6 +562,7 @@ Capabilities: {
 				buckets:          "buckets"
 				"search-indexes": "searchindexes"
 				"model-access":   "modelaccesses"
+				temporal:         "temporalnamespaces"
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}

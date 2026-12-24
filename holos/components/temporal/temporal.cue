@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/yaml"
+	"list"
 	"strings"
 )
 
@@ -103,6 +104,28 @@ let MaxConns = 20
 // Wave is the annotation that puts an object in an Argo CD sync wave.
 let Wave = "argocd.argoproj.io/sync-wave"
 
+// KeepDatabase keeps Argo CD from pruning or deleting the database. On an
+// instance for projects a restore leaves the older cluster behind, until a
+// person deletes it, and it does not count against the Application meanwhile.
+let KeepDatabase = {
+	"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+	(Wave):                            "-1"
+	if K.projects {
+		"argocd.argoproj.io/compare-options": "IgnoreExtraneous"
+	}
+}
+
+// Backup is what backs up the database (DB.backup), rendered where the cluster
+// takes barman-cloud.
+let Backup = #PostgresBackup & {
+	namespace:     NS
+	store:         DB.backup.store
+	bucket:        DB.backup.bucket
+	cluster:       DB.cluster
+	retentionDays: DB.backup.retentionDays
+	restore:       DB.backup.restore
+}
+
 let Values = {
 	// No Helm-managed ServiceAccount: the chart's are hooks. Each component
 	// names its own, rendered below.
@@ -118,6 +141,10 @@ let Values = {
 		additionalVolumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
 		additionalVolumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
 		additionalEnv: [{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(CAMount)"}]
+
+		if K.metrics.enabled {
+			metrics: serviceMonitor: enabled: true
+		}
 
 		config: {
 			logLevel: "info"
@@ -469,11 +496,8 @@ _Resources: #Resources & {
 	// instance it allows no disruption, and a drain would hang.
 	Cluster: (DB.cluster): {
 		metadata: {
-			namespace: NS
-			annotations: {
-				"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
-				(Wave):                            "-1"
-			}
+			namespace:   NS
+			annotations: KeepDatabase
 		}
 		spec: {
 			instances: 1
@@ -482,12 +506,35 @@ _Resources: #Resources & {
 			// shipyard's two stores held 230 MB after three weeks
 			// (2026-12-23). A volume can grow and not shrink, and ceph-rbd
 			// takes only what is written.
-			storage: size: "10Gi"
-			bootstrap: initdb: {
-				database: DB.default
-				owner:    DB.owner
-				secret: name: DB.secret
+			storage: size: DB.volumeSize
+			// A first database is made empty, and one that a restore made comes
+			// from the backup of another, up to the moment asked for. The two
+			// stores are in the one cluster, so they come back to one moment.
+			// CloudNativePG reads bootstrap when it makes the cluster, and never
+			// again.
+			if DB.backup.restore == null {
+				bootstrap: initdb: {
+					database: DB.default
+					owner:    DB.owner
+					secret: name: DB.secret
+				}
 			}
+			if DB.backup.restore != null {
+				bootstrap: recovery: {
+					source:   DB.backup.restore.cluster
+					database: DB.default
+					owner:    DB.owner
+					secret: name: DB.secret
+					if DB.backup.restore.moment != _|_ {
+						recoveryTarget: targetTime: DB.backup.restore.moment
+					}
+				}
+				externalClusters: Backup.externalClusters
+			}
+			if DB.backup.enabled {
+				plugins: Backup.plugins
+			}
+
 			// Above the pools' total (MaxConns). An idle backend holds a
 			// few MiB beside shared_buffers, so 200 of them take more
 			// memory than Keycloak's database needs: 512Mi requested and a
@@ -505,13 +552,13 @@ _Resources: #Resources & {
 	// is missing: CloudNativePG creates it as the superuser, so the schema
 	// Job, as the owner, finds it. Retained if the Database is deleted (the
 	// default reclaim policy), and Argo CD does not prune it either.
-	Database: (strings.Replace(DB.visibility, "_", "-", -1)): {
+	//
+	// Its cluster cannot change, so each generation of the database has its own.
+	let Visibility = strings.Replace(DB.visibility, "_", "-", -1)
+	Database: ([if DB.generation > 1 {"\(Visibility)-\(DB.generation)"}, Visibility][0]): {
 		metadata: {
-			namespace: NS
-			annotations: {
-				"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
-				(Wave):                            "-1"
-			}
+			namespace:   NS
+			annotations: KeepDatabase
 		}
 		spec: {
 			cluster: name: DB.cluster
@@ -534,8 +581,11 @@ _Resources: #Resources & {
 	// through the gateway at the public name. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
-	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: the
-	// platform's Prometheus does not scrape it, and needs a rule here to.
+	// gRPC port, 7236, alone, and on the test instance the program that makes the
+	// projects' namespaces (Capabilities.temporal). On an instance for projects each
+	// service's admit on the metrics port, 9090, a caller that shows no identity: Prometheus is
+	// outside the mesh, and every project's pod is in it (ProjectCallers), so none
+	// reads the names of other projects there. Elsewhere nothing admits that port.
 	// The kubelet's probes do not pass through ztunnel.
 	//
 	// The system instance's frontend (K.system) admits the web UI and the
@@ -561,8 +611,15 @@ _Resources: #Resources & {
 						to: [{operation: ports: ["\(K.frontend.port)", "\(K.frontend.httpPort)"]}]
 					},
 					if S == "internal-frontend" {
-						from: [{source: principals: [for X in [SA.namespaces, SA.admintools] {(Principal & {sa: X}).out}]}]
+						from: [{source: principals: [
+							for X in [SA.namespaces, SA.admintools] {(Principal & {sa: X}).out},
+							if K.instance == "test" if Capabilities.temporal.enabled {Capabilities.temporal.principal},
+						]}]
 						to: [{operation: ports: ["\(K.internalFrontend.port)"]}]
+					},
+					if K.metrics.enabled {
+						from: [{source: notPrincipals: ["*"]}]
+						to: [{operation: ports: ["\(K.metrics.port)"]}]
 					},
 				]
 			}
@@ -734,4 +791,63 @@ _Resources: (#GeneratedSecret & {
 _Resources: {
 	ExternalSecret: (DB.secret): metadata: annotations: (Wave): "-2"
 	Password: (DB.secret): metadata: annotations: (Wave):       "-2"
+}
+
+if DB.backup.enabled {
+	_Resources: Backup.resources
+}
+
+// The alerts for the platform team, on an instance for projects. The default
+// rules of the platform's monitoring watch its pods and volumes too
+// (components/kube-prometheus-stack), and say less.
+if K.metrics.enabled {
+	let Pods = "namespace=\"\(NS)\""
+	let Calls = "\(Pods),service_name=~\"frontend|internal_frontend\",operation!~\"Poll.*\""
+	_Resources: PrometheusRule: (K.id): {
+		metadata: namespace: NS
+		spec: groups: [{
+			name: K.id
+			rules: list.Concat([[{
+				// Without one of these four the server takes no work, or takes it
+				// and does nothing with it.
+				alert: "TemporalDown"
+				expr:  "kube_deployment_status_replicas_available{\(Pods),deployment=~\"\(K.release)-(frontend|history|matching|worker)\"} < 1"
+				for:   "5m"
+				labels: severity: "critical"
+				annotations: {
+					summary:     "A service of \(K.id) is down."
+					description: "{{ $labels.deployment }} has no pod that is ready. Workflows of the projects that use \(K.id) do not run."
+				}
+			}, {
+				// service_errors is what failed for a fault of the server's, such as a
+				// database that does not answer, and never for a client's, such as a
+				// token it refuses. A limit that one Temporal namespace is over counts
+				// as a client's there, so it is added; a workflow that is busy with
+				// itself is no limit. Polls are left out: most calls are, and they wait
+				// through a fault, which would hide it.
+				alert: "TemporalRefusesWork"
+				expr:  """
+					(
+					  (sum(rate(service_errors{\(Calls)}[5m])) or vector(0))
+					  + (sum(rate(service_errors_resource_exhausted{\(Calls),resource_exhausted_scope="Namespace",resource_exhausted_cause!="BusyWorkflow"}[5m])) or vector(0))
+					) / sum(rate(service_requests{\(Calls)}[5m])) > 0.1
+					"""
+				for:   "10m"
+				labels: severity: "critical"
+				annotations: {
+					summary:     "\(K.id) refuses work."
+					description: "{{ $value | humanizePercentage }} of the calls to \(K.id) failed for 10 minutes, and not for a mistake of the caller's: they were over a limit, or its database or another of its services did not answer."
+				}
+			}, {
+				alert: "TemporalDatabaseNearlyFull"
+				expr:  "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{\(Pods)} / kubelet_volume_stats_capacity_bytes{\(Pods)}) > 0.8"
+				for:   "15m"
+				labels: severity: "critical"
+				annotations: {
+					summary:     "The database of \(K.id) is nearly full."
+					description: "The volume {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full. The database stops when it is full. Make the volume larger, or find the project that keeps the most."
+				}
+			}], if DB.backup.enabled {Backup.alerts}])
+		}]
+	}
 }

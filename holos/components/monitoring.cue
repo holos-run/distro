@@ -154,11 +154,13 @@ Monitoring: {
 		if Takes["holos-api"] {HolosAPI.namespace},
 		if Takes.capabilities {Capabilities.controller.namespace},
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
+		if Capabilities.projects.enabled {Capabilities.projects.namespace},
+		if Capabilities.temporal.enabled {Capabilities.temporal.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},
-		if Takes["pr-previews"] {PRPreviews.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 		if Takes["telemetry-reader"] {TelemetryReader.namespace},
+		if Takes["caller-lookup"] {CallerLookup.namespace},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular
@@ -216,7 +218,7 @@ Monitoring: {
 		// for many projects and prove each caller. What they write in a JSON line
 		// about the caller is believed: holos.project, its project;
 		// client.service.name, its app, by the name that the app's own records
-		// have; and ate.actor.name, its actor on Substrate.
+		// have, but for a name that is cut there (cutName); and ate.actor.name, its actor on Substrate.
 		sharedServices: [if Takes.agentgateway {"agentgateway"}]
 
 		// gateway is the ingress Gateway's namespace, whose log of refusals
@@ -239,8 +241,39 @@ Monitoring: {
 		// workload-web, and cuts a long name and ends it in a hash
 		// (holos-run/capabilities, internal/workload, ActorName). In a record a
 		// Workload has its actor's name without workload-, but a cut one stays
-		// whole. The collector and the model gateway both name it so.
+		// whole. The collector names it so. The model gateway does too, on a cluster
+		// without caller-lookup, and otherwise gives the whole name (CallerLookup).
 		cutName: "^workload-.{30,}-[0-9a-f]{10}$"
+	}
+
+	// gateway is the door by which the projects' apps and agents send their own
+	// metrics and traces, on a cluster that names opentelemetry-gateway: the
+	// OpenTelemetry Collector once more, as a Deployment that no log passes
+	// through (components/opentelemetry-gateway). A sender needs a token that
+	// Kubernetes or Agent Substrate signed for host, and the project comes from it.
+	gateway: {
+		enabled: Takes["opentelemetry-gateway"]
+
+		name:      "opentelemetry-gateway"
+		namespace: logs.collector.namespace
+		labels: "app.kubernetes.io/name": name
+
+		// host is the name that a sender reaches it at, and the audience of the
+		// token.
+		host: "\(name).\(namespace).svc.\(Cluster.network.dnsDomain)"
+
+		// ports are OTLP's, over gRPC and over HTTP, and those of its health, of
+		// its own metrics and of the records it counts for each project.
+		ports: {
+			grpc:    4317
+			http:    4318
+			health:  13133
+			metrics: 8888
+			counts:  8889
+		}
+
+		// agentName is service.name on what a kagent agent sends.
+		agentName: "unknown_agent"
 	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),

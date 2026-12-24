@@ -25,13 +25,13 @@ The forks are public, since a fork of a public repository cannot be private.
 | Fork | Branch | Commit |
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
-| holos-run/kagent | `holos-2026-12-16` | `1ff55c964162360020d5027de8b13462cedd86b8` |
+| holos-run/kagent | `holos-2026-12-16` | `7eaadfd08f85475ca6c0ea787c06ea0ee14343ab` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
 kagent has three rows because a kagent bump moves one cluster at a time:
-marina pins `1ff55c96`, every other cluster its ancestor `92142503`, both on
+marina pins `7eaadfd0`, every other cluster its ancestor `92142503`, both on
 `holos-2026-12-16`, and `c1dbae1b` on
 `holos-2026-11-25` was cartography's, the last cluster on it, which was
 destroyed on 2026-12-09, so no cluster pins it now.
@@ -179,11 +179,13 @@ mount, and the branch a pull request to upstream starts from.
   else in the platform depends on it. The fork drops the commit once
   upstream takes it.
 
-The kagent fork carries five commits on top of upstream's v1.0.2 on
+The kagent fork carries six commits on top of upstream's v1.0.2 on
 `holos-2026-12-16`: `92788cfa`, `a575bf7d`, `b5cc6d46`, merged in
 `92142503` ([holos-run/kagent#2](https://github.com/holos-run/kagent/pull/2)),
-and `f11b373c` and `ad207926`, merged in `1ff55c96`
-([holos-run/kagent#3](https://github.com/holos-run/kagent/pull/3)).
+`f11b373c` and `ad207926`, merged in `1ff55c96`
+([holos-run/kagent#3](https://github.com/holos-run/kagent/pull/3)), and
+`27e1db79`, merged in `7eaadfd0`
+([holos-run/kagent#5](https://github.com/holos-run/kagent/pull/5)).
 `holos-2026-11-25` carries the first alone, on v1.0.1, as `c1dbae1b`.
 
 - **kagent builds against the Substrate fork.** Upstream kagent's `go/go.mod`
@@ -233,6 +235,20 @@ and `f11b373c` and `ad207926`, merged in `1ff55c96`
   `holos-2026-12-23` carries the same change
   ([holos-run/kagent#4](https://github.com/holos-run/kagent/pull/4)). The fork
   carries it until upstream has a field of its own.
+- **The controller follows a list of namespaces.** `27e1db79`. Upstream's
+  controller reads the namespaces that it watches at its start, so each new
+  project needed a restart, which cuts open requests, and one namespace without
+  its RoleBinding held up the start for all. With `--namespaces-file`, which the
+  chart passes for `controller.namespacesConfigMap`, it reads a list of more
+  namespaces again every few seconds, each with the groups that may act there.
+  A namespace that it may not read holds up only itself. One that leaves the
+  list stays while it has Agents, since the controller takes an Agent that it no
+  longer sees for one that was deleted. A cluster turns it on with
+  `agents.workers`, and its pin says that the commit can, `liveNamespaces`
+  ([Agents in a project](project-agents.md)).
+  `holos-2026-12-23` carries the same change
+  ([holos-run/kagent#6](https://github.com/holos-run/kagent/pull/6)). The fork
+  carries it until upstream can add a namespace while it runs.
 
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
@@ -508,7 +524,6 @@ none of them.
 | kagent | `oci://ghcr.io/holos-run/kagent/helm/kagent`, `oci://ghcr.io/holos-run/kagent/helm/kagent-crds` | the fork's `make helm-version`, then `helm push` |
 | none: this repository's [`images/temporal-server`](../images/temporal-server) | `ghcr.io/holos-run/temporal-server` | `docker buildx build` of the module's `Dockerfile` |
 | none: this repository's [`images/render-worker`](../images/render-worker) | `ghcr.io/holos-run/render-worker` | `docker buildx build` of the module's `Dockerfile`, from the repository's root |
-| none: this repository's [`images/pr-previews`](../images/pr-previews) | `ghcr.io/holos-run/pr-previews` | `docker buildx build` of the module's `Dockerfile`, from the module's directory |
 
 The Substrate images are ate-idp-server, ateapi, atecontroller, atelet,
 atenet, ateworker-gvisor, ateworker-microvm, kubernetes-secrets,
@@ -589,7 +604,7 @@ branch of its fork:
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
   -f substrate_sha=b3b3685255cd5e21a1fb66bddf92d342d2fa40e0 \
-  -f kagent_sha=1ff55c964162360020d5027de8b13462cedd86b8
+  -f kagent_sha=7eaadfd08f85475ca6c0ea787c06ea0ee14343ab
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
@@ -622,16 +637,6 @@ built the same way, from `main` and a clean checkout, with the version
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
   -f render_worker_version=0.1.0
-```
-
-The PR previews controller's image ([`docs/pr-previews.md`](pr-previews.md))
-is built the same way, from `main` and a clean `images/pr-previews`, with the
-version `images/pr-previews/VERSION` says, and pinned in marina's
-`prPreviews` pin:
-
-```sh
-gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
-  -f pr_previews_version=0.2.0
 ```
 
 The Publish job pushes with the job's `GITHUB_TOKEN`, so no secret is stored
@@ -673,7 +678,7 @@ list the packages and their visibility. Listing packages needs the
 ```sh
 gh auth refresh -h github.com -s read:packages
 gh api --paginate 'orgs/holos-run/packages?package_type=container' \
-  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$|^render-worker$|^pr-previews$")) | "\(.visibility)\t\(.name)"'
+  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$|^render-worker$")) | "\(.visibility)\t\(.name)"'
 ```
 
 Make each private one public under the package's settings, Danger Zone,

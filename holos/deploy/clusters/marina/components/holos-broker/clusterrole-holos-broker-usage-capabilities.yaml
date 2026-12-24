@@ -19,3 +19,10 @@ rules:
         - maintenancewindows
       verbs:
         - list
+    - apiGroups:
+        - api.kagent.dev
+      resources:
+        - agents
+        - agenttemplates
+      verbs:
+        - list

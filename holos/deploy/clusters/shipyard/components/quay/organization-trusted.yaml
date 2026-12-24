@@ -30,7 +30,7 @@ spec:
               namespace: argocd
             - format: Kargo
               name: trusted-sync
-              namespace: kargo-shared-resources
+              namespace: seabank-promotion
             - format: DockerConfigJSON
               name: trusted-sync
               namespace: kyverno

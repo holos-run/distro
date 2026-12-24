@@ -1,0 +1,8 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    name: provides-labels-temporalnamespaces.capabilities.holos.run
+spec:
+    policyName: provides-labels-temporalnamespaces.capabilities.holos.run
+    validationActions:
+        - Deny

@@ -83,6 +83,16 @@ spec:
       - searchindexes
       scope: Namespaced
     - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - temporalnamespaces
+      scope: Namespaced
+    - apiGroups:
       - example.holos.run
       apiVersions:
       - '*'

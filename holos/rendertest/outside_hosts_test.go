@@ -194,6 +194,8 @@ func TestOutsideHosts(t *testing.T) {
 
 	const (
 		unlisted = "which is on no list of the cluster. Ask your platform team to allow it for the project"
+		// open is a host that an owner of the project can approve for the object.
+		open     = "which nobody allowed for it. An owner of the project can approve it, on the page of the project in the Holos console"
 		denied   = "which the platform team denies. An owner of the project cannot allow it"
 		provider = "the host of a model provider. A project uses a model through the model gateway"
 		address  = "since it is an address. Name the host"
@@ -205,13 +207,13 @@ func TestOutsideHosts(t *testing.T) {
 			{"acme", "holos.run", ""},
 			{"other", "holos.run", ""},
 			{"acme", "github.com", ""},
-			{"other", "github.com", unlisted},
-			{"acme", "www.github.com", unlisted},
+			{"other", "github.com", open},
+			{"acme", "www.github.com", open},
 			{"acme", "a.example.com", ""},
-			{"acme", "a.b.example.com", unlisted},
-			{"acme", "example.com", unlisted},
-			{"acme", "a.example.com.evil.net", unlisted},
-			{"acme", "axexample.com", unlisted},
+			{"acme", "a.b.example.com", open},
+			{"acme", "example.com", open},
+			{"acme", "a.example.com.evil.net", open},
+			{"acme", "axexample.com", open},
 			{"other", "bad.example.com", denied},
 			{"other", "very.bad.example.com", denied},
 			{"other", "no.example.com", ""},
@@ -227,7 +229,8 @@ func TestOutsideHosts(t *testing.T) {
 			check(t, c.ns+" "+c.host, mcp(c.ns, "https://"+c.host+"/mcp"), c.words)
 		}
 		got := write(t, "POST", mcp("other", "https://github.com/mcp"), nil, true)
-		if want := "The RemoteMCPServer tools of the project other may not use the host github.com, " + unlisted + "."; !strings.Contains(got, want) {
+		if want := "The RemoteMCPServer tools of the project other may not use the host github.com, " + open + " or with an assistant that is connected to the console. " +
+			"Ask for the host github.com for the RemoteMCPServer tools, and say why. Then write the object again."; !strings.Contains(got, want) {
 			t.Errorf("the refusal is %q; want %q", got, want)
 		}
 	})
@@ -261,8 +264,8 @@ func TestOutsideHosts(t *testing.T) {
 			"http://192-0-2-1.acme.pod.cluster.local/":    unlisted,
 			"http://db-0.db.acme.svc.cluster.local":       "",
 			"http://tools.acme.svc.cluster.local.:80/mcp": "",
-			"http://tools.acme.cluster.local.evil.net":    unlisted,
-			"http://tools.acme":                           unlisted,
+			"http://tools.acme.cluster.local.evil.net":    open,
+			"http://tools.acme":                           open,
 		} {
 			check(t, fmt.Sprintf("%q", url), mcp("acme", url), words)
 		}
@@ -275,19 +278,19 @@ func TestOutsideHosts(t *testing.T) {
 			words string
 		}{
 			{"the host of the policy", egress("approving", "https://api.approved.net:443"), ""},
-			{"one of another policy", egress("approving", "https://second.approved.net"), unlisted},
+			{"one of another policy", egress("approving", "https://second.approved.net"), open},
 			{"one of the policy that has it", named(egress("approving", "https://second.approved.net"), "second"), ""},
-			{"one of another kind", mcp("approving", "https://api.approved.net"), unlisted},
-			{"one of pods with the name", mcp("approving", "https://pod.approved.net"), unlisted},
-			{"a part of the name", egress("approving", "https://approved.net"), unlisted},
-			{"more than the name", egress("approving", "https://x.api.approved.net"), unlisted},
+			{"one of another kind", mcp("approving", "https://api.approved.net"), open},
+			{"one of pods with the name", mcp("approving", "https://pod.approved.net"), open},
+			{"a part of the name", egress("approving", "https://approved.net"), open},
+			{"more than the name", egress("approving", "https://x.api.approved.net"), open},
 			{"a workload", workload("approving", "app.approved.net"), ""},
 			{"a denied one", egress("approving", "https://very.bad.example.com"), denied},
 			{"a model provider's", egress("approving", "https://api.openai.com"), provider},
 			{"a pod's name", egress("approving", "http://192-0-2-1.other.pod.cluster.local"), unlisted},
 			{"an address", mcp("approving", "https://192.0.2.1"), address},
 			{"a model", model("approving", `"provider":"OpenAI","openAI":{"baseUrl":"https://model.approved.net"}`), unlisted},
-			{"another project", egress("other", "https://api.approved.net"), unlisted},
+			{"another project", egress("other", "https://api.approved.net"), open},
 			{"another namespace with the label", egress("approving-data", "https://api.approved.net"), unlisted},
 		} {
 			check(t, c.what, c.o, c.words)
@@ -303,7 +306,7 @@ func TestOutsideHosts(t *testing.T) {
 	})
 	t.Run("an egress policy", func(t *testing.T) {
 		check(t, "an allowed one", egress("acme", "https://github.com:443"), "")
-		check(t, "one that is not", egress("other", "https://github.com:443"), unlisted)
+		check(t, "one that is not", egress("other", "https://github.com:443"), open)
 		check(t, "a wildcard", egress("acme", "https://*.example.com"), wildcard)
 	})
 	t.Run("a model", func(t *testing.T) {
@@ -352,7 +355,7 @@ func TestOutsideHosts(t *testing.T) {
 		oci := `{"source":{"oci":"ghcr.io/a/b@sha256:` + strings.Repeat("0", 64) + `"}%s}`
 		for _, list := range []string{"skills", "plugins"} {
 			name := map[string]string{"skills": `,"name":"n"`}[list]
-			for source, words := range map[string]string{git: "github.com, " + unlisted, s3: "s3.net, " + unlisted, oci: ""} {
+			for source, words := range map[string]string{git: "github.com, " + open, s3: "s3.net, " + open, oci: ""} {
 				sp := fmt.Sprintf(`{"modelConfig":{"name":"m"},"%s":[`+source+`]}`, list, name)
 				check(t, "a template "+sp, of(kagent, "AgentTemplate", "other", "a", sp), words)
 				check(t, "an agent "+sp, of(kagent, "Agent", "other", "a", `{"harnessRef":{"name":"h"},"template":{"inline":`+sp+`}}`), words)
@@ -363,10 +366,10 @@ func TestOutsideHosts(t *testing.T) {
 	t.Run("an issuer", func(t *testing.T) {
 		for spec, words := range map[string]string{
 			`{"selfSigned":{}}`: "",
-			`{"acme":{"server":"https://github.com/directory","privateKeySecretRef":{"name":"k"}}}`:                                                                                             unlisted,
+			`{"acme":{"server":"https://github.com/directory","privateKeySecretRef":{"name":"k"}}}`:                                                                                             open,
 			`{"acme":{"server":"https://holos.run/directory","privateKeySecretRef":{"name":"k"}}}`:                                                                                              "",
-			`{"acme":{"server":"https://holos.run/directory","privateKeySecretRef":{"name":"k"},"solvers":[{"dns01":{"acmeDNS":{"host":"https://dns.net","accountSecretRef":{"name":"a"}}}}]}}`: "dns.net, " + unlisted,
-			`{"vault":{"server":"https://vault.net","path":"p","auth":{}}}`:                                                                                                                     "vault.net, " + unlisted,
+			`{"acme":{"server":"https://holos.run/directory","privateKeySecretRef":{"name":"k"},"solvers":[{"dns01":{"acmeDNS":{"host":"https://dns.net","accountSecretRef":{"name":"a"}}}}]}}`: "dns.net, " + open,
+			`{"vault":{"server":"https://vault.net","path":"p","auth":{}}}`:                                                                                                                     "vault.net, " + open,
 		} {
 			check(t, spec, of("cert-manager.io/v1", "Issuer", "other", "i", spec), words)
 		}
@@ -387,7 +390,7 @@ func TestOutsideHosts(t *testing.T) {
 			}
 			o = s.get(b)
 			o["spec"].(map[string]any)["description"] = "new"
-			if got := write(t, "PUT", o, nil, false); !strings.Contains(got, unlisted) {
+			if got := write(t, "PUT", o, nil, false); !strings.Contains(got, open) {
 				t.Errorf("%s, a change: the refusal is %q", kind, got)
 			}
 			if code, msg := s.call("DELETE", objectPath(b, true), nil, nil, false); code != 200 {

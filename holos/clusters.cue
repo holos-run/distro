@@ -123,11 +123,15 @@ import (
 		//   - model-access: agentgateway gives a project the use of a model through
 		//     a gateway that holds the key (AgentGateway). It needs the component
 		//     agentgateway, pins.capabilities.controller, and models, below.
+		//   - temporal: temporal gives a project a namespace on the cluster's
+		//     Temporal for tests (Capabilities.temporal). It needs the components
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
+		//     and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
-		if ID == "pull-request-previews" {
+		if list.Contains(["pull-request-previews", "temporal"], ID) {
 			provider: "none" | "temporal"
 		}
 		if list.Contains(["databases", "caches", "buckets", "search-indexes"], ID) {
@@ -263,11 +267,14 @@ import (
 		// modelAccess are the model providers that a ModelAccess may name: those
 		// that a project may use (models).
 		modelAccess: modelProviders: [for P, V in Models.providers if len(V.projects) > 0 {P}]
+		// retentionDays is the longest that a TemporalNamespace may keep the history of
+		// a closed workflow. The histories of all projects are in one database.
+		temporalNamespace: retentionDays: int & >=1 & <=365 | *30
 	}
 
 	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
-	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
+	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"]
 	#ModelProviders: ["anthropic"]
 }
 
@@ -484,17 +491,6 @@ import (
 	// false must set it false: a promotion syncs the root, which such a
 	// cluster does only when someone asks.
 	promotion: autoPromote: bool | *true
-
-	// promotion.kargoCredential is where the cluster's Kargo finds the
-	// credential of its trusted organization while the credential moves
-	// (From_Test_To_Production,
-	// the-registry-credential-leaves-kargos-shared-namespace): "shared", the
-	// chart's shared namespace, which every Kargo Project reads; "both", the
-	// platform's own Project's namespace too, which Kargo reads first; or
-	// "project", the Project's namespace alone. A cluster goes through
-	// "both", so a promotion has proved the new Secret before the old one
-	// goes. The field goes when every cluster is at "project".
-	promotion: kargoCredential: *"shared" | "both" | "project"
 	if !autoSync {
 		promotion: autoPromote: false
 	}
@@ -560,6 +556,23 @@ import (
 	// carry the admin label the pool selects, and the assets staged by hand
 	// (README.md, Substrate, The microVM class).
 	sandboxClasses: *["gvisor"] | ["gvisor", "microvm"]
+	// agents are the agents of the projects whose owners turned the capability
+	// agents on (Kagent.projects, components/kagent-projects.cue), on a cluster
+	// that pins kagent.liveNamespaces. Each such project has workers of its own, of
+	// one of the cluster's sandbox classes. count is how many, and so how many of
+	// its agents work at the same time; projects is another count, by project. A
+	// microvm worker reports its whole node as its capacity, so a count is a limit
+	// for the project and no reservation on the node. The workers of a claim with
+	// kagent: true are not here (Kagent.pools).
+	agents?: workers: {
+		sandboxClass: "gvisor" | "microvm"
+		sandboxClass: or(sandboxClasses)
+		count:        int & >=1 | *1
+		projects: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: int & >=1
+		if sandboxClass == "gvisor" && sizing.gvisorWorkerMemory != _|_ {
+			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
+		}
+	}
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -583,6 +596,17 @@ import (
 	}
 	if list.Contains(components, "agentgateway") && !list.Contains(components, "capabilities") {
 		_agentgateway: "\(name) names agentgateway, which serves the capability model-access: name capabilities too (clusters.cue)"
+	}
+
+	// A cluster that names caller-lookup sets its pin. The gateway asks it for the
+	// names of its callers, and the image is in the capabilities' organization
+	// (CallerLookup, components/caller-lookup.cue).
+	_callerLookup: "names caller-lookup with its pin, agentgateway and capabilities"
+	if list.Contains(components, "caller-lookup") && pins.callerLookup == _|_ {
+		_callerLookup: "\(name) names caller-lookup but sets no pins.callerLookup (pins/\(name).cue)"
+	}
+	if list.Contains(components, "caller-lookup") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
+		_callerLookup: "\(name) names caller-lookup but not \(C), which it needs (clusters.cue)"
 	}
 
 	// A cluster that names coder sets the pin it runs, pins.coder
@@ -863,6 +887,61 @@ import (
 		}
 	}
 
+	// The database of each of the two, by instance, on a cluster that names it.
+	//
+	//   - retentionDays is how far back it can be restored, on a cluster that
+	//     names barman-cloud, which backs it up (Backups,
+	//     components/backups.cue). Elsewhere it has no backup, which cue vet
+	//     refuses for production.
+	//   - generation is its number, and part of the name of every one but the
+	//     first. A restore makes the next one, from the backup of the one that
+	//     restore.generation says, as it was at restore.moment, a time in UTC
+	//     such as 2026-12-24T18:30:00Z, or as late as the backup goes where moment
+	//     is not set (README.md, Restoring a Temporal). Both of Temporal's
+	//     databases, default and visibility, are in it, so they come back to the
+	//     one moment. Keep restore after it: the database was made with it.
+	temporal: databases: {
+		test: #TemporalDatabase & {retentionDays: int | *7}
+		production: #TemporalDatabase & {retentionDays: int | *30}
+	}
+	#TemporalDatabase: {
+		// volumeSize can grow and not shrink.
+		volumeSize:    =~"^[1-9][0-9]*Gi$" | *"10Gi"
+		retentionDays: int & >=1
+		generation:    int & >=1 | *1
+		restore?: {
+			generation: int & >=1
+			moment?:    =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+		}
+	}
+	for INSTANCE, D in temporal.databases {
+		if D.generation == 1 && D.restore != _|_ {
+			_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database into generation 1, the first: set generation to the next number (clusters.cue)"
+		}
+		if D.generation > 1 {
+			if D.restore == _|_ {
+				_temporalProjects: "\(name) sets Temporal's \(INSTANCE) database to generation \(D.generation) with no restore, which would start it empty (clusters.cue)"
+			}
+			if D.restore != _|_ {
+				if D.restore.generation >= D.generation {
+					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database, generation \(D.generation), from generation \(D.restore.generation), which is not an older one (clusters.cue)"
+				}
+				if !list.Contains(components, "barman-cloud") {
+					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database but does not name barman-cloud, which has its backup (clusters.cue)"
+				}
+			}
+		}
+	}
+	if list.Contains(components, "temporal-production") && !list.Contains(components, "barman-cloud") {
+		_temporalProjects: "\(name) names temporal-production but not barman-cloud, which backs up its database (clusters.cue)"
+	}
+
+	// A cluster that names barman-cloud sets its pin (components/barman-cloud).
+	_barmanCloud: "names barman-cloud with its pin"
+	if list.Contains(components, "barman-cloud") && pins.barmanCloud == _|_ {
+		_barmanCloud: "\(name) names barman-cloud but sets no pins.barmanCloud (pins/\(name).cue)"
+	}
+
 	// A cluster that names render-worker names temporal, whose namespace Job
 	// makes the worker's Temporal namespace, and sets pins.renderWorker
 	// (components/render-worker.cue).
@@ -872,14 +951,6 @@ import (
 	}
 	if list.Contains(components, "render-worker") && pins.renderWorker == _|_ {
 		_renderWorker: "\(name) names render-worker but sets no pins.renderWorker (pins/\(name).cue)"
-	}
-
-	// A cluster names pr-previews exactly where it sets pins.prPreviews
-	// (components/pr-previews.cue), so the pin is the one switch: until the
-	// controller's image is published and pinned, nothing of it renders.
-	_prPreviews: "names pr-previews exactly where it sets pins.prPreviews"
-	if list.Contains(components, "pr-previews") != (pins.prPreviews != _|_) {
-		_prPreviews: "\(name) names pr-previews, or sets pins.prPreviews, but not both: name it exactly where the pin is set (clusters.cue, pins/\(name).cue)"
 	}
 
 	// A cluster that names temporal-worker-controller names its CRDs,
@@ -932,6 +1003,14 @@ import (
 	}
 	if list.Contains(components, "opentelemetry-collector") && pins.openTelemetryCollector == _|_ {
 		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
+	}
+
+	// A cluster that names opentelemetry-gateway names telemetry-reader, which
+	// writes the keys that it checks tokens with, and by that opentelemetry-collector,
+	// whose namespace and pin it uses (Monitoring.gateway, components/monitoring.cue).
+	_telemetryGateway: "names opentelemetry-gateway with telemetry-reader"
+	if list.Contains(components, "opentelemetry-gateway") && !list.Contains(components, "telemetry-reader") {
+		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
 	}
 
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
@@ -1131,6 +1210,14 @@ import (
 		}
 		if MP == "agentgateway" if pins.capabilities.controller == _|_ || len(capabilities.limits.modelAccess.modelProviders) == 0 {
 			_capabilities: "\(name) sets the provider of model-access to agentgateway, which needs pins.capabilities.controller and a project in capabilities.models (clusters.cue, pins/\(name).cue)"
+		}
+
+		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
+		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
+			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
+			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -1859,6 +1946,34 @@ import (
 	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
 }
 
+// #RaisedHard is the spec.hard of the ResourceQuota of a project claimed in the
+// console, whose owners raise its limits: each figure of #QuotaHard as a CEL
+// expression of KRO, for a map from the figure to a number as #QuotaQuantity's
+// out. A figure that the map does not have is the default, and each is held
+// between the default and the maximum here too, so a maximum that the site's
+// owners lower counts on every root as soon as the definition is on the cluster.
+#RaisedHard: {
+	// limits is the CEL of the map, an optional.
+	limits: string
+	default: {...}
+	max: {...}
+	restore: {...}
+	let R = restore
+	hard: {
+		for K, V in default {
+			let D = (#QuotaQuantity & {figure: K, in: V}).out
+			let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
+			let Room = [if R[K] != _|_ {(#QuotaQuantity & {figure: K, in: R[K]}).out}, 0][0]
+			let Text = [
+				if K == "requests.cpu" {"n % 1000 == 0 ? string(n / 1000) : string(n) + 'm'"},
+				if K == "pods" || strings.HasPrefix(K, "count/") {"string(n)"},
+				"n % 1024 == 0 ? string(n / 1024) + 'Gi' : string(n) + 'Mi'",
+			][0]
+			(K): "${[\(limits)[?'\(K)'].orValue(\(D))].map(n, (n < \(D) ? \(D) : n > \(M) ? \(M) : n) + \(Room)).map(n, \(Text))[0]}"
+		}
+	}
+}
+
 // #AlertReceiver is where the platform's alerts go (#Cluster.monitoring): slack,
 // an incoming webhook of one Slack channel, whose URL is the key, or email,
 // through an SMTP server that takes STARTTLS, whose password is the key. secret
@@ -1968,8 +2083,6 @@ clusters: treasury: {
 	// it (distro #522), and refuses since: from 00001348, the merge of the
 	// change that turned it on, its floor.
 	promotion: floor: "00001348"
-	// Its Kargo credential is moving to the Project's namespace.
-	promotion: kargoCredential: "both"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
@@ -2040,6 +2153,10 @@ clusters: marina: {
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
+		// The Temporal of the projects that are not marked as production, and
+		// the plugin that backs up its database.
+		"temporal-test",
+		"barman-cloud",
 		"kyverno",
 		"kargo",
 		// Coder, whose workspaces run on the workspace pool
@@ -2053,9 +2170,8 @@ clusters: marina: {
 		// The model gateway, which has the keys of the model providers
 		// (components/agentgateway.cue).
 		"agentgateway",
-		// The PR previews controller, where its pin is set
-		// (components/pr-previews.cue, pins/marina.cue).
-		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
+		// What says which agent called it (components/caller-lookup.cue).
+		"caller-lookup",
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
@@ -2071,8 +2187,11 @@ clusters: marina: {
 		"clair",
 		// How a project reads its own (components/telemetry-reader.cue).
 		"telemetry-reader",
+		// How a project's apps and agents send theirs
+		// (components/opentelemetry-gateway).
+		"opentelemetry-gateway",
 	]
-	// Its Temporal runs the workflows of the platform's capabilities, and
+	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
 	// the-platforms-own-temporal-on-marina).
 	temporal: instance: "system"
@@ -2140,8 +2259,8 @@ clusters: marina: {
 	// copy of its own.
 	// hello-two, the first claim that opted in to holos-api, whose project the
 	// Holos_API milestone's stacks run in until it names another.
-	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
-	// use it too (components/pr-previews.cue).
+	// tax-assistant, whose onyx-workers layer has it until the layers go
+	// (Capabilities_And_Controls, remove-stacks-layers-and-kinds-from-the-holos-api).
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
@@ -2154,28 +2273,39 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
-	// A project's own logs, for the two projects they are tried in, until the
-	// milestone of See_What_Runs is accepted: it checks that neither reads the
-	// other's.
+	// Every claim here reads its own logs (holos/README.md, Reading a project's
+	// telemetry).
 	providers: holosAPI: capabilities: telemetry: {
-		access: "Limited"
-		projects: ["capability-lab", "practice-manager"]
 		contact: "the platform team"
 	}
+	// Agents (docs/project-agents.md), limited to the project of the console that they
+	// are tried in, and off by default, so an owner turns them on. tax-assistant has
+	// its agents from Git, and needs the capability to change one.
+	providers: holosAPI: capabilities: agents: _Agents & {
+		access: "Limited"
+		projects: ["static-site-testing", "tax-assistant"]
+		enabledByDefault: false
+		enabledProjects: ["tax-assistant"]
+		contact: "the platform team"
+	}
+	// The general nodes have no room for more gVisor workers (sizing).
+	agents: workers: sandboxClass: "microvm"
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
-	// are tried in, until its milestone is accepted (Capabilities_And_Controls).
+	// are tried in, and to tax-assistant, whose previews of Onyx use them all
+	// (Capabilities_And_Controls).
 	// Workloads run on Agent Substrate, and so do the store of a project's
 	// buckets and each search index. A database or a cache is a server in the
 	// project's namespace. A model is used through agentgateway, and claude-haiku-5-5
 	// is the least costly one.
 	capabilities: {
 		offered: {
-			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
+			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"] {
 				(ID): {
 					access: "Limited"
-					// The Claude agents of tax-assistant use a model too.
-					projects: ["capability-lab", if ID == "model-access" {"tax-assistant"}]
+					// static-site-testing tries agents, which use a model. It is a project
+					// of the console, so Temporal is tried there too.
+					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2186,14 +2316,17 @@ clusters: marina: {
 			buckets: provider:                 "in-cluster"
 			"search-indexes": provider:        "in-cluster"
 			"model-access": provider:          "agentgateway"
+			temporal: provider:                "temporal"
 		}
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
-				// The Claude agents of the stack priya-items (docs/claude-agent-stack.md).
-				// kagent's Claude harness calls no model but the one that its tools layer
-				// names.
-				"tax-assistant": ["claude-sonnet-5-5"]
+				// The project of the staging console that tries agents.
+				"static-site-testing": ["claude-haiku-5-5"]
+				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
+				// of the stack priya-items (docs/claude-agent-stack.md): kagent's Claude
+				// harness calls no model but the one that its tools layer names.
+				"tax-assistant": ["claude-haiku-5-5", "claude-sonnet-5-5"]
 			}
 			limits: {
 				requestsPerMinute: 60
@@ -2215,6 +2348,32 @@ clusters: marina: {
 					sharedSets: 3
 					sharedIdle: "10m"
 					imagePrefixes: ["ghcr.io/holos-run/"]
+				}
+			}
+		}
+		// Onyx, the product of the AI-native lifecycle demo
+		// (onyx-previews-move-to-the-workflow). Its recipe is .holos/preview.yaml in
+		// the fork. The people of tax-assistant open the previews.
+		previews: projects: "tax-assistant": {
+			onyx: {
+				repository: "https://github.com/holos-run/onyx-foss"
+				baseBranch: "holos"
+				eligible: {
+					// The bot of the Claude agent that works on the developers' items
+					// (docs/claude-agent-stack.md).
+					authors: ["holos-lifecycle-demo[bot]"]
+					label: "preview"
+				}
+				limits: {
+					previews: 3
+					// One for the schema of holos, one for a pull request with a
+					// migration, and one spare. New data takes about 20 minutes, so a
+					// set stays for a day after its last preview.
+					sharedSets: 3
+					sharedIdle: "24h"
+					imagePrefixes: ["ghcr.io/holos-run/"]
+					// The docs that the shared data indexes.
+					hosts: ["holos.run"]
 				}
 			}
 		}
@@ -2631,20 +2790,20 @@ clusters: tidepool: {
 	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
-			"requests.cpu":    "1"
-			"requests.memory": "256Mi"
-			"limits.memory":   "1Gi"
-			pods:              10
+			"requests.cpu":                            "1"
+			"requests.memory":                         "256Mi"
+			"limits.memory":                           "1Gi"
+			pods:                                      10
 			"requests.storage":                        "10Gi"
 			"count/clusters.postgresql.cnpg.io":       1
 			"count/bucketclaims.objectstorage.k8s.io": 2
 			"count/workloads.capabilities.holos.run":  2
 		}
 		max: {
-			"requests.cpu":    "2"
-			"requests.memory": "512Mi"
-			"limits.memory":   "1536Mi"
-			pods:              20
+			"requests.cpu":                            "2"
+			"requests.memory":                         "512Mi"
+			"limits.memory":                           "1536Mi"
+			pods:                                      20
 			"requests.storage":                        "20Gi"
 			"count/clusters.postgresql.cnpg.io":       2
 			"count/bucketclaims.objectstorage.k8s.io": 5

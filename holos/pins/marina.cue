@@ -15,6 +15,11 @@ pins: marina: {
 		digest:  "sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3"
 	}
 
+	callerLookup: {
+		version: "5747a50"
+		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"
@@ -22,6 +27,15 @@ pins: marina: {
 		redis: {
 			version: "8.6.4-alpine"
 			digest:  "sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763"
+		}
+	}
+
+	barmanCloud: {
+		chart:   "0.9.0"
+		version: "0.16.0"
+		digests: {
+			plugin:  "sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882"
+			sidecar: "sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0"
 		}
 	}
 
@@ -107,12 +121,12 @@ pins: marina: {
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
-	// approved, but for the ones that outsideHosts denies, and sends the
-	// console only what its allowlist allows
-	// (components/holos-broker.cue).
+	// approved, but for the ones that outsideHosts denies, and which limits
+	// they raised, up to claimQuota.max, and sends the console only what its
+	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.29.0"
-		digest:  "sha256:ae7d010a2fca984f964eb2c2049bb5451a38c7fb44a340b2dcf7b3c767292c2f"
+		version: "0.30.0"
+		digest:  "sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -141,25 +155,27 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#3:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#5:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
-	// group-to-namespace authorizer, which authorizer turns on, and the
-	// check that holds an Agent whose harness does not declare approval
-	// (docs/forks.md). Published by run 51560041108. v1.0.2 changes no Go
-	// harness, so upstream stays on v1.0.1's images.
+	// group-to-namespace authorizer, which authorizer turns on, the check that
+	// holds an Agent whose harness does not declare approval, and the list of
+	// namespaces that changes while the controller runs, which liveNamespaces
+	// turns on (docs/forks.md). Published by run 51620264658. v1.0.2 changes no
+	// Go harness, so upstream stays on v1.0.1's images.
 	kagent: {
-		commit:  "1ff55c964162360020d5027de8b13462cedd86b8"
-		version: "0.0.0-holos.20261224.1ff55c9"
+		commit:  "7eaadfd08f85475ca6c0ea787c06ea0ee14343ab"
+		version: "0.0.0-holos.20261224.7eaadfd"
 		charts: {
-			crds:   "sha256:8ac8ae3c226ab3b226477dcd6a21b8915644c1097de47d3f1efd52a4a4599d9b"
-			kagent: "sha256:b766396f5f3556d636daed160a8be79c11f029fc1e7f08a58811100015035ae2"
+			crds:   "sha256:f93db1ac5bc487182672549990cf0f2fb5d4025400a398be67b1385b895b99bb"
+			kagent: "sha256:efcd7e88e592b12f330b651ea3f78d5115efa1c485f5f48b69b523bc64197115"
 		}
 		digests: {
-			controller: "sha256:443a63900ce144588da233f10d8c4122378f3b7eda245f0bf9bc971067080192"
-			ui:         "sha256:30686e9e3a105053c5c5b78b92c673f762660ec54b5fd51ec5995799199da2d5"
+			controller: "sha256:f3865ffc43ab1bded58e7ba26a952f141cace1b4c8891d86216b94af2cc479ee"
+			ui:         "sha256:136de5bd14facc313f8068fb09c1bfb8a6a3ff97c6193cfb8c7cc7d751ac1d36"
 		}
-		authorizer: true
+		authorizer:     true
+		liveNamespaces: true
 		upstream: {
 			release: "1.0.1"
 			harnesses: {
@@ -224,15 +240,6 @@ pins: marina: {
 		chart:   "3.14.0"
 		version: "v0.9.0"
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
-	}
-
-	// The PR previews controller (components/pr-previews.cue), 0.2.0 from
-	// the Publish images workflow: it previews the Onyx fork's pull requests
-	// as onyx-app stacks on the tax-assistant claim's layers data-r1 and
-	// workers-r1 (AI_Native_Lifecycle_With_Coder on the planning board).
-	prPreviews: {
-		version: "0.2.0"
-		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
 	}
 
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
@@ -327,7 +334,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "8371dd10f5dadbea0a4d6aad932be19dc321ef7f"
+		config:  "0bdcfb1658c3f0a087e0bd59cc85f0a07adfce59"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -342,6 +349,16 @@ pins: marina: {
 		repositories: {
 			version: "2a14bc4"
 			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
+		}
+		// Sets up a project when its owners turn a capability on.
+		projects: {
+			version: "852922b"
+			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
+		}
+		// Makes the Temporal namespace that a project asks for.
+		temporal: {
+			version: "0bdcfb1"
+			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
@@ -436,6 +453,21 @@ pins: marina: {
 		digests: {
 			server:     "sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07"
 			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
+			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
+		}
+		postgresql: "18.6-system-trixie"
+	}
+
+	// The test instance, for projects (Temporals), runs 1.33.0, the first release
+	// whose build of the distro's knows more than one issuer of tokens.
+	temporalTest: {
+		chart:   "1.8.0"
+		version: "1.33.0"
+		server:  "1.33.0-holos.1"
+		ui:      "2.58.1"
+		digests: {
+			server:     "sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83"
+			adminTools: "sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f"
 			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
 		}
 		postgresql: "18.6-system-trixie"

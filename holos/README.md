@@ -1181,6 +1181,7 @@ entries have no hand step.
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled; and the admission policy `project-pods-stay-in-the-mesh` |
 | `ztunnel` | Ambient's node proxy on every worker |
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
+| `barman-cloud` | CloudNativePG's backup plugin, Barman Cloud 0.16.0, from its `plugin-barman-cloud` chart 0.9.0, images by digest, on marina, in `cnpg-system`, its pod in the mesh and open to the operator alone, with the `ObjectStore` CRD and its two certificates from the private CA (Backups of a database, below) |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
@@ -1192,7 +1193,7 @@ entries have no hand step.
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
 | `metrics-server` | metrics-server 0.9.0 from its `metrics-server` chart 3.14.0, image by digest, on every cluster, in `kube-system`: the resource metrics API, the `APIService` `v1beta1.metrics.k8s.io` that `kubectl top` and the HorizontalPodAutoscaler read (metrics-server, below) |
-| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
+| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, `substrate`'s on a cluster that names it, and one for each backup of a database |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
 | `seabank-controller` | The platform controller, holos-controller at the cluster's pin from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its CRDs and the private root in its trust; no resources of its kinds |
@@ -1209,15 +1210,17 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `clair` | Clair, the scanner of the images in Quay, from upstream's image by digest, on marina, in the ambient namespace `clair`: one Deployment and its one-instance CloudNativePG cluster `clair-db` on `local-path`, the metric of how old its data is and two alerts on it, and the AuthorizationPolicy that admits Quay alone (Clair, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina (`temporal-test` and `temporal-production` render it too, for the instances for projects, which no cluster names yet), in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
+| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina (`temporal-test`, on marina, and `temporal-production`, which no cluster names yet, render it too, for the instances for projects, with the server 1.33.0), in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `caller-lookup` | What says which app or agent is behind an actor's token, on marina, in the ambient namespace `caller-lookup` (restricted): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks over Envoy's external authorization, and which asks kagent's controller and lists the projects' `Workload`s. While it is down, model calls go on without a name ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
 | `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
 | `telemetry-reader` | How a project reads its own logs, and later its metrics and traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
+| `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. No store keeps the records yet (Sending metrics and traces, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1348,15 +1351,16 @@ first component that renders a monitor, and sets the pin
   each component that renders a ServiceMonitor or a PodMonitor beside what it
   selects, under `if Monitoring.enabled`: CloudNativePG's operator and the
   platform's own databases, External Secrets, Keycloak, the Secrets Manager and
-  Agent Substrate. Prometheus reads the monitors and rules of the namespaces in
+  Agent Substrate, and the Temporal of projects (The alerts, under Temporal,
+  below). Prometheus reads the monitors and rules of the namespaces in
   `Monitoring.namespaces` alone, which are the platform's, so a project's
   people cannot change what it does. A component that adds a namespace adds it
   to that list; `TestMonitoringNamespaces` (`holos/rendertest`) fails until it
   does.
 - **What it does not watch.** Talos serves the scheduler's and the controller
   manager's metrics on the node's loopback alone and etcd's nowhere, and there
-  is no kube-proxy, so the default rules for the four are off. Temporal's
-  metrics port, Substrate's credential provider, which upstream's policy leaves
+  is no kube-proxy, so the default rules for the four are off. The metrics
+  port of a Temporal that is not for projects, Substrate's credential provider, which upstream's policy leaves
   out, and every component not named above, such as cert-manager, Istio, Argo CD,
   Cilium, RustFS and Quay, are not scraped yet. The default rules still watch
   the pods and volumes of them all.
@@ -1477,7 +1481,7 @@ record these fields, and a reader of the logs relies on the first:
 | `resource.attribute.service.name` | The app: a Workload's name, a kagent agent's, or what Kubernetes says of a pod |
 | `resource.attribute.k8s.namespace.name`, `.k8s.pod.name`, `.k8s.container.name`, `.k8s.node.name` | Where the line was written: for an app on Substrate, the worker's |
 | `log.attribute.ate.actor.name`, `.ate.actor.uid`, `.ate.actor.container.name`, `.ate.template.name` | The app's actor on Substrate. The worker's own records about an actor have no container name. In a record of a shared service, the actor that called it, and the name alone. |
-| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, by the name that its own records have. A session of a kagent agent has none yet: `ate.actor.name` finds the session. |
+| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, by its whole name, or the kagent agent whose session it was (`caller-lookup`). Empty when the lookup had no answer: `ate.actor.name` finds the actor. |
 | `log.attribute.user.id`, `trace_id`, `span_id`, `severity_text` | What the line says of itself, where it is JSON |
 | `_msg` | The line, or the JSON object that the app printed, as text |
 
@@ -1606,8 +1610,8 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
   `kubectl -n telemetry-reader logs deploy/telemetry-reader` and its Certificate.
 - **The key files.** The reader also writes the public keys of the API server and
   of Agent Substrate to the ConfigMap `token-keys` in `opentelemetry-collector`,
-  every minute, and keeps the last good ones when an issuer does not answer. The
-  collector will prove with them who sends it telemetry.
+  every minute, and keeps the last good ones when an issuer does not answer.
+  `opentelemetry-gateway` checks with them who sends it telemetry.
 
 To take a new version, push the image from a clone of holos-run/capabilities with
 `TARGET=telemetry-reader`, as for the capabilities' other two images, and set
@@ -1615,16 +1619,127 @@ To take a new version, push the image from a clone of holos-run/capabilities wit
 the command for a stopped workload with a flag, `--telemetry`, that its image must
 know, so a cluster that gets the reader takes a new controller with it.
 
+#### Sending metrics and traces
+
+`opentelemetry-gateway` takes the metrics and the traces that a project's apps
+send, in OpenTelemetry's protocol (`Monitoring.gateway`,
+`components/monitoring.cue`). An app on Agent Substrate cannot be scraped, so it
+has to send. The door has a component of its own: the collector of the logs runs
+as root and has every project's log, and a flood of metrics must not stop it.
+
+| | |
+| --- | --- |
+| Address | `opentelemetry-gateway.opentelemetry-collector.svc.cluster.local`, port 4317 for gRPC and 4318 for HTTP. The mesh encrypts, so the URL is `http://`. |
+| Who may connect | Every pod in the mesh. The caller's token says which project it is. A pod outside the mesh cannot connect. |
+| Token | `Authorization: Bearer <token>`, signed by the cluster or by Agent Substrate, with the address above, without a port, as its audience. The token for the Kubernetes API is refused. |
+| What it takes | Metrics and traces, 4 MB in a request. An app's logs are collected without it. |
+
+- **What the door writes.** It deletes `holos.project`, `service.name`,
+  `service.namespace` and `client.service.name` wherever the sender put them, in
+  each spelling that Prometheus would write as the same label. Then it writes
+  `holos.project` and `service.name` from the token, and `service.namespace` as the
+  project, since the label `job` is made of it. The app's name is the one that its logs have. A session of a kagent agent has
+  `unknown_agent` as its name, since its token does not name the agent.
+- **People.** A span keeps `user.id` when it is an ID as Keycloak makes them, and
+  loses any other value, such as an email. The app wrote it, so it is a claim of the
+  app and no proof. A metric never has it, nor a trace's ID.
+- **What it answers.** 401 to a request with no token or a wrong one. 200 to a
+  good token that is of no project, whose records it drops, since a sender would
+  repeat a refused request. 503 while it is short of memory, and the sender tries again.
+- **Where the records go.** Nowhere yet: no store keeps the metrics and the traces of
+  projects. The door counts them for each project, in
+  `telemetry_received_spans_total` and `telemetry_received_datapoints_total` in the
+  platform's Prometheus. The alert `TelemetryRefused` says that it refuses records
+  whose token was good.
+- **The keys.** Its pods start when `telemetry-reader` has written the ConfigMap
+  `token-keys`, and it reads the keys again when they change.
+
+An ordinary pod gets a token for the door from a projected volume. The kubelet
+replaces the token before it expires, and OpenTelemetry's libraries take a header
+as fixed text. So a small collector beside the app reads the file, and the app
+sends to `http://127.0.0.1:4318` with no token:
+
+```yaml
+# In the pod's template, beside the app's container, which gets
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+# and OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf.
+containers:
+  - name: telemetry
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0
+    args: [--config=/etc/telemetry/config.yaml]
+    resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}
+    volumeMounts:
+      - {name: telemetry-token, mountPath: /var/run/secrets/telemetry, readOnly: true}
+      - {name: telemetry-config, mountPath: /etc/telemetry, readOnly: true}
+volumes:
+  - name: telemetry-config
+    configMap: {name: telemetry}
+  - name: telemetry-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            path: token
+            audience: opentelemetry-gateway.opentelemetry-collector.svc.cluster.local
+```
+
+```yaml
+# config.yaml in the ConfigMap telemetry.
+extensions:
+  bearertokenauth: {filename: /var/run/secrets/telemetry/token}
+receivers:
+  otlp: {protocols: {http: {endpoint: 127.0.0.1:4318}}}
+exporters:
+  otlp_http:
+    endpoint: http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318
+    auth: {authenticator: bearertokenauth}
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    traces: {receivers: [otlp], exporters: [otlp_http]}
+    metrics: {receivers: [otlp], exporters: [otlp_http]}
+```
+
+The sidecar sends by HTTP, since `bearertokenauth` refuses gRPC without TLS of its
+own. The app and the sidecar share a token, so nothing between the two is checked,
+and nothing has to be: the token is the project's.
+
+##### Agents of kagent
+
+An agent on a harness of the platform's list sends its metrics and traces when its
+`Agent` names the egress policy `telemetry`:
+
+```yaml
+spec:
+  egressPolicyRefs:
+    - name: telemetry
+```
+
+- **The harness** has the address of the door in its environment, and a placeholder
+  for the token (`Kagent.telemetry`, `components/kagent.cue`). The program in the
+  sandbox never has the token.
+- **The policy** puts the agent's own token in the placeholder's place on the way out.
+  Each project with agents has the policy: a claim with `kagent: true` from Git, and
+  one that turned agents on from `capabilities-projects`.
+- **An agent that does not name it** answers as before. The door refuses its records
+  with 401 and logs a warning for each request.
+- **An agent that names it where there is no such policy** does not become ready.
+- **Not covered:** the agents of the Claude agent stack
+  ([docs/claude-agent-stack.md](../docs/claude-agent-stack.md)), whose graph makes a
+  harness of its own, and a harness that a project makes. A project's harness can take
+  the same four variables.
+
 #### Bumping the logs
 
 Set the cluster's `victoriaLogs` or `openTelemetryCollector` pin to the new
 version and its image's index digest, and read the release notes: the collector
 renames settings between minor releases, and VictoriaLogs' fields come from its
-flag `-opentelemetry.consistentPrefix`. Then vet, render, and run the new
-collector on the sample logs:
+flag `-opentelemetry.consistentPrefix`. `opentelemetry-gateway` takes the same
+collector. It counts with the processor `batch`, which the collector calls
+deprecated, so look whether the new version still has it. Then vet, render, and run the new collector on the sample logs and on
+the sample tokens:
 
 ```sh
-RENDERTEST_TOOLS=1 go test -count=1 -run TestLogCollector ./holos/rendertest
+RENDERTEST_TOOLS=1 go test -count=1 -run 'TestLogCollector|TestTelemetryGateway' ./holos/rendertest
 ```
 
 ### Admission webhooks
@@ -2951,6 +3066,43 @@ kubectl -n argocd exec $P -- argocd admin settings resource-overrides health /tm
   --load-cluster-settings --namespace argocd                       # STATUS: Healthy
 ```
 
+#### Backups of a database
+
+`barman-cloud` is CloudNativePG's plugin for backups, on a cluster that names
+it with its pin, `pins.barmanCloud`. A platform component renders
+`#PostgresBackup` (`components/backups.cue`) beside its `Cluster`. The plugin
+then puts a sidecar beside PostgreSQL, which does two things:
+
+- It sends each file of the database's log to a bucket, at the latest 5 minutes
+  after a change.
+- It takes a full copy when the database is new and then each day at 10:00 UTC,
+  and deletes what is older than `retentionDays`.
+
+From the two, the database comes back as it was at any moment since the oldest
+full copy. Only a new `Cluster` can be made from them: a restore changes nothing
+in the one that runs. The databases of Temporal's instances for projects are
+the ones that use it now (Restoring a Temporal, below).
+
+The buckets are in the platform's own RustFS, each with a key that opens it
+alone (`Backups.store`), until the platform has a store apart for backups. So a
+backup brings back what a person or a program broke. It does not bring back a
+cluster that is lost.
+
+The operator and the plugin prove themselves to each other with certificates
+from the private CA. An `AuthorizationPolicy` admits the operator alone, since
+the CA's certificates do not say which of its clients calls. While the plugin is
+down, the operator leaves every `Cluster` that names it as it is: PostgreSQL
+runs, and its log waits on its volume.
+
+Two alerts, `BackupOld` and `BackupLogNotArchived`, say that a database could
+not be brought back. Read what a cluster has:
+
+```sh
+kubectl get cluster.postgresql.cnpg.io,backup.postgresql.cnpg.io,objectstore -n $namespace
+kubectl -n $namespace get objectstore -o json | jq '.items[].status.serverRecoveryWindow'
+# for each Cluster, the first moment it can go back to, and its last full copy
+```
+
 ### RustFS
 
 `rustfs` is the base's one S3 store: RustFS 1.0.4 from the `rustfs` chart
@@ -2983,6 +3135,8 @@ letters and digits each:
   consumer of the bucket `substrate-assets`, whose key only the operator
   uses, to stage the class's files from outside the cluster. Nothing in the
   cluster copies it.
+- `rustfs-<bucket>`, the same two keys, for each bucket of backups
+  (`Backups.buckets`; Backups of a database, above).
 
 Job `rustfs-register` registers them with RustFS's own client, `rc`
 (`rustfs/rc`), whose `admin` commands speak RustFS's IAM API. For each
@@ -3993,9 +4147,10 @@ controller or a KRO definition, that the component declares in
 `Contracts` (`components/console-project-root.cue`), with the
 `ClusterRole` that aggregates its write into `admin`: the impersonated
 owner is authorized as themselves, so a kind `admin` does not write is
-refused. Today they are the `HolosAgent`, on a cluster that runs KRO, and
+refused. Today they are the `HolosAgent`, on a cluster that runs KRO,
 Temporal's `WorkerDeployment` and `WorkerResourceTemplate`, where the
-worker controller runs. A cluster below Kubernetes 1.36, or with the
+worker controller runs for claims, and the `TemporalNamespace`, on a cluster with
+the capability `temporal`. A cluster below Kubernetes 1.36, or with the
 `ConstrainedImpersonation` gate off, refuses every request of both
 accounts: no classic grant stands behind them.
 
@@ -6062,6 +6217,15 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   no Anthropic key and no tool server, so marina's kagent runs no agent of the
   platform's there (`Closed`, `components/kagent/kagent.cue`). The tool server's subchart is
   not scoped: its read-only role covers the cluster, so agents can read it.
+- **A project that turns agents on.** Where the cluster sets
+  `agents.workers` in `clusters.cue`, as marina does, an owner of any project that the
+  cluster offers `agents` to turns it on in the console, and the program
+  `capabilities-projects` puts the RoleBinding, the pools and the harnesses there
+  ([Agents in a project](../docs/project-agents.md)). The controller follows the
+  ConfigMap `kagent-namespaces` without a restart. It has the rights of the
+  `ClusterRole` `kagent-controller-project` in such a project, which let it write
+  Agents and AgentTemplates alone. The controller runs with no leader election,
+  and a new version stops the old one first.
 - **Exposure.** `kagent.treasury.bank.internal` is under the Gateway's
   wildcard. The `HTTPRoute` `kagent` sends every path to oauth2-proxy on 4180,
   never to the UI or the controller; the chart's own route is off.
@@ -6097,8 +6261,9 @@ waits on the key, as it does on Quay's step.
 
 A harness is the program that runs an agent. The platform keeps a list of them,
 `Harnesses` in `holos/harnesses.cue`, and the kagent component renders one
-kagent `Harness` for each entry into each project with agents that may use it,
-under the entry's name. An `Agent` names one in `spec.harnessRef`.
+kagent `Harness` for each entry into each project with `kagent: true` that may use it,
+under the entry's name. A project that turned agents on gets them from the program
+`capabilities-projects`. An `Agent` names one in `spec.harnessRef`.
 
 To add a harness, add an entry and render. Nothing else changes:
 
@@ -6141,9 +6306,9 @@ the gateway has a model that it can use.
   Claude kinds make declare nothing.
 - **A project cannot change the platform's entries.** The policy
   `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
-  but Argo CD, syncing the `kagent` Application, who changes or deletes one,
-  writes an annotation of `harnesses.holos.run`, or makes a Harness under a name
-  of the list. kagent's page is refused as a person is. A project may make a
+  but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who
+  changes or deletes one, writes an annotation of `harnesses.holos.run`, or makes a
+  Harness under a name of the list. kagent's page is refused as a person is. A project may make a
   Harness of its own under another name.
 - **The platform does not take over a project's Harness.** Where a project
   already has a Harness of a new entry's name, the sync of the `kagent`
@@ -7363,7 +7528,8 @@ the providers break a rule of `apps.#Check`.
   up, and `displayName` and `description`, the project's name of at most 63
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
-  the hosts outside the cluster that they approved, which the console's
+  the hosts outside the cluster that they approved, and `limits`, the limits
+  that they raised, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
@@ -7398,7 +7564,8 @@ the providers break a rule of `apps.#Check`.
   platform's services in at its databases (A project is closed to the others
   and The platform's callers, under Projects, below); the `ResourceQuota` `platform-quota-ask-site-owners`
   and the `LimitRange` `platform-default` carry the cluster's
-  `claimQuota.default` and `containerDefaults`, the LimitRange first; the
+  `claimQuota.default` and `containerDefaults`, the LimitRange first, and the
+  quota the `limits` of the root, each held to `claimQuota.max`; the
   `GroupGrant` `project-<name>` lets kubectl's `Backend` forward the owner
   and editor groups; and the ClusterRole
   `project-root-<name>-kubectl-identity` lets the kubectl impersonator
@@ -7593,8 +7760,9 @@ private CA, The realm and Logging in with kubectl.
   namespace, its audience and its CLI client, and the first part of its hosts
   (`<name>` and `<name>-grpc`), its UI client, its database and its
   permissions attribute. So no two share one, and each refuses a token for
-  another. No cluster names either yet, and no project has a Temporal
-  namespace on them yet. A cluster refuses a project
+  another. marina takes the test one, and no cluster the production one. A
+  project gets its Temporal namespace on the test one with a `TemporalNamespace`
+  ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)). A cluster refuses a project
   with an instance's name only where it takes the instance, so before a
   cluster takes one, make sure that no project there has its name.
 - **More than one issuer.** The two accept tokens of three issuers, and no
@@ -7614,11 +7782,29 @@ private CA, The realm and Logging in with kubectl.
   other's. It fetches each issuer's keys itself and keeps the last ones while
   an issuer does not answer. The API server gives its keys only to a caller
   that is signed in, so the frontend sends it the token of its own
-  ServiceAccount, and no other issuer. This needs the server
+  ServiceAccount, and no other issuer. An app never holds its token: Substrate's
+  egress gateway adds it, by the actor's egress policy, and Substrate takes no
+  audience there that is not one of the rule's `hostnames`. So the rule names the
+  audience beside the frontend's host, or Substrate refuses the policy:
+
+  ```yaml
+  rules:
+  - http:
+      hostnames: [temporal-test-frontend.temporal-test.svc.cluster.local, temporal-test]
+      ports: {numbers: [7233]}
+      effects:
+        setHeaders:
+        - header: Authorization
+          prefix: "Bearer "
+          actorJwt: {audiences: [temporal-test], expirationSeconds: 300}
+  ```
+
+  This needs the server
   `1.33.0-holos.1` or later, and cue vet refuses an older pin.
 - **What the two reserve.** Each server Deployment reserves 20m of CPU and
   64 MiB (history 192 MiB), and the database 50m and 256 MiB: 170m and 800 MiB
-  an instance, with the UI and the admin tools. The limits are those of the other
+  an instance, with the UI and the admin tools, and 10m and 64 MiB more for the
+  sidecar of its backup. The limits are those of the other
   instances.
 - **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
   in `temporal` adds `temporal-system:read` to the `temporal-permissions`
@@ -7686,8 +7872,10 @@ private CA, The realm and Logging in with kubectl.
   how the UI and the gateway reach it; and on
   the internal frontend's 7236, which gives admin with no Authorizer, the
   admin tools and the namespace Job's `temporal-namespaces` alone. The
-  metrics port, 9090, admits no one: the platform's Prometheus does not scrape
-  it. The UI's pods admit
+  metrics port, 9090, admits no one, but on an instance for projects of a
+  cluster that takes `kube-prometheus-stack`: there it admits callers with no
+  identity in the mesh, as the platform's Prometheus is, and so no pod of a
+  project. The UI's pods admit
   the ingress gateway's identity on 8080 alone.
 - **A claim's namespace.** A claim that opts in (`temporal: true`, A claim
   opts in to Temporal, below) has a Temporal namespace of its own name. The
@@ -7764,6 +7952,114 @@ one, the default, in this:
   the server has started, and a database volume of 10Gi, which can grow and
   not shrink. A closed run is kept for 3 days: the custom resource whose
   workflow it was is the record, and not Temporal.
+
+#### The alerts
+
+An instance for projects tells the platform team, on a cluster that takes
+`kube-prometheus-stack`, of these:
+
+| Alert | It fires when |
+| --- | --- |
+| `TemporalDown` | The frontend, history, matching or worker service has no ready pod for 5 minutes |
+| `TemporalRefusesWork` | More than 1 in 10 calls fail for 10 minutes for a limit, or for a fault of the server or its database. A caller's own mistake, such as a token that is refused, does not count, and neither do the polls |
+| `TemporalDatabaseNearlyFull` | The database's volume is more than 80% full for 15 minutes. Raise `volumeSize`, below |
+| `BackupOld`, `BackupLogNotArchived` | The database could not be brought back (Backups of a database, above) |
+
+#### Restoring a Temporal
+
+The database of an instance for projects has a backup, and comes back as it was
+at a moment you choose. Its settings are the cluster's
+`temporal.databases.test` and `.production` in `clusters.cue`: `volumeSize`,
+10Gi, which can grow and not shrink, and `retentionDays`, 7 for the test one and
+30 for the production one, which is how far back you can go.
+
+Know what a restore does before you start one:
+
+- **Both databases come back to one moment.** `temporal` and
+  `temporal_visibility` are in one PostgreSQL, so the workflows and the list of
+  them agree.
+- **The whole instance goes back**, for every project that uses it. What
+  happened after the moment is lost: a workflow that was started is gone, and
+  one that ended runs again.
+- **Steps can run twice.** A step that finished after the moment is not finished
+  in the restored database, so a worker runs it again. Tell the owners of the
+  projects first. A step that sends an email or takes a payment sends or takes it
+  again, unless it was written to be safe to repeat.
+- **A worker that is in the middle of a step** gets an error when it reports the
+  result, and the step runs again.
+- **You need free space** for a second volume of the same size, until you delete
+  the old database.
+- **The cluster is slow for about a minute.** The new volume is on the disks that
+  also hold the control plane's etcd. On marina, a restore of a new instance's
+  small database made a third of etcd's writes take longer than a second for 30
+  seconds. Nothing restarted. Do not restore during a rollout. A larger database
+  takes longer.
+
+A restore makes a new `Cluster`, the next generation, beside the old one:
+
+1. Choose the moment, in UTC, just before what went wrong. It must be after the
+   first moment the backup has, and before the last file of the log that
+   reached the bucket, which is at most 5 minutes behind:
+
+   ```sh
+   kubectl -n temporal-test get objectstore temporal-test-db -o json | jq '.status.serverRecoveryWindow'
+   ```
+
+2. Tell the owners of the projects. The server runs until step 4, and what it
+   takes after the moment you chose is lost.
+3. In `clusters.cue`, raise the generation by one, and name the one to restore
+   from and the moment. Leave `moment` out to go back to the last change that
+   reached the bucket. Render, and merge.
+
+   ```cue
+   clusters: marina: temporal: databases: test: {
+       generation: 2
+       restore: {generation: 1, moment: "2026-12-24T18:30:00Z"}
+   }
+   ```
+
+4. Argo CD makes the `Cluster` `temporal-test-db-2`, waits for it, runs the schema
+   Job, and then moves the server to it. The new one takes a full copy of its own.
+
+   ```sh
+   kubectl -n temporal-test get cluster.postgresql.cnpg.io,job,pods
+   ```
+
+5. Look at the workflows in the web UI. When they are right, delete the old
+   database by hand, since Argo CD never does:
+
+   ```sh
+   kubectl -n temporal-test delete database.postgresql.cnpg.io temporal-visibility
+   kubectl -n temporal-test delete cluster.postgresql.cnpg.io temporal-test-db
+   ```
+
+Keep `generation` and `restore` in `clusters.cue` afterwards. The old
+generation's files stay in the bucket, under its name, until you remove them:
+the plugin deletes old files only for a `Cluster` that runs. If the restored
+database is not what you wanted, choose another moment and make generation 3 from
+generation 1. A `Cluster` that does not become ready because the moment is after
+the end of the log, or before its start, is put right the same way.
+
+To practise without touching the server, make a `Cluster` by hand from the
+rendered one: copy `cluster-temporal-test-db.yaml`, give it another name, take out
+`spec.plugins` and the Argo CD annotations, and replace `spec.bootstrap` with:
+
+```yaml
+bootstrap:
+  recovery:
+    source: temporal-test-db
+    database: temporal
+    owner: temporal
+    secret: {name: temporal-test-db}
+    recoveryTarget: {targetTime: "2026-12-24T18:30:00Z"}
+externalClusters:
+- name: temporal-test-db
+  plugin:
+    name: barman-cloud.cloudnative-pg.io
+    parameters: {barmanObjectName: temporal-test-db, serverName: temporal-test-db}
+```
+
+Compare the two databases in it with `psql`, and delete it.
 
 #### Checking Temporal
 
@@ -8707,6 +9003,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
+| `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -9262,7 +9559,10 @@ yet. For up to a minute after the kind arrives, its objects are refused with `st
 unknown for quota`.
 
 A project claimed in the console gets the cluster's default
-(`components/console-project-root`), and one claimed in Git can ask for more.
+(`components/console-project-root`). Its owner raises a limit in the console, up to
+the cap, with no pull request
+([docs/platform-broker.md](../docs/platform-broker.md#the-limits-that-the-projects-owners-raised)).
+One claimed in Git asks for more in its claim, below.
 
 marina raises its cap on `requests.memory` to 16Gi and on `limits.memory` to
 24Gi for the claim `tax-assistant`, in whose namespace a Coder workspace runs

@@ -90,6 +90,10 @@ import (
 	// CloudNativePG's Database, a database of a Cluster beside the one its
 	// initdb creates, such as Temporal's visibility store (components/temporal).
 	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	// Its ScheduledBackup, and the Barman Cloud plugin's ObjectStore, a bucket
+	// that a Cluster is backed up to (Backups, components/backups.cue).
+	ScheduledBackup?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	ObjectStore?: [_]: {apiVersion: "barmancloud.cnpg.io/v1", metadata: {...}, ...}
 	Keycloak?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 
@@ -106,6 +110,11 @@ import (
 	// hold (#ProjectKinds, manifests.cue) and KRO serves where its
 	// definition is (HolosAgent, components/holos-agent.cue). Namespaced.
 	HolosAgent?: [_]: {apiVersion: "console.holos.run/v1alpha1", metadata: {...}, ...}
+
+	// A project's TemporalNamespace, which a claim's own manifests may hold
+	// (#ProjectKinds, manifests.cue), where the cluster has the capability
+	// (Capabilities.temporal). Namespaced.
+	TemporalNamespace?: [_]: {apiVersion: "capabilities.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// The platform broker's ClaimPolicy (HolosBroker.claimPolicy,
 	// components/holos-broker.cue), whose CRD the holos-broker component

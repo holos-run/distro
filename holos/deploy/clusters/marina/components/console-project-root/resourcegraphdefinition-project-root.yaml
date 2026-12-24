@@ -289,21 +289,21 @@ spec:
             metadata:
                 annotations:
                     console.holos.run/after-limitRange: ${limitRange.metadata.name}
-                    holos.run/ask: 'For other figures, ask the owners of site garage: jeff@bank.internal.'
-                    holos.run/description: The platform's default quota for project ${schema.metadata.name} on cluster marina (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
+                    holos.run/ask: 'An owner of the project raises a limit on the project''s page in the Holos console, or with Claude, up to requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40. For more, ask the owners of site garage: jeff@bank.internal.'
+                    holos.run/description: 'The quota of project ${schema.metadata.name} on cluster marina: the platform''s default (claimQuota.default, clusters.cue), or what the project''s owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).'
                     holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
                 name: platform-quota-ask-site-owners
                 namespace: ${projectNamespace.metadata.name}
             spec:
                 hard:
-                    count/bucketclaims.objectstorage.k8s.io: "5"
-                    count/clusters.postgresql.cnpg.io: "4"
-                    count/workloads.capabilities.holos.run: "10"
-                    limits.memory: 10Gi
-                    pods: "22"
-                    requests.cpu: 2500m
-                    requests.memory: 6Gi
-                    requests.storage: 80Gi
+                    count/bucketclaims.objectstorage.k8s.io: '${[schema.spec.?limits[?''count/bucketclaims.objectstorage.k8s.io''].orValue(5)].map(n, (n < 5 ? 5 : n > 20 ? 20 : n) + 0).map(n, string(n))[0]}'
+                    count/clusters.postgresql.cnpg.io: '${[schema.spec.?limits[?''count/clusters.postgresql.cnpg.io''].orValue(3)].map(n, (n < 3 ? 3 : n > 10 ? 10 : n) + 1).map(n, string(n))[0]}'
+                    count/workloads.capabilities.holos.run: '${[schema.spec.?limits[?''count/workloads.capabilities.holos.run''].orValue(10)].map(n, (n < 10 ? 10 : n > 40 ? 40 : n) + 0).map(n, string(n))[0]}'
+                    limits.memory: '${[schema.spec.?limits[?''limits.memory''].orValue(8192)].map(n, (n < 8192 ? 8192 : n > 24576 ? 24576 : n) + 2048).map(n, n % 1024 == 0 ? string(n / 1024) + ''Gi'' : string(n) + ''Mi'')[0]}'
+                    pods: '${[schema.spec.?limits[?''pods''].orValue(20)].map(n, (n < 20 ? 20 : n > 50 ? 50 : n) + 2).map(n, string(n))[0]}'
+                    requests.cpu: '${[schema.spec.?limits[?''requests.cpu''].orValue(2000)].map(n, (n < 2000 ? 2000 : n > 4000 ? 4000 : n) + 500).map(n, n % 1000 == 0 ? string(n / 1000) : string(n) + ''m'')[0]}'
+                    requests.memory: '${[schema.spec.?limits[?''requests.memory''].orValue(4096)].map(n, (n < 4096 ? 4096 : n > 16384 ? 16384 : n) + 2048).map(n, n % 1024 == 0 ? string(n / 1024) + ''Gi'' : string(n) + ''Mi'')[0]}'
+                    requests.storage: '${[schema.spec.?limits[?''requests.storage''].orValue(61440)].map(n, (n < 61440 ? 61440 : n > 204800 ? 204800 : n) + 20480).map(n, n % 1024 == 0 ? string(n / 1024) + ''Gi'' : string(n) + ''Mi'')[0]}'
         - id: limitRange
           template:
             apiVersion: v1
@@ -505,6 +505,8 @@ spec:
                     - namespace: ${projectNamespace.metadata.name}
                       server: https://kubernetes.default.svc
                 namespaceResourceWhitelist:
+                    - group: capabilities.holos.run
+                      kind: TemporalNamespace
                     - group: console.holos.run
                       kind: HolosAgent
                 sourceNamespaces:
@@ -627,6 +629,7 @@ spec:
             displayName: 'string | maxLength=63 description="The project''s name for people, one line: set by the platform broker alone, from the console."'
             editors: '[]string | maxItems=200 description="The project''s editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone."'
             enabledCapabilities: '[]string | maxItems=200 description="The IDs of the capabilities that the project''s owners enabled on this cluster, sorted, each once: set by the platform broker alone, from the console."'
+            limits: 'map[string]integer | description="The limits that the project''s owners raised above the platform''s default, each a whole number by its name in the ResourceQuota: millicores of requests.cpu, MiB of memory and storage, and a count of the others. The platform''s maximum always wins. Set by the platform broker alone, from the console."'
             owners: '[]string | required=true minItems=1 maxItems=64 description="The project''s owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them."'
             ownersRevision: 'integer | default=0 minimum=0 description="The revision of owners, editors and viewers together, which only grows: the platform broker raises it with each change of any of them, and refuses a change of a lower one."'
             releasedAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt."'

@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-    labels:
-        kubernetes.io/metadata.name: pr-previews
-        pod-security.kubernetes.io/enforce: restricted
-    name: pr-previews

@@ -1,0 +1,19 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: barman-cloud
+  namespace: cnpg-system
+spec:
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/cnpg-system/sa/cloudnative-pg
+    to:
+    - operation:
+        ports:
+        - "9090"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: plugin-barman-cloud

@@ -129,6 +129,8 @@ var syncChains = [][]string{
 	{"private-ca", "victoria-logs"},
 	{"ceph-csi-rbd", "victoria-logs"},
 	{"private-ca-bundle", "opentelemetry-collector"},
+	// The door after the program that writes the keys it checks tokens with.
+	{"opentelemetry-collector", "telemetry-reader", "opentelemetry-gateway"},
 	// The key of the alerts' receiver is made in the Secrets Manager.
 	{"secrets-manager", "kube-prometheus-stack"},
 }
@@ -137,7 +139,7 @@ var syncChains = [][]string{
 // claim's.
 var (
 	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
-	afterClaims  = []string{"coder", "pr-previews", "kagent"}
+	afterClaims  = []string{"coder", "kagent"}
 )
 
 // chainProblems returns each pair of neighbours in chains, of those waves has,

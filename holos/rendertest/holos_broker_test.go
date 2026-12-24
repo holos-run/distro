@@ -3,6 +3,7 @@ package rendertest
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,6 +61,9 @@ var brokerRightsGolden = []string{
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
 	"cluster: api.holos.run/staticsites get,list,watch",
 	"cluster: api.holos.run/staticsites list",
+	"cluster: api.kagent.dev/agents get,list,watch",
+	"cluster: api.kagent.dev/agents list",
+	"cluster: api.kagent.dev/agenttemplates list",
 	"cluster: configmaps [holos-project-adoption] get",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: example.holos.run/maintenancewindows get,list,watch",
@@ -67,6 +71,7 @@ var brokerRightsGolden = []string{
 	"cluster: namespaces get,patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
+	"cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch",
 	"holos-api: api.holos.run/capabilities get,list,watch",
 	"holos-broker: apps/statefulsets [holos-broker] get,patch",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
@@ -1031,6 +1036,73 @@ func TestHolosBrokerHostListsRender(t *testing.T) {
 				if p == "" || !strings.Contains(policy, p) {
 					t.Errorf("the policy does not have the pattern %q", p)
 				}
+			}
+		})
+	}
+}
+
+// TestHolosBrokerLimitsRender: the broker gets the default, the maximum and the
+// room for a restore of each limit, and may read the one quota that holds them
+// in each project. A broker that takes no raise gets nothing.
+func TestHolosBrokerLimitsRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		t.Skip("no cue on PATH")
+	}
+	pins, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	if !pin.Match(pins) {
+		t.Fatal("marina has no pin of the broker")
+	}
+	for version, enabled := range map[string]bool{"0.29.0": false, "0.30.0": true} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, map[string]string{"pins/marina.cue": pin.ReplaceAllString(string(pins), `${1}"`+version+`"`)})
+			out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks.resources.resources", "./components/holos-broker", "--out", "json")
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			var objects map[string]map[string]any
+			if err := json.Unmarshal([]byte(out), &objects); err != nil {
+				t.Fatal(err)
+			}
+			pod := fmt.Sprint(objects["StatefulSet"]["holos-broker"])
+			for _, s := range []string{"HOLOS_BROKER_LIMITS_FILE value:/etc/holos-broker/limits/limits.json", "configMap:map[name:holos-broker-limits]", "mountPath:/etc/holos-broker/limits "} {
+				if strings.Contains(pod, s) != enabled {
+					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
+				}
+			}
+			data, _ := field(objects["ConfigMap"]["holos-broker-limits"], "data", "limits.json").(string)
+			role := objects["ClusterRole"]["holos-broker-project-quotas"]
+			if !enabled {
+				if data != "" || role != nil {
+					t.Errorf("rendered %s and %v", data, role)
+				}
+				return
+			}
+			var got struct {
+				Quota   string
+				Figures map[string]map[string]string
+			}
+			if err := json.Unmarshal([]byte(data), &got); err != nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			if got.Quota != claimQuotaName || !slices.Equal(slices.Sorted(maps.Keys(got.Figures)), quotaFigures) {
+				t.Errorf("the file names the quota %s and %q", got.Quota, slices.Sorted(maps.Keys(got.Figures)))
+			}
+			for f, want := range map[string]map[string]string{
+				"requests.cpu":  {"default": "2", "maximum": "4", "restore": "500m"},
+				"limits.memory": {"default": "8Gi", "maximum": "24Gi", "restore": "2Gi"},
+				"count/bucketclaims.objectstorage.k8s.io": {"default": "5", "maximum": "20"},
+			} {
+				if !maps.Equal(got.Figures[f], want) {
+					t.Errorf("%s is %v, want %v", f, got.Figures[f], want)
+				}
+			}
+			if want := "[map[apiGroups:[] resourceNames:[" + claimQuotaName + "] resources:[resourcequotas] verbs:[get list watch]]]"; fmt.Sprint(field(role, "rules")) != want {
+				t.Errorf("the role is %v, want %s", field(role, "rules"), want)
 			}
 		})
 	}
