@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6f291bd5a4e36614c2a1d7c2af44a6d89e8d8394b02ff8143d84dcf083e1b4bd",
+  "tree": "c056ced28391594ec9424ef5ea29baba3448b4a4ee74f0afa76250380cf4df03",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -14398,7 +14398,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "bf50b3e3822237a3e11302586855d53773a11b20291d9a1d29cbf8bfddc7e071"
+        "sha256": "e1af5e7c557f94b32241e7b565818cd9a5a6767a1b59fda272daf8e626e15909"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
