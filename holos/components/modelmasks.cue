@@ -56,7 +56,7 @@ ModelMasks: {
 			[_keyed & {word: _accountWord, digits: _accountDigits}, #""${1}":"${2} ${3}"${4}"#],
 			[{out: #"([^\\]":)([2-6]\d{12,18})([,}])"#}, #"${1}"${2}"${3}"#],
 		]}).out
-		for F in ["tools", "metadata", "stop_sequences"] {
+		for F in ["tools", "metadata", "stop_sequences", "context_management", "output_config", "output_format"] {
 			(F): (_replace & {field: F, rules: [for P in [_iban, _card.grouped, _words.json.card, _ssn, _words.json.ssn, _words.json.account] {[{out: P}, "<masked>"]}]}).out
 		}
 	}
