@@ -210,3 +210,98 @@ func TestIngressClientAddress(t *testing.T) {
 		})
 	}
 }
+
+// passedThrough returns the hosts of a Gateway's listeners that pass TLS
+// through, whose requests the Gateway cannot read.
+func passedThrough(gateway map[string]any) []string {
+	var hosts []string
+	listeners, _ := tdig(gateway, "spec", "listeners").([]any)
+	for _, l := range listeners {
+		if tdig(l, "tls", "mode") == "Passthrough" {
+			hosts = append(hosts, tstr(tdig(l, "hostname")))
+		}
+	}
+	return hosts
+}
+
+// deniesPassedThrough returns the rules of an AuthorizationPolicy that would
+// refuse connections to one of hosts, which a Gateway passes through. Istio
+// drops a host, a path and a method from a DENY there, so a rule has to leave
+// the hosts out by the name in TLS.
+func deniesPassedThrough(policy map[string]any, hosts []string) []any {
+	if tdig(policy, "spec", "action") != "DENY" {
+		return nil
+	}
+	var found []any
+	rules, _ := tdig(policy, "spec", "rules").([]any)
+	for _, r := range rules {
+		conditions, _ := tdig(r, "when").([]any)
+		if !slices.ContainsFunc(conditions, func(c any) bool {
+			left := strs(tdig(c, "notValues"))
+			return tdig(c, "key") == "connection.sni" && !slices.ContainsFunc(hosts, func(h string) bool { return !slices.Contains(left, h) })
+		}) {
+			found = append(found, r)
+		}
+	}
+	return found
+}
+
+// TestGatewayDenies checks, on each cluster, that no DENY on a Gateway refuses
+// the hosts that it passes through, such as the Kubernetes API's.
+func TestGatewayDenies(t *testing.T) {
+	const host = "k8s.example.org"
+	rule := func(when ...any) map[string]any {
+		return map[string]any{"spec": map[string]any{"action": "DENY", "rules": []any{map[string]any{
+			"to":   []any{map[string]any{"operation": map[string]any{"hosts": []any{"web.example.org"}}}},
+			"when": when,
+		}}}}
+	}
+	for name, tc := range map[string]struct {
+		policy map[string]any
+		want   int
+	}{
+		"by host alone":              {rule(), 1},
+		"by host and name in TLS":    {rule(map[string]any{"key": "connection.sni", "notValues": []any{host}}), 0},
+		"by host, leaves out others": {rule(map[string]any{"key": "connection.sni", "notValues": []any{"x.example.org"}}), 1},
+	} {
+		if got := deniesPassedThrough(tc.policy, []string{host}); len(got) != tc.want {
+			t.Errorf("a DENY %s: %d rules refuse the passed-through host, want %d", name, len(got), tc.want)
+		}
+	}
+
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components"))
+	if err != nil || len(dirs) == 0 {
+		t.Fatalf("no cluster is rendered: %v", err)
+	}
+	for _, dir := range dirs {
+		t.Run(filepath.Base(filepath.Dir(dir)), func(t *testing.T) {
+			hosts := map[string][]string{}
+			var policies []map[string]any
+			for _, o := range decodeAll(t, dir) {
+				switch tstr(o["kind"]) {
+				case "Gateway":
+					if h := passedThrough(o); len(h) > 0 {
+						hosts[tstr(meta(o)["namespace"])+"/"+tstr(meta(o)["name"])] = h
+					}
+				case "AuthorizationPolicy":
+					policies = append(policies, o)
+				}
+			}
+			if len(hosts["istio-ingress/ingress"]) == 0 {
+				t.Error("the ingress Gateway passes no host through, so this test checks nothing")
+			}
+			for _, p := range policies {
+				refs, _ := tdig(p, "spec", "targetRefs").([]any)
+				for _, r := range refs {
+					gateway := tstr(meta(p)["namespace"]) + "/" + tstr(tdig(r, "name"))
+					if tdig(r, "kind") != "Gateway" || len(hosts[gateway]) == 0 {
+						continue
+					}
+					for _, rule := range deniesPassedThrough(p, hosts[gateway]) {
+						t.Errorf("%s refuses %v on the Gateway %s with the rule %v", objectKey(p), hosts[gateway], gateway, rule)
+					}
+				}
+			}
+		})
+	}
+}

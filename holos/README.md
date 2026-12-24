@@ -2515,6 +2515,15 @@ is `hostPort` (Variants, above).
     and only one of them may get an answer. On hosts of an EVPN fabric that all
     have the same gateway address, a host's own calls work only while the node
     that answers runs on that host. Call from the host's own address there.
+- **A `DENY` here names what it leaves alone.** The listeners `ate` and `k8s`
+  pass TLS through, so Istio cannot read a host, a path or a method there. It
+  drops those from a `DENY`, and what is left refuses every connection to the
+  Kubernetes API's name and to the Substrate shim's. Istio warns, and accepts
+  the policy. So each rule of a `DENY` on this Gateway has the condition
+  `IngressGateway.passedThrough`, which leaves out those names by
+  `connection.sni`. A condition on the names that are refused is not enough: a
+  client can write one name in TLS and another in the request. Tried on a local
+  cluster with 1.32.2.
 - **Refusals.** The gateway logs a request that a policy refused, and no other,
   as one line of JSON on its standard output (`RequestLog`,
   `components/istio.cue`): `time`, `requestID`, the client's address in
