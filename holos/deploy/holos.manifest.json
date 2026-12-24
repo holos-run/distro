@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f51e8954f3b7e01034ab794ddb45675d709ff27aa84920df1e8d966cdcbe792e",
+  "tree": "75dc107dc4575366d9af4bc22625d293b909c36422903c3547ded6bfacd11d74",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7254,7 +7254,7 @@
     {
       "path": "clusters/marina/components/agentgateway/configmap-agentgateway.yaml",
       "digest": {
-        "sha256": "2fadf82915b7fb37ace027c94c3deb0956c936cb6112d36413710866a3c22b8a"
+        "sha256": "8719b8974a49424c468628c4fb67d87416b0c0d984c2dbdb0432ad9fcb9b3f9d"
       },
       "component": "marina:agentgateway",
       "task": "marina:agentgateway:slice"
@@ -40710,7 +40710,7 @@
     {
       "path": "clusters/treasury/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
-        "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
+        "sha256": "1dd56814b48e0646f1266a35e23dd73524e756117245e8aaa88257181bdf6290"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -43462,7 +43462,7 @@
     {
       "path": "clusters/treasury/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
+        "sha256": "526dab55f21cc84da0e1da633a2f3a04ab360db5e2ad6f6e6cde6652daad5e72"
       },
       "component": "treasury:quay",
       "task": "treasury:quay:slice"

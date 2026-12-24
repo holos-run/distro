@@ -484,6 +484,17 @@ import (
 	// false must set it false: a promotion syncs the root, which such a
 	// cluster does only when someone asks.
 	promotion: autoPromote: bool | *true
+
+	// promotion.kargoCredential is where the cluster's Kargo finds the
+	// credential of its trusted organization while the credential moves
+	// (From_Test_To_Production,
+	// the-registry-credential-leaves-kargos-shared-namespace): "shared", the
+	// chart's shared namespace, which every Kargo Project reads; "both", the
+	// platform's own Project's namespace too, which Kargo reads first; or
+	// "project", the Project's namespace alone. A cluster goes through
+	// "both", so a promotion has proved the new Secret before the old one
+	// goes. The field goes when every cluster is at "project".
+	promotion: kargoCredential: *"shared" | "both" | "project"
 	if !autoSync {
 		promotion: autoPromote: false
 	}
@@ -1965,6 +1976,8 @@ clusters: treasury: {
 	// it (distro #522), and refuses since: from 00001348, the merge of the
 	// change that turned it on, its floor.
 	promotion: floor: "00001348"
+	// Its Kargo credential is moving to the Project's namespace.
+	promotion: kargoCredential: "both"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
@@ -2149,11 +2162,12 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
-	// A project's own logs, for the project they are tried in, until the milestone
-	// of See_What_Runs is accepted.
+	// A project's own logs, for the two projects they are tried in, until the
+	// milestone of See_What_Runs is accepted: it checks that neither reads the
+	// other's.
 	providers: holosAPI: capabilities: telemetry: {
 		access: "Limited"
-		projects: ["capability-lab"]
+		projects: ["capability-lab", "practice-manager"]
 		contact: "the platform team"
 	}
 	// The capabilities that a project uses with an object of its own
@@ -2168,7 +2182,8 @@ clusters: marina: {
 			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
 				(ID): {
 					access: "Limited"
-					projects: ["capability-lab"]
+					// The Claude agents of tax-assistant use a model too.
+					projects: ["capability-lab", if ID == "model-access" {"tax-assistant"}]
 					contact: "the platform team"
 				}
 			}
@@ -2181,7 +2196,13 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 		}
 		models: {
-			providers: anthropic: projects: "capability-lab": ["claude-haiku-5-5"]
+			providers: anthropic: projects: {
+				"capability-lab": ["claude-haiku-5-5"]
+				// The Claude agents of the stack priya-items (docs/claude-agent-stack.md).
+				// kagent's Claude harness calls no model but the one that its tools layer
+				// names.
+				"tax-assistant": ["claude-sonnet-5-5"]
+			}
 			limits: {
 				requestsPerMinute: 60
 				tokensPerMinute:   200000
