@@ -2411,8 +2411,8 @@ clusters: shipyard: {
 	// promotion.enforce does unless a cluster says otherwise: from
 	// 00000897, the merge of #376, its floor.
 	promotion: floor: "00000897"
-	// Its Kargo credential is moving to the Project's namespace.
-	promotion: kargoCredential: "both"
+	// Its Kargo credential is in the Project's namespace alone.
+	promotion: kargoCredential: "project"
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.
