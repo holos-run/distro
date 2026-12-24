@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c725136ee0a03653a5f734c453b4b5011a994f054bae6e49de0515fca5350681",
+  "tree": "f47ff40b9d6c3a3b24343d4dbafa885069607b5e0b52e7cc0ba842881753218e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -4892,6 +4892,14 @@
       "task": "ate1:project-ateone:slice"
     },
     {
+      "path": "clusters/ate1/components/project-ateone/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "78b64743ba4a3347ac2cea0662f98413d971f8ea1b3c1816341c88155bb642fe"
+      },
+      "component": "ate1:project-ateone",
+      "task": "ate1:project-ateone:slice"
+    },
+    {
       "path": "clusters/ate1/components/project-ateone/certificate-ateone-wildcard.yaml",
       "digest": {
         "sha256": "676378b7adde0b200911552f84eb8f1f6da65369fe5da7dd906be558373ccf2a"
@@ -9734,7 +9742,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "1ff8481a32bf2d1b9e551a6e8f82f8295f88711008413d6d7ed6bb70d060e217"
+        "sha256": "98f362fb02cdbfecc31fbed2c0318f1fb94bb61a06229b48d99228edaf80c9b1"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -15188,6 +15196,14 @@
       "task": "marina:project-capability-lab:slice"
     },
     {
+      "path": "clusters/marina/components/project-capability-lab/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "e36808d77bdbb68a22cbb9456d50b4cc5d92779c5b9a7218e0d13654a20ad635"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
       "path": "clusters/marina/components/project-capability-lab/certificate-capability-lab-wildcard.yaml",
       "digest": {
         "sha256": "9d01e376ffa9174c357065e004e2a41042bc1e054c98190d6a69c8186c55774e"
@@ -15588,6 +15604,14 @@
       "task": "marina:project-choria:slice"
     },
     {
+      "path": "clusters/marina/components/project-choria/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "95c09aa7ecda4a4608415bb4adfaa7fcee4e58a09b8300223168d48072434edd"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
       "path": "clusters/marina/components/project-choria/certificate-choria-wildcard.yaml",
       "digest": {
         "sha256": "4f4b44ed1860df757d1dd45f2b9670a8ddbe0bbecb5de050431eef1872e87122"
@@ -15927,6 +15951,14 @@
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-project-hello-two.yaml",
       "digest": {
         "sha256": "5ee9119a735e533047cba8a2fa0b4312cae01ea2d78d76cf8d99d098ca9a95d4"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "6842740bcf5bc0087ba256c678358c03af9b31e05a1d75b9864a98485ba16ddf"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16332,6 +16364,14 @@
       "task": "marina:project-practice-manager:slice"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "0638f71f443abeae891116b9104997b7fd5fd5062443cd606c34132d38108131"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/certificate-ingress-project-practice-manager.yaml",
       "digest": {
         "sha256": "1d74416e4c77ecb65f02314e7523f69dffb6992859eb0337575fc88a9caf05a7"
@@ -16655,6 +16695,14 @@
       "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-project-tax-assistant.yaml",
       "digest": {
         "sha256": "c9b2c5bc46b65afd46bb997f253682181083dbe01eb747ff58d0b023b0e6e7c1"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "cac751e938f96a88cc2e994ac4754353df77625350c0f45f36674119ecaacaef"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -22638,7 +22686,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "b90e22e730a67df5b40cd9bcd4247290cc9f52222df6c02fd4c9a9a93a105b81"
+        "sha256": "1b134cf37ad8f04acca3f967419c679028e72aa7bc8bb26b63e86cee033ae7b9"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26124,6 +26172,14 @@
       "task": "shipyard:project-holos-run:slice"
     },
     {
+      "path": "clusters/shipyard/components/project-holos-run/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "48a10b907d695c8e9d7ef2a2fbfd540163da3e514f290ed268c01c76c74880e0"
+      },
+      "component": "shipyard:project-holos-run",
+      "task": "shipyard:project-holos-run:slice"
+    },
+    {
       "path": "clusters/shipyard/components/project-holos-run/certificate-holos-run-wildcard.yaml",
       "digest": {
         "sha256": "6db5087f7eb254e3f8a9cfa1ac01ddce5d4234d60e5c77cf878acdf6c597dd50"
@@ -26367,6 +26423,14 @@
       "path": "clusters/shipyard/components/project-temporal-smoke/authorizationpolicy-project-temporal-smoke.yaml",
       "digest": {
         "sha256": "41f9b8567a6796b51a4b924f398cfc60f46c4416130476444589d6399a7ffd37"
+      },
+      "component": "shipyard:project-temporal-smoke",
+      "task": "shipyard:project-temporal-smoke:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/project-temporal-smoke/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "457a7af51e615840735a186d1c4a0990028abee42cb077a2e7886b8422f6638e"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -41828,6 +41892,14 @@
       "task": "treasury:project-checkout:slice"
     },
     {
+      "path": "clusters/treasury/components/project-checkout/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "f9e9f714928831d3155706fbd8922e9b48feac5ba585c90df4e21081b78ab5f4"
+      },
+      "component": "treasury:project-checkout",
+      "task": "treasury:project-checkout:slice"
+    },
+    {
       "path": "clusters/treasury/components/project-checkout/certificate-checkout-wildcard.yaml",
       "digest": {
         "sha256": "01596486f257454efb37485c32ff29124012f26a9aa57581bc8e5ce1f62f8bef"
@@ -42084,6 +42156,14 @@
       "task": "treasury:project-ledger:slice"
     },
     {
+      "path": "clusters/treasury/components/project-ledger/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "406bbd1fa31f519aa6afd9fede6e4a2be0eeda789089e8aabbe215278022526f"
+      },
+      "component": "treasury:project-ledger",
+      "task": "treasury:project-ledger:slice"
+    },
+    {
       "path": "clusters/treasury/components/project-ledger/certificate-ingress-project-ledger.yaml",
       "digest": {
         "sha256": "f2228879081ba29f389f8588d8a0980cb9e170aab15306738183c4950103a599"
@@ -42335,6 +42415,14 @@
       "path": "clusters/treasury/components/project-payments/authorizationpolicy-project-payments.yaml",
       "digest": {
         "sha256": "c6d571684310b897f92a40e2de90753c894b813e805331a9a7b9d9639b882e60"
+      },
+      "component": "treasury:project-payments",
+      "task": "treasury:project-payments:slice"
+    },
+    {
+      "path": "clusters/treasury/components/project-payments/authorizationpolicy-refuse-other-projects.yaml",
+      "digest": {
+        "sha256": "4d064518d40459582f25538e7b50ef612a9a4356343ec36d6d4d56027d764f17"
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"

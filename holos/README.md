@@ -8182,9 +8182,10 @@ kinds.
   for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in. Read
   the list again when Istio is bumped: `cni/pkg/util/podutil.go` and
   `cni/pkg/nodeagent/net.go` of istio/istio say what a pod can ask for.
-- **Existing projects are watched first.** `watchedProjects` of the cluster
-  (`clusters.cue`) names the projects that do not have the policy yet. A new
-  project is closed from the start. To close the others, list who calls them:
+- **A cluster can watch a project first.** Every project of every cluster is
+  closed since 2026-12-24. When a cluster with projects takes this rule, name
+  them in its `watchedProjects` (`clusters.cue`), which leaves them open, and
+  list who calls them:
 
   ```sh
   go run ./cmd/project-callers -since 7d
