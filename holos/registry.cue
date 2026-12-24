@@ -578,6 +578,11 @@ registryLevels: [
 		// it, with its pin, takes it; a cluster that promotes must
 		// (clusters.cue).
 		{name: "kyverno", priority: "optional"},
+		// clair scans the images in Quay (Clair, components/clair.cue), on a
+		// cluster that names it with its pin. It needs CloudNativePG, External
+		// Secrets, the mesh, trust-manager's private-ca bundle and quay, whose
+		// images it fetches. Quay does not wait for it.
+		{name: "clair", priority: "optional", requires: registry: "quay"},
 		// holos-agent is the ResourceGraphDefinition of the namespaced kind
 		// HolosAgent (components/holos-agent), vendored from a release of
 		// holos-run/agent, which KRO expands into the Machine Room agent in the
