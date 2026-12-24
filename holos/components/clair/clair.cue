@@ -210,11 +210,13 @@ holos: spec: tasks: {if Cluster.pins.clair != _|_ {(#ResourcesTasks & {
 						containers: [{
 							name:  C.name
 							image: C.image
-							// It ends each day, and the kubelet starts it again. Clair
-							// reads the languages' sources once in its life, as long
-							// as OSV's list of them stays the same.
+							// It ends every six hours, and the kubelet starts it
+							// again. Clair reads the languages' sources once in its
+							// life, as long as OSV's list of them stays the same, and
+							// one that fails then, as Python's did in marina's first
+							// import, is not tried again.
 							if !Offline {
-								command: ["/usr/bin/timeout", "--preserve-status", "1d", "/usr/bin/clair"]
+								command: ["/usr/bin/timeout", "--preserve-status", "6h", "/usr/bin/clair"]
 							}
 							env: [
 								{name: "CLAIR_CONF", value: "/config/config.yaml"},
@@ -308,7 +310,7 @@ holos: spec: tasks: {if Cluster.pins.clair != _|_ {(#ResourcesTasks & {
 				spec: groups: [{
 					name: C.name
 					rules: list.Concat([[{
-						// Clair tries a source again after six hours.
+						// Clair tries a source again when it starts, every six hours.
 						alert: "ClairDataOld"
 						expr:  "time() - \(C.metric){namespace=\"\(NS)\"} > \(S.maxAgeDays) * 86400"
 						for:   "7h"

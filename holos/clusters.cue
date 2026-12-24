@@ -827,9 +827,8 @@ import (
 	//     took more than 4Gi of memory, and so are aws, oracle, photon and suse.
 	//     osv is the languages': Go, Java, JavaScript, Python, Ruby and more.
 	//     clair.cvss adds the scores of the National Vulnerability Database.
-	//   - updates is where they come from: the internet, every six hours, and osv
-	//     once a day, or a file that a person imports, on a cluster with no way to
-	//     the internet
+	//   - updates is where they come from: the internet, every six hours, or a
+	//     file that a person imports, on a cluster with no way to the internet
 	//     (README.md, "Clair without the internet").
 	//   - maxAgeDays is the age at which the data of a source is too old. An alert
 	//     says so.

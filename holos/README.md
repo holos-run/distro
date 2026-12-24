@@ -6590,10 +6590,10 @@ and the cluster's `clair` block in `clusters.cue` the settings.
   `trusted/apps`, has no scan.
 - **What it knows.** `clair.sources` are the sources it imports every six hours:
   Alpine, Debian and Ubuntu, the languages' (`osv`), and the scores of the
-  National Vulnerability Database. The languages' come once a day, when Clair ends
-  and starts again: it reads their sources only at its start, as long as OSV's list
-  of them stays the same. So one restart a day is normal, and an image in work then
-  is scanned a little later. **The packages of an image of any other
+  National Vulnerability Database. Clair ends every six hours and starts again,
+  since it reads the languages' sources only at its start, as long as OSV's list
+  of them stays the same. So four restarts a day are normal, and an image in work
+  then is scanned a little later. **The packages of an image of any other
   distribution get no finding at all**, and the scan does not say so. That holds
   for Red Hat's images: their source needs more than 4 GiB of memory. Clair also
   gives no severity to some flaws, such as those of Go's standard library, and
@@ -6628,6 +6628,14 @@ curl -s -u "$robot:$token" "https://quay.$domain/api/v1/repository/$repository/m
 and **also for the index of an image for more than one platform**, which is the
 digest that people pin. Ask for the manifest of each platform in the index instead.
 
+An image can be `failed` for good. Clair gives up on one that holds a CycloneDX
+file (`*.cdx.json`) with no root component, for example. Quay keeps only the status
+code, and the reason is in Clair's log:
+
+```sh
+kubectl -n clair logs deploy/clair | grep $digest
+```
+
 #### How old the data is
 
 A scan with the data of last month is not a clean scan. Clair writes down when
@@ -6644,7 +6652,9 @@ kubectl -n clair exec clair-db-1 -c postgres -- psql -d clair -c 'SELECT updater
 ```
 
 One source can fail while the rest go on, and Clair tries it again six hours
-later. A source that Clair no longer has, such as one taken out of
+later, when it starts again. Two of the languages can fail each other in the first
+import, with a `deadlock` in `last_error`. To try again at once, restart it:
+`kubectl -n clair rollout restart deploy/clair`. A source that Clair no longer has, such as one taken out of
 `clair.sources`, keeps its row and ages. Delete the row:
 
 ```sh
@@ -6714,7 +6724,7 @@ kubectl -n quay exec quay-db-1 -c postgres -- psql -d quay -c 'DELETE FROM manif
 
 Set the cluster's `clair` pin to the new tag and its index digest, and read the
 release notes for a new version of the indexer, after which Quay sends every image
-again. See if the languages' sources still need the daily restart
+again. See if the languages' sources still need the restart
 (`updater/osv` in claircore, `StatusNotModified`). `clair-data.sh` reads two things that no release promises: the first fields
 of each line of an export, and the table `updater_status`. Try it with the new
 version before an offline cluster takes it.
