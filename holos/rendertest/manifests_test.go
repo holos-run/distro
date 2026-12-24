@@ -331,6 +331,21 @@ func TestClaimManifests(t *testing.T) {
 			want:  prefix + "deployment.yaml: Deployment web's pods carry the annotation ambient.istio.io/bypass-inbound-capture, which has ztunnel leave their inbound traffic alone",
 		},
 		{
+			name:  "says it has a sidecar",
+			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      labels: {app: web}\n    spec:", "      labels: {app: web}\n      annotations: {sidecar.istio.io/status: \"{}\"}\n    spec:", 1)},
+			want:  prefix + "deployment.yaml: Deployment web's pods carry the annotation sidecar.istio.io/status, which says that they have a sidecar",
+		},
+		{
+			name:  "takes what comes in for what goes out",
+			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      labels: {app: web}\n    spec:", "      labels: {app: web}\n      annotations: {istio.io/reroute-virtual-interfaces: eth0}\n    spec:", 1)},
+			want:  prefix + "deployment.yaml: Deployment web's pods carry the annotation istio.io/reroute-virtual-interfaces",
+		},
+		{
+			name:    "asks for no sidecar",
+			files:   map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "labels: {app: web}", "labels: {app: web, sidecar.istio.io/inject: \"false\"}", 1), "service.yaml": manifestsService},
+			renders: []string{"configmap-project.yaml", "deployment-web.yaml", "service-web.yaml"},
+		},
+		{
 			name:  "sidecar by label",
 			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "labels: {app: web}", "labels: {app: web, sidecar.istio.io/inject: \"true\"}", 1)},
 			want:  prefix + "deployment.yaml: Deployment web's pods carry the label sidecar.istio.io/inject",

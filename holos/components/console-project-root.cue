@@ -44,7 +44,8 @@ import "list"
 //     of the cluster's default figures (Cluster.claimQuota);
 //   - the AuthorizationPolicy a ProjectClaim's namespace gets, which lets
 //     the platform's services in at the project's databases
-//     (ProjectCallers.databases);
+//     (ProjectCallers.databases), and the one that closes the namespace to
+//     every other (ProjectCallers.others);
 //   - the GroupGrant <name>.delegated-writes in the authenticator's
 //     namespace, which lets the delegated writes' Backend forward the
 //     owner group, the one group a record for the project carries;
@@ -196,6 +197,9 @@ ProjectRoot: {
 		// The policy that lets the platform's services in at the project's
 		// databases, named as a ProjectClaim's.
 		databaseCallers: ProjectCallers.databases.name
+		// The policy that closes the namespace to every other, named as a
+		// ProjectClaim's.
+		otherProjects: ProjectCallers.others.name
 		// The project's AppProject, in Argo CD's namespace, where a
 		// ProjectClaim's has the claim's own name: no claim and no root may
 		// be named with the prefix project-, so it is never another's.

@@ -1,9 +1,12 @@
 package holos
 
-// ProjectCallers are the platform's services that call into projects, each let in
-// by name (the Project_Claim_Waypoints planning project, section 2). A project
-// refuses the pods of every other namespace, and Istio's ALLOW policies add up, so
-// each of these adds one caller to one kind of server and changes nothing else.
+import "list"
+
+// ProjectCallers are who may call a project's pods (the Project_Claim_Waypoints
+// planning project, section 2): the project itself, by one policy that refuses
+// everybody else (others), and the platform's services that call into projects,
+// each let in by name. Istio's ALLOW policies add up, so each of these adds one
+// caller to one kind of server and changes nothing else.
 //
 //   - operator is CloudNativePG's, which reads the status of each PostgreSQL
 //     instance and never calls a database Ready without it. Its pod alone is in
@@ -31,6 +34,35 @@ ProjectCallers: {
 	egress: {
 		enabled:   HolosAPI.actors.enabled
 		principal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+	}
+
+	// others is the one policy that closes a project to every other namespace: an
+	// ALLOW with no selector that names the namespace itself, so Istio refuses
+	// each caller that no other ALLOW on the pod names. ztunnel enforces it in
+	// front of the pod. A caller outside the mesh has no identity and is refused
+	// too; the kubelet's probes are not. Each project's namespace has it from the
+	// start: a claim's from components/project, a console project's from its
+	// ProjectRoot. No owner can change it, since no project role holds Istio's
+	// kinds, and the admission policy
+	// project-pods-stay-in-the-mesh (components/istio-cni)
+	// refuses the pods it would not hold.
+	//
+	// watched is whether the project PROJECT is not closed yet, on a cluster that
+	// lists it (#Cluster.watchedProjects).
+	others: {
+		name: "refuse-other-projects"
+		#Spec: {
+			namespace: string
+			let Namespace = namespace
+			out: {
+				action: "ALLOW"
+				rules: [{from: [{source: namespaces: [Namespace]}]}]
+			}
+		}
+		#Watched: {
+			project: string
+			out:     list.Contains(Cluster.watchedProjects, project)
+		}
 	}
 
 	// #Server is the policy's spec for the pods that selector picks in namespace: the

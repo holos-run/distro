@@ -2,6 +2,7 @@ package rendertest
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,7 +16,78 @@ const (
 	egressIdentity   = "cluster.local/ns/ate-system/sa/atenet-egress"
 	operatorIdentity = "cluster.local/ns/cnpg-system/sa/cloudnative-pg"
 	databaseCallers  = "platform-callers-databases"
+	otherProjects    = "refuse-other-projects"
 )
+
+// watchedProjects are the projects of the cluster that clusters.cue does not close
+// yet (#Cluster.watchedProjects).
+func watchedProjects(t *testing.T, cluster string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "clusters.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(raw), "\nclusters: "+cluster+": {\n")
+	if !ok {
+		t.Fatalf("clusters.cue has no cluster %s", cluster)
+	}
+	block, _, _ := strings.Cut(rest, "\n}")
+	_, list, ok := strings.Cut(block, "\n\twatchedProjects: [")
+	if !ok {
+		return nil
+	}
+	list, _, _ = strings.Cut(list, "]")
+	return strings.FieldsFunc(list, func(r rune) bool { return strings.ContainsRune("\", \n\t", r) })
+}
+
+// closes is the one namespace whose pods an ALLOW policy lets in at every pod of
+// its own namespace, or what the policy says when it is not such a policy.
+func closes(policy map[string]any) string {
+	spec, _ := field(policy, "spec").(map[string]any)
+	if got := allowed(policy); len(spec) == 2 && spec["action"] == "ALLOW" && len(got) == 1 {
+		return strings.TrimSuffix(got[0], " on any port")
+	}
+	return fmt.Sprint(spec)
+}
+
+// TestProjectsAreClosed checks, on each cluster, that the namespace of every claim
+// refuses every other namespace, unless the cluster still watches who calls the
+// claim, and that a claim of either kind is in the mesh, where ztunnel enforces it.
+func TestProjectsAreClosed(t *testing.T) {
+	clusters := globbed(t, filepath.Join("..", "deploy", "clusters", "*"))
+	closed := 0
+	for _, dir := range clusters {
+		cluster := filepath.Base(dir)
+		watched := watchedProjects(t, cluster)
+		for _, project := range globbed(t, filepath.Join(dir, "components", "project-*")) {
+			objects := decodeAll(t, project)
+			for _, ns := range ofKind(objects, "Namespace") {
+				name := fmt.Sprint(field(ns, "metadata", "name"))
+				if field(ns, "metadata", "labels", "istio.io/dataplane-mode") != "ambient" {
+					t.Errorf("%s: claim %s is not in the mesh, so no policy holds for its pods", cluster, name)
+				}
+				policy := find(objects, "AuthorizationPolicy", otherProjects)
+				if slices.Contains(watched, name) {
+					if policy != nil {
+						t.Errorf("%s: claim %s is watched (watchedProjects, clusters.cue) and closed", cluster, name)
+					}
+					continue
+				}
+				if policy == nil {
+					t.Errorf("%s: claim %s has no AuthorizationPolicy %s, and the cluster does not watch it", cluster, name, otherProjects)
+					continue
+				}
+				closed++
+				if got := closes(policy); got != name || field(policy, "metadata", "namespace") != name {
+					t.Errorf("%s: claim %s's %s lets in %s, want its own namespace alone", cluster, name, otherProjects, got)
+				}
+			}
+		}
+	}
+	if closed == 0 {
+		t.Error("no closed claim in the committed render")
+	}
+}
 
 // allowed are the callers that an ALLOW policy lets in, each as "<who> on <ports>".
 // A source or an operation of any other shape is in the list as it is written.

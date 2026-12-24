@@ -54,6 +54,11 @@ ingress gateway. A namespace joins the mesh with one label, and each
 workload in it gets an identity named after its namespace and service
 account. One ingress gateway serves every platform service.
 
+A project is closed to the others. Its workloads refuse calls from every other
+namespace, a rule names each platform service that is let in, and the cluster
+refuses a pod that asks to leave the mesh. The project's owner writes nothing for
+this, and cannot turn it off.
+
 Requests to the Kubernetes API's public address go through the gateway to
 the authenticator, and the gateway does not let a request through when the
 authenticator does not answer.
