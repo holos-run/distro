@@ -94,6 +94,12 @@ The image is private, so the cluster needs the component `capabilities` and its 
 `capabilities: projects` in `holos/pins/<cluster>.cue`. The component of the site renders
 the program from `Capabilities.projects`.
 
+The pod of the program has the annotation `capabilities.holos.run/kits`, the hash of all
+kits. Keep it in the site's component. The program looks at a capability when its
+`Capability` or a project changes, and not when the file of the kits does. Argo CD makes a
+new `Capability` up to a minute before the kubelet brings the new file, and the program
+finds no kit for it then. The hash starts the program again with the new file.
+
 ## Check it
 
 ```sh
@@ -104,3 +110,10 @@ kubectl get rolebindings -A -l capabilities.holos.run/kit   # the projects with 
 
 The log has one line for each project that got a kit, each change of a list, and each
 project that waits, with the reason.
+
+When no project has the kit of a new capability, and the log does not name it, the
+program read its kits too early. Start it again:
+
+```sh
+kubectl -n capabilities-projects rollout restart deploy/capabilities-projects
+```
