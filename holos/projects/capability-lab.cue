@@ -17,4 +17,12 @@ projects: "capability-lab": {
 		"joe-member@aavis.dev": _
 	}
 	holosAPI: true
+	// Its previews (clusters.cue, capabilities.previews): five of up to three
+	// workloads each, and three sets of shared data, with room for a second
+	// repository.
+	quota: {
+		"requests.storage":                       "100Gi"
+		"count/clusters.postgresql.cnpg.io":      6
+		"count/workloads.capabilities.holos.run": 30
+	}
 }

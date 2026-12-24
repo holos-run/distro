@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2a74c0a8e0809acb6588430a3ec24bf400bf7e973d419b36d13348d14cbb0e4a",
+  "tree": "fd7955cd09a38f72a77a0d3fbfd78810769c42ca503a9da42ecb3eafdbb9e422",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -343,6 +343,14 @@
       "path": "clusters/ate1/components/argocd-apps/application-quay.yaml",
       "digest": {
         "sha256": "ae564e252c1ea253b5128fd63a94fa045f09285263a9076aba09b69dc404ecad"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-restore-room.yaml",
+      "digest": {
+        "sha256": "eb0d0a68555bf3f0cae8df632db02dae8520074b9e174bc2f00f8c20f35f4bd5"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -5078,7 +5086,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "7c5f1b956a3fb6660213423eb21d795f2660f64ed7d4cab9a6d0b9106e7b3a5e"
+        "sha256": "e0c8915454790f8c1ac81d6d518e30d38048aaffdff813866d71567087928575"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -5538,6 +5546,70 @@
       },
       "component": "ate1:quay",
       "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "b3a41dc800a35f2128e624afa0e16535709cf43d5a4c9278ab685f599e446230"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
+    },
+    {
+      "path": "clusters/ate1/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
+      },
+      "component": "ate1:restore-room",
+      "task": "ate1:restore-room:slice"
     },
     {
       "path": "clusters/ate1/components/rustfs/configmap-rustfs-config.yaml",
@@ -7740,6 +7812,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-restore-room.yaml",
+      "digest": {
+        "sha256": "bf58d9ff20837bf7e7c754d7bcb305145a33957655d35eae353c4fa0dda14eef"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-rustfs.yaml",
       "digest": {
         "sha256": "68b34cbba721ce5ff5b61baa9960e7fcd554e5d867cdd903f563469dd0883507"
@@ -9742,7 +9822,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "98f362fb02cdbfecc31fbed2c0318f1fb94bb61a06229b48d99228edaf80c9b1"
+        "sha256": "ea4857878357e85bf9b04cd0d22ad367690ee77db3858af523f09a860e57153b"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9782,7 +9862,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "83937c41cfa30b921db654a8f9cc28c71039689c4957640860c72dc6b22ef4e4"
+        "sha256": "d0db756c7e422bd52614e050f2acc38ca1340deea66199f7b04bee8af0e7ce21"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9798,7 +9878,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "c454a7ca9169a4c8b14f39906b9421b4fcf9e3f5cce22a7740f537403e50624c"
+        "sha256": "720368417f6aeefe327d1a469a4082f1cb332f38a1c250e74abc7673dc7b1a69"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10750,7 +10830,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "144bfaa561271b5e7af89f84079fb5bcf8ecd0b1c1dc4f7d6f66b5c842d78d1c"
+        "sha256": "eb93e9869b6147404da71ca7ad01c70743ccddf152fddcf923bad33ce54f4884"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -15478,7 +15558,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "01ea9951a0cb9a77db84cd9a16ed2662d34549595d4bbbaa9fcffd6512192b33"
+        "sha256": "094a1f8ca305933d9d01c6b25bd944564f4052b7a637385c14f4d65c63533530"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -15846,7 +15926,7 @@
     {
       "path": "clusters/marina/components/project-choria/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "a66d0ce023121a948e60f9be335fe1eab2dc31a259f9767d6f689f2d5565f269"
+        "sha256": "f111b2bc5b08415f14380fd37864603c5258355a7704d0be180ee8634504b7fc"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -16246,7 +16326,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "56da165a0453b55b3753da41b756829a5cffaa9722b95583798d7eb286dac297"
+        "sha256": "e03c7b5056c98767ec7d1d298f463847e19bf290a54005ea9b24b59fd6168853"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16598,7 +16678,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "cd7f4c0aaab096b75a12c573eada13d85680bd7919554aca04173ab02d2a9a0c"
+        "sha256": "a636dae1bd8db70d94d40f9bfe718b1c7c22e633b86e258924e7127a8e505f86"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -16942,7 +17022,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "8bbfd4fe10142ef0f367563c0e22ae4ff0eedd2462f8e4be594641723a68dbc6"
+        "sha256": "367bd123f50576014a381b970e1c830751d7010943d5e7e74f6938c2ad96fcf4"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -17610,6 +17690,70 @@
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "b3a41dc800a35f2128e624afa0e16535709cf43d5a4c9278ab685f599e446230"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
+    },
+    {
+      "path": "clusters/marina/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
+      },
+      "component": "marina:restore-room",
+      "task": "marina:restore-room:slice"
     },
     {
       "path": "clusters/marina/components/rustfs/configmap-rustfs-config.yaml",
@@ -21068,6 +21212,14 @@
       "task": "shipyard:argocd-apps:slice"
     },
     {
+      "path": "clusters/shipyard/components/argocd-apps/application-restore-room.yaml",
+      "digest": {
+        "sha256": "4f9428312ac511f2300a53ee13f7a65f9c8588c96868e82ba7469643348203ec"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:slice"
+    },
+    {
       "path": "clusters/shipyard/components/argocd-apps/application-rustfs.yaml",
       "digest": {
         "sha256": "7d90f2e0bb7e25b55ab6f40e8fd1cf2e7a83512713b7422e0df6c06ef41b70b9"
@@ -22694,7 +22846,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "1b134cf37ad8f04acca3f967419c679028e72aa7bc8bb26b63e86cee033ae7b9"
+        "sha256": "96d861a3582cb74bf535b45401b088a547e13254a06176275db79ab2339bd4c9"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22734,7 +22886,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "9d226ea205d432a5e29a1c19c76655e24f8f97d735aead3407cf904ebaa4eb62"
+        "sha256": "041c919246417b2a67ac64ed19875a317cd17eea306feb2d2a1c6fb6cd181f99"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22750,7 +22902,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "6a9bff74a3509c14a5aa26bbb221b84df706ee8991273940e7fde2cda8278203"
+        "sha256": "049346bfca53da23d74b0c1225a317168bfe61afa57792ca4e8a6ba1889b7f04"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26366,7 +26518,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "aafb7c1cd95e5afc870acccc9b6a1d837cd5be62f67914d8442e8f622a5ef80b"
+        "sha256": "017b7fc82533c86d50e2d9b6badd57a0e71e50671e2e090d1a67d7429276541a"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -26734,7 +26886,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "f36a666a39296204898fb93956963b52d06fac6070f173a77737199e51927f4d"
+        "sha256": "684e625628910c59bd21b9f8c384f694d59e1c1daf63d57b98bb4eb2f20081b7"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -27650,6 +27802,70 @@
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "b3a41dc800a35f2128e624afa0e16535709cf43d5a4c9278ab685f599e446230"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
+      },
+      "component": "shipyard:restore-room",
+      "task": "shipyard:restore-room:slice"
     },
     {
       "path": "clusters/shipyard/components/rustfs/configmap-rustfs-config.yaml",
@@ -30655,6 +30871,14 @@
       "path": "clusters/tidepool/components/argocd-apps/application-provides-labels.yaml",
       "digest": {
         "sha256": "8e6fd854fbd9bb134975ac094a438b925ab68a34b0aee9974c015c5d4c3177e7"
+      },
+      "component": "tidepool:argocd-apps",
+      "task": "tidepool:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/argocd-apps/application-restore-room.yaml",
+      "digest": {
+        "sha256": "8f9ad9632c6d5a205c7c9f78f7926592552135e1b8e86057feb103ecdcea5ba9"
       },
       "component": "tidepool:argocd-apps",
       "task": "tidepool:argocd-apps:slice"
@@ -33958,7 +34182,7 @@
     {
       "path": "clusters/tidepool/components/project-sample/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "f915152c06d1b5c99fb707ff40b3a8ff463bc535365229f7b982c913b0adcacd"
+        "sha256": "34d84ec073bb07ed3831d1e69ebbc369462568c4edfd2328c7ad0aafd31d9088"
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
@@ -34050,6 +34274,70 @@
       },
       "component": "tidepool:provides-labels",
       "task": "tidepool:provides-labels:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "828df9cd1f3809c43879b32877c17043ff86ccea83a9325c9aba9d049f8e560b"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
+      },
+      "component": "tidepool:restore-room",
+      "task": "tidepool:restore-room:slice"
     },
     {
       "path": "clusters/tidepool/components/rustfs/configmap-rustfs-config.yaml",
@@ -36431,6 +36719,14 @@
       "path": "clusters/treasury/components/argocd-apps/application-quay.yaml",
       "digest": {
         "sha256": "168a772d0859b5dcb1b6fc057bd8404c847db75eae8e53c8f40084ceb08ed119"
+      },
+      "component": "treasury:argocd-apps",
+      "task": "treasury:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/treasury/components/argocd-apps/application-restore-room.yaml",
+      "digest": {
+        "sha256": "5f1fb58a9479ec0abe2ebbe499ef27d56f6a449525864796f2051580487ea81e"
       },
       "component": "treasury:argocd-apps",
       "task": "treasury:argocd-apps:slice"
@@ -42086,7 +42382,7 @@
     {
       "path": "clusters/treasury/components/project-checkout/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "bc1d14e131796ea59ec84164d8b60bf1886e89bb9590fdd912e6f9813e9b537f"
+        "sha256": "221367dc58148f99b28fb8bbeea1874d26966175788cc8b66b2d4642783ce611"
       },
       "component": "treasury:project-checkout",
       "task": "treasury:project-checkout:slice"
@@ -42350,7 +42646,7 @@
     {
       "path": "clusters/treasury/components/project-ledger/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "22004dc637691c6c5acea6b5bb3f27ed11b25b8440f5e17b6a83ce89ee7e2e90"
+        "sha256": "e2ba4a337104d4ed8bf236881db0fccaae119e2c3fa50c53ae487fbe359f994a"
       },
       "component": "treasury:project-ledger",
       "task": "treasury:project-ledger:slice"
@@ -42614,7 +42910,7 @@
     {
       "path": "clusters/treasury/components/project-payments/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "5c7b9381160f325e199b420ebe03fc65f032224f76b5766697b292db56e58284"
+        "sha256": "0529e5e5c30202985f3d4831a6a9c34fca8a6f689cb9775f68f984597e0b46bf"
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"
@@ -43074,6 +43370,70 @@
       },
       "component": "treasury:quay",
       "task": "treasury:quay:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "b3a41dc800a35f2128e624afa0e16535709cf43d5a4c9278ab685f599e446230"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
+      "digest": {
+        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
+      "digest": {
+        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
+    },
+    {
+      "path": "clusters/treasury/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
+      "digest": {
+        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
+      },
+      "component": "treasury:restore-room",
+      "task": "treasury:restore-room:slice"
     },
     {
       "path": "clusters/treasury/components/rustfs/configmap-rustfs-config.yaml",

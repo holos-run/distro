@@ -131,8 +131,8 @@ and no privilege escalation:
 | `model` | `ghcr.io/holos-run/onyx-model-server`, the fork's CPU build with its model in the image, on `127.0.0.1:9000` | 500m, 3Gi | 4Gi |
 
 In all about 2.35 CPUs and 13.25 GiB requested and 18.5 GiB limited, which is
-why `tax-assistant` asks for a quota of 4 CPUs, 16 GiB requested and 24 GiB
-limited, and why marina's cap on a claim's memory is raised to that
+why `tax-assistant` asks for a quota of 4 CPUs, 16 GiB requested, 24 GiB
+limited and 100Gi of storage, and why marina's cap on a claim's memory is raised to that
 (`holos/projects/tax-assistant.cue`, `claimQuota` of marina in
 `holos/clusters.cue`). One workspace fits the claim's quota at a time.
 
