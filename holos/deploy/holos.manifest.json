@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6c4e027b2a2262a0628293a2798e90aa30899e1bdf5de65aa64da5e1afd48570",
+  "tree": "b485cf74ab26469d8f0c337edb4a57f01aefded444e212191663b455526c9236",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -40598,7 +40598,7 @@
     {
       "path": "clusters/treasury/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
-        "sha256": "1dd56814b48e0646f1266a35e23dd73524e756117245e8aaa88257181bdf6290"
+        "sha256": "6d21f83cd7c30f373327e1db76d86390073c075174c5e2892fa198e828c20a80"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -43350,7 +43350,7 @@
     {
       "path": "clusters/treasury/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "526dab55f21cc84da0e1da633a2f3a04ab360db5e2ad6f6e6cde6652daad5e72"
+        "sha256": "328da9f0712c4d107b7b842b7b9db8cb935f995a916506fa04199b9078e2c9c4"
       },
       "component": "treasury:quay",
       "task": "treasury:quay:slice"

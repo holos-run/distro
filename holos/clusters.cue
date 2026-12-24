@@ -1940,8 +1940,8 @@ clusters: treasury: {
 	// it (distro #522), and refuses since: from 00001348, the merge of the
 	// change that turned it on, its floor.
 	promotion: floor: "00001348"
-	// Its Kargo credential is moving to the Project's namespace.
-	promotion: kargoCredential: "both"
+	// Its Kargo credential is in the Project's namespace alone.
+	promotion: kargoCredential: "project"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
