@@ -358,6 +358,30 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				// Their rights to read the project's telemetry (TelemetryReader),
+				// as a ProjectClaim's. While the root is not released.
+				if TelemetryReader.enabled for ROLE, B in TelemetryReader.bindings {
+					id: "\(ROLE)TelemetryBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: B.name}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     B.clusterRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
+						}]
+					}
+				},
 				{
 					// The editors' access to the namespace, as a
 					// ProjectClaim's: the editor group bound to edit, which
@@ -422,18 +446,15 @@ _Resources: #Resources & {
 							name:      R.names.quota
 							namespace: NS
 							annotations: {
-								"holos.run/description": "The platform's default quota for project \(Name) on cluster \(Cluster.name) (claimQuota.default, clusters.cue)."
+								"holos.run/description": "The platform's default quota for project \(Name) on cluster \(Cluster.name) (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
 								"holos.run/ask":         "For other figures, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
+								"holos.run/restore-room": R.quota.limits.room
 								// After the LimitRange, so no pod is admitted
 								// under the quota without its defaults.
 								"\(R.orderAnnotation)limitRange": "${limitRange.metadata.name}"
 							}
 						}
-						spec: hard: {
-							for F, V in R.quota.figures {
-								(F): (#QuotaQuantity & {figure: F, in: V}).canonical
-							}
-						}
+						spec: hard: R.quota.limits.hard
 					}
 				},
 				{

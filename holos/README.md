@@ -1185,6 +1185,7 @@ entries have no hand step.
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
 | `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster (Hosts outside the cluster, below) |
+| `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
 | `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, from the ConfigMap `start` the component renders (`components/start`) |
@@ -1216,6 +1217,7 @@ entries have no hand step.
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
 | `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
+| `telemetry-reader` | How a project reads its own logs, and later its metrics and traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1509,9 +1511,10 @@ from its project and never shows it to another. `TestLogCollectorRules`
   store is not the audit trail either: what a project's people did is in the
   API server's and the Secrets Manager's audit logs.
 - **Who reads it.** The store has no sign-in and answers with every project's
-  logs. So it has no route, and its NetworkPolicies admit the collector, and the
-  platform's Prometheus for its metrics. A platform engineer reads it with
-  `kubectl port-forward`, below.
+  logs. So it has no route, and its NetworkPolicies admit the collector, the
+  platform's Prometheus for its metrics, and `telemetry-reader`, through which a
+  project reads its own (Reading a project's telemetry, below). A platform
+  engineer reads every project's with `kubectl port-forward`, below.
 
 The settings are in the cluster's `monitoring` block, with these defaults:
 
@@ -1561,6 +1564,52 @@ port-forward of your own:
 ```sh
 go run ./cmd/project-callers -since 7d
 ```
+
+#### Reading a project's telemetry
+
+`telemetry-reader` is the one way for a project to reach the stores
+(`TelemetryReader`, `components/telemetry-reader.cue`). It serves an API of the
+cluster, so a person needs `kubectl` and nothing else:
+
+```sh
+kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/default/query/select/logsql/query?start=1h&query=i(error)"
+```
+
+- **Kubernetes decides.** The API server checks the verb `get` on `logs/query`,
+  `metrics/query` or `traces/query` in the project's namespace, and passes the
+  request on. The reader then adds the project's filter to the query, and to each
+  query inside it.
+- **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
+  owners and the editors have the ClusterRole `telemetry-member`, which reads all
+  three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
+  the dashboards to come, since a viewer has no `kubectl`. Neither role
+  aggregates into `admin`, `edit` or `view`. The release of a project cuts the
+  bindings with the others. The platform's owners read every project by their
+  right to the whole cluster.
+- **Which projects have it.** The Capability `telemetry`
+  (`providers: holosAPI: capabilities: telemetry` in `clusters.cue`) says so,
+  and its instructions hold a complete command and what each answer means.
+  `cue vet` refuses a cluster that offers it without the reader, or the other way
+  round.
+- **What is shown.** Logs and traces from before the project was claimed are not
+  shown. Metrics from before it can show for as long as Prometheus keeps them, 15
+  days by default. A project that takes the name of one that was deleted can
+  then see the earlier one's metrics, and nothing else of it. The claim is the
+  time when the namespace was made, so delete the namespace of a claim that was
+  taken out of git before another team gets the name.
+- **While it is down**, `kubectl get apiservice v1alpha1.telemetry.holos.run` is
+  not `Available`, and a namespace that is deleted waits until it is back. Look at
+  `kubectl -n telemetry-reader logs deploy/telemetry-reader` and its Certificate.
+- **The key files.** The reader also writes the public keys of the API server and
+  of Agent Substrate to the ConfigMap `token-keys` in `opentelemetry-collector`,
+  every minute, and keeps the last good ones when an issuer does not answer. The
+  collector will prove with them who sends it telemetry.
+
+To take a new version, push the image from a clone of holos-run/capabilities with
+`TARGET=telemetry-reader`, as for the capabilities' other two images, and set
+`telemetryReader` in the cluster's pins to its tag and digest. The controller names
+the command for a stopped workload with a flag, `--telemetry`, that its image must
+know, so a cluster that gets the reader takes a new controller with it.
 
 #### Bumping the logs
 
@@ -9133,13 +9182,48 @@ keyed as the quota's `spec.hard` is:
 | `requests.memory` | 4Gi | 8Gi | 256Mi | 512Mi |
 | `limits.memory` | 8Gi | 16Gi | 1Gi | 1536Mi |
 | `pods` | 20 | 50 | 10 | 20 |
+| `requests.storage` | 60Gi | 200Gi | 10Gi | 20Gi |
+| `count/clusters.postgresql.cnpg.io` | 3 | 10 | 1 | 2 |
+| `count/bucketclaims.objectstorage.k8s.io` | 5 | 20 | 2 | 5 |
+| `count/workloads.capabilities.holos.run` | 10 | 40 | 2 | 4 |
+
+The last three count objects, which no other limit does. An app on Agent
+Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
+most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
+`Database` or a `PostgresInstance` counts as one that a project makes. A preview's
+objects count too. A preview that does not fit waits and says so in its
+status, and the ones that run go on. A quota can count a kind that the cluster does not have
+yet. For up to a minute after the kind arrives, its objects are refused with `status
+unknown for quota`.
+
+A project claimed in the console gets the cluster's default
+(`components/console-project-root`), and one claimed in Git can ask for more.
 
 marina raises its cap on `requests.memory` to 16Gi and on `limits.memory` to
 24Gi for the claim `tax-assistant`, in whose namespace a Coder workspace runs
 ([docs/coder.md](../docs/coder.md)). The cap is the cluster's, so every claim
 on marina may now ask for that much; only `tax-assistant` does.
 
-A claim asks for other figures with `quota`, any of the four, and gets the
+**Room for a restore.** A restore makes a second `Cluster` beside the first, so a
+claim at its limit could not make one. `claimQuota.restore` is the room for one, and
+the `ResourceQuota`'s `spec.hard` is the claim's figures with that room on top: 500m,
+2Gi requested and limited, 2 pods, 20Gi of storage and 1 `Cluster` on the garage. So a claim with the garage's
+default sees `limits.memory: 10Gi` in its quota, and may use 8Gi. The annotation
+`holos.run/restore-room` holds the room's figures. The policies of the `restore-room`
+component keep it free (`components/restore-room.cue`). These may use it:
+
+- a `Cluster` made with `spec.bootstrap.recovery`;
+- the volumes and pods that CloudNativePG makes, since their `Cluster` was counted
+  when it was written;
+- a pod, while a restore has taken the namespace past the claim's own figures, so that
+  an app beside a restored database can restart.
+
+After a restore, delete the old `Cluster` to have the room free again. The policies
+read the figures that the quota had a moment before, so writes at the same moment
+can take some of the room. The quota itself is the bound that always holds. Keep the room as large
+as the largest database that a claim may have.
+
+A claim asks for other figures with `quota`, any of the eight, and gets the
 default for the rest:
 
 ```cue
@@ -9182,7 +9266,19 @@ reports it:
 ```
 pods "web-6cb9965649-x2v9k" is forbidden: exceeded quota:
 platform-quota-ask-site-owners, requested: limits.memory=1Gi,
-used: limits.memory=7680Mi, limited: limits.memory=8Gi
+used: limits.memory=9728Mi, limited: limits.memory=10Gi
+```
+
+One that would only take the room for a restore is refused by a policy, whose
+message says how much is in use and kept:
+
+```
+pods "web-6cb9965649-x2v9k" is forbidden: ValidatingAdmissionPolicy
+'restore-room-pods' with binding 'restore-room-pods' denied request: The project
+my-project has no room in its limits for this Pod (limits.memory: 7680Mi in use of
+10Gi, of which 2Gi is kept). What is kept is for one restore of a database. Delete
+something that the project does not need, or ask for a higher limit: the annotation
+holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.
 ```
 
 A quota on `requests.cpu`, `requests.memory` and `limits.memory` refuses a pod

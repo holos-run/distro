@@ -328,6 +328,12 @@ registryLevels: [
 		// cluster that a project's objects name to the lists in Git (OutsideHosts,
 		// components/outside-hosts.cue). It is here for the same reasons.
 		{name: "outside-hosts", priority: "important"},
+		// restore-room is the admission policies that keep the room in each
+		// project's quota that is for one restore of a database
+		// (components/restore-room.cue). It needs nothing before it. A quota
+		// without the annotation that names the room has none, so neither the
+		// policies nor the quotas have to come first.
+		{name: "restore-room", priority: "important"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and
@@ -750,6 +756,14 @@ registryLevels: [
 		// comes before the claims, whose own manifests may hold such a kind. Only
 		// a cluster that names it takes it.
 		{name: "maintenance-windows", priority: "optional"},
+		// telemetry-reader is how a project reads its own logs, metrics and traces
+		// (components/telemetry-reader.cue): the API telemetry.holos.run, its
+		// certificate, its rights and the two ClusterRoles of the projects' people.
+		// It writes rights in the namespaces of holos-api and of
+		// opentelemetry-collector, and its image is in quay, so it comes after all
+		// three, and before the claims, whose RoleBindings name its ClusterRoles.
+		// Only a cluster that names it, with its pin, takes it.
+		{name: "telemetry-reader", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

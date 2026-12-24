@@ -1,0 +1,11 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    name: restore-room-clusters.postgresql.cnpg.io
+spec:
+    paramRef:
+        name: platform-quota-ask-site-owners
+        parameterNotFoundAction: Allow
+    policyName: restore-room-clusters.postgresql.cnpg.io
+    validationActions:
+        - Deny

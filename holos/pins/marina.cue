@@ -327,21 +327,21 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "d4bda4273974290bd1d285a882d979d384c38732"
+		config:  "f1617a49f426807308d36147ce86ed72d2ff7af2"
 		enabled: true
 		worker: {
-			version: "6eac8fb"
-			digest:  "sha256:f9b0ee56c7a36bc1b87942e7246ff678946c358416f5bc39fb60598f119c833c"
+			version: "f1617a4"
+			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		controller: {
-			version: "4efefb8"
-			digest:  "sha256:0136150ed4ed3c0015d5225c5ecb99adba7e0b83b49be5eb4efcd6decb77a4a1"
+			version: "f1617a4"
+			digest:  "sha256:1176669db61c7595014aba3483d0d3ae897055198459b1c346f2a4728b4bac0e"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "6eac8fb"
-			digest:  "sha256:21f9d202a84609d3359a9daf914010f53d539e12fd597cf98852713887a2d377"
+			version: "2a14bc4"
+			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.
@@ -494,6 +494,11 @@ pins: marina: {
 		version:    "20261224.2"
 		digest:     "sha256:4a2f404a2090f6415194c0c19fe4fa19dad2fa3d24d166f3eda23f68c178553e"
 		postgresql: "18.6-system-trixie"
+	}
+
+	telemetryReader: {
+		version: "5919f42"
+		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
 	}
 
 	temporalWorkerController: {

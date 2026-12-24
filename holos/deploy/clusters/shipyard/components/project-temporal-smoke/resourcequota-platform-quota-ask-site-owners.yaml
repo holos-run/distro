@@ -3,15 +3,20 @@ kind: ResourceQuota
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-1"
-        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/temporal-smoke.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50 on cluster shipyard (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
-        holos.run/description: The platform's default quota for claim temporal-smoke on cluster shipyard (claimQuota.default, clusters.cue).
+        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/temporal-smoke.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40 on cluster shipyard (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
+        holos.run/description: The platform's default quota for claim temporal-smoke on cluster shipyard (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
+        holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
     labels:
         holos.run/project: temporal-smoke
     name: platform-quota-ask-site-owners
     namespace: temporal-smoke
 spec:
     hard:
-        limits.memory: 8Gi
-        pods: "20"
-        requests.cpu: "2"
-        requests.memory: 4Gi
+        count/bucketclaims.objectstorage.k8s.io: "5"
+        count/clusters.postgresql.cnpg.io: "4"
+        count/workloads.capabilities.holos.run: "10"
+        limits.memory: 10Gi
+        pods: "22"
+        requests.cpu: 2500m
+        requests.memory: 6Gi
+        requests.storage: 80Gi

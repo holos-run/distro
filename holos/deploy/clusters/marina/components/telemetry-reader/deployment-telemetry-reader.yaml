@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    labels:
+        app.kubernetes.io/name: telemetry-reader
+    name: telemetry-reader
+    namespace: telemetry-reader
+spec:
+    replicas: 2
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: telemetry-reader
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: telemetry-reader
+        spec:
+            containers:
+                - args:
+                    - --kube-address=:8443
+                    - --health-address=:8081
+                    - --metrics-address=:9090
+                    - --tls-cert-file=/etc/telemetry-reader/tls/tls.crt
+                    - --tls-key-file=/etc/telemetry-reader/tls/tls.key
+                    - --store-ca-file=/etc/private-ca/ca.crt
+                    - --logs-url=https://victoria-logs.telemetry.svc:9428
+                    - --logs-kept=30 days
+                    - --project-queries=5
+                    - --capability-namespace=holos-api
+                    - --capability=telemetry
+                    - --keys-namespace=opentelemetry-collector
+                    - --keys-configmap=token-keys
+                    - --keys-kubernetes-file=k8s.json
+                    - --keys-actors-file=ate.json
+                    - --actor-issuer=https://idp.ate-system.svc
+                    - --actor-ca-file=/etc/telemetry-reader/issuer/ca.pem
+                  env:
+                    - name: GOMEMLIMIT
+                      value: 400MiB
+                  image: quay.marina.bank.internal/capabilities/telemetry-reader:5919f42@sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405
+                  livenessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: health
+                  name: telemetry-reader
+                  ports:
+                    - containerPort: 8443
+                      name: kube
+                    - containerPort: 8081
+                      name: health
+                    - containerPort: 9090
+                      name: metrics
+                  readinessProbe:
+                    httpGet:
+                        path: /readyz
+                        port: health
+                  resources:
+                    limits:
+                        memory: 512Mi
+                    requests:
+                        cpu: 50m
+                        memory: 64Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/telemetry-reader/tls
+                      name: tls
+                      readOnly: true
+                    - mountPath: /etc/private-ca
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /etc/telemetry-reader/issuer
+                      name: issuer
+                      readOnly: true
+            imagePullSecrets:
+                - name: capabilities-pull
+            securityContext:
+                fsGroup: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: telemetry-reader
+            topologySpreadConstraints:
+                - labelSelector:
+                    matchLabels:
+                        app.kubernetes.io/name: telemetry-reader
+                  maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: ScheduleAnyway
+            volumes:
+                - name: tls
+                  secret:
+                    defaultMode: 288
+                    secretName: telemetry-reader-tls
+                - configMap:
+                    name: private-ca
+                  name: private-ca
+                - name: issuer
+                  projected:
+                    sources:
+                        - clusterTrustBundle:
+                            labelSelector:
+                                matchLabels:
+                                    podcert.ate.dev/canarying: live
+                            optional: true
+                            path: ca.pem
+                            signerName: servicedns.podcert.ate.dev/identity

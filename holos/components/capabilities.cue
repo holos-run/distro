@@ -31,8 +31,8 @@ Capabilities: {
 	// to the management project, for whoever pushes. pull reads, and is the
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
-	// the system instance, the controller's, and that of the program that connects
-	// repositories.
+	// the system instance, the controller's, that of the program that connects
+	// repositories, and the telemetry reader's (TelemetryReader).
 	let Connect = repositories
 	registry: {
 		rendered: enabled && Quay.enabled
@@ -41,6 +41,7 @@ Capabilities: {
 			worker:       "capabilities-worker"
 			controller:   "capabilities-controller"
 			repositories: "capabilities-repositories"
+			reader:       "telemetry-reader"
 			// The program that puts in place what a capability needs in each
 			// project that uses it. Nothing runs it yet.
 			projects: "capabilities-projects"
@@ -56,6 +57,9 @@ Capabilities: {
 			}
 			if rendered && Connect.enabled {
 				"repositories": Connect.namespace
+			}
+			if rendered && TelemetryReader.enabled {
+				reader: TelemetryReader.namespace
 			}
 		}
 	}

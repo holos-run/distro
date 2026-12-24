@@ -778,10 +778,12 @@ HolosAPI: #HolosAPI
 	// by name: what the platform's owner offers on the cluster
 	// (providers.holosAPI.capabilities, clusters.cue), and for static-sites
 	// the words, the resource, and how the console lists and shares a site,
-	// which are the same on every cluster unless it says its own.
+	// which are the same on every cluster unless it says its own, and for
+	// telemetry the words and the commands (TelemetryReader).
 	capabilities: {
 		if enabled {
 			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): (#CapabilitySpecOf & {in: C}).out}
+			if TelemetryReader.enabled {(TelemetryReader.capability): TelemetryReader.spec}
 			if staticSites.offered {
 				"static-sites": {
 					displayName: *"Static sites" | string

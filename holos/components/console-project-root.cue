@@ -26,6 +26,9 @@ import "list"
 //     of each of the three groups to the Holos API's role of its rank in the
 //     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
 //     and the cluster's connector on the project as soon as the root is made;
+//   - on a cluster whose projects read their telemetry (TelemetryReader), the
+//     RoleBinding of each of the three groups to the role that reads it, as a
+//     ProjectClaim's;
 //   - one GroupMembership for each group, which makes the people the root
 //     lists in the role members of it by email, and which never gates the
 //     root's readiness: a person with no Keycloak user does not hold the
@@ -247,8 +250,10 @@ ProjectRoot: {
 	// cut are the names of the RoleBindings that give people access to the
 	// root's namespace. None renders while the root is released, and the
 	// platform broker, which knows them by these names, deletes each itself
-	// at the release (HolosBroker.release).
-	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}]
+	// at the release (HolosBroker.release). The telemetry's it does not know by
+	// name yet: it finds them after, with each other binding that gives people
+	// access.
+	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
 
 	// kubectl is how the root's owners and editors reach their namespace
 	// with kubectl, as a ProjectClaim's do: the kubectl Backend forwards
@@ -269,7 +274,9 @@ ProjectRoot: {
 	// (Cluster.claimQuota). A root asks for no figures of its own; the
 	// site's owners set them for every claim and root on the cluster.
 	quota: {
-		figures:           Cluster.claimQuota.default
+		figures: Cluster.claimQuota.default
+		// limits are the figures with the room for one restore on top.
+		limits: #QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore}
 		containerDefaults: Cluster.claimQuota.containerDefaults
 	}
 

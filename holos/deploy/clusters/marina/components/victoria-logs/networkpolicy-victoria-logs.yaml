@@ -18,6 +18,12 @@ spec:
               podSelector:
                 matchLabels:
                     app.kubernetes.io/name: prometheus
+            - namespaceSelector:
+                matchLabels:
+                    kubernetes.io/metadata.name: telemetry-reader
+              podSelector:
+                matchLabels:
+                    app.kubernetes.io/name: telemetry-reader
           ports:
             - port: https
               protocol: TCP

@@ -283,15 +283,19 @@ import (
 	// cap and the site's owners.
 	let Quota = {
 		let C = Cluster.claimQuota
+		let ROOM = "The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
 		let OWNERS = strings.Join([for E, _ in Cluster.site.owners {E}], ", ")
 		name:              "platform-quota-ask-site-owners"
 		figures:           Figures
+		// limits are the figures as spec.hard, with the room for one restore on
+		// top, and room that room (#QuotaHard, clusters.cue).
+		limits: #QuotaHard & {"figures": figures, restore: C.restore}
 		containerDefaults: C.containerDefaults
 		if len(P.quota) == 0 {
-			description: "The platform's default quota for claim \(NAME) on cluster \(Cluster.name) (claimQuota.default, clusters.cue)."
+			description: "The platform's default quota for claim \(NAME) on cluster \(Cluster.name) (claimQuota.default, clusters.cue). \(ROOM)"
 		}
 		if len(P.quota) > 0 {
-			description: "The quota claim \(NAME) asks for on cluster \(Cluster.name) (quota, projects/\(NAME).cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue)."
+			description: "The quota claim \(NAME) asks for on cluster \(Cluster.name) (quota, projects/\(NAME).cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue). \(ROOM)"
 		}
 		ask: "A claim's owner may ask for other figures with quota in projects/\(NAME).cue, up to \(strings.Join([for K, V in C.max {"\(K) \(V)"}], ", ")) on cluster \(Cluster.name) (claimQuota.max, clusters.cue); for more, ask the owners of site \(Cluster.site.name): \(OWNERS)."
 	}
@@ -336,13 +340,10 @@ import (
 					"argocd.argoproj.io/sync-wave": "-1"
 					"holos.run/description":        Quota.description
 					"holos.run/ask":                Quota.ask
+					"holos.run/restore-room":       Quota.limits.room
 				}
 			}
-			spec: hard: {
-				for K, V in Quota.figures {
-					(K): (#QuotaQuantity & {figure: K, in: V}).canonical
-				}
-			}
+			spec: hard: Quota.limits.hard
 		}
 		LimitRange: "platform-default": {
 			metadata: {
@@ -636,6 +637,32 @@ import (
 						apiGroup: "rbac.authorization.k8s.io"
 						kind:     "ClusterRole"
 						name:     HolosAPI.roles[APIRole[ROLE]]
+					}
+					subjects: [{
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Group"
+						name:     Groups[ROLE].subject
+					}]
+				}
+			}
+		}
+
+		// The right of each of the claim's roles to read the project's telemetry,
+		// where the cluster has the reader (TelemetryReader), whatever
+		// ownerAccess is, as the built-in view reads the pods' logs too. It is a
+		// right on an API of the reader's alone, so a viewer gains nothing on the
+		// namespace itself.
+		if TelemetryReader.enabled {
+			for ROLE, B in TelemetryReader.bindings {
+				RoleBinding: (strings.Replace(B.name, "%s", NAME, -1)): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     B.clusterRole
 					}
 					subjects: [{
 						apiGroup: "rbac.authorization.k8s.io"

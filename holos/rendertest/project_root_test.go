@@ -57,29 +57,32 @@ func TestProjectRootRender(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"projectNamespace":  "Namespace",
-		"ownerGroup":        "Group",
-		"ownerMembership":   "GroupMembership",
-		"editorGroup":       "Group",
-		"editorMembership":  "GroupMembership",
-		"viewerGroup":       "Group",
-		"viewerMembership":  "GroupMembership",
-		"referenceGrant":    "ReferenceGrant",
-		"ownerBinding":      "RoleBinding",
-		"ownerAPIBinding":   "RoleBinding",
-		"editorAPIBinding":  "RoleBinding",
-		"viewerAPIBinding":  "RoleBinding",
-		"editorBinding":     "RoleBinding",
-		"projectConfigMap":  "ConfigMap",
-		"writesIdentity":    "ClusterRole",
-		"writesBinding":     "RoleBinding",
-		"writesGroupGrant":  "GroupGrant",
-		"resourceQuota":     "ResourceQuota",
-		"limitRange":        "LimitRange",
-		"databaseCallers":   "AuthorizationPolicy",
-		"otherProjects":     "AuthorizationPolicy",
-		"kubectlGroupGrant": "GroupGrant",
-		"kubectlIdentity":   "ClusterRole",
+		"projectNamespace":       "Namespace",
+		"ownerGroup":             "Group",
+		"ownerMembership":        "GroupMembership",
+		"editorGroup":            "Group",
+		"editorMembership":       "GroupMembership",
+		"viewerGroup":            "Group",
+		"viewerMembership":       "GroupMembership",
+		"referenceGrant":         "ReferenceGrant",
+		"ownerBinding":           "RoleBinding",
+		"ownerAPIBinding":        "RoleBinding",
+		"editorAPIBinding":       "RoleBinding",
+		"viewerAPIBinding":       "RoleBinding",
+		"editorBinding":          "RoleBinding",
+		"ownerTelemetryBinding":  "RoleBinding",
+		"editorTelemetryBinding": "RoleBinding",
+		"viewerTelemetryBinding": "RoleBinding",
+		"projectConfigMap":       "ConfigMap",
+		"writesIdentity":         "ClusterRole",
+		"writesBinding":          "RoleBinding",
+		"writesGroupGrant":       "GroupGrant",
+		"resourceQuota":          "ResourceQuota",
+		"limitRange":             "LimitRange",
+		"databaseCallers":        "AuthorizationPolicy",
+		"otherProjects":          "AuthorizationPolicy",
+		"kubectlGroupGrant":      "GroupGrant",
+		"kubectlIdentity":        "ClusterRole",
 		// marina names holos-broker: each root binds the broker's seeding
 		// role in its namespace.
 		"seedBinding": "RoleBinding",
@@ -131,11 +134,18 @@ func TestProjectRootRender(t *testing.T) {
 				t.Errorf("the Namespace does not come after the atespace: %v", got)
 			}
 		case "resourceQuota":
-			// The figures of a ProjectClaim that asks for none, on marina.
-			for k, v := range map[string]string{"requests.cpu": "2", "requests.memory": "4Gi", "limits.memory": "8Gi", "pods": "20"} {
+			// The figures of a ProjectClaim that asks for none, on marina,
+			// with the room for one restore on top.
+			for k, v := range map[string]string{
+				"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
+				"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
+			} {
 				if got := fmt.Sprint(field(m, "template", "spec", "hard", k)); got != v {
 					t.Errorf("the ResourceQuota's %s is %s, want %s", k, got, v)
 				}
+			}
+			if _, err := restoreRoom(fmt.Sprint(field(m, "template", "metadata", "annotations", "holos.run/restore-room"))); err != nil {
+				t.Errorf("the ResourceQuota's room for a restore: %v", err)
 			}
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-limitRange"); got != "${limitRange.metadata.name}" {
 				t.Errorf("the ResourceQuota does not come after the LimitRange: %v", got)
@@ -933,6 +943,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's member role to the owner group", roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to the editor group", roleBinding("acme-editors-telemetry", "telemetry-member", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's viewer role to the viewer group", roleBinding("acme-viewers-telemetry", "telemetry-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's viewer role to the viewer group", roleBinding("acme-viewers-holos-api", "holos-api-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role to the owner group", roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
@@ -986,6 +999,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the Holos API's admin role to its viewers", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role of another name", children, roleBinding("acme-owners", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of admin by the Holos API binding's name", children, roleBinding("acme-owners-holos-api", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to its viewers", children, roleBinding("acme-viewers-telemetry", "telemetry-member", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of the telemetry's member role to another project's group", children, roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the telemetry's member role of another name", children, roleBinding("acme-owners", "telemetry-member", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API server's role", children, roleBinding("acme-owners-holos-api", "holos-api", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of edit", children, roleBinding("acme-owners", "edit", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant of a ProjectClaim's name", children, referenceGrant("project-acme", "acme", "default", "Group", "GroupMembership")},
@@ -1141,6 +1157,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	ab := child(roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
 	setLabel(ab, "kro.run/instance-namespace", "acme")
 	do("KRO binds the Holos API's admin role for another instance", "POST", ab, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	tb := child(roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
+	setLabel(tb, "kro.run/instance-namespace", "acme")
+	do("KRO binds the telemetry's member role for another instance", "POST", tb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)

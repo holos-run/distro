@@ -130,7 +130,9 @@ everyone who writes one, a controller and Argo CD too.
 
 A refusal says the limit. A smaller limit stops nothing that is there: a write
 that leaves the spec as it was passes, and so does a delete. How many objects a
-project may have is not limited here.
+project may have is not limited here, but in the project's quota, `claimQuota`
+(`holos/README.md`, A claim's quota). A preview, its shared data, a `Database` or a `Cache` that does
+not fit waits with the reason `NoRoom`, and says which figure is full.
 
 The hosts outside the cluster that a Workload may name in `egress` are on the cluster's
 lists, with those of every other kind ([Hosts outside the cluster](outside-hosts.md)).
@@ -207,6 +209,11 @@ read their logs:
 ```bash
 kubectl get --raw "/apis/logs.capabilities.holos.run/v1alpha1/namespaces/<project>/workloads/<name>/log?container=<container>&tailLines=200"
 ```
+
+That is the log of a workload that runs. A cluster with `telemetry-reader` also
+keeps the lines of one that does not, and the answer for a stopped workload names
+the command that reads them (`holos/README.md`, Reading a project's telemetry).
+Only a project that the Capability `telemetry` is for may run it.
 
 **When it does not work:**
 

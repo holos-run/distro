@@ -105,6 +105,7 @@ spec:
       - start
       - substrate-shim
       - telemetry
+      - telemetry-reader
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -163,6 +164,7 @@ spec:
       - start
       - substrate-shim
       - telemetry
+      - telemetry-reader
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -230,6 +232,7 @@ spec:
       - start
       - substrate-shim
       - telemetry
+      - telemetry-reader
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -292,6 +295,7 @@ spec:
       - start
       - substrate-shim
       - telemetry
+      - telemetry-reader
       - temporal-system
       - temporal-worker-controller
       - toolhive
@@ -358,6 +362,7 @@ spec:
       - start
       - substrate-shim
       - telemetry
+      - telemetry-reader
       - temporal-system
       - temporal-worker-controller
       - toolhive

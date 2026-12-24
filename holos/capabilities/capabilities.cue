@@ -191,6 +191,7 @@ capability: monitoring: {
 		"kube-prometheus-stack",
 		"victoria-logs",
 		"opentelemetry-collector",
+		"telemetry-reader",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},
