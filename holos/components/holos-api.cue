@@ -908,13 +908,14 @@ if HolosAPI.graphs.enabled {
 		crds: HolosAPI.graphs.crds
 		// The data service graphs' ServiceAccount, and the Valkey graph's
 		// StatefulSet, which the site's holos-api component renders the
-		// guard of (KRO.ownedChildren), and their Certificates, where a
-		// ProjectRoot owns them too. The Claude graphs write none of them.
+		// guard of (KRO.ownedChildren), and their Certificates and the Valkey
+		// graph's AuthorizationPolicy, where a ProjectRoot owns them too. The Claude graphs write none of them.
 		if HolosAPI.dataServices.enabled {
 			holds: {
 				"": ["serviceaccounts"]
 				apps: ["statefulsets"]
 				if ProjectRoot.sites.enabled {"cert-manager.io": ["certificates"]}
+				if ProjectRoot.enabled {"security.istio.io": ["authorizationpolicies"]}
 			}
 		}
 	}

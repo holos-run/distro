@@ -24,6 +24,7 @@ spec:
       labels:
         app.kubernetes.io/instance: cloudnative-pg
         app.kubernetes.io/name: cloudnative-pg
+        istio.io/dataplane-mode: ambient
     spec:
       containers:
       - args:

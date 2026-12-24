@@ -76,6 +76,7 @@ func TestProjectRootRender(t *testing.T) {
 		"writesGroupGrant":  "GroupGrant",
 		"resourceQuota":     "ResourceQuota",
 		"limitRange":        "LimitRange",
+		"databaseCallers":   "AuthorizationPolicy",
 		"kubectlGroupGrant": "GroupGrant",
 		"kubectlIdentity":   "ClusterRole",
 		// marina names holos-broker: each root binds the broker's seeding
@@ -137,6 +138,11 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-limitRange"); got != "${limitRange.metadata.name}" {
 				t.Errorf("the ResourceQuota does not come after the LimitRange: %v", got)
+			}
+		case "databaseCallers":
+			want := []string{"${projectNamespace.metadata.name} on any port", egressIdentity + " on 5432", operatorIdentity + " on 8000"}
+			if tpl, _ := m["template"].(map[string]any); !slices.Equal(allowed(tpl), want) || field(tpl, "metadata", "name") != databaseCallers {
+				t.Errorf("the databases' AuthorizationPolicy %v lets in %q, want %s to let in %q", field(tpl, "metadata", "name"), allowed(tpl), databaseCallers, want)
 			}
 		case "kubectlGroupGrant":
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
@@ -385,6 +391,8 @@ func TestProjectRootPolicies(t *testing.T) {
 			s.create(o)
 		}
 	}
+	// The kind of its databases' callers.
+	s.create(findKind(t, committed(t, "istio-base"), "CustomResourceDefinition", "authorizationpolicies.security.istio.io"))
 	s.create(map[string]any{
 		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
 		"metadata": map[string]any{"name": "everyone-cluster-admin"},
@@ -916,6 +924,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"ListenerSet of its static sites", rendered("sitesListener")},
 		{"HTTPRoute of its static sites", rendered("sitesRoute")},
 		{"AppProject", rendered("appProject")},
+		{"AuthorizationPolicy of its databases' callers", rendered("databaseCallers")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -980,6 +989,12 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupGrant of another root's name", grantChildren, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
 		{"ResourceQuota of another name", children, core("ResourceQuota", "more")},
 		{"LimitRange of another name", children, core("LimitRange", "none")},
+		{"AuthorizationPolicy of another name", children, changed("databaseCallers", func(o, _ map[string]any) { meta(o)["name"] = "open" })},
+		{"AuthorizationPolicy on other pods", children, changed("databaseCallers", func(_, spec map[string]any) { spec["selector"] = map[string]any{} })},
+		{"AuthorizationPolicy that lets everybody in", children, changed("databaseCallers", func(_, spec map[string]any) { spec["rules"] = []any{map[string]any{}} })},
+		{"AuthorizationPolicy that lets another project in", children, changed("databaseCallers", func(_, spec map[string]any) {
+			spec["rules"] = []any{map[string]any{"from": []any{map[string]any{"source": map[string]any{"namespaces": []any{"other"}}}}}}
+		})},
 		{"kubectl GroupGrant of the viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
 		{"kubectl GroupGrant of another project's editor group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
 		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
@@ -1091,6 +1106,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	widgetQuota := child(core("ResourceQuota", "platform-quota-ask-site-owners"), "Widget", "acme")
 	setLabel(widgetQuota, "kro.run/instance-namespace", "acme")
 	do("KRO writes a ResourceQuota for another instance", "POST", widgetQuota, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)
+	widgetCallers := child(rendered("databaseCallers"), "Widget", "acme")
+	setLabel(widgetCallers, "kro.run/instance-namespace", "acme")
+	do("KRO writes an AuthorizationPolicy for another instance", "POST", widgetCallers, false, asKRO, "only the children of a ProjectRoot in console.holos.run", false)
 	widgetLimits := child(core("LimitRange", "platform-default"), "Widget", "acme")
 	setLabel(widgetLimits, "kro.run/instance-namespace", "acme")
 	do("KRO writes a LimitRange for another instance", "POST", widgetLimits, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)

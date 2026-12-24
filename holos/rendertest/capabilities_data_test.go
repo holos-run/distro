@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,9 @@ var dataServers = map[string]struct{ definition, port string }{
 //     kinds guard leaves them out too;
 //   - each definition denies its server's port to all but its own namespace and
 //     the egress gateway, and no definition writes a Secret or a namespace;
+//   - the caches' definition lets those two in by name too, for a project that
+//     refuses everybody else. The databases' leaves that to the policy of each
+//     project's namespace (TestProjectCallers);
 //   - a certificate request is held to the namespaces of the projects that the
 //     databases or the caches are offered to, and none is empty, which would be
 //     every namespace.
@@ -108,7 +112,7 @@ func TestHolosAPICapabilitiesData(t *testing.T) {
 				t.Errorf("%s: %v defines %s, want one of %v", cluster, field(o, "metadata", "name"), kind, dataServers)
 				continue
 			}
-			closed := false
+			closed, callers := false, []string(nil)
 			resources, _ := field(o, "spec", "resources").([]any)
 			for _, r := range resources {
 				tpl, _ := field(r.(map[string]any), "template").(map[string]any)
@@ -116,12 +120,23 @@ func TestHolosAPICapabilitiesData(t *testing.T) {
 				case "Secret", "Namespace", "ClusterRole", "ClusterRoleBinding":
 					t.Errorf("%s: %s writes a %s", cluster, want.definition, tpl["kind"])
 				case "AuthorizationPolicy":
+					if field(tpl, "spec", "action") == "ALLOW" {
+						callers = append(callers, allowed(tpl)...)
+						continue
+					}
 					closed = field(tpl, "spec", "action") == "DENY" &&
 						fmt.Sprint(field(tpl, "spec", "rules")) == "[map[from:[map[source:map[notNamespaces:[${schema.metadata.namespace}] notPrincipals:[cluster.local/ns/ate-system/sa/atenet-egress]]]] to:[map[operation:map[ports:["+want.port+"]]]]]]"
 				}
 			}
 			if !closed {
 				t.Errorf("%s: %s does not deny port %s to all but its own namespace and the egress gateway", cluster, want.definition, want.port)
+			}
+			var let []string
+			if kind == "ValkeyCache" {
+				let = []string{"${schema.metadata.namespace} on any port", egressIdentity + " on " + want.port}
+			}
+			if !slices.Equal(callers, let) {
+				t.Errorf("%s: %s lets in %q, want %q", cluster, want.definition, callers, let)
 			}
 		}
 
