@@ -30,9 +30,6 @@ spec:
               namespace: argocd
             - format: Kargo
               name: trusted-sync
-              namespace: kargo-shared-resources
-            - format: Kargo
-              name: trusted-sync
               namespace: seabank-promotion
             - format: DockerConfigJSON
               name: trusted-sync

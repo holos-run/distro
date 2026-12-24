@@ -67,14 +67,6 @@ func sharedCredentials(docs map[string][]map[string]any) []string {
 	return found
 }
 
-// credentialMoves are the clusters whose Kargo credential has not left the
-// shared namespace yet (#Cluster.promotion.kargoCredential, holos/clusters.cue).
-// The change that moves a cluster removes it here.
-var credentialMoves = map[string]string{
-	"ate1":   "both",
-	"marina": "both",
-}
-
 // TestKargoCredentialIsTheProjects checks the committed render of every
 // cluster: nothing puts a Secret in Kargo's shared namespace, which every
 // Kargo Project reads, and on a cluster that promotes, the trusted
@@ -92,23 +84,14 @@ func TestKargoCredentialIsTheProjects(t *testing.T) {
 		name := c.Name()
 		t.Run(name, func(t *testing.T) {
 			docs := promotionDocs(t, filepath.Join(committed, name, "components"))
-			move := credentialMoves[name]
-
-			var want []string
-			if move != "" {
-				want = []string{"Organization/trusted", "ReferenceGrant/trusted-sync"}
-			}
-			if got := sharedCredentials(docs); !slices.Equal(got, want) {
-				t.Errorf("%v put a Secret in %s, which every Kargo Project reads, want %v: deliver it to the namespace of the Project that needs it (docs/promotion-registry.md, What is there)", got, kargoShared, want)
+			if got := sharedCredentials(docs); len(got) != 0 {
+				t.Errorf("%v put a Secret in %s, which every Kargo Project reads: deliver it to the namespace of the Project that needs it (docs/promotion-registry.md, What is there)", got, kargoShared)
 			}
 
 			if _, ok := docs["kargo/stage-"+name+".yaml"]; !ok {
 				return
 			}
 			promoting++
-			if move == "shared" {
-				return
-			}
 			var delivered []string
 			for _, o := range docs["quay/organization-trusted.yaml"] {
 				robots, _ := pfield(o, "spec", "robots").([]any)
