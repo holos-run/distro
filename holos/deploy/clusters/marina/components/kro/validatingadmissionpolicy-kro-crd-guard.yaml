@@ -28,12 +28,13 @@ spec:
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
       '' + request.name + '': KRO writes only the CRDs it generates, labelled kro.run/owned'''
     reason: Forbidden
-  - expression: request.name in ["postgresdatabases.data.capabilities.holos.run","valkeycaches.data.capabilities.holos.run","postgresinstancegraphs.api.holos.run","valkeyinstancegraphs.api.holos.run","claudetoolsgraphs.api.holos.run","claudeworkspacegraphs.api.holos.run","claudeagentgraphs.api.holos.run","onyxworkspaces.workspaces.holos.run","holosagents.console.holos.run","projectroots.console.holos.run"]
+  - expression: request.name in ["postgresdatabases.data.capabilities.holos.run","valkeycaches.data.capabilities.holos.run","postgresinstancegraphs.api.holos.run","valkeyinstancegraphs.api.holos.run","claudetoolsgraphs.api.holos.run","claudeworkspacegraphs.api.holos.run","claudeagentgraphs.api.holos.run","onyxworkspaces.workspaces.holos.run","holosagents.console.holos.run","projectroots.console.holos.run","maintenancewindows.example.holos.run"]
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
       '' + request.name + '': on this cluster KRO generates the CRDs of the data services,
       and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run,
       valkeycaches.data.capabilities.holos.run, postgresinstancegraphs.api.holos.run,
       valkeyinstancegraphs.api.holos.run, claudetoolsgraphs.api.holos.run, claudeworkspacegraphs.api.holos.run,
       claudeagentgraphs.api.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run,
-      projectroots.console.holos.run, and no other'''
+      projectroots.console.holos.run, maintenancewindows.example.holos.run, and no
+      other'''
     reason: Forbidden

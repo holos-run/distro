@@ -718,6 +718,14 @@ registryLevels: [
 			}]
 			syncOptions: ["RespectIgnoreDifferences=true"]
 		},
+		// maintenance-windows is the example of a capability that a platform
+		// team builds (components/maintenance-windows, docs/your-own-capability.md):
+		// the ResourceGraphDefinition of the namespaced kind MaintenanceWindow,
+		// KRO's role for it, the roles of a project's people, and its admission
+		// rule. It needs kro, and holos-api, whose Capability the rule reads, and
+		// comes before the claims, whose own manifests may hold such a kind. Only
+		// a cluster that names it takes it.
+		{name: "maintenance-windows", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

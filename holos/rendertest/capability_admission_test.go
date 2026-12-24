@@ -59,9 +59,10 @@ func capabilityRule(t *testing.T, rule, cluster string) ([]map[string]any, error
 // deleted and deleted.
 //
 // The Capability's CRD is a stand-in with the fields the rule reads and the
-// defaults of the real one, which is holos-api's and private. No component
-// uses the definition yet, so the test evaluates it with cue, which CI's
-// Admission policies job has beside the API server.
+// defaults of the real one, which is holos-api's and private. The kinds are the
+// test's own, so it evaluates the definition with cue, which CI's Admission
+// policies job has beside the API server. TestMaintenanceWindows has the rule as
+// a component renders it.
 func TestCapabilityAdmission(t *testing.T) {
 	assets := envtestAssets()
 	_, cueErr := exec.LookPath("cue")

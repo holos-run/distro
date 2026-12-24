@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "499608d3e43f14ac76edaab28b2a79067dc84547705a72a0c0484cf99bf0cd91",
+  "tree": "8f5b137657d01f34196fd64859f9d91476767ca35123b868a71425258c6aa760",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7476,6 +7476,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-maintenance-windows.yaml",
+      "digest": {
+        "sha256": "e39b026318b78acddbeb0b0e46edad3be36ddde6dcaef0f3317c85e7807872a5"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-management-namespaces.yaml",
       "digest": {
         "sha256": "66439500d196d40a6fcf53738c07b1c054b5af6d74bf3a0e3af6789bc2aed35d"
@@ -9534,7 +9542,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "391086d6e5d8fe3bdfd76db8195e410f9e992c985608c78ed1b42d3db82a7a15"
+        "sha256": "0e5c6ac1d1347ac84f3cdcf9a0f5c7ab56272acd5caea1833db5b8c4ad20c196"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9550,7 +9558,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "cca4007f7d8d37f3d80083ff0b9819de4c0556af1293117823d51fac6ae89b1c"
+        "sha256": "a1d715a2ff922d8f5c358caf96a5e265339b92656e27d39296f2731f60a6539e"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10270,7 +10278,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-project-objects-capabilities.yaml",
       "digest": {
-        "sha256": "c47af63a0a223bac32069e45fae853aeda6e8e47a48173c2db107220aa43ab00"
+        "sha256": "9e1dbea1527b088cf102fa8eb3c9e8ecdbe12942ec30d3a055576bbef461618a"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10294,7 +10302,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "979538d309f42c0a611c4c391c42180f255d4985422c91f5e753d5e5c35b48f0"
+        "sha256": "fcdbec898b9c77669348b0566d67f6b3312bca3725dcb4d373dd76e93f7c70d6"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10502,7 +10510,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "ac4c88ac8a96d5bc99c93e0b915f25a4ce151d3a24bb50b1a1abd0fcca323048"
+        "sha256": "537317dcdf03bf47ffc78d0d25974e2383f53a2f63071f42cb53afe58fd97bf9"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13102,7 +13110,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "5e43ccc24a5d5101e98553c664ac9820000b8a50061eeab76119f6da80a4f865"
+        "sha256": "3e7cde933c8ea2692b81f395684fb5ac4bf2f226c4e30287912e48aad6ca201e"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -14274,6 +14282,62 @@
       },
       "component": "marina:local-path",
       "task": "marina:local-path:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/clusterrole-kro:maintenance-windows.yaml",
+      "digest": {
+        "sha256": "4a257ec3e126e8b78dbdc89b603e51a64df6f52a4ed76d4be09da42ca4a019c9"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/clusterrole-maintenance-windows-edit.yaml",
+      "digest": {
+        "sha256": "747ea19ff4295c0f91e6fca87493fea57b17c040b322e879269e4a428771a2b2"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/clusterrole-maintenance-windows-view.yaml",
+      "digest": {
+        "sha256": "38fb395762165a1d79a7a5a8df07d2fe0c291a5b9127189dead40a0395f23f53"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/resourcegraphdefinition-maintenance-windows.yaml",
+      "digest": {
+        "sha256": "d32bf841d2d8d17031af5787b4a61aeeae2910f55f923574384cf8002210904d"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/validatingadmissionpolicy-capability-maintenance-windows.yaml",
+      "digest": {
+        "sha256": "3106697616a6b04c7fdc060d0a0749417070285149260b6f5e7e545f828a39f4"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/validatingadmissionpolicybinding-capability-maintenance-windows-change.yaml",
+      "digest": {
+        "sha256": "7a496b89cb4adfef8d34ff00d0b1a5c78d82fa484b493adb8271a8f9a1d92090"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
+    },
+    {
+      "path": "clusters/marina/components/maintenance-windows/validatingadmissionpolicybinding-capability-maintenance-windows-create.yaml",
+      "digest": {
+        "sha256": "dd52f323d8824490127da1a88baacfc7518512692fb83b4547ef8266c6a371ad"
+      },
+      "component": "marina:maintenance-windows",
+      "task": "marina:maintenance-windows:slice"
     },
     {
       "path": "clusters/marina/components/management-namespaces/namespace-seabank-org-platform.yaml",
@@ -17390,7 +17454,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "acadf106ff0e324490b4f070ef381d126b96fef84782ab6ae9841f76e0700673"
+        "sha256": "8b0fbb9d01262da1ca5012913951b359dadfd02fed5ac7e54fed97ee57e117fa"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17750,7 +17814,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writers.yaml",
       "digest": {
-        "sha256": "0b23bb3f6073c5c837525b58016d0fa8eeb02d8853c9ce559014ec74983c28cf"
+        "sha256": "0b26170c795ffcc3092caf42493004e48c623abe75b96a0ea0620c35c34650a7"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17758,7 +17822,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "cf047fa2626359b35e3a180a2dc73b879f2695e8befda81893a0fdd5d288783f"
+        "sha256": "00f11d4a993ad3a6fbc206125815a0630aa6f5dc15b83791bc36d5f74f9569b7"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -22190,7 +22254,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "70f3d034fbaa95fd48e564db4da1dc555abaab6fd5dd19c61bc1bb212e46bbcb"
+        "sha256": "53efdef8b799f0a9e5c0b43706b5d323b7917b6a33078640a5e5351044e68324"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22206,7 +22270,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "05eee0eeb9b57833df26ecc64c3703522f17b3e9679f091ecf88e56004f07438"
+        "sha256": "d6f55790a0149882a13582af773bd8ebffc693c02335e2a98d439afd4053ee8b"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"

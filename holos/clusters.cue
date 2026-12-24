@@ -1775,6 +1775,9 @@ clusters: marina: {
 		// and kept (Monitoring.logs, components/monitoring.cue).
 		"victoria-logs",
 		"opentelemetry-collector",
+		// The example of a capability that a platform team builds
+		// (docs/your-own-capability.md).
+		"maintenance-windows",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -1849,6 +1852,15 @@ clusters: marina: {
 	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
+	// The example capability (docs/your-own-capability.md), limited to one
+	// project of the console and off by default, so an owner of the project
+	// enables it there.
+	providers: holosAPI: capabilities: "maintenance-windows": _MaintenanceWindows & {
+		access: "Limited"
+		projects: ["static-site-testing"]
+		enabledByDefault: false
+		contact:          "the platform team"
+	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, until its milestone is accepted (Capabilities_And_Controls).

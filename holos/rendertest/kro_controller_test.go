@@ -24,10 +24,37 @@ import (
 	"time"
 )
 
-// kroControllerVar makes TestHolosBrokerUninstall a failure rather than a
-// skip when what it needs is missing: etcd and kube-apiserver, or KRO's
-// controller, as CI's KRO controller job sets it.
+// kroControllerVar makes a test that runs KRO a failure rather than a skip when
+// what it needs is missing: etcd and kube-apiserver, KRO's controller, or cue,
+// as CI's KRO controller job sets it.
 const kroControllerVar = "KRO_CONTROLLER_ENVTEST"
+
+// kroForTest returns the directory of the API server's binaries and the
+// controller of the image that the kro component, whose objects kroObjs are,
+// runs. Without them, or without cue, it skips the test, or fails it with
+// kroControllerVar=1.
+func kroForTest(t *testing.T, kroObjs []map[string]any) (assets, bin string) {
+	t.Helper()
+	need := func(format string, args ...any) {
+		t.Helper()
+		if os.Getenv(kroControllerVar) == "1" {
+			t.Fatalf(kroControllerVar+"=1 and "+format, args...)
+		}
+		t.Skipf(format+" (set "+kroControllerVar+"=1 to fail)", args...)
+	}
+	if assets = envtestAssets(); assets == "" {
+		need("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)")
+	}
+	if _, err := exec.LookPath("cue"); err != nil {
+		need("cue is not on PATH")
+	}
+	image := fmt.Sprint(field(findKind(t, kroObjs, "Deployment", "kro"), "spec", "template", "spec", "containers").([]any)[0].(map[string]any)["image"])
+	bin, err := imageBinaryRetry(t, image, "kro", kroController)
+	if err != nil {
+		need("KRO's controller from %s: %v", image, err)
+	}
+	return assets, bin
+}
 
 // marinaComponent is the path of a component of marina's render, relative to
 // the repository's root.

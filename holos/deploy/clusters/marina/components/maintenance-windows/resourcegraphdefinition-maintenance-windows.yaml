@@ -1,0 +1,45 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    name: maintenance-windows
+spec:
+    resources:
+        - id: configMap
+          template:
+            apiVersion: v1
+            data:
+                day: ${schema.spec.day}
+                hours: ${string(schema.spec.hours)}
+                startHour: ${string(schema.spec.startHour)}
+            kind: ConfigMap
+            metadata:
+                name: maintenance-window-${schema.metadata.name}
+                namespace: ${schema.metadata.namespace}
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.day
+              name: Day
+              type: string
+            - jsonPath: .spec.startHour
+              name: Start
+              type: integer
+            - jsonPath: .spec.hours
+              name: Hours
+              type: integer
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .status.configMap
+              name: ConfigMap
+              type: string
+        apiVersion: v1alpha1
+        group: example.holos.run
+        kind: MaintenanceWindow
+        plural: maintenancewindows
+        scope: Namespaced
+        spec:
+            day: string | required=true enum="Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday" description="The day of the week, in UTC."
+            hours: integer | default=1 minimum=1 maximum=12 description="How many hours the window lasts."
+            startHour: integer | required=true minimum=0 maximum=23 description="The hour that the window starts, in UTC."
+        status:
+            configMap: ${configMap.metadata.name}
