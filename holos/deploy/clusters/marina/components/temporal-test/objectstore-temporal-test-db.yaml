@@ -1,0 +1,38 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-2"
+  name: temporal-test-db
+  namespace: temporal-test
+spec:
+  configuration:
+    data:
+      compression: gzip
+      jobs: 1
+    destinationPath: s3://temporal-test-backups/
+    endpointURL: http://rustfs-svc.rustfs.svc:9000
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        key: access-key
+        name: rustfs-temporal-test-backups
+      secretAccessKey:
+        key: secret-key
+        name: rustfs-temporal-test-backups
+    wal:
+      compression: gzip
+      maxParallel: 1
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_DEFAULT_REGION
+      value: us-east-1
+    resources:
+      limits:
+        memory: 512Mi
+      requests:
+        cpu: 10m
+        memory: 64Mi
+  retentionPolicy: 7d

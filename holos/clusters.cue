@@ -863,6 +863,61 @@ import (
 		}
 	}
 
+	// The database of each of the two, by instance, on a cluster that names it.
+	//
+	//   - retentionDays is how far back it can be restored, on a cluster that
+	//     names barman-cloud, which backs it up (Backups,
+	//     components/backups.cue). Elsewhere it has no backup, which cue vet
+	//     refuses for production.
+	//   - generation is its number, and part of the name of every one but the
+	//     first. A restore makes the next one, from the backup of the one that
+	//     restore.generation says, as it was at restore.moment, a time in UTC
+	//     such as 2026-12-24T18:30:00Z, or as late as the backup goes where moment
+	//     is not set (README.md, Restoring a Temporal). Both of Temporal's
+	//     databases, default and visibility, are in it, so they come back to the
+	//     one moment. Keep restore after it: the database was made with it.
+	temporal: databases: {
+		test: #TemporalDatabase & {retentionDays: int | *7}
+		production: #TemporalDatabase & {retentionDays: int | *30}
+	}
+	#TemporalDatabase: {
+		// volumeSize can grow and not shrink.
+		volumeSize:    =~"^[1-9][0-9]*Gi$" | *"10Gi"
+		retentionDays: int & >=1
+		generation:    int & >=1 | *1
+		restore?: {
+			generation: int & >=1
+			moment?:    =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+		}
+	}
+	for INSTANCE, D in temporal.databases {
+		if D.generation == 1 && D.restore != _|_ {
+			_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database into generation 1, the first: set generation to the next number (clusters.cue)"
+		}
+		if D.generation > 1 {
+			if D.restore == _|_ {
+				_temporalProjects: "\(name) sets Temporal's \(INSTANCE) database to generation \(D.generation) with no restore, which would start it empty (clusters.cue)"
+			}
+			if D.restore != _|_ {
+				if D.restore.generation >= D.generation {
+					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database, generation \(D.generation), from generation \(D.restore.generation), which is not an older one (clusters.cue)"
+				}
+				if !list.Contains(components, "barman-cloud") {
+					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database but does not name barman-cloud, which has its backup (clusters.cue)"
+				}
+			}
+		}
+	}
+	if list.Contains(components, "temporal-production") && !list.Contains(components, "barman-cloud") {
+		_temporalProjects: "\(name) names temporal-production but not barman-cloud, which backs up its database (clusters.cue)"
+	}
+
+	// A cluster that names barman-cloud sets its pin (components/barman-cloud).
+	_barmanCloud: "names barman-cloud with its pin"
+	if list.Contains(components, "barman-cloud") && pins.barmanCloud == _|_ {
+		_barmanCloud: "\(name) names barman-cloud but sets no pins.barmanCloud (pins/\(name).cue)"
+	}
+
 	// A cluster that names render-worker names temporal, whose namespace Job
 	// makes the worker's Temporal namespace, and sets pins.renderWorker
 	// (components/render-worker.cue).
@@ -2012,6 +2067,10 @@ clusters: marina: {
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
+		// The Temporal of the projects that are not marked as production, and
+		// the plugin that backs up its database.
+		"temporal-test",
+		"barman-cloud",
 		"kyverno",
 		"kargo",
 		// Coder, whose workspaces run on the workspace pool
@@ -2041,7 +2100,7 @@ clusters: marina: {
 		// How a project reads its own (components/telemetry-reader.cue).
 		"telemetry-reader",
 	]
-	// Its Temporal runs the workflows of the platform's capabilities, and
+	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
 	// the-platforms-own-temporal-on-marina).
 	temporal: instance: "system"

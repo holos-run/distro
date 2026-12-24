@@ -90,6 +90,10 @@ import (
 	// CloudNativePG's Database, a database of a Cluster beside the one its
 	// initdb creates, such as Temporal's visibility store (components/temporal).
 	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	// Its ScheduledBackup, and the Barman Cloud plugin's ObjectStore, a bucket
+	// that a Cluster is backed up to (Backups, components/backups.cue).
+	ScheduledBackup?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	ObjectStore?: [_]: {apiVersion: "barmancloud.cnpg.io/v1", metadata: {...}, ...}
 	Keycloak?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 

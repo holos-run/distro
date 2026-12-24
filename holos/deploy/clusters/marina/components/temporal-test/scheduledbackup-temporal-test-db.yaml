@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  name: temporal-test-db
+  namespace: temporal-test
+spec:
+  backupOwnerReference: cluster
+  cluster:
+    name: temporal-test-db
+  immediate: true
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+  schedule: 0 0 10 * * *

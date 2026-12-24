@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
+  name: temporal-visibility
+  namespace: temporal-test
+spec:
+  cluster:
+    name: temporal-test-db
+  extensions:
+  - name: btree_gin
+  name: temporal_visibility
+  owner: temporal

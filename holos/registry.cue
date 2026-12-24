@@ -361,6 +361,12 @@ registryLevels: [
 		// it is localPath (Storage, components/storage.cue). It too comes ahead of
 		// every component that claims a volume.
 		{name: "local-path", priority: "important"},
+		// barman-cloud is CloudNativePG's plugin for backups: its ObjectStore
+		// kind and its server, whose two certificates the private-ca
+		// ClusterIssuer signs. It runs in cloudnative-pg's namespace, and comes
+		// ahead of every Cluster that names it. Only a cluster that names it,
+		// with its pin, takes it.
+		{name: "barman-cloud", priority: "optional"},
 		{name: "metrics-server", priority: "important"},
 	],
 	[
