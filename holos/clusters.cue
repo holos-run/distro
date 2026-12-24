@@ -1966,7 +1966,7 @@ clusters: marina: {
 	// project of the console and off by default, so an owner of the project
 	// enables it there.
 	providers: holosAPI: capabilities: "maintenance-windows": _MaintenanceWindows & {
-		access:           "Open"
+		access:           "Withdrawn"
 		enabledByDefault: false
 		enabledProjects: ["static-site-testing"]
 		contact: "the platform team"
