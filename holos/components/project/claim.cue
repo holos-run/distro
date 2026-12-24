@@ -647,6 +647,32 @@ import (
 			}
 		}
 
+		// The right of each of the claim's roles to read the project's telemetry,
+		// where the cluster has the reader (TelemetryReader), whatever
+		// ownerAccess is, as the built-in view reads the pods' logs too. It is a
+		// right on an API of the reader's alone, so a viewer gains nothing on the
+		// namespace itself.
+		if TelemetryReader.enabled {
+			for ROLE, B in TelemetryReader.bindings {
+				RoleBinding: (strings.Replace(B.name, "%s", NAME, -1)): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     B.clusterRole
+					}
+					subjects: [{
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Group"
+						name:     Groups[ROLE].subject
+					}]
+				}
+			}
+		}
+
 		// The Holos API server's own right in the namespace of a claim that
 		// opts in to it (#Project.holosAPI): its ClusterRole
 		// holos-api-project-secrets (config/rbac of holos-run/holos-api,
