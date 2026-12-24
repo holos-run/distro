@@ -57,6 +57,9 @@ import (
 //     writes under its child guard, so the claim holds no RoleBinding
 //     itself. On a cluster where nothing serves the kind, the claim's sync
 //     fails on it.
+//   - TemporalNamespace, the project's namespace on the cluster's Temporal
+//     (Capabilities.temporal), which names nothing outside the project. It is
+//     the same on a cluster without it as a HolosAgent.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds
@@ -85,6 +88,7 @@ import (
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
 	HolosAgent: group:              "console.holos.run"
+	TemporalNamespace: group:       "capabilities.holos.run"
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside

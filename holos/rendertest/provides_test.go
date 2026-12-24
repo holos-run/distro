@@ -324,6 +324,10 @@ func TestProvidesDefinitions(t *testing.T) {
 				name := strings.TrimPrefix(fmt.Sprint(meta(p)["name"]), "provides-labels-")
 				labelled[name] = true
 				crd := crds[name]
+				if crd == nil && strings.HasSuffix(name, ".capabilities.holos.run") {
+					// Its definition is in the site's private render (docs/sites.md).
+					continue
+				}
 				if crd == nil {
 					t.Errorf("%s is in the map, and the cluster has no such kind", name)
 					continue

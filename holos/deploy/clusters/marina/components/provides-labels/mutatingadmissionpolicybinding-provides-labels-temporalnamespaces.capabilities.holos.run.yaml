@@ -1,0 +1,6 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+    name: provides-labels-temporalnamespaces.capabilities.holos.run
+spec:
+    policyName: provides-labels-temporalnamespaces.capabilities.holos.run

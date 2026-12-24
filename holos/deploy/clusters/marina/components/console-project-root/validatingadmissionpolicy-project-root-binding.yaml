@@ -12,6 +12,16 @@ spec:
     matchConstraints:
         resourceRules:
             - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - temporalnamespaces
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'
