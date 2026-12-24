@@ -1886,6 +1886,34 @@ import (
 	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
 }
 
+// #RaisedHard is the spec.hard of the ResourceQuota of a project claimed in the
+// console, whose owners raise its limits: each figure of #QuotaHard as a CEL
+// expression of KRO, for a map from the figure to a number as #QuotaQuantity's
+// out. A figure that the map does not have is the default, and each is held
+// between the default and the maximum here too, so a maximum that the site's
+// owners lower counts on every root as soon as the definition is on the cluster.
+#RaisedHard: {
+	// limits is the CEL of the map, an optional.
+	limits: string
+	default: {...}
+	max: {...}
+	restore: {...}
+	let R = restore
+	hard: {
+		for K, V in default {
+			let D = (#QuotaQuantity & {figure: K, in: V}).out
+			let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
+			let Room = [if R[K] != _|_ {(#QuotaQuantity & {figure: K, in: R[K]}).out}, 0][0]
+			let Text = [
+				if K == "requests.cpu" {"n % 1000 == 0 ? string(n / 1000) : string(n) + 'm'"},
+				if K == "pods" || strings.HasPrefix(K, "count/") {"string(n)"},
+				"n % 1024 == 0 ? string(n / 1024) + 'Gi' : string(n) + 'Mi'",
+			][0]
+			(K): "${[\(limits)[?'\(K)'].orValue(\(D))].map(n, (n < \(D) ? \(D) : n > \(M) ? \(M) : n) + \(Room)).map(n, \(Text))[0]}"
+		}
+	}
+}
+
 // #AlertReceiver is where the platform's alerts go (#Cluster.monitoring): slack,
 // an incoming webhook of one Slack channel, whose URL is the key, or email,
 // through an SMTP server that takes STARTTLS, whose password is the key. secret

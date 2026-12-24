@@ -44,7 +44,8 @@ import "list"
 //     and their groups, by name, and aggregates into kubectl.role, bound to
 //     it;
 //   - the ResourceQuota and the LimitRange a ProjectClaim's namespace gets,
-//     of the cluster's default figures (Cluster.claimQuota);
+//     of the cluster's default figures, or of the ones the project's owners
+//     raised, up to the cluster's maximum (limits, Cluster.claimQuota);
 //   - the AuthorizationPolicy a ProjectClaim's namespace gets, which lets
 //     the platform's services in at the project's databases
 //     (ProjectCallers.databases), and the one that closes the namespace to
@@ -270,13 +271,21 @@ ProjectRoot: {
 	}
 
 	// quota is the root's namespace's ResourceQuota and LimitRange figures:
-	// the cluster's default for a ProjectClaim that asks for none
-	// (Cluster.claimQuota). A root asks for no figures of its own; the
-	// site's owners set them for every claim and root on the cluster.
+	// the cluster's default for a ProjectClaim that asks for none, or what
+	// the project's owners raised it to (limits), up to the cluster's maximum
+	// (Cluster.claimQuota). The site's owners set the default and the maximum
+	// for every claim and root on the cluster.
 	quota: {
 		figures: Cluster.claimQuota.default
-		// limits are the figures with the room for one restore on top.
-		limits: #QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore}
+		// room is the room for one restore of a database, on top of each
+		// figure.
+		room: (#QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore}).room
+		hard: (#RaisedHard & {
+			"limits": "schema.spec.?\(limits.field)"
+			default:  figures
+			max:      Cluster.claimQuota.max
+			restore:  Cluster.claimQuota.restore
+		}).hard
 		containerDefaults: Cluster.claimQuota.containerDefaults
 	}
 
@@ -344,6 +353,19 @@ ProjectRoot: {
 		annotation: "holos.run/approved-hosts"
 		max:        100
 		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$"
+	}
+
+	// limits are the limits that the project's owners raised (the
+	// Open_The_First_Set planning project, an-owner-raises-a-limit), a map from
+	// the figure, as the ResourceQuota names it, to a whole number:
+	// millicores, MiB or a count (#QuotaQuantity). The platform broker writes
+	// them as it writes approvedHosts, from the same record and under the same
+	// revision, and never above Cluster.claimQuota.max (HolosBroker.limits).
+	// The definition holds each to that maximum too, and sets it on the
+	// project's ResourceQuota. pattern is a figure's name.
+	limits: {
+		field:   "limits"
+		pattern: "^[a-z0-9./-]{1,253}$"
 	}
 
 	// maxOwners is the most owners a root lists, and maxMembers the most

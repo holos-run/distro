@@ -36,9 +36,9 @@ spec:
           message: A ProjectRoot is created unreleased, with none of releasedAt, releasedBy, deleteAt.
           messageExpression: 'variables.what + '' is created with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '', and a root is created unreleased: only the platform broker releases it.'''
           reason: Forbidden
-        - expression: request.operation != 'CREATE' || variables.status || ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts"].all(f, !(f in object.spec))
-          message: A ProjectRoot is created with none of editors, viewers, displayName, description, enabledCapabilities, approvedHosts.
-          messageExpression: 'variables.what + '' is created with '' + ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts"].filter(f, f in object.spec).join('', '') + '', and a root is created with owners alone: only the platform broker adds the others.'''
+        - expression: request.operation != 'CREATE' || variables.status || ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","limits"].all(f, !(f in object.spec))
+          message: A ProjectRoot is created with none of editors, viewers, displayName, description, enabledCapabilities, approvedHosts, limits.
+          messageExpression: 'variables.what + '' is created with '' + ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","limits"].filter(f, f in object.spec).join('', '') + '', and a root is created with owners alone: only the platform broker adds the others.'''
           reason: Forbidden
         - expression: '!variables.write || ((''releasedAt'' in object.spec) == (''deleteAt'' in object.spec) && (!(''releasedBy'' in object.spec) || ''releasedAt'' in object.spec) && (!(''releasedAt'' in object.spec) || timestamp(object.spec.deleteAt) > timestamp(object.spec.releasedAt)))'
           message: A ProjectRoot's releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.
@@ -54,7 +54,7 @@ spec:
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
           message: Only the platform broker may change the owners of a ProjectRoot.
-          messageExpression: 'variables.broker ? ''The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts and release fields of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
+          messageExpression: 'variables.broker ? ''The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits and release fields of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || variables.status || (object.spec.?ownersRevision.orValue(0) >= oldObject.spec.?ownersRevision.orValue(0) && ([object.spec.?owners.orValue([]), object.spec.?editors.orValue([]), object.spec.?viewers.orValue([])] == [oldObject.spec.?owners.orValue([]), oldObject.spec.?editors.orValue([]), oldObject.spec.?viewers.orValue([])] || object.spec.?ownersRevision.orValue(0) > oldObject.spec.?ownersRevision.orValue(0)))
           message: A ProjectRoot's ownersRevision never goes down, and goes up with every change of its owners, editors or viewers.
@@ -71,6 +71,10 @@ spec:
         - expression: '!variables.write || object.spec.?approvedHosts.orValue([]).all(h, h.matches(''^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$''))'
           message: Each approved host of a ProjectRoot is a kind, a name and a host.
           messageExpression: '''The approved host '' + object.spec.?approvedHosts.orValue([]).filter(h, !h.matches(''^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$''))[0] + '' of '' + variables.what + '' is not a kind, a name and a host, with / between them.'''
+          reason: Invalid
+        - expression: '!variables.write || !object.spec.?limits.orValue({}).exists(k, !k.matches(''^[a-z0-9./-]{1,253}$'') || object.spec.limits[k] < 1)'
+          message: Each limit of a ProjectRoot is a number of 1 or more, by a name of the ResourceQuota.
+          messageExpression: '''The limit '' + object.spec.?limits.orValue({}).filter(k, !k.matches(''^[a-z0-9./-]{1,253}$'') || object.spec.limits[k] < 1)[0] + '' of '' + variables.what + '' is not a number of 1 or more, by a name of the ResourceQuota.'''
           reason: Invalid
         - expression: '!variables.write || [object.spec.?owners.orValue([]), object.spec.?editors.orValue([]), object.spec.?viewers.orValue([])].all(l, !l.exists(e, size(l.filter(x, x == e)) > 1))'
           message: Each owner, editor and viewer of a ProjectRoot is listed once.
