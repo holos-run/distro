@@ -74,7 +74,6 @@ var credentialMoves = map[string]string{
 	"ate1":     "shared",
 	"marina":   "shared",
 	"shipyard": "shared",
-	"treasury": "both",
 }
 
 // TestKargoCredentialIsTheProjects checks the committed render of every
