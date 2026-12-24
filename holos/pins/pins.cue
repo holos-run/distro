@@ -88,8 +88,13 @@ import (
 	// cilium is the chart's version, the agent's.
 	cilium: version: #Version
 
-	// cloudNativePG is the chart's version, which is not the operator's.
-	cloudNativePG: chart: #Version
+	// cloudNativePG is the chart's version, which is not the operator's, and,
+	// on a cluster that offers the capability postgres, the tag of the server's
+	// image that a project's Cluster gets (Postgres, components/postgres.cue).
+	cloudNativePG: {
+		chart:       #Version
+		postgresql?: #Version
+	}
 
 	// coder is upstream Coder's Community edition, which the coder component
 	// runs (components/coder.cue) and Holos neither builds nor redistributes:

@@ -50,7 +50,10 @@ pins: marina: {
 
 	cilium: version: "1.20.4"
 
-	cloudNativePG: chart: "0.29.1"
+	cloudNativePG: {
+		chart:      "0.29.1"
+		postgresql: "18.6-system-trixie"
+	}
 
 	// Coder v2.39.7, the release GitHub marks latest on 2026-12-15, its
 	// stable channel, from Coder's own image. The workspace's dev container

@@ -43,6 +43,12 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	}
 	for _, path := range paths {
 		want := projectKinds
+		// The capability postgres has the rules of its two kinds, and marina
+		// alone offers it.
+		if strings.Contains(path, "/marina/") {
+			i := slices.Index(want, "apps/ReplicaSet")
+			want = slices.Insert(slices.Clone(want), i, "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole")
+		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
 				continue

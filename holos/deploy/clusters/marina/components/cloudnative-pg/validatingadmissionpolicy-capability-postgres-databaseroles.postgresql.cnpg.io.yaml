@@ -1,0 +1,96 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"postgresql.cnpg.io","resource":"databaseroles","version":"v1","closed":true,"listed":["spec.bypassrls","spec.cluster.name","spec.comment","spec.connectionLimit","spec.createdb","spec.createrole","spec.databaseRoleReclaimPolicy","spec.disablePassword","spec.ensure","spec.inRoles","spec.inherit","spec.login","spec.name","spec.passwordSecret.name","spec.replication","spec.superuser","spec.validUntil"],"refused":[],"values":{"spec.inRoles[]":["pg_read_all_data","pg_write_all_data"],"spec.ensure":["present"],"spec.superuser":[false],"spec.createrole":[false],"spec.replication":[false],"spec.bypassrls":[false]}}'
+  name: capability-postgres-databaseroles.postgresql.cnpg.io
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - databaseroles
+      - databaseroles/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability postgres on the cluster marina
+      in this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      postgres on the cluster marina in this way: '' + (size(variables.problems) >
+      1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["cluster","comment","connectionLimit","createdb","databaseRoleReclaimPolicy","disablePassword","inherit","login","name","passwordSecret","validUntil","inRoles","ensure","superuser","createrole","replication","bypassrls"])).map(k,
+      ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''cluster''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.cluster.'' + k).join('', '')), (dyn(object)[?''spec''][?''passwordSecret''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.passwordSecret.'' + k).join('', ''))].filter(s,
+      s != '''').join('', '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''cluster''][?''name''].hasValue() ? ''''
+      : ''spec.cluster.name is required''), (dyn(object)[?''spec''][?''name''].hasValue()
+      ? '''' : ''spec.name is required''), (dyn(object)[?''spec''][?''inRoles''].orValue([]).all(e1,
+      (!optional.of(e1).hasValue() || optional.of(e1).value() in ["pg_read_all_data","pg_write_all_data"]))
+      ? '''' : "spec.inRoles[] may only be one of: pg_read_all_data, pg_write_all_data"),
+      ((!dyn(object)[?''spec''][?''ensure''].hasValue() || dyn(object)[?''spec''][?''ensure''].value()
+      in ["present"]) ? '''' : "spec.ensure may only be present"), ((!dyn(object)[?''spec''][?''superuser''].hasValue()
+      || dyn(object)[?''spec''][?''superuser''].value() in [false]) ? '''' : "spec.superuser
+      may only be false"), ((!dyn(object)[?''spec''][?''createrole''].hasValue() ||
+      dyn(object)[?''spec''][?''createrole''].value() in [false]) ? '''' : "spec.createrole
+      may only be false"), ((!dyn(object)[?''spec''][?''replication''].hasValue()
+      || dyn(object)[?''spec''][?''replication''].value() in [false]) ? '''' : "spec.replication
+      may only be false"), ((!dyn(object)[?''spec''][?''bypassrls''].hasValue() ||
+      dyn(object)[?''spec''][?''bypassrls''].value() in [false]) ? '''' : "spec.bypassrls
+      may only be false"), ((!(string(dyn(object).spec.?name.orValue('''')) in [''postgres'',
+      ''streaming_replica''] || string(dyn(object).spec.?name.orValue('''')).startsWith(''pg_'')
+      || string(dyn(object).spec.?name.orValue('''')).startsWith(''cnpg_''))) ? ''''
+      : "spec.name may not be postgres, streaming_replica, or a name that begins with
+      pg_ or cnpg_")].filter(s, s != '''').join(''; '')'
+    name: held
+  - expression: '[(dyn(object).metadata[?''annotations''].orValue({}).filter(k, (k.split(''/'')[0]
+      == ''cnpg.io'' || k.split(''/'')[0].endsWith(''.cnpg.io'')) && !(k in []) &&
+      !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {})[k] == dyn(object).metadata.annotations[k])).map(k, ''the annotation ''
+      + k).join('', '')), (dyn(object).metadata[?''labels''].orValue({}).filter(k,
+      (k.split(''/'')[0] == ''cnpg.io'' || k.split(''/'')[0].endsWith(''.cnpg.io''))
+      && !(k in []) && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {})[k] == dyn(object).metadata.labels[k])).map(k, ''the label '' + k).join('',
+      ''))].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''postgresql.cnpg.io/v1'' ? ''it is written as
+      '' + dyn(object).apiVersion + '', and a project writes it as postgresql.cnpg.io/v1''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems

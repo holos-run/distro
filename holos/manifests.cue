@@ -57,6 +57,13 @@ import (
 //     writes under its child guard, so the claim holds no RoleBinding
 //     itself. On a cluster where nothing serves the kind, the claim's sync
 //     fails on it.
+//   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
+//     on it. The rules of the capability postgres say what a claim may write in
+//     them (Postgres, components/postgres.cue), and hold Argo CD too.
+//
+// capability is for a kind that is safe only with the rules of a capability. The
+// AppProject of a claim has it where the cluster offers that capability, and on
+// another cluster the claim's sync refuses the kind.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds
@@ -85,6 +92,8 @@ import (
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
 	HolosAgent: group:              "console.holos.run"
+	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
+	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside

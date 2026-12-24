@@ -19,3 +19,10 @@ rules:
         - maintenancewindows
       verbs:
         - list
+    - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
+        - databaseroles
+      verbs:
+        - list

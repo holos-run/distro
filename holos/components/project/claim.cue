@@ -154,10 +154,15 @@ import (
 
 	// AllowedKinds are what the claim's AppProject allows, by kind with its
 	// group (AppProject, below): the kinds of the claim's own manifests,
-	// #ProjectKinds; and ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
+	// #ProjectKinds, without one whose capability the cluster does not offer; and
+	// ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
 	// CD shows a workload's pods.
 	let AllowedKinds = {
-		for K, V in #ProjectKinds {(K): V}
+		for K, V in #ProjectKinds
+		let Offered = [if V.capability != _|_ {Cluster.providers.holosAPI.capabilities[V.capability] != _|_}, true][0]
+		if Offered {
+			(K): group: V.group
+		}
 		for K, V in #ProjectVisibleKinds {(K): V}
 	}
 
@@ -285,8 +290,8 @@ import (
 		let C = Cluster.claimQuota
 		let ROOM = "The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
 		let OWNERS = strings.Join([for E, _ in Cluster.site.owners {E}], ", ")
-		name:              "platform-quota-ask-site-owners"
-		figures:           Figures
+		name:    "platform-quota-ask-site-owners"
+		figures: Figures
 		// limits are the figures as spec.hard, with the room for one restore on
 		// top, and room that room (#QuotaHard, clusters.cue).
 		limits: #QuotaHard & {"figures": figures, restore: C.restore}

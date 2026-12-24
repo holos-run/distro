@@ -20,6 +20,24 @@ spec:
                 - DELETE
               resources:
                 - holosagents
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - clusters
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - databaseroles
     paramRef:
         name: project
         parameterNotFoundAction: Allow

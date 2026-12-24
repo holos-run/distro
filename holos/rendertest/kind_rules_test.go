@@ -38,7 +38,8 @@ widgets: #Resources & (#CapabilityAdmission & {
 				"spec.parts[].follow": [false]
 				"spec.hosts[]": ["a.example.com", "b.example.com"]
 			}
-			most: {"spec.size": "20Gi", "spec.replicas": 3}
+			most: {"spec.size": "20Gi", "spec.replicas": 3, "spec.settings.depth": 5}
+			keys: "spec.settings": ["color", "more."]
 			scale: "spec.replicas"
 			annotations: "example.com": ["example.com/ok"]
 			labels: "example.com": []
@@ -150,7 +151,7 @@ func TestKindRules(t *testing.T) {
 		"status": open,
 		"extra":  str,
 		"spec": object(map[string]any{
-			"color": str, "secret": str, "hosts": list(str), "free": open,
+			"color": str, "secret": str, "hosts": list(str), "free": open, "settings": map[string]any{"type": "object", "additionalProperties": str},
 			"size":     map[string]any{"x-kubernetes-int-or-string": true},
 			"replicas": map[string]any{"type": "integer"},
 			"parts": list(object(map[string]any{
@@ -287,6 +288,9 @@ func TestKindRules(t *testing.T) {
 		{"one in a list", own, `{"parts":[{"follow":false},{"follow":false,"secret":"s"}]}`, "a project may not set spec.parts[].secret."},
 		{"one in a list in a list", own, `{"parts":[{"follow":false,"inner":{"deep":[{"x":"1"},{"y":"2"}]}}]}`, "a project may not set spec.parts[].inner.deep[].y."},
 		{"a refused field in an allowed one", own, `{"free":{"host":null,"ok":1}}`, "a project may not set spec.free.host."},
+		{"the keys of a map", own, `{"settings":{"color":"red","more.a":"1","depth":"5"}}`, ""},
+		{"a key that is not listed", own, `{"settings":{"color":"red","colors":"1","more":"1"}}`, "a project may not set spec.settings."},
+		{"a value of a key over the most", own, `{"settings":{"depth":"6"}}`, "spec.settings.depth may be at most 5."},
 		{"a required field missing in one element", own, `{"parts":[{"follow":false},{"name":"a"}]}`, start + "spec.parts[].follow is required."},
 		{"a value that is not listed", own, `{"parts":[{"follow":true}]}`, "spec.parts[].follow may only be false."},
 		{"a value in a list of values", own, `{"hosts":["a.example.com","c.example.com"]}`, "spec.hosts[] may only be one of: a.example.com, b.example.com."},

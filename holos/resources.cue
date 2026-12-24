@@ -87,6 +87,9 @@ import (
 	// v2alpha1 is deprecated.
 	NetworkPolicy?: [_]: {apiVersion: "networking.k8s.io/v1", metadata: {...}, ...}
 	Cluster?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	// CloudNativePG's DatabaseRole, a login on a Cluster, which a claim's own
+	// manifests may hold (#ProjectKinds, manifests.cue).
+	DatabaseRole?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
 	// CloudNativePG's Database, a database of a Cluster beside the one its
 	// initdb creates, such as Temporal's visibility store (components/temporal).
 	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}

@@ -83,6 +83,12 @@ import (
 	// capability says, for a controller that writes its own objects' spec.
 	// They may not create one where a project may not.
 	exempt: [...#ServiceAccountUser]
+	// makers are the ServiceAccounts that may also create one where a project may
+	// not, for a controller that makes the kind as the inside of another
+	// capability's, such as KRO's, which makes a CloudNativePG Cluster behind a
+	// Database. That capability then says who may have it. Never one that writes
+	// what a project tells it to, such as Argo CD's.
+	makers: [...#ServiceAccountUser]
 	// contact is whom a refusal by the rules of a kind says to ask. It is
 	// written here, and not read from the Capability, since those rules hold
 	// also when the Capability is gone.
@@ -101,7 +107,8 @@ import (
 
 	let CAPABILITY = capability
 	let KINDS = resources
-	let EXEMPT = exempt
+	let EXEMPT = list.Concat([exempt, makers])
+	let MAKERS = makers
 	let POLICY = policy
 	let ROLES = roles
 	let CONTACT = contact
@@ -185,6 +192,7 @@ import (
 				validations: [{
 					expression: strings.Join([
 						"(request.operation == 'UPDATE' && (variables.gone || variables.same || variables.ending || request.userInfo.username in \(json.Marshal(EXEMPT))))",
+						if len(MAKERS) > 0 {"(request.operation == 'CREATE' && request.userInfo.username in \(json.Marshal(MAKERS)))"},
 						"(variables.project == request.namespace && variables.why == '')",
 					], " || ")
 					message: "The project cannot use the capability \(CAPABILITY) on the cluster \(Cluster.name)."

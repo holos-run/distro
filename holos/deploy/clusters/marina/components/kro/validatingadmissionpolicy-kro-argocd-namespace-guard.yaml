@@ -35,14 +35,15 @@ spec:
       belongs to ProjectRoot '' + request.namespace + '', a console project, and KRO
       manages; a CUE claim of the same name cannot write in it, and Argo CD may not
       '' + request.operation.lowerAscii() + '' it. From git it may write the kinds
-      console.holos.run/holosagents alone there (docs/project-git.md). Rename the
-      claim, or have the project released first.'''
+      console.holos.run/holosagents, postgresql.cnpg.io/clusters, postgresql.cnpg.io/databaseroles
+      alone there (docs/project-git.md). Rename the claim, or have the project released
+      first.'''
     reason: Forbidden
   variables:
   - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
     name: nsLabels
   - expression: request.?subResource.orValue('') == '' && (request.resource.group
-      + '/' + request.resource.resource in ["console.holos.run/holosagents"] || (request.operation
-      == 'UPDATE' && request.resource.group == 'argoproj.io' && request.resource.resource
-      == 'applications'))
+      + '/' + request.resource.resource in ["console.holos.run/holosagents","postgresql.cnpg.io/clusters","postgresql.cnpg.io/databaseroles"]
+      || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io'
+      && request.resource.resource == 'applications'))
     name: fromGit

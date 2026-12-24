@@ -1,0 +1,301 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"postgresql.cnpg.io","resource":"clusters","version":"v1","closed":true,"listed":["spec.affinity.podAntiAffinityType","spec.bootstrap.initdb.builtinLocale","spec.bootstrap.initdb.dataChecksums","spec.bootstrap.initdb.database","spec.bootstrap.initdb.encoding","spec.bootstrap.initdb.icuLocale","spec.bootstrap.initdb.icuRules","spec.bootstrap.initdb.locale","spec.bootstrap.initdb.localeCType","spec.bootstrap.initdb.localeCollate","spec.bootstrap.initdb.localeProvider","spec.bootstrap.initdb.owner","spec.bootstrap.initdb.secret.name","spec.bootstrap.initdb.walSegmentSize","spec.bootstrap.recovery.database","spec.bootstrap.recovery.owner","spec.bootstrap.recovery.recoveryTarget","spec.bootstrap.recovery.secret.name","spec.bootstrap.recovery.source","spec.description","spec.enablePDB","spec.enableSuperuserAccess","spec.externalClusters[].name","spec.externalClusters[].plugin.enabled","spec.externalClusters[].plugin.isWALArchiver","spec.externalClusters[].plugin.name","spec.externalClusters[].plugin.parameters.barmanObjectName","spec.externalClusters[].plugin.parameters.serverName","spec.failoverDelay","spec.imageName","spec.instances","spec.logLevel","spec.maxSyncReplicas","spec.minSyncReplicas","spec.monitoring.customQueriesConfigMap[].key","spec.monitoring.customQueriesConfigMap[].name","spec.monitoring.disableDefaultQueries","spec.monitoring.enablePodMonitor","spec.postgresGID","spec.postgresUID","spec.postgresql.parameters","spec.postgresql.parameters.archive_mode","spec.postgresql.parameters.archive_timeout","spec.postgresql.parameters.dynamic_shared_memory_type","spec.postgresql.parameters.full_page_writes","spec.postgresql.parameters.log_destination","spec.postgresql.parameters.log_directory","spec.postgresql.parameters.log_filename","spec.postgresql.parameters.log_rotation_age","spec.postgresql.parameters.log_rotation_size","spec.postgresql.parameters.log_truncate_on_rotation","spec.postgresql.parameters.logging_collector","spec.postgresql.parameters.shared_memory_type","spec.postgresql.parameters.shared_preload_libraries","spec.postgresql.parameters.ssl_max_protocol_version","spec.postgresql.parameters.ssl_min_protocol_version","spec.postgresql.parameters.wal_level","spec.postgresql.parameters.wal_log_hints","spec.postgresql.parameters.wal_receiver_timeout","spec.postgresql.parameters.wal_sender_timeout","spec.postgresql.pg_hba","spec.postgresql.syncReplicaElectionConstraint.enabled","spec.postgresql.synchronous.dataDurability","spec.postgresql.synchronous.failoverQuorum","spec.postgresql.synchronous.maxStandbyNamesFromCluster","spec.postgresql.synchronous.method","spec.postgresql.synchronous.number","spec.primaryUpdateMethod","spec.primaryUpdateStrategy","spec.probes.liveness.isolationCheck.connectionTimeout","spec.probes.liveness.isolationCheck.enabled","spec.probes.liveness.isolationCheck.requestTimeout","spec.replicationSlots.highAvailability.enabled","spec.replicationSlots.highAvailability.slotPrefix","spec.replicationSlots.synchronizeReplicas.enabled","spec.replicationSlots.updateInterval","spec.resources.limits.cpu","spec.resources.limits.memory","spec.resources.requests.cpu","spec.resources.requests.memory","spec.smartShutdownTimeout","spec.startDelay","spec.stopDelay","spec.storage.resizeInUseVolumes","spec.storage.size","spec.switchoverDelay"],"refused":[],"values":{"spec.logLevel":["error","warning","info","debug"],"spec.externalClusters[].plugin.name":["barman-cloud.cloudnative-pg.io"],"spec.externalClusters[].plugin.enabled":[true],"spec.externalClusters[].plugin.isWALArchiver":[false],"spec.postgresql.pg_hba[]":["hostnossl
+      all all all reject"],"spec.affinity.podAntiAffinityType":["preferred"],"spec.enableSuperuserAccess":[false],"spec.maxSyncReplicas":[0],"spec.minSyncReplicas":[0],"spec.monitoring.customQueriesConfigMap[].name":["cnpg-default-monitoring"],"spec.monitoring.customQueriesConfigMap[].key":["queries"],"spec.monitoring.disableDefaultQueries":[false],"spec.monitoring.enablePodMonitor":[false],"spec.postgresGID":[26],"spec.postgresUID":[26],"spec.postgresql.syncReplicaElectionConstraint.enabled":[false],"spec.primaryUpdateStrategy":["unsupervised"],"spec.probes.liveness.isolationCheck.connectionTimeout":[1000],"spec.probes.liveness.isolationCheck.enabled":[true],"spec.probes.liveness.isolationCheck.requestTimeout":[1000],"spec.replicationSlots.highAvailability.enabled":[true],"spec.replicationSlots.highAvailability.slotPrefix":["_cnpg_"],"spec.replicationSlots.synchronizeReplicas.enabled":[true],"spec.replicationSlots.updateInterval":[30],"spec.storage.resizeInUseVolumes":[true],"spec.postgresql.parameters.archive_mode":["on"],"spec.postgresql.parameters.archive_timeout":["5min"],"spec.postgresql.parameters.dynamic_shared_memory_type":["posix"],"spec.postgresql.parameters.full_page_writes":["on"],"spec.postgresql.parameters.log_destination":["csvlog"],"spec.postgresql.parameters.log_directory":["/controller/log"],"spec.postgresql.parameters.log_filename":["postgres"],"spec.postgresql.parameters.log_rotation_age":["0"],"spec.postgresql.parameters.log_rotation_size":["0"],"spec.postgresql.parameters.log_truncate_on_rotation":["false"],"spec.postgresql.parameters.logging_collector":["on"],"spec.postgresql.parameters.shared_memory_type":["mmap"],"spec.postgresql.parameters.shared_preload_libraries":[""],"spec.postgresql.parameters.ssl_max_protocol_version":["TLSv1.3"],"spec.postgresql.parameters.ssl_min_protocol_version":["TLSv1.3"],"spec.postgresql.parameters.wal_level":["logical"],"spec.postgresql.parameters.wal_log_hints":["on"],"spec.postgresql.parameters.wal_receiver_timeout":["5s"],"spec.postgresql.parameters.wal_sender_timeout":["5s"]}}'
+  name: capability-postgres-clusters.postgresql.cnpg.io
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro","system:serviceaccount:cnpg-system:cloudnative-pg"])'
+    name: not-exempt
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - clusters
+      - clusters/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability postgres on the cluster marina
+      in this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      postgres on the cluster marina in this way: '' + (size(variables.problems) >
+      1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["description","enablePDB","failoverDelay","imageName","primaryUpdateMethod","resources","bootstrap","externalClusters","postgresql","storage","logLevel","affinity","enableSuperuserAccess","maxSyncReplicas","minSyncReplicas","monitoring","postgresGID","postgresUID","primaryUpdateStrategy","probes","replicationSlots","instances","smartShutdownTimeout","startDelay","stopDelay","switchoverDelay"])).map(k,
+      ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''resources''].orValue({}).filter(k,
+      !(k in ["limits","requests"])).map(k, ''spec.resources.'' + k).join('', '')),
+      (dyn(object)[?''spec''][?''resources''][?''limits''].orValue({}).filter(k, !(k
+      in ["cpu","memory"])).map(k, ''spec.resources.limits.'' + k).join('', '')),
+      (dyn(object)[?''spec''][?''resources''][?''requests''].orValue({}).filter(k,
+      !(k in ["cpu","memory"])).map(k, ''spec.resources.requests.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''bootstrap''].orValue({}).filter(k, !(k in ["initdb","recovery"])).map(k,
+      ''spec.bootstrap.'' + k).join('', '')), (dyn(object)[?''spec''][?''bootstrap''][?''initdb''].orValue({}).filter(k,
+      !(k in ["builtinLocale","dataChecksums","database","encoding","icuLocale","icuRules","locale","localeCType","localeCollate","localeProvider","owner","secret","walSegmentSize"])).map(k,
+      ''spec.bootstrap.initdb.'' + k).join('', '')), (dyn(object)[?''spec''][?''bootstrap''][?''initdb''][?''secret''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.bootstrap.initdb.secret.'' + k).join('', '')),
+      (dyn(object)[?''spec''][?''bootstrap''][?''recovery''].orValue({}).filter(k,
+      !(k in ["database","owner","secret","source","recoveryTarget"])).map(k, ''spec.bootstrap.recovery.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''bootstrap''][?''recovery''][?''secret''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.bootstrap.recovery.secret.'' + k).join('', '')),
+      ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1, optional.of(e1).orValue({}).filter(k,
+      !(k in ["name","plugin"])).map(k, ''spec.externalClusters[].'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1,
+      e1[?''plugin''].orValue({}).filter(k, !(k in ["parameters","name","enabled","isWALArchiver"])).map(k,
+      ''spec.externalClusters[].plugin.'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1,
+      e1[?''plugin''][?''parameters''].orValue({}).filter(k, !(k in ["serverName","barmanObjectName"])).map(k,
+      ''spec.externalClusters[].plugin.parameters.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''postgresql''].orValue({}).filter(k,
+      !(k in ["synchronous","pg_hba","syncReplicaElectionConstraint","parameters"])).map(k,
+      ''spec.postgresql.'' + k).join('', '')), (dyn(object)[?''spec''][?''postgresql''][?''synchronous''].orValue({}).filter(k,
+      !(k in ["dataDurability","failoverQuorum","maxStandbyNamesFromCluster","method","number"])).map(k,
+      ''spec.postgresql.synchronous.'' + k).join('', '')), (dyn(object)[?''spec''][?''storage''].orValue({}).filter(k,
+      !(k in ["size","resizeInUseVolumes"])).map(k, ''spec.storage.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''affinity''].orValue({}).filter(k, !(k in ["podAntiAffinityType"])).map(k,
+      ''spec.affinity.'' + k).join('', '')), (dyn(object)[?''spec''][?''monitoring''].orValue({}).filter(k,
+      !(k in ["customQueriesConfigMap","disableDefaultQueries","enablePodMonitor"])).map(k,
+      ''spec.monitoring.'' + k).join('', '')), ([dyn(object)[?''spec''][?''monitoring''][?''customQueriesConfigMap''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["name","key"])).map(k, ''spec.monitoring.customQueriesConfigMap[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      (dyn(object)[?''spec''][?''postgresql''][?''syncReplicaElectionConstraint''].orValue({}).filter(k,
+      !(k in ["enabled"])).map(k, ''spec.postgresql.syncReplicaElectionConstraint.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''probes''].orValue({}).filter(k,
+      !(k in ["liveness"])).map(k, ''spec.probes.'' + k).join('', '')), (dyn(object)[?''spec''][?''probes''][?''liveness''].orValue({}).filter(k,
+      !(k in ["isolationCheck"])).map(k, ''spec.probes.liveness.'' + k).join('', '')),
+      (dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''].orValue({}).filter(k,
+      !(k in ["connectionTimeout","enabled","requestTimeout"])).map(k, ''spec.probes.liveness.isolationCheck.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''replicationSlots''].orValue({}).filter(k,
+      !(k in ["highAvailability","synchronizeReplicas","updateInterval"])).map(k,
+      ''spec.replicationSlots.'' + k).join('', '')), (dyn(object)[?''spec''][?''replicationSlots''][?''highAvailability''].orValue({}).filter(k,
+      !(k in ["enabled","slotPrefix"])).map(k, ''spec.replicationSlots.highAvailability.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''replicationSlots''][?''synchronizeReplicas''].orValue({}).filter(k,
+      !(k in ["enabled"])).map(k, ''spec.replicationSlots.synchronizeReplicas.'' +
+      k).join('', '')), (dyn(object)[?''spec''][?''postgresql''][?''parameters''].orValue({}).filter(k,
+      !(k in ["effective_cache_size","effective_io_concurrency","enable_hashjoin","enable_mergejoin","enable_nestloop","enable_seqscan","default_statistics_target","from_collapse_limit","hash_mem_multiplier","jit","join_collapse_limit","logical_decoding_work_mem","maintenance_io_concurrency","maintenance_work_mem","plan_cache_mode","random_page_cost","seq_page_cost","shared_buffers","temp_buffers","temp_file_limit","work_mem","deadlock_timeout","idle_in_transaction_session_timeout","idle_session_timeout","lock_timeout","max_connections","max_locks_per_transaction","max_prepared_transactions","statement_timeout","transaction_timeout","autovacuum","autovacuum_analyze_scale_factor","autovacuum_analyze_threshold","autovacuum_freeze_max_age","autovacuum_max_workers","autovacuum_naptime","autovacuum_vacuum_cost_delay","autovacuum_vacuum_cost_limit","autovacuum_vacuum_insert_scale_factor","autovacuum_vacuum_insert_threshold","autovacuum_vacuum_scale_factor","autovacuum_vacuum_threshold","autovacuum_work_mem","max_parallel_maintenance_workers","max_parallel_workers","max_parallel_workers_per_gather","max_worker_processes","vacuum_cost_delay","vacuum_cost_limit","checkpoint_completion_target","checkpoint_timeout","max_replication_slots","max_slot_wal_keep_size","max_wal_senders","max_wal_size","min_wal_size","synchronous_commit","wal_buffers","wal_compression","wal_keep_size","log_autovacuum_min_duration","log_checkpoints","log_connections","log_disconnections","log_lock_waits","log_min_duration_statement","log_statement","log_temp_files","track_activity_query_size","track_functions","track_io_timing","DateStyle","IntervalStyle","TimeZone","datestyle","default_text_search_config","default_transaction_isolation","intervalstyle","timezone","archive_mode","archive_timeout","dynamic_shared_memory_type","full_page_writes","log_destination","log_directory","log_filename","log_rotation_age","log_rotation_size","log_truncate_on_rotation","logging_collector","shared_memory_type","shared_preload_libraries","ssl_max_protocol_version","ssl_min_protocol_version","wal_level","wal_log_hints","wal_receiver_timeout","wal_sender_timeout"])
+      && !["auto_explain.","pg_stat_statements."].exists(p, k.startsWith(p))).map(k,
+      ''spec.postgresql.parameters.'' + k).join('', ''))].filter(s, s != '''').join('',
+      '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''storage''][?''size''].hasValue() ? ''''
+      : ''spec.storage.size is required''), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
+      e1[?''plugin''][?''name''].hasValue()) ? '''' : ''spec.externalClusters[].plugin.name
+      is required''), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
+      e1[?''plugin''][?''parameters''][?''barmanObjectName''].hasValue()) ? '''' :
+      ''spec.externalClusters[].plugin.parameters.barmanObjectName is required''),
+      ((!dyn(object)[?''spec''][?''logLevel''].hasValue() || dyn(object)[?''spec''][?''logLevel''].value()
+      in ["error","warning","info","debug"]) ? '''' : "spec.logLevel may only be one
+      of: error, warning, info, debug"), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
+      (!e1[?''plugin''][?''name''].hasValue() || e1[?''plugin''][?''name''].value()
+      in ["barman-cloud.cloudnative-pg.io"])) ? '''' : "spec.externalClusters[].plugin.name
+      may only be barman-cloud.cloudnative-pg.io"), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
+      (!e1[?''plugin''][?''enabled''].hasValue() || e1[?''plugin''][?''enabled''].value()
+      in [true])) ? '''' : "spec.externalClusters[].plugin.enabled may only be true"),
+      (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1, (!e1[?''plugin''][?''isWALArchiver''].hasValue()
+      || e1[?''plugin''][?''isWALArchiver''].value() in [false])) ? '''' : "spec.externalClusters[].plugin.isWALArchiver
+      may only be false"), (dyn(object)[?''spec''][?''postgresql''][?''pg_hba''].orValue([]).all(e1,
+      (!optional.of(e1).hasValue() || optional.of(e1).value() in ["hostnossl all all
+      all reject"])) ? '''' : "spec.postgresql.pg_hba[] may only be hostnossl all
+      all all reject"), ((!dyn(object)[?''spec''][?''affinity''][?''podAntiAffinityType''].hasValue()
+      || dyn(object)[?''spec''][?''affinity''][?''podAntiAffinityType''].value() in
+      ["preferred"]) ? '''' : "spec.affinity.podAntiAffinityType may only be preferred"),
+      ((!dyn(object)[?''spec''][?''enableSuperuserAccess''].hasValue() || dyn(object)[?''spec''][?''enableSuperuserAccess''].value()
+      in [false]) ? '''' : "spec.enableSuperuserAccess may only be false"), ((!dyn(object)[?''spec''][?''maxSyncReplicas''].hasValue()
+      || dyn(object)[?''spec''][?''maxSyncReplicas''].value() in [0]) ? '''' : "spec.maxSyncReplicas
+      may only be 0"), ((!dyn(object)[?''spec''][?''minSyncReplicas''].hasValue()
+      || dyn(object)[?''spec''][?''minSyncReplicas''].value() in [0]) ? '''' : "spec.minSyncReplicas
+      may only be 0"), (dyn(object)[?''spec''][?''monitoring''][?''customQueriesConfigMap''].orValue([]).all(e1,
+      (!e1[?''name''].hasValue() || e1[?''name''].value() in ["cnpg-default-monitoring"]))
+      ? '''' : "spec.monitoring.customQueriesConfigMap[].name may only be cnpg-default-monitoring"),
+      (dyn(object)[?''spec''][?''monitoring''][?''customQueriesConfigMap''].orValue([]).all(e1,
+      (!e1[?''key''].hasValue() || e1[?''key''].value() in ["queries"])) ? '''' :
+      "spec.monitoring.customQueriesConfigMap[].key may only be queries"), ((!dyn(object)[?''spec''][?''monitoring''][?''disableDefaultQueries''].hasValue()
+      || dyn(object)[?''spec''][?''monitoring''][?''disableDefaultQueries''].value()
+      in [false]) ? '''' : "spec.monitoring.disableDefaultQueries may only be false"),
+      ((!dyn(object)[?''spec''][?''monitoring''][?''enablePodMonitor''].hasValue()
+      || dyn(object)[?''spec''][?''monitoring''][?''enablePodMonitor''].value() in
+      [false]) ? '''' : "spec.monitoring.enablePodMonitor may only be false"), ((!dyn(object)[?''spec''][?''postgresGID''].hasValue()
+      || dyn(object)[?''spec''][?''postgresGID''].value() in [26]) ? '''' : "spec.postgresGID
+      may only be 26"), ((!dyn(object)[?''spec''][?''postgresUID''].hasValue() ||
+      dyn(object)[?''spec''][?''postgresUID''].value() in [26]) ? '''' : "spec.postgresUID
+      may only be 26"), ((!dyn(object)[?''spec''][?''postgresql''][?''syncReplicaElectionConstraint''][?''enabled''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''syncReplicaElectionConstraint''][?''enabled''].value()
+      in [false]) ? '''' : "spec.postgresql.syncReplicaElectionConstraint.enabled
+      may only be false"), ((!dyn(object)[?''spec''][?''primaryUpdateStrategy''].hasValue()
+      || dyn(object)[?''spec''][?''primaryUpdateStrategy''].value() in ["unsupervised"])
+      ? '''' : "spec.primaryUpdateStrategy may only be unsupervised"), ((!dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''connectionTimeout''].hasValue()
+      || dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''connectionTimeout''].value()
+      in [1000]) ? '''' : "spec.probes.liveness.isolationCheck.connectionTimeout may
+      only be 1000"), ((!dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''enabled''].hasValue()
+      || dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''enabled''].value()
+      in [true]) ? '''' : "spec.probes.liveness.isolationCheck.enabled may only be
+      true"), ((!dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''requestTimeout''].hasValue()
+      || dyn(object)[?''spec''][?''probes''][?''liveness''][?''isolationCheck''][?''requestTimeout''].value()
+      in [1000]) ? '''' : "spec.probes.liveness.isolationCheck.requestTimeout may
+      only be 1000"), ((!dyn(object)[?''spec''][?''replicationSlots''][?''highAvailability''][?''enabled''].hasValue()
+      || dyn(object)[?''spec''][?''replicationSlots''][?''highAvailability''][?''enabled''].value()
+      in [true]) ? '''' : "spec.replicationSlots.highAvailability.enabled may only
+      be true"), ((!dyn(object)[?''spec''][?''replicationSlots''][?''highAvailability''][?''slotPrefix''].hasValue()
+      || dyn(object)[?''spec''][?''replicationSlots''][?''highAvailability''][?''slotPrefix''].value()
+      in ["_cnpg_"]) ? '''' : "spec.replicationSlots.highAvailability.slotPrefix may
+      only be _cnpg_"), ((!dyn(object)[?''spec''][?''replicationSlots''][?''synchronizeReplicas''][?''enabled''].hasValue()
+      || dyn(object)[?''spec''][?''replicationSlots''][?''synchronizeReplicas''][?''enabled''].value()
+      in [true]) ? '''' : "spec.replicationSlots.synchronizeReplicas.enabled may only
+      be true"), ((!dyn(object)[?''spec''][?''replicationSlots''][?''updateInterval''].hasValue()
+      || dyn(object)[?''spec''][?''replicationSlots''][?''updateInterval''].value()
+      in [30]) ? '''' : "spec.replicationSlots.updateInterval may only be 30"), ((!dyn(object)[?''spec''][?''storage''][?''resizeInUseVolumes''].hasValue()
+      || dyn(object)[?''spec''][?''storage''][?''resizeInUseVolumes''].value() in
+      [true]) ? '''' : "spec.storage.resizeInUseVolumes may only be true"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''archive_mode''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''archive_mode''].value()
+      in ["on"]) ? '''' : "spec.postgresql.parameters.archive_mode may only be on"),
+      ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''archive_timeout''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''archive_timeout''].value()
+      in ["5min"]) ? '''' : "spec.postgresql.parameters.archive_timeout may only be
+      5min"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''dynamic_shared_memory_type''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''dynamic_shared_memory_type''].value()
+      in ["posix"]) ? '''' : "spec.postgresql.parameters.dynamic_shared_memory_type
+      may only be posix"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''full_page_writes''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''full_page_writes''].value()
+      in ["on"]) ? '''' : "spec.postgresql.parameters.full_page_writes may only be
+      on"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_destination''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_destination''].value()
+      in ["csvlog"]) ? '''' : "spec.postgresql.parameters.log_destination may only
+      be csvlog"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_directory''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_directory''].value()
+      in ["/controller/log"]) ? '''' : "spec.postgresql.parameters.log_directory may
+      only be /controller/log"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_filename''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_filename''].value()
+      in ["postgres"]) ? '''' : "spec.postgresql.parameters.log_filename may only
+      be postgres"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_rotation_age''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_rotation_age''].value()
+      in ["0"]) ? '''' : "spec.postgresql.parameters.log_rotation_age may only be
+      0"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_rotation_size''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_rotation_size''].value()
+      in ["0"]) ? '''' : "spec.postgresql.parameters.log_rotation_size may only be
+      0"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_truncate_on_rotation''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''log_truncate_on_rotation''].value()
+      in ["false"]) ? '''' : "spec.postgresql.parameters.log_truncate_on_rotation
+      may only be false"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''logging_collector''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''logging_collector''].value()
+      in ["on"]) ? '''' : "spec.postgresql.parameters.logging_collector may only be
+      on"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''shared_memory_type''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''shared_memory_type''].value()
+      in ["mmap"]) ? '''' : "spec.postgresql.parameters.shared_memory_type may only
+      be mmap"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''shared_preload_libraries''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''shared_preload_libraries''].value()
+      in [""]) ? '''' : "spec.postgresql.parameters.shared_preload_libraries may only
+      be "), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''ssl_max_protocol_version''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''ssl_max_protocol_version''].value()
+      in ["TLSv1.3"]) ? '''' : "spec.postgresql.parameters.ssl_max_protocol_version
+      may only be TLSv1.3"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''ssl_min_protocol_version''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''ssl_min_protocol_version''].value()
+      in ["TLSv1.3"]) ? '''' : "spec.postgresql.parameters.ssl_min_protocol_version
+      may only be TLSv1.3"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_level''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_level''].value()
+      in ["logical"]) ? '''' : "spec.postgresql.parameters.wal_level may only be logical"),
+      ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_log_hints''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_log_hints''].value()
+      in ["on"]) ? '''' : "spec.postgresql.parameters.wal_log_hints may only be on"),
+      ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_receiver_timeout''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_receiver_timeout''].value()
+      in ["5s"]) ? '''' : "spec.postgresql.parameters.wal_receiver_timeout may only
+      be 5s"), ((!dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_sender_timeout''].hasValue()
+      || dyn(object)[?''spec''][?''postgresql''][?''parameters''][?''wal_sender_timeout''].value()
+      in ["5s"]) ? '''' : "spec.postgresql.parameters.wal_sender_timeout may only
+      be 5s"), ((!dyn(object)[?''spec''][?''instances''].hasValue() || (type(dyn(object)[?''spec''][?''instances''].value())
+      == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''instances''].value())).isGreaterThan(quantity(''3''))
+      : isQuantity(string(dyn(object)[?''spec''][?''instances''].value())) && !quantity(string(dyn(object)[?''spec''][?''instances''].value())).isGreaterThan(quantity(''3''))))
+      ? '''' : "spec.instances may be at most 3"), ((!dyn(object)[?''spec''][?''storage''][?''size''].hasValue()
+      || (type(dyn(object)[?''spec''][?''storage''][?''size''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''storage''][?''size''].value())).isGreaterThan(quantity(''20Gi''))
+      : isQuantity(string(dyn(object)[?''spec''][?''storage''][?''size''].value()))
+      && !quantity(string(dyn(object)[?''spec''][?''storage''][?''size''].value())).isGreaterThan(quantity(''20Gi''))))
+      ? '''' : "spec.storage.size may be at most 20Gi"), ((!dyn(object)[?''spec''][?''smartShutdownTimeout''].hasValue()
+      || (type(dyn(object)[?''spec''][?''smartShutdownTimeout''].value()) == int ?
+      !quantity(''0'').add(int(dyn(object)[?''spec''][?''smartShutdownTimeout''].value())).isGreaterThan(quantity(''180''))
+      : isQuantity(string(dyn(object)[?''spec''][?''smartShutdownTimeout''].value()))
+      && !quantity(string(dyn(object)[?''spec''][?''smartShutdownTimeout''].value())).isGreaterThan(quantity(''180''))))
+      ? '''' : "spec.smartShutdownTimeout may be at most 180"), ((!dyn(object)[?''spec''][?''startDelay''].hasValue()
+      || (type(dyn(object)[?''spec''][?''startDelay''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''startDelay''].value())).isGreaterThan(quantity(''3600''))
+      : isQuantity(string(dyn(object)[?''spec''][?''startDelay''].value())) && !quantity(string(dyn(object)[?''spec''][?''startDelay''].value())).isGreaterThan(quantity(''3600''))))
+      ? '''' : "spec.startDelay may be at most 3600"), ((!dyn(object)[?''spec''][?''stopDelay''].hasValue()
+      || (type(dyn(object)[?''spec''][?''stopDelay''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''stopDelay''].value())).isGreaterThan(quantity(''1800''))
+      : isQuantity(string(dyn(object)[?''spec''][?''stopDelay''].value())) && !quantity(string(dyn(object)[?''spec''][?''stopDelay''].value())).isGreaterThan(quantity(''1800''))))
+      ? '''' : "spec.stopDelay may be at most 1800"), ((!dyn(object)[?''spec''][?''switchoverDelay''].hasValue()
+      || (type(dyn(object)[?''spec''][?''switchoverDelay''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''switchoverDelay''].value())).isGreaterThan(quantity(''3600''))
+      : isQuantity(string(dyn(object)[?''spec''][?''switchoverDelay''].value())) &&
+      !quantity(string(dyn(object)[?''spec''][?''switchoverDelay''].value())).isGreaterThan(quantity(''3600''))))
+      ? '''' : "spec.switchoverDelay may be at most 3600"), ((dyn(object).spec.?imageName.orValue('''')
+      == ''ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie'' || (request.operation
+      == ''UPDATE'' && dyn(object).spec.?imageName.orValue('''') == dyn(oldObject).spec.?imageName.orValue('''')))
+      ? '''' : "spec.imageName is the platform''s to choose: take it out, or write
+      ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie"), ((dyn(object).spec.?instances.orValue(1)
+      > 1 || !dyn(object).spec.?enablePDB.orValue(true)) ? '''' : "spec.enablePDB
+      has to be false with one instance, since the platform could not restart its
+      node"), ((![''initdb'', ''recovery''].map(b, dyn(object).spec.?bootstrap[?b][?''owner''].orValue('''')).exists(o,
+      (o in [''postgres'', ''streaming_replica''] || o.startsWith(''pg_'') || o.startsWith(''cnpg_''))))
+      ? '''' : "the owner in spec.bootstrap may not be postgres, streaming_replica,
+      or a name that begins with pg_ or cnpg_"), ((![''initdb'', ''recovery''].map(b,
+      dyn(object).spec.?bootstrap[?b][?''database''].orValue('''')).exists(d, d in
+      [''postgres'', ''template0'', ''template1''])) ? '''' : "the database in spec.bootstrap
+      may not be postgres, template0 or template1, which are the server''s own"),
+      ((dyn(object).spec.?bootstrap.?recovery.hasValue() ? (size(dyn(object).spec.?externalClusters.orValue([]))
+      == 1 && dyn(object).spec.?bootstrap.?recovery.?source.orValue('''') != ''''
+      && dyn(object).spec.?externalClusters.orValue([])[0].name == dyn(object).spec.?bootstrap.?recovery.?source.orValue(''''))
+      : size(dyn(object).spec.?externalClusters.orValue([])) == 0) ? '''' : "spec.externalClusters
+      is for a restore alone: one entry, which spec.bootstrap.recovery.source names"),
+      ((!dyn(object).spec.?managed.hasValue()) ? '''' : "take out spec.managed: write
+      a DatabaseRole for each login"), ((!dyn(object).spec.?bootstrap.?initdb.orValue({}).exists(k,
+      k.startsWith(''postInit''))) ? '''' : "take out the SQL that runs after the
+      start: your app makes its schema as the owner of the database")].filter(s, s
+      != '''').join(''; '')'
+    name: held
+  - expression: '[(dyn(object).metadata[?''annotations''].orValue({}).filter(k, (k.split(''/'')[0]
+      == ''cnpg.io'' || k.split(''/'')[0].endsWith(''.cnpg.io'')) && !(k in ["cnpg.io/hibernation","cnpg.io/reloadedAt"])
+      && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {})[k] == dyn(object).metadata.annotations[k])).map(k, ''the annotation ''
+      + k).join('', '')), (dyn(object).metadata[?''labels''].orValue({}).filter(k,
+      (k.split(''/'')[0] == ''cnpg.io'' || k.split(''/'')[0].endsWith(''.cnpg.io''))
+      && !(k in []) && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {})[k] == dyn(object).metadata.labels[k])).map(k, ''the label '' + k).join('',
+      ''))].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''postgresql.cnpg.io/v1'' ? ''it is written as
+      '' + dyn(object).apiVersion + '', and a project writes it as postgresql.cnpg.io/v1''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems
