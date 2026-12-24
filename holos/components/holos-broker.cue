@@ -41,8 +41,9 @@ import (
 //     (ProjectRoot.fallback);
 //   - on Namespaces, patch, which namespaceLabel holds to the one label key
 //     adoptLabel, and refuses on the namespaces the platform keeps, and to
-//     the two annotations of what the owners of a project claimed in Git
-//     enabled (ProjectRoot.enabledCapabilities), on that project's namespace;
+//     the annotations of what the owners of a project claimed in Git
+//     enabled and approved (ProjectRoot.enabledCapabilities and
+//     approvedHosts), on that project's namespace;
 //   - the one Secret holos-agent-provisioning in each root's namespace,
 //     written by server-side apply, through seed, which each root binds
 //     there; no Secret right on the whole cluster. Brokers before 0.19.0
@@ -143,6 +144,9 @@ HolosBroker: {
 		}
 		if gitProjects.enabled {
 			HOLOS_BROKER_GIT_PROJECTS_FILE: gitProjects.file
+		}
+		if hostLists.enabled {
+			HOLOS_BROKER_HOST_LISTS_FILE: hostLists.file
 		}
 		if sites.enabled {
 			HOLOS_BROKER_SITES_NAMESPACE: sites.namespace
@@ -286,6 +290,23 @@ HolosBroker: {
 				}]
 			}
 		}
+	}
+
+	// hostLists are the hosts outside the cluster that no owner of a project can
+	// approve (OutsideHosts.owners), which the broker, from 0.29.0, reads before
+	// it takes an owner's approval of a host (the Tools_And_Outside_Services
+	// planning project, the-cluster-holds-an-owners-approval). They are the
+	// patterns of the policy outside-hosts itself, so the two agree on each host.
+	// The render writes them to the ConfigMap name, which the broker's pod mounts
+	// as it does gitProjects.
+	hostLists: {
+		let V = strings.Split(version, ".")
+		enabled: strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 29
+		name:    "holos-broker-host-lists"
+		key:     "hosts.json"
+		dir:     "/etc/holos-broker/host-lists"
+		file:    "\(dir)/\(key)"
+		lists:   OutsideHosts.owners
 	}
 
 	// sites is the broker's delete of a deleted project's certificate Secret

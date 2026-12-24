@@ -102,10 +102,31 @@ on no list of the cluster. Ask your platform team to allow it for the project.
 2. Render, review and merge.
 3. Write the object again. Argo CD does so by itself for one that is in Git.
 
+## What an owner can approve
+
+On a cluster with the [platform broker](platform-broker.md), the cluster can hold a host that an owner of the
+project approved. The policy reads the approvals after `deny` and the model providers, so an approval opens
+nothing that you deny.
+
+An approval is for one object and one host, such as `EgressPolicy/payments/api.example.com` in the annotation
+`holos.run/approved-hosts` of the project's namespace. It opens the host for that object alone, by its kind and
+name. An owner cannot approve:
+
+- a host that you deny, for all projects or for theirs
+- a host of a model provider, or any host for a `ModelConfig` or a `ModelProviderConfig`
+- a name in the cluster, an address or a wildcard
+
+An approval of the kind `Pod` names the pods with that value of the label `app.kubernetes.io/name`. No rule here
+reads it, since a pod names no host.
+
+An approval that is taken back stops nothing that runs, as a shorter list does not. The next change of the object
+is refused. [The hosts that the project's owners approved](platform-broker.md#the-hosts-that-the-projects-owners-approved)
+says how the broker writes and records them.
+
 ## Add a kind that names a host
 
 1. Add the kind to `OutsideHosts.kinds`, with its version and the CEL of its hosts. `#HostFields` makes it
-   from the paths of the fields.
+   from the paths of the fields. Set `approvable: false` when no owner may approve a host for it.
 2. Add cases to `TestOutsideHosts`.
 3. Before the merge, find the objects of the kind in the projects of each cluster, and allow the hosts that they name.
 
