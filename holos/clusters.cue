@@ -981,6 +981,14 @@ import (
 		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
 	}
 
+	// A cluster that names opentelemetry-gateway names telemetry-reader, which
+	// writes the keys that it checks tokens with, and by that opentelemetry-collector,
+	// whose namespace and pin it uses (Monitoring.gateway, components/monitoring.cue).
+	_telemetryGateway: "names opentelemetry-gateway with telemetry-reader"
+	if list.Contains(components, "opentelemetry-gateway") && !list.Contains(components, "telemetry-reader") {
+		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -2129,6 +2137,9 @@ clusters: marina: {
 		"clair",
 		// How a project reads its own (components/telemetry-reader.cue).
 		"telemetry-reader",
+		// How a project's apps and agents send theirs
+		// (components/opentelemetry-gateway).
+		"opentelemetry-gateway",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,

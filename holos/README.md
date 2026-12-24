@@ -1219,6 +1219,7 @@ entries have no hand step.
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
 | `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
 | `telemetry-reader` | How a project reads its own logs, and later its metrics and traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
+| `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. No store keeps the records yet (Sending metrics and traces, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1604,8 +1605,8 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
   `kubectl -n telemetry-reader logs deploy/telemetry-reader` and its Certificate.
 - **The key files.** The reader also writes the public keys of the API server and
   of Agent Substrate to the ConfigMap `token-keys` in `opentelemetry-collector`,
-  every minute, and keeps the last good ones when an issuer does not answer. The
-  collector will prove with them who sends it telemetry.
+  every minute, and keeps the last good ones when an issuer does not answer.
+  `opentelemetry-gateway` checks with them who sends it telemetry.
 
 To take a new version, push the image from a clone of holos-run/capabilities with
 `TARGET=telemetry-reader`, as for the capabilities' other two images, and set
@@ -1613,16 +1614,101 @@ To take a new version, push the image from a clone of holos-run/capabilities wit
 the command for a stopped workload with a flag, `--telemetry`, that its image must
 know, so a cluster that gets the reader takes a new controller with it.
 
+#### Sending metrics and traces
+
+`opentelemetry-gateway` takes the metrics and the traces that a project's apps
+send, in OpenTelemetry's protocol (`Monitoring.gateway`,
+`components/monitoring.cue`). An app on Agent Substrate cannot be scraped, so it
+has to send. The door has a component of its own: the collector of the logs runs
+as root and has every project's log, and a flood of metrics must not stop it.
+
+| | |
+| --- | --- |
+| Address | `opentelemetry-gateway.opentelemetry-collector.svc.cluster.local`, port 4317 for gRPC and 4318 for HTTP. The mesh encrypts, so the URL is `http://`. |
+| Who may connect | Every pod in the mesh. The caller's token says which project it is. A pod outside the mesh cannot connect. |
+| Token | `Authorization: Bearer <token>`, signed by the cluster or by Agent Substrate, with the address above, without a port, as its audience. The token for the Kubernetes API is refused. |
+| What it takes | Metrics and traces, 4 MB in a request. An app's logs are collected without it. |
+
+- **What the door writes.** It deletes `holos.project`, `service.name`,
+  `service.namespace` and `client.service.name` wherever the sender put them, in
+  each spelling that Prometheus would write as the same label. Then it writes
+  `holos.project` and `service.name` from the token, and `service.namespace` as the
+  project, since the label `job` is made of it. The app's name is the one that its logs have. A session of a kagent agent has
+  `unknown_agent` as its name, since its token does not name the agent.
+- **People.** A span keeps `user.id` when it is an ID as Keycloak makes them, and
+  loses any other value, such as an email. The app wrote it, so it is a claim of the
+  app and no proof. A metric never has it, nor a trace's ID.
+- **What it answers.** 401 to a request with no token or a wrong one. 200 to a
+  good token that is of no project, whose records it drops, since a sender would
+  repeat a refused request. 503 while it is short of memory, and the sender tries again.
+- **Where the records go.** Nowhere yet: no store keeps the metrics and the traces of
+  projects. The door counts them for each project, in
+  `telemetry_received_spans_total` and `telemetry_received_datapoints_total` in the
+  platform's Prometheus. The alert `TelemetryRefused` says that it refuses records
+  whose token was good.
+- **The keys.** Its pods start when `telemetry-reader` has written the ConfigMap
+  `token-keys`, and it reads the keys again when they change.
+
+An ordinary pod gets a token for the door from a projected volume. The kubelet
+replaces the token before it expires, and OpenTelemetry's libraries take a header
+as fixed text. So a small collector beside the app reads the file, and the app
+sends to `http://127.0.0.1:4318` with no token:
+
+```yaml
+# In the pod's template, beside the app's container, which gets
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+# and OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf.
+containers:
+  - name: telemetry
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0
+    args: [--config=/etc/telemetry/config.yaml]
+    resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}
+    volumeMounts:
+      - {name: telemetry-token, mountPath: /var/run/secrets/telemetry, readOnly: true}
+      - {name: telemetry-config, mountPath: /etc/telemetry, readOnly: true}
+volumes:
+  - name: telemetry-config
+    configMap: {name: telemetry}
+  - name: telemetry-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            path: token
+            audience: opentelemetry-gateway.opentelemetry-collector.svc.cluster.local
+```
+
+```yaml
+# config.yaml in the ConfigMap telemetry.
+extensions:
+  bearertokenauth: {filename: /var/run/secrets/telemetry/token}
+receivers:
+  otlp: {protocols: {http: {endpoint: 127.0.0.1:4318}}}
+exporters:
+  otlp_http:
+    endpoint: http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318
+    auth: {authenticator: bearertokenauth}
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    traces: {receivers: [otlp], exporters: [otlp_http]}
+    metrics: {receivers: [otlp], exporters: [otlp_http]}
+```
+
+The sidecar sends by HTTP, since `bearertokenauth` refuses gRPC without TLS of its
+own. The app and the sidecar share a token, so nothing between the two is checked,
+and nothing has to be: the token is the project's.
+
 #### Bumping the logs
 
 Set the cluster's `victoriaLogs` or `openTelemetryCollector` pin to the new
 version and its image's index digest, and read the release notes: the collector
 renames settings between minor releases, and VictoriaLogs' fields come from its
-flag `-opentelemetry.consistentPrefix`. Then vet, render, and run the new
-collector on the sample logs:
+flag `-opentelemetry.consistentPrefix`. `opentelemetry-gateway` takes the same
+collector. Then vet, render, and run the new collector on the sample logs and on
+the sample tokens:
 
 ```sh
-RENDERTEST_TOOLS=1 go test -count=1 -run TestLogCollector ./holos/rendertest
+RENDERTEST_TOOLS=1 go test -count=1 -run 'TestLogCollector|TestTelemetryGateway' ./holos/rendertest
 ```
 
 ### Admission webhooks

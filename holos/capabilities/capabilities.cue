@@ -192,6 +192,7 @@ capability: monitoring: {
 		"victoria-logs",
 		"opentelemetry-collector",
 		"telemetry-reader",
+		"opentelemetry-gateway",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},

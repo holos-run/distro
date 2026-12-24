@@ -787,6 +787,13 @@ registryLevels: [
 		// ClusterIssuer from private-ca and approver-policy to approve their own
 		// policies. So they come after all of them.
 		for R in #ProjectRegistrations {R},
+		// opentelemetry-gateway is the door by which the projects' apps and agents
+		// send their metrics and traces (Monitoring.gateway,
+		// components/monitoring.cue). It is in opentelemetry-collector's namespace,
+		// and its pods start once telemetry-reader has written the keys that it
+		// checks the tokens with, so it comes after both. Only a cluster that names
+		// it takes it.
+		{name: "opentelemetry-gateway", priority: "optional"},
 	],
 	[
 		// coder is upstream Coder's Community edition (components/coder): coderd,

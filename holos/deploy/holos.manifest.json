@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c7825593ab046e3c2db1a1868fef75408affea72c941176d96056ec1ada52132",
+  "tree": "e1190e77b7c0eef1a022155e5a6f3d2887ea3cb17ae6fe83e1b7f9e85a18b942",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7724,6 +7724,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "c96e216edc926681a04eef3fdb05a855c8e36d72649342bd49edf1118fa70948"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-outside-hosts.yaml",
       "digest": {
         "sha256": "cb9133c64613ab6bbe888b9c8f9d17ddd076210c49a4913ddbcb1ca2c860a35a"
@@ -9974,7 +9982,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "17e1dc159fcedc8bf615f7a0ac03ae45bf34c71b4db798c850eb288eb64c3bec"
+        "sha256": "faa1307c354906ef1fe03479c86bb0141a007db432384e5f0a96b9b965b3d165"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9990,7 +9998,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "11fe138908dc56282e18a642f9ace484975770e3b2b0c63ef4ba3f8a051787df"
+        "sha256": "389d6a963f0b5cb86551fed7b28df5a5c4c97d8329ebe54f89081e84dde5f9a7"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10974,7 +10982,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "3635989e90605bfe38879684404ba2bf91dbbfceb34a37d19eede511cbc5bb49"
+        "sha256": "f0b94c2b0a6811d139c2466c218cfef2a4933f3942231b6fc3566ab960cfe806"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -15026,6 +15034,86 @@
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/authorizationpolicy-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "d3a1755e3597f0f2b6073caae49384c632b24a803678e98a9a55407b6bafdf43"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/clusterrole-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "0684fce4f3750ba78de119a6127f01df4765c248f89913e735446246ec43a4bf"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/clusterrolebinding-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "f1735d02ae13a01b02772314a8e78febe1db68e13f42b516e45fe514c778e980"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/configmap-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "f1d1a2f3efd95515cd52934602866fc41a31359de7eb00b985e2691b3049d681"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/deployment-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "595e31d350bc1d11ce10deb496c6f5378b1a6022266a7ad2b446fd77d7cffac7"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/networkpolicy-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "0f1f53d3a804149785103d957b954302b6da0e04d3bcd18fa96d05a362c84ab2"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/podmonitor-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "afbe17f8a5bda120ef2fb0d00834a128cf15b85f6044ecdc819686b8318bfe5b"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/prometheusrule-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "32374f82271924f5f8983d0b0ad3ccc2c6c65d9546977e89a4ee4c1c4b1ad1a6"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/service-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "7ab38a25072e14074058bcb2ccfaceb5823c81da5f811171b52257754d4e8622"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/opentelemetry-gateway/serviceaccount-opentelemetry-gateway.yaml",
+      "digest": {
+        "sha256": "8ce86340d7d4c77c267ec02eab58e6446d56a379bbffc03eb45fe7194bbef049"
+      },
+      "component": "marina:opentelemetry-gateway",
+      "task": "marina:opentelemetry-gateway:slice"
     },
     {
       "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts-networkpolicies.yaml",
@@ -23742,7 +23830,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "f66f2f9607aee36f5ada640340e6671a63d20fbd307859b5f1e584c6f2d16cc3"
+        "sha256": "d04db1949478c5724bbe9b05411c3a12bb54b75e07a55bfef69786814334b5a2"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -23758,7 +23846,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "1c6d50ff06be82c19f45944d06d038898a3891e709f09e2b19636cff5c1e41f1"
+        "sha256": "ca540c7c648419bc27ce79ecae704427b449a36b51049810736673842af6da32"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
