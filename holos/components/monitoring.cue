@@ -209,10 +209,19 @@ Monitoring: {
 		substrateNamespaces: [if Takes.substrate for NS in [Substrate.workerPool.namespace, Substrate.namespace] {NS}]
 
 		// sharedServices are the namespaces of the platform's services that work
-		// for many projects and prove each caller. The holos.project and the
-		// client.service.name that they write in a JSON line are believed: the
-		// project of the caller, and its app.
+		// for many projects and prove each caller. What they write in a JSON line
+		// about the caller is believed: holos.project, its project;
+		// client.service.name, its app, by the name that the app's own records
+		// have; and ate.actor.name, its actor on Substrate.
 		sharedServices: [if Takes.agentgateway {"agentgateway"}]
+
+		// cutName matches the actor's name of a Workload whose own name was too
+		// long. capabilities-controller names the actor of the Workload web
+		// workload-web, and cuts a long name and ends it in a hash
+		// (holos-run/capabilities, internal/workload, ActorName). In a record a
+		// Workload has its actor's name without workload-, but a cut one stays
+		// whole. The collector and the model gateway both name it so.
+		cutName: "^workload-.{30,}-[0-9a-f]{10}$"
 	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),

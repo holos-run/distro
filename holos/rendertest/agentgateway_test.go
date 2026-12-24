@@ -45,7 +45,9 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //     of the provider's API;
 //   - the provider gets the key, and neither the token, the placeholder nor a
 //     cookie;
-//   - a project that is over its limit gets 429, and another does not.
+//   - a project that is over its limit gets 429, and another does not;
+//   - its log, its metrics and its spans name the project and the Workload that
+//     called, never a session of an agent, and have no text of a prompt or an answer.
 //
 // Run it before a new version of agentgateway is pinned:
 //
@@ -65,6 +67,11 @@ func TestAgentGatewayRefusals(t *testing.T) {
 
 // gatewayConfig is what the test reads of the gateway's configuration.
 type gatewayConfig struct {
+	FrontendPolicies struct {
+		AccessLog struct {
+			Add map[string]string `yaml:"add"`
+		} `yaml:"accessLog"`
+	} `yaml:"frontendPolicies"`
 	LLM struct {
 		Policies struct {
 			JWTAuth struct {
@@ -166,9 +173,14 @@ func checkAgentGateway(t *testing.T, dir string) {
 		io.WriteString(w, jwks)
 	})
 	mux.HandleFunc("POST /v1/", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
 		got <- r.Header.Clone()
 		w.Header().Set("content-type", "application/json")
-		fmt.Fprintf(w, `{"id":"m","type":"message","role":"assistant","model":%q,"content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":1}}`, model.Name)
+		if bytes.Contains(body, []byte("answer badly")) {
+			io.WriteString(w, `{"content":"canary-answer"}`)
+			return
+		}
+		fmt.Fprintf(w, `{"id":"m","type":"message","role":"assistant","model":%q,"content":[{"type":"text","text":"canary-answer"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":1}}`, model.Name)
 	})
 	ca, cert := testCertificate(t, host)
 	l, err := net.Listen("tcp", "0.0.0.0:0")
@@ -183,7 +195,35 @@ func checkAgentGateway(t *testing.T, dir string) {
 	defer srv.Close()
 	base := fmt.Sprintf("https://%s:%d", host, l.Addr().(*net.TCPAddr).Port)
 
-	// The rendered configuration, with those two in place.
+	// A collector of the test's own takes the spans. No cluster has one yet
+	// (AgentGateway.traces), so the test asks for the spans, with the fields of the log.
+	spans := make(chan []byte, 1000)
+	tl, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	collector := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		spans <- body
+		w.Header().Set("content-type", "application/x-protobuf")
+	}))
+	collector.Listener.Close()
+	collector.Listener = tl
+	collector.Start()
+	defer collector.Close()
+	tracing, err := json.Marshal(map[string]any{
+		"host": fmt.Sprintf("%s:%d", host, tl.Addr().(*net.TCPAddr).Port), "protocol": "http",
+		"randomSampling": "true", "attributes": c.FrontendPolicies.AccessLog.Add,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(config, "\n  accessLog:\n") != 1 {
+		t.Fatalf("the configuration has no access log to put the spans beside:\n%s", config)
+	}
+	config = strings.Replace(config, "\n  accessLog:\n", "\n  tracing: "+string(tracing)+"\n  accessLog:\n", 1)
+
+	// The rendered configuration, with those in place.
 	config = strings.Replace(config, auth.JWKS.URL, base+"/jwks", 1)
 	config = strings.ReplaceAll(config, "params:\n", "params:\n        baseUrl: "+base+"/v1\n")
 	if strings.Count(config, base) != 1+len(c.LLM.Models) {
@@ -199,7 +239,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	out, err := exec.Command("docker", "run", "-d", "--read-only", "--user", "65532:65532", "--cap-drop", "ALL",
-		"--add-host", host+":host-gateway", "-p", "127.0.0.1::8080",
+		"--add-host", host+":host-gateway", "-p", "127.0.0.1::8080", "-p", "127.0.0.1::15020",
 		"-e", "SSL_CERT_FILE=/test/ca.pem",
 		"-v", tmp+":/test:ro",
 		"-v", tmp+":/var/run/agentgateway/keys:ro",
@@ -216,11 +256,14 @@ func checkAgentGateway(t *testing.T, dir string) {
 		}
 		exec.Command("docker", "rm", "-f", id).Run()
 	})
-	out, err = exec.Command("docker", "port", id, "8080/tcp").Output()
-	if err != nil {
-		t.Fatal(err)
+	address := func(port string) string {
+		out, err := exec.Command("docker", "port", id, port+"/tcp").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "http://" + strings.TrimSpace(string(out))
 	}
-	url := "http://" + strings.TrimSpace(string(out))
+	url, metrics := address("8080"), address("15020")+"/metrics"
 
 	mint := func(sub string, claims map[string]any) string {
 		now := time.Now().Unix()
@@ -248,7 +291,7 @@ func checkAgentGateway(t *testing.T, dir string) {
 		return m
 	}
 	ask := func(token, path, model string) (int, string) {
-		body, _ := json.Marshal(map[string]any{"model": model, "max_tokens": 1, "messages": []map[string]string{{"role": "user", "content": "hi"}}})
+		body, _ := json.Marshal(map[string]any{"model": model, "max_tokens": 1, "messages": []map[string]string{{"role": "user", "content": "canary-prompt"}}})
 		req, err := http.NewRequest("POST", url+path, bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
@@ -322,6 +365,34 @@ func checkAgentGateway(t *testing.T, dir string) {
 		t.Errorf("the provider got %d requests that the gateway refused", n)
 	}
 
+	// The gateway's own errors quote what it cannot parse.
+	for _, bad := range []struct{ body, name string }{
+		{`{"model":%q,"max_tokens":1,"messages":"canary-prompt"}`, "a prompt"},
+		{`{"model":%q,"max_tokens":1,"messages":[{"role":"user","content":"answer badly"}]}`, "an answer"},
+	} {
+		req, err := http.NewRequest("POST", url+messages, strings.NewReader(fmt.Sprintf(bad.body, model.Name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("content-type", "application/json")
+		req.Header.Set("x-holos-actor", good)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode < 400 {
+			t.Errorf("%s that does not parse: %d, want an error", bad.name, res.StatusCode)
+		}
+	}
+
+	checkNames(t, id, metrics, project, spans, func(name string) {
+		token := mint("actor/"+project+"/"+name, map[string]any{"actor.ate.dev": map[string]string{"atespace": project, "actorName": name}})
+		if code, text := ask(token, messages, model.Name); code != 200 {
+			t.Fatalf("the actor %s: %d %s", name, code, text)
+		}
+	})
+
 	var codes []int
 	for range limit + 5 {
 		code, _ := ask(good, messages, model.Name)
@@ -333,6 +404,122 @@ func checkAgentGateway(t *testing.T, dir string) {
 	// Another project has a count of its own: it is refused, and not for the limit.
 	if code, _ := ask(mint("actor/not-listed/web", own("not-listed")), messages, model.Name); code != 403 {
 		t.Errorf("another project gets %d after the first is over its limit", code)
+	}
+}
+
+// checkNames calls the gateway, by ask, as actors of the project, and checks how its
+// log, its metrics and its spans name each. It is after calls without a good token.
+func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, ask func(actor string)) {
+	t.Helper()
+	cut := "workload-" + strings.Repeat("a", 43) + "-0123456789"
+	const session = "session-7f3c"
+	// The app of each actor, by the name that the log collector gives its own
+	// records (TestLogCollectorRules).
+	apps := map[string]string{
+		"workload-shop":          "shop",
+		"workload-workload-shop": "workload-shop",
+		cut:                      cut,
+		session:                  "",
+		"stack-shop":             "",
+	}
+	for actor := range apps {
+		ask(actor)
+	}
+
+	// The log.
+	logged := map[string]string{}
+	for start := time.Now(); len(logged) < len(apps) && time.Since(start) < 10*time.Second; time.Sleep(200 * time.Millisecond) {
+		out, err := exec.Command("docker", "logs", id).CombinedOutput()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(out), "canary") {
+			t.Fatal("the log has the text of a prompt or an answer")
+		}
+		for line := range strings.Lines(string(out)) {
+			var r map[string]any
+			if json.Unmarshal([]byte(line), &r) != nil {
+				continue
+			}
+			for _, old := range []string{"project", "actor"} {
+				if v, ok := r[old]; ok {
+					t.Fatalf("the log has the old field %s: %v", old, v)
+				}
+			}
+			actor, _ := r["ate.actor.name"].(string)
+			if _, ok := apps[actor]; !ok {
+				continue
+			}
+			if r["holos.project"] != project {
+				t.Errorf("the log has the project %v for %s", r["holos.project"], actor)
+			}
+			logged[actor], _ = r["client.service.name"].(string)
+		}
+	}
+	for actor, app := range apps {
+		if got, ok := logged[actor]; !ok || got != app {
+			t.Errorf("the log names %s %q (%v), want %q", actor, got, ok, app)
+		}
+	}
+
+	// The metrics.
+	res, err := http.Get(metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	text, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counted := map[string]bool{}
+	for line := range strings.Lines(string(text)) {
+		if strings.Contains(line, session) || strings.Contains(line, "stack-shop") || strings.Contains(line, `project="unknown"`) || strings.Contains(line, `client_service_name="unknown"`) {
+			t.Errorf("a metric has a name that is no app's: %s", line)
+		}
+		if strings.Contains(line, `,project="`) || strings.Contains(line, `{project="`) {
+			t.Errorf("a metric has the old label: %s", line)
+		}
+		if strings.HasPrefix(line, "agentgateway_gen_ai_client_token_usage_sum") && strings.Contains(line, `holos_project="`+project+`"`) {
+			_, rest, _ := strings.Cut(line, `client_service_name="`)
+			app, _, _ := strings.Cut(rest, `"`)
+			counted[app] = true
+		}
+	}
+	for _, app := range apps {
+		if !counted[app] {
+			t.Errorf("no count of tokens has the app %q: %v", app, counted)
+		}
+	}
+
+	// The spans, whose attributes are protobuf's: a key, and a value of a string. The
+	// three of one span are beside each other.
+	attribute := func(key, value string) []byte {
+		b := append([]byte{0x0a, byte(len(key))}, key...)
+		b = append(b, 0x12, byte(len(value)+2), 0x0a, byte(len(value)))
+		b = append(b, value...)
+		return append([]byte{0x4a, byte(len(b))}, b...)
+	}
+	var want [][]byte
+	for actor, app := range apps {
+		want = append(want, slices.Concat(attribute("ate.actor.name", actor), attribute("client.service.name", app), attribute("holos.project", project)))
+	}
+	var sent []byte
+	missing := func() int {
+		return slices.IndexFunc(want, func(w []byte) bool { return !bytes.Contains(sent, w) })
+	}
+	for timeout := time.After(20 * time.Second); missing() >= 0; {
+		select {
+		case b := <-spans:
+			sent = append(sent, b...)
+		case <-timeout:
+			t.Fatalf("no span has the attribute %q in %d bytes", want[missing()], len(sent))
+		}
+	}
+	// The message of a failed span's status can quote a prompt (AgentGateway.traces).
+	// No attribute does.
+	if bytes.Contains(sent, []byte("\x0a\x05error")) {
+		t.Error("a span has the attribute error, which can quote a prompt")
 	}
 }
 

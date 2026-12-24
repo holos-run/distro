@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/yaml"
+	"strings"
 )
 
 // opentelemetry-collector reads the log of every pod, on every node, and sends
@@ -59,15 +60,12 @@ let InShared = "log.cache[\"shared\"] == true"
 // a group of labels.
 let Wrapped = "log.cache[\"wrapped\"] == true"
 
-// AppName turns the actor's name in the attribute KEY back into the name of the
-// Workload that people know. capabilities-controller names the actor of the
-// Workload web workload-web, and cuts a long name and ends it in a hash
-// (holos-run/capabilities, internal/workload, ActorName), which stays as it is.
-let AppName = {
-	KEY: string
-	let A = "log.attributes[\"\(KEY)\"]"
-	out: "replace_pattern(\(A), \"^workload-\", \"\") where \(A) != nil and not IsMatch(\(A), \"^workload-.{30,}-[0-9a-f]{10}$$\")"
-}
+// AppName turns the actor's name in service.name back into the name of the
+// Workload that people know (Monitoring.logs.cutName). A shared service writes that
+// name itself, and a second turn would take workload- off a Workload whose own name
+// begins with it.
+let App = "log.attributes[\"service.name\"]"
+let AppName = "replace_pattern(\(App), \"^workload-\", \"\") where \(App) != nil and not IsMatch(\(App), \"\(strings.Replace(L.cutName, "$", "$$", -1))\")"
 
 // Session is a record of an actor that kagent made for a session.
 let Session = "\(InSubstrate) and log.attributes[\"holos.project\"] != nil and log.attributes[\"ate.actor.name\"] != nil and IsMatch(log.attributes[\"ate.actor.name\"], \"^session-\")"
@@ -106,13 +104,14 @@ let Identify = [
 
 	// A shared service's.
 	"set(log.attributes[\"holos.project\"], \(Line)[\"holos.project\"]) where \(InShared) and IsString(\(Line)[\"holos.project\"]) and IsMatch(\(Line)[\"holos.project\"], \"\(Name)\")",
-	"set(log.attributes[\"client.service.name\"], \(Line)[\"client.service.name\"]) where \(InShared) and log.attributes[\"holos.project\"] != nil and IsString(\(Line)[\"client.service.name\"])",
+	for KEY in ["client.service.name", "ate.actor.name"] {
+		"set(log.attributes[\"\(KEY)\"], \(Line)[\"\(KEY)\"]) where \(InShared) and log.attributes[\"holos.project\"] != nil and IsString(\(Line)[\"\(KEY)\"]) and \(Line)[\"\(KEY)\"] != \"\""
+	},
 
 	// Any other pod's.
 	"set(log.attributes[\"holos.project\"], resource.attributes[\"k8s.namespace.name\"]) where not (\(InSubstrate)) and not (\(InShared)) and resource.attributes[\"namespace.project\"] == resource.attributes[\"k8s.namespace.name\"]",
 
-	(AppName & {KEY: "service.name"}).out,
-	(AppName & {KEY: "client.service.name"}).out,
+	AppName,
 
 	// kagent runs each session of an agent as an actor of its own, session-ID,
 	// from the ActorTemplate AGENT-DIGEST, the digest being the first 12 of the

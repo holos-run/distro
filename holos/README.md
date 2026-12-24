@@ -1470,8 +1470,8 @@ record these fields, and a reader of the logs relies on the first:
 | `resource.attribute.holos.project` | The project whose record it is. A record of the platform has none. |
 | `resource.attribute.service.name` | The app: a Workload's name, a kagent agent's, or what Kubernetes says of a pod |
 | `resource.attribute.k8s.namespace.name`, `.k8s.pod.name`, `.k8s.container.name`, `.k8s.node.name` | Where the line was written: for an app on Substrate, the worker's |
-| `log.attribute.ate.actor.name`, `.ate.actor.uid`, `.ate.actor.container.name`, `.ate.template.name` | The app's actor on Substrate. The worker's own records about an actor have no container name. |
-| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, or for a session of a kagent agent, its actor |
+| `log.attribute.ate.actor.name`, `.ate.actor.uid`, `.ate.actor.container.name`, `.ate.template.name` | The app's actor on Substrate. The worker's own records about an actor have no container name. In a record of a shared service, the actor that called it, and the name alone. |
+| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, by the name that its own records have. A session of a kagent agent has none yet: `ate.actor.name` finds the session. |
 | `log.attribute.user.id`, `trace_id`, `span_id`, `severity_text` | What the line says of itself, where it is JSON |
 | `_msg` | The line, or the JSON object that the app printed, as text |
 

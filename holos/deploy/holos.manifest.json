@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "73af6efa463ccbec4eb0ea8ad903e3e39b6b91481d9989dc0daad05caa5ed6d1",
+  "tree": "b2cfcb47db417d449adc6b85579945fe6fa5414e411806bf21ccc40f007ab749",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7054,7 +7054,7 @@
     {
       "path": "clusters/marina/components/agentgateway/configmap-agentgateway.yaml",
       "digest": {
-        "sha256": "666d69507c77781c23fe99afa833957507f840a3e919eb11b6d6c8ce19bf6c96"
+        "sha256": "8d630e0febd6336ba3da8f9af5501dca71030a8a901746416268112e103f8dce"
       },
       "component": "marina:agentgateway",
       "task": "marina:agentgateway:slice"
@@ -7062,7 +7062,7 @@
     {
       "path": "clusters/marina/components/agentgateway/deployment-agentgateway.yaml",
       "digest": {
-        "sha256": "d646095c8345ec478c4afdbf6347a128e0e69067fe314a9d9d2e941bd2dc4077"
+        "sha256": "a075ae11ebcc51759191aa62a9bf2fb17880dd97e105835855290e9c67709503"
       },
       "component": "marina:agentgateway",
       "task": "marina:agentgateway:slice"
@@ -14390,7 +14390,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/configmap-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "8b8fb1926f552a020e900cdd141ef8708834f37e3e1861c1767140d5c2ab96c6"
+        "sha256": "7568a60c8764474f8133b420a9384270b39ac6284de4242e42f7c781d103c083"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -14398,7 +14398,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "e1af5e7c557f94b32241e7b565818cd9a5a6767a1b59fda272daf8e626e15909"
+        "sha256": "3a00e517c16a6d537b6ed3ced2e18c940606c01efda8acd4804159338aa3a5d3"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"

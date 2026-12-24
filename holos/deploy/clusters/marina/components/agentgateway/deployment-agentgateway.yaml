@@ -10,6 +10,8 @@ spec:
             app.kubernetes.io/name: agentgateway
     template:
         metadata:
+            annotations:
+                holos.run/config-sha256: c4e1191f1aba182732075ac946aef6ba02b4492a51a21f41fe33bb0899ada943
             labels:
                 app.kubernetes.io/name: agentgateway
         spec:
