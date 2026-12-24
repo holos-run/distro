@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8f5b137657d01f34196fd64859f9d91476767ca35123b868a71425258c6aa760",
+  "tree": "9c7df191aea8b9c0d08488645f999e17529c341e0634b40c30291862b09328fc",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -5078,7 +5078,7 @@
     {
       "path": "clusters/ate1/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "531fe75adae883e66636e2d62f0e7a34ef0dec764c5e3ce3f0b777cf34e0e46f"
+        "sha256": "33a58cb937e2838c619778ab63929fc534f1a690187f51a65d4404fd19078afd"
       },
       "component": "ate1:quay",
       "task": "ate1:quay:slice"
@@ -7284,6 +7284,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-clair.yaml",
+      "digest": {
+        "sha256": "c0be33da9068e94ffb197605838ad26261e1dbcc9d4de52dd0865148fbaba6a3"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-cloudnative-pg.yaml",
       "digest": {
         "sha256": "714c6aca9f0f0c7e9ccd87ba32eb01dc47571771221941cafc9993117b0a81a6"
@@ -8972,6 +8980,94 @@
       "task": "marina:cilium:slice"
     },
     {
+      "path": "clusters/marina/components/clair/authorizationpolicy-clair.yaml",
+      "digest": {
+        "sha256": "59b98724c7c6703e81ee322b939288c5de1a0b3333ccd72ff453ecb3e66e855a"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/cluster-clair-db.yaml",
+      "digest": {
+        "sha256": "3812a62cb1f23b156e8051368e54980cfcd990b433076becb0e7c9e48345ecb5"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/configmap-clair-db-queries.yaml",
+      "digest": {
+        "sha256": "cf6bfaa0f8e4fd0127d14bd909b84e223cc1d91d8e522b4b63f54b5b2a888fec"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/configmap-clair.yaml",
+      "digest": {
+        "sha256": "66ad6d1e05d97793fd85b076a51c5946b9213e6a1051a31b98cd7146cdb82f2b"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/deployment-clair.yaml",
+      "digest": {
+        "sha256": "5e4aa5a2163a2900141b6db70075229ccf676905b14bf13580f3bdace4468983"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/externalsecret-clair-db.yaml",
+      "digest": {
+        "sha256": "7b0745d0eb28c4b7a182cdc8a2cdeeee5741b9e3c220371f05155326748333d8"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/namespace-clair.yaml",
+      "digest": {
+        "sha256": "293b7ccc17c5d9bbdb288653677b8bd654b8d6b8d97e170eb45979c7c3549bdf"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/password-clair-db.yaml",
+      "digest": {
+        "sha256": "5a8ffb4920adb0c26d5b278256ab21b47961b257cd95de8f3782e232e4edb84b"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/prometheusrule-clair.yaml",
+      "digest": {
+        "sha256": "bd6585ba2658d7cf3b4328e8fa1a8cdfaae9570e41fd50d1519c999dada1de8c"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/service-clair.yaml",
+      "digest": {
+        "sha256": "a72d298ed11099d4c28b538a46ad1fb42d706de5176b15332611cd2597a30408"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/serviceaccount-clair.yaml",
+      "digest": {
+        "sha256": "40aef1865a6bcb5d44dbe74ece60b7d55b0e1da9e068596c40167e6e437025b6"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
       "path": "clusters/marina/components/cloudnative-pg/certificate-cnpg-webhook.yaml",
       "digest": {
         "sha256": "b5c2c4a32c5c7d4ec09c2d525e64bb9a7f15099a462ae4e9ef99d1eacbbaa955"
@@ -9150,7 +9246,7 @@
     {
       "path": "clusters/marina/components/cloudnative-pg/podmonitor-platform-databases.yaml",
       "digest": {
-        "sha256": "ab495e95624d9be281682e7158db673279a1fe2fea624c7fcf1797591c09588c"
+        "sha256": "869d7b5ef8b7ff68281037c72feaa07fd88520aa6fe0ede1b1850e8e4a12095c"
       },
       "component": "marina:cloudnative-pg",
       "task": "marina:cloudnative-pg:slice"
@@ -9542,7 +9638,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "0e5c6ac1d1347ac84f3cdcf9a0f5c7ab56272acd5caea1833db5b8c4ad20c196"
+        "sha256": "1b2cacaca09c6fe83d50c5b476cc4101b23ee5f6942ac4d6c29551d6406cccd8"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9558,7 +9654,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "a1d715a2ff922d8f5c358caf96a5e265339b92656e27d39296f2731f60a6539e"
+        "sha256": "9edf5300467e96443070ef6f5d13cda996103db85b13eaa8fae4c309d2a531f9"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10510,7 +10606,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "537317dcdf03bf47ffc78d0d25974e2383f53a2f63071f42cb53afe58fd97bf9"
+        "sha256": "e5c1222784f00e771495d88cc59f406b8e2e53ac766199581e60537fb515f7a8"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13382,7 +13478,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "477ff02e0600385ee572f90732e6820022a492f183cd5f1433f507fce902edb1"
+        "sha256": "7cb19a448899f3022586a27c7b63e8770b3fa7cd7d92f004917dde6f2e7b58c1"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13534,7 +13630,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "8a9259e1a58666a8684875f040e21694ac13b0e8da63d978c3cb4243e25d15f2"
+        "sha256": "0cb27e0303db1ac584e139f55f9ec992923ddd5eed780f94da771b85d91c7d43"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13550,7 +13646,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "484529f36c7cb62a4c8a08797fb1ccdbaf12423d4be788f0628703ac89ba1ca2"
+        "sha256": "7263a8eb91555043790d41aaca6a86894c59498a83fe44850a4ff7c8cf62a88e"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -16734,7 +16830,7 @@
     {
       "path": "clusters/marina/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "76a54ad918fab98790721a9c6977fa51692ce0f0f16475dbca90f8dde701f7c3"
+        "sha256": "4788c07f85f1d2b3e490ad498eb48b0c16e1f0edc4820bee67b69dbae80bc767"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -16750,7 +16846,7 @@
     {
       "path": "clusters/marina/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "f641b80be3ad66241ece8d33eab2452356fde798b597b2a0accf013a43f74c7a"
+        "sha256": "99e80b86dc95612f6eefc291e1c34804e4398420e840a8b745a25c9f95d31434"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -22254,7 +22350,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "53efdef8b799f0a9e5c0b43706b5d323b7917b6a33078640a5e5351044e68324"
+        "sha256": "d91794e3d3ae5d568e76aa592f27b85edf4fb41279d959e917bc1dda1aac8ce5"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22270,7 +22366,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "d6f55790a0149882a13582af773bd8ebffc693c02335e2a98d439afd4053ee8b"
+        "sha256": "3a57e62730f9404ae1af1283165b598cc667a678c935a66ca5352cdb34c8e52c"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26302,7 +26398,7 @@
     {
       "path": "clusters/shipyard/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "aee119af200df207a69f1c7e218e166c00c09ce18e1273f612767bf86b1fe602"
+        "sha256": "8e78479e3fb69ca415752157203b20b7571346940b71a8f41192ab703617183a"
       },
       "component": "shipyard:quay",
       "task": "shipyard:quay:slice"
@@ -41830,7 +41926,7 @@
     {
       "path": "clusters/treasury/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "eb429297e7fe10d221df2d5c8bd630b57bbdb669494368df4c7344aee2db2302"
+        "sha256": "dee39b62b28537988cf539d0cf5fc1f1246cf971aea93c2c50b87893e7c8e7ad"
       },
       "component": "treasury:quay",
       "task": "treasury:quay:slice"

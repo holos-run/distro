@@ -1204,6 +1204,7 @@ entries have no hand step.
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
+| `clair` | Clair, the scanner of the images in Quay, from upstream's image by digest, on marina, in the ambient namespace `clair`: one Deployment and its one-instance CloudNativePG cluster `clair-db` on `local-path`, the metric of how old its data is and two alerts on it, and the AuthorizationPolicy that admits Quay alone (Clair, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard and, as the system instance, on marina, in the ambient namespace `temporal`, or `temporal-system` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
@@ -6172,17 +6173,21 @@ database is CloudNativePG.
 
 - **The server.** One Deployment, `quay`, in the ambient namespace `quay`,
   one replica, `strategy: Recreate`, `quay.io/projectquay/quay:3.17.6`
-  pinned by index digest (the tag has no leading `v`). No Clair, no mirror
-  worker, no config editor. The gunicorn pools are pinned with
+  pinned by index digest (the tag has no leading `v`). No mirror
+  worker, no config editor. Clair scans its images on a cluster that names it
+  (Clair, below). The gunicorn pools are pinned with
   `WORKER_COUNT_WEB=2`, `WORKER_COUNT_REGISTRY=2`, `WORKER_COUNT_SECSCAN=1`
   and `WORKER_COUNT_UNSUPPORTED_MINIMUM=1`; without the last, upstream's
   minimum of eight registry workers overrides the pins. Memory is
   requested at 4Gi with a 6Gi limit: with the pools pinned, treasury
   measured Quay at 3.6Gi idle, as an earlier deployment had, and 3.8Gi
   after the check's push; that deployment saw 2Gi and 4Gi limits
-  OOMKilled. The
+  OOMKilled. `sizing.quay` (`clusters.cue`) gives a busy Quay more: marina's has
+  four registry workers, 5Gi and an 8Gi limit. The
   first start runs the schema migrations, so the startup probe on
-  `/health/instance` allows ten minutes. The ServiceAccount token stays
+  `/health/instance` allows ten minutes. That check fails too when no registry
+  worker answers it in two seconds, so a busy Quay gets one minute before it is
+  taken out of its Service and two before it is restarted. The ServiceAccount token stays
   mounted, because Quay's `KubernetesConfigProvider` will not start without
   one (it is bound to no role), and the root stays writable, because the
   entrypoint writes supervisord's state and the trust store.
@@ -6558,6 +6563,153 @@ deleted in the UI afterwards.
 The `demo` organization and repository in steps 4 to 6 render with
 `substrate`. A cluster that does not take it has neither, so those steps do
 not run there as written, and this check leaves its workers' trust unproved.
+
+### Clair
+
+`clair` scans the images in Quay for known flaws, on a cluster that names it and
+runs Quay. marina takes it. A cluster that runs production projects needs it,
+since the platform signs an image only after its scan. It is Quay's own scanner,
+so Quay is the one place to ask. `Clair` (`components/clair.cue`) holds the names,
+and the cluster's `clair` block in `clusters.cue` the settings.
+
+- **What runs.** In `clair`: one Clair, which does all of its jobs in one
+  process, and its own one-instance CloudNativePG cluster, `clair-db`. Clair's
+  release 4.9.0 crashes in its first import, so the pin is a nightly build until
+  4.10.0 is out.
+- **What is scanned.** Quay sends each image that is pushed to Clair within a
+  minute, and works through the images it already has. Clair fetches the layers
+  from Quay. An artifact that is not an image, such as the rendered manifests in
+  `trusted/apps`, has no scan.
+- **What it knows.** `clair.sources` are the sources it imports every six hours:
+  Alpine, Debian and Ubuntu, the languages' (`osv`), and the scores of the
+  National Vulnerability Database. The languages' come once a day, when Clair ends
+  and starts again: it reads their sources only at its start, as long as OSV's list
+  of them stays the same. So one restart a day is normal, and an image in work then
+  is scanned a little later. **The packages of an image of any other
+  distribution get no finding at all**, and the scan does not say so. That holds
+  for Red Hat's images: their source needs more than 4 GiB of memory. Clair also
+  gives no severity to some flaws, such as those of Go's standard library, and
+  Quay shows them as `Unknown`.
+- **What leaves the cluster.** Clair fetches its sources. It does two things less
+  than by default. It does not ask Maven Central about an image's jar files, so it
+  knows a jar only by what the jar says of itself. And it does not fetch Red Hat's
+  maps of its repositories, without which it indexes no image at all: it has empty
+  ones instead, unless `clair.sources` names `rhel-vex`.
+- **Who may read a scan.** Quay shows it to whoever may read the image. Clair
+  itself admits Quay's ServiceAccount alone, by an `AuthorizationPolicy`.
+- **Its volume** is on a node's own disk, `local-path`, on every cluster. Its
+  first import writes about 4 GB, and on the Ceph disks that etcd shares it held
+  etcd's writes up. The class does not enforce `volumeSize`, so keep that much
+  free on the workers. It is not backed up: Clair makes it again from its
+  sources and from Quay.
+- **Its memory.** Clair fills 95% of its limit, 4 GiB, while it imports, and
+  holds about 0.8 GiB after. `GOMEMLIMIT` has no effect, since Clair sets its
+  own.
+
+#### Reading a scan
+
+In the UI, it is the column Security Scan of a repository's tags. For a program,
+Quay's API answers by digest, to a robot that may read the repository:
+
+```sh
+curl -s -u "$robot:$token" "https://quay.$domain/api/v1/repository/$repository/manifest/$digest/security?vulnerabilities=true" | jq '{status, flaws: ([.data.Layer.Features[]?.Vulnerabilities[]?.Severity] | group_by(.) | map({(.[0]): length}) | add)}'
+```
+
+`status` is `scanned`, `queued` while it waits, `unsupported` or `failed`. Only
+`scanned` says anything about the flaws. `unsupported` is for what is not an image,
+and **also for the index of an image for more than one platform**, which is the
+digest that people pin. Ask for the manifest of each platform in the index instead.
+
+#### How old the data is
+
+A scan with the data of last month is not a clean scan. Clair writes down when
+each source was last good, and `clair-db` serves it as the metric
+`cnpg_clair_updater_last_success_timestamp_seconds`, a Unix time, with the source
+in the label `updater`. It is 0 for a source that never was. The alert
+`ClairDataOld` names a source that was last good more than `clair.maxAgeDays`
+days ago, 3 unless the cluster says otherwise, and `ClairDataUnknown` names one of
+`clair.sources` of which there is nothing. The same by hand:
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n clair exec clair-db-1 -c postgres -- psql -d clair -c 'SELECT updater_name, last_success, last_error FROM updater_status ORDER BY last_success NULLS FIRST LIMIT 10'
+```
+
+One source can fail while the rest go on, and Clair tries it again six hours
+later. A source that Clair no longer has, such as one taken out of
+`clair.sources`, keeps its row and ages. Delete the row:
+
+```sh
+kubectl -n clair exec clair-db-1 -c postgres -- psql -d clair -c "DELETE FROM updater_status WHERE updater_name = '$updater'"
+```
+
+#### Clair without the internet
+
+On a cluster with no way to the internet a person carries the data over in a file,
+as often as the bank's rules ask. Set the cluster's block, with the age that the
+rules allow, then render and merge:
+
+```cue
+clusters: marina: clair: {
+	updates:    "import"
+	maxAgeDays: 8
+}
+```
+
+Clair then fetches nothing, and refuses a layer from a public address, so Quay's
+name has to resolve to a private one.
+
+1. **Make the file**, on a machine with the internet, Docker and this repository.
+   It runs the cluster's version of Clair and fails when one source does. On a
+   busy machine it took 13 minutes and 4 GiB of memory, and the file is 100 MB. It
+   needs `zstd` too:
+
+   ```sh
+   holos/tools.sh
+   holos/clair-data.sh export $cluster clair-data.zst
+   sha256sum clair-data.zst
+   ```
+
+2. **Carry it over**, and compare the checksum there. Whoever can change the file
+   can hide a flaw.
+3. **Import it**, from a machine that reaches the cluster and has `zstd`:
+
+   ```sh
+   export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+   holos/clair-data.sh import clair-data.zst
+   ```
+
+   The first file took 70 minutes on a busy machine, and `clair-db` then held
+   3.5 GB. It prints how many sources Clair has and the age of the oldest. The age is
+   that of the file, not of the import. When it stops halfway, run it again. It
+   refuses a file that is older than what Clair has.
+
+#### Starting Clair again from nothing
+
+Its volume is lost with its node, and then `clair-db-1` stays `Pending`. Delete
+the database, and its volume goes with it. Argo CD makes both again, and Clair
+imports its sources, or a person imports the file:
+
+```sh
+kubectl -n clair delete cluster.postgresql.cnpg.io clair-db --wait
+kubectl -n clair rollout restart deploy/clair
+```
+
+Quay believes that its images are scanned already, and says `queued` for good.
+Make it forget:
+
+```sh
+kubectl -n quay exec quay-db-1 -c postgres -- psql -d quay -c 'DELETE FROM manifestsecuritystatus'
+```
+
+#### Bumping Clair
+
+Set the cluster's `clair` pin to the new tag and its index digest, and read the
+release notes for a new version of the indexer, after which Quay sends every image
+again. See if the languages' sources still need the daily restart
+(`updater/osv` in claircore, `StatusNotModified`). `clair-data.sh` reads two things that no release promises: the first fields
+of each line of an export, and the table `updater_status`. Try it with the new
+version before an offline cluster takes it.
 
 ### holos-api
 
