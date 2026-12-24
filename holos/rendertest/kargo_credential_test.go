@@ -73,7 +73,7 @@ func sharedCredentials(docs map[string][]map[string]any) []string {
 var credentialMoves = map[string]string{
 	"ate1":     "shared",
 	"marina":   "shared",
-	"shipyard": "shared",
+	"shipyard": "both",
 }
 
 // TestKargoCredentialIsTheProjects checks the committed render of every
