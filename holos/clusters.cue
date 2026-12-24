@@ -791,9 +791,24 @@ import (
 		_monitoring: "\(name) names kube-prometheus-stack but sets no pins.kubePrometheusStack (pins/\(name).cue)"
 	}
 
+	// A cluster that names opentelemetry-collector names victoria-logs, and the
+	// other way round: the one sends what the other keeps. It also sets the pin of
+	// each (Monitoring.logs, components/monitoring.cue).
+	_logs: "names opentelemetry-collector with victoria-logs and their pins"
+	if list.Contains(components, "opentelemetry-collector") != list.Contains(components, "victoria-logs") {
+		_logs: "\(name) names one of opentelemetry-collector and victoria-logs but not both (clusters.cue)"
+	}
+	if list.Contains(components, "victoria-logs") && pins.victoriaLogs == _|_ {
+		_logs: "\(name) names victoria-logs but sets no pins.victoriaLogs (pins/\(name).cue)"
+	}
+	if list.Contains(components, "opentelemetry-collector") && pins.openTelemetryCollector == _|_ {
+		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
+	}
+
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
-	// the platform's own alerts go (Monitoring, components/monitoring.cue). It
-	// has an effect only on a cluster that names kube-prometheus-stack.
+	// the platform's own alerts go (Monitoring, components/monitoring.cue).
+	// metrics and alerts have an effect only on a cluster that names
+	// kube-prometheus-stack, and logs on one that names victoria-logs.
 	//
 	//   - metrics is Prometheus: how many days of metrics it keeps, the size of
 	//     its volume, on the default class, and its memory. It drops the oldest
@@ -807,6 +822,12 @@ import (
 	//     through the secrets manager (SecretsManager.platform), and the key in
 	//     it. With no receiver the alerts still fire, and Alertmanager lists
 	//     them, but nobody is told (docs/capabilities/monitoring.md).
+	//   - logs is VictoriaLogs: how many days of logs it keeps, the size of its
+	//     volume, on the default class, and its memory. It drops its oldest days
+	//     before the days are up when they fill 80% of the volume. All projects
+	//     share the volume, so one that writes far too much shortens what is kept
+	//     of the others. It never drops the last two days, and stores nothing
+	//     when those alone fill the volume.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -819,6 +840,14 @@ import (
 		alerts: {
 			volumeSize: #MemoryQuantity | *"1Gi"
 			receiver?:  #AlertReceiver
+		}
+		logs: {
+			retentionDays: int & >=1 | *30
+			volumeSize:    =~"^[1-9][0-9]*Gi$" | *"50Gi"
+			memory: {
+				request: #MemoryQuantity | *"512Mi"
+				limit:   #MemoryQuantity | *"2Gi"
+			}
 		}
 	}
 
@@ -1742,6 +1771,10 @@ clusters: marina: {
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
+		// The logs of every pod and of every app on Agent Substrate, collected
+		// and kept (Monitoring.logs, components/monitoring.cue).
+		"victoria-logs",
+		"opentelemetry-collector",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,

@@ -40,6 +40,9 @@ Monitoring: {
 	// names the rest after.
 	name: "platform"
 
+	// caFile is the private CA's root in Prometheus's pod.
+	caFile: "/etc/prometheus/configmaps/\(PrivateCA.bundle)/\(PrivateCA.bundleKey)"
+
 	// operator is the Prometheus Operator, which serves its own webhook.
 	operator: {
 		name:        "prometheus-operator"
@@ -151,6 +154,7 @@ Monitoring: {
 		if Takes["holos-broker"] {HolosBroker.namespace},
 		if Takes["pr-previews"] {PRPreviews.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
+		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular
@@ -161,6 +165,55 @@ Monitoring: {
 		values:   namespaces
 	}]
 	pattern: strings.Join(namespaces, "|")
+
+	// logs is how the cluster keeps its logs, on one that names victoria-logs and
+	// opentelemetry-collector: the collector reads the log of every pod on its
+	// node, writes on each record the project it belongs to, and sends it to the
+	// store. A record's project is never taken from what a project wrote
+	// (components/opentelemetry-collector).
+	logs: {
+		enabled: Takes["victoria-logs"]
+
+		// store is VictoriaLogs. Its namespace is for the stores of the projects'
+		// logs, and is not the platform's Prometheus's, whose policies admit every
+		// pod beside it.
+		store: {
+			name:        "victoria-logs"
+			namespace:   "telemetry"
+			certificate: "victoria-logs"
+			secret:      "victoria-logs-tls"
+			port:        9428
+			host:        "\(name).\(namespace).svc"
+			labels: "app.kubernetes.io/name": name
+
+			// maxDiskUsagePercent is where it drops its oldest days whatever
+			// their age.
+			maxDiskUsagePercent: 80
+		}
+
+		// collector is the OpenTelemetry Collector, a DaemonSet, in a namespace of
+		// its own, since only a privileged one admits a pod that mounts the
+		// node's logs.
+		collector: {
+			name:      "opentelemetry-collector"
+			namespace: "opentelemetry-collector"
+			labels: "app.kubernetes.io/name": name
+			metricsPort: 8888
+			healthPort:  13133
+		}
+
+		// substrateNamespaces are where Agent Substrate runs. A record there may
+		// name the project and the actor it is about, which Substrate writes and
+		// an actor cannot. In no other namespace does a record's text say whose
+		// it is, but for sharedServices.
+		substrateNamespaces: [if Takes.substrate for NS in [Substrate.workerPool.namespace, Substrate.namespace] {NS}]
+
+		// sharedServices are the namespaces of the platform's services that work
+		// for many projects and prove each caller. The holos.project and the
+		// client.service.name that they write in a JSON line are believed: the
+		// project of the caller, and its app.
+		sharedServices: [if Takes.agentgateway {"agentgateway"}]
+	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
 	// slack or email, or none.

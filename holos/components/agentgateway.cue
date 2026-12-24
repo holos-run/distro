@@ -94,6 +94,10 @@ AgentGateway: {
 				accessLog: add: {
 					project: Project
 					actor:   "\(Actor).actorName"
+					// The names that every log record of the platform has
+					// (Monitoring.logs.sharedServices).
+					"holos.project":       Project
+					"client.service.name": "\(Actor).actorName"
 				}
 				// The largest request, 32 MiB, as the provider's own limit.
 				http: maxBufferSize: 33554432

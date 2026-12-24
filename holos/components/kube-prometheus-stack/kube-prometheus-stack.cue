@@ -270,6 +270,9 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 				image:    M.images.prometheus
 				replicas: 1
 				externalLabels: cluster: Cluster.name
+				// The private CA's root, for a monitor of a component that serves
+				// its metrics over TLS (Monitoring.caFile).
+				configMaps: [PrivateCA.bundle]
 				retention:            "\(S.metrics.retentionDays)d"
 				retentionSize:        M.retentionSize
 				serviceDiscoveryRole: "EndpointSlice"

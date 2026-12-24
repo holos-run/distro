@@ -187,11 +187,15 @@ capability: monitoring: {
 	components: [
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
+		"victoria-logs",
+		"opentelemetry-collector",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},
 		{name: "Prometheus Operator", url: "https://prometheus-operator.dev/"},
 		{name: "kube-prometheus-stack", url: "https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack"},
+		{name: "OpenTelemetry Collector", url: "https://opentelemetry.io/docs/collector/"},
+		{name: "VictoriaLogs", url: "https://docs.victoriametrics.com/victorialogs/"},
 	]
 }
 

@@ -121,6 +121,10 @@ var syncChains = [][]string{
 	{"prometheus-operator-crds", "external-secrets"},
 	{"private-ca", "kube-prometheus-stack"},
 	{"ceph-csi-rbd", "kube-prometheus-stack"},
+	{"prometheus-operator-crds", "victoria-logs"},
+	{"private-ca", "victoria-logs"},
+	{"ceph-csi-rbd", "victoria-logs"},
+	{"private-ca-bundle", "opentelemetry-collector"},
 	// The key of the alerts' receiver is made in the Secrets Manager.
 	{"secrets-manager", "kube-prometheus-stack"},
 }

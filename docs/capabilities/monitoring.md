@@ -10,6 +10,8 @@ planned: false
 components:
   - prometheus-operator-crds
   - kube-prometheus-stack
+  - victoria-logs
+  - opentelemetry-collector
 projects:
   - name: Prometheus
     url: https://prometheus.io/
@@ -17,6 +19,10 @@ projects:
     url: https://prometheus-operator.dev/
   - name: kube-prometheus-stack
     url: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+  - name: OpenTelemetry Collector
+    url: https://opentelemetry.io/docs/collector/
+  - name: VictoriaLogs
+    url: https://docs.victoriametrics.com/victorialogs/
 vendors: []
 ---
 
@@ -31,8 +37,15 @@ An alert goes to the Slack channel or the email address that the cluster names.
 With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
-What is planned and does not work yet: dashboards, logs and traces, and the
-metrics and the alerts of a project's own applications.
+What is planned and does not work yet: dashboards and traces, the metrics and
+the alerts of a project's own applications, and a way for a project's people to
+read the logs below.
+
+The platform also keeps the log of every container and of every app for 30 days,
+unless the cluster says otherwise. An app that sleeps when nobody uses it, and
+moves to another machine when it wakes, leaves its log behind in one place. Each
+line is marked with the project and the app that wrote it, and an app cannot
+mark a line as another project's.
 
 ## How Holos delivers it
 
@@ -49,8 +62,12 @@ do not yet. Prometheus reads the monitors and the rules of the platform's
 namespaces alone, so a project's people cannot change what the platform
 watches.
 
-Prometheus and Alertmanager have no sign-in of their own, so no address leads to
-them. A platform engineer reaches them through the Kubernetes API, with the
+The OpenTelemetry Collector on every node reads the logs and sends them,
+encrypted, to VictoriaLogs, one server with one volume. The logs hold whatever an
+application prints, so an application that prints a password puts it there.
+
+Prometheus, Alertmanager and VictoriaLogs have no sign-in of their own, so no
+address leads to them. A platform engineer reaches them through the Kubernetes API, with the
 rights that Kubernetes gives them.
 
 ## Evidence
@@ -61,6 +78,8 @@ What an auditor can read today:
   change.
 - The metrics of the last 15 days in Prometheus, and the alerts that fire now
   in Alertmanager.
+- The logs of the last 30 days in VictoriaLogs. They are for finding a fault, and
+  are not the audit trail.
 - Argo CD's sync status for each Application, and the commit it synced.
 
 A contract that states each control and a schema for its evidence is planned:

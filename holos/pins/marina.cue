@@ -469,6 +469,16 @@ pins: marina: {
 		}
 	}
 
+	victoriaLogs: {
+		version: "1.56.0"
+		digest:  "sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673"
+	}
+
+	openTelemetryCollector: {
+		version: "0.167.0"
+		digest:  "sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
+	}
+
 	temporalWorkerController: {
 		version: "1.15.0"
 		chart:   "0.34.0"

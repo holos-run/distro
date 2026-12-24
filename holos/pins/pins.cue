@@ -484,6 +484,16 @@ import (
 		}
 	}
 
+	// victoriaLogs is the image docker.io/victoriametrics/victoria-logs and
+	// openTelemetryCollector the image
+	// ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib,
+	// each a release and its index digest, which the components of the same names
+	// run to keep the cluster's logs (Monitoring.logs, components/monitoring.cue).
+	// Optional, as only a cluster that names the components pins them, and cue vet
+	// refuses one that names them without these pins (clusters.cue).
+	victoriaLogs?:           #Image
+	openTelemetryCollector?: #Image
+
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds
 	// components run (components/temporal-worker-controller.cue): version is

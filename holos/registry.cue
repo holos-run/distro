@@ -471,6 +471,15 @@ registryLevels: [
 		// a new cluster. Only a cluster that names it, with its CRDs and its
 		// pin, takes it.
 		{name: "kube-prometheus-stack", priority: "optional"},
+		// victoria-logs keeps the cluster's logs, and opentelemetry-collector
+		// reads them on every node and sends them there (Monitoring.logs,
+		// components/monitoring.cue). The first needs a volume of the default
+		// class and the private-ca ClusterIssuer for its certificate, the second
+		// the private-ca ConfigMap. The collector waits for the store and loses
+		// nothing meanwhile, so the two need no order between them. Only a cluster
+		// that names both, with their pins, takes them.
+		{name: "victoria-logs", priority: "optional"},
+		{name: "opentelemetry-collector", priority: "optional"},
 		// substrate is Agent Substrate's control plane, rendered from the fork's
 		// install tree in vendor/substrate/<commit> (components/substrate.cue):
 		// its CRDs, the pod

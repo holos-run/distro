@@ -32,6 +32,7 @@ import (
 	ClusterRoleBinding?: [_]: rbacv1.#ClusterRoleBinding
 	ConfigMap?: [_]:          corev1.#ConfigMap
 	CronJob?: [_]:            batchv1.#CronJob
+	DaemonSet?: [_]:          appsv1.#DaemonSet
 	Deployment?: [_]:         appsv1.#Deployment
 	GRPCRoute?: [_]:          grv1.#GRPCRoute
 	HTTPRoute?: [_]:          hrv1.#HTTPRoute
