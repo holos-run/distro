@@ -131,8 +131,7 @@ Capabilities: {
 	// repository (the-preview-workflow-for-a-small-app): the worker, on the
 	// system instance of Temporal, runs a workflow for each Preview, which makes
 	// Workloads and nothing else. It is on where the cluster names temporal as the
-	// provider of pull-request-previews. It shares nothing with the older
-	// pr-previews (components/pr-previews.cue).
+	// provider of pull-request-previews.
 	//
 	//   - The cluster takes no request from GitHub. The worker asks GitHub for the
 	//     pull requests each minute.

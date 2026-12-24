@@ -27,9 +27,6 @@ other stores, and the workloads that set them up. The worker deletes it when no 
 has used it for a while
 ([Data that previews share](pull-request-previews.md#data-that-previews-share)).
 
-It shares nothing with the older [PR previews](pr-previews.md): it has a GitHub App,
-a comment and a project of its own.
-
 | What the worker may do | Where |
 | --- | --- |
 | Find the sources | the whole cluster |

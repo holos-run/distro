@@ -226,15 +226,6 @@ pins: marina: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
-	// The PR previews controller (components/pr-previews.cue), 0.2.0 from
-	// the Publish images workflow: it previews the Onyx fork's pull requests
-	// as onyx-app stacks on the tax-assistant claim's layers data-r1 and
-	// workers-r1 (AI_Native_Lifecycle_With_Coder on the planning board).
-	prPreviews: {
-		version: "0.2.0"
-		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
-	}
-
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
 	// in-the-distro), on, from its image in marina's Quay, the private
 	// organization holos-api the pin makes; config is the same commit's

@@ -23,8 +23,8 @@ func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each capability that marina limits to capability-lab, off by default.
-	const limited = `projects: ["capability-lab"]
+	// Each capability that marina limits to two projects, off by default.
+	const limited = `projects: ["capability-lab", "tax-assistant"]
 					contact: "the platform team"`
 	if n := strings.Count(string(clusters), limited); n != 1 {
 		t.Fatalf("clusters.cue limits marina's capabilities in %d places, want 1", n)
@@ -43,7 +43,7 @@ clusters: marina: providers: holosAPI: capabilities: "spec-case": {
 `,
 	}
 	for _, tc := range []struct{ expr, id, projects string }{
-		{"Capabilities.offered", "caches", "[capability-lab]"},
+		{"Capabilities.offered", "caches", "[capability-lab tax-assistant]"},
 		{"HolosAPI.capabilities", "spec-case", "<nil>"},
 	} {
 		t.Run(tc.expr, func(t *testing.T) {
