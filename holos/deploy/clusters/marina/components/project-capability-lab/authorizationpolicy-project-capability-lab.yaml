@@ -18,8 +18,6 @@ spec:
                     - '*.capability-lab.ate.marina.bank.internal'
                     - '*.capability-lab.ate.marina.bank.internal:443'
                 notHosts:
-                    - stack-*
-                    - layer-*
                     - site-*
                     - workload-*
                     - capability-*

@@ -7,8 +7,8 @@ docsite: false
 
 The distro builds Agent Substrate and kagent from forks in the holos-run
 organization, not from the upstream repositories directly. The onyx-foss fork
-is the sample stack of the Holos API, and this repository builds nothing from
-it. A fork gives the
+is the app that the previews are shown with, and this repository builds nothing
+from it. A fork gives the
 distro a place to carry a change upstream has not taken yet, and a commit it controls
 for every pin.
 
@@ -276,21 +276,21 @@ rather than through `kagent install`.
 
 ### onyx-foss
 
-The onyx-foss fork is the sample of a customer's stack: Onyx, an AI
+The onyx-foss fork is the sample of a customer's app: Onyx, an AI
 assistant on FastAPI, PostgreSQL, Valkey and OpenSearch, from the
 `onyx-dot-app/onyx-foss` mirror, whose top-level `LICENSE` is MIT only. Its
 `main` is upstream's mirror. `holos`, first pushed as `holos-2026-12-04`,
 was cut from upstream `main` at `8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e`
 and carries the fork's commits on top. It carries:
 
-- **Onyx on the Holos API**, in `deployment/holos/`: the kinds of its layers
-  and of its stack, and the sources of the images they run. Its `README.md`
-  says what each is, and how a pull request gets a preview.
+- **Onyx on the platform's capabilities**: the recipe of its previews,
+  `.holos/preview.yaml`, and `deployment/holos/`, whose `README.md` says how a
+  pull request gets a preview.
 - **The workflows that build the images**, `.github/workflows/holos-images.yml`
   on a push to `holos` or a `holos-*` branch, and one for the images of a pull
   request. The images are in `ghcr.io/holos-run`.
 - **`SKIP_SETUP_ONYX_ON_STARTUP`**, which stops the api server from running
-  `setup_onyx` at start, so previews that share a layer do not race on its
+  `setup_onyx` at start, so previews that share data do not race on its
   writes. The default is unchanged.
 - **PostgreSQL over direct TLS**, the only way an actor reaches it:
   psycopg2-binary 2.9.11, whose libpq 17 takes `sslnegotiation=direct`, and
@@ -301,7 +301,7 @@ and carries the fork's commits on top. It carries:
   CA written to a file and `sslnegotiation=direct`; `rediss://` with
   `REDIS_CA_PEM` verifies against that CA.
 
-**The web image.** Holos does not build the web image. A stack names
+**The web image.** Holos does not build the web image. The recipe names
 DanswerAI's `onyxdotapp/onyx-web-server` by digest. That image is built from
 `onyx-dot-app/onyx`, not from the mirror, and is labelled
 `org.opencontainers.image.licenses=NOASSERTION`. It holds Enterprise Edition

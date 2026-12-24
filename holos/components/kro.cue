@@ -133,8 +133,9 @@ KRO: {
 	// owned resource of their own, under their own guard, which holds each
 	// to exactly what its definition renders. The provider's guard entry
 	// names those resources (guard, holds), and kro-child-guard leaves its
-	// compositions' children of them, and of them alone, to it. holos-api's
-	// data service graphs write ServiceAccounts and StatefulSets. No
+	// compositions' children of them, and of them alone, to it. The
+	// capabilities' databases and caches write ServiceAccounts and StatefulSets
+	// (Capabilities.data). No
 	// composition writes a NetworkPolicy,
 	// a pod or a PersistentVolumeClaim, so kro-child-guard refuses those for
 	// every composition.
@@ -223,8 +224,7 @@ KRO: {
 	// and keycloak, where a claim's ReferenceGrant lets its Keycloak objects
 	// name the Instance, ReferenceGrants alone. No Role, RoleBinding or
 	// Secret: a RoleBinding to admin there would hand the platform's
-	// namespace to a claim. holos-api, whose data service graphs write only
-	// in a project's namespace, names none, and is not here.
+	// namespace to a claim. holos-api has no compositions, and is not here.
 	platformNamespaces: {
 		for N, P in ProviderPlatforms if P.namespace != _|_ if guard[N] != _|_ if len(guard[N].platformResources) > 0 {
 			(P.namespace): guard[N].platformResources
@@ -353,15 +353,14 @@ KRO: {
 	}
 
 	// guards are the entries of guard this cluster reads (guarded), by name. A
-	// site's own component reads them too, such as holos-api's kinds guard, which
+	// site's own component reads them too, such as the capabilities' kinds guard, which
 	// leaves the children of every other entry's compositions to that
 	// entry's own guard (docs/sites.md, A site's own component).
 	guards: {for N, _ in guarded if guard[N] != _|_ {(N): guard[N]}}
 
 	// providerCRDs are the CRDs KRO generates for the enabled providers' own
-	// compositions, such as holos-api's data service graphs
-	// (HolosAPI.dataServices), and for the capabilities', from their guard
-	// entries. kro-crd-guard
+	// compositions, and for the capabilities' databases and caches
+	// (Capabilities.data), from their guard entries. kro-crd-guard
 	// (components/kro) admits them.
 	providerCRDs: list.Concat([for N, _ in guarded if guard[N] != _|_ {guard[N].crds}])
 }

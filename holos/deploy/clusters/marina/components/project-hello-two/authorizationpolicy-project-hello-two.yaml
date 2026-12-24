@@ -18,8 +18,6 @@ spec:
                     - '*.hello-two.ate.marina.bank.internal'
                     - '*.hello-two.ate.marina.bank.internal:443'
                 notHosts:
-                    - stack-*
-                    - layer-*
                     - site-*
           when:
             - key: request.auth.claims[groups]

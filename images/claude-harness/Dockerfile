@@ -1,11 +1,11 @@
-# The Claude harness with gh: kagent's Claude harness, which the claude-workspace
-# kind runs by default, and the GitHub CLI, so the Claude agent opens its pull
-# request itself (docs/claude-agent-stack.md, The harness image). Without gh the
+# The Claude harness with gh: kagent's Claude harness and the GitHub CLI, so
+# the agent that works items opens its pull request itself
+# (docs/item-agent.md, The harness image). Without gh the
 # agent pushes its branch and gives the developer the link to open one.
 #
 # It takes no build context: build it with an empty one, for linux/amd64, and
 # push it where the project's workers can pull it, then name it by digest in the
-# workspace's image parameter:
+# Harness:
 #
 #	docker buildx build --platform linux/amd64 -t <registry>/claude-harness:gh-2.107.0 \
 #	  --push - < images/claude-harness/Dockerfile
@@ -16,8 +16,8 @@
 # cannot start under the controller.
 #
 # No credential and no placeholder is in the image: git's placeholder
-# Authorization and gh's GH_TOKEN are in the Harness's environment, which the
-# claude-workspace kind's graph writes, and Substrate's egress gateway replaces
+# Authorization and gh's GH_TOKEN are in the Harness's environment
+# (examples/item-agent/platform.yaml), and Substrate's egress gateway replaces
 # them with the project's token.
 
 # gh is the GitHub CLI's release for linux/amd64, checked against the checksum

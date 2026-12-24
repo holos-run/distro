@@ -29,8 +29,7 @@ var dataServers = map[string]struct{ definition, port string }{
 //     knows it by its identity there. Out of the mesh, no workload could reach
 //     one;
 //   - in a site's render, which has the component, the two policies that KRO's
-//     guards leave the children to are there and bound to Deny, and holos-api's
-//     kinds guard leaves them out too;
+//     guards leave the children to are there and bound to Deny;
 //   - each definition denies its server's port to all but its own namespace and
 //     the egress gateway, and no definition writes a Secret or a namespace;
 //   - the caches' definition lets those two in by name too, for a project that
@@ -138,14 +137,6 @@ func TestHolosAPICapabilitiesData(t *testing.T) {
 			if !slices.Equal(callers, let) {
 				t.Errorf("%s: %s lets in %q, want %q", cluster, want.definition, callers, let)
 			}
-		}
-
-		raw, err = os.ReadFile(filepath.Join(dir, "holos-api", "validatingadmissionpolicy-kro-holos-api-kinds-guard.yaml"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(raw), dataGroup) {
-			t.Errorf("%s: kro-holos-api-kinds-guard does not leave out the children of %s, so it refuses them", cluster, dataGroup)
 		}
 	}
 	if on == 0 {

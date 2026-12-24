@@ -23,8 +23,8 @@ func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each capability that marina limits to two projects, off by default.
-	const limited = `projects: ["capability-lab", "tax-assistant"]
+	// Each capability that marina limits to the same projects, off by default.
+	const limited = `projects: ["capability-lab", if ID == "model-access" {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"`
 	if n := strings.Count(string(clusters), limited); n != 1 {
 		t.Fatalf("clusters.cue limits marina's capabilities in %d places, want 1", n)

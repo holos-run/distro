@@ -29,8 +29,7 @@ Both can go in one commit. The render refuses an offer that nothing installs.
 
 ## What the cluster needs first
 
-- holos-api, with its sign-in gate on (`holosAPI.enabled` and
-  `holosAPI.gate`). Its component is in the private site directory
+- holos-api (`holosAPI.enabled`), which has the sign-in gate. Its component is in the private site directory
   (`docs/sites.md`, A site's own component).
 - Substrate and its shim (`substrate`, `substrate-shim`), and the claims'
   atespaces made by Atespace records alone (`holosController.atespacesOnly`).
@@ -90,7 +89,7 @@ What appears on the cluster:
 | For each claim, the HTTPRoute `sites-<claim>` to the sign-in gate | `holos-api` |
 | For each claim, holos-api as an editor of its atespace, where a site's actor runs | `ate-system`, the claim's Atespace |
 | The verbs on `staticsites` in the API's roles, which every claim's owners, editors and viewers hold | the ClusterRoles `holos-api-*` |
-| A second redirect address on the gate's Keycloak client | the Client `holos-api-gate` |
+| The sign-in gate, with its Keycloak client | the Service `holos-api-actors` and the Client `holos-api-gate`, in `holos-api` |
 | The key holos-api sends a page with | the Secret `holos-api-site-key`, in `holos-api` |
 | The Capability `static-sites` | `holos-api` |
 
@@ -111,10 +110,8 @@ then the atespace. cert-manager keeps the Secret of the project's certificate,
 `sites-project-<project>-tls`, so the platform broker deletes it once the
 namespace is gone.
 
-holos-api becomes an editor of every claim's atespace, not only of those that
-set `holosAPI: true`. So a claim's editors can also run layers and stacks
-through the Holos API. What stays behind `holosAPI: true` is the bucket and
-layer secrets in the claim's namespace, and its bucket endpoint.
+holos-api becomes an editor of every claim's atespace, since it makes a site's
+actor there.
 
 The labels `sites` and `signin` are reserved: no claim on any cluster can take
 either name.
@@ -171,7 +168,7 @@ no other project from publishing.
 
 No site can be reached around the gate, by the per-actor names of Substrate's
 shim. The shim's Gateway refuses the actors' names whoever asks, and this
-prints them, with `site-*` among them:
+prints them, `site-*`:
 
 ```bash
 kubectl get authorizationpolicy holos-api-actors-deny -n substrate-shim -o jsonpath='{.spec.rules[*].to[*].operation.hosts}{"\n"}'

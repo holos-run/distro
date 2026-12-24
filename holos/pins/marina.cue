@@ -245,19 +245,7 @@ pins: marina: {
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
 	// in-the-distro), on, from its image in marina's Quay, the private
 	// organization holos-api the pin makes; config is the same commit's
-	// config/, vendored (components/holos-api, vendor.sh). From 094e710 it
-	// serves Postgres and Valkey instances through the data service graphs
-	// (managed-postgres-and-valkey-on-namespaced-graphs). From d34cc0e it
-	// serves buckets, each project's on a RustFS actor of its own
-	// (buckets-on-a-rustfs-actor-per-project). From b8a0a2b it serves layers
-	// that stacks share, each a Substrate actor beside its data services
-	// (stacks-as-ordered-layers). From df6f3b4 it serves stacks, each a
-	// Substrate actor on the layers it lists, with a host in the stacks zone.
-	// From 4d2e576 it packs a container's env into HOLOS_ENV when it passes
-	// Substrate's limit of 32, which the onyx kinds' commands eval first.
-	// Its config/ is e42ce5c's, which lets a kind be graph-backed (the
-	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
-	// need an image of e42ce5c or later (claude, below), which it runs. From
+	// config/, vendored (components/holos-api, vendor.sh). From
 	// a2351ae it publishes static sites (staticSites, below). From b50da5e it
 	// registers MCP clients and names the cluster (HolosAPI.registration).
 	// From bcad9cc it tells them which scopes to ask Keycloak for, and
@@ -286,42 +274,20 @@ pins: marina: {
 	// form of the console for the viewers of a static site. From d59bd41 it
 	// has tools for the objects of every capability, and says in a
 	// Capability's status.useMethod how the capability is used, which needs
-	// that commit's config/ and a broker from 0.28.0.
+	// that commit's config/ and a broker from 0.28.0. From d617bd0 the layers,
+	// stacks, kinds and data services are gone, with their flags, and the
+	// sign-in gate serves the static sites alone, on a port of its own
+	// (HolosAPI.gate).
 	holosAPI: {
-		config:  "d59bd41a36426fa81acaeef1d519b474af412d48"
+		config:  "d617bd00f3223ac695000a60d7c1ae72fccf4699"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "d59bd41"
-		digest:        "sha256:7b0f6878b4a0ba636fb759b5e49d53637856ac7c23af2cadc42e2f679668eeb0"
-		// The API's own Postgres and Valkey instances
-		// (HolosAPI.dataServices), each pinned here apart from any other
-		// component's.
-		postgresql: "18.6-system-trixie"
-		valkey: {
-			version: "8.1.12-alpine"
-			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
-		}
-		// The RustFS of each project's buckets (HolosAPI.buckets), the
-		// platform's RustFS release (rustfs, below) by its index digest.
-		rustfs: {
-			version: "1.0.4"
-			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
-		}
-		// The actor plane, the actors' egress and the credential provider
-		// (HolosAPI.actors).
-		actorPlane: true
-		// Layers and the platform's layer kinds (HolosAPI.layers).
-		layers: true
-		// Stacks and the platform's stack kinds (HolosAPI.stacks).
-		stacks: true
-		// The sign-in gate on the stacks zone (HolosAPI.gate).
-		gate: true
-		// The platform's Claude kinds and their graphs (HolosAPI.claude).
-		claude: true
+		version:       "d617bd0"
+		digest:        "sha256:b34f61f06bcfddcef2293513c0a0104fe721abc10ea5f9ba4421ee7bad3b80ac"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -361,13 +327,14 @@ pins: marina: {
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
-		// data services, above.
+		// earlier data services.
 		postgresql: "18.6-system-trixie"
 		valkey: {
 			version: "8.1.12-alpine"
 			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
 		}
-		// The store of each project's buckets: holos-api's RustFS, above.
+		// The store of each project's buckets, the platform's RustFS release (rustfs, below)
+		// by its index digest.
 		rustfs: {
 			version: "1.0.4"
 			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"

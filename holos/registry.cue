@@ -700,8 +700,7 @@ registryLevels: [
 		// and the pull robot's ReferenceGrant. It needs holos-controller's
 		// Client and the Instance from keycloak-realm, quay, whose Organization
 		// delivers its pull credential, trust-manager's private-ca bundle, the
-		// ingress gateway, whose stacks listener it is the provider of, and kro,
-		// which its admission policy names, and it comes before the claims,
+		// ingress gateway, and it comes before the claims,
 		// whose RoleBindings name its ClusterRoles and whose atespaces may make
 		// it an editor. Only a cluster whose pin enables it names it
 		// (clusters.cue). It is alone at its level, as a siteOnly entry must be
