@@ -61,6 +61,13 @@ import (
 	// that names agentgateway pins it (clusters.cue).
 	agentgateway?: #Image
 
+	// callerLookup is the image of caller-lookup, which says which app or agent is
+	// behind an actor's token, in the capabilities' organization of the cluster's
+	// own Quay (Capabilities.registry): its tag is the commit of
+	// holos-run/capabilities. Optional, as only a cluster that names the component
+	// pins it (clusters.cue).
+	callerLookup?: #Image
+
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 
@@ -697,6 +704,10 @@ import (
 		// in the same Quay. Unset, an owner of a project cannot turn on a
 		// capability that needs something there.
 		projects?: #Image
+		// temporal is the image of capabilities-temporal, which makes the Temporal
+		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
+		// exactly where temporal is the provider of temporal (clusters.cue).
+		temporal?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

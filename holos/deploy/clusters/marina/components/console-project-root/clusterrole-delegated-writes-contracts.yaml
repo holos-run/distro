@@ -4,6 +4,15 @@ metadata:
     name: delegated-writes-contracts
 rules:
     - apiGroups:
+        - capabilities.holos.run
+      resources:
+        - temporalnamespaces
+      verbs:
+        - impersonate-on:user-info:create
+        - impersonate-on:user-info:get
+        - impersonate-on:user-info:patch
+        - impersonate-on:user-info:delete
+    - apiGroups:
         - console.holos.run
       resources:
         - holosagents

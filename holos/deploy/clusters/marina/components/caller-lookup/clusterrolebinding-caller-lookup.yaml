@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+    name: caller-lookup
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: caller-lookup
+subjects:
+    - kind: ServiceAccount
+      name: caller-lookup
+      namespace: caller-lookup

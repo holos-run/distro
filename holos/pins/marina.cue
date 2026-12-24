@@ -15,6 +15,11 @@ pins: marina: {
 		digest:  "sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3"
 	}
 
+	callerLookup: {
+		version: "5747a50"
+		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"
@@ -332,7 +337,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "8371dd10f5dadbea0a4d6aad932be19dc321ef7f"
+		config:  "0bdcfb1658c3f0a087e0bd59cc85f0a07adfce59"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -352,6 +357,11 @@ pins: marina: {
 		projects: {
 			version: "852922b"
 			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
+		}
+		// Makes the Temporal namespace that a project asks for.
+		temporal: {
+			version: "0bdcfb1"
+			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// data services, above.

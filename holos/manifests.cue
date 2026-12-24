@@ -57,6 +57,9 @@ import (
 //     writes under its child guard, so the claim holds no RoleBinding
 //     itself. On a cluster where nothing serves the kind, the claim's sync
 //     fails on it.
+//   - TemporalNamespace, the project's namespace on the cluster's Temporal
+//     (Capabilities.temporal), which names nothing outside the project. It is
+//     the same on a cluster without it as a HolosAgent.
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
 //     them (Postgres, components/postgres.cue), and hold Argo CD too.
@@ -92,6 +95,7 @@ import (
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
 	HolosAgent: group:              "console.holos.run"
+	TemporalNamespace: group:       "capabilities.holos.run"
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 }

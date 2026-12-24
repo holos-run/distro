@@ -34,6 +34,11 @@ Provides: {
 			version:   "v1"
 			labels: postgres: {}
 		}
+		"temporalnamespaces.capabilities.holos.run": {
+			component: "capabilities"
+			version:   "v1alpha1"
+			labels: temporal: {}
+		}
 	}
 
 	// taken are those of the kinds that this cluster has: of the components it

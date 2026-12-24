@@ -770,6 +770,11 @@ registryLevels: [
 		// three, and before the claims, whose RoleBindings name its ClusterRoles.
 		// Only a cluster that names it, with its pin, takes it.
 		{name: "telemetry-reader", priority: "optional"},
+		// caller-lookup says which app or agent is behind an actor's token
+		// (components/caller-lookup.cue), for the records of agentgateway. That one works without it, so it comes later, after quay,
+		// which has its image, and capabilities, whose Workloads it lists. Only a
+		// cluster that names it, with its pin, takes it.
+		{name: "caller-lookup", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

@@ -1214,6 +1214,7 @@ entries have no hand step.
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard and marina, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `caller-lookup` | What says which app or agent is behind an actor's token, on marina, in the ambient namespace `caller-lookup` (restricted): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks over Envoy's external authorization, and which asks kagent's controller and lists the projects' `Workload`s. While it is down, model calls go on without a name ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
@@ -1480,7 +1481,7 @@ record these fields, and a reader of the logs relies on the first:
 | `resource.attribute.service.name` | The app: a Workload's name, a kagent agent's, or what Kubernetes says of a pod |
 | `resource.attribute.k8s.namespace.name`, `.k8s.pod.name`, `.k8s.container.name`, `.k8s.node.name` | Where the line was written: for an app on Substrate, the worker's |
 | `log.attribute.ate.actor.name`, `.ate.actor.uid`, `.ate.actor.container.name`, `.ate.template.name` | The app's actor on Substrate. The worker's own records about an actor have no container name. In a record of a shared service, the actor that called it, and the name alone. |
-| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, by the name that its own records have. A session of a kagent agent has none yet: `ate.actor.name` finds the session. |
+| `log.attribute.client.service.name` | In a record of a shared service, the app that called it, by its whole name, or the kagent agent whose session it was (`caller-lookup`). Empty when the lookup had no answer: `ate.actor.name` finds the actor. |
 | `log.attribute.user.id`, `trace_id`, `span_id`, `severity_text` | What the line says of itself, where it is JSON |
 | `_msg` | The line, or the JSON object that the app printed, as text |
 
@@ -4082,9 +4083,10 @@ controller or a KRO definition, that the component declares in
 `Contracts` (`components/console-project-root.cue`), with the
 `ClusterRole` that aggregates its write into `admin`: the impersonated
 owner is authorized as themselves, so a kind `admin` does not write is
-refused. Today they are the `HolosAgent`, on a cluster that runs KRO, and
+refused. Today they are the `HolosAgent`, on a cluster that runs KRO,
 Temporal's `WorkerDeployment` and `WorkerResourceTemplate`, where the
-worker controller runs. A cluster below Kubernetes 1.36, or with the
+worker controller runs for claims, and the `TemporalNamespace`, on a cluster with
+the capability `temporal`. A cluster below Kubernetes 1.36, or with the
 `ConstrainedImpersonation` gate off, refuses every request of both
 accounts: no classic grant stands behind them.
 
@@ -7694,8 +7696,9 @@ private CA, The realm and Logging in with kubectl.
   namespace, its audience and its CLI client, and the first part of its hosts
   (`<name>` and `<name>-grpc`), its UI client, its database and its
   permissions attribute. So no two share one, and each refuses a token for
-  another. marina takes the test one, and no cluster the production one. No
-  project has a Temporal namespace on them yet. A cluster refuses a project
+  another. marina takes the test one, and no cluster the production one. A
+  project gets its Temporal namespace on the test one with a `TemporalNamespace`
+  ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)). A cluster refuses a project
   with an instance's name only where it takes the instance, so before a
   cluster takes one, make sure that no project there has its name.
 - **More than one issuer.** The two accept tokens of three issuers, and no
@@ -8936,6 +8939,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
+| `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 | `Cluster`, `DatabaseRole` | `postgresql.cnpg.io` | A Postgres server and a login on it, on a cluster that offers the capability `postgres`, whose rules hold them (`docs/upstream-kinds.md`) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),

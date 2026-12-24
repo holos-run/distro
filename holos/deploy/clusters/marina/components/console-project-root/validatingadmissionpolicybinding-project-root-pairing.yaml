@@ -12,6 +12,14 @@ spec:
                   operator: Exists
         resourceRules:
             - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - temporalnamespaces
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'

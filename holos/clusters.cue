@@ -123,11 +123,15 @@ import (
 		//   - model-access: agentgateway gives a project the use of a model through
 		//     a gateway that holds the key (AgentGateway). It needs the component
 		//     agentgateway, pins.capabilities.controller, and models, below.
+		//   - temporal: temporal gives a project a namespace on the cluster's
+		//     Temporal for tests (Capabilities.temporal). It needs the components
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
+		//     and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
-		if ID == "pull-request-previews" {
+		if list.Contains(["pull-request-previews", "temporal"], ID) {
 			provider: "none" | "temporal"
 		}
 		if list.Contains(["databases", "caches", "buckets", "search-indexes"], ID) {
@@ -263,11 +267,14 @@ import (
 		// modelAccess are the model providers that a ModelAccess may name: those
 		// that a project may use (models).
 		modelAccess: modelProviders: [for P, V in Models.providers if len(V.projects) > 0 {P}]
+		// retentionDays is the longest that a TemporalNamespace may keep the history of
+		// a closed workflow. The histories of all projects are in one database.
+		temporalNamespace: retentionDays: int & >=1 & <=365 | *30
 	}
 
 	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
-	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
+	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"]
 	#ModelProviders: ["anthropic"]
 }
 
@@ -589,6 +596,17 @@ import (
 	}
 	if list.Contains(components, "agentgateway") && !list.Contains(components, "capabilities") {
 		_agentgateway: "\(name) names agentgateway, which serves the capability model-access: name capabilities too (clusters.cue)"
+	}
+
+	// A cluster that names caller-lookup sets its pin. The gateway asks it for the
+	// names of its callers, and the image is in the capabilities' organization
+	// (CallerLookup, components/caller-lookup.cue).
+	_callerLookup: "names caller-lookup with its pin, agentgateway and capabilities"
+	if list.Contains(components, "caller-lookup") && pins.callerLookup == _|_ {
+		_callerLookup: "\(name) names caller-lookup but sets no pins.callerLookup (pins/\(name).cue)"
+	}
+	if list.Contains(components, "caller-lookup") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
+		_callerLookup: "\(name) names caller-lookup but not \(C), which it needs (clusters.cue)"
 	}
 
 	// A cluster that names coder sets the pin it runs, pins.coder
@@ -1192,6 +1210,14 @@ import (
 		}
 		if MP == "agentgateway" if pins.capabilities.controller == _|_ || len(capabilities.limits.modelAccess.modelProviders) == 0 {
 			_capabilities: "\(name) sets the provider of model-access to agentgateway, which needs pins.capabilities.controller and a project in capabilities.models (clusters.cue, pins/\(name).cue)"
+		}
+
+		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
+		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
+			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
+			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -2124,6 +2150,8 @@ clusters: marina: {
 		// The model gateway, which has the keys of the model providers
 		// (components/agentgateway.cue).
 		"agentgateway",
+		// What says which agent called it (components/caller-lookup.cue).
+		"caller-lookup",
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
@@ -2259,11 +2287,12 @@ clusters: marina: {
 	// is the least costly one.
 	capabilities: {
 		offered: {
-			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"] {
+			for ID in ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"] {
 				(ID): {
 					access: "Limited"
-					// static-site-testing tries agents, which use a model.
-					projects: ["capability-lab", if ID == "model-access" {"static-site-testing"}, "tax-assistant"]
+					// static-site-testing tries agents, which use a model. It is a project
+					// of the console, so Temporal is tried there too.
+					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2274,6 +2303,7 @@ clusters: marina: {
 			buckets: provider:                 "in-cluster"
 			"search-indexes": provider:        "in-cluster"
 			"model-access": provider:          "agentgateway"
+			temporal: provider:                "temporal"
 		}
 		models: {
 			providers: anthropic: projects: {

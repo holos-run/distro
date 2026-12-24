@@ -115,6 +115,14 @@ AgentGateway: {
 		// client.service.name is the Workload, under the name that the log collector
 		// gives the Workload's own records (Monitoring.logs.cutName): its actor's name
 		// without workload-, or whole when the actor's name was cut and ends in a hash.
+		// On a cluster with caller-lookup (CallerLookup), it is the name that
+		// caller-lookup gives, if it gives one: the agent of a session, and the
+		// whole name of a Workload whose actor's name was cut. The log collector has a
+		// cut name still (Monitoring.logs.cutName), so join such records by
+		// ate.actor.name. A Workload and an agent of one name are one here. extauthz.kind
+		// tells them apart, and extauthz.name is empty for a caller that was not asked
+		// about.
+		//
 		// It is empty for every other actor. A session of a kagent agent has a name of
 		// its own, which is no name of an app, and must not stand here.
 		//
@@ -122,8 +130,8 @@ AgentGateway: {
 		// "unknown", which could be a project's name.
 		let Name = "\(Actor).actorName"
 		let Fields = {
-			"holos.project":       "coalesce(\(Project), \"\")"
-			"client.service.name": "coalesce(\(Name).startsWith(\"workload-\") ? (\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))) ? \(Name) : \(Name).stripPrefix(\"workload-\")) : \"\", \"\")"
+			"holos.project": "coalesce(\(Project), \"\")"
+			"client.service.name": "coalesce(" + [if CallerLookup.enabled {"extauthz.name, "}, ""][0] + "\(Name).startsWith(\"workload-\") ? (\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))) ? \(Name) : \(Name).stripPrefix(\"workload-\")) : \"\", \"\")"
 		}
 
 		// The log and the spans have the actor too, which is the only name that a
@@ -199,6 +207,20 @@ AgentGateway: {
 					}, {
 						require: "request.path in \(json.Marshal(list.SortStrings(list.FlattenN([for P in Used {providers[P].paths}], 1))))"
 					}]
+					// It asks about the actors alone whose name does not say it, so a plain
+					// Workload never waits. A fault, or no answer in time, lets the call
+					// go on. This runs after jwtAuth and before the limits.
+					if CallerLookup.enabled {
+						extAuthz: conditional: [{
+							condition: "!coalesce(\(Name).startsWith(\"workload-\") && !\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))), true)"
+							host:      "\(CallerLookup.host):\(CallerLookup.ports.grpc)"
+							protocol: grpc: {}
+							failureMode:           "allow"
+							includeRequestHeaders: CallerLookup.headers
+							policies: http: requestTimeout: "\(CallerLookup.gatewayOut)ms"
+						}]
+					}
+
 					// Each project has a bucket of its own of each. The tokens of an
 					// answer are counted after it, so one answer can go over.
 					localRateLimit: [for TYPE, N in {requests: M.limits.requestsPerMinute, tokens: M.limits.tokensPerMinute} {

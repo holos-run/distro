@@ -149,6 +149,39 @@ clusters: marina: agents: workers: projects: "big-team": 3
 	}
 }
 
+// TestTemporalKit checks what a project of marina gets for its Temporal namespace, and
+// that the program that makes the namespaces is let in at the test instance alone.
+func TestTemporalKit(t *testing.T) {
+	needsCue(t)
+	kit := marinaKits(t, nil).Settings.Kits["temporal"]
+	if len(kit.Objects) != 2 || kit.Objects[0].Object["kind"] != "RoleBinding" || !kit.Objects[0].Hold {
+		t.Fatalf("the kit is not the program's RoleBinding, held, and a grant: %v", kit.Objects)
+	}
+	grant := kit.Objects[1].Object
+	// It lets the project's GroupAttributes name the realm, and nothing else.
+	if got, want := mustJSON(t, grant["spec"]), `{"from":[{"group":"keycloak.holos.run","kind":"GroupAttribute","namespace":"$(project)"}],"to":[{"group":"keycloak.holos.run","kind":"Instance","name":"default"}]}`; grant["kind"] != "ReferenceGrant" || got != want {
+		t.Errorf("the grant is a %v with\n%s\nwant\n%s", grant["kind"], got, want)
+	}
+	// The controller of the GroupAttributes needs the grant to clean up.
+	var last []string
+	for _, l := range kit.Last {
+		last = append(last, fmt.Sprint(l["kind"]))
+	}
+	if !slices.Equal(last, []string{"TemporalNamespace", "GroupAttribute"}) {
+		t.Errorf("the kit stays until the last of %v is gone", last)
+	}
+
+	const program = "cluster.local/ns/capabilities-temporal/sa/capabilities-temporal"
+	for component, want := range map[string]bool{"temporal": false, "temporal-test": true} {
+		for _, o := range ofKind(committed(t, component), "AuthorizationPolicy") {
+			name := fmt.Sprint(meta(o)["name"])
+			if got := strings.Contains(mustJSON(t, o), program); got != (want && name == "temporal-test-internal-frontend") {
+				t.Errorf("%s names %s: %v", name, program, got)
+			}
+		}
+	}
+}
+
 // resourceVerbs are the rights of a role, as "<group> <resource> <verb>".
 func resourceVerbs(t *testing.T, role map[string]any) map[string]bool {
 	t.Helper()

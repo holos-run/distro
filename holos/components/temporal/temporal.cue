@@ -581,8 +581,9 @@ _Resources: #Resources & {
 	// through the gateway at the public name. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
-	// gRPC port, 7236, alone. On an instance for projects each service's admit on
-	// the metrics port, 9090, a caller that shows no identity: Prometheus is
+	// gRPC port, 7236, alone, and on the test instance the program that makes the
+	// projects' namespaces (Capabilities.temporal). On an instance for projects each
+	// service's admit on the metrics port, 9090, a caller that shows no identity: Prometheus is
 	// outside the mesh, and every project's pod is in it (ProjectCallers), so none
 	// reads the names of other projects there. Elsewhere nothing admits that port.
 	// The kubelet's probes do not pass through ztunnel.
@@ -610,7 +611,10 @@ _Resources: #Resources & {
 						to: [{operation: ports: ["\(K.frontend.port)", "\(K.frontend.httpPort)"]}]
 					},
 					if S == "internal-frontend" {
-						from: [{source: principals: [for X in [SA.namespaces, SA.admintools] {(Principal & {sa: X}).out}]}]
+						from: [{source: principals: [
+							for X in [SA.namespaces, SA.admintools] {(Principal & {sa: X}).out},
+							if K.instance == "test" if Capabilities.temporal.enabled {Capabilities.temporal.principal},
+						]}]
 						to: [{operation: ports: ["\(K.internalFrontend.port)"]}]
 					},
 					if K.metrics.enabled {

@@ -25,6 +25,7 @@ var projectKinds = []string{
 	"autoscaling/HorizontalPodAutoscaler",
 	"networking.k8s.io/NetworkPolicy",
 	"console.holos.run/HolosAgent",
+	"capabilities.holos.run/TemporalNamespace",
 	"apps/ReplicaSet",
 	"/Pod",
 }

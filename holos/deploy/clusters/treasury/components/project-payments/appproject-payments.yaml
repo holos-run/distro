@@ -35,6 +35,8 @@ spec:
           kind: NetworkPolicy
         - group: console.holos.run
           kind: HolosAgent
+        - group: capabilities.holos.run
+          kind: TemporalNamespace
         - group: apps
           kind: ReplicaSet
         - group: ""
