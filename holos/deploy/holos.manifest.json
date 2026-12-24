@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "a6baeeaa71ec2ef26c45f54b817c59543fae57bd35990b456c3865769a5392f2",
+  "tree": "e2ec0fcaf747f36ab88ee231d681b4a82f1c0849341a43043e33ffe2b741703f",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7254,7 +7254,7 @@
     {
       "path": "clusters/marina/components/agentgateway/configmap-agentgateway.yaml",
       "digest": {
-        "sha256": "5a3cca9cfdf1c9daf860665882e1f3ae9310d3f8ac19a6cf505da040748aaa0b"
+        "sha256": "08f85b2e6329e35f5dffec5ad15658798ad4d1851afc90e6c674e0f17e230e41"
       },
       "component": "marina:agentgateway",
       "task": "marina:agentgateway:slice"
