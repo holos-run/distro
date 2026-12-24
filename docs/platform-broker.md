@@ -237,7 +237,7 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
-| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities` and `console.holos.run/enabled-capabilities-revision` |
+| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
@@ -565,6 +565,48 @@ annotation by anyone else, also by you: enable a capability for a project in the
 capability's `enabledProjects`, in Git. When an owner turns a capability off,
 what the project made with it keeps running, and nobody makes or changes one.
 This needs holos-broker 0.23.0 or later.
+
+## The hosts that the project's owners approved
+
+An owner of a project can approve a host outside the cluster for one app or
+agent, and take the approval back. The cluster holds the approvals, so its rules
+hold when the console cannot be reached. **Your lists always win**: the broker
+refuses an approval of a host that you deny, of a host of a model provider and of
+a name in the cluster, and gives the reason to the console
+([Hosts outside the cluster](outside-hosts.md#what-an-owner-can-approve)).
+
+The broker writes the approvals to the root as `spec.approvedHosts`, and KRO
+writes them to the project's namespace as the annotation
+`holos.run/approved-hosts`. For a project claimed in Git the broker writes the
+annotation itself. The policy `holos-broker-enabled-capabilities` lets nobody
+else change it. A project has at most 100. To see the ones of a project named
+`demo`:
+
+```bash
+kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/approved-hosts}'
+```
+
+The broker reads what you deny from the ConfigMap `holos-broker-host-lists`, which
+the render makes from `outsideHosts`. When you deny a host that an owner approved,
+the broker takes the approval away within minutes.
+
+The broker's log has a line for each approval that is applied, refused or taken
+back:
+
+```bash
+kubectl -n holos-broker logs statefulset/holos-broker | grep host_approval
+```
+
+| Field | What it has |
+|---|---|
+| `event.name` | `host_approval.applied`, `host_approval.refused` or `host_approval.removed` |
+| `holos.project` | the project |
+| `client.service.kind`, `client.service.name` | the app or agent |
+| `server.address` | the host |
+| `holos.approver` | the ID in the console of the owner who approved it, never their email. A removed one has none |
+| `reason` | why a refused one is refused |
+
+This needs holos-broker 0.29.0 or later, and a console that sends approvals.
 
 ## What a release does
 

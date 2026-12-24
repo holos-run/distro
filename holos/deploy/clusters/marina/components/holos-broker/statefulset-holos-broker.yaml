@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd
-        console.holos.run/broker-version: v0.28.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:ae7d010a2fca984f964eb2c2049bb5451a38c7fb44a340b2dcf7b3c767292c2f
+        console.holos.run/broker-version: v0.29.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -50,6 +50,8 @@ spec:
                       value: MCowBQYDK2VwAyEAmyvD8vSHQ2ii2PX0vQCaoDD3lYUQ8ZROLlDELRk0fHQ=
                     - name: HOLOS_BROKER_GIT_PROJECTS_FILE
                       value: /etc/holos-broker/git-projects/projects.json
+                    - name: HOLOS_BROKER_HOST_LISTS_FILE
+                      value: /etc/holos-broker/host-lists/hosts.json
                     - name: HOLOS_BROKER_SITES_NAMESPACE
                       value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
@@ -62,7 +64,7 @@ spec:
                       value: https://k8s-delegated-form-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_HOLOS_API_URL
                       value: https://holos-api.marina.aavis.dev
-                  image: ghcr.io/holos-run/holos-broker@sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd
+                  image: ghcr.io/holos-run/holos-broker@sha256:ae7d010a2fca984f964eb2c2049bb5451a38c7fb44a340b2dcf7b3c767292c2f
                   name: broker
                   resources:
                     limits:
@@ -91,6 +93,9 @@ spec:
                     - mountPath: /etc/holos-broker/git-projects
                       name: git-projects
                       readOnly: true
+                    - mountPath: /etc/holos-broker/host-lists
+                      name: host-lists
+                      readOnly: true
             securityContext:
                 fsGroup: 65532
                 fsGroupChangePolicy: OnRootMismatch
@@ -112,6 +117,9 @@ spec:
                 - configMap:
                     name: holos-broker-git-projects
                   name: git-projects
+                - configMap:
+                    name: holos-broker-host-lists
+                  name: host-lists
     volumeClaimTemplates:
         - metadata:
             labels:

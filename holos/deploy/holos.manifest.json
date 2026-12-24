@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b30d371b2fb8a97e641c1f9f0d1de342530cec1293df8725494f7af1b2bef9ae",
+  "tree": "b75eab07118f1a1c483729631da37ac28fb588fe4559c6d97bc7c4bebd9e7834",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9830,7 +9830,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "48306bde3ae16629cd57d16928365332b4806e5435be4013bcc23b05f745e7b0"
+        "sha256": "123cb45dd63694be23e697b1392aa364b37f350ffc2e269e56b6ebe23b48bdcd"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9894,7 +9894,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "c4ac087dca437ffd94ffa16c3b66d182dcdaa0c179e7a0d05c1dea054bc07fd3"
+        "sha256": "8ffb4e938f2eff14fd3092b918b436455d33b49ae81d7e342e42ca6c2876b6aa"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10684,6 +10684,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/configmap-holos-broker-host-lists.yaml",
+      "digest": {
+        "sha256": "ea43e38babf0f840ede95ebb0a863ee84c44bddad99c375a0cacb27e9374cfe3"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-placements.yaml",
       "digest": {
         "sha256": "4aa503f74553ded5396f7c3e6746a3109000c464e3e15f68d9751a64c34ea87b"
@@ -10806,7 +10814,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "e7a249d74667631dab3eb45a81dc7d2d1dbcbb25ab48d37f7b54685917e232d2"
+        "sha256": "4b9b9f63b6603405b9b8315b54c64292456fba4d100adac415c82df2c64f5950"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10830,7 +10838,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-enabled-capabilities.yaml",
       "digest": {
-        "sha256": "1e2b7e2b5b1b28b01e1a9d7ef1c9c18c8d66fc7d5622de0f9fe723081de8b36d"
+        "sha256": "b8ce29c481e88030092d37587ef988b68fd6af90a29cd48944b141585e297481"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10838,7 +10846,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "2e31340e20c01de8f4ddfc627f3a5b7ee1394860e73c0f4b4d2fd1e4748b714e"
+        "sha256": "9e50fa85d3599a0ed65c2d397896d33725315161c4539ccf1cf3d30ab70aab73"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14902,7 +14910,7 @@
     {
       "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "da2c714eb56856e14d535cf9f922731aa0ca608f1dc8272dcec60d53413f7355"
+        "sha256": "79cba668b227f57cabad43b60bf4067d754ca7895121833abc81549d6225a197"
       },
       "component": "marina:outside-hosts",
       "task": "marina:outside-hosts:slice"
@@ -23150,7 +23158,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "96d861a3582cb74bf535b45401b088a547e13254a06176275db79ab2339bd4c9"
+        "sha256": "68d1327e0fa6298708d1d3eb2ca3c94a4d021c26cf474f43cfa0acacaf97061a"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -23214,7 +23222,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "c4ac087dca437ffd94ffa16c3b66d182dcdaa0c179e7a0d05c1dea054bc07fd3"
+        "sha256": "8ffb4e938f2eff14fd3092b918b436455d33b49ae81d7e342e42ca6c2876b6aa"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"

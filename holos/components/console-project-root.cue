@@ -327,6 +327,25 @@ ProjectRoot: {
 		pattern:            "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
 	}
 
+	// approvedHosts are the hosts outside the cluster that the project's owners
+	// approved, each for one app or agent (the Tools_And_Outside_Services
+	// planning project, the-cluster-holds-an-owners-approval), which the
+	// platform broker writes as it writes enabledCapabilities, from the same
+	// record and under the same revision, and which the definition writes to the
+	// root's namespace as one annotation, joined with commas. Each is
+	// <kind>/<name>/<host>: the object that names the host, or Pod and the value
+	// of the pods' label app.kubernetes.io/name. The broker leaves out what the
+	// platform team denies (OutsideHosts.owners), and the policy outside-hosts
+	// reads the annotation after its own deny lists. HolosBroker.choicesGuard
+	// holds who writes it. max is the most a record lists, and pattern one of
+	// them: a comma in one would make two of it.
+	approvedHosts: {
+		field:      "approvedHosts"
+		annotation: "holos.run/approved-hosts"
+		max:        100
+		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$"
+	}
+
 	// maxOwners is the most owners a root lists, and maxMembers the most
 	// editors, and the most viewers, which are the console's limits: the
 	// kubectl identity ClusterRole names each owner and editor, and a

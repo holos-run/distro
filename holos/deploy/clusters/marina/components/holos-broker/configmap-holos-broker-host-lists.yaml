@@ -1,0 +1,26 @@
+apiVersion: v1
+data:
+    hosts.json: |-
+        {
+          "kinds": [
+            "Agent",
+            "AgentTemplate",
+            "EgressPolicy",
+            "Issuer",
+            "Pod",
+            "RemoteMCPServer",
+            "Service",
+            "Workload"
+          ],
+          "inCluster": "^([-*a-z0-9_.]*[.]svc|cluster[.]local|[-*a-z0-9_.]*[.]cluster[.]local)$",
+          "modelProviders": "^(api[.]anthropic[.]com|[-*a-z0-9_.]*api[.]openai[.]com|[-*a-z0-9_.]*api[.]mistral[.]ai|api[.]cohere[.]com|api[.]cohere[.]ai|api[.]groq[.]com|api[.]together[.]xyz|api[.]together[.]ai|api[.]fireworks[.]ai|openrouter[.]ai|api[.]deepseek[.]com|[-*a-z0-9_.]*api[.]x[.]ai|generativelanguage[.]googleapis[.]com|[-*a-z0-9_.]*aiplatform[.]googleapis[.]com|aiplatform[.][-*a-z0-9_.]*[.]rep[.]googleapis[.]com|[-*a-z0-9_.]*[.]openai[.]azure[.]com|[-*a-z0-9_.]*[.]cognitiveservices[.]azure[.]com|[-*a-z0-9_.]*[.]services[.]ai[.]azure[.]com|bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|[-*a-z0-9_.]*[.]bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|bedrock[-*a-z0-9_.]*[.]api[.]aws|router[.]huggingface[.]co|api-inference[.]huggingface[.]co|[-*a-z0-9_.]*[.]endpoints[.]huggingface[.]cloud|ollama[.]com|[-*a-z0-9_.]*[.]ollama[.]com)$",
+          "denied": "^()$",
+          "projects": {}
+        }
+kind: ConfigMap
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-host-lists
+    namespace: holos-broker
