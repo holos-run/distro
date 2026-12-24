@@ -22,6 +22,8 @@ rules:
   - holos-api-admin
   - holos-api-editor
   - holos-api-viewer
+  - telemetry-member
+  - telemetry-viewer
   resources:
   - clusterroles
   verbs:

@@ -22,6 +22,9 @@ spec:
             - format: DockerConfigJSON
               name: capabilities-pull
               namespace: capabilities-repositories
+            - format: DockerConfigJSON
+              name: capabilities-pull
+              namespace: telemetry-reader
         - name: push
           role: write
           secrets:

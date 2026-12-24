@@ -47,7 +47,7 @@ import (
 	}
 
 	instructions?: strings.MaxRunes(8192) & =~"^---\n"
-	if _id != "static-sites" {
+	if _id != "static-sites" && _id != "telemetry" {
 		instructions!: _
 	}
 	resources?: [...{
@@ -963,6 +963,22 @@ import (
 			request: #MemoryQuantity | *"1Gi"
 			limit:   #MemoryQuantity | *"4Gi"
 		}
+	}
+
+	// A cluster names telemetry-reader, by which a project reads its own telemetry,
+	// exactly where it offers it, and sets its pin (TelemetryReader,
+	// components/telemetry-reader.cue). The reader reads the stores' logs, holos-api
+	// holds the offer, and the image is in the capabilities' organization.
+	_telemetryReader: "names telemetry-reader exactly where it offers telemetry, with the logs, holos-api, capabilities and its pin"
+	let READS = list.Contains(components, "telemetry-reader")
+	if READS != (providers.holosAPI.capabilities["telemetry"] != _|_) {
+		_telemetryReader: "\(name) names telemetry-reader or offers telemetry (providers.holosAPI.capabilities) but not both (clusters.cue)"
+	}
+	if READS && pins.telemetryReader == _|_ {
+		_telemetryReader: "\(name) names telemetry-reader but sets no pins.telemetryReader (pins/\(name).cue)"
+	}
+	if READS for C in ["victoria-logs", "holos-api", "capabilities"] if !list.Contains(components, C) {
+		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
 	}
 
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
@@ -2020,6 +2036,8 @@ clusters: marina: {
 		// The scanner of the images in its Quay, for the projects that run
 		// production here (Clair, components/clair.cue).
 		"clair",
+		// How a project reads its own (components/telemetry-reader.cue).
+		"telemetry-reader",
 	]
 	// Its Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2102,6 +2120,13 @@ clusters: marina: {
 		projects: ["static-site-testing"]
 		enabledByDefault: false
 		contact:          "the platform team"
+	}
+	// A project's own logs, for the project they are tried in, until the milestone
+	// of See_What_Runs is accepted.
+	providers: holosAPI: capabilities: telemetry: {
+		access: "Limited"
+		projects: ["capability-lab"]
+		contact: "the platform team"
 	}
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they

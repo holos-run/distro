@@ -12,6 +12,7 @@ components:
   - kube-prometheus-stack
   - victoria-logs
   - opentelemetry-collector
+  - telemetry-reader
 projects:
   - name: Prometheus
     url: https://prometheus.io/
@@ -37,15 +38,18 @@ An alert goes to the Slack channel or the email address that the cluster names.
 With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
-What is planned and does not work yet: dashboards and traces, the metrics and
-the alerts of a project's own applications, and a way for a project's people to
-read the logs below.
+What is planned and does not work yet: dashboards and traces, and the metrics and
+the alerts of a project's own applications.
 
 The platform also keeps the log of every container and of every app for 30 days,
 unless the cluster says otherwise. An app that sleeps when nobody uses it, and
 moves to another machine when it wakes, leaves its log behind in one place. Each
 line is marked with the project and the app that wrote it, and an app cannot
 mark a line as another project's.
+
+A project's owners and editors read the logs of their own project with one
+`kubectl` command, also those of an app that no longer runs. Kubernetes decides
+who may, by their role in the project, and nobody sees another project's lines.
 
 ## How Holos delivers it
 
@@ -68,7 +72,10 @@ application prints, so an application that prints a password puts it there.
 
 Prometheus, Alertmanager and VictoriaLogs have no sign-in of their own, so no
 address leads to them. A platform engineer reaches them through the Kubernetes API, with the
-rights that Kubernetes gives them.
+rights that Kubernetes gives them. A project's people reach their own logs through
+an API of the cluster: Kubernetes checks the person's role, and a small program
+then adds the project's name to each query, which nothing in the query can take
+away.
 
 ## Evidence
 

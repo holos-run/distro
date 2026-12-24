@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: telemetry-reader-capability
+    namespace: holos-api
+rules:
+    - apiGroups:
+        - api.holos.run
+      resourceNames:
+        - telemetry
+      resources:
+        - capabilities
+      verbs:
+        - get

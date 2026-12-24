@@ -349,6 +349,30 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				// Their rights to read the project's telemetry (TelemetryReader),
+				// as a ProjectClaim's. While the root is not released.
+				if TelemetryReader.enabled for ROLE, B in TelemetryReader.bindings {
+					id: "\(ROLE)TelemetryBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: B.name}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     B.clusterRole
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
+						}]
+					}
+				},
 				{
 					// The editors' access to the namespace, as a
 					// ProjectClaim's: the editor group bound to edit, which

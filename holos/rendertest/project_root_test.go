@@ -57,29 +57,32 @@ func TestProjectRootRender(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"projectNamespace":  "Namespace",
-		"ownerGroup":        "Group",
-		"ownerMembership":   "GroupMembership",
-		"editorGroup":       "Group",
-		"editorMembership":  "GroupMembership",
-		"viewerGroup":       "Group",
-		"viewerMembership":  "GroupMembership",
-		"referenceGrant":    "ReferenceGrant",
-		"ownerBinding":      "RoleBinding",
-		"ownerAPIBinding":   "RoleBinding",
-		"editorAPIBinding":  "RoleBinding",
-		"viewerAPIBinding":  "RoleBinding",
-		"editorBinding":     "RoleBinding",
-		"projectConfigMap":  "ConfigMap",
-		"writesIdentity":    "ClusterRole",
-		"writesBinding":     "RoleBinding",
-		"writesGroupGrant":  "GroupGrant",
-		"resourceQuota":     "ResourceQuota",
-		"limitRange":        "LimitRange",
-		"databaseCallers":   "AuthorizationPolicy",
-		"otherProjects":     "AuthorizationPolicy",
-		"kubectlGroupGrant": "GroupGrant",
-		"kubectlIdentity":   "ClusterRole",
+		"projectNamespace":       "Namespace",
+		"ownerGroup":             "Group",
+		"ownerMembership":        "GroupMembership",
+		"editorGroup":            "Group",
+		"editorMembership":       "GroupMembership",
+		"viewerGroup":            "Group",
+		"viewerMembership":       "GroupMembership",
+		"referenceGrant":         "ReferenceGrant",
+		"ownerBinding":           "RoleBinding",
+		"ownerAPIBinding":        "RoleBinding",
+		"editorAPIBinding":       "RoleBinding",
+		"viewerAPIBinding":       "RoleBinding",
+		"editorBinding":          "RoleBinding",
+		"ownerTelemetryBinding":  "RoleBinding",
+		"editorTelemetryBinding": "RoleBinding",
+		"viewerTelemetryBinding": "RoleBinding",
+		"projectConfigMap":       "ConfigMap",
+		"writesIdentity":         "ClusterRole",
+		"writesBinding":          "RoleBinding",
+		"writesGroupGrant":       "GroupGrant",
+		"resourceQuota":          "ResourceQuota",
+		"limitRange":             "LimitRange",
+		"databaseCallers":        "AuthorizationPolicy",
+		"otherProjects":          "AuthorizationPolicy",
+		"kubectlGroupGrant":      "GroupGrant",
+		"kubectlIdentity":        "ClusterRole",
 		// marina names holos-broker: each root binds the broker's seeding
 		// role in its namespace.
 		"seedBinding": "RoleBinding",
@@ -922,6 +925,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's member role to the owner group", roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to the editor group", roleBinding("acme-editors-telemetry", "telemetry-member", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of the telemetry's viewer role to the viewer group", roleBinding("acme-viewers-telemetry", "telemetry-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's viewer role to the viewer group", roleBinding("acme-viewers-holos-api", "holos-api-viewer", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role to the owner group", roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
@@ -975,6 +981,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the Holos API's admin role to its viewers", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of the Holos API's admin role of another name", children, roleBinding("acme-owners", "holos-api-admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of admin by the Holos API binding's name", children, roleBinding("acme-owners-holos-api", "admin", "oidc:/projects/acme/roles/owner")},
+		{"RoleBinding of the telemetry's member role to its viewers", children, roleBinding("acme-viewers-telemetry", "telemetry-member", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of the telemetry's member role to another project's group", children, roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of the telemetry's member role of another name", children, roleBinding("acme-owners", "telemetry-member", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API server's role", children, roleBinding("acme-owners-holos-api", "holos-api", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of edit", children, roleBinding("acme-owners", "edit", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant of a ProjectClaim's name", children, referenceGrant("project-acme", "acme", "default", "Group", "GroupMembership")},
@@ -1130,6 +1139,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	ab := child(roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
 	setLabel(ab, "kro.run/instance-namespace", "acme")
 	do("KRO binds the Holos API's admin role for another instance", "POST", ab, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	tb := child(roleBinding("acme-owners-telemetry", "telemetry-member", "oidc:/projects/acme/roles/owner"), "HolosAgent", "acme")
+	setLabel(tb, "kro.run/instance-namespace", "acme")
+	do("KRO binds the telemetry's member role for another instance", "POST", tb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)
