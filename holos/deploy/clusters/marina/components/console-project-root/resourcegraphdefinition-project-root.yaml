@@ -13,6 +13,7 @@ spec:
             metadata:
                 annotations:
                     console.holos.run/after-atespace: ${atespace.metadata.name}
+                    holos.run/approved-hosts: ${schema.spec.?approvedHosts.orValue([]).join(',')}
                     holos.run/description: ${schema.spec.?description.orValue('')}
                     holos.run/display-name: ${schema.spec.?displayName.orValue('')}
                     holos.run/enabled-capabilities: ${schema.spec.?enabledCapabilities.orValue([]).join(',')}
@@ -566,6 +567,7 @@ spec:
         plural: projectroots
         scope: Cluster
         spec:
+            approvedHosts: '[]string | maxItems=100 description="The hosts outside the cluster that the project''s owners approved, each for one app or agent as kind/name/host, sorted, each once: set by the platform broker alone, from the console."'
             deleteAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets."'
             description: 'string | maxLength=500 description="What the project is for, in its owners'' words: set by the platform broker alone, from the console."'
             displayName: 'string | maxLength=63 description="The project''s name for people, one line: set by the platform broker alone, from the console."'

@@ -106,12 +106,13 @@ pins: marina: {
 	// projects, with the lists and forms the console draws, and the
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
-	// project's owners enabled, and sends the console only
-	// what its allowlist allows
+	// project's owners enabled, and which hosts outside the cluster they
+	// approved, but for the ones that outsideHosts denies, and sends the
+	// console only what its allowlist allows
 	// (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.28.0"
-		digest:  "sha256:fb969680ac0574331c1e41e1ef1420c7d48a7976b4477ac8d5447a875ab5e8dd"
+		version: "0.29.0"
+		digest:  "sha256:ae7d010a2fca984f964eb2c2049bb5451a38c7fb44a340b2dcf7b3c767292c2f"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
