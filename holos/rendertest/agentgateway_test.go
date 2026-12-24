@@ -404,6 +404,49 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 		}
 	}
 
+	// A kagent agent's token is in x-api-key, in place of a key, and is for kagent's
+	// own service too (ModelConfigs).
+	agent := func(headers map[string]string) int {
+		body, _ := json.Marshal(map[string]any{"model": model.Name, "max_tokens": 1, "messages": []map[string]string{{"role": "user", "content": "canary-prompt"}}})
+		req, err := http.NewRequest("POST", url+messages, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("content-type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	both := mint(actor, own(project, "aud", append(slices.Clone(auth.Audiences), "kagent-agent-info")))
+	if code := agent(map[string]string{"x-api-key": both}); code != 200 {
+		t.Errorf("an agent's token in x-api-key: %d", code)
+	} else if seen := <-got; seen.Get("x-api-key") != realKey {
+		t.Errorf("the provider got the key %q", seen.Get("x-api-key"))
+	} else {
+		for name, values := range seen {
+			if strings.Contains(strings.Join(values, ""), both) {
+				t.Errorf("the provider got the agent's token in the header %s", name)
+			}
+		}
+	}
+	for name, headers := range map[string]map[string]string{
+		"no token":                             {},
+		"a key":                                {"x-api-key": "sk-ant-key"},
+		"an agent's token for another service": {"x-api-key": mint(actor, own(project, "aud", []string{"kagent-agent-info"}))},
+		"a good token in the header of another client": {"authorization": "Bearer " + both},
+		"a bad token beside a good one":                {"x-holos-actor": "x", "x-api-key": both},
+	} {
+		if code := agent(headers); code != 401 {
+			t.Errorf("%s: %d, want 401", name, code)
+		}
+	}
+
 	worker := map[string]string{"atespace": project, "actorName": "web"}
 	for _, x := range []struct {
 		name, token, path, model string

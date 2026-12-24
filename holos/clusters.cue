@@ -2159,8 +2159,10 @@ clusters: marina: {
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
-				// The previews of Onyx: its recipe names the model.
-				"tax-assistant": ["claude-haiku-5-5"]
+				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
+				// of the stack priya-items (docs/claude-agent-stack.md): kagent's Claude
+				// harness calls no model but the one that its tools layer names.
+				"tax-assistant": ["claude-haiku-5-5", "claude-sonnet-5-5"]
 			}
 			limits: {
 				requestsPerMinute: 60

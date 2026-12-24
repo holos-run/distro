@@ -122,8 +122,9 @@ func TestClaudeKinds(t *testing.T) {
 // writes (project and instance, the parameters by the Kind's names, the
 // agent's layers by role); every child is named for the graph in its own
 // namespace; the agent's endpoint is its A2A Service in the namespace; the
-// tools layer's Role gets the two Secrets its parameters name; and the
-// guard's children are exactly the definitions'.
+// tools layer's ModelConfig names the model gateway and no key, and its Role gets
+// the one Secret that the graph uses; and the guard's children are exactly the
+// definitions'.
 func TestClaudeGraphDefinitions(t *testing.T) {
 	dir := filepath.Join(holosAPITrees(t), "marina", "components", "holos-api")
 	kinds := map[string]map[string]any{}
@@ -239,8 +240,12 @@ func TestClaudeGraphDefinitions(t *testing.T) {
 	}
 
 	tools := claudeChildren(t, readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-holos-api-claude-tools.yaml")))
+	const gateway = "agentgateway.agentgateway.svc.cluster.local"
+	if got, want := asJSON(tools["modelConfig"]["spec"]), `{"actorJwt":{"audiences":["`+gateway+`","kagent-agent-info"]},"anthropic":{"baseUrl":"http://`+gateway+`"},"model":"${schema.spec.parameters.model}","provider":"Anthropic"}`; got != want {
+		t.Errorf("the ModelConfig is %s, want %s", got, want)
+	}
 	rule := tools["roleCredentialReader"]["rules"].([]any)[0].(map[string]any)
-	if fmt.Sprint(rule["resourceNames"]) != "[${schema.spec.parameters.anthropicSecret} ${schema.spec.parameters.githubSecret}]" || fmt.Sprint(rule["verbs"]) != "[get]" {
+	if fmt.Sprint(rule["resourceNames"]) != "[${schema.spec.parameters.githubSecret}]" || fmt.Sprint(rule["verbs"]) != "[get]" {
 		t.Errorf("the credential reader's rule is %v", rule)
 	}
 	subjects := tools["roleBindingCredentialReader"]["subjects"].([]any)
@@ -286,7 +291,7 @@ func claudeObject(t *testing.T, tmpl map[string]any, kind string, names map[stri
 
 // TestClaudeGuardCEL evaluates holos-api's graph guard against what KRO
 // writes for the Claude graphs: every child as the definitions render it is
-// admitted; the tools' Role with another verb or a third Secret, its
+// admitted; the tools' Role with another verb or a second Secret, its
 // RoleBinding to another subject, a child of another name, a Role written
 // for a workspace graph, and a child in another namespace are refused.
 func TestClaudeGuardCEL(t *testing.T) {
@@ -330,11 +335,11 @@ func TestClaudeGuardCEL(t *testing.T) {
 	tools := objects["claude-tools"]
 	role := deepCopy(t, tools["roleCredentialReader"])
 	role["rules"].([]any)[0].(map[string]any)["verbs"] = []any{"get", "list"}
-	refused("the credential reader that lists", role, "gets one or two Secrets by name alone")
+	refused("the credential reader that lists", role, "gets one Secret by name alone")
 	role = deepCopy(t, tools["roleCredentialReader"])
 	rule := role["rules"].([]any)[0].(map[string]any)
 	rule["resourceNames"] = append(rule["resourceNames"].([]any), "another")
-	refused("the credential reader of three Secrets", role, "gets one or two Secrets by name alone")
+	refused("the credential reader of two Secrets", role, "gets one Secret by name alone")
 	binding := deepCopy(t, tools["roleBindingCredentialReader"])
 	binding["subjects"].([]any)[0].(map[string]any)["name"] = "default"
 	refused("the credential reader bound to another ServiceAccount", binding, "binds its Role "+claudeGraphFixture+"-credential-reader to ate-system/k8s-credential-provider alone")

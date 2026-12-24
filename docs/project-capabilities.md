@@ -409,6 +409,34 @@ API, such as files and batches, belongs to the whole account, and is refused.
 `/v1/messages/count_tokens` is refused too, since it sends the whole prompt and the
 gateway does not mask it.
 
+**An agent of kagent** uses the same gateway, without a `ModelAccess`. A project that is
+in `offered` for `model-access` may write kagent's own `ModelConfig`, and the rules in
+`holos/components/modelconfigs.cue` let it say only this:
+
+| Field | What it may say |
+| --- | --- |
+| `provider` | `Anthropic`, the one format that the gateway serves |
+| `anthropic.baseUrl` | the gateway's address |
+| `actorJwt.audiences` | the gateway's host and `kagent-agent-info`, which is kagent's own service, and both |
+| `actorJwt.expirationSeconds` | up to 900 |
+| `model`, `stream`, and the numbers that tune a call | anything. The gateway decides which models the project may use |
+
+Every other field is refused, and the refusal says what to write instead: a key or a
+Secret, the token of a person, headers, TLS settings, and use by other projects. The
+rules hold for kagent's page too, and for the Holos API's Claude kinds. A `ModelConfig`
+from before the rules keeps working until someone changes it.
+
+Substrate puts the agent's token in `x-api-key`, where the provider's client has its key.
+The gateway reads it there, and puts the real key in its place. The agent never has
+either one.
+
+`ModelConfigs.formats` lists the formats. To add one, first let the gateway serve and
+mask it, and give its provider that `format` (`AgentGateway.providers`). Then add an
+entry: kagent's name for the provider, and the field that has the address.
+
+List the model that the `ModelConfig` names for the project. kagent's Claude harness calls
+no other one, also not for its helpers.
+
 **What is masked.** Before a prompt goes to the provider, the gateway takes these
 numbers out, for every project. No project can turn it off.
 
@@ -534,6 +562,7 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | What you see | Look at |
 | --- | --- |
 | `Failed`, `ProviderNotOffered` or `ProjectNotAllowed` | `capabilities: models` of the cluster |
+| An agent does not answer | the gateway's log, by `holos.project` and the status: 401 for a wrong audience, 403 or 404 for a model that is not listed, 400 for an image or a tool of the provider |
 | The app gets 401 | the workload does not name the connection in its spec, or it uses another address |
 | The app gets 403 | the project is not listed for the model, or the path is not one of the two |
 | The app gets 400, and the error names an image, a file, a tool or a field | What is refused, above. `holos.refused` in the gateway's log has the reason |
