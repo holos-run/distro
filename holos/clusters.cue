@@ -2308,10 +2308,6 @@ clusters: marina: {
 				// harness calls no model but the one that its tools layer names.
 				"tax-assistant": ["claude-haiku-5-5", "claude-sonnet-5-5"]
 			}
-			// For the test of the masks alone, and taken out after it
-			// (milestone-a-prompt-leaves-with-its-numbers-masked,
-			// Model_Use_Within_Bounds).
-			unread: "tax-assistant": files: true
 			limits: {
 				requestsPerMinute: 60
 				tokensPerMinute:   200000
