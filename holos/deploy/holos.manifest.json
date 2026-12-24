@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b131c62521f399e10a8de707a1ea923eb021b9f2a0e122801e1804d5bfb28a30",
+  "tree": "29d39e2136efa750c90105259e152dafd9dee5493c49b54a30fab9ac3cbd55e5",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -14910,7 +14910,7 @@
     {
       "path": "clusters/marina/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "79cba668b227f57cabad43b60bf4067d754ca7895121833abc81549d6225a197"
+        "sha256": "bcf32561648e850d71a6abba074e398f291b04638947dbc2775aee8d9c3732eb"
       },
       "component": "marina:outside-hosts",
       "task": "marina:outside-hosts:slice"
