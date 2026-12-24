@@ -21,6 +21,8 @@ import (
 //     egress gateway takes away the header tokenHeader that the app may have set,
 //     and puts there the token that Substrate signs for the actor, for host alone
 //     and for five minutes.
+//     A kagent agent of a project needs neither: its ModelConfig names host, and
+//     Substrate puts its token in x-api-key, in place of a key (ModelConfigs).
 //  3. This gateway checks the token: Substrate's signature (Substrate.issuer), the
 //     audience host, and that it is an actor's. A token that Substrate signs for a
 //     worker on an actor's behalf is refused. The project is the actor's atespace.
@@ -44,9 +46,12 @@ AgentGateway: {
 	host: "\(name).\(namespace).svc.\(Cluster.network.dnsDomain)"
 	port: 80
 
-	// tokenHeader is the header that has the actor's token (internal/egress of
-	// holos-run/capabilities).
+	// tokenHeader is the header that has the token of a Workload's actor
+	// (internal/egress of holos-run/capabilities). agentHeaders are those that have the
+	// token of an agent: kagent has it put where the provider's client puts its key
+	// (ModelConfigs). The gateway reads the first of them all that is there.
 	tokenHeader: "x-holos-actor"
+	agentHeaders: ["x-api-key"]
 
 	// ports are the container's. ready is not open to the mesh, and metrics is open
 	// to metricsReader alone.
@@ -78,13 +83,16 @@ AgentGateway: {
 	// that a project may call. The key opens more of the API than that, such as
 	// files and batches, which are the whole account's and not a project's. The path
 	// /v1/messages/count_tokens stays closed: it sends the whole prompt, and the
-	// gateway does not mask it.
+	// gateway does not mask it. format is the API format that it speaks, by which a
+	// kagent agent finds it (ModelConfigs.formats).
 	providers: [string]: {
+		format: #ModelFormat
 		secret: string
 		key:    string
 		paths: [string, ...string]
 	}
 	providers: anthropic: {
+		format: "anthropic"
 		secret: "anthropic-api-key"
 		key:    "ANTHROPIC_API_KEY"
 		paths: ["/v1/messages", "/v1/models"]
@@ -181,7 +189,7 @@ AgentGateway: {
 				policies: {
 					jwtAuth: {
 						mode: "strict"
-						location: header: name: tokenHeader
+						location: expression: "default(" + strings.Join([for H in list.Concat([[tokenHeader], agentHeaders]) {"request.headers[\(json.Marshal(H))]"}], ", ") + ")"
 						issuer: Substrate.issuer
 						audiences: [host]
 						jwks: url: "\(Substrate.issuer)/openid/v1/jwks"
@@ -214,8 +222,8 @@ AgentGateway: {
 						authorization: rules: [{
 							require: "\(Project) in \(json.Marshal([for NAME, L in By if list.Contains(L, MODEL) {NAME}]))"
 						}]
-						// Not authorization or x-api-key: the gateway replaces them
-						// with the key, and this runs before that.
+						// Not authorization or x-api-key, which can have an agent's token:
+						// the gateway replaces them with the key, and this runs before that.
 						requestHeaders: remove: [tokenHeader, "cookie"]
 						transformation: {
 							for F, E in ModelMasks.transformation if F != "messages" {(F): E}
