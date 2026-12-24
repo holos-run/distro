@@ -228,6 +228,12 @@ import (
 	ValidatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 
+	// The admission policies that change what is written, of the
+	// provides-labels component, at the version Kubernetes 1.36 made GA.
+	// Cluster-scoped; no generated CUE schema here.
+	MutatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
+	MutatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
+
 	// KRO's ResourceGraphDefinition, the version KRO 0.10 serves
 	// (components/kro). Cluster-scoped; metadata is opened for its labels.
 	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}

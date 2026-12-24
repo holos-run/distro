@@ -318,6 +318,12 @@ registryLevels: [
 		// artifact drops invalid resources silently, nor of secrets-manager,
 		// which comes too late.
 		{name: "management-namespaces", priority: "important"},
+		// provides-labels is the admission policies that label what a project
+		// makes with what it provides (Provides, components/provides.cue). It
+		// needs nothing before it: a policy of a kind that is not there yet waits
+		// for it. It comes ahead of every project, so that the first object of
+		// one gets its label.
+		{name: "provides-labels", priority: "important"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and

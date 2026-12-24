@@ -1183,6 +1183,7 @@ entries have no hand step.
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
+| `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
 | `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, from the ConfigMap `start` the component renders (`components/start`) |
@@ -6993,6 +6994,23 @@ limits on what a project may write in it too. `rules` of the same definition
 sets them, and makes the project roles of the kind
 ([docs/upstream-kinds.md](../docs/upstream-kinds.md), with a list to follow for
 each kind).
+
+### What a resource provides
+
+A project finds what it has by a label that names no product:
+
+```bash
+kubectl get clusters.postgresql.cnpg.io -l provides.holos.run/postgres
+```
+
+`Provides` (`components/provides.cue`) is the map of kinds to labels. A kind's
+definition has the label of each thing that the kind can provide, from the
+component that installs it. The policies of the `provides-labels` component add
+the labels to each object that a project makes, take away one that is not true,
+and refuse them on every other kind. An object that a controller or KRO made is
+not labelled. [docs/upstream-kinds.md](../docs/upstream-kinds.md), Label what it
+provides, says how to add a kind, and how to label the objects that are there
+already.
 
 ### KRO
 
