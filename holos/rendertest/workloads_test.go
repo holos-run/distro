@@ -107,6 +107,10 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		}
 		denied, one, logs, client := false, false, false, false
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
+			// The program that connects repositories is another one, beside the gate.
+			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") {
+				continue
+			}
 			switch o["kind"] {
 			case "AuthorizationPolicy":
 				denied = field(o, "metadata", "namespace") == "substrate-shim" && field(o, "spec", "action") == "DENY" &&

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "a8c3f25efd2c05a8aa6acc6c86fa62a8c3714c2d64ac4f63917d3bbbea55fa3e",
+  "tree": "e203ff3a6efe67274f180d2c3bb83b14752f90372e6acfdb4e95b18b801a1143",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9710,7 +9710,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "bdbfbd68547962bf71554b10f561db7e10c31f66c8dbcad79ba42508ded17b20"
+        "sha256": "ad57f4a1223ffb1fef46a17a91e4cd889a9610724a1befc02fdf78fbf77c02dc"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9726,7 +9726,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "fb6f651055b977a568c7fa0d189fbbf33c1fb0b6db04897571335a56b08e3e10"
+        "sha256": "a498b7983822aa421fec091a264839f4ae0bbcc4e25bcfbf36cd29820cb0feb6"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10678,7 +10678,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "50a28241fd87eda775b5d128a88063d7739c23983af5a8e3786a65d654deba5e"
+        "sha256": "33b508d40cf91c359d8ce44d0dc95c5fb7c79299b31ef6d06f6130fe63535ec6"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13550,7 +13550,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "7cb19a448899f3022586a27c7b63e8770b3fa7cd7d92f004917dde6f2e7b58c1"
+        "sha256": "6aaf89ea844326904a50eff792bde30d554f355f2efec6a71f33a033e4202d67"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13702,7 +13702,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "0cb27e0303db1ac584e139f55f9ec992923ddd5eed780f94da771b85d91c7d43"
+        "sha256": "1f0c83024c440fbf6981a6194f0edda42053cb3102c22de85b42ce39c268910b"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -13718,7 +13718,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "7263a8eb91555043790d41aaca6a86894c59498a83fe44850a4ff7c8cf62a88e"
+        "sha256": "14c1eb431d24554c48662f838f44186635f41f1f9e22c10fd6880baf84a11c4e"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -17086,7 +17086,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "90a97f96f9dbcba12d1eb80b4043fc5576081e82ccc4b57481757e28d15cbed4"
+        "sha256": "31256f7ad19df277c0ac5d6321dae22e4beccd30f52de0a8cc79f74e4105cd23"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17231,6 +17231,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-controller.yaml",
       "digest": {
         "sha256": "2635c90249f704001ad83fbbb4e00b383b21408cd8b16a4ad4e3ba331681785a"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-repositories.yaml",
+      "digest": {
+        "sha256": "6a6b589a17259d20dd38bb0e0b4bd1c7fa888bd8e4123d32ae9bf1071e7cf478"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -17710,7 +17718,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "8b0fbb9d01262da1ca5012913951b359dadfd02fed5ac7e54fed97ee57e117fa"
+        "sha256": "58b6a29f7b7b590bc89769a708172ac940f4d62c8ba3f0397d24e5da86aa38f0"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -18070,7 +18078,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writers.yaml",
       "digest": {
-        "sha256": "0b26170c795ffcc3092caf42493004e48c623abe75b96a0ea0620c35c34650a7"
+        "sha256": "4d744139b723a69cdc272664d18dd303d6208dd1a9229fae97379dfe40c10ec3"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -18078,7 +18086,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/validatingadmissionpolicy-delegated-form-writes.yaml",
       "digest": {
-        "sha256": "00f11d4a993ad3a6fbc206125815a0630aa6f5dc15b83791bc36d5f74f9569b7"
+        "sha256": "db45251b0a45b582e1d4026986c3afd8440abf7552ea0906e99a511d417071d9"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -22518,7 +22526,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "cecb331a041f9e3c4da9b6b892c1367ea11198449b28c64c9eb4d9e4bb6e6c35"
+        "sha256": "be3140e9b5a0e47a92c013847a2d2ec725be069accf49620eae839e46eae7e8a"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -22534,7 +22542,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "3b88e484bc96f20630077e32d293f954eed08629b79b796dec67bafc18b910c1"
+        "sha256": "78ea061af136b4c04da04e6f868b6f10843d17200f901f9c3d91707001edc550"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
