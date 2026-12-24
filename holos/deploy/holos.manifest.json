@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "a6baeeaa71ec2ef26c45f54b817c59543fae57bd35990b456c3865769a5392f2",
+  "tree": "0999a31c559245832bc88e8eefe58f92398cf6f05407989b7af7ca037eab92cf",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10030,7 +10030,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "3d3bca8d37c622cb285d73d4a5aad45f3bdddd00579a19cb1dec20967d572245"
+        "sha256": "9332332a145ecd54d7614eb0afae11ee45a9e91c1f1e04425632da3bf97fe58a"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10038,7 +10038,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-applications.yaml",
       "digest": {
-        "sha256": "ebfa32a0e9ce7f307bd1430b89c6e47beeb5a62bc2737ee57d877368ddd36ab2"
+        "sha256": "107ea7e9058ea6a9c2b543e238b0f52440088c304216c04368f1d56abb7f2a03"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10062,7 +10062,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-git-writes.yaml",
       "digest": {
-        "sha256": "fd6b75e816ec4cad91f96ed13f8f1c66953de20a410c349a65150992c016bb74"
+        "sha256": "3f27084564a534605895f20c68cef83ad6a9bc43c8627e5cdba88160d3c41330"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -13790,7 +13790,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "308c79a52f7e1e42d66f4a2cb7699ec92951e21c14a010baf413ceb7b98b08ad"
+        "sha256": "1801af82b77453ee044053da9768921c28d6ffbb52680b6ca6c9150999de5257"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13814,7 +13814,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "1d36472e0aee310eadb67fc57f088e06e180ae5e239360a18a85c034148efaae"
+        "sha256": "5f2efb94da3844c817af7fb7bfcd6151badefe40aa07968ed236f3f3efe9b5d0"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -14910,7 +14910,7 @@
     {
       "path": "clusters/marina/components/kyverno/validatingadmissionpolicy-trusted-application-sources.yaml",
       "digest": {
-        "sha256": "b905a0865e2f28deebc159657d5d355fae6221214766ac3d3f88e947f90949d9"
+        "sha256": "d3a820308b051cbea2c0a04a5a7d495abfc965ea4fa1147ab1921bd3b9d5a83e"
       },
       "component": "marina:kyverno",
       "task": "marina:kyverno:slice"
@@ -24030,7 +24030,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "b4c88201640022dbb7bcec1c165655f5ee086c5411a94ed1e60bf96e503f954e"
+        "sha256": "8cd6f80dec9addfbb74f568214d3c68e80eace4360895e82b6d3aff9b72091d3"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24038,7 +24038,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-applications.yaml",
       "digest": {
-        "sha256": "ebfa32a0e9ce7f307bd1430b89c6e47beeb5a62bc2737ee57d877368ddd36ab2"
+        "sha256": "107ea7e9058ea6a9c2b543e238b0f52440088c304216c04368f1d56abb7f2a03"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26606,7 +26606,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "22a4a50d898e11871c0fef8fe92fb6365a48e73b31d0674dec9e4f1a1ff53e8f"
+        "sha256": "8fa91d4e2e891a05801c45c0fa0374f86d4b46eb9d014e0e4fc7c78487072813"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"

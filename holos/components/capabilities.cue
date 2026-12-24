@@ -242,6 +242,15 @@ Capabilities: {
 	//   - settings are the limits, from clusters.cue (previews: connect). projects are
 	//     those that have the URLs a preview needs: they may use previews and
 	//     workloads, and are claims (atespaces).
+	//   - sync gives Argo CD the repositories that a project connected
+	//     (ProjectRoot.git), on a cluster with console projects. The program writes
+	//     their exact addresses into the project's AppProject, and for each a Secret
+	//     with a token that reads that repository alone and lives for an hour, which
+	//     Argo CD uses for that AppProject alone. A cluster that names no project
+	//     repository still has it, with an empty list, so that what was there goes
+	//     away. claims are the projects whose AppProject the program makes itself.
+	//     sync.guard is the policy that holds it to those objects: it may write
+	//     Secrets in Argo CD's namespace, and read none.
 	repositories: {
 		enabled: [if Enabled if previews.enabled {Cluster.pins.capabilities.repositories != _|_}, false][0]
 
@@ -261,6 +270,14 @@ Capabilities: {
 			name: "\(repositories.name)-session-keys"
 			keys: ["current", "previous"]
 			dir: "/var/run/capabilities/session-keys"
+		}
+		sync: {
+			enabled:      repositories.enabled && ProjectRoot.enabled
+			namespace:    ArgoCD.namespace
+			guard:        "\(name)-sync"
+			role:         "\(name)-sync"
+			secretPrefix: "project-repository-"
+			claims: list.SortStrings([for NAME, _ in clusterProjects[Cluster.name] {NAME}])
 		}
 		tokens: {
 			name:      "capabilities-repository-tokens"
@@ -287,6 +304,13 @@ Capabilities: {
 			settings: {
 				for K, V in Cluster.capabilities.previews.connect if K != "clientID" {(K): V}
 				"projects": [for NAME, _ in atespaces if _mayPreview[NAME] != _|_ {NAME}]
+				if sync.enabled {
+					"sync": {
+						"repositories": ProjectRoot.git.repositories
+						claims:         repositories.sync.claims
+						kinds:          ProjectRoot.git.whitelist
+					}
+				}
 			}
 			_mayPreview: {
 				let O = Cluster.capabilities.offered["pull-request-previews"]

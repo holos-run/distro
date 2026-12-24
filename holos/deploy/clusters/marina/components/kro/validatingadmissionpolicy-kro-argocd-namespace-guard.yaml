@@ -35,15 +35,17 @@ spec:
       belongs to ProjectRoot '' + request.namespace + '', a console project, and KRO
       manages; a CUE claim of the same name cannot write in it, and Argo CD may not
       '' + request.operation.lowerAscii() + '' it. From git it may write the kinds
-      capabilities.holos.run/temporalnamespaces, console.holos.run/holosagents alone
-      there (docs/project-git.md). Rename the claim, or have the project released
+      apps/deployments, capabilities.holos.run/temporalnamespaces, console.holos.run/holosagents,
+      capabilities.holos.run/workloads, capabilities.holos.run/databases, capabilities.holos.run/caches,
+      capabilities.holos.run/buckets, capabilities.holos.run/searchindexes, capabilities.holos.run/modelaccesses
+      alone there (docs/project-git.md). Rename the claim, or have the project released
       first.'''
     reason: Forbidden
   variables:
   - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
     name: nsLabels
   - expression: request.?subResource.orValue('') == '' && (request.resource.group
-      + '/' + request.resource.resource in ["capabilities.holos.run/temporalnamespaces","console.holos.run/holosagents"]
+      + '/' + request.resource.resource in ["apps/deployments","capabilities.holos.run/temporalnamespaces","console.holos.run/holosagents","capabilities.holos.run/workloads","capabilities.holos.run/databases","capabilities.holos.run/caches","capabilities.holos.run/buckets","capabilities.holos.run/searchindexes","capabilities.holos.run/modelaccesses"]
       || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io'
       && request.resource.resource == 'applications'))
     name: fromGit

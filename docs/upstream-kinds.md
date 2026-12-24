@@ -153,13 +153,15 @@ to its own `admin`, `edit` and `view`, which a project's owners, editors and vie
 
 ### 5. Let a project keep it in Git
 
-There are two forms of project, and each has its own list:
+There are two ways, and each has its own list:
 
-- **A project that is claimed in Git** may hold the kinds of `#ProjectKinds`
-  (`holos/manifests.cue`). Add the kind with its group and the reason. Give it an entry in
-  `holos/resources.cue`, or the render does not take it.
-- **A project that is claimed in the console** may hold the kinds of `Contracts` that say
-  `git: true`. Declare the kind in the component that installs it, on the clusters that have it:
+- **The manifests of a claim**, in the platform's own repository, may hold the kinds of
+  `#ProjectKinds` (`holos/manifests.cue`). Add the kind with its group and the reason. Give it
+  an entry in `holos/resources.cue`, or the render does not take it.
+- **A project's own repository**, for both forms of project
+  ([Keep a project's resources in git](project-git.md)), may hold the kinds of `GitKinds`
+  (`holos/components/console-project-root.cue`). Those of `Contracts` that say `git: true` are
+  in it. Declare the kind in the component that installs it, on the clusters that have it:
 
   ```cue
   Contracts: Widget: {
@@ -171,7 +173,8 @@ There are two forms of project, and each has its own list:
   ```
 
   A kind in `Contracts` is written from the console by a project's owners alone, so a form
-  of the console for editors does not write it.
+  of the console for editors does not write it. For a kind that editors write, add an entry to
+  `GitKinds` itself, with its `group`, `resource` and `kind`, and none to `Contracts`.
 
 Argo CD writes with rights of its own. So `git: true` is safe only when the rules stop
 everything that the project's owners may not do themselves. A refusal shows in the Application as a failed sync,

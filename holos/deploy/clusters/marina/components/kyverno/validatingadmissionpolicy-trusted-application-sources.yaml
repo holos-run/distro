@@ -80,7 +80,7 @@ spec:
       Direct pin)'''
     reason: Forbidden
   variables:
-  - expression: (request.namespace != 'argocd' && namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('')
+  - expression: (request.namespace != 'argocd' && namespaceObject.metadata.?labels[?'holos.run/project'].orValue('')
       == request.namespace && object.spec.project == 'project-' + request.namespace)
     name: fromGit
   - expression: '(has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)
