@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    name: telemetry-reader-capability
+    namespace: holos-api
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: telemetry-reader-capability
+subjects:
+    - kind: ServiceAccount
+      name: telemetry-reader
+      namespace: telemetry-reader

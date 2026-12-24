@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+    name: telemetry-reader
+    namespace: telemetry-reader
+spec:
+    ingress:
+        - ports:
+            - port: kube
+              protocol: TCP
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                    kubernetes.io/metadata.name: monitoring
+              podSelector:
+                matchLabels:
+                    app.kubernetes.io/name: prometheus
+          ports:
+            - port: metrics
+              protocol: TCP
+    podSelector:
+        matchLabels:
+            app.kubernetes.io/name: telemetry-reader
+    policyTypes:
+        - Ingress
