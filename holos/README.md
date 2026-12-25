@@ -1677,14 +1677,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
   three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-<<<<<<< HEAD
-  the dashboards (below), since a viewer has no `kubectl`. Both may read the
-  project's dashboards and data sources. Neither role
-=======
-  the dashboards to come. A viewer who has `kubectl` (Viewers in Kubernetes,
+  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
   below) reads the logs of what runs now with `kubectl logs` and
-  `workloads/log`, and not the history here. Neither role
->>>>>>> origin/main
+  `workloads/log`, and not the history here. Both may read the project's
+  dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
   right to the whole cluster.
