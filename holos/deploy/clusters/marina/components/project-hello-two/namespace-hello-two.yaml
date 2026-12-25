@@ -3,7 +3,7 @@ kind: Namespace
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-3"
-        holos.run/production-source: https://github.com/holos-run/git-sync-test production-check production-check
+        holos.run/production-source: https://github.com/holos-run/production-check main deploy
     labels:
         ate.dev/api-access: "true"
         holos.run/project: hello-two

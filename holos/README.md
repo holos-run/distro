@@ -6305,8 +6305,9 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `kagent`; a claim's are in its namespace, made by its owners and editors
   (`docs/item-agent.md` is an example), on the claim's own worker pool
   (`Kagent.pools`). Where any claim opts in, as tax-assistant does on
-  marina, only the platform's owners and those claims' owners and editors may
-  log in, the authorizer gives each claim's groups its namespace alone, and
+  marina, the authorizer gives each claim's groups its namespace alone, where its
+  viewers talk to the agents and change nothing
+  ([Agents in a project](../docs/project-agents.md)), and
   `kagent`'s own namespace is closed to them: it has no default ModelConfig,
   no Anthropic key and no tool server, so marina's kagent runs no agent of the
   platform's there (`Closed`, `components/kagent/kagent.cue`). The tool server's subchart is
@@ -7820,8 +7821,17 @@ private CA, The realm and Logging in with kubectl.
           actorJwt: {audiences: [temporal-test], expirationSeconds: 300}
   ```
 
+  capabilities-controller writes this rule for a `Workload` that names its
+  project's `TemporalNamespace` ([Apps that start workflows](../docs/project-capabilities.md#apps-that-start-workflows)).
+
   This needs the server
   `1.33.0-holos.1` or later, and cue vet refuses an older pin.
+- **Who did it.** On an instance for projects, `frontend.enablePrincipalPropagation`
+  writes who started, signalled or ended a workflow into its history. From
+  `1.33.0-holos.2` on, the frontend also logs one line, `audit`, for each call that
+  changes something and for each refused one (`images/temporal-server/audit.go`),
+  which outlives the history. Both have the subject of the token: an app's actor, a
+  worker's ServiceAccount, or the ID of a person's account in the realm.
 - **What the two reserve.** Each server Deployment reserves 20m of CPU and
   64 MiB (history 192 MiB), and the database 50m and 256 MiB: 170m and 800 MiB
   an instance, with the UI and the admin tools, and 10m and 64 MiB more for the

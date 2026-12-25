@@ -42,7 +42,8 @@ kubectl -n my-project wait cluster.postgresql.cnpg.io/my-db --for=condition=Read
   also has the CA's private key, so mount `ca.crt` alone.
 - The label `provides.holos.run/postgres` is on each server. The platform sets it.
 
-Only pods and `Workload`s of the project reach it.
+Only pods and `Workload`s of the project reach it. Anything else gets `server closed the connection
+unexpectedly`, and so does a pod that starts before the server is ready: have the app try again.
 
 ## Connect from a Deployment
 
@@ -120,11 +121,10 @@ spec:
 ```
 
 - The names begin with that of the connection, in capitals. They are `$(DB_HOST)`, `$(DB_PORT)`, `$(DB_DATABASE)`,
-  `$(DB_USERNAME)`, `$(DB_PASSWORD)` and `$(DB_CA_CRT)`. There is no URI: the one in the Secret has a
-  host that a `Workload` cannot find.
+  `$(DB_USERNAME)`, `$(DB_PASSWORD)` and `$(DB_CA_CRT)`. The `uri` of the Secret does
+  not work here.
 - A `Workload` cannot mount a Secret, so the command writes the certificate to a file.
-- TLS has to begin with the first byte: `sslnegotiation=direct`, which needs libpq 17 or later. A driver
-  without it cannot connect from a `Workload`.
+- TLS has to begin with the first byte: `sslnegotiation=direct`, which needs libpq 17 or later.
 - The login is that of `my-db-app`, or of the Secret that `bootstrap` names. For another login (below),
   take the user and the password from its Secret, and the rest from the connection:
 
@@ -135,7 +135,9 @@ spec:
               valueFrom: {secretKeyRef: {name: my-db-writer, key: password}}
 ```
 
-- The `Workload` waits until the server is ready, and its `.status.message` says what is wrong.
+- The `Workload` waits until the server is ready, and its `.status.message` says what is wrong. It does
+  not wait for a `DatabaseRole`.
+- It runs only images that the platform allows. A refusal names them.
 
 ## Add a login that writes data and cannot change the schema
 
@@ -162,7 +164,8 @@ spec:
     name: my-db-writer
 ```
 
-`status.applied` is `true` when the login is there. For one that only reads, leave out
+`status.applied` is `true` when the login is there, some seconds after the server is ready. Until then
+an app gets `password authentication failed`, so wait for it. For one that only reads, leave out
 `pg_write_all_data`. The login stays when the `DatabaseRole` is deleted, unless
 `databaseRoleReclaimPolicy` is `delete`.
 
@@ -190,8 +193,7 @@ alone.
 
 The platform picks the image. No login of an app may be a superuser. But who may run commands in the
 server's pod (`kubectl exec`) is its superuser there: do not change the server that way. The other kinds of CloudNativePG,
-such as `Pooler`, are the platform's. A refusal names each field. Tell the person what it
-says, and do not try another project.
+such as `Pooler`, are the platform's. A refusal names each field: tell the person.
 
 In a project of the Holos console, only an owner writes these two kinds.
 
@@ -203,8 +205,8 @@ A quota counts the servers and their storage, CPU and memory:
 kubectl -n my-project describe resourcequota
 ```
 
-When it is full, delete what the project does not need, or ask for more. The quota's
-annotation `holos.run/ask` says how.
+Its annotation `holos.run/restore-room` is the part kept for a restore. When the rest is full, delete
+what the project does not need, or have the limit raised: `holos.run/ask` says who does it, and how far.
 
 A server whose name begins with `db-` can be the inside of a `Database`. Leave it alone.
 

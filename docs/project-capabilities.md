@@ -782,6 +782,41 @@ the pod, which is read once and expires, so a worker must not use it.
 | Pods run, and the version does not become the current one | the log of a pod. A worker that cannot sign in polls nothing |
 | It stays `Terminating` | up to 5 minutes are normal: Temporal keeps a version until its last poll is that old. When the `TemporalNamespace` is gone, it goes at once |
 
+### Apps that start workflows
+
+An app in a [`Workload`](#workloads-on-agent-substrate) starts and signals workflows of its
+project. It names the `TemporalNamespace` in `connections`, by its name:
+
+```yaml
+connections:
+  - {name: temporal, source: {kind: TemporalNamespace, name: my-project}}
+```
+
+- **The app holds no login.** Substrate's egress gateway puts the app's own token on each call, over
+  what the app sends in `Authorization`. The template takes the address with `$(TEMPORAL_HOST)` and
+  `$(TEMPORAL_PORT)`, and the app dials it with no TLS, which the mesh adds.
+- **That address is the only way that opens.** An app that names no `TemporalNamespace` does
+  not even find the server's name.
+- **Temporal takes the token in the project's namespace alone.** The app has the role `write` there. To
+  Temporal that includes what a worker may do, but an app sleeps, so run the workers with
+  `WorkerDeployment`.
+- **Temporal records the app** as `actor/<project>/workload-<name>`: in the history of each workflow that
+  it starts or signals, and in the server's log. The log has each call that changes something and each
+  refused one, by an app, a worker or a person, a person by the ID of their account:
+
+  ```bash
+  kubectl -n temporal-test logs deploy/temporal-test-frontend | jq -cR 'fromjson? | select(.msg == "audit")'
+  ```
+
+How to connect comes from the entry of `TemporalNamespace` in the platform's map
+([Say how to connect to it](upstream-kinds.md#say-how-to-connect-to-it)).
+
+| What you see | Look at |
+| --- | --- |
+| The `Workload` waits, `WaitingForConnection` | the `TemporalNamespace`: it has to be `Ready` |
+| `Request unauthorized` | the namespace that the app names. It has to be the project's |
+| The worker says that it cannot decode the input | the key. The app has to encrypt as the worker does |
+
 ## Previews of pull requests
 
 With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app

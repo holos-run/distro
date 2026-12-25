@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // capabilityKits is what components/capability-kits.cue makes for marina from the
@@ -116,6 +118,30 @@ clusters: marina: agents: workers: projects: "big-team": 3
 	}
 	if order["EgressPolicy"] == 0 || order["EgressPolicy"] > order["Harness"] {
 		t.Errorf("the kit does not have an egress policy before its harnesses: %v", order)
+	}
+
+	// kagent's list says of such a project what its policy says of a claim: the
+	// owners and the editors change the agents, and the viewers only talk to them. A
+	// project that is released has no groups.
+	var policy struct {
+		Namespaces map[string]map[string][]string `yaml:"namespaces"`
+	}
+	config := findKind(t, committed(t, "kagent"), "ConfigMap", "kagent-authorization")
+	if err := yaml.Unmarshal([]byte(fmt.Sprint(field(config, "data", "authorization.yaml"))), &policy); err != nil {
+		t.Fatal(err)
+	}
+	roles := func(project string) map[string][]string {
+		group := func(role string) string { return "/projects/" + project + "/roles/" + role }
+		return map[string][]string{"change": {group("owner"), group("editor")}, "use": {group("viewer")}}
+	}
+	if got, want := mustJSON(t, policy.Namespaces), mustJSON(t, map[string]any{"tax-assistant": roles("tax-assistant")}); got != want {
+		t.Errorf("kagent's policy grants %s, want %s", got, want)
+	}
+	if got, want := mustJSON(t, kit.List["value"]), mustJSON(t, roles("$(project)")); got != want {
+		t.Errorf("a project is on kagent's list with %s, want %s", got, want)
+	}
+	if got := mustJSON(t, kit.List["released"]); got != "[]" {
+		t.Errorf("a released project stays on kagent's list with %s, want no groups", got)
 	}
 
 	// The controller can do in such a project what its chart's Role gives it in a

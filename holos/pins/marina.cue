@@ -158,29 +158,31 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#9:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#11:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
 	// group-to-namespace authorizer, which authorizer turns on, the check that
 	// holds an Agent whose harness does not declare approval or the tool list
 	// that it needs, or that could pass by an approval through a second server
-	// with the same address, and the list of namespaces that changes while the
-	// controller runs, which liveNamespaces turns on (docs/forks.md). Published
-	// by run 51721342686. v1.0.2 changes no
-	// Go harness, so upstream stays on v1.0.1's images.
+	// with the same address, the list of namespaces that changes while the
+	// controller runs, which liveNamespaces turns on, and the second list of
+	// groups, which viewers turns on (docs/forks.md). Published by run
+	// 51750176290. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
+	// images.
 	kagent: {
-		commit:  "43669c6d35671667d778b83a238b2ca0e6dd36d6"
-		version: "0.0.0-holos.20261225.43669c6"
+		commit:  "2c707ac2c4b5de2cea5aee445d624b433b753a6e"
+		version: "0.0.0-holos.20261225.2c707ac"
 		charts: {
-			crds:   "sha256:a4d9522cfd9752f90f86b49404e659e0d1b56e901785d8e65032a83d15f40e51"
-			kagent: "sha256:d0d967503a502b3896fba8abf55b92ef2e0887907108e2e164ae2457e98ba8de"
+			crds:   "sha256:353d764a68909e1d3f6d8bc408fb5e48d5e033a2305c9cc01a19a1f27a9a70e4"
+			kagent: "sha256:86f5125e16aceb3cc36d0ecd9ab20e0b6f112437c38b514084b12a9251553860"
 		}
 		digests: {
-			controller: "sha256:16221744b15f838054f9b294f77f78c17dce0727329a123644b8cd703a6dc9c3"
-			ui:         "sha256:4bc714ee2a81b339f1166a6a1e88ccf3d58c91ecdc66f44d2a7b2ff5653c1f94"
+			controller: "sha256:2b95db3577ad42592e354b7acbb46e29adb721e30e0cf06f02c06bbb9c262901"
+			ui:         "sha256:6a9ea617c91620b8d8f914376288db50357d3a49815e2ba6485fa3dde89204f5"
 		}
 		authorizer:     true
 		liveNamespaces: true
+		viewers:        true
 		upstream: {
 			release: "1.0.1"
 			harnesses: {
@@ -305,7 +307,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "8597f47f95dede74b3bb289bed6580324158a4c3"
+		config:  "73d00c3f4145135cab9ad79469cfac0e436d56fd"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -316,9 +318,11 @@ pins: marina: {
 		// from 2b45b89 it reads how to connect to the kinds of others
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
+		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
+		// older one does not start with a map that has it.
 		controller: {
-			version: "8597f47"
-			digest:  "sha256:0ec4795a6e3dba6eb2e9433de9d2151947cbcf0d0d41247f9a1b23631d9a0671"
+			version: "3829c17"
+			digest:  "sha256:9ed3739a2bffe54cb6645266d666a04ec629492f09030003e877e34c0ba871c5"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
@@ -455,10 +459,10 @@ pins: marina: {
 	temporalTest: {
 		chart:   "1.8.0"
 		version: "1.33.0"
-		server:  "1.33.0-holos.1"
+		server:  "1.33.0-holos.2"
 		ui:      "2.58.1"
 		digests: {
-			server:     "sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83"
+			server:     "sha256:5e2115ee1d6db9cb24185e8d87104eaa180347a0196c68da96052765ff45cc50"
 			adminTools: "sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f"
 			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
 		}

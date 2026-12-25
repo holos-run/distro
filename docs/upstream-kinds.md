@@ -320,11 +320,12 @@ takes a connection from a new kind with no change of the controller:
 | `ready` | Whether the object can be used, as its condition says it. |
 | `host`, `port` | Where to connect. |
 | `suffix` | What the host has to end with. Without it, the host has to be a Service of the object's own namespace. |
-| `tls` | `direct` where the server takes TLS from the first byte. A `Workload` can use no other. |
+| `tls` | `direct` where the server takes TLS from the first byte. `none` for a server of the cluster that speaks HTTP or gRPC, leaves TLS to the mesh, and knows its caller by a token. `negotiated` is the rest, which a `Workload` cannot use. |
+| `token` | With `none` alone: the audience of that token. The egress gateway puts the app's own token in `Authorization`, over what the app sends there. |
 | `secret` | The name of the Secret with the login, in the project. |
 | `values` | What an app takes beside the host and the port: `expr`, for what is no secret, or the `key` in the login's Secret or in the one that `secret` names. `json` is the way to the value in a JSON document. |
 
-- `ready`, `host`, `port`, `secret` and `expr` are expressions in CEL. They read the object alone, and no Secret.
+- `ready`, `host`, `port`, `secret`, `token` and `expr` are expressions in CEL. They read the object alone, and no Secret.
   **A host never comes from a Secret**, since an owner can write every Secret of the project, and could send
   an app to a host that nobody approved. Hold one that comes from a status with `suffix`.
 - Use the names of `values` that the label's other kinds have, so that one provider can stand in for

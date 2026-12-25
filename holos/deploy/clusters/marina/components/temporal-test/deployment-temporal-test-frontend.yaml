@@ -64,7 +64,7 @@ spec:
           value: /etc/ssl/certs:/etc/ssl/private-ca
         - name: HOLOS_TOKEN_ISSUERS
           value: '[{"issuer":"https://keycloak.marina.aavis.dev/realms/default","kind":"permissions","jwks":"https://keycloak.marina.aavis.dev/realms/default/protocol/openid-connect/certs"},{"issuer":"https://api.marina.bank.internal:6443","kind":"kubernetes","jwks":"https://kubernetes.default.svc/openid/v1/jwks","tokenFile":"/var/run/holos/token-issuers/kubernetes/token","caFile":"/var/run/holos/token-issuers/kubernetes/ca.crt"},{"issuer":"https://idp.ate-system.svc","kind":"actor","jwks":"https://idp.ate-system.svc/openid/v1/jwks","caFile":"/var/run/holos/token-issuers/substrate/ca.pem"}]'
-        image: ghcr.io/holos-run/temporal-server:1.33.0-holos.1@sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83
+        image: ghcr.io/holos-run/temporal-server:1.33.0-holos.2@sha256:5e2115ee1d6db9cb24185e8d87104eaa180347a0196c68da96052765ff45cc50
         imagePullPolicy: IfNotPresent
         livenessProbe:
           initialDelaySeconds: 150

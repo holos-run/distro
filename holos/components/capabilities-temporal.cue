@@ -80,7 +80,8 @@ Capabilities: {
 
 			settings: {
 				frontend: T.internalFrontend.address
-				host:     "\(T.frontend.service).\(T.namespace).svc"
+				// The whole name: an app on Agent Substrate does not find a shorter one.
+				host:     "\(T.frontend.service).\(T.namespace).svc.\(Cluster.network.dnsDomain)"
 				port:     T.frontend.port
 				address:  "\(T.frontend.host):443"
 				caFile:   "\(ca.dir)/\(ca.key)"
