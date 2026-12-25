@@ -2602,7 +2602,8 @@ clusters: marina: {
 	// is a project of the console, whose owner raises its limits there.
 	providers: holosAPI: capabilities: postgres: _Postgres & {
 		access: "Limited"
-		projects: ["capability-lab", "static-site-testing"]
+		// hello-two has it for the check of the backups, and not after it.
+		projects: ["capability-lab", "hello-two", "static-site-testing"]
 		contact: "the platform team"
 	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
