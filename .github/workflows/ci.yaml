@@ -797,7 +797,9 @@ jobs:
       # TestProjectPodsStayInTheMesh the policy that refuses a project's pod
       # the ways out of the mesh (holos/components/istio-cni);
       # TestOutsideHosts the policies that hold the hosts that a project's
-      # objects name to the lists in Git (holos/components/outside-hosts.cue);
+      # objects name to the lists in Git (holos/components/outside-hosts.cue),
+      # and what the program that opens them for the pods may write
+      # (holos/components/outside-hosts/network.cue);
       # TestProjectAccess the lists of a project's callers and addresses, and
       # what the program that holds them may write
       # (holos/components/ingress-gateway/project-access.cue);

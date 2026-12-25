@@ -653,6 +653,12 @@ import (
 		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
 		// exactly where temporal is the provider of temporal (clusters.cue).
 		temporal?: #Image
+		// hosts is the image of capabilities-hosts, which opens the hosts outside
+		// the cluster that a project may use for its pods (Capabilities.hosts), in
+		// the same Quay. Set, the cluster also closes every other way out for the
+		// pods of its projects, but for those in outsideHosts.watched
+		// (clusters.cue). Unset, the lists hold what an object says alone.
+		hosts?: #Image
 		// access is the image of capabilities-access, which turns the lists of
 		// callers and addresses into policies of the mesh (Capabilities.access), in
 		// the same Quay. A cluster with such a list sets it (projectAccess,

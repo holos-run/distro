@@ -1166,7 +1166,7 @@ entries have no hand step.
 
 | Component | What it renders |
 | --- | --- |
-| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements |
+| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements. Hubble Relay too, on a cluster that runs `capabilities-hosts` |
 | `cilium-resources` | The cluster's two `CiliumLoadBalancerIPPool`s, one reserving the gateway's address and one for the rest of the block, a `CiliumL2AnnouncementPolicy` on `eth0`, and the `allow-ambient-hostprobes` `CiliumClusterwideNetworkPolicy` |
 | `coredns` | CoreDNS from the CoreDNS project's Helm chart, replacing the one Talos deploys, with the site's private zone forwarded to its resolvers, or the cluster's hostnames rewritten to the ingress Gateway's Service where the site's `dns` is `rewrite` |
 | `argocd` | Argo CD v3.5.7 from argo-helm's `argo-cd` chart 10.11.7, in `argocd`, syncing this repository's `main` |
@@ -1185,7 +1185,7 @@ entries have no hand step.
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
-| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster (Hosts outside the cluster, below) |
+| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster. On a cluster that runs `capabilities-hosts`, also the policies of Cilium that hold the projects' pods to the same hosts (Hosts outside the cluster, below) |
 | `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal`. On a cluster that runs `capabilities-access`, also the admission policy that holds what that program writes (Who may call a project, [docs/project-access.md](../docs/project-access.md)) |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
@@ -6275,6 +6275,7 @@ Harnesses: entries: acme: {
 	command: ["/acme"]
 	modelFormats: ["openai"]
 	approval: false
+	toolList: false
 	memory:   false
 	projects: ["tax-assistant"]
 }
@@ -6286,6 +6287,7 @@ Harnesses: entries: acme: {
 | `image`, `command` | Its image, by digest, and its entrypoint. A `byo` entry needs both; the others take the release that the cluster pins (`Kagent.harnessImages`) |
 | `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
 | `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
+| `toolList` | Whether it gives an agent only the tools that a template lists, where the template lists some of a server's tools |
 | `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
 | `projects` | Who may use it: `"all"`, the default, or a list of projects |
 | `default` | Whether the instructions and the console offer it first. Exactly one entry does |
@@ -6295,7 +6297,7 @@ Harnesses: entries: acme: {
 the gateway has a model that it can use.
 
 - **What a harness can do is declared.** kagent's `Harness` has no field for the
-  formats, approval and memory, so the render writes them as annotations of
+  formats, approval, the tool list and memory, so the render writes them as annotations of
   `harnesses.holos.run`.
 - **Approval is given or the agent does not start.** Our build of kagent leaves
   an `Agent` with a `requireApproval` tool not ready, with the reason
@@ -6305,6 +6307,24 @@ the gateway has a model that it can use.
   commit with the check, as marina's does. kagent does not test the image, so set `approval: true`
   only for an image that somebody has seen wait. The harnesses that the demo's
   Claude kinds make declare nothing.
+- **A tool list holds or the agent does not start.** An `Agent` that lists tools of
+  a server is held in the same way, where its harness does not declare
+  `toolList`. `claude` does not, since it gives the agent the whole server. The
+  message names the server and says what to do: list no tools, or choose a harness
+  that declares it. Every list counts, also one that names all the tools of the
+  server, since the server can add one later. This holds on a cluster whose
+  `pins.kagent` names a commit with
+  [holos-run/kagent#7](https://github.com/holos-run/kagent/pull/7), as marina's does. A project's
+  own Harness cannot declare it, so an agent on it cannot list tools.
+- **Neither holds for the agent's shell.** An agent can run commands, and they
+  reach the tool server's address too. A list and an approval keep the model to its
+  tools, and do not stop code that it wrote. A tool that no agent may use has to be
+  refused by the server.
+- **A `byo` image must be ready within 30 seconds**, at each wake-up and not only at the
+  first one: a snapshot keeps `/data` and no memory, so the container starts again for
+  the first message after a pause. When it is late, the session's actor counts as
+  crashed and takes no message until the session is reverted. For Python, compile
+  the bytecode in the image and leave out packages that the agent does not use.
 - **A project cannot change the platform's entries.** The policy
   `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
   but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who
@@ -7264,6 +7284,12 @@ may not name, for all projects and for one. `OutsideHosts` (`components/outside-
 policies of the `outside-hosts` component from them. They hold each kind that names a host, such as `Workload`
 and kagent's `EgressPolicy`, `RemoteMCPServer` and `ModelConfig`. A deny wins, and every cluster denies the hosts of the
 model providers. [docs/outside-hosts.md](../docs/outside-hosts.md) says how to change a list.
+
+Those hold what an object says. `OutsideHosts.network` (`components/outside-hosts-network.cue`) holds the pods
+themselves, on a cluster that sets `pins.capabilities.hosts`. Its policies of Cilium close the way out of the
+cluster for the projects and for Substrate's egress gateway, and the program `capabilities-hosts` opens the hosts
+of the lists and of the owners' approvals. The projects in `outsideHosts.watched` are not held yet: the program
+lists what their pods call. The program's component is the site's own (docs/sites.md).
 
 ### KRO
 
