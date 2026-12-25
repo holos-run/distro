@@ -49,6 +49,9 @@ spec:
             - format: DockerConfigJSON
               name: capabilities-pull
               namespace: capabilities-hosts
+            - format: DockerConfigJSON
+              name: capabilities-pull
+              namespace: seabank-image-signer
         - name: push
           role: write
           secrets:

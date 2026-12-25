@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3738d27f3fbbf8b5a689d263989bd547b4f7d7ac3bd5dda681a3914010f9f8ab",
+  "tree": "418a95dd628e78258fd305c960909ab149f12f6c0be1c7ff70a12cd138f61a78",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9575,6 +9575,14 @@
       "path": "clusters/marina/components/clair/prometheusrule-clair.yaml",
       "digest": {
         "sha256": "bd6585ba2658d7cf3b4328e8fa1a8cdfaae9570e41fd50d1519c999dada1de8c"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
+      "path": "clusters/marina/components/clair/service-clair-db-metrics.yaml",
+      "digest": {
+        "sha256": "912b5876779521565a678596c722106d3fae15c7d5ff42968c0890856e8cb727"
       },
       "component": "marina:clair",
       "task": "marina:clair:slice"
@@ -19550,7 +19558,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "99d0c3e1094b8894025e7e510e422798a1df8a736128701598c48168c8f5c8bc"
+        "sha256": "15f8743f53cf899e98001c03ee7be220a0f6dee3c73e384e3f8fed401a48389a"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -19743,6 +19751,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-repositories.yaml",
       "digest": {
         "sha256": "6a6b589a17259d20dd38bb0e0b4bd1c7fa888bd8e4123d32ae9bf1071e7cf478"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-signer.yaml",
+      "digest": {
+        "sha256": "46aff5dee91b670c167c0f4a995be6d178a5eaaff11da2c98697de01862eb18d"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"

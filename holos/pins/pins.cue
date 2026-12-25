@@ -727,6 +727,12 @@ import (
 		// the same Quay. A cluster with such a list sets it (projectAccess,
 		// clusters.cue).
 		access?: #Image
+		// signer is the image of capabilities-signer, which checks the images that a
+		// pull request brings to a production project and signs them
+		// (Capabilities.signer), in the same Quay. It needs worker and repositories
+		// of the same commit or later, and a key pair (docs/production-images.md).
+		// Unset, nothing checks them.
+		signer?: #Image
 		// backups is the image of capabilities-backups, which backs up the PostgreSQL
 		// servers of production projects (Capabilities.backups), in the same Quay. A
 		// cluster that marks projects as production and offers postgres sets it.
