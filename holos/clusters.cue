@@ -2456,7 +2456,7 @@ clusters: marina: {
 					// of the console, so Temporal is tried there too, and so is Argo CD's
 					// sync of a connected repository. It can run no preview
 					// (Capabilities.repositories, projects).
-					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, if list.Contains(["workloads", "databases", "pull-request-previews"], ID) {"hello-two"}, "tax-assistant"]
+					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2501,18 +2501,6 @@ clusters: marina: {
 					sharedIdle: "10m"
 					imagePrefixes: ["ghcr.io/holos-run/"]
 				}
-			}
-		}
-		// For the check of a production project (docs/production.md), and gone after
-		// it. No pull request has the label.
-		previews: projects: "hello-two": check: {
-			repository: "https://github.com/holos-run/production-check"
-			baseBranch: "main"
-			eligible: label: "no-preview"
-			limits: {
-				previews:   1
-				sharedSets: 0
-				imagePrefixes: ["ghcr.io/holos-run/"]
 			}
 		}
 		// Onyx, the product of the AI-native lifecycle demo

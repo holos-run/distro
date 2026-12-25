@@ -28,6 +28,3 @@ spec:
         - group: keycloak.holos.run
           kind: Instance
           name: default
-        - group: ""
-          kind: Secret
-          name: seabank-user-joe-member

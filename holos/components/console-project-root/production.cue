@@ -15,7 +15,7 @@ import (
 //     project's own ServiceAccounts, since a person can hold a token of one. It
 //     refuses every write but the few of byHand. So a kind that the platform adds
 //     later is closed from the start.
-//   - rules lets the site's owners, the cluster's own components and the platform's
+//   - rules lets the site's owners with kubectl, the cluster's own components and the platform's
 //     controllers through. Argo CD writes what Git has, and the others make what the
 //     project's objects ask for. The audit log has each request with its user.
 //   - gitRules holds Argo CD to Deployments whose pods say their name, and the platform's
@@ -58,6 +58,10 @@ _ProductionRules: {
 	// How is what a refusal says at its end.
 	let How = "' A change gets there when it is merged in Git' + (variables.source.size() == 3 ? ': the branch ' + variables.source[1] + ' of ' + variables.source[0] + ', under ' + variables.source[2] + '.' : ', in the repository of the platform.')"
 	let Refusal = "'production: project ' + request.namespace + ' is production, so ' + variables.user + ' may not "
+	// ClientExtra is what the authenticator adds to a request that comes through the
+	// Holos API, which is how the console and the connectors ask. D.extras are those of
+	// a write that the console delegates.
+	let ClientExtra = PlatformAuthenticator.holosAPI.extra.key
 	let Source = {name: "source", expression: "\(NoProject).split(' ')"}
 
 	// Pages are the programs of the platform that make what a person tells them on a
@@ -82,8 +86,10 @@ _ProductionRules: {
 			}
 			let Account = "(request.userInfo.username.startsWith('system:serviceaccount:') ? request.userInfo.username.split(':')[2] : '')"
 			matchConditions: [{
+				// Their way in is kubectl. A write through the console or a connector is held
+				// for them too, since an agent makes it as easily for production as for a test.
 				name:       "not-the-platform-team"
-				expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(D.deleters)))"
+				expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(D.deleters))) || \(json.Marshal(list.Concat([[ClientExtra], D.extras]))).exists(k, k in request.userInfo.?extra.orValue({}))"
 			}, {
 				name:       "not-the-cluster"
 				expression: "!request.userInfo.username.startsWith('system:node:') && !(request.userInfo.username in ['system:apiserver', 'system:kube-controller-manager', 'system:kube-scheduler'])"
