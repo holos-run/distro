@@ -170,6 +170,12 @@ func TestProjectAccessGuard(t *testing.T) {
 			"metadata": map[string]any{"namespace": ns, "name": name, "labels": map[string]any{"app.kubernetes.io/managed-by": "capabilities-access"}},
 		}
 	}
+	// atWaypoint is a policy that goes with the project's waypoint.
+	atWaypoint := func(name, spec string) map[string]any {
+		o := policy("shop", name, spec)
+		setLabel(o, "app.kubernetes.io/managed-by", "capabilities-access-waypoint")
+		return o
+	}
 	const (
 		ingress  = `"targetRefs":[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"ingress"}]`
 		waypoint = `"targetRefs":[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"waypoint"}]`
@@ -189,6 +195,11 @@ func TestProjectAccessGuard(t *testing.T) {
 	allows := func(target, from string) string {
 		return `{` + target + `"action":"ALLOW","rules":[` + own + `,{"from":[` + from + `],"to":[{"operation":{"ports":["5432"]}}]}]}`
 	}
+	const gateway = `{"source":{"principals":["cluster.local/ns/istio-ingress/sa/ingress-gateway"]}}`
+	lets := func(target, from string) string {
+		return `{` + target + `,"action":"ALLOW","rules":[{"from":[` + from + `]}]}`
+	}
+	ofProject := `{` + waypoint + `,"action":"ALLOW","rules":[` + own + `]}`
 	unlabelled := policy("istio-ingress", "project-addresses-shop", gate)
 	delete(meta(unlabelled), "labels")
 	dry := policy("shop", "platform-denied-pods", denies("", other))
@@ -203,6 +214,8 @@ func TestProjectAccessGuard(t *testing.T) {
 		address = "each by the address of the client"
 		callers = "names each caller"
 		itself  = "never denies a project its own calls"
+		label   = "writes only policies that have the label"
+		carried = "lets the project itself in at its waypoint"
 	)
 	for _, c := range []struct {
 		what  string
@@ -217,7 +230,20 @@ func TestProjectAccessGuard(t *testing.T) {
 		{"an allowed caller", policy("shop", "platform-allowed-pods-db", allows(pods+",", other)), ""},
 		{"an allowed caller at a waypoint", policy("shop", "platform-allowed-waypoint-db", allows(service+",", other)), ""},
 
-		{"without the label", unlabelled, "writes only policies that have the label"},
+		{"the project at its waypoint", atWaypoint("platform-waypoint", ofProject), ""},
+		{"the Gateway at a service", atWaypoint("platform-waypoint-callers-db", lets(service, gateway)), ""},
+		{"a namespace of the platform at a port of a service", atWaypoint("platform-waypoint-callers-db", `{`+service+`,"action":"ALLOW","rules":[{"from":[{"source":{"namespaces":["istio-ingress"]}}],"to":[{"operation":{"ports":["80"]}}]}]}`), ""},
+
+		{"without the label", unlabelled, label},
+		{"the project at its waypoint, with the label of the lists", policy("shop", "platform-waypoint", ofProject), label},
+		{"a denied caller with the label of the waypoint", atWaypoint("platform-denied-pods", denies("", other)), label},
+		{"another project at the whole waypoint", atWaypoint("platform-waypoint", lets(waypoint, `{"source":{"namespaces":["acme"]}}`)), carried},
+		{"the project at another Gateway", atWaypoint("platform-waypoint", strings.Replace(ofProject, `"waypoint"`, `"other"`, 1)), carried},
+		{"a deny at the waypoint", atWaypoint("platform-waypoint", strings.Replace(ofProject, `"ALLOW"`, `"DENY"`, 1)), carried},
+		{"the Gateway at another service", atWaypoint("platform-waypoint-callers-web", lets(service, gateway)), carried},
+		{"the Gateway at the whole waypoint", atWaypoint("platform-waypoint-callers-waypoint", lets(waypoint, gateway)), carried},
+		{"everybody at a service", atWaypoint("platform-waypoint-callers-db", `{`+service+`,"action":"ALLOW","rules":[{}]}`), callers},
+		{"every caller at a service", atWaypoint("platform-waypoint-callers-db", lets(service, `{"source":{"principals":["*"]}}`)), callers},
 		{"another name at the Gateway", policy("istio-ingress", "public-upload-sources", gate), name},
 		{"another name in a project", policy("shop", "refuse-other-projects", denies("", other)), name},
 		{"a namespace of the platform", policy("platform", "platform-denied-pods", denies("", other)), name},

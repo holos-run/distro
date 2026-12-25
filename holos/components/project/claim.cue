@@ -293,13 +293,13 @@ import (
 	// cap and the site's owners.
 	let Quota = {
 		let C = Cluster.claimQuota
-		let ROOM = "The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
+		let ROOM = "The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).\(Capabilities.access.waypoint.roomSays)"
 		let OWNERS = strings.Join([for E, _ in Cluster.site.owners {E}], ", ")
 		name:    "platform-quota-ask-site-owners"
 		figures: Figures
 		// limits are the figures as spec.hard, with the room for one restore on
 		// top, and room that room (#QuotaHard, clusters.cue).
-		limits: #QuotaHard & {"figures": figures, restore: C.restore}
+		limits: #QuotaHard & {"figures": figures, restore: C.restore, waypoint: Capabilities.access.waypoint.room}
 		containerDefaults: C.containerDefaults
 		if len(P.quota) == 0 {
 			description: "The platform's default quota for claim \(NAME) on cluster \(Cluster.name) (claimQuota.default, clusters.cue). \(ROOM)"
@@ -352,6 +352,9 @@ import (
 					"holos.run/description":        Quota.description
 					"holos.run/ask":                Quota.ask
 					"holos.run/restore-room":       Quota.limits.room
+					if Capabilities.access.waypoint.enabled {
+						(Capabilities.access.waypoint.roomAnnotation): Quota.limits.waypointRoom
+					}
 				}
 			}
 			spec: hard: Quota.limits.hard

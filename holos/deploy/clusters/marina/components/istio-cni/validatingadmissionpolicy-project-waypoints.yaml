@@ -1,0 +1,65 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: project-waypoints
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '[object, oldObject].exists(o, o != null && ''gateway.networking.k8s.io/gateway-name''
+      in (request.resource.resource == ''pods'' ? dyn(o).?metadata.?labels : dyn(o).?spec.?template.?metadata.?labels).orValue({}))'
+    name: is-of-a-gateway
+  - expression: request.operation == 'CREATE' || dyn(object).spec != dyn(oldObject).spec
+      || dyn(object).metadata.?labels != dyn(oldObject).metadata.?labels
+    name: changes-it
+  - expression: '!(request.userInfo.username == {''deployments'': ''system:serviceaccount:istio-system:istiod'',
+      ''replicasets'': ''system:serviceaccount:kube-system:deployment-controller'',
+      ''pods'': ''system:serviceaccount:kube-system:replicaset-controller''}[?request.resource.resource].orValue(''''))
+      || request.?subResource.orValue('''') != '''''
+    name: not-the-platform
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+      - pods/ephemeralcontainers
+      - replicationcontrollers
+      scope: Namespaced
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+      scope: Namespaced
+    - apiGroups:
+      - batch
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - jobs
+      scope: Namespaced
+  validations:
+  - expression: "false"
+    message: 'The label gateway.networking.k8s.io/gateway-name is for the waypoint,
+      which the platform runs for the project: nobody else makes or changes its Deployment,
+      its ReplicaSets or its pods.'
+    reason: Forbidden

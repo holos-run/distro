@@ -67,11 +67,16 @@ spec:
       ? dyn(oldObject).?metadata : request.resource.resource == ''cronjobs'' ? dyn(oldObject).?spec.?jobTemplate.?spec.?template.?metadata
       : dyn(oldObject).?spec.?template.?metadata).orValue({}) : {}'
     name: old
+  - expression: 'variables.new.?labels[?''gateway.networking.k8s.io/gateway-name''].hasValue()
+      && (request.userInfo.username == {''deployments'': ''system:serviceaccount:istio-system:istiod'',
+      ''replicasets'': ''system:serviceaccount:kube-system:deployment-controller'',
+      ''pods'': ''system:serviceaccount:kube-system:replicaset-controller''}[?request.resource.resource].orValue(''''))'
+    name: waypoint
   - expression: '[(variables.new.?labels[?''istio.io/dataplane-mode''].hasValue()
       && !(variables.new.?labels[?''istio.io/dataplane-mode''].orValue('''') in ["ambient"])
       && variables.old.?labels[?''istio.io/dataplane-mode''] != variables.new.?labels[?''istio.io/dataplane-mode'']
-      ? "the label istio.io/dataplane-mode, which takes them out of the ambient mesh
-      unless it is ambient" : ''''), (variables.new.?labels[?''sidecar.istio.io/inject''].hasValue()
+      && !variables.waypoint ? "the label istio.io/dataplane-mode, which takes them
+      out of the ambient mesh unless it is ambient" : ''''), (variables.new.?labels[?''sidecar.istio.io/inject''].hasValue()
       && !(variables.new.?labels[?''sidecar.istio.io/inject''].orValue('''') in ["false"])
       && variables.old.?labels[?''sidecar.istio.io/inject''] != variables.new.?labels[?''sidecar.istio.io/inject'']
       ? "the label sidecar.istio.io/inject, which asks for a sidecar, whose pods ztunnel

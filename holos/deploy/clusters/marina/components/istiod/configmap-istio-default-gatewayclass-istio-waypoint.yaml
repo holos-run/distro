@@ -1,0 +1,51 @@
+# Source: istiod/templates/gateway-class-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: istio-default-gatewayclass-istio-waypoint
+  namespace: "istio-system"
+  labels:
+    istio.io/rev: "default"
+    install.operator.istio.io/owning-resource: unknown
+    operator.istio.io/component: "Pilot"
+    release: istiod
+    app.kubernetes.io/name: "istiod"
+    gateway.istio.io/defaults-for-class: "istio-waypoint"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/instance: "istiod"
+    app.kubernetes.io/part-of: "istio"
+    app.kubernetes.io/version: "1.32.2"
+    helm.sh/chart: istiod-1.32.2
+data:
+
+  deployment: |
+    spec:
+      replicas: 2
+      strategy:
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+      template:
+        spec:
+          containers:
+          - name: istio-proxy
+            resources:
+              limits:
+                cpu: "2"
+                memory: 1Gi
+              requests:
+                cpu: 100m
+                memory: 128Mi
+          topologySpreadConstraints:
+          - labelSelector:
+              matchLabels:
+                gateway.networking.k8s.io/gateway-class-name: istio-waypoint
+            matchLabelKeys:
+            - pod-template-hash
+            maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+
+  podDisruptionBudget: |
+    spec:
+      maxUnavailable: 1

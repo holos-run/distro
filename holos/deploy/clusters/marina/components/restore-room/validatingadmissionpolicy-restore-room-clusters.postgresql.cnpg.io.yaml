@@ -29,71 +29,85 @@ spec:
         kind: ResourceQuota
     validations:
         - expression: size(variables.over) == 0
-          message: The project has no room for this in its limits. The rest is kept for one restore of a database. See the ResourceQuota platform-quota-ask-site-owners.
-          messageExpression: '''The project '' + request.namespace + '' has no room in its limits for this '' + request.kind.kind + '' ('' + variables.over.join(''; '') + ''). What is kept is for one restore of a database. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.'''
+          message: The project has no room for this in its limits. The rest is kept for one restore of a database and for the waypoint of the project. See the ResourceQuota platform-quota-ask-site-owners.
+          messageExpression: '''The project '' + request.namespace + '' has no room in its limits for this '' + request.kind.kind + '' ('' + variables.over.join(''; '') + ''). What is kept is for one restore of a database and for the waypoint of the project. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.'''
           reason: Forbidden
     variables:
         - expression: params.metadata.?annotations[?'holos.run/restore-room'].orValue('').split(',')
           name: rooms
+        - expression: 'namespaceObject.metadata.?annotations[?''holos.run/waypoint''].orValue(''Starting'').startsWith(''Starting'') ? params.metadata.?annotations[?''holos.run/waypoint-room''].orValue('''').split('','') : []'
+          name: waypoint
         - expression: (variables.rooms.filter(r, r.startsWith('count/clusters.postgresql.cnpg.io=')).map(r, r.substring(34)) + ['0'])[0]
           name: room0
+        - expression: (variables.waypoint.filter(r, r.startsWith('count/clusters.postgresql.cnpg.io=')).map(r, r.substring(34)) + ['0'])[0]
+          name: waypoint0
         - expression: string(params.spec.?hard[?'count/clusters.postgresql.cnpg.io'].orValue('0'))
           name: hard0
         - expression: string(params.?status.?used[?'count/clusters.postgresql.cnpg.io'].orValue('0'))
           name: used0
         - expression: 'request.operation == ''CREATE'' ? 1.0 : 0.0'
           name: want0
-        - expression: variables.room0 != '0' && variables.want0 > 0.0 && quantity(string(variables.used0)).asApproximateFloat() + variables.want0 > quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() + 0.0001
+        - expression: (variables.room0 != '0' || variables.waypoint0 != '0') && variables.want0 > 0.0 && quantity(string(variables.used0)).asApproximateFloat() + variables.want0 > quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() - quantity(string(variables.waypoint0)).asApproximateFloat() + 0.0001
           name: over0
         - expression: (variables.rooms.filter(r, r.startsWith('requests.cpu=')).map(r, r.substring(13)) + ['0'])[0]
           name: room1
+        - expression: (variables.waypoint.filter(r, r.startsWith('requests.cpu=')).map(r, r.substring(13)) + ['0'])[0]
+          name: waypoint1
         - expression: string(params.spec.?hard[?'requests.cpu'].orValue('0'))
           name: hard1
         - expression: string(params.?status.?used[?'requests.cpu'].orValue('0'))
           name: used1
         - expression: 'double(object.spec.?instances.orValue(1)) * (quantity(string(object.spec.?resources.?requests[?''cpu''].orValue(object.spec.?resources.?limits[?''cpu''].orValue(''100m'')))).asApproximateFloat()) - (request.operation == ''UPDATE'' ? double(oldObject.spec.?instances.orValue(1)) * (quantity(string(oldObject.spec.?resources.?requests[?''cpu''].orValue(oldObject.spec.?resources.?limits[?''cpu''].orValue(''100m'')))).asApproximateFloat()) : 0.0)'
           name: want1
-        - expression: variables.room1 != '0' && variables.want1 > 0.0 && quantity(string(variables.used1)).asApproximateFloat() + variables.want1 > quantity(string(variables.hard1)).asApproximateFloat() - quantity(string(variables.room1)).asApproximateFloat() + 0.0001
+        - expression: (variables.room1 != '0' || variables.waypoint1 != '0') && variables.want1 > 0.0 && quantity(string(variables.used1)).asApproximateFloat() + variables.want1 > quantity(string(variables.hard1)).asApproximateFloat() - quantity(string(variables.room1)).asApproximateFloat() - quantity(string(variables.waypoint1)).asApproximateFloat() + 0.0001
           name: over1
         - expression: (variables.rooms.filter(r, r.startsWith('requests.memory=')).map(r, r.substring(16)) + ['0'])[0]
           name: room2
+        - expression: (variables.waypoint.filter(r, r.startsWith('requests.memory=')).map(r, r.substring(16)) + ['0'])[0]
+          name: waypoint2
         - expression: string(params.spec.?hard[?'requests.memory'].orValue('0'))
           name: hard2
         - expression: string(params.?status.?used[?'requests.memory'].orValue('0'))
           name: used2
         - expression: 'double(object.spec.?instances.orValue(1)) * (quantity(string(object.spec.?resources.?requests[?''memory''].orValue(object.spec.?resources.?limits[?''memory''].orValue(''128Mi'')))).asApproximateFloat()) - (request.operation == ''UPDATE'' ? double(oldObject.spec.?instances.orValue(1)) * (quantity(string(oldObject.spec.?resources.?requests[?''memory''].orValue(oldObject.spec.?resources.?limits[?''memory''].orValue(''128Mi'')))).asApproximateFloat()) : 0.0)'
           name: want2
-        - expression: variables.room2 != '0' && variables.want2 > 0.0 && quantity(string(variables.used2)).asApproximateFloat() + variables.want2 > quantity(string(variables.hard2)).asApproximateFloat() - quantity(string(variables.room2)).asApproximateFloat() + 0.0001
+        - expression: (variables.room2 != '0' || variables.waypoint2 != '0') && variables.want2 > 0.0 && quantity(string(variables.used2)).asApproximateFloat() + variables.want2 > quantity(string(variables.hard2)).asApproximateFloat() - quantity(string(variables.room2)).asApproximateFloat() - quantity(string(variables.waypoint2)).asApproximateFloat() + 0.0001
           name: over2
         - expression: (variables.rooms.filter(r, r.startsWith('limits.memory=')).map(r, r.substring(14)) + ['0'])[0]
           name: room3
+        - expression: (variables.waypoint.filter(r, r.startsWith('limits.memory=')).map(r, r.substring(14)) + ['0'])[0]
+          name: waypoint3
         - expression: string(params.spec.?hard[?'limits.memory'].orValue('0'))
           name: hard3
         - expression: string(params.?status.?used[?'limits.memory'].orValue('0'))
           name: used3
         - expression: 'double(object.spec.?instances.orValue(1)) * (quantity(string(object.spec.?resources.?limits[?''memory''].orValue(''512Mi''))).asApproximateFloat()) - (request.operation == ''UPDATE'' ? double(oldObject.spec.?instances.orValue(1)) * (quantity(string(oldObject.spec.?resources.?limits[?''memory''].orValue(''512Mi''))).asApproximateFloat()) : 0.0)'
           name: want3
-        - expression: variables.room3 != '0' && variables.want3 > 0.0 && quantity(string(variables.used3)).asApproximateFloat() + variables.want3 > quantity(string(variables.hard3)).asApproximateFloat() - quantity(string(variables.room3)).asApproximateFloat() + 0.0001
+        - expression: (variables.room3 != '0' || variables.waypoint3 != '0') && variables.want3 > 0.0 && quantity(string(variables.used3)).asApproximateFloat() + variables.want3 > quantity(string(variables.hard3)).asApproximateFloat() - quantity(string(variables.room3)).asApproximateFloat() - quantity(string(variables.waypoint3)).asApproximateFloat() + 0.0001
           name: over3
         - expression: (variables.rooms.filter(r, r.startsWith('pods=')).map(r, r.substring(5)) + ['0'])[0]
           name: room4
+        - expression: (variables.waypoint.filter(r, r.startsWith('pods=')).map(r, r.substring(5)) + ['0'])[0]
+          name: waypoint4
         - expression: string(params.spec.?hard[?'pods'].orValue('0'))
           name: hard4
         - expression: string(params.?status.?used[?'pods'].orValue('0'))
           name: used4
         - expression: 'double(object.spec.?instances.orValue(1)) * (1.0) - (request.operation == ''UPDATE'' ? double(oldObject.spec.?instances.orValue(1)) * (1.0) : 0.0)'
           name: want4
-        - expression: variables.room4 != '0' && variables.want4 > 0.0 && quantity(string(variables.used4)).asApproximateFloat() + variables.want4 > quantity(string(variables.hard4)).asApproximateFloat() - quantity(string(variables.room4)).asApproximateFloat() + 0.0001
+        - expression: (variables.room4 != '0' || variables.waypoint4 != '0') && variables.want4 > 0.0 && quantity(string(variables.used4)).asApproximateFloat() + variables.want4 > quantity(string(variables.hard4)).asApproximateFloat() - quantity(string(variables.room4)).asApproximateFloat() - quantity(string(variables.waypoint4)).asApproximateFloat() + 0.0001
           name: over4
         - expression: (variables.rooms.filter(r, r.startsWith('requests.storage=')).map(r, r.substring(17)) + ['0'])[0]
           name: room5
+        - expression: (variables.waypoint.filter(r, r.startsWith('requests.storage=')).map(r, r.substring(17)) + ['0'])[0]
+          name: waypoint5
         - expression: string(params.spec.?hard[?'requests.storage'].orValue('0'))
           name: hard5
         - expression: string(params.?status.?used[?'requests.storage'].orValue('0'))
           name: used5
         - expression: 'double(object.spec.?instances.orValue(1)) * (quantity(string(object.spec.?storage.?size.orValue(''0''))).asApproximateFloat() + quantity(string(object.spec.?walStorage.?size.orValue(''0''))).asApproximateFloat() + object.spec.?tablespaces.orValue([]).map(c, quantity(string(c.storage.?size.orValue(''0''))).asApproximateFloat()).sum()) - (request.operation == ''UPDATE'' ? double(oldObject.spec.?instances.orValue(1)) * (quantity(string(oldObject.spec.?storage.?size.orValue(''0''))).asApproximateFloat() + quantity(string(oldObject.spec.?walStorage.?size.orValue(''0''))).asApproximateFloat() + oldObject.spec.?tablespaces.orValue([]).map(c, quantity(string(c.storage.?size.orValue(''0''))).asApproximateFloat()).sum()) : 0.0)'
           name: want5
-        - expression: variables.room5 != '0' && variables.want5 > 0.0 && quantity(string(variables.used5)).asApproximateFloat() + variables.want5 > quantity(string(variables.hard5)).asApproximateFloat() - quantity(string(variables.room5)).asApproximateFloat() + 0.0001
+        - expression: (variables.room5 != '0' || variables.waypoint5 != '0') && variables.want5 > 0.0 && quantity(string(variables.used5)).asApproximateFloat() + variables.want5 > quantity(string(variables.hard5)).asApproximateFloat() - quantity(string(variables.room5)).asApproximateFloat() - quantity(string(variables.waypoint5)).asApproximateFloat() + 0.0001
           name: over5
-        - expression: '(variables.over0 ? [''count/clusters.postgresql.cnpg.io: '' + variables.used0 + '' in use of '' + variables.hard0 + '', of which '' + variables.room0 + '' is kept''] : []) + (variables.over1 ? [''requests.cpu: '' + variables.used1 + '' in use of '' + variables.hard1 + '', of which '' + variables.room1 + '' is kept''] : []) + (variables.over2 ? [''requests.memory: '' + variables.used2 + '' in use of '' + variables.hard2 + '', of which '' + variables.room2 + '' is kept''] : []) + (variables.over3 ? [''limits.memory: '' + variables.used3 + '' in use of '' + variables.hard3 + '', of which '' + variables.room3 + '' is kept''] : []) + (variables.over4 ? [''pods: '' + variables.used4 + '' in use of '' + variables.hard4 + '', of which '' + variables.room4 + '' is kept''] : []) + (variables.over5 ? [''requests.storage: '' + variables.used5 + '' in use of '' + variables.hard5 + '', of which '' + variables.room5 + '' is kept''] : [])'
+        - expression: '(variables.over0 ? [''count/clusters.postgresql.cnpg.io: '' + variables.used0 + '' in use of '' + variables.hard0 + '', of which '' + variables.room0 + (variables.waypoint0 == ''0'' ? '''' : '' and '' + variables.waypoint0) + '' is kept''] : []) + (variables.over1 ? [''requests.cpu: '' + variables.used1 + '' in use of '' + variables.hard1 + '', of which '' + variables.room1 + (variables.waypoint1 == ''0'' ? '''' : '' and '' + variables.waypoint1) + '' is kept''] : []) + (variables.over2 ? [''requests.memory: '' + variables.used2 + '' in use of '' + variables.hard2 + '', of which '' + variables.room2 + (variables.waypoint2 == ''0'' ? '''' : '' and '' + variables.waypoint2) + '' is kept''] : []) + (variables.over3 ? [''limits.memory: '' + variables.used3 + '' in use of '' + variables.hard3 + '', of which '' + variables.room3 + (variables.waypoint3 == ''0'' ? '''' : '' and '' + variables.waypoint3) + '' is kept''] : []) + (variables.over4 ? [''pods: '' + variables.used4 + '' in use of '' + variables.hard4 + '', of which '' + variables.room4 + (variables.waypoint4 == ''0'' ? '''' : '' and '' + variables.waypoint4) + '' is kept''] : []) + (variables.over5 ? [''requests.storage: '' + variables.used5 + '' in use of '' + variables.hard5 + '', of which '' + variables.room5 + (variables.waypoint5 == ''0'' ? '''' : '' and '' + variables.waypoint5) + '' is kept''] : [])'
           name: over
