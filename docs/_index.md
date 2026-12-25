@@ -34,7 +34,7 @@ Climb it one rung at a time:
   rung takes, and where to stop and ask.
 - [`README.md`](../README.md) says
   what the distro is for and which projects it brings together.
-- [Foundation](capabilities/) lists what the distro does for a platform, and
+- [Foundation](foundation/) lists what the distro does for a platform, and
   what capabilities and controls stand on.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.

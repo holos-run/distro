@@ -24,7 +24,7 @@ test: ## Run Go tests.
 	go test ./...
 
 .PHONY: generate
-generate: ## Generate the vendored Substrate tree and the capability pages.
+generate: ## Generate the vendored Substrate tree and the foundation pages.
 	go generate ./...
 
 .PHONY: docs

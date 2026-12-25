@@ -175,9 +175,9 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 
 **foundation**
 : What capabilities and controls stand on, such as identity or a zero-trust network, built from
-  components. Its parts are listed in `holos/capabilities/`, a directory named before the word
-  changed, and no object in a cluster holds that list ([Foundation](capabilities/README.md)). The
-  distribution is the foundation together with the capability definitions that ship in it.
+  components. Its parts are listed in `holos/foundation/`, and no object in a cluster holds that
+  list ([Foundation](foundation/README.md)). The distribution is the foundation together with the
+  capability definitions that ship in it.
 
 **control**
 : Something that is true of the whole platform, such as deploying only signed changes. The platform

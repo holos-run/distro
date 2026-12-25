@@ -1,27 +1,25 @@
-// Command capability-pages writes the front matter of each page of the
-// foundation, what capabilities and controls stand on. It, holos/capabilities
-// and docs/capabilities keep the name the list had before, and "capability"
-// in this package means a part of the foundation. It writes
-// docs/capabilities/<slug>.md, from the capability data in
-// holos/capabilities/. go generate runs it, from the directive in
+// Command foundation-pages writes the front matter of each page of the
+// foundation, what capabilities and controls stand on. It writes
+// docs/foundation/<slug>.md, from the data of each part in
+// holos/foundation/. go generate runs it, from the directive in
 // holos/generate.go:
 //
 //	go generate ./...
 //
-// It reads pages, the front matter of each capability, with
-// cue export ./capabilities -e pages in holos/, and writes it above the prose
+// It reads pages, the front matter of each part, with
+// cue export ./foundation -e pages in holos/, and writes it above the prose
 // of the page, which it keeps as it is. holos.run publishes each page at
 // /foundation/<slug>/ under the docsite contract
-// (https://github.com/holos-run/holos.run/blob/main/docs/contract.md), which names the keys a capability page
+// (https://github.com/holos-run/holos.run/blob/main/docs/contract.md), which names the keys a foundation page
 // must have.
 //
-// A capability with no page is an error, and so is a page with no
-// capability: write the page's prose first, with its three sections. The
-// pages are committed, and CI fails when go generate changes them.
+// A part with no page is an error, and so is a page with no part: write the
+// page's prose first, with its three sections. The pages are committed, and CI
+// fails when go generate changes them.
 //
 // It finds the repository's root from its working directory, upward, as the
 // directory whose go.mod is module go.holos.run/distro, so it runs from the
-// root as go run ./cmd/capability-pages and from holos/ under go generate.
+// root as go run ./cmd/foundation-pages and from holos/ under go generate.
 package main
 
 import (
@@ -46,10 +44,10 @@ import (
 // module is the distro's module path, which marks the repository's root.
 const module = "go.holos.run/distro"
 
-// pagesDir is where the capability pages are, from the repository's root.
-const pagesDir = "docs/capabilities"
+// pagesDir is where the foundation pages are, from the repository's root.
+const pagesDir = "docs/foundation"
 
-// page is the front matter of one capability page, in the order it is
+// page is the front matter of one foundation page, in the order it is
 // written. The docsite contract requires every key but weight, and a list
 // may be empty but must be there.
 type page struct {
@@ -84,7 +82,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Stdout); err != nil {
-		fmt.Fprintf(os.Stderr, "capability-pages: %v\n", err)
+		fmt.Fprintf(os.Stderr, "foundation-pages: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -110,13 +108,13 @@ func run(ctx context.Context, out io.Writer) error {
 	if err := write(dir, pages); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "capability-pages: wrote the front matter of %d pages in %s\n", len(pages), pagesDir)
+	fmt.Fprintf(out, "foundation-pages: wrote the front matter of %d pages in %s\n", len(pages), pagesDir)
 	return nil
 }
 
 // write writes the front matter of each page in pages into dir/<slug>.md,
-// above the prose already there. It refuses a capability with no page and a
-// page with no capability, other than the section page, README.md.
+// above the prose already there. It refuses a part with no page and a
+// page with no part, other than the section page, README.md.
 func write(dir string, pages map[string]page) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -128,7 +126,7 @@ func write(dir string, pages map[string]page) error {
 			continue
 		}
 		if _, ok := pages[strings.TrimSuffix(name, ".md")]; !ok {
-			return fmt.Errorf("%s/%s: no capability %s in holos/capabilities", pagesDir, name, strings.TrimSuffix(name, ".md"))
+			return fmt.Errorf("%s/%s: no part %s in holos/foundation", pagesDir, name, strings.TrimSuffix(name, ".md"))
 		}
 	}
 	slugs := make([]string, 0, len(pages))
@@ -140,14 +138,14 @@ func write(dir string, pages map[string]page) error {
 	// leaves the others as they were.
 	for _, s := range slugs {
 		if _, err := os.Stat(filepath.Join(dir, s+".md")); err != nil {
-			return fmt.Errorf("capability %s has no page: %w", s, err)
+			return fmt.Errorf("part %s has no page: %w", s, err)
 		}
 	}
 	for _, s := range slugs {
 		p := filepath.Join(dir, s+".md")
 		old, err := os.ReadFile(p)
 		if err != nil {
-			return fmt.Errorf("capability %s has no page: %w", s, err)
+			return fmt.Errorf("part %s has no page: %w", s, err)
 		}
 		fm, err := frontMatter(pages[s])
 		if err != nil {
@@ -172,7 +170,7 @@ func write(dir string, pages map[string]page) error {
 // frontMatter is p as YAML, with a comment that says where it comes from.
 func frontMatter(p page) ([]byte, error) {
 	var b bytes.Buffer
-	b.WriteString("# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).\n")
+	b.WriteString("# Generated from holos/foundation by go generate ./... (cmd/foundation-pages).\n")
 	b.WriteString("# Edit the CUE, not this front matter. The prose below is written by hand.\n")
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
@@ -208,7 +206,7 @@ func findRoot(dir string) (string, error) {
 	}
 }
 
-// exportPages is cue export ./capabilities -e pages in holos/, as JSON. It
+// exportPages is cue export ./foundation -e pages in holos/, as JSON. It
 // runs the cue holos/tools.sh installs when it is there, else the one on
 // PATH.
 func exportPages(ctx context.Context, root string) ([]byte, error) {
@@ -216,13 +214,13 @@ func exportPages(ctx context.Context, root string) ([]byte, error) {
 	if _, err := os.Stat(cue); err != nil {
 		cue = "cue"
 	}
-	cmd := exec.CommandContext(ctx, cue, "export", "./capabilities", "-e", "pages", "--out", "json")
+	cmd := exec.CommandContext(ctx, cue, "export", "./foundation", "-e", "pages", "--out", "json")
 	cmd.Dir = filepath.Join(root, "holos")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
 	if err != nil {
-		err = fmt.Errorf("cue export ./capabilities -e pages in holos/ (holos/tools.sh cue installs cue): %w", err)
+		err = fmt.Errorf("cue export ./foundation -e pages in holos/ (holos/tools.sh cue installs cue): %w", err)
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			err = fmt.Errorf("%w: %s", err, msg)
 		}
