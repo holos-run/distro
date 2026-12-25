@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "cdd35c1450311ed665d56a285ef87ecc86b93dbce6265db528e89e8506a722b0",
+  "tree": "f9366c4e2e6ef27529c68420264e919fff78a9eeafb0fc1c090ce335ae4f89ec",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -28918,7 +28918,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "f95c071b06bc0766d22f9931ee6c64187b75ea5e61529460a63f605c660f39fd"
+        "sha256": "d88e67a13b093231947f5427d20f9eb8de576bc61829b768d35357749dc1f6c8"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
