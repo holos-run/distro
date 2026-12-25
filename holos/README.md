@@ -7437,6 +7437,27 @@ cluster for the projects and for Substrate's egress gateway, and the program `ca
 of the lists and of the owners' approvals. The projects in `outsideHosts.watched` are not held yet: the program
 lists what their pods call. The program's component is the site's own (docs/sites.md).
 
+### The CronJobs of the projects
+
+A project runs a container at set times with Kubernetes' own `CronJob`, on a cluster that offers the
+capability `scheduled-jobs`. marina offers it to every project. The project writes it with `kubectl`, in
+the claim's manifests, or in its own repository. `holos/scheduled-jobs/SKILL.md` has the instructions.
+
+The rules are in `components/provides-labels/scheduled-jobs.cue`, since no component installs the kind:
+
+- The pod obeys the restricted Pod Security Standard. It has requests, a memory limit and a time limit.
+- `concurrencyPolicy` is `Forbid` or `Replace`.
+- One starts at most 12 times in an hour, runs for at most six hours and keeps at most three finished runs of
+  each result. `scheduledJobs.limits` of the cluster (`clusters.cue`) sets the three. The hours do not
+  count: one that runs each minute of one hour in the night is refused too.
+- `count/cronjobs.batch` of `claimQuota` is how many a project may have.
+
+A cluster that does not offer the capability has none of these. There a claim's manifests may hold any
+`CronJob` that the namespace's Pod Security level and quota admit.
+
+The Holos console does not list the `CronJob`s, and the platform broker does not count them. The right to
+list a kind of Kubernetes would also let it read the platform's own.
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -9092,7 +9113,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | Kind | Group | Why |
 | --- | --- | --- |
 | `Deployment`, `StatefulSet` | `apps` | The workloads |
-| `Job`, `CronJob` | `batch` | Workloads that run to completion |
+| `Job`, `CronJob` | `batch` | Workloads that run to completion. The rules of the capability `scheduled-jobs` hold a `CronJob` on a cluster that offers it (The CronJobs of the projects) |
 | `Service` | core | The workload's address in the cluster: a `ClusterIP`, and nothing that reaches it from outside |
 | `ConfigMap` | core | Its configuration |
 | `ServiceAccount` | core | Its identity, in the mesh too |
@@ -9646,8 +9667,9 @@ keyed as the quota's `spec.hard` is:
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
+| `count/cronjobs.batch`, where the cluster offers `scheduled-jobs` | 5 | 20 | none | none |
 
-The last seven count objects, which no other limit does. An app on Agent
+The last eight count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's
@@ -9693,7 +9715,7 @@ the platform's proxy takes nothing of the project's figures. The same policies k
 room while the project has no waypoint or one that starts. Once it runs, its pods are in
 what is in use.
 
-A claim asks for other figures with `quota`, any of the eight, and gets the
+A claim asks for other figures with `quota`, any of these, and gets the
 default for the rest:
 
 ```cue

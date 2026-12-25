@@ -115,9 +115,9 @@ stay.
 
 **The kinds that you can sync** are a list, `namespaceResourceWhitelist` in the
 AppProject: a `Deployment`, a `Service`, a `ConfigMap`, a `ServiceAccount`, and the
-kinds of the capabilities that the cluster offers. A file of another kind stops the whole
-sync, and the Application says
-`resource :Secret is not permitted in project project-demo`. Write that one with
+kinds of the capabilities that the cluster offers, such as `CronJob` with
+`scheduled-jobs`. A file of another kind stops the whole sync, and the Application
+says `resource :Secret is not permitted in project project-demo`. Write that one with
 `kubectl`. A `Secret` never comes from git.
 
 **Two projects can sync from one repository**, such as a test project and its

@@ -1100,7 +1100,7 @@ func TestHolosBrokerLimitsRender(t *testing.T) {
 			if err := json.Unmarshal([]byte(data), &got); err != nil {
 				t.Fatalf("%v: %s", err, data)
 			}
-			if got.Quota != claimQuotaName || !slices.Equal(slices.Sorted(maps.Keys(got.Figures)), quotaFigures) {
+			if got.Quota != claimQuotaName || !slices.Equal(slices.Sorted(maps.Keys(got.Figures)), figuresOn("marina")) {
 				t.Errorf("the file names the quota %s and %q", got.Quota, slices.Sorted(maps.Keys(got.Figures)))
 			}
 			// The room on top is for a restore and for a waypoint.

@@ -807,6 +807,8 @@ jobs:
       # may set (holos/components/cloudnative-pg/postgres.cue);
       # TestWorkerRules those of Temporal's WorkerDeployment
       # (holos/components/temporal-worker-controller/projects.cue);
+      # TestScheduledJobsRules those of Kubernetes' CronJob, and how often one
+      # may start (holos/components/provides-labels/scheduled-jobs.cue);
       # TestCapabilitiesProjectsGuard what the program that sets up projects
       # may write (holos/components/capability-kits.cue);
       # TestToolServerProxyAccounts who may run as the proxy of a tool server
@@ -825,7 +827,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestProjectMetrics$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestProjectMetrics$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

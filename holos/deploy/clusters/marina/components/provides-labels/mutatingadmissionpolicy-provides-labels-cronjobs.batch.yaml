@@ -1,0 +1,35 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+    name: provides-labels-cronjobs.batch
+spec:
+    failurePolicy: Ignore
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - batch
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - cronjobs
+              scope: Namespaced
+    mutations:
+        - jsonPatch:
+            expression: '(size(variables.want) > 0 && !has(object.metadata.labels) ? [JSONPatch{op: ''add'', path: ''/metadata/labels'', value: {}}] : []) + variables.want.filter(k, variables.labels[?k].orValue('''') != ''true'').map(k, JSONPatch{op: ''add'', path: ''/metadata/labels/'' + jsonpatch.escapeKey(k), value: ''true''}) + variables.labels.filter(k, k.startsWith(''provides.holos.run/'') && !(k in variables.want)).map(k, JSONPatch{op: ''remove'', path: ''/metadata/labels/'' + jsonpatch.escapeKey(k)})'
+          patchType: JSONPatch
+    reinvocationPolicy: IfNeeded
+    variables:
+        - expression: object.metadata.?labels.orValue({})
+          name: labels
+        - expression: namespaceObject.metadata.?labels[?'holos.run/project'].orValue('') == request.namespace && !('kro.run/owned' in variables.labels) && !object.metadata.?ownerReferences.orValue([]).exists(r, r.?controller.orValue(false))
+          name: made
+        - expression: '!variables.made ? [] : [''provides.holos.run/schedule'']'
+          name: want

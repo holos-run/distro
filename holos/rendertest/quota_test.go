@@ -20,11 +20,23 @@ import (
 // for figures.
 const claimQuotaName = "platform-quota-ask-site-owners"
 
-// quotaFigures are the figures of every claim's ResourceQuota.
+// quotaFigures are the figures of every claim's ResourceQuota. Where the cluster offers
+// scheduled-jobs, it has cronjobsFigure too (figuresOn).
 var quotaFigures = []string{
 	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/podmonitors.monitoring.coreos.com",
 	"count/prometheusrules.monitoring.coreos.com", "count/servicemonitors.monitoring.coreos.com", "count/workloads.capabilities.holos.run",
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
+}
+
+// cronjobsFigure is how many CronJobs a claim may have.
+const cronjobsFigure = "count/cronjobs.batch"
+
+// figuresOn are the figures of a claim's ResourceQuota on the cluster.
+func figuresOn(cluster string) []string {
+	if cluster != "marina" {
+		return quotaFigures
+	}
+	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), cronjobsFigure)))
 }
 
 // restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
@@ -409,8 +421,8 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
 			keys := slices.Sorted(maps.Keys(spec.Hard))
-			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
-				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
+			if f.cpuMilli == 0 || !slices.Equal(keys, figuresOn(filepath.Base(tree))) {
+				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, figuresOn(filepath.Base(tree)))
 			}
 			// What the render runs has to fit without the rooms for a restore and for
 			// the project's waypoint.
