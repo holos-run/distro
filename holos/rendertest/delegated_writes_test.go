@@ -96,8 +96,8 @@ func TestDelegatedWritesBackends(t *testing.T) {
 		}{
 			"delegated-writes":      {"k8s-delegated-writes.seabank-authenticator.svc", 8444, []any{"contract-write", "contract-delete"}, []any{"oidc:/platform/delegated/nobody"}, "holos-broker", nil},
 			"delegated-first-write": {"k8s-delegated-first-write.seabank-authenticator.svc", 8445, []any{"first-write"}, []any{"oidc:/projects/claimers"}, "holos-broker", nil},
-			"delegated-form-writes": {"k8s-delegated-form-writes.seabank-authenticator.svc", 8447, []any{"form-write"}, nil, "holos-broker", nil},
-			"delegated-site-writes": {"k8s-delegated-site-writes.seabank-authenticator.svc", 8448, []any{"form-write"}, nil, "holos-api", []string{"api.holos.run/client"}},
+			"delegated-form-writes": {"k8s-delegated-form-writes.seabank-authenticator.svc", 8447, []any{"form-write", "object-delete"}, nil, "holos-broker", []string{"delegated.holos.run/purpose"}},
+			"delegated-site-writes": {"k8s-delegated-site-writes.seabank-authenticator.svc", 8448, []any{"form-write", "object-delete"}, nil, "holos-api", []string{"api.holos.run/client", "delegated.holos.run/purpose"}},
 		}
 		gateway := findKind(t, docs, "Gateway", "k8s")
 		listeners := map[string]map[string]any{}
@@ -131,8 +131,10 @@ func TestDelegatedWritesBackends(t *testing.T) {
 				keys = append(keys, x.(map[string]any)["key"].(string))
 			}
 			sort.Strings(keys)
-			if want := append(append([]string{}, want.extra...), "delegated.holos.run/kind", "delegated.holos.run/name", "delegated.holos.run/project", "delegated.holos.run/request-id"); !reflect.DeepEqual(keys, want) {
-				t.Errorf("Backend %s: extra keys %v, want %v", name, keys, want)
+			wantKeys := append(append([]string{}, want.extra...), "delegated.holos.run/kind", "delegated.holos.run/name", "delegated.holos.run/project", "delegated.holos.run/request-id")
+			sort.Strings(wantKeys)
+			if !reflect.DeepEqual(keys, wantKeys) {
+				t.Errorf("Backend %s: extra keys %v, want %v", name, keys, wantKeys)
 			}
 
 			l, ok := listeners[name]
