@@ -304,7 +304,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "0bdcfb1658c3f0a087e0bd59cc85f0a07adfce59"
+		config:  "c3841fbb6f540a2764e63de387f1bd60bcbf4d82"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -318,8 +318,8 @@ pins: marina: {
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "2a14bc4"
-			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
+			version: "c3841fb"
+			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
 		}
 		// Sets up a project when its owners turn a capability on.
 		projects: {

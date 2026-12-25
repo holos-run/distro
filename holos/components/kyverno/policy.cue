@@ -46,16 +46,16 @@ let Wave = {
 	metadata: annotations: "argocd.argoproj.io/sync-wave": "\(#wave)"
 }
 
-// FromGit is CEL true of an Application a console project's owners write in
+// FromGit is CEL true of an Application a project's owners write in
 // the project's own namespace, in the project's own AppProject, on a cluster
 // that names project repositories (ProjectRoot.git): it syncs a git
 // repository of theirs, which nobody attests. What it may hold is
 // project-root-applications' to say, and what it may write the AppProject's
-// and kro-argocd-namespace-guard's: the contract kinds marked for git, which
+// and kro-argocd-namespace-guard's: the kinds marked for git, which
 // the owners write with kubectl too. Every other Application, and every one
 // in Argo CD's own namespace, is held to the trusted repositories.
 let FromGit = [
-	if ProjectRoot.git.enabled {"(request.namespace != '\(ArgoCD.namespace)' && namespaceObject.metadata.?labels[?'\(ProjectRoot.namespaceLabel)'].orValue('') == request.namespace && object.spec.project == '\(strings.Replace(ProjectRoot.names.appProject, "%s", "' + request.namespace", 1)))"},
+	if ProjectRoot.git.enabled {"(request.namespace != '\(ArgoCD.namespace)' && namespaceObject.metadata.?labels[?'\(ProjectRoot.projectLabel)'].orValue('') == request.namespace && object.spec.project == '\(strings.Replace(ProjectRoot.names.appProject, "%s", "' + request.namespace", 1)))"},
 	"false",
 ][0]
 
@@ -290,7 +290,7 @@ PromotionPolicy: {
 				expression: "!(has(request.dryRun) && request.dryRun)"
 			},
 				// One with no OCI source has no image to check, and the shape
-				// rules refuse it unless it is a console project's (FromGit).
+				// rules refuse it unless it is a project's own (FromGit).
 				if ProjectRoot.git.enabled {
 					name:       "has-an-oci-source"
 					expression: "((has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources) ? object.spec.sources : [])).exists(s, s.repoURL.startsWith('oci://'))"

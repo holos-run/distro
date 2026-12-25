@@ -762,20 +762,26 @@ import (
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
-	// projectRepositories are the git repositories the owners of a console
-	// project may sync its contract instances from (ProjectRoot.git,
-	// components/console-project-root.cue; docs/project-git.md), as Argo CD's
-	// AppProject matches them: * matches any characters but a slash, so
-	// https://github.com/acme/* is every repository of acme. Argo CD reads
-	// them with no credential, so each is public. The host is stated, never
-	// a pattern: Argo CD fetches from it. With none, the default, no owner
-	// may. What they hold is not the platform's: it is signed by nobody and
+	// projectRepositories are the GitHub repositories that the owners of a
+	// project may connect, so that Argo CD syncs the project's resources from
+	// them (ProjectRoot.git, components/console-project-root.cue;
+	// docs/project-git.md). * matches any characters but a slash, so
+	// https://github.com/acme/* is every repository of acme. A project gets none
+	// of them by this list: an owner connects each with a PreviewRepository, and
+	// somebody who administers it on GitHub agrees. Only its exact address
+	// reaches the project's AppProject, with a token that reads it alone, so it
+	// may be private. The program that does that has to be on the cluster
+	// (pins.capabilities.repositories). With none, the default, no owner may.
+	// What they hold is not the platform's: it is signed by nobody and
 	// attested by nobody, and the owners may write the same kinds with
 	// kubectl.
-	projectRepositories: [...=~"^https://[a-z0-9][-a-z0-9.]*[a-z0-9]/[^ ?#]+$"] | *[]
-	_projectRepositories: "names console-project-root where it names project repositories"
+	projectRepositories: [...=~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._*]+$"] | *[]
+	_projectRepositories: "names console-project-root, and connects repositories, where it names project repositories"
 	if len(projectRepositories) > 0 && !list.Contains(components, "console-project-root") {
 		_projectRepositories: "\(name) sets projectRepositories but does not name console-project-root, whose roots they are for (components/console-project-root.cue)"
+	}
+	if len(projectRepositories) > 0 && [if pins.capabilities != _|_ {pins.capabilities.repositories == _|_}, true][0] {
+		_projectRepositories: "\(name) sets projectRepositories but does not pin capabilities.repositories, the program that connects them to projects (pins/\(name).cue)"
 	}
 
 	// A cluster that names holos-broker, the platform broker
@@ -2227,8 +2233,8 @@ clusters: marina: {
 		// cloud reach (publicNames, below).
 		connector: cloudReachable: true
 	}
-	// A project's owners may keep its contract instances in a public
-	// repository of holos-run (docs/project-git.md).
+	// A project's owners may keep its resources in a repository of holos-run
+	// that they connect (docs/project-git.md).
 	projectRepositories: ["https://github.com/holos-run/*"]
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
 	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
@@ -2302,8 +2308,10 @@ clusters: marina: {
 				(ID): {
 					access: "Limited"
 					// static-site-testing tries agents, which use a model. It is a project
-					// of the console, so Temporal is tried there too.
-					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					// of the console, so Temporal is tried there too, and so is Argo CD's
+					// sync of a connected repository. It can run no preview
+					// (Capabilities.repositories, projects).
+					projects: ["capability-lab", if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
