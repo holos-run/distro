@@ -81,7 +81,7 @@ Harnesses: {
 		}
 	}
 
-	// warnings are the sentences the render prints (render.sh, cmd/render)
+	// warnings are sentences the render prints (Warnings, warnings.cue)
 	// and goes on: one for each Agent in a claim's own manifests
 	// (projectManifestDocuments, manifests.cue) whose harness is neither an
 	// entry the claim may use nor a Harness of the claim's own. They do not

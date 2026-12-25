@@ -397,6 +397,19 @@ pins: marina: {
 		rc:      "v0.1.36"
 	}
 
+	dataStore: {
+		version: "1.1.0"
+		digest:  "sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620"
+		busybox: {
+			version: "1.37.0"
+			digest:  "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
+		}
+		rc: {
+			version: "v0.1.40"
+			digest:  "sha256:2efea3a709947d58b6d501aa62272dad09970de8225664875e7b3f733d558f43"
+		}
+	}
+
 	headlamp: {
 		version: "v0.46.0"
 		digest:  "sha256:8a0ef97527544baa2b35825940ddf4db6e2d09c30cd5aa31fd269ff604cc8b75"

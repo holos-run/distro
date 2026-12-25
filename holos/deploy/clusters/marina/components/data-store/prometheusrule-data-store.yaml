@@ -1,0 +1,51 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: data-store
+  namespace: data-store
+spec:
+  groups:
+  - name: data-store
+    rules:
+    - alert: DataStoreFilling
+      annotations:
+        description: The volume is {{ $value | humanizePercentage }} full. It holds
+          projects' buckets and the backups of databases, and refuses every write
+          when it is full. A database that cannot send its log then fills its own
+          volume and stops. Find the bucket that keeps the most, or raise objectStorage.volumeSize
+          (README.md, The store of projects' data).
+        summary: The store of projects' data fills.
+      expr: max(kubelet_volume_stats_used_bytes{namespace="data-store",persistentvolumeclaim="data-store-data"}
+        / kubelet_volume_stats_capacity_bytes{namespace="data-store",persistentvolumeclaim="data-store-data"})
+        > 0.7
+      for: 15m
+      labels:
+        namespace: data-store
+        severity: warning
+    - alert: DataStoreNearlyFull
+      annotations:
+        description: The volume is {{ $value | humanizePercentage }} full. It holds
+          projects' buckets and the backups of databases, and refuses every write
+          when it is full. A database that cannot send its log then fills its own
+          volume and stops. Find the bucket that keeps the most, or raise objectStorage.volumeSize
+          (README.md, The store of projects' data).
+        summary: The store of projects' data is nearly full.
+      expr: max(kubelet_volume_stats_used_bytes{namespace="data-store",persistentvolumeclaim="data-store-data"}
+        / kubelet_volume_stats_capacity_bytes{namespace="data-store",persistentvolumeclaim="data-store-data"})
+        > 0.85
+      for: 5m
+      labels:
+        namespace: data-store
+        severity: critical
+    - alert: DataStoreDown
+      annotations:
+        description: It has no pod that is ready, or nothing says how full its volume
+          is. Buckets cannot be read or written, and no backup is taken. A database
+          keeps its log on its own volume until the store is back.
+        summary: The store of projects' data is down.
+      expr: kube_deployment_status_replicas_available{namespace="data-store",deployment="data-store"}
+        < 1 or absent(kubelet_volume_stats_used_bytes{namespace="data-store",persistentvolumeclaim="data-store-data"})
+      for: 10m
+      labels:
+        namespace: data-store
+        severity: critical

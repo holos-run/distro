@@ -14,18 +14,15 @@ Backups: {
 	// plugin is the plugin's name in a Cluster.
 	plugin: "barman-cloud.cloudnative-pg.io"
 
-	// store is where the buckets are: the platform's own RustFS, until the
-	// platform has a store apart for backups. A copy in the same cluster brings
-	// back what a person or a program broke, and is lost with the cluster.
-	store: {
-		namespace: "rustfs"
-		endpoint:  "http://rustfs-svc.rustfs.svc:9000"
-		region:    "us-east-1"
-	}
+	// store is where the buckets are (ObjectStorage, components/object-storage.cue):
+	// the cluster's own data-store, or a store somewhere else. A copy in the same
+	// cluster brings back what a person or a program broke, and is lost with the
+	// cluster.
+	store: ObjectStorage.backups
 
-	// buckets are those that RustFS makes for backups, each with a user that
-	// opens it alone and whose keys are Secret rustfs-<bucket>
-	// (components/rustfs).
+	// buckets are those of the platform's own databases, each with a user that
+	// opens it alone and whose keys are a Secret (ObjectStorage.#Secret). data-store
+	// makes them where the backups are in it.
 	buckets: [if enabled for _, T in Temporals if T.taken if T.projects {T.database.backup.bucket}]
 }
 
@@ -55,7 +52,8 @@ Backups: {
 
 	let Namespace = namespace
 	let Store = store
-	let Keys = "rustfs-\(bucket)"
+	let Keys = (ObjectStorage.#Secret & {"bucket": bucket}).out
+	let SecretStoreName = "backup-store"
 	let ClusterName = cluster
 	let Restore = restore
 	let Wave = "argocd.argoproj.io/sync-wave"
@@ -92,7 +90,7 @@ Backups: {
 			}
 			spec: {
 				refreshInterval: "1h"
-				secretStoreRef: {kind: "SecretStore", name: Backups.store.namespace}
+				secretStoreRef: {kind: "SecretStore", name: SecretStoreName}
 				target: creationPolicy: "Owner"
 				dataFrom: [{extract: key: Keys}]
 			}
@@ -107,13 +105,13 @@ Backups: {
 				configuration: {
 					destinationPath:   "s3://\(bucket)/"
 					endpointURL:       Backups.store.endpoint
-					s3AddressingStyle: "path"
+					s3AddressingStyle: Backups.store.addressing
 					s3Credentials: {
 						accessKeyId: {name: Keys, key: "access-key"}
 						secretAccessKey: {name: Keys, key: "secret-key"}
 					}
-					// One file at a time: the bucket is on the disks that also hold
-					// the control plane's etcd, on a cluster whose storage is ceph.
+					// One file at a time: data-store's volume is on the disks that also
+					// hold the control plane's etcd, on a cluster whose storage is ceph.
 					wal: {compression: "gzip", maxParallel: 1}
 					data: {compression: "gzip", jobs: 1}
 				}
@@ -144,7 +142,7 @@ Backups: {
 
 	// The store the keys are copied through may read them alone.
 	let Scoped = (#ScopedSecretStore & {
-		name:        Backups.store.namespace
+		name:        SecretStoreName
 		"namespace": Namespace
 		source:      Backups.store.namespace
 		secrets: [Keys]

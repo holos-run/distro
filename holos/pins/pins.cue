@@ -361,6 +361,18 @@ import (
 		rc:      #Version
 	}
 
+	// dataStore is the RustFS of the data-store component: the version of its
+	// chart and server, which are one release, the version of rc, the client that
+	// its Job runs, and the index digests of both images and of the init
+	// container's busybox. 1.1.0 is the first release whose size limit on a bucket
+	// works. Optional, as only a cluster that names the component pins it, and cue
+	// vet refuses one that names it without this pin (clusters.cue).
+	dataStore?: {
+		#Image
+		busybox: #Image
+		rc:      #Image
+	}
+
 	// headlamp is ghcr.io/headlamp-k8s/headlamp's, a release of
 	// kubernetes-sigs/headlamp (components/headlamp.cue). Its version keeps
 	// the tag's v.

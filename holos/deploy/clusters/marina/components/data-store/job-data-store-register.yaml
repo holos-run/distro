@@ -1,0 +1,75 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+  name: data-store-register
+  namespace: data-store
+spec:
+  activeDeadlineSeconds: 600
+  backoffLimit: 6
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - /bin/sh
+        - /scripts/register.sh
+        env:
+        - name: RUSTFS_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              key: RUSTFS_ACCESS_KEY
+              name: data-store-root
+        - name: RUSTFS_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: RUSTFS_SECRET_KEY
+              name: data-store-root
+        - name: RC_HOST_rustfs
+          value: http://$(RUSTFS_ACCESS_KEY):$(RUSTFS_SECRET_KEY)@data-store-svc.data-store.svc.cluster.local:9000
+        - name: RC_CONFIG_DIR
+          value: /tmp/rc
+        - name: TEMPORAL_TEST_BACKUPS_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              key: access-key
+              name: bucket-temporal-test-backups
+        - name: TEMPORAL_TEST_BACKUPS_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: secret-key
+              name: bucket-temporal-test-backups
+        image: docker.io/rustfs/rc:v0.1.40@sha256:2efea3a709947d58b6d501aa62272dad09970de8225664875e7b3f733d558f43
+        name: register
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /scripts
+          name: scripts
+        - mountPath: /tmp
+          name: tmp
+      restartPolicy: OnFailure
+      securityContext:
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - configMap:
+          name: data-store-register
+        name: scripts
+      - emptyDir: {}
+        name: tmp
