@@ -1202,8 +1202,8 @@ entries have no hand step.
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, a password for each person who signs in to it, the `User`s `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.22.0 from `holos-run/authenticator`, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
-| `toolhive-crds` | ToolHive 0.63.0's fourteen `toolhive.stacklok.dev` CRDs from its `toolhive-operator-crds` OCI chart, which Argo CD neither prunes nor deletes |
-| `toolhive-operator` | The ToolHive operator 0.63.0 from its `toolhive-operator` OCI chart, images by digest, in `toolhive-system`, watching only the `toolhive` namespace, which it renders too (both restricted, not in the mesh) |
+| `toolhive-crds` | ToolHive's fourteen `toolhive.stacklok.dev` CRDs from its `toolhive-operator-crds` OCI chart, which Argo CD neither prunes nor deletes |
+| `toolhive-operator` | The ToolHive operator from its `toolhive-operator` OCI chart, images by digest, in `toolhive-system`, watching the `toolhive` namespace, which it renders too (both restricted, not in the mesh), and on a cluster that offers the capability `tool-servers` each project that turned it on |
 | `toolhive` | The MCP server `everything` in `toolhive`, at `toolhive.treasury.bank.internal/mcp`: its `MCPServer`, the `MCPOIDCConfig` that checks the realm's `kubectl` ID tokens, the `MCPAuthzConfig` with its Cedar policies, the `HTTPRoute` that sends `/mcp` and `/.well-known/` to the proxy runner and every other path to the page, the NetworkPolicies that make the proxy the only way to the server, and the page at `toolhive.treasury.bank.internal/`: oauth2-proxy with the public client `toolhive-ui`, and the start page's image with the server and the commands that connect a client (ToolHive, below) |
 | `substrate` | Agent Substrate from the holos-run fork's install tree at the pinned commit, vendored in `holos/vendor/substrate/<commit>`, images from `ghcr.io/holos-run/substrate` by digest, in `ate-system` (privileged, not in the mesh) and `podcertificate-controller-system`: the pod certificate controller, the API server, the IdP, the controller, the router, the egress gateway, the Kubernetes Secrets credential provider and atelet; its one-instance CloudNativePG cluster `substrate-db` and role Job, snapshots in RustFS's bucket `substrate`, the gVisor `WorkerPool` `gvisor` in `ate-workers`, and the `NetworkPolicy` that admits the claims' atespace Jobs to the API server |
 | `substrate-shim` | The Substrate shim: the ClusterIP `Gateway` `ate` in `substrate-shim` behind `ingress`'s `ate` listener, a listener and `*.<atespace>.ate.treasury.bank.internal` certificate per atespace of the platform's (`demo`, `kagent`; a claim brings its own), the Keycloak token and group policy, the Lua `TrafficExtension` that sets `ate-target-actor` from the host, the `HTTPRoute`s in `ate-system` and the mutual TLS to the router |
@@ -6621,15 +6621,18 @@ holds the pins and the names. Three components, in registry order:
 `toolhive` namespace it manages; and `toolhive`, the MCP server and its
 policies.
 
-- **Pins.** Release 0.63.0: both charts from `oci://ghcr.io/stacklok/toolhive`,
+- **Pins.** Release 0.82.0 on a cluster that offers `tool-servers` to projects, and
+  0.63.0 on the others: both charts from `oci://ghcr.io/stacklok/toolhive`,
   and the operator, proxy runner, vMCP and registry API images by index
   digest. The MCP server is the MCP reference server `everything`, as
   Stacklok's dockyard packages it for the ToolHive catalog
   (`ghcr.io/stacklok/dockyard/npx/server-everything:2026.8.31`, by digest).
   It needs no network, and its `streamableHttp` argument serves MCP over
   HTTP on port 3001.
-- **The operator** watches `toolhive` alone (`operator.rbac.scope:
+- **The operator** watches `toolhive` (`operator.rbac.scope:
   namespace`): RoleBindings there to its ClusterRole, no ClusterRoleBinding.
+  Where projects use tool servers, it watches theirs too (Tool servers in a
+  project, below).
   So the storage version migrator, which needs the whole cluster, is off: a
   CRD version bump that drops a stored version must re-store the objects by
   hand. Update checks are off too. A new operator rolls the proxy runner
@@ -6678,6 +6681,42 @@ policies.
 - **Health.** Argo CD's check for `MCPServer` (components/argocd) is Healthy
   once the operator reports the current generation Ready, so the root
   waits for the proxy runner, not for the object.
+
+#### Tool servers in a project
+
+On a cluster whose `providers.holosAPI.capabilities` has `tool-servers`, the operator
+also works in each project that may use the capability and turned it on
+(`ToolHive.projects`, `components/toolhive.cue`). Nobody changes Git for a project.
+`capabilities-projects` applies the kit ([Set up a project when it turns a capability
+on](../docs/project-kits.md)):
+
+- **The rights.** A `RoleBinding` `toolhive-operator` in the project, to the operator's
+  own ClusterRole. The operator has no right on the whole cluster. In the project it can
+  read and change Secrets, roles and workloads.
+- **The list.** The operator reads `WATCH_NAMESPACE` at its start alone. It comes from two
+  ConfigMaps in `toolhive-system`. `toolhive-namespaces-default` is in Git and has `toolhive`.
+  The program writes `toolhive-namespaces`, which wins, and then starts the operator again
+  with the annotation `capabilities.holos.run/list` on its pods. Tool servers that run do
+  not stop. A project whose `RoleBinding` is gone goes off the list first, since the
+  operator works for no project while one namespace refuses it, and its health checks
+  still pass then. `toolhive` is always on the list, since an empty one means the
+  whole cluster.
+- **The end.** When an owner turns the capability off, the tool servers go on and no one
+  can change them. When the project is deleted, its `MCPServer`s go first, then its place
+  on the list, then the `RoleBinding`.
+- **The proxy's account.** The operator runs the proxy of the server `acme` as the
+  ServiceAccount `acme-proxy-runner`, which may change the server's StatefulSet. The admission
+  policy `toolhive-proxy-accounts` refuses each other workload of a project that runs as
+  an account whose name ends in `-proxy-runner`. `#ManifestImpersonation` refuses it at
+  render for a project claimed in Git.
+- **Who writes a tool server.** The platform team alone, until the rules of the kinds are
+  there.
+
+```sh
+kubectl -n toolhive-system get cm toolhive-namespaces -o jsonpath='{.data.WATCH_NAMESPACE}'
+kubectl get rolebindings -A -l capabilities.holos.run/kit=tool-servers
+kubectl -n toolhive-system logs deploy/toolhive-operator | grep -i forbidden   # nothing
+```
 
 #### Checking ToolHive
 
