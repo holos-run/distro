@@ -1627,8 +1627,9 @@ _Resources: #Resources & {
 					matchResources: {
 						namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
 						// Creates only: an update and a delete are the next
-						// binding's.
-						resourceRules: [for C in Contracts {
+						// binding's, and so is a create of a kind that the
+						// platform writes too.
+						resourceRules: [for C in Contracts if !C.platforms {
 							apiGroups: [C.group]
 							apiVersions: ["*"]
 							operations: ["CREATE"]
@@ -1658,6 +1659,11 @@ _Resources: #Resources & {
 	// them would keep a deleted root's namespace Terminating for ever. A
 	// person's update or delete with the ConfigMap in place is paired as a
 	// create is.
+	//
+	// A create of a kind that the platform writes too (Contracts.platforms) is
+	// here for the same reason: KRO writes the policies that close a new project
+	// beside its ConfigMap, in any order. A person has no right in the namespace
+	// before KRO bound the roles there.
 	if len(Contracts) > 0 {
 		ValidatingAdmissionPolicyBinding: "\(R.policies.pairing)-delete": {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -1669,7 +1675,7 @@ _Resources: #Resources & {
 					resourceRules: [for C in Contracts {
 						apiGroups: [C.group]
 						apiVersions: ["*"]
-						operations: ["UPDATE", "DELETE"]
+						operations: [if C.platforms {"CREATE"}, "UPDATE", "DELETE"]
 						resources: [C.resource]
 					}]
 				}

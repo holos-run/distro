@@ -144,3 +144,9 @@ rules:
         - policies
       verbs:
         - list
+    - apiGroups:
+        - security.istio.io
+      resources:
+        - authorizationpolicies
+      verbs:
+        - list

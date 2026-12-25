@@ -246,8 +246,9 @@ HolosBroker: {
 			if enabled {
 				for _, C in HolosAPI.capabilities if C.resources != _|_ {
 					// The broker counts no kind of Kubernetes itself: the right to
-					// list one would also read the platform's own objects of it.
-					for R in C.resources if R.group != "batch" {(R.group): (R.resource): true}
+					// list one would also read the platform's own objects of it. Nor
+					// Istio's policies, most of which in a project are the platform's.
+					for R in C.resources if !list.Contains(["batch", AccessRules.group], R.group) {(R.group): (R.resource): true}
 				}
 			}
 		}

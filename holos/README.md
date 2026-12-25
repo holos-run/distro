@@ -7551,6 +7551,17 @@ A cluster that does not offer the capability has none of these. There a claim's 
 The Holos console does not list the `CronJob`s, and the platform broker does not count them. The right to
 list a kind of Kubernetes would also let it read the platform's own.
 
+### The access rules of the projects
+
+An owner of a project says who may call its services with Istio's own `AuthorizationPolicy`, on a cluster that offers the
+capability `access-rules`. marina offers it to every project. An owner writes it with `kubectl`, in the claim's
+manifests, or in the project's repository. An editor does not. `holos/access-rules/SKILL.md` has the instructions, and
+[docs/project-access.md](../docs/project-access.md#the-policies-of-a-projects-owners) says what holds an owner.
+
+The rules are in `components/ingress-gateway/access-rules.cue`, beside those of the program that makes a project's
+waypoint. The same file has the admission policy `platform-access-rules`, which keeps the platform's own policies
+in a project the platform's.
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -9219,6 +9230,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `WorkerDeployment` | `temporal.io` | The claim's Temporal workers, on a cluster that offers the capability `temporal`, whose rules hold their pods ([Workers](../docs/project-capabilities.md#workers)) |
 | `Agent`, `AgentTemplate`, `Harness` | `api.kagent.dev` | An agent, what it is told, and a program of the project's own that runs it, on a cluster that offers the capability `agents`, whose rules hold them ([Agents in a project](../docs/project-agents.md#what-a-project-may-write)) |
 | `ModelConfig` | `api.kagent.dev` | The model that an agent uses, on a cluster that offers the capability `model-access`, whose rules hold it |
+| `AuthorizationPolicy` | `security.istio.io` | Who may call the claim's services, on a cluster that offers the capability `access-rules`, whose rules hold it (The access rules of the projects) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:

@@ -567,6 +567,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 	// program when it makes one (waypoints.cue).
 	resources: _Waypoints.resources
 
+	// What an owner of a project may write in a policy of its own, and what keeps the
+	// platform's from its owners (access-rules.cue).
+	resources: _OwnerRules.resources
+
 	if PN.enabled {
 		resources: (#ScopedSecretStore & {
 			name:      "platform"

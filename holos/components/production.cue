@@ -53,7 +53,8 @@ Production: {
 		platform: bool | *false
 		harmless?: {field: [...string], value: int}
 		// names are the objects of the kind that the platform or Kubernetes writes in
-		// every project, with nothing on them that says so.
+		// every project, with nothing on them that says so. One that ends with a star
+		// stands for each name that begins with the rest of it.
 		names?: [...string]
 		_key: KEY & "\(group)/\(resource)"
 	}
@@ -88,6 +89,17 @@ Production: {
 			resource: R
 			kind:     KIND
 			if ProjectRoot.git.platformNames[KIND] != _|_ {names: ProjectRoot.git.platformNames[KIND]}
+		}
+	}
+
+	// Who may call the project's services. KRO writes the platform's own for a project of
+	// the console, and capabilities-access for each, and Git has neither.
+	if AccessRules.enabled {
+		kinds: "\(AccessRules.group)/\(AccessRules.resource)": {
+			group:    AccessRules.group
+			resource: AccessRules.resource
+			kind:     "AuthorizationPolicy"
+			names:    AccessRules.names
 		}
 	}
 
