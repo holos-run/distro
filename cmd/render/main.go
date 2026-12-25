@@ -12,8 +12,9 @@
 //     deploy/ is rendered with. The tools tools.sh installed, in .tools/bin
 //     at the repository's root, come first on PATH, for holos too, which runs
 //     helm and kubectl itself.
-//  2. holos/vet.sh, which is cue vet ./... in groups of packages, because the
-//     render does not report every error in clusters.cue or projects/.
+//  2. holos/vet.sh, which is cue vet ./... with a process for each package,
+//     because the render does not report every error in clusters.cue or
+//     projects/.
 //  3. holos render platform, in holos/, which writes holos/deploy/ and its
 //     manifest, deploy/holos.manifest.json, and prunes each file the previous
 //     manifest lists and this render does not write.
