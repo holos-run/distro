@@ -138,6 +138,7 @@ func TestLogsRefused(t *testing.T) {
 		{"an offer with no reader", "names telemetry-reader or offers telemetry", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
 		{"no pin of the reader", "sets no pins.telemetryReader", `(?s)\n\ttelemetryReader: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
+		{"the refused calls with no access rules", "offers refused-calls but not access-rules", `(?s)\n\tproviders: holosAPI: capabilities: "access-rules": _AccessRules & \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
 		{"no pin of the collector", "sets no pins.openTelemetryCollector", `(?s)\n\topenTelemetryCollector: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -439,7 +440,33 @@ func TestLogCollectorRules(t *testing.T) {
 	write("istio-ingress_ingress-istio-1_9", "istio-proxy", append(lines, "stdout F 2026-12-24T04:00:00Z warning envoy T-envoy site.victim.sites.marina.bank.internal")...)
 	// A project's pod that writes such a line does not get it into another's.
 	write("proj-a_api-2_10", "api", refusal("site.victim.sites.marina.bank.internal", nil))
-	written := 23 + len(refusals)
+	// The connections that ztunnel refused: whose a line is comes from the
+	// namespace of the pod that was called.
+	const none = `error="connection closed due to policy rejection: allow policies exist, but none allowed"`
+	conn := func(id, src, dst, rest string) string {
+		return "stdout F 2026-12-24T04:00:00Z\terror\taccess\tconnection complete\tsrc.addr=192.0.2.7:1 src.workload=\"" + id + "\" " + src + `dst.addr=192.0.2.8:15008 dst.hbone_addr=192.0.2.8:8080 dst.workload="web" ` + dst + `dst.cluster="Kubernetes" ` + rest
+	}
+	connections := []struct{ id, line, project string }{}
+	for _, z := range []struct{ id, src, dst, rest, project string }{
+		{"z-refused", `src.namespace="proj-b" src.identity="spiffe://cluster.local/ns/proj-b/sa/a" `, `dst.namespace="proj-a" `, `direction="inbound" bytes_sent=0 duration="0ms" ` + none, "proj-a"},
+		{"z-denied", ``, `dst.namespace="proj-a" `, `direction="inbound" ` + `error="connection closed due to policy rejection: explicitly denied by: proj-a/db"`, "proj-a"},
+		{"z-platform", `src.namespace="proj-b" `, `dst.namespace="telemetry" `, `direction="inbound" ` + none, ""},
+		{"z-outbound", `src.namespace="proj-b" `, `dst.namespace="proj-a" `, `direction="outbound" ` + none, ""},
+		{"z-timeout", `src.namespace="proj-b" `, `dst.namespace="proj-a" `, `direction="inbound" error="connection timed out"`, ""},
+		{"z-nobody", `src.namespace="proj-b" `, ``, `direction="inbound" ` + none, ""},
+	} {
+		connections = append(connections, struct{ id, line, project string }{z.id, conn(z.id, z.src, z.dst, z.rest), z.project})
+	}
+	lines = nil
+	for _, z := range connections {
+		lines = append(lines, z.line)
+	}
+	write("istio-system_ztunnel-a_11", "istio-proxy", lines...)
+	// The same line from another pod says nothing.
+	forgedConn := conn("z-forged", "", `dst.namespace="victim" `, `direction="inbound" `+none)
+	write("istio-system_istiod-1_12", "discovery", forgedConn)
+	write("proj-a_ztunnel-3_13", "istio-proxy", forgedConn)
+	written := 25 + len(refusals) + len(connections)
 
 	// The part whose last one never comes is sent after force_flush_period.
 	records, out := c.run(t, written)
@@ -524,6 +551,14 @@ func TestLogCollectorRules(t *testing.T) {
 			t.Errorf("no record of the refusal at %s", want.host)
 		} else if got := records[i].resource["holos.project"]; got != want.project {
 			t.Errorf("the refusal at %s is of the project %q, want %q", want.host, got, want.project)
+		}
+	}
+	for _, want := range connections {
+		i := slices.IndexFunc(records, func(r logRecord) bool { return strings.Contains(r.body, `"`+want.id+`"`) })
+		if i < 0 {
+			t.Errorf("no record of the connection %s", want.id)
+		} else if got := records[i].resource["holos.project"]; got != want.project {
+			t.Errorf("the connection %s is of the project %q, want %q", want.id, got, want.project)
 		}
 	}
 	if !slices.ContainsFunc(records, func(r logRecord) bool { return r.body == "T-long "+strings.Repeat("L", 40000)+" end" }) {

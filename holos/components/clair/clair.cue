@@ -291,6 +291,22 @@ holos: spec: tasks: {if Cluster.pins.clair != _|_ {(#ResourcesTasks & {
 			}
 		}
 
+		// How old the data of each source is, for the program that decides if a scan
+		// can be believed (Capabilities.signer). It says nothing about an image.
+		if Capabilities.signer.enabled {
+			let A = Capabilities.signer.ages
+			Service: (A.service): {
+				metadata: {
+					namespace: NS
+					labels: C.labels & {"app.kubernetes.io/component": "ages"}
+				}
+				spec: {
+					selector: {"cnpg.io/cluster": DB.cluster, "cnpg.io/podRole": "instance"}
+					ports: [{name: "metrics", port: A.port, targetPort: "metrics"}]
+				}
+			}
+		}
+
 		// ztunnel checks it. The kubelet's probes bypass ztunnel.
 		AuthorizationPolicy: (C.name): {
 			metadata: namespace: NS

@@ -1,0 +1,36 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: project-backups-login
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '[object, oldObject].exists(o, o != null && o.metadata.?name.orValue('''')
+      == ''postgres-backups'')'
+    name: the-login
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - secrets
+      scope: Namespaced
+  validations:
+  - expression: request.userInfo.username == 'system:serviceaccount:capabilities-backups:capabilities-backups'
+      || request.userInfo.username.startsWith('system:serviceaccount:kube-system:')
+      || request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])
+    message: 'The Secret postgres-backups is the platform''s: the backups of the project''s
+      PostgreSQL servers go through it.'
+    reason: Forbidden

@@ -225,7 +225,13 @@ Monitoring: {
 		// about the caller is believed: holos.project, its project;
 		// client.service.name, its app, by the name that the app's own records
 		// have, but for a name that is cut there (cutName); and ate.actor.name, its actor on Substrate.
-		sharedServices: [if Takes.agentgateway {"agentgateway"}]
+		//
+		// The gate of the workloads' URLs is one too (Capabilities.urls). It names the
+		// project whose path a program called, and so a member reads who was refused.
+		sharedServices: [
+			if Takes.agentgateway {"agentgateway"},
+			if Capabilities.controller.enabled {Capabilities.controller.namespace},
+		]
 
 		// gateway is the ingress Gateway's namespace, whose log of refusals
 		// (RequestLog, components/istio.cue) has the host that was called. A host
@@ -240,6 +246,13 @@ Monitoring: {
 			zones: ["sites.\(IngressGateway.domain)", Capabilities.urls.zone.domain]
 			domain: IngressGateway.domain
 			notProjects: ["sites", Capabilities.urls.zone.label, "ate", "stacks", "app"]
+		}
+
+		// ztunnel is where the mesh's proxy in front of the pods runs, and its app. A
+		// line about a connection that a policy refused is the called project's.
+		ztunnel: {
+			namespace: Istio.namespace
+			name:      "ztunnel"
 		}
 
 		// cutName matches the actor's name of a Workload whose own name was too

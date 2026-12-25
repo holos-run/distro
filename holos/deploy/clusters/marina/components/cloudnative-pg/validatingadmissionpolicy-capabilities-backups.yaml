@@ -1,0 +1,75 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: capabilities-backups
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:capabilities-backups:capabilities-backups'
+    name: by-capabilities-backups
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clusters
+      - scheduledbackups
+      - backups
+    - apiGroups:
+      - barmancloud.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - objectstores
+      - objectstores/status
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - secrets
+  validations:
+  - expression: namespaceObject.metadata.?labels[?'holos.run/project'].orValue('')
+      == request.namespace || (request.resource.resource == 'secrets' && request.namespace
+      == 'capabilities-backups')
+    message: capabilities-backups writes in projects alone.
+    reason: Forbidden
+  - expression: '[object, oldObject].all(o, o == null || request.resource.resource
+      == ''clusters'' || o.metadata.?labels[?''app.kubernetes.io/managed-by''].orValue('''')
+      == ''capabilities-backups'' || (request.resource.resource == ''secrets'' &&
+      request.operation == ''UPDATE'' && o == oldObject))'
+    message: 'capabilities-backups writes only what has the label app.kubernetes.io/managed-by:
+      capabilities-backups.'
+    reason: Forbidden
+  - expression: request.resource.resource != 'clusters' || object.spec.all(k, k ==
+      'plugins' || (k in oldObject.spec && oldObject.spec[k] == object.spec[k])) &&
+      oldObject.spec.all(k, k == 'plugins' || k in object.spec) && object.metadata.?finalizers
+      == oldObject.metadata.?finalizers && object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences
+      && object.metadata.?labels.orValue({}).all(k, k.startsWith('provides.holos.run/')
+      || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k]
+      == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k,
+      k.startsWith('provides.holos.run/') || k in object.metadata.?labels.orValue({}))
+      && object.metadata.?annotations.orValue({}).all(k, k in ['holos.run/backup',
+      'holos.run/backup-since', 'holos.run/backup-tried'] || (k in oldObject.metadata.?annotations.orValue({})
+      && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k]))
+      && oldObject.metadata.?annotations.orValue({}).all(k, k in ['holos.run/backup',
+      'holos.run/backup-since', 'holos.run/backup-tried'] || k in object.metadata.?annotations.orValue({}))
+    message: capabilities-backups changes only its own annotations of a Cluster, at
+      which the platform puts the backup in or takes it out.
+    reason: Forbidden

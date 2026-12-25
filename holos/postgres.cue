@@ -12,7 +12,7 @@ package holos
 // form for one.
 _Postgres: {
 	displayName: "Postgres"
-	description: "A PostgreSQL server of your own, with CloudNativePG's Cluster and DatabaseRole. There are no backups yet, so keep only data that can be made again."
+	description: "A PostgreSQL server of your own, with CloudNativePG's Cluster and DatabaseRole. A production project's is backed up. In any other project, keep only data that can be made again."
 	category:    "data"
 
 	instructions: _ @embed(file=postgres/SKILL.md, type=text)

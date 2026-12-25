@@ -74,6 +74,9 @@ holos: spec: tasks: (#HelmTasks & {
 		// offers them (Postgres, postgres.cue).
 		if Postgres.enabled {Postgres.objects}
 
+			// The backups of the servers of production projects (project-backups.cue).
+			_ProjectBackups.resources
+
 		// The metrics of the platform's own databases, which each instance
 		// serves on 9187, on a cluster with a Prometheus. One monitor for all,
 		// in the operator's namespace: a Cluster's own (enablePodMonitor) is
