@@ -173,8 +173,12 @@ import (
 // Said on each panel that reads logs, since a viewer sees an error there.
 #logsAreFor: "Only the owners and the editors of a project may read its logs. A viewer sees an error here."
 
-// #LogCount counts log lines over time.
+// #LogCount counts log lines over time. A series has the names and the values
+// of the fields that the query groups by, such as app=web, and the legend cuts
+// a long one off: give a field a short name. A query with no group has one
+// series with no name, and needs no legend.
 #LogCount: {
+	#legend:      bool | *false
 	#title:       string
 	#description: string
 	#query:       string
@@ -184,7 +188,7 @@ import (
 		display: {name: #title, description: #description + " " + #logsAreFor}
 		queries: [{kind: "TimeSeriesQuery", spec: plugin: logsSeries & {spec: query: #query}}]
 		plugin: timeSeries & {spec: {
-			legend: {position: "right", mode: "list", size: "small"}
+			if #legend {legend: {position: "right", mode: "list", size: "small"}}
 			yAxis: {format: {unit: "decimal", decimalPlaces: 0}, min: 0}
 			visual: {display: "bar", stack: "all"}
 		}}

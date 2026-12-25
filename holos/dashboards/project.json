@@ -693,7 +693,7 @@
                             "plugin": {
                                 "kind": "VictoriaLogsTimeSeriesQuery",
                                 "spec": {
-                                    "query": "* | stats by (\"resource.attribute.service.name\") count() as lines"
+                                    "query": "* | copy \"resource.attribute.service.name\" as app | stats by (app) count() as lines"
                                 }
                             }
                         }
