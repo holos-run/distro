@@ -314,6 +314,13 @@ type claimLoad struct {
 	source string
 }
 
+// databaseSidecar is the container that sends a PostgreSQL server's backups, as
+// Backups.spec states it (components/backups.cue).
+var databaseSidecar = quotaContainer{Name: "plugin-barman-cloud", Resources: resources{
+	Requests: map[string]string{"cpu": "10m", "memory": "64Mi"},
+	Limits:   map[string]string{"memory": "512Mi"},
+}}
+
 // claimNamespaceKinds are the kinds the render puts in a claim's namespace
 // that make no pods there, by group/kind, beyond noPods. kagent's run every
 // agent as a Substrate actor in the claim's atespace, on a worker in
@@ -562,6 +569,16 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				}
 				add(n, quotaPodSpec{Containers: []quotaContainer{{Name: "worker", Resources: r}}}, true)
 			}
+		case o.Kind == "Cluster" && group == "postgresql.cnpg.io":
+			// A pod for each instance. One starts again in its place, with no surge. In a
+			// production project each also has the container that sends the backups, of
+			// the size of databaseSidecar.
+			var spec struct {
+				Instances int       `yaml:"instances"`
+				Resources resources `yaml:"resources"`
+			}
+			decode(&spec)
+			add(spec.Instances, quotaPodSpec{Containers: []quotaContainer{{Name: "postgres", Resources: spec.Resources}, databaseSidecar}}, false)
 		case o.Kind == "Gateway" && group == "gateway.networking.k8s.io":
 			var spec struct {
 				GatewayClassName string `yaml:"gatewayClassName"`
