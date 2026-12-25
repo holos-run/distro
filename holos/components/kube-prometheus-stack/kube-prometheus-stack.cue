@@ -1,6 +1,9 @@
 package holos
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"list"
+)
 
 // kube-prometheus-stack is the platform's monitoring (Monitoring,
 // components/monitoring.cue), from the prometheus-community chart of the name:
@@ -11,8 +14,12 @@ import "encoding/json"
 //
 // Prometheus and Alertmanager have no sign-in of their own, so neither has a
 // route, and the namespace's NetworkPolicies admit no pod of another
-// namespace. A platform engineer reaches one with kubectl port-forward
-// (README.md, Monitoring).
+// namespace but the Prometheus of the projects (Monitoring.projects), which copies
+// what this one measures of them. A platform engineer reaches one with kubectl
+// port-forward (README.md, Monitoring).
+//
+// The operator runs that Prometheus too, whose namespace is here, since the
+// operator does not start without its rights there.
 //
 // A default rule is on only where it can be evaluated. Talos binds the
 // scheduler and the controller manager to the node's loopback and serves etcd's
@@ -112,10 +119,10 @@ let AlertmanagerConfig = {
 let DroppedAPIServerSeries = "(apiserver_request_duration_seconds|apiserver_request_body_size_bytes|apiserver_response_sizes|apiserver_watch_events_sizes|apiserver_watch_events_dispatch_duration_seconds|apiserver_watch_cache_read_wait_seconds|apiserver_watch_list_duration_seconds|apiserver_storage_list_.*)_bucket"
 
 // NamespacedRules are the rules of the operator's ClusterRole, by index, that
-// the component gives it in two namespaces alone, in place of the whole
+// the component gives it in a few namespaces alone, in place of the whole
 // cluster: the chart's let it read, write and delete every Secret, ConfigMap,
-// StatefulSet and Service. The operator needs them where the Prometheus and the
-// Alertmanager are, which its flags name (prometheusInstanceNamespaces, below),
+// StatefulSet and Service. The operator needs them where a Prometheus or the
+// Alertmanager is, which its flags name (Monitoring.operator.instances),
 // and in kube-system for the kubelets' Service and EndpointSlices. A monitor
 // that names a Secret in its own namespace would need a Role there. The patch
 // tests each rule before it removes it, so a new chart's order fails the
@@ -136,19 +143,19 @@ let NamespacedRules = [
 	{
 		index: 6
 		resources: ["pods"]
-		into: NS
+		into: "instances"
 		rule: {apiGroups: [""], resources: ["pods"], verbs: ["list"]}
 	},
 	{
 		index: 5
 		resources: ["configmaps", "secrets"]
-		into: NS
+		into: "instances"
 		rule: {apiGroups: [""], resources: ["configmaps", "secrets"], verbs: ["get", "list", "watch", "create", "update", "delete"]}
 	},
 	{
 		index: 4
 		resources: ["statefulsets"]
-		into: NS
+		into: "instances"
 		rule: {apiGroups: ["apps"], resources: ["statefulsets"], verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]}
 	},
 ]
@@ -220,7 +227,7 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 			// A Prometheus, an Alertmanager or an AlertmanagerConfig in any
 			// other namespace is not the platform's, and the operator runs
 			// nothing for it.
-			prometheusInstanceNamespaces: [NS]
+			prometheusInstanceNamespaces: M.operator.instances
 			alertmanagerInstanceNamespaces: [NS]
 			alertmanagerConfigNamespaces: [NS]
 			thanosRulerInstanceNamespaces: [NS]
@@ -292,6 +299,11 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 				for KIND in ["serviceMonitor", "podMonitor", "probe", "rule", "scrapeConfig"] {
 					"\(KIND)SelectorNilUsesHelmValues": false
 					"\(KIND)NamespaceSelector":         M.selector
+				}
+
+				// Those of the Prometheus of the projects have its label.
+				if M.projects.enabled {
+					scrapeConfigSelector: matchExpressions: [{key: "prometheus", operator: "NotIn", values: [M.projects.name]}]
 				}
 			}
 		}
@@ -393,13 +405,31 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 			}
 		}
 
-		for INTO in [NS, "kube-system"] {
+		if M.projects.enabled {
+			Namespace: (M.projects.namespace): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
+			NetworkPolicy: (M.projects.object): {
+				metadata: namespace: NS
+				spec: {
+					podSelector: matchLabels: "app.kubernetes.io/name": "prometheus"
+					policyTypes: ["Ingress"]
+					ingress: [{
+						from: [{
+							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": M.projects.namespace
+							podSelector: matchLabels: M.projects.labels
+						}]
+						ports: [{protocol: "TCP", port: 9090}]
+					}]
+				}
+			}
+		}
+
+		for INTO in list.Concat([M.operator.instances, ["kube-system"]]) {
 			Role: "\(M.operator.name)-\(INTO)": {
 				metadata: {
 					name:      M.operator.name
 					namespace: INTO
 				}
-				rules: [for R in NamespacedRules if R.into == INTO || R.into == "both" {R.rule}]
+				rules: [for R in NamespacedRules if R.into == "both" || (R.into == "kube-system") == (INTO == "kube-system") {R.rule}]
 			}
 			RoleBinding: "\(M.operator.name)-\(INTO)": {
 				metadata: {

@@ -51,8 +51,8 @@ import (
 	// text: a value, or a key of a ConfigMap in the Job's namespace, such as
 	// the private root's, which is not in git.
 	env: [...{
-		name:       string
-		value?:     string
+		name:   string
+		value?: string
 		valueFrom?: configMapKeyRef: {name: string, key: string}
 	}]
 

@@ -221,6 +221,9 @@ cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: example.holos.run/maintenancewindows get,list,watch
 cluster: example.holos.run/maintenancewindows list
+cluster: monitoring.coreos.com/podmonitors list
+cluster: monitoring.coreos.com/prometheusrules list
+cluster: monitoring.coreos.com/servicemonitors list
 cluster: namespaces get,patch
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: postgresql.cnpg.io/clusters get,list,watch
@@ -250,12 +253,12 @@ Admission policies hold five of these to less than RBAC can say:
 
 The `deny-all` line is a right of every account on the cluster, and approves
 nothing. The two `staticsites` lines come from the capability `static-sites`, the
-four of `postgresql.cnpg.io` from `postgres`, and the two `maintenancewindows`
-lines from the [example](your-own-capability.md) of a capability of your own. Of
-each pair, the one with `list` alone is there for each kind that a capability
-offers, so that the broker can [count its
-objects](#how-many-objects-each-project-made). The other is there for each kind
-that a capability [lists in the console](#what-a-project-made). The `holos-api`
+four of `postgresql.cnpg.io` from `postgres`, the three of
+`monitoring.coreos.com` from `telemetry`, and the two `maintenancewindows` lines
+from the [example](your-own-capability.md) of a capability of your own. A line
+with `list` alone is there for each kind that a capability offers, so that the
+broker can [count its objects](#how-many-objects-each-project-made). The other
+is there for each kind that a capability [lists in the console](#what-a-project-made). The `holos-api`
 line is there only where the cluster runs the Holos API, and the `istio-ingress`
 line only where it has [static sites](static-sites.md). Where
 `constrainedImpersonation` is `false`, the broker may also create roots.

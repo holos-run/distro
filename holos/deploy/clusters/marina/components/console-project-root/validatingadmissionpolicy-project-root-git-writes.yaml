@@ -52,6 +52,33 @@ spec:
               resources:
                 - holosagents
             - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - servicemonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - podmonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - prometheusrules
+            - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:
                 - '*'
