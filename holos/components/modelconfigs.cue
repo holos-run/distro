@@ -16,8 +16,7 @@ import (
 // (handover). The gateway then says which models the project may use.
 //
 // The rules hold for kagent's own page and API too, which write as its
-// controller, and for KRO, which writes the ModelConfig of a stack of the Holos
-// API. ModelProviderConfig stays with the platform.
+// controller. ModelProviderConfig stays with the platform.
 ModelConfigs: {
 	// enabled is where a project can have an agent and the cluster has the gateway.
 	// kagent on a cluster without it keeps ModelConfigs with a key of their own.

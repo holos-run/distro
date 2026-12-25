@@ -21,3 +21,21 @@ rules:
         - impersonate-on:user-info:get
         - impersonate-on:user-info:patch
         - impersonate-on:user-info:delete
+    - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
+      verbs:
+        - impersonate-on:user-info:create
+        - impersonate-on:user-info:get
+        - impersonate-on:user-info:patch
+        - impersonate-on:user-info:delete
+    - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - databaseroles
+      verbs:
+        - impersonate-on:user-info:create
+        - impersonate-on:user-info:get
+        - impersonate-on:user-info:patch
+        - impersonate-on:user-info:delete

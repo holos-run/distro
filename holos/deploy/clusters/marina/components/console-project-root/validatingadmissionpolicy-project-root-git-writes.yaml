@@ -33,6 +33,24 @@ spec:
                 - UPDATE
               resources:
                 - holosagents
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - clusters
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - databaseroles
     paramKind:
         apiVersion: console.holos.run/v1alpha1
         kind: ProjectRoot

@@ -15,8 +15,8 @@ import "list"
 //     project on Agent Substrate. It is let in at the servers that expect it, on
 //     their data port, and never at a whole project: to the mesh its callers are
 //     one, and Substrate's own egress policy is what holds one project's apps off
-//     another's server. It is in the mesh where the Holos API's actors are on
-//     (components/substrate), and is no caller elsewhere.
+//     another's server. It is in the mesh where projects may run workloads (Capabilities,
+//     components/substrate), and is no caller elsewhere.
 //
 // The ingress gateway is let in at a claim's sign-in proxy (ClaimRoute,
 // components/project.cue). The platform's Prometheus reads no project. A service
@@ -32,7 +32,7 @@ ProjectCallers: {
 		port: 8000
 	}
 	egress: {
-		enabled:   HolosAPI.actors.enabled
+		enabled:   Capabilities.controller.enabled
 		principal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
 	}
 

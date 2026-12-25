@@ -209,8 +209,8 @@ let OTel = {
 // ate-secret:// references to Secrets in the namespaces listed for it, and
 // in no other. kagent's atespace reads kagent's namespace, where its model
 // key is. Each claim kagent runs agents for (Kagent.claims) may read its own
-// namespace, and only what the Role there that the claim's Claude tools layer
-// makes gives the provider (HolosAPI.claude), since this component drops
+// namespace, and only what a Role that the claim's people make there gives
+// the provider (docs/item-agent.md), since this component drops
 // upstream's cluster-wide binding: no entry opens anything by itself. It is
 // here because the policy is one value, one key of one ConfigMap.
 let NamespacePolicy = yaml.Marshal({
@@ -551,10 +551,7 @@ let Patches = [
 	// on ext-proc, which ate-setup splices over a YAML comment that
 	// kustomize drops (patchAtenetEgressInject), in emitEgressInjectFlags's
 	// order: each provider's name, address and server name, then the CA and
-	// client certificate every provider shares. The bundled one, and, where
-	// holos-api serves the actors' credentials (HolosAPI.actors), holos-api,
-	// which serves the URIs of its own host, holos-api, with a servicedns
-	// certificate as the bundled one does.
+	// client certificate every provider shares. The bundled one is the only one.
 	(#ContainerPatch & {
 		kind:      "Deployment"
 		name:      "atenet-egress"
@@ -567,18 +564,13 @@ let Patches = [
 		name:      "atenet-egress"
 		index:     1
 		container: "ext-proc"
-		args: list.Concat([[
+		args: [
 			"--credential-provider-name=\(CredentialProvider.name)",
 			"--credential-provider-address=\(CredentialProvider.address)",
 			"--credential-provider-server-name=\(CredentialProvider.serverName)",
-		], [if HolosAPI.actors.enabled for A in [
-			"--credential-provider-name=\(HolosAPI.actors.credentials.provider)",
-			"--credential-provider-address=\(HolosAPI.actors.credentials.address)",
-			"--credential-provider-server-name=\(HolosAPI.actors.credentials.host)",
-		] {A}], [
 			"--credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem",
 			"--credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem",
-		]])
+		]
 	}).out,
 
 	// atelet: no GKE image credential provider, as the kind overlay. Its
@@ -701,12 +693,11 @@ let Patches = [
 			body: spec: replicas: REPLICAS
 		}).out
 	},
-	// atenet-egress in ambient, its pods alone, where the Holos API's actors
-	// reach one another through it (HolosAPI.actors): the leg from the gateway
-	// to the actor plane, which carries each actor's JWT over plain HTTP, is
-	// then HBONE with mutual TLS, not cleartext across the nodes. Changing the
-	// pod template rolls the gateway once.
-	if HolosAPI.actors.enabled {
+	// atenet-egress in ambient, its pods alone, where projects may run
+	// workloads, which reach their databases and caches through it: those servers
+	// let it in by its identity in the mesh (ProjectCallers.egress), which it has
+	// only in ambient. Changing the pod template rolls the gateway once.
+	if Capabilities.controller.enabled {
 		(#StrategicPatch & {
 			apiVersion: "apps/v1"
 			kind:       "Deployment"

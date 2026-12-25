@@ -127,8 +127,7 @@ Kagent: {
 	// authorization policy, to them, and renders their worker pools
 	// (pools, below); the substrate component lets the credential provider
 	// resolve each one's references in its own namespace. The agents
-	// themselves are the claim's: the Holos API's Claude kinds make them
-	// (HolosAPI.claude, components/holos-api.cue). On a cluster with no such
+	// themselves are the claim's own objects (docs/item-agent.md). On a cluster with no such
 	// claim it is empty, and kagent serves the platform's owners alone.
 	claims: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.kagent {NAME}])
 
@@ -284,23 +283,6 @@ Kagent: {
 	// harnessGuard is the admission policy that keeps the platform's
 	// harnesses the platform's (components/kagent/harness_guard.cue).
 	harnessGuard: "\(Kagent.release)-harness-guard"
-
-	// a2a is the front of a claim's agent on kagent's A2A gateway, which the
-	// Claude agent stack's graph runs in the claim's namespace
-	// (HolosAPI.claude, components/holos-api): an nginx whose pods carry
-	// podLabels, which the controller's NetworkPolicy admits from the
-	// claims' namespaces alone (components/kagent), and which forwards every
-	// request to the controller's port under path<namespace>/<agent>/, the
-	// gateway's route of one Agent (go/core/internal/a2agateway/http.go,
-	// HTTPPathPrefix). The controller authenticates each request as it does
-	// the UI's.
-	a2a: {
-		podLabels: "app.kubernetes.io/name": "kagent-a2a"
-		path:  "/agents/"
-		image: "docker.io/nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6"
-		// port is nginx's, the image's unprivileged 8080.
-		port: 8080
-	}
 
 	// allowedGroups are the groups whose members may log in to kagent, as
 	// full paths, the form the ID token's groups claim carries

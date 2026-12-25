@@ -554,20 +554,19 @@ func TestAdmissionPolicies(t *testing.T) {
 		check(write{name: "a ClusterRoleBinding to " + role + " by Argo CD", as: asArgoCD, method: "POST", obj: binding(role), refuse: "may not bind the ClusterRole " + role})
 	}
 
-	// kro-crd-guard: KRO generates the CRDs of holos-api's data service
-	// graphs and of the platform's definitions beside them, the Coder
+	// kro-crd-guard: KRO generates the CRDs of the data services and of the
+	// platform's definitions beside them, the Coder
 	// workspace's, the ProjectRoot's and the example capability's on marina,
 	// and no other.
 	upd = current(rootCRD)
 	setAnnotation(upd, "kro.run/touched", "yes")
 	check(write{name: "KRO updates the ProjectRoot's CRD", as: asKRO, method: "PUT", obj: upd})
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the data services, and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run, valkeycaches.data.capabilities.holos.run, postgresinstancegraphs.api.holos.run, valkeyinstancegraphs.api.holos.run, claudetoolsgraphs.api.holos.run, claudeworkspacegraphs.api.holos.run, claudeagentgraphs.api.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run, projectroots.console.holos.run, maintenancewindows.example.holos.run, and no other"})
-	unowned := graphCRD("PostgresInstanceGraph", "postgresinstancegraphs", "api.holos.run", "Cluster")
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the data services, and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run, valkeycaches.data.capabilities.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run, projectroots.console.holos.run, maintenancewindows.example.holos.run, and no other"})
+	unowned := graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced")
 	delete(meta(unowned), "labels")
 	check(write{name: "KRO creates a CRD without its own label", as: asKRO, method: "POST", obj: unowned, refuse: "KRO writes only the CRDs it generates, labelled kro.run/owned"})
 	for _, c := range []map[string]any{
-		graphCRD("PostgresInstanceGraph", "postgresinstancegraphs", "api.holos.run", "Cluster"),
-		graphCRD("ClaudeAgentGraph", "claudeagentgraphs", "api.holos.run", "Namespaced"),
+		graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced"),
 		graphCRD("OnyxWorkspace", "onyxworkspaces", "workspaces.holos.run", "Namespaced"),
 	} {
 		check(write{name: "KRO creates the CRD " + fmt.Sprint(meta(c)["name"]), as: asKRO, method: "POST", obj: c})

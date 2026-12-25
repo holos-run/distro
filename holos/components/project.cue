@@ -264,8 +264,8 @@ Projects: {
 		(AteGateway.label): true
 
 		// Each deployment provider's zone's label, for the same reason: a
-		// claim named stacks would have the stacks' listener's hostname,
-		// *.stacks.<ingressDomain> (IngressGateway.providerZones), on the same
+		// claim named for it would have the listener's hostname,
+		// *.<zone>.<ingressDomain> (IngressGateway.providerZones), on the same
 		// port. And each provider's own namespace, where its server runs,
 		// which a claim's namespace of the name would be (apps.#Check,
 		// reserved). Every provider the distro defines, from its #Platform

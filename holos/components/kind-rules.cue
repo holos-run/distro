@@ -42,7 +42,7 @@ import (
 
 	// allowed are the fields that a project may set. Every other field is
 	// refused, by name, also one that a later release adds. The fields of
-	// required, values, most and scale are allowed too, without being here.
+	// required, values, most, keys and scale are allowed too, without being here.
 	// Without it, a project may set every field that refused does not name:
 	// only for a kind where nothing else can give access.
 	allowed?: [...#FieldPath]
@@ -57,6 +57,11 @@ import (
 	// most is the most that a field may ask for, when it is set: a number or a
 	// Kubernetes quantity.
 	most: [#FieldPath]: int | =~"^[0-9]+([.][0-9]+)?(m|k|Ki|[MGTPE]i?)?$"
+	// keys are the keys that a map may have, such as the parameters of a
+	// PostgreSQL server, by the map's path. Each other one is refused, by name.
+	// One that ends with a dot stands for each key that begins with it. A key of
+	// the map that values or most names is allowed too, without being here.
+	keys: [#FieldPath & !~"\\[\\]$"]: [_, ...] & [...=~"^[A-Za-z0-9][-_./A-Za-z0-9]*$"]
 
 	// scale is the field that the kind's scale subresource writes, such as
 	// spec.replicas, whose values and most then hold for it too. Without it, a
@@ -157,7 +162,7 @@ _sameButMetadata: strings.Join([
 
 	// Listed are the fields that a project may set, where there is a list.
 	let Listed = {
-		for P in list.Concat([*R.allowed | [], R.required, [for P, _ in R.values {P}], [for P, _ in R.most {P}], [if R.scale != _|_ {R.scale}]]) {
+		for P in list.Concat([*R.allowed | [], R.required, [for P, _ in R.values {P}], [for P, _ in R.most {P}], [for P, _ in R.keys {P}], [if R.scale != _|_ {R.scale}]]) {
 			(strings.TrimSuffix(P, "[]")): true
 		}
 	}
@@ -188,6 +193,14 @@ _sameButMetadata: strings.Join([
 			"\(V.open)\(V.value).orValue({}).filter(k, !(k in \(json.Marshal([for F, _ in FIELDS {F}])))).map(k, '\(PREFIX)' + k).join(', ')\(V.close)"
 		},
 	]
+	// Unkeyed is, for each map with a list of keys, the CEL of the others in it.
+	let Unkeyed = [for P, KEYS in R.keys {
+		let V = #FieldValue & {path: P, each: "map"}
+		let Named = [for F in list.Concat([[for F, _ in R.values {F}], [for F, _ in R.most {F}]]) if strings.HasPrefix(F, P+".") {strings.TrimPrefix(F, P+".")}]
+		let Whole = list.Concat([[for N in KEYS if !strings.HasSuffix(N, ".") {N}], Named])
+		let Starts = [for N in KEYS if strings.HasSuffix(N, ".") {N}]
+		"\(V.open)\(V.value).orValue({}).filter(k, !(k in \(json.Marshal(Whole))) && !\(json.Marshal(Starts)).exists(p, k.startsWith(p))).map(k, '\(P).' + k).join(', ')\(V.close)"
+	}]
 	let Refused = [for P in R.refused {
 		let V = #FieldValue & {path: P}
 		"\(V.open)!\(V.value).hasValue()\(V.close) ? '' : '\(P)'"
@@ -287,7 +300,7 @@ _sameButMetadata: strings.Join([
 					{name: "scales", expression: "request.?subResource.orValue('') == 'scale'"},
 					{name: "same", expression: "\(UPDATE) && \(_sameButMetadata)"},
 					{name: "gone", expression: "\(UPDATE) && has(dyn(oldObject).metadata.deletionTimestamp) && size(dyn(object).metadata.?finalizers.orValue([])) == 0"},
-					{name: "unset", expression: (List & {in: list.Concat([Unlisted, Refused])}).out + ".join(', ')"},
+					{name: "unset", expression: (List & {in: list.Concat([Unlisted, Unkeyed, Refused])}).out + ".join(', ')"},
 					{name: "held", expression: (List & {in: Held}).out + ".join('; ')"},
 					{name: "metadata", expression: (List & {in: Metadata}).out + ".join(', ')"},
 					{name: "scaled", expression: (List & {in: Scaled}).out + ".join('; ')"},

@@ -71,27 +71,6 @@ spec:
                           operator: In
                           values:
                             - holos-api
-          hostname: '*.stacks.marina.bank.internal'
-          name: stacks
-          port: 443
-          protocol: HTTPS
-          tls:
-            certificateRefs:
-                - kind: Secret
-                  name: stacks-wildcard-tls
-            mode: Terminate
-        - allowedRoutes:
-            kinds:
-                - group: gateway.networking.k8s.io
-                  kind: HTTPRoute
-            namespaces:
-                from: Selector
-                selector:
-                    matchExpressions:
-                        - key: kubernetes.io/metadata.name
-                          operator: In
-                          values:
-                            - holos-api
           hostname: signin.sites.marina.bank.internal
           name: sites
           port: 443

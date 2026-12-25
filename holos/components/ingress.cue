@@ -145,9 +145,7 @@ IngressGateway: {
 	// passes TLS through to the Substrate shim's Gateway (AteGateway), and the
 	// Gateway has it only on a cluster that names substrate-shim; k8s passes
 	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator);
-	// stacks terminates TLS for the Holos
-	// API's stacks' zone, holos-api's listener (HolosAPI.zone), and the
-	// Gateway has it only where holos-api's pin enables it; sites terminates
+	// sites terminates
 	// TLS for the static sites' sign-in host alone (HolosAPI.staticSites),
 	// each project's own names being on a ListenerSet of the project's;
 	// workloads does so for the workloads' URLs (Capabilities.urls).
@@ -156,7 +154,6 @@ IngressGateway: {
 		http:      "http"
 		ate:       "ate"
 		k8s:       "k8s"
-		stacks:    "stacks"
 		sites:     "sites"
 		workloads: "workloads"
 	}

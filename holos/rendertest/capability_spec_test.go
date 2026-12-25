@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
+	"regexp"
 	"testing"
 )
 
@@ -23,14 +23,13 @@ func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each capability that marina limits to two projects, off by default.
-	const limited = `projects: ["capability-lab", "tax-assistant"]
-					contact: "the platform team"`
-	if n := strings.Count(string(clusters), limited); n != 1 {
+	// Each capability that marina limits to the same projects, off by default.
+	limited := regexp.MustCompile(`projects: \["capability-lab", .*\]\n\s*contact: "the platform team"`)
+	if n := len(limited.FindAllString(string(clusters), -1)); n != 1 {
 		t.Fatalf("clusters.cue limits marina's capabilities in %d places, want 1", n)
 	}
 	files := map[string]string{
-		"clusters.cue": strings.Replace(string(clusters), limited, limited+"\nenabledByDefault: false", 1),
+		"clusters.cue": limited.ReplaceAllString(string(clusters), "$0\nenabledByDefault: false"),
 		"capability_spec_case.cue": `package holos
 
 clusters: marina: providers: holosAPI: capabilities: "spec-case": {
