@@ -329,6 +329,7 @@ import (
 				"argocd.argoproj.io/sync-wave": "-3"
 				if P.displayName != _|_ {"holos.run/display-name": P.displayName}
 				if P.description != _|_ {"holos.run/description": P.description}
+				if P.production != _|_ {(Production.annotation): (Production.#Request & {in: P.production}).out}
 			}
 		}
 
