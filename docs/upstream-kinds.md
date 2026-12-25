@@ -40,10 +40,15 @@ whole example. kagent's `Agent`, `AgentTemplate` and `Harness` are the capabilit
 `SandboxTemplate`, and `refused_kinds.cue` beside it is how a refusal says what to use instead.
 
 Temporal's `WorkerDeployment` is handed over too, as a second kind of the capability `temporal`.
-`holos/components/temporal-worker-controller/projects.cue` has its rules, which hold a whole pod template to the
-restricted Pod Security Standard. Copy them for another kind that takes one. The capability's own kind is the
+`holos/components/temporal-worker-controller/projects.cue` has its rules. Its pod template is held to the
+restricted Pod Security Standard by `#Restricted` of the package `holos/podrules`. Use it for each kind that takes a
+pod template. The capability's own kind is the
 platform's, so its admission rule and its words are elsewhere (`Capabilities.handover`,
 `holos/components/capabilities-temporal.cue`).
+
+Kubernetes' own `CronJob` is the capability `scheduled-jobs`. No component installs the kind, so its rules are beside
+the labels, in `holos/components/provides-labels/scheduled-jobs.cue` ([A kind of Kubernetes
+itself](#a-kind-of-kubernetes-itself)).
 
 ## An example
 
@@ -152,7 +157,7 @@ refused, and nothing stops what already runs. List the objects before you make a
 
 Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
 The platform sets a project's quota in one place, `claimQuota`. It counts CloudNativePG's `Cluster`,
-COSI's `BucketClaim`, `Workload`, kagent's `Agent`, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor` and
+COSI's `BucketClaim`, `Workload`, kagent's `Agent`, Kubernetes' `CronJob` where the cluster offers it, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor` and
 `PrometheusRule`, and all storage. To add a kind:
 
 1. Add the figure to `#QuotaFigures` and `#Quota` in `holos/projects/projects.cue`.
@@ -355,6 +360,21 @@ as out of sync once, and that sync writes the label.
 
 When a kind leaves the map, its objects keep their labels, and stay free to change and to be deleted.
 Take the labels off by hand.
+
+## A kind of Kubernetes itself
+
+`CronJob` is the one kind of Kubernetes that a capability can name. `#Capability`, `#CapabilityAdmission` and
+the definition of the `Capability` (holos-run/holos-api) each have an exception for `cronjobs` of the group `batch`, and
+refuse every other kind of a group with no dot. A new one needs the exception in all three, and in the first and the last
+a review: the Holos API's connector then reads and writes the kind as the person who asks.
+
+- The API server has no definition of the kind to read. So a test asks a real API server for the
+  schema (`TestScheduledJobsRules`), and `TestKindRulesFields` leaves the kind out.
+- The API server fills in more than a definition says, such as `dnsPolicy`. Write an object in that test and read it
+  back to find each one.
+- Its entry in `Provides.kinds` has `capability` in place of `component`, and only the objects have the label.
+- Kubernetes' own roles `admin`, `edit` and `view` have the kind already. So a project can write it before the
+  rules are there. List the objects that are there first.
 
 ## A kind of a group that ends in .k8s.io
 

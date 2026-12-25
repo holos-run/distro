@@ -57,6 +57,10 @@ data:
             "count/prometheusrules.monitoring.coreos.com": {
               "default": "5",
               "maximum": "10"
+            },
+            "count/cronjobs.batch": {
+              "default": "5",
+              "maximum": "20"
             }
           }
         }

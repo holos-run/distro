@@ -452,6 +452,10 @@ func TestProvidesDefinitions(t *testing.T) {
 					// Its definition is in the site's private render (docs/sites.md).
 					continue
 				}
+				if crd == nil && name == "cronjobs.batch" {
+					// Kubernetes' own, which has no definition (TestScheduledJobsRules).
+					continue
+				}
 				if crd == nil {
 					t.Errorf("%s is in the map, and the cluster has no such kind", name)
 					continue

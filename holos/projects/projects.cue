@@ -187,7 +187,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // Agent Substrate (Workload) and an agent (kagent's Agent), whose pods are
 // outside the namespace, and what
 // asks for work of the Prometheus that the projects share (ServiceMonitor,
-// PodMonitor and PrometheusRule). A claim
+// PodMonitor and PrometheusRule), and Kubernetes' CronJob. A claim
 // (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
 // them the same way, which is also the ResourceQuota's own shape.
 #QuotaFigures: {
@@ -203,6 +203,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com": int & >=0
 	"count/podmonitors.monitoring.coreos.com":     int & >=0
 	"count/prometheusrules.monitoring.coreos.com": int & >=0
+	// Only a cluster that offers scheduled-jobs has this one.
+	"count/cronjobs.batch"?: int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
@@ -219,6 +221,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
 	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
 	"count/prometheusrules.monitoring.coreos.com"?: int & >=0
+	// It has no effect on a cluster that does not offer scheduled-jobs.
+	"count/cronjobs.batch"?: int & >=0
 }
 
 // #Project is one claim.

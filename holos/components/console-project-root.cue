@@ -673,6 +673,7 @@ Contracts: [KIND=string]: {
 //
 //   - A Deployment runs pods in the project's namespace, under the same Pod
 //     Security level, quota and admission as one the owners write with kubectl.
+//   - So does a CronJob, whose rules hold its pods and how often it starts.
 //   - The capabilities' kinds: the policies of their capability and its limits
 //     judge the object and the namespace it is in, whoever writes it, and their
 //     controller acts with its own account and in the project alone.
@@ -690,6 +691,10 @@ for C in Contracts if C.git {
 }
 if ProjectRoot.git.enabled {
 	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
+	// Only where its rules are (components/provides-labels/scheduled-jobs.cue).
+	if Cluster.providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+		GitKinds: "batch/cronjobs": {group: "batch", resource: "cronjobs", kind: "CronJob"}
+	}
 	if Capabilities.enabled for ID, K in {
 		workloads: {resource: "workloads", kind: "Workload"}
 		databases: {resource: "databases", kind: "Database"}

@@ -543,6 +543,11 @@ func checkKindFields(policies, crds []map[string]any) (int, []string) {
 			problems = append(problems, fmt.Sprintf("%v: %v", meta(p)["name"], err))
 			continue
 		}
+		if k.Group == "batch" {
+			// Kubernetes' own, which has no definition: TestScheduledJobsRules
+			// checks its fields against the API server's schema.
+			continue
+		}
 		i := slices.IndexFunc(crds, func(o map[string]any) bool {
 			return o["kind"] == "CustomResourceDefinition" && meta(o)["name"] == k.Resource+"."+k.Group
 		})

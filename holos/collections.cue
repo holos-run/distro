@@ -156,6 +156,8 @@ claimQuotas: {
 				let MAX = C.claimQuota.max
 				let OVER = [
 					for K, V in P.quota
+					// A figure that the cluster does not have is not in the claim's quota there.
+					if MAX[K] != _|_
 					if (#QuotaQuantity & {figure: K, in: V}).out > (#QuotaQuantity & {figure: K, in: MAX[K]}).out {
 						"\(K) \(V), above the \(MAX[K])"
 					},
