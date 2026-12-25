@@ -248,6 +248,13 @@ Monitoring: {
 			notProjects: ["sites", Capabilities.urls.zone.label, "ate", "stacks", "app"]
 		}
 
+		// ztunnel is where the mesh's proxy in front of the pods runs, and its app. A
+		// line about a connection that a policy refused is the called project's.
+		ztunnel: {
+			namespace: Istio.namespace
+			name:      "ztunnel"
+		}
+
 		// cutName matches the actor's name of a Workload whose own name was too
 		// long. capabilities-controller names the actor of the Workload web
 		// workload-web, and cuts a long name and ends it in a hash
