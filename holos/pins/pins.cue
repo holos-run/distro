@@ -68,6 +68,18 @@ import (
 	// pins it (clusters.cue).
 	callerLookup?: #Image
 
+	// modelBudgets are the images of model-budgets, which counts what each project
+	// spends on models (components/modelbudgets.cue): the program's own, in the
+	// capabilities' organization of the cluster's own Quay, whose tag is the commit of
+	// holos-run/capabilities, Envoy's rate limit service, which has no releases and whose tag is its
+	// commit, and Valkey. Optional, as only a cluster that names the component pins it
+	// (clusters.cue).
+	modelBudgets?: {
+		#Image
+		ratelimit: #Image
+		valkey:    #Image
+	}
+
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 
