@@ -1,0 +1,13 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-platform-accounts
+spec:
+    paramRef:
+        parameterNotFoundAction: Allow
+        selector: {}
+    policyName: project-platform-accounts
+    validationActions:
+        - Deny
