@@ -1,0 +1,68 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: toolhive-proxy-accounts
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+      - replicationcontrollers
+      scope: Namespaced
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+      scope: Namespaced
+    - apiGroups:
+      - batch
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - cronjobs
+      - jobs
+      scope: Namespaced
+  validations:
+  - expression: '!variables.account.endsWith(''-proxy-runner'') || request.userInfo.username
+      in ["system:serviceaccount:toolhive-system:toolhive-operator","system:serviceaccount:kube-system:deployment-controller","system:serviceaccount:kube-system:replicaset-controller"]
+      || (request.operation == ''UPDATE'' && dyn(object).all(k, k in [''metadata'',
+      ''status''] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k]))
+      && dyn(oldObject).all(k, k in [''metadata'', ''status''] || k in dyn(object)))'
+    message: Only ToolHive runs a workload as the ServiceAccount of a tool server's
+      proxy.
+    messageExpression: '''The ServiceAccount '' + variables.account + '' is for the
+      proxy of a tool server, and only ToolHive runs a workload as one whose name
+      ends in -proxy-runner. Use another ServiceAccount of the project. To change
+      a tool server, change its MCPServer.'''
+    reason: Forbidden
+  variables:
+  - expression: 'request.resource.resource == ''pods'' ? dyn(object).spec : request.resource.resource
+      == ''cronjobs'' ? dyn(object).spec.jobTemplate.spec.template.spec : dyn(object).spec.?template.?spec.orValue({})'
+    name: pod
+  - expression: variables.pod.?serviceAccountName.orValue('')
+    name: account

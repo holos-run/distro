@@ -1,0 +1,7 @@
+apiVersion: v1
+data:
+  WATCH_NAMESPACE: toolhive
+kind: ConfigMap
+metadata:
+  name: toolhive-namespaces-default
+  namespace: toolhive-system
