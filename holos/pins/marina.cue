@@ -333,8 +333,8 @@ pins: marina: {
 		}
 		// Holds who may call the projects, and from which addresses.
 		access: {
-			version: "0af7531"
-			digest:  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+			version: "4d2be8e"
+			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
 		}
 		// Opens the hosts outside the cluster that a project may use for its pods.
 		hosts: {
