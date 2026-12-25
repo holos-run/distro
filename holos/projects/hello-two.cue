@@ -10,6 +10,13 @@ package projects
 projects: "hello-two": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "jeff@bank.internal": _
+	// For the check of a production project (docs/production.md), and gone after it.
+	owners: "joe-member@aavis.dev": _
+	production: {
+		repository: "https://github.com/holos-run/production-check"
+		branch:     "main"
+		path:       "deploy"
+	}
 	route: {
 		host:    "web"
 		service: "web"

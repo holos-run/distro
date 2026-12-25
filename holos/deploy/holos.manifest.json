@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "277ce52391babb546be6b006182e380a8d504b63657b44dd076e249364999cd1",
+  "tree": "5c363a3f7138d5e5c0640991b3170d76b4a14e9a508ee783e424760254284c6f",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -11102,7 +11102,7 @@
     {
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-git-projects.yaml",
       "digest": {
-        "sha256": "9b723cb1bf9f9ef4faa6de2db7c8a91f4394b29ad2b3a00b660e4dc716f29ad6"
+        "sha256": "408e4fabaabf4c1f744fc356b63705a6b5fece2afede5035f533e4418de14259"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14078,7 +14078,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-atespaces.yaml",
       "digest": {
-        "sha256": "a450123f23ede3b5c2561f2e7888ba790499707f7a7b1d9c5f2cd8290546c77e"
+        "sha256": "4120014853512a40fee6c39970ccb88f9e066b633e5b6aacfe9a0181bc25fc89"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -16702,7 +16702,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/atespace-hello-two.yaml",
       "digest": {
-        "sha256": "85e781a4ca6f56eb82bb56ab19bfefec2cefab925f8a52779e7be59e24a852e0"
+        "sha256": "e2e2ec144ea32e8e0bd8d30172340cef72f31c2051411693480d0b4747f2789a"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16718,7 +16718,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-project-hello-two.yaml",
       "digest": {
-        "sha256": "4e3040494fda10e1e51f86054bd75729408f13c2e826673a3a064b61bd68774a"
+        "sha256": "b7a136d1c3ae82c4f632fda1313ad46a6efbdafd1fe6fe9c36b81ee0aeb27206"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16772,6 +16772,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/certificate-workloads-project-hello-two.yaml",
+      "digest": {
+        "sha256": "e6b731486707cb6619c66a68a18c8bde9cff80b9ff3701861ca52e07bf7bff65"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-ingress-project-hello-two.yaml",
       "digest": {
         "sha256": "ba9d4558b36296086b868ca35cb416e3eabd8da707cefdb5c3449ad905813875"
@@ -16791,6 +16799,14 @@
       "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-sites-project-hello-two.yaml",
       "digest": {
         "sha256": "c1db2f13ea1d5d7a3a51c8f8d000d868cee5a426314e16d312bda5794a0ad608"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/certificaterequestpolicy-workloads-project-hello-two.yaml",
+      "digest": {
+        "sha256": "aa66daeecdb1318e385092f69cccfedfebb15c3cb00618fb178da58bd5a6460b"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16828,9 +16844,17 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/clusterrole-approver-policy:workloads-project-hello-two.yaml",
+      "digest": {
+        "sha256": "50f8e52e90773105751f715451707b71027b01d58a22b43fdd43b7247058219e"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/clusterrole-seabank-authenticator-impersonator-project-hello-two.yaml",
       "digest": {
-        "sha256": "4295c8a16847c3364ca4563b3ba05dbd33a63fc09ef14ac1c08794a993939048"
+        "sha256": "85a09e1ba5e196a1667c1d8e14208941f633c367896e8961005cbd14ac65c3b8"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16855,6 +16879,14 @@
       "path": "clusters/marina/components/project-hello-two/clusterrolebinding-approver-policy:sites-project-hello-two.yaml",
       "digest": {
         "sha256": "69838ccf46e8d6fddf647c44c39822f4f3b014ec78004211ff212677ebd5257a"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/clusterrolebinding-approver-policy:workloads-project-hello-two.yaml",
+      "digest": {
+        "sha256": "1a85dd1ae7e75c7de821e29ead60cd9a193abcb65d4c1c2142b1ad962578f40b"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16918,7 +16950,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/groupmembership-hello-two-roles-owner.yaml",
       "digest": {
-        "sha256": "d7d34b6253e670b4bdd4a3a2e5e9531819c5bc1abd311e70c2d58eb18412db45"
+        "sha256": "89e59db0b96b3c879e05d16f13048732086de2df43f5e6fe16d1374e97344af0"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16943,6 +16975,14 @@
       "path": "clusters/marina/components/project-hello-two/httproute-sites-hello-two.yaml",
       "digest": {
         "sha256": "4379e7ce568994f35554dbdc00d17aed3b861f0b903d1de5b830ecbd1360ba6a"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/httproute-workloads-hello-two.yaml",
+      "digest": {
+        "sha256": "0e059a4c49ab2449d5d1436c023810db6e40718794d88da49452a7373c720c57"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16980,9 +17020,17 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/listenerset-workloads-project-hello-two.yaml",
+      "digest": {
+        "sha256": "b5ba6d197ff9a7db5df446c56ef7f3878e0ac84f209017110ff0b66f65f407c9"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/namespace-hello-two.yaml",
       "digest": {
-        "sha256": "469dceef3dc81e6f3999555c11725e6c2dd2a406efc9b4a6827237144ede53fd"
+        "sha256": "c3cbd9f08bd76e299b3ea2b88f2d45a570b58d00bc06bfc23d42c8e1e0beef1f"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17006,7 +17054,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/referencegrant-project-hello-two.yaml",
       "digest": {
-        "sha256": "7881a72f9abd5b683907e7c98bf2682102ceff2c151f91d14264663eceb2a581"
+        "sha256": "856152a3bc5e01e56f7b792021f6378d680a50600f535b498fa505bc833fa775"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17015,6 +17063,22 @@
       "path": "clusters/marina/components/project-hello-two/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
         "sha256": "4c22e4e5879a2fc3519db3bd72c49e7dbca9b1caaeae75b75103df11df47e034"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-capabilities-controller-project.yaml",
+      "digest": {
+        "sha256": "232b5d6953d91427ee547d6b8a6d8a251c45a7c943af22438f1823186d6aa93c"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-capabilities-worker-project.yaml",
+      "digest": {
+        "sha256": "0ce2c80bd8597e47b10c881757dbbac5ba603b791285ff6ddbed47a5115401ba"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17103,6 +17167,14 @@
       "path": "clusters/marina/components/project-hello-two/serviceaccount-signin.yaml",
       "digest": {
         "sha256": "4cf72d61fa6a6b6a587c571a689d35aeb205061e95c9d40b5872a7a216f4d22a"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/user-joe-member.yaml",
+      "digest": {
+        "sha256": "0b3e1a74481647a660f04d4effbd68e47db8fd09df9c19cb2aa695dd685e746e"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -22678,7 +22750,7 @@
     {
       "path": "clusters/marina/projects/hello-two/configmap-project.yaml",
       "digest": {
-        "sha256": "9de08c8e679f12c9253b7dadb03aca6dc0140028679111debf9bd74a63d61224"
+        "sha256": "e7164d9d6d128d85f487b894017cc3107de57074e09e5539831d971ccfc1ae7a"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:project-slice"
