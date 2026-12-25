@@ -576,12 +576,12 @@ holos: spec: tasks: (#HelmTasks & {
 			params: "controller.diff.server.side": "true"
 
 			// On a cluster that names project repositories, Argo CD reads the
-			// Applications of every namespace, where the owners of a console
+			// Applications of every namespace, where the owners of a
 			// project write theirs (ProjectRoot.git). One outside Argo CD's
 			// own namespace syncs only in an AppProject that names its
-			// namespace in sourceNamespaces, as a root's alone does, and
-			// project-root-applications refuses one anywhere but in a root's
-			// namespace.
+			// namespace in sourceNamespaces, as the AppProject project-<name>
+			// of a project alone does, and project-root-applications refuses
+			// one anywhere but in a project's namespace.
 			if ProjectRoot.git.enabled {
 				params: "application.namespaces": "*"
 			}

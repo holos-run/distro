@@ -53,6 +53,12 @@ holos: spec: tasks: (#HelmTasks & {
 		// it is an environment variable, not config.data.
 		additionalEnv: [{name: "WEBHOOK_CERT_DIR", value: webhookCertDir}]
 
+		// The image of a Cluster that names none, where projects write their
+		// own (Postgres), so that the operator and the rules read one pin.
+		if Postgres.enabled {
+			config: data: POSTGRES_IMAGE_NAME: Postgres.image
+		}
+
 		// The operator's own metrics, on a cluster with a Prometheus
 		// (Monitoring). The databases' are PodMonitor platform-databases,
 		// below.
@@ -63,6 +69,10 @@ holos: spec: tasks: (#HelmTasks & {
 
 	resources: {
 		Namespace: (Webhook.namespace): _
+
+		// Who may write the kinds in a project, and what, where the cluster
+		// offers them (Postgres, postgres.cue).
+		if Postgres.enabled {Postgres.objects}
 
 		// The metrics of the platform's own databases, which each instance
 		// serves on 9187, on a cluster with a Prometheus. One monitor for all,

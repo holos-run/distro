@@ -70,8 +70,7 @@ enables it again, all goes on.
 - kagent runs one replica with no leader election, since a lost lease restarted it and cut
   open requests. A new version of kagent stops it for a few seconds.
 - A new project waits up to a minute for the kubelet to bring the changed list to kagent.
-- The network rules of the A2A front and of the claims' own ModelConfigs are for the claims
-  in Git alone.
+- The network rules of the claims' own ModelConfigs are for the claims in Git alone.
 
 ## Check it
 

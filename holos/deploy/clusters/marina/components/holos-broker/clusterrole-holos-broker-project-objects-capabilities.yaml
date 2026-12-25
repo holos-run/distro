@@ -24,6 +24,15 @@ rules:
         - list
         - watch
     - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
+        - databaseroles
+      verbs:
+        - get
+        - list
+        - watch
+    - apiGroups:
         - api.kagent.dev
       resources:
         - agents

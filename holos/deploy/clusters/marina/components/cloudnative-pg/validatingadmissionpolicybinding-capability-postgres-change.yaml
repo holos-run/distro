@@ -1,0 +1,40 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: capability-postgres-change
+spec:
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - UPDATE
+      resources:
+      - clusters
+      - clusters/scale
+      scope: Namespaced
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - UPDATE
+      resources:
+      - databaseroles
+      - databaseroles/scale
+      scope: Namespaced
+  paramRef:
+    name: postgres
+    namespace: holos-api
+    parameterNotFoundAction: Allow
+  policyName: capability-postgres
+  validationActions:
+  - Deny

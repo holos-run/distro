@@ -95,8 +95,13 @@ import (
 	// cilium is the chart's version, the agent's.
 	cilium: version: #Version
 
-	// cloudNativePG is the chart's version, which is not the operator's.
-	cloudNativePG: chart: #Version
+	// cloudNativePG is the chart's version, which is not the operator's, and,
+	// on a cluster that offers the capability postgres, the tag of the server's
+	// image that a project's Cluster gets (Postgres, components/cloudnative-pg/postgres.cue).
+	cloudNativePG: {
+		chart:       #Version
+		postgresql?: #Version
+	}
 
 	// coder is upstream Coder's Community edition, which the coder component
 	// runs (components/coder.cue) and Holos neither builds nor redistributes:
@@ -592,70 +597,15 @@ import (
 	// So a pin with enabled false makes the organization to push the first
 	// image to, and nothing else. Optional, as only a cluster that runs it
 	// pins it.
-	//
-	// postgresql and valkey are the images of the API's own data services
-	// (HolosAPI.dataServices, components/holos-api.cue): the tag of
-	// ghcr.io/cloudnative-pg/postgresql a Postgres instance runs, and
-	// docker.io/valkey/valkey's tag and index digest. Their major versions
-	// are the only ones the API's instances take. A cluster that enables
-	// holos-api and sets neither renders no data service graph.
-	//
-	// rustfs is docker.io/rustfs/rustfs's tag and index digest, the image of
-	// each project's RustFS actor that holds the project's buckets
-	// (HolosAPI.buckets). A cluster that enables holos-api, runs Substrate
-	// and sets it serves buckets; without it CreateBucket is UNIMPLEMENTED.
-	// Its version is the platform's own RustFS release (rustfs, above),
-	// pinned here by digest, since Substrate takes an image only by digest.
-	//
-	// actorPlane says the pinned image serves the actors' plumbing
-	// (HolosAPI.actors, components/holos-api.cue): the actor plane, which
-	// answers each actor's in-project name and the bucket endpoint, the
-	// actors' egress policies and the credential provider the egress
-	// gateway calls. It needs buckets (rustfs), since it forwards through
-	// the same router. False or unset renders none of it.
-	//
-	// layers says the pinned image serves layers that stacks share
-	// (HolosAPI.layers, components/holos-api.cue): --serve-layers, the
-	// registries a layer's images may come from, the grant to read the
-	// worker pods' logs and the platform's layer kinds. It needs the actor
-	// plane, which the layers' in-project names and egress go through.
-	// False or unset renders none of it.
-	//
-	// stacks says the pinned image serves stacks (HolosAPI.stacks,
-	// components/holos-api.cue): --serve-stacks, --stack-domain, the
-	// platform's stack kinds and the route of the stacks zone to the actor
-	// plane. It needs layers, which the stacks are made on. False or unset
-	// renders none of it.
-	//
-	// gate says the pinned image serves the stacks' request path
-	// (HolosAPI.gate, components/holos-api.cue): the sign-in gate on the
-	// stacks' hosts with its own confidential Keycloak client, and sleep
-	// and wake. It needs stacks. False or unset renders none of it, and the
-	// actor plane answers a stack's host 404.
-	//
-	// claude says the pinned image serves graph-backed kinds (the Kind's
-	// graph, holos-run/holos-api e42ce5c), and the cluster takes kagent: the
-	// platform's Claude kinds, claude-tools, claude-workspace and
-	// claude-agent, and their KRO graphs (HolosAPI.claude,
-	// components/holos-api.cue). It needs stacks. False or unset renders none
-	// of it.
 	holosAPI?: {
-		config:      #Commit
-		enabled:     bool
-		version?:    #Version
-		digest?:     #Digest
-		postgresql?: #Version
-		valkey?:     #Image
-		rustfs?:     #Image
-		actorPlane?: bool
-		layers?:     bool
-		stacks?:     bool
-		gate?:       bool
-		claude?:     bool
+		config:   #Commit
+		enabled:  bool
+		version?: #Version
+		digest?:  #Digest
 		// staticSites is the static site server's image, tag and index
 		// digest, in the cluster's own Quay (HolosAPI.staticSites). Setting
-		// it installs what static sites need on the cluster: the pinned
-		// holos-api must serve them, with gate true.
+		// it installs what static sites need on the cluster, the
+		// sign-in gate among it, and the pinned holos-api must serve them.
 		staticSites?: #Image
 		// impersonation says the pinned image writes a request's records
 		// as the request's caller (--kubernetes-backend-url), through the
@@ -703,6 +653,12 @@ import (
 		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
 		// exactly where temporal is the provider of temporal (clusters.cue).
 		temporal?: #Image
+		// hosts is the image of capabilities-hosts, which opens the hosts outside
+		// the cluster that a project may use for its pods (Capabilities.hosts), in
+		// the same Quay. Set, the cluster also closes every other way out for the
+		// pods of its projects, but for those in outsideHosts.watched
+		// (clusters.cue). Unset, the lists hold what an object says alone.
+		hosts?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

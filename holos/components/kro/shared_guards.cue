@@ -39,9 +39,8 @@ SharedGuards: {
 	names: [atespaces, groupGrants, backendImpersonation, argoCD, if ProjectRoot.enabled {argoCDNamespace}]
 
 	// holosAPIClaims are the CUE claims on the cluster whose atespace
-	// holos-api edits (HolosAPI.atespaces), sorted: those that opt in to the
-	// Holos API (#Project.holosAPI) and, where static sites are installed,
-	// every claim.
+	// holos-api edits (HolosAPI.atespaces), sorted: every claim, where static
+	// sites are installed.
 	holosAPIClaims: list.SortStrings([for NAME, _ in HolosAPI.atespaces {NAME}])
 
 	#article: {
@@ -314,8 +313,8 @@ _Resources: {
 			variables: [
 				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
 				// fromGit is a write Argo CD may make in a console project's
-				// namespace: of a contract kind its package marks for git
-				// (Contracts, components/console-project-root.cue), and of the
+				// namespace: of a kind marked for git (GitKinds,
+				// components/console-project-root.cue), and of the
 				// status and the operation of an owner's Application there,
 				// whose spec project-root-applications holds.
 				{
@@ -327,7 +326,7 @@ _Resources: {
 			// Namespace carries ProjectRoot.namespaceLabel (kro-child-guard).
 			// A CUE claim of the same name, which project-root-names refuses
 			// only while the claim is in the render, cannot write in it. The
-			// contract kinds marked for git pass, which the project's owners
+			// kinds marked for git pass, which the project's owners
 			// sync from a repository of theirs (ProjectRoot.git).
 			validations: [{
 				expression:        "!(\(NS)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue()) || variables.fromGit"
@@ -353,7 +352,7 @@ _Resources: {
 
 // ArgoCDGuarded are the resources SharedGuards.argoCD matches, by API group:
 // every kind a KRO instance's children are on a cluster, a console project's,
-// a Coder workspace's and the Holos API's data service graphs' among them,
+// a Coder workspace's and the capabilities' databases' and caches' among them,
 // which a CUE claim renders too or could.
 let ArgoCDGuarded = {
 	"": ["configmaps", "limitranges", "namespaces", "persistentvolumeclaims", "pods", "resourcequotas", "secrets", "serviceaccounts", "services"]

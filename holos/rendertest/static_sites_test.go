@@ -28,7 +28,7 @@ func staticSitesTrees(t *testing.T) string {
 //     alone, and has a certificate of that name;
 //   - every claim, opted in to the Holos API or not, has a ListenerSet, a
 //     Certificate that its own policy approves and an HTTPRoute for
-//     *.<claim>.sites.<domain>, to holos-api's actor plane, labelled with the
+//     *.<claim>.sites.<domain>, to holos-api's sign-in gate, labelled with the
 //     claim, by which holos-api finds the projects to check; and an Atespace
 //     that holos-api edits;
 //   - with a site's render, the server takes the zone and the image, and the

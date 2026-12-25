@@ -500,19 +500,35 @@ spec:
                 name: project-${schema.metadata.name}
                 namespace: argocd
             spec:
-                description: The contract instances of the console project ${schema.metadata.name}, from a repository of its owners
+                description: What the owners of the project ${schema.metadata.name} sync from its connected repositories
                 destinations:
                     - namespace: ${projectNamespace.metadata.name}
                       server: https://kubernetes.default.svc
                 namespaceResourceWhitelist:
+                    - group: apps
+                      kind: Deployment
                     - group: capabilities.holos.run
                       kind: TemporalNamespace
                     - group: console.holos.run
                       kind: HolosAgent
+                    - group: postgresql.cnpg.io
+                      kind: Cluster
+                    - group: postgresql.cnpg.io
+                      kind: DatabaseRole
+                    - group: capabilities.holos.run
+                      kind: Workload
+                    - group: capabilities.holos.run
+                      kind: Database
+                    - group: capabilities.holos.run
+                      kind: Cache
+                    - group: capabilities.holos.run
+                      kind: Bucket
+                    - group: capabilities.holos.run
+                      kind: SearchIndex
+                    - group: capabilities.holos.run
+                      kind: ModelAccess
                 sourceNamespaces:
                     - ${projectNamespace.metadata.name}
-                sourceRepos:
-                    - https://github.com/holos-run/*
         - id: atespace
           template:
             apiVersion: substrate.holos.run/v1alpha1

@@ -287,6 +287,12 @@ import (
 //   - projects are the same for one project, added to those of the cluster.
 //     stillUses are hosts that the deny list names and that the project used
 //     before it did. They stay open for that project until it has moved.
+//   - watched are the projects whose pods can still call every host, on a cluster
+//     that holds the pods too (pins.capabilities.hosts), and watchedGateway is the
+//     same for Substrate's egress gateway. List the projects that exist when a
+//     cluster takes this rule, read what they call, allow what has to stay, and
+//     take each off the list. It ends empty (docs/outside-hosts.md, Hold a
+//     project).
 //
 // A * in deny stands for any characters of a name, dots too, and in allow for
 // characters of one label.
@@ -298,6 +304,8 @@ import (
 		deny: [...#DeniedHost]
 		stillUses: [...#HostName]
 	}
+	watched: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]
+	watchedGateway: bool | *false
 }
 
 // #HostName is a host's name in lower case, with a dot in it and with no
@@ -500,14 +508,6 @@ import (
 	// components/providers.cue; providers/apps), each read by that provider
 	// alone. A provider is enabled on a cluster that names its component.
 	//
-	// providers.holosAPI.credentials are the platform secrets this cluster
-	// holds of those holos-api gives the kinds as credentials
-	// (HolosAPI.actors.credentials, components/holos-api.cue), each with the
-	// projects whose actors may be given it: holos-api copies only these
-	// into its namespace and names only these to its credential provider,
-	// so a cluster without one renders no copy that could never be ready.
-	providers: holosAPI: credentials: [string]: [...string]
-
 	// providers.holosAPI.capabilities are the capabilities the platform's
 	// owner offers to projects on this cluster (the Capability_Catalog
 	// planning project), by ID, each rendered as a Capability of
@@ -762,20 +762,26 @@ import (
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
-	// projectRepositories are the git repositories the owners of a console
-	// project may sync its contract instances from (ProjectRoot.git,
-	// components/console-project-root.cue; docs/project-git.md), as Argo CD's
-	// AppProject matches them: * matches any characters but a slash, so
-	// https://github.com/acme/* is every repository of acme. Argo CD reads
-	// them with no credential, so each is public. The host is stated, never
-	// a pattern: Argo CD fetches from it. With none, the default, no owner
-	// may. What they hold is not the platform's: it is signed by nobody and
+	// projectRepositories are the GitHub repositories that the owners of a
+	// project may connect, so that Argo CD syncs the project's resources from
+	// them (ProjectRoot.git, components/console-project-root.cue;
+	// docs/project-git.md). * matches any characters but a slash, so
+	// https://github.com/acme/* is every repository of acme. A project gets none
+	// of them by this list: an owner connects each with a PreviewRepository, and
+	// somebody who administers it on GitHub agrees. Only its exact address
+	// reaches the project's AppProject, with a token that reads it alone, so it
+	// may be private. The program that does that has to be on the cluster
+	// (pins.capabilities.repositories). With none, the default, no owner may.
+	// What they hold is not the platform's: it is signed by nobody and
 	// attested by nobody, and the owners may write the same kinds with
 	// kubectl.
-	projectRepositories: [...=~"^https://[a-z0-9][-a-z0-9.]*[a-z0-9]/[^ ?#]+$"] | *[]
-	_projectRepositories: "names console-project-root where it names project repositories"
+	projectRepositories: [...=~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._*]+$"] | *[]
+	_projectRepositories: "names console-project-root, and connects repositories, where it names project repositories"
 	if len(projectRepositories) > 0 && !list.Contains(components, "console-project-root") {
 		_projectRepositories: "\(name) sets projectRepositories but does not name console-project-root, whose roots they are for (components/console-project-root.cue)"
+	}
+	if len(projectRepositories) > 0 && [if pins.capabilities != _|_ {pins.capabilities.repositories == _|_}, true][0] {
+		_projectRepositories: "\(name) sets projectRepositories but does not pin capabilities.repositories, the program that connects them to projects (pins/\(name).cue)"
 	}
 
 	// A cluster that names holos-broker, the platform broker
@@ -1123,11 +1129,10 @@ import (
 	// A cluster names holos-api exactly where its pin enables it
 	// (HolosAPI, components/holos-api.cue), so the pin is the one switch,
 	// and then the pin names the image, the cluster runs Quay, which holds
-	// the image, kro, which the writers' admission policy names, and
-	// holos-controller 0.29.0 or later, whose Client adds an audience
+	// the image, and holos-controller 0.29.0 or later, whose Client adds an audience
 	// (spec.audiences), as the API's clients need.
 	let HAP = [if pins.holosAPI != _|_ {pins.holosAPI.enabled}, false][0]
-	_holosAPI: "names holos-api exactly where its pin enables it, with its image, Quay, kro and a holos-controller that adds an audience"
+	_holosAPI: "names holos-api exactly where its pin enables it, with its image, Quay and a holos-controller that adds an audience"
 	if list.Contains(components, "holos-api") != HAP {
 		_holosAPI: "\(name) names holos-api, or its pin holosAPI.enabled is true, but not both: name it exactly where the pin enables it (clusters.cue, pins/\(name).cue)"
 	}
@@ -1228,24 +1233,23 @@ import (
 		if pins.holosAPI.version == _|_ || pins.holosAPI.digest == _|_ {
 			_holosAPI: "\(name) enables holos-api but its pin names no image: set holosAPI.version and holosAPI.digest (pins/\(name).cue)"
 		}
-		if variant.registry != "quay" || !list.Contains(components, "kro") {
-			_holosAPI: "\(name) enables holos-api, which needs Quay, where its private image is, and kro (clusters.cue)"
+		if variant.registry != "quay" {
+			_holosAPI: "\(name) enables holos-api, which needs Quay, where its private image is (clusters.cue)"
 		}
 		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
 			_holosAPI: "\(name) enables holos-api but runs holos-controller \(pins.holosController.version), whose Client has no audiences: pin 0.29.0 or later (pins/\(name).cue)"
 		}
 	}
 
-	// What static sites need of the cluster (HolosAPI.staticSites): the
-	// sign-in gate, an atespace for each claim, made by Atespace records
+	// What static sites need of the cluster (HolosAPI.staticSites): holos-api
+	// itself, an atespace for each claim, made by Atespace records
 	// alone, since only the record names holos-api as editor, and, to offer
 	// them, their image.
 	let SITES = [if pins.holosAPI != _|_ {pins.holosAPI.staticSites != _|_}, false][0]
 	if SITES {
-		let GATE = [if pins.holosAPI.gate != _|_ {pins.holosAPI.enabled && pins.holosAPI.gate}, false][0]
 		let ONLY = [if pins.holosController.atespacesOnly != _|_ {pins.holosController.atespacesOnly}, false][0]
-		if !GATE || !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
-			_holosAPI: "\(name) pins holosAPI.staticSites, which needs holosAPI.enabled and holosAPI.gate, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
+		if !HAP || !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
+			_holosAPI: "\(name) pins holosAPI.staticSites, which needs holosAPI.enabled, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
 		}
 	}
 	if !HAP && len(providers.holosAPI.capabilities) > 0 {
@@ -2230,8 +2234,8 @@ clusters: marina: {
 		// cloud reach (publicNames, below).
 		connector: cloudReachable: true
 	}
-	// A project's owners may keep its contract instances in a public
-	// repository of holos-run (docs/project-git.md).
+	// A project's owners may keep its resources in a repository of holos-run
+	// that they connect (docs/project-git.md).
 	projectRepositories: ["https://github.com/holos-run/*"]
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
 	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
@@ -2256,13 +2260,6 @@ clusters: marina: {
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// holos-api gives the same platform secret to its own kinds, from a
-	// copy of its own.
-	// hello-two, the first claim that opted in to holos-api, whose project the
-	// Holos_API milestone's stacks run in until it names another.
-	// tax-assistant, whose onyx-workers layer has it until the layers go
-	// (Capabilities_And_Controls, remove-stacks-layers-and-kinds-from-the-holos-api).
-	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// Every claim here may publish static sites (docs/static-sites.md).
 	providers: holosAPI: capabilities: "static-sites": contact: "the platform team"
 	// The example capability (docs/your-own-capability.md), limited to one
@@ -2273,6 +2270,13 @@ clusters: marina: {
 		projects: ["static-site-testing"]
 		enabledByDefault: false
 		contact:          "the platform team"
+	}
+	// Postgres by CloudNativePG's own kinds (docs/upstream-kinds.md), limited to
+	// the project that capabilities are tried in until it is open to every one.
+	providers: holosAPI: capabilities: postgres: _Postgres & {
+		access: "Limited"
+		projects: ["capability-lab"]
+		contact: "the platform team"
 	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
 	// telemetry).
@@ -2305,8 +2309,10 @@ clusters: marina: {
 				(ID): {
 					access: "Limited"
 					// static-site-testing tries agents, which use a model. It is a project
-					// of the console, so Temporal is tried there too.
-					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					// of the console, so Temporal is tried there too, and so is Argo CD's
+					// sync of a connected repository. It can run no preview
+					// (Capabilities.repositories, projects).
+					projects: ["capability-lab", if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2325,8 +2331,8 @@ clusters: marina: {
 				// The project of the staging console that tries agents.
 				"static-site-testing": ["claude-haiku-5-5"]
 				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
-				// of the stack priya-items (docs/claude-agent-stack.md): kagent's Claude
-				// harness calls no model but the one that its tools layer names.
+				// that work its developers' items (docs/item-agent.md): kagent's Claude
+				// harness calls no model but the one that its ModelConfig names.
 				"tax-assistant": ["claude-haiku-5-5", "claude-sonnet-5-5"]
 			}
 			limits: {
@@ -2361,7 +2367,7 @@ clusters: marina: {
 				baseBranch: "holos"
 				eligible: {
 					// The bot of the Claude agent that works on the developers' items
-					// (docs/claude-agent-stack.md).
+					// (docs/item-agent.md).
 					authors: ["holos-lifecycle-demo[bot]"]
 					label: "preview"
 				}
@@ -2399,19 +2405,17 @@ clusters: marina: {
 			searchIndex: size: "10Gi"
 		}
 	}
-	// The two projects have a key of a model provider of their own, for the layers
-	// and stacks of the Holos API (providers.holosAPI.credentials, above), so that
-	// provider's host stays open to them until those are gone. The agents and
-	// workspaces of tax-assistant work on GitHub.
+	// The agents and workspaces of tax-assistant work on GitHub.
 	outsideHosts: {
 		allow: ["holos.run"]
 		projects: {
-			"hello-two": stillUses: ["api.anthropic.com"]
-			"tax-assistant": {
-				allow: ["github.com", "api.github.com"]
-				stillUses: ["api.anthropic.com"]
-			}
+			"tax-assistant": allow: ["github.com", "api.github.com"]
 		}
+		// The projects from before the cluster held the pods too. Each stays here
+		// until its people know what the hold closes for it, which the ConfigMap
+		// outside-hosts of its namespace says.
+		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
+		watchedGateway: true
 	}
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
@@ -2457,7 +2461,7 @@ clusters: marina: {
 		cpu:             "1"
 		memory: {request: "5Gi", limit: "8Gi"}
 	}
-	// holos-api's actors, its projects' RustFS, layers and stacks, run on a
+	// holos-api's actors, the static sites, and the workloads of the projects run on a
 	// gVisor pool of their own, so neither they nor the actors on the
 	// platform's pool take the other's room. Two workers on the holos-api
 	// pool's two nodes, of 8 CPUs and 32 GiB, about 30.8 GiB allocatable:

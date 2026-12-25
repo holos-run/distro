@@ -120,7 +120,7 @@ import (
 
 	// HolosAPIEdits is whether holos-api edits the claim's atespace
 	// (HolosAPI.atespaces).
-	let HolosAPIEdits = P.holosAPI || HolosAPI.atespaces[NAME] != _|_
+	let HolosAPIEdits = HolosAPI.atespaces[NAME] != _|_
 
 	// WorkloadsEdit is whether capabilities-controller makes the claim's
 	// workloads (Capabilities.atespaces), and so edits its atespace too.
@@ -154,10 +154,15 @@ import (
 
 	// AllowedKinds are what the claim's AppProject allows, by kind with its
 	// group (AppProject, below): the kinds of the claim's own manifests,
-	// #ProjectKinds; and ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
+	// #ProjectKinds, without one whose capability the cluster does not offer; and
+	// ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
 	// CD shows a workload's pods.
 	let AllowedKinds = {
-		for K, V in #ProjectKinds {(K): V}
+		for K, V in #ProjectKinds
+		let Offered = [if V.capability != _|_ {Cluster.providers.holosAPI.capabilities[V.capability] != _|_}, true][0]
+		if Offered {
+			(K): group: V.group
+		}
 		for K, V in #ProjectVisibleKinds {(K): V}
 	}
 
@@ -285,8 +290,8 @@ import (
 		let C = Cluster.claimQuota
 		let ROOM = "The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
 		let OWNERS = strings.Join([for E, _ in Cluster.site.owners {E}], ", ")
-		name:              "platform-quota-ask-site-owners"
-		figures:           Figures
+		name:    "platform-quota-ask-site-owners"
+		figures: Figures
 		// limits are the figures as spec.hard, with the room for one restore on
 		// top, and room that room (#QuotaHard, clusters.cue).
 		limits: #QuotaHard & {"figures": figures, restore: C.restore}
@@ -616,8 +621,7 @@ import (
 		}
 
 		// The Holos API's roles in the namespace, where the cluster runs
-		// holos-api (HolosAPI.enabled), whether or not the claim opts in to
-		// its stacks: each of the claim's roles, viewers included, bound to
+		// holos-api (HolosAPI.enabled): each of the claim's roles, viewers included, bound to
 		// the API's ClusterRole of the same rank (HolosAPI.roles), capped at
 		// ownerAccess (HolosAPI.#RoleOf). They grant verbs on the API's
 		// virtual subresources, <resource>/api in api.holos.run, which no
@@ -670,31 +674,6 @@ import (
 						name:     Groups[ROLE].subject
 					}]
 				}
-			}
-		}
-
-		// The Holos API server's own right in the namespace of a claim that
-		// opts in to it (#Project.holosAPI): its ClusterRole
-		// holos-api-project-secrets (config/rbac of holos-run/holos-api,
-		// components/holos-api), to make and read a bucket's connection
-		// Secret, bucket-<bucket>, here. The server reads no Secret of a
-		// namespace that does not opt in.
-		if HolosAPI.enabled && P.holosAPI {
-			RoleBinding: "\(NAME)-holos-api-project-secrets": {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "ClusterRole"
-					name:     "holos-api-project-secrets"
-				}
-				subjects: [{
-					kind:      "ServiceAccount"
-					name:      HolosAPI.server
-					namespace: HolosAPI.namespace
-				}]
 			}
 		}
 
@@ -880,11 +859,8 @@ import (
 					}
 					spec: {
 						owners: ["user:\(ProjectClient)"]
-						// holos-api's ServiceAccount where the claim opts in to
-						// the Holos API (#Project.holosAPI) or the cluster has
-						// static sites (HolosAPI.atespaces). claimHolosAPI, folded into NAME, has
-						// refused the opt-in where this record is not the only
-						// writer of the policy. capabilities-controller's
+						// holos-api's ServiceAccount where the cluster has static
+						// sites (HolosAPI.atespaces), and capabilities-controller's
 						// too, where the claim may make workloads.
 						if HolosAPIEdits || WorkloadsEdit {
 							editors: [
@@ -1029,9 +1005,8 @@ import (
 					}]
 					action: "ALLOW"
 					// A claim whose atespace holos-api edits admits none of
-					// holos-api's actors (HolosAPI.shim): a stack and a
-					// static site are reached through the gate alone, and a
-					// layer holds the owner's credentials. Nor any of
+					// holos-api's actors (HolosAPI.shim): a static site is
+					// reached through the gate alone. Nor any of
 					// capabilities-controller's (Capabilities.shim).
 					let R = ShimAtespace.rule
 					rules: [

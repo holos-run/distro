@@ -1,0 +1,38 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: capability-postgres-create
+spec:
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      resources:
+      - clusters
+      scope: Namespaced
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      resources:
+      - databaseroles
+      scope: Namespaced
+  paramRef:
+    name: postgres
+    namespace: holos-api
+    parameterNotFoundAction: Deny
+  policyName: capability-postgres
+  validationActions:
+  - Deny

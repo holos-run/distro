@@ -22,6 +22,7 @@ widgets: #Resources & (#CapabilityAdmission & {
 		{group: "example.com", resource: "settings"},
 	]
 	exempt: ["system:serviceaccount:widgets:widgets-controller"]
+	makers: ["system:serviceaccount:gadgets:gadgets-controller"]
 }).out
 `
 
@@ -171,6 +172,7 @@ func TestCapabilityAdmission(t *testing.T) {
 
 	ann := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}
 	controller := identity{user: "system:serviceaccount:widgets:widgets-controller", groups: []string{"system:serviceaccounts", "system:authenticated"}}
+	maker := identity{user: "system:serviceaccount:gadgets:gadgets-controller", groups: []string{"system:serviceaccounts", "system:authenticated"}}
 	argoCD := identity{user: asArgoCD.user, groups: []string{"system:serviceaccounts", "system:authenticated"}}
 
 	// write sends o, a dry run, and returns the refusal, empty when it is
@@ -359,6 +361,13 @@ func TestCapabilityAdmission(t *testing.T) {
 				}
 				// The exemption is for a change of what is there alone.
 				check(p+": the controller creates", create(widget(p, "new"), controller), no)
+				// A maker's is for a create too, but not without the Capability.
+				made := ""
+				if no == missing {
+					made = no
+				}
+				check(p+": the maker creates", create(widget(p, "new"), maker), made)
+				check(p+": the maker changes the spec", change(widget(p, "made"), maker, paint), "")
 				check(p+": the controller changes the spec", change(widget(p, "made"), controller, paint), "")
 				check(p+": the controller scales", scale(p, controller), "")
 				status := s.get(widget(p, "made"))

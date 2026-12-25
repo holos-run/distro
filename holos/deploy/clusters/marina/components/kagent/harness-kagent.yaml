@@ -6,6 +6,7 @@ metadata:
     harnesses.holos.run/default: "true"
     harnesses.holos.run/memory: "false"
     harnesses.holos.run/model-formats: anthropic,openai,openai-responses
+    harnesses.holos.run/tool-list: "true"
   labels:
     holos.run/project: tax-assistant
   name: kagent

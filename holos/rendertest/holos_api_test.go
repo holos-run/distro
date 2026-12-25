@@ -1,6 +1,7 @@
 package rendertest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,7 +21,7 @@ const siteRenderVar = "RENDERTEST_SITE_RENDER"
 // docs/sites.md says, with the garage's site directory:
 //
 //	go run ./cmd/render --site-dir <site directory> --out <render directory>
-//	RENDERTEST_SITE_RENDER=<render directory> go test -run 'TestHolosAPI|TestClaude' ./holos/rendertest
+//	RENDERTEST_SITE_RENDER=<render directory> go test -run TestHolosAPI ./holos/rendertest
 func holosAPITrees(t *testing.T) string {
 	t.Helper()
 	dir := os.Getenv(siteRenderVar)
@@ -70,13 +71,11 @@ func TestSiteOnlyNotCommitted(t *testing.T) {
 // (--kubernetes-backend-url, PlatformAuthenticator.holosAPI), the editor and
 // the admin also hold create, update and delete on the records themselves,
 // since the API server then checks the caller's own rights: an editor's
-// layers, stacks, buckets, postgresinstances and valkeyinstances, and an
-// admin's organizations too, and nothing else. The API's writers' policy
+// static sites, and an admin's organizations too, and nothing else. The API's writers' policy
 // refuses those writes to a person without the user extra the API's Backend
 // alone stamps, so they still give the group nothing with kubectl.
-// The server's own ClusterRoles from holos-api's config/rbac, holos-api and
-// holos-api-project-secrets, are bound to its ServiceAccount alone and are
-// not checked here.
+// The server's own ClusterRole from holos-api's config/rbac, holos-api, is bound
+// to its ServiceAccount alone and is not checked here.
 func TestHolosAPIRoles(t *testing.T) {
 	roles := map[string]bool{"holos-api-viewer": true, "holos-api-editor": true, "holos-api-admin": true}
 	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*", "components", "holos-api"))
@@ -92,8 +91,8 @@ func TestHolosAPIRoles(t *testing.T) {
 		}
 		asCaller := strings.Contains(string(deploy), "--kubernetes-backend-url=")
 		records := map[string][]string{
-			"holos-api-editor": {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"},
-			"holos-api-admin":  {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances", "organizations"},
+			"holos-api-editor": nil,
+			"holos-api-admin":  {"organizations"},
 		}
 		// Where the server serves static sites, an editor publishes them.
 		sites := strings.Contains(string(deploy), "--serve-sites")
@@ -161,227 +160,57 @@ func TestHolosAPIRoles(t *testing.T) {
 	}
 }
 
-// TestHolosAPIActorPlane checks holos-api's actor plane and credential
-// provider (HolosAPI.actors, components/holos-api.cue) on every cluster
-// whose server takes --actor-listen: the egress gateway names the server as
-// the credential provider of its URIs, at its Service and with its serving
-// name; each --credential the server takes is a copy rendered in its
-// namespace; and each bucket endpoint's route is on the provider zone's
-// listener alone, for one s3-<claim> host, to the plane's Service. A cluster
-// whose server takes no --actor-listen renders none of it, and its gateway
-// names no such provider.
-func TestHolosAPIActorPlane(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
-	if err != nil {
-		t.Fatal(err)
-	}
+// TestHolosAPIActors checks how holos-api makes the actors of the static sites on
+// every cluster whose server serves them (HolosAPI.substrate and router,
+// components/holos-api.cue): it selects a gVisor pool, the platform's or its own
+// (Substrate.holosAPIPool), so that none of its actors lands on a microVM pool,
+// and its own pool renders once, labelled as the selector names it, with the
+// gvisor class alone. It is no credential provider of Substrate's egress gateway:
+// a site has no egress. A server that serves no site takes no flag of Substrate's.
+func TestHolosAPIActors(t *testing.T) {
 	str := func(v any) string { s, _ := v.(string); return s }
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
-	args := func(o map[string]any, container string) []string {
+	args := func(objects []map[string]any, deployment, container string) []string {
 		var out []string
-		for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
-			if str(obj(c)["name"]) == container {
-				for _, a := range list(obj(c)["args"]) {
-					out = append(out, str(a))
+		for _, o := range objects {
+			if str(o["kind"]) != "Deployment" || str(obj(o["metadata"])["name"]) != deployment {
+				continue
+			}
+			for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
+				if str(obj(c)["name"]) == container {
+					for _, a := range list(obj(c)["args"]) {
+						out = append(out, str(a))
+					}
 				}
 			}
 		}
 		return out
 	}
-	for _, dir := range dirs {
-		cluster := filepath.Base(dir)
-		api := filepath.Join(dir, "components", "holos-api")
-		if _, err := os.Stat(api); err != nil {
-			continue
-		}
-		objects := decodeAll(t, api)
-		var serverArgs []string
-		kinds := map[string]map[string]map[string]any{}
-		for _, o := range objects {
-			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
-			if kinds[kind] == nil {
-				kinds[kind] = map[string]map[string]any{}
-			}
-			kinds[kind][name] = o
-			if kind == "Deployment" && name == "holos-api" {
-				serverArgs = args(o, "holos-api")
-			}
-		}
-		on := slices.Contains(serverArgs, "--actor-listen=:8081")
-
-		var gatewayArgs []string
-		for _, o := range decodeAll(t, filepath.Join(dir, "components", "substrate")) {
-			if str(o["kind"]) == "Deployment" && str(obj(o["metadata"])["name"]) == "atenet-egress" {
-				gatewayArgs = args(o, "ext-proc")
-			}
-		}
-		named := slices.Contains(gatewayArgs, "--credential-provider-name=holos-api")
-		if on != named {
-			t.Errorf("%s: the server's actor plane is %v but the egress gateway names holos-api as a provider: %v", cluster, on, named)
-		}
-		if !on {
-			for _, kind := range []string{"HTTPRoute", "ExternalSecret"} {
-				for name := range kinds[kind] {
-					if strings.HasPrefix(name, "s3-") || strings.HasPrefix(name, "credential-") {
-						t.Errorf("%s: %s %s renders without the actor plane", cluster, kind, name)
-					}
-				}
-			}
-			continue
-		}
-		// The gateway pairs each provider's name, address and server name
-		// by their order.
-		var names, addrs, servers []string
-		for _, a := range gatewayArgs {
-			if v, ok := strings.CutPrefix(a, "--credential-provider-name="); ok {
-				names = append(names, v)
-			}
-			if v, ok := strings.CutPrefix(a, "--credential-provider-address="); ok {
-				addrs = append(addrs, v)
-			}
-			if v, ok := strings.CutPrefix(a, "--credential-provider-server-name="); ok {
-				servers = append(servers, v)
-			}
-		}
-		i := slices.Index(names, "holos-api")
-		if len(addrs) != len(names) || len(servers) != len(names) || i < 0 ||
-			addrs[i] != "holos-api-credentials.holos-api.svc:8443" || servers[i] != "holos-api-credentials.holos-api.svc" {
-			t.Errorf("%s: the egress gateway's providers %v at %v as %v do not pair holos-api with its Service", cluster, names, addrs, servers)
-		}
-		if kinds["Service"]["holos-api-credentials"] == nil || kinds["Service"]["holos-api-actors"] == nil {
-			t.Errorf("%s: no Service of the credential provider or of the actor plane", cluster)
-		}
-		// No policy depends on the shared egress gateway's mesh identity
-		// (components/holos-api.cue, HolosAPI.actors).
-		if kinds["AuthorizationPolicy"]["holos-api-actors"] != nil {
-			t.Errorf("%s: an AuthorizationPolicy holos-api-actors renders", cluster)
-		}
-		for _, a := range serverArgs {
-			v, ok := strings.CutPrefix(a, "--credential=")
-			if !ok {
-				continue
-			}
-			if !strings.Contains(v, ",projects=") {
-				t.Errorf("%s: the credential %s names no projects", cluster, v)
-			}
-			for _, kv := range strings.Split(v, ",") {
-				if secret, ok := strings.CutPrefix(kv, "secret="); ok && kinds["ExternalSecret"][secret] == nil {
-					t.Errorf("%s: the credential %s has no copy %s", cluster, v, secret)
-				}
-			}
-		}
-		routes := 0
-		for name, o := range kinds["HTTPRoute"] {
-			if !strings.HasPrefix(name, "s3-") {
-				continue
-			}
-			routes++
-			spec := obj(o["spec"])
-			hosts := list(spec["hostnames"])
-			parents := list(spec["parentRefs"])
-			rules := list(spec["rules"])
-			if len(hosts) != 1 || !strings.HasPrefix(str(hosts[0]), name+".stacks.") {
-				t.Errorf("%s: HTTPRoute %s names hosts %v, want %s.stacks.<domain> alone", cluster, name, hosts, name)
-			}
-			if len(parents) != 1 || str(obj(parents[0])["sectionName"]) != "stacks" {
-				t.Errorf("%s: HTTPRoute %s attaches to %v, want the stacks listener alone", cluster, name, parents)
-			}
-			if len(rules) != 1 || str(obj(list(obj(rules[0])["backendRefs"])[0])["name"]) != "holos-api-actors" {
-				t.Errorf("%s: HTTPRoute %s sends to %v, want holos-api-actors", cluster, name, rules)
-			}
-		}
-		if routes == 0 {
-			t.Errorf("%s: the actor plane is on but no bucket endpoint is routed", cluster)
-		}
-		t.Logf("%s: the actor plane, %d bucket endpoints", cluster, routes)
-	}
-}
-
-// TestHolosAPILayers checks holos-api's layers (HolosAPI.layers,
-// components/holos-api.cue) on every cluster whose server takes
-// --serve-layers: the server takes the actor plane too, which a layer's
-// in-project name and egress go through; every image of the platform's
-// layer kinds, Kinds in holos-api's namespace, is pinned by digest and under
-// a --layer-image-registry prefix, as the server checks a layer's images
-// (but a stack kind's container that takes the stack's image, which names
-// none);
-// every credential a kind names is a --credential of the server; and the
-// worker pods' logs are granted by a RoleBinding in Substrate's workers'
-// namespace alone, never a ClusterRoleBinding. A cluster whose server takes
-// no --serve-layers renders no Kind and no such grant.
-func TestHolosAPILayers(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*", "components", "holos-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	str := func(v any) string { s, _ := v.(string); return s }
-	list := func(v any) []any { l, _ := v.([]any); return l }
-	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	for _, dir := range dirs {
-		cluster := filepath.Base(dir)
-		api := filepath.Join(dir, "components", "holos-api")
-		if _, err := os.Stat(api); err != nil {
-			continue
-		}
-		var serverArgs []string
-		var kinds []map[string]any
-		var bindings []map[string]any
-		for _, o := range decodeAll(t, api) {
-			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
-			switch {
-			case kind == "Deployment" && name == "holos-api":
-				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
-					if str(obj(c)["name"]) == "holos-api" {
-						for _, a := range list(obj(c)["args"]) {
-							serverArgs = append(serverArgs, str(a))
-						}
-					}
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		server := args(decodeAll(t, dir), "holos-api", "holos-api")
+		if !slices.Contains(server, "--serve-sites") {
+			for _, a := range server {
+				if strings.HasPrefix(a, "--substrate-") || strings.HasPrefix(a, "--router-") || strings.HasPrefix(a, "--worker-selector") {
+					t.Errorf("%s: the server takes %s and serves no static site", cluster, a)
 				}
-			case kind == "Kind":
-				kinds = append(kinds, o)
-			case (kind == "RoleBinding" || kind == "ClusterRoleBinding") && str(obj(o["roleRef"])["name"]) == "holos-api-worker-logs":
-				bindings = append(bindings, o)
-			}
-		}
-		on := slices.Contains(serverArgs, "--serve-layers")
-		if !on {
-			if len(kinds) > 0 || len(bindings) > 0 {
-				t.Errorf("%s: %d Kinds and %d worker log grants render without --serve-layers", cluster, len(kinds), len(bindings))
 			}
 			continue
 		}
-		if !slices.Contains(serverArgs, "--actor-listen=:8081") {
-			t.Errorf("%s: the server serves layers without the actor plane", cluster)
+		substrate := decodeAll(t, filepath.Join(filepath.Dir(dir), "substrate"))
+		if slices.Contains(args(substrate, "atenet-egress", "ext-proc"), "--credential-provider-name=holos-api") {
+			t.Errorf("%s: the egress gateway names holos-api as a credential provider, and it is none", cluster)
 		}
-		var registries []string
-		credentials := map[string]bool{}
-		for _, a := range serverArgs {
-			if v, ok := strings.CutPrefix(a, "--layer-image-registry="); ok {
-				registries = append(registries, strings.Split(v, ",")...)
-			}
-			if v, ok := strings.CutPrefix(a, "--credential="); ok {
-				for _, kv := range strings.Split(v, ",") {
-					if n, ok := strings.CutPrefix(kv, "name="); ok {
-						credentials[n] = true
-					}
-				}
-			}
-		}
-		if len(registries) == 0 {
-			t.Errorf("%s: the server serves layers with no --layer-image-registry", cluster)
-		}
-		// Every actor the server makes runs on a gVisor pool, the
-		// platform's or holos-api's own (Substrate.holosAPIPool): on a
-		// microVM pool a durable directory is a virtio-fs share, which
-		// breaks the lock files of an onyx-data layer's OpenSearch. holos-api's
-		// own pool must render, labeled as the selector names it, with the
-		// gvisor class alone.
 		switch {
-		case slices.Contains(serverArgs, "--worker-selector=kagent.dev/worker-pool-name=gvisor"):
-		case slices.Contains(serverArgs, "--worker-selector=holos.run/worker-pool=gvisor-holos-api"):
+		case slices.Contains(server, "--worker-selector=kagent.dev/worker-pool-name=gvisor"):
+		case slices.Contains(server, "--worker-selector=holos.run/worker-pool=gvisor-holos-api"):
 			pools := 0
-			for _, o := range decodeAll(t, filepath.Join(dir, "components", "substrate")) {
+			for _, o := range substrate {
 				md := obj(o["metadata"])
 				if str(o["kind"]) != "WorkerPool" || str(obj(md["labels"])["holos.run/worker-pool"]) != "gvisor-holos-api" {
 					continue
@@ -396,145 +225,20 @@ func TestHolosAPILayers(t *testing.T) {
 				t.Errorf("%s: the server selects holos.run/worker-pool=gvisor-holos-api, and %d WorkerPools carry the label, not 1", cluster, pools)
 			}
 		default:
-			t.Errorf("%s: the server serves layers without --worker-selector naming a gVisor pool, so Substrate may put an actor on any pool", cluster)
+			t.Errorf("%s: the server serves static sites without --worker-selector naming a gVisor pool, so Substrate may put an actor on any pool", cluster)
 		}
-		if len(kinds) == 0 {
-			t.Errorf("%s: the server serves layers but no platform Kind renders", cluster)
-		}
-		for _, k := range kinds {
-			name := str(obj(k["metadata"])["name"])
-			if ns := str(obj(k["metadata"])["namespace"]); ns != "holos-api" {
-				t.Errorf("%s: Kind %s is in namespace %q, want holos-api", cluster, name, ns)
-			}
-			spec := obj(k["spec"])
-			for _, c := range list(spec["containers"]) {
-				image := str(obj(c)["image"])
-				// A stack kind's container that takes the stack's image
-				// names none of its own.
-				if take, _ := obj(c)["takesStackImage"].(bool); take && image == "" && str(spec["type"]) == "Stack" {
-					continue
-				}
-				if !strings.Contains(image, "@sha256:") {
-					t.Errorf("%s: Kind %s runs %s, which is not pinned by digest", cluster, name, image)
-				}
-				if !slices.ContainsFunc(registries, func(r string) bool { return strings.HasPrefix(image, r) }) {
-					t.Errorf("%s: Kind %s runs %s, under none of the server's registries %v", cluster, name, image, registries)
-				}
-			}
-			for _, c := range list(spec["credentials"]) {
-				if n := str(obj(c)["name"]); !credentials[n] {
-					t.Errorf("%s: Kind %s names the credential %s, which the server does not give", cluster, name, n)
-				}
-			}
-		}
-		if len(bindings) != 1 {
-			t.Errorf("%s: %d grants of holos-api-worker-logs, want one RoleBinding", cluster, len(bindings))
-		}
-		for _, b := range bindings {
-			if str(b["kind"]) != "RoleBinding" || str(obj(b["metadata"])["namespace"]) != "ate-workers" {
-				t.Errorf("%s: holos-api-worker-logs is bound by a %s in %q, want a RoleBinding in ate-workers", cluster, str(b["kind"]), str(obj(b["metadata"])["namespace"]))
-			}
-		}
-		t.Logf("%s: layers, %d platform Kinds, registries %v", cluster, len(kinds), registries)
 	}
 }
 
-// TestHolosAPIStacks checks holos-api's stacks (HolosAPI.stacks,
+// TestHolosAPIGate checks the static sites' request path (HolosAPI.gate,
 // components/holos-api.cue) on every cluster that renders holos-api: a
-// server that takes --serve-stacks takes --serve-layers too, and a
-// --stack-domain of the stacks zone; one HTTPRoute, holos-api-stacks, takes
-// the zone's wildcard, *.<stack domain>, on the zone's listener, stacks, to
-// the actor plane's Service; and a stack Kind renders only where the server
-// serves stacks. A server without --serve-stacks renders no such route and
-// no stack Kind.
-func TestHolosAPIStacks(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	str := func(v any) string { s, _ := v.(string); return s }
-	list := func(v any) []any { l, _ := v.([]any); return l }
-	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
-	for _, dir := range dirs {
-		cluster := filepath.Base(dir)
-		api := filepath.Join(dir, "components", "holos-api")
-		if _, err := os.Stat(api); err != nil {
-			continue
-		}
-		var serverArgs []string
-		var stackKinds []string
-		var route map[string]any
-		for _, o := range decodeAll(t, api) {
-			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
-			switch {
-			case kind == "Deployment" && name == "holos-api":
-				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
-					if str(obj(c)["name"]) == "holos-api" {
-						for _, a := range list(obj(c)["args"]) {
-							serverArgs = append(serverArgs, str(a))
-						}
-					}
-				}
-			case kind == "Kind" && str(obj(o["spec"])["type"]) == "Stack":
-				stackKinds = append(stackKinds, name)
-			case kind == "HTTPRoute" && name == "holos-api-stacks":
-				route = o
-			}
-		}
-		if !slices.Contains(serverArgs, "--serve-stacks") {
-			if route != nil || len(stackKinds) > 0 {
-				t.Errorf("%s: the stacks route or %d stack Kinds render without --serve-stacks", cluster, len(stackKinds))
-			}
-			continue
-		}
-		if !slices.Contains(serverArgs, "--serve-layers") {
-			t.Errorf("%s: the server serves stacks without --serve-layers", cluster)
-		}
-		var domain string
-		for _, a := range serverArgs {
-			if v, ok := strings.CutPrefix(a, "--stack-domain="); ok {
-				domain = v
-			}
-		}
-		if !strings.HasPrefix(domain, "stacks.") {
-			t.Errorf("%s: --stack-domain is %q, want the stacks zone", cluster, domain)
-		}
-		if len(stackKinds) == 0 {
-			t.Errorf("%s: the server serves stacks but no stack Kind renders", cluster)
-		}
-		if route == nil {
-			t.Errorf("%s: the server serves stacks but no route holos-api-stacks renders", cluster)
-			continue
-		}
-		spec := obj(route["spec"])
-		if h := list(spec["hostnames"]); len(h) != 1 || str(h[0]) != "*."+domain {
-			t.Errorf("%s: holos-api-stacks names %v, want [*.%s]", cluster, h, domain)
-		}
-		parents := list(spec["parentRefs"])
-		if len(parents) != 1 || str(obj(parents[0])["sectionName"]) != "stacks" {
-			t.Errorf("%s: holos-api-stacks attaches to %v, want the stacks listener alone", cluster, parents)
-		}
-		rules := list(spec["rules"])
-		if len(rules) != 1 {
-			t.Fatalf("%s: holos-api-stacks has %d rules, want one", cluster, len(rules))
-		}
-		refs := list(obj(rules[0])["backendRefs"])
-		if len(refs) != 1 || str(obj(refs[0])["name"]) != "holos-api-actors" {
-			t.Errorf("%s: holos-api-stacks sends to %v, want holos-api-actors", cluster, refs)
-		}
-		t.Logf("%s: stacks at *.%s, kinds %v", cluster, domain, stackKinds)
-	}
-}
-
-// TestHolosAPIGate checks the stacks' request path (HolosAPI.gate,
-// components/holos-api.cue) on every cluster that renders holos-api: a
-// server that takes --gate-client-id serves stacks; its client,
+// server that takes --gate-client-id serves static sites and listens for them on
+// a port that the Service holos-api-actors sends to; its client,
 // holos-api-gate, is confidential, takes the authorization code flow alone,
 // carries its own ID as its tokens' audience with full scope off, and has
-// one redirect URI, the sign-in host's callback, one label with no dash
-// under the stack domain, which the stacks' wildcard route covers; the
-// client's secret goes to a Secret the pod mounts read-only and optional,
-// at the file --gate-client-secret-file names. A server without
+// one redirect URI, the callback on the zone's sign-in host, whose label has no
+// dash; the client's secret goes to a Secret the pod mounts read-only and
+// optional, at the file --gate-client-secret-file names. A server without
 // --gate-client-id renders no gate client and takes no gate flag.
 func TestHolosAPIGate(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
@@ -552,7 +256,8 @@ func TestHolosAPIGate(t *testing.T) {
 		}
 		var args []string
 		var mounts, volumes []any
-		var client map[string]any
+		var client, service map[string]any
+		var ports []any
 		keysGenerated := false
 		for _, o := range decodeAll(t, api) {
 			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
@@ -568,10 +273,13 @@ func TestHolosAPIGate(t *testing.T) {
 							args = append(args, str(a))
 						}
 						mounts = list(obj(c)["volumeMounts"])
+						ports = list(obj(c)["ports"])
 					}
 				}
 			case kind == "Client" && name == "holos-api-gate":
 				client = o
+			case kind == "Service" && name == "holos-api-actors":
+				service = o
 			}
 		}
 		flag := func(name string) string {
@@ -594,16 +302,28 @@ func TestHolosAPIGate(t *testing.T) {
 			}
 			continue
 		}
-		if !slices.Contains(args, "--serve-stacks") || flag("stack-domain") == "" || flag("actor-listen") == "" {
-			t.Errorf("%s: the gate is on without --serve-stacks, --stack-domain and --actor-listen", cluster)
+		if !slices.Contains(args, "--serve-sites") || flag("site-domain") == "" || flag("gate-listen") == "" {
+			t.Errorf("%s: the gate is on without --serve-sites, --site-domain and --gate-listen", cluster)
+		}
+		listens := slices.ContainsFunc(ports, func(p any) bool {
+			return str(obj(p)["name"]) == "gate" && ":"+fmt.Sprint(obj(p)["containerPort"]) == flag("gate-listen")
+		})
+		sends := false
+		if service != nil {
+			for _, p := range list(obj(service["spec"])["ports"]) {
+				sends = sends || fmt.Sprint(obj(p)["port"]) == "80" && str(obj(p)["targetPort"]) == "gate"
+			}
+		}
+		if !listens || !sends {
+			t.Errorf("%s: the port gate is --gate-listen %v, and the Service holos-api-actors sends port 80 to it %v, want both", cluster, listens, sends)
 		}
 		if client == nil {
 			t.Errorf("%s: the server takes --gate-client-id=%s but no Client holos-api-gate renders", cluster, id)
 			continue
 		}
 		spec := obj(client["spec"])
-		label := flag("gate-signin-label")
-		callback := "https://" + label + "." + flag("stack-domain") + "/oauth2/callback"
+		label := flag("gate-site-signin-label")
+		callback := "https://" + label + "." + flag("site-domain") + "/oauth2/callback"
 		if label == "" || strings.ContainsAny(label, "-.") {
 			t.Errorf("%s: the sign-in label %q is not one label with no dash", cluster, label)
 		}
@@ -611,16 +331,12 @@ func TestHolosAPIGate(t *testing.T) {
 			spec["deviceAuthorizationGrant"] == true || spec["ownAudience"] != true || spec["fullScopeAllowed"] != false {
 			t.Errorf("%s: the gate's client is %v", cluster, spec)
 		}
-		callbacks := []string{callback}
-		if d := flag("site-domain"); d != "" {
-			callbacks = append(callbacks, "https://"+flag("gate-site-signin-label")+"."+d+"/oauth2/callback")
-		}
 		var redirects []string
 		for _, r := range list(spec["redirectUris"]) {
 			redirects = append(redirects, str(r))
 		}
-		if !slices.Equal(redirects, callbacks) {
-			t.Errorf("%s: the gate's redirect URIs are %v, want %v", cluster, redirects, callbacks)
+		if !slices.Equal(redirects, []string{callback}) {
+			t.Errorf("%s: the gate's redirect URIs are %v, want %s alone", cluster, redirects, callback)
 		}
 		if len(list(spec["audiences"])) != 0 {
 			t.Errorf("%s: the gate's client adds audiences %v: its tokens must carry its own alone", cluster, spec["audiences"])
@@ -672,13 +388,11 @@ func TestHolosAPIGate(t *testing.T) {
 
 // TestHolosAPIShim checks that Substrate's shim reaches none of holos-api's
 // actors (HolosAPI.shim, components/holos-api.cue) on every cluster whose
-// holos-api serves stacks and that renders the shim's Gateway ate: a DENY
-// on the Gateway of the hosts stack-*, layer-* and site-*, and, in every
-// claim whose Atespace names holos-api as an editor, an ALLOW rule whose
-// operations name all three as notHosts. Without the gate, a person with a
-// token the claim's rule admits could reach a stack's app port with any
-// X-Auth-Request-Email, a layer that holds the owner's credentials, or a
-// static site's page past its isolation.
+// holos-api serves static sites and that renders the shim's Gateway ate: a DENY
+// on the Gateway of the hosts site-*, and, in every claim whose Atespace names
+// holos-api as an editor, an ALLOW rule whose operations name them as notHosts.
+// Without the gate, a person with a token the claim's rule admits could reach a
+// site's page past its isolation.
 func TestHolosAPIShim(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
@@ -687,7 +401,7 @@ func TestHolosAPIShim(t *testing.T) {
 	str := func(v any) string { s, _ := v.(string); return s }
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
-	want := []string{"stack-*", "layer-*", "site-*"}
+	want := []string{"site-*"}
 	strs := func(v any) []string {
 		var out []string
 		for _, x := range list(v) {
@@ -704,24 +418,24 @@ func TestHolosAPIShim(t *testing.T) {
 		if _, err := os.Stat(api); err != nil {
 			continue
 		}
-		stacks := false
+		sites := false
 		var deny map[string]any
 		for _, o := range decodeAll(t, api) {
 			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
 			if kind == "Deployment" && name == "holos-api" {
 				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
-					stacks = stacks || slices.Contains(strs(obj(c)["args"]), "--serve-stacks")
+					sites = sites || slices.Contains(strs(obj(c)["args"]), "--serve-sites")
 				}
 			}
 			if kind == "AuthorizationPolicy" && name == "holos-api-actors-deny" {
 				deny = o
 			}
 		}
-		if !stacks {
+		if !sites {
 			continue
 		}
 		if deny == nil {
-			t.Errorf("%s: holos-api serves stacks but no DENY holos-api-actors-deny renders on the shim", cluster)
+			t.Errorf("%s: holos-api serves static sites but no DENY holos-api-actors-deny renders on the shim", cluster)
 		} else {
 			spec := obj(deny["spec"])
 			refs := list(spec["targetRefs"])

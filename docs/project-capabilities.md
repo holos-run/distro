@@ -177,8 +177,8 @@ What it changes in each claim that workloads are offered to:
 | A listener, a certificate and a route for `*.<project>.workloads.<ingress domain>` | to give each workload a URL |
 
 The policy `capabilities-actors-deny` on the shim's Gateway refuses the same
-names, whoever asks. The Holos API's rule for `stack-*`, `layer-*` and `site-*`
-is apart from it, so each can go without the other.
+names, whoever asks. The Holos API's rule for `site-*` is apart from it, so each can
+go without the other.
 
 Take a project off the list only after its workloads are deleted. The controller
 then no longer reaches their actors, and a delete of a workload waits.

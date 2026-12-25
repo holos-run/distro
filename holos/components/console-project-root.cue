@@ -98,8 +98,8 @@ import "list"
 //     a site's actor out (HolosAPI.shim.hosts). A root has no listener, no
 //     route and no rule there, so the shim admits none of its actors, and a
 //     site is reached through the gate alone;
-//   - the holos-api opt-in and its objects, but for each group's API role
-//     (apiBindings), which every ProjectClaim has without the opt-in.
+//   - every object of holos-api, but for each group's API role
+//     (apiBindings), which every ProjectClaim has.
 //
 // The ResourceGraphDefinition, and the policies of who writes a root and
 // which names it may take, are the console-project-root component's
@@ -107,7 +107,7 @@ import "list"
 // admission of its CRD and kro-child-guard's hold on its children are the
 // kro component's (components/kro), where the cluster names
 // console-project-root. kro-argocd-namespace-guard refuses Argo CD's write
-// in a root's namespace, but for the contract kinds marked for git
+// in a root's namespace, but for the kinds marked for git
 // (components/project/app_admission.cue).
 //
 // Cluster-scoped, against the practice of namespaced kinds
@@ -136,6 +136,10 @@ ProjectRoot: {
 	// and KRO's own instance labels on the Namespace say the same thing in
 	// labels no definition can set.
 	namespaceLabel: "console.holos.run/project-root"
+
+	// projectLabel is the label of the Namespace of every project, claimed in
+	// the console or in git, whose value is the project's name.
+	projectLabel: "holos.run/project"
 
 	// releasedLabel is the label of the Namespace a root makes that says
 	// whether the root is released, "true" or "false". The policy
@@ -210,13 +214,14 @@ ProjectRoot: {
 		appProject: "project-%s"
 	}
 
-	// git is how a project's owners keep its contract instances in a git
-	// repository of theirs (Platform_Broker_Agent,
-	// opening-the-argo-cd-guard-for-contract-kinds; docs/project-git.md): an
+	// git is how a project's owners keep its resources in git repositories of
+	// theirs (Platform_Broker_Agent,
+	// opening-the-argo-cd-guard-for-contract-kinds; From_Test_To_Production,
+	// argo-cd-syncs-a-projects-private-repository; docs/project-git.md): an
 	// Argo CD Application they write in the project's namespace, in the
-	// AppProject each root has (names.appProject), which allows the
-	// repositories the cluster names, that namespace and the contract kinds
-	// their packages mark (Contracts, git) alone.
+	// project's AppProject (names.appProject), which allows the project's own
+	// repositories, that namespace and the kinds marked for git (GitKinds)
+	// alone.
 	//
 	//   - enabled is whether the cluster names a repository
 	//     (Cluster.projectRepositories). A cluster that names none still
@@ -224,16 +229,28 @@ ProjectRoot: {
 	//     definition's children do not change with the setting; Argo CD
 	//     reads no Application outside its own namespace, and no owner may
 	//     write one.
+	//   - repositories are what a project may connect. They reach no
+	//     AppProject: capabilities-repositories writes the exact address of
+	//     each repository that a project connected into that project's own
+	//     (Capabilities.repositories), and the definition leaves the list out.
+	//     An address that two projects may use is one that both connected,
+	//     since Argo CD gives a private repository's files from its cache to
+	//     every AppProject that allows the address.
+	//   - The AppProject of a root is the definition's. For a ProjectClaim
+	//     capabilities-repositories makes one of the same name and shape beside
+	//     the claim's own, once the claim connected a repository.
 	//   - adminRole is the ClusterRole that aggregates into admin and lets a
-	//     root's owners write Applications in their namespace;
-	//     project-root-applications refuses one in any namespace that
-	//     carries no root.
-	//   - kinds are the marked contract kinds, as <group>/<resource>.
+	//     project's owners write Applications in their namespace;
+	//     project-root-applications refuses one in any namespace that is no
+	//     project's.
+	//   - kinds are the marked kinds, as <group>/<resource>, and whitelist as
+	//     an AppProject names them.
 	git: {
 		enabled:      ProjectRoot.enabled && len(repositories) > 0
 		repositories: Cluster.projectRepositories
 		adminRole:    "project-applications-admin"
-		kinds: [for C in Contracts if C.git {"\(C.group)/\(C.resource)"}]
+		kinds: [for KEY, _ in GitKinds {KEY}]
+		whitelist: [for K in GitKinds {group: K.group, kind: K.kind}]
 	}
 
 	// apiBindings are the RoleBindings of the project's groups to the Holos
@@ -478,10 +495,10 @@ ProjectRoot: {
 		// names.
 		binding: "project-root-binding"
 		// applications holds an Application outside Argo CD's namespace to
-		// the AppProject of the root whose namespace it is in, and to plain
+		// the AppProject of the project whose namespace it is in, and to plain
 		// manifests.
 		applications: "project-root-applications"
-		// gitWrites refuses Argo CD's write of a contract kind in the
+		// gitWrites refuses Argo CD's write of a kind marked for git in the
 		// namespace of a released root.
 		gitWrites: "project-root-git-writes"
 	}
@@ -641,4 +658,42 @@ Contracts: [KIND=string]: {
 	resource:  string
 	adminRole: string
 	git:       bool | *false
+}
+
+// GitKinds are the kinds that Argo CD may write in a project's namespace from
+// a repository of the project's owners (ProjectRoot.git), by
+// <group>/<resource>: the contract kinds their packages mark, and, where the
+// cluster names project repositories, what an app is made of. Argo CD holds
+// every right on the cluster, so each is one that the project's owners write
+// themselves, and whose writer gets nothing past that:
+//
+//   - A Deployment runs pods in the project's namespace, under the same Pod
+//     Security level, quota and admission as one the owners write with kubectl.
+//   - The capabilities' kinds: the policies of their capability and its limits
+//     judge the object and the namespace it is in, whoever writes it, and their
+//     controller acts with its own account and in the project alone.
+//
+// A kind here is not a contract kind for that: the console writes only
+// Contracts, and only an owner may write those, where an editor writes these.
+GitKinds: [KEY=string]: {
+	group:    string
+	resource: string
+	kind:     string
+	_key:     KEY & "\(group)/\(resource)"
+}
+for C in Contracts if C.git {
+	GitKinds: "\(C.group)/\(C.resource)": {group: C.group, resource: C.resource, kind: C.kind}
+}
+if ProjectRoot.git.enabled {
+	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
+	if Capabilities.enabled for ID, K in {
+		workloads: {resource: "workloads", kind: "Workload"}
+		databases: {resource: "databases", kind: "Database"}
+		caches: {resource: "caches", kind: "Cache"}
+		buckets: {resource: "buckets", kind: "Bucket"}
+		"search-indexes": {resource: "searchindexes", kind: "SearchIndex"}
+		"model-access": {resource: "modelaccesses", kind: "ModelAccess"}
+	} if Cluster.capabilities.offered[ID] != _|_ {
+		GitKinds: "\(Capabilities.group)/\(K.resource)": K & {group: Capabilities.group}
+	}
 }

@@ -28,6 +28,7 @@ Harnesses: entries: acme: {
 	command: ["/acme"]
 	modelFormats: ["openai"]
 	approval: false
+	toolList: false
 	memory:   false
 	projects: ["tax-assistant"]
 }
@@ -95,7 +96,7 @@ func TestHarnessEntry(t *testing.T) {
 	if mustJSON(t, acme["spec"]) != mustJSON(t, want) {
 		t.Errorf("the entry renders the spec\n%s\nwant\n%s", mustJSON(t, acme["spec"]), mustJSON(t, want))
 	}
-	for key, want := range map[string]string{"approval": "false", "memory": "false", "default": "false", "model-formats": "openai"} {
+	for key, want := range map[string]string{"approval": "false", "tool-list": "false", "memory": "false", "default": "false", "model-formats": "openai"} {
 		if got := meta(acme)["annotations"].(map[string]any)[harnessDomain+key]; got != want {
 			t.Errorf("the entry renders %s%s: %v, want %s", harnessDomain, key, got, want)
 		}
@@ -185,15 +186,16 @@ func TestHarnessEntryRefused(t *testing.T) {
 	entry := func(name, fields string) string {
 		return fmt.Sprintf("package holos\n\nHarnesses: entries: %q: {\n%s\n}\n", name, fields)
 	}
-	const can = "modelFormats: [\"openai\"]\napproval: false\nmemory: false\n"
+	const can = "modelFormats: [\"openai\"]\napproval: false\ntoolList: false\nmemory: false\n"
 	image := `image: "registry.example.com/acme` + harnessDigest + "\"\n"
 	for _, tc := range []struct{ name, source, want string }{
 		{"byo without an image", entry("acme", `type: "byo"`+"\n"+`command: ["/acme"]`+"\n"+can), "Harnesses.entries.acme.image"},
 		{"byo without a command", entry("acme", `type: "byo"`+"\n"+image+can), "Harnesses.entries.acme.command"},
 		{"an image without a digest", entry("acme", `type: "claude"`+"\n"+`image: "registry.example.com/acme:v1"`+"\n"+can), "Harnesses.entries.acme.image"},
 		{"a type kagent does not have", entry("acme", `type: "other"`+"\n"+can), "Harnesses.entries.acme.type"},
-		{"no word on approval", entry("acme", `type: "claude"`+"\n"+`modelFormats: ["openai"]`+"\nmemory: false"), "Harnesses.entries.acme.approval"},
-		{"no model format", entry("acme", `type: "claude"`+"\n"+"modelFormats: []\napproval: false\nmemory: false"), "Harnesses.entries.acme.modelFormats"},
+		{"no word on approval", entry("acme", `type: "claude"`+"\n"+`modelFormats: ["openai"]`+"\ntoolList: false\nmemory: false"), "Harnesses.entries.acme.approval"},
+		{"no word on the tool list", entry("acme", `type: "claude"`+"\n"+`modelFormats: ["openai"]`+"\napproval: false\nmemory: false"), "Harnesses.entries.acme.toolList"},
+		{"no model format", entry("acme", `type: "claude"`+"\n"+"modelFormats: []\napproval: false\ntoolList: false\nmemory: false"), "Harnesses.entries.acme.modelFormats"},
 		{"a second default", entry("acme", `type: "claude"`+"\ndefault: true\n"+can), "Harnesses._oneDefault"},
 		{"a default that is off", entry("kagent", "enabled: false"), "Harnesses.entries.kagent.enabled"},
 	} {

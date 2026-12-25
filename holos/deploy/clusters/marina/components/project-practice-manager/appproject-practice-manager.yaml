@@ -37,6 +37,10 @@ spec:
           kind: HolosAgent
         - group: capabilities.holos.run
           kind: TemporalNamespace
+        - group: postgresql.cnpg.io
+          kind: Cluster
+        - group: postgresql.cnpg.io
+          kind: DatabaseRole
         - group: apps
           kind: ReplicaSet
         - group: ""

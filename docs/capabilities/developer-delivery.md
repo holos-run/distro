@@ -5,7 +5,7 @@ type: capabilities
 title: Developer delivery
 group: platform
 weight: 10
-outcome: A developer publishes a site or runs a stack in their own project, with one call, inside the platform's guard rails.
+outcome: A developer publishes a site or runs a workload in their own project, with one call, inside the platform's guard rails.
 planned: false
 components:
   - console-project-root
@@ -36,7 +36,7 @@ capability in CUE, such as static sites, and says which projects may use it. A
 developer asks the API which capabilities their project can use, and the API
 gives the reason when it refuses one.
 
-A stack runs in a sandbox, as agents do. Its images come only from the
+A workload runs in a sandbox, as agents do. Its images come only from the
 registries that the platform team allows. A static site is a set of files, and
 the API holds the number of its files and their size.
 
@@ -44,7 +44,7 @@ For previews, the platform team connects a repository to a project. The platform
 then makes a preview for each pull request from a recipe in that repository,
 once the image of its commit is built.
 
-To open a site, a stack or a preview, a person signs in through Keycloak, and the
+To open a site, a workload or a preview, a person signs in through Keycloak, and the
 platform checks their role in the project. Anyone else is refused.
 
 A change to the limits or to who may use a capability is one commit that Argo CD

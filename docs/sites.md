@@ -309,7 +309,7 @@ render when `RENDERTEST_SITE_RENDER` names it and skip otherwise:
 
 ```bash
 go run ./cmd/render --site-dir <site directory> --out <render directory>
-RENDERTEST_SITE_RENDER=<render directory> go test -run 'TestHolosAPI|TestClaude' ./holos/rendertest
+RENDERTEST_SITE_RENDER=<render directory> go test -run TestHolosAPI ./holos/rendertest
 ```
 
 The garage's `render/render-site --distro <fork checkout> --check --rendertest`

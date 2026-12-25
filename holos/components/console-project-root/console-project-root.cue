@@ -700,11 +700,13 @@ _Resources: #Resources & {
 				},
 				{
 					// The project in Argo CD (ProjectRoot.git), which an
-					// Application of the owners' in this namespace names: the
-					// repositories the cluster names, none unless it does, this
-					// namespace, and the contract kinds marked for git. While
-					// the root is not released: without it Argo CD syncs
-					// nothing of theirs.
+					// Application of the owners' in this namespace names: this
+					// namespace and the kinds marked for git. It has no
+					// sourceRepos, and so allows none: capabilities-repositories
+					// writes the addresses of the repositories that the project
+					// connected, and KRO leaves a field alone that it does not
+					// render. While the root is not released: without it Argo CD
+					// syncs nothing of theirs.
 					id: "appProject"
 					includeWhen: [Unreleased]
 					template: {
@@ -717,14 +719,13 @@ _Resources: #Resources & {
 							annotations: "\(R.orderAnnotation)projectNamespace": NS
 						}
 						spec: {
-							description: "The contract instances of the console project \(Name), from a repository of its owners"
-							sourceRepos: R.git.repositories
+							description: "What the owners of the project \(Name) sync from its connected repositories"
 							sourceNamespaces: [NS]
 							destinations: [{
 								server:    "https://kubernetes.default.svc"
 								namespace: NS
 							}]
-							namespaceResourceWhitelist: [for C in Contracts if C.git {group: C.group, kind: C.kind}]
+							namespaceResourceWhitelist: R.git.whitelist
 						}
 					}
 				},
@@ -807,7 +808,7 @@ _Resources: #Resources & {
 						spec: {
 							parentRefs: [S.parentRef]
 							hostnames: [S.hostname]
-							rules: [{backendRefs: [{name: HolosAPI.actors.service, port: 80}]}]
+							rules: [{backendRefs: [{name: HolosAPI.gate.service, port: 80}]}]
 						}
 					}
 				},
@@ -1459,10 +1460,9 @@ _Resources: #Resources & {
 		}
 	}
 
-	// The owners' Applications (ProjectRoot.git). A root's owners hold
-	// admin in its namespace, and this aggregates into admin alone, so no
-	// editor or viewer writes one. A ProjectClaim's owners hold admin too,
-	// and project-root-applications refuses them.
+	// The owners' Applications (ProjectRoot.git). A project's owners hold
+	// admin in its namespace, a root's and a ProjectClaim's alike, and this
+	// aggregates into admin alone, so no editor or viewer writes one.
 	if R.git.enabled {
 		ClusterRole: (R.git.adminRole): {
 			metadata: labels: "rbac.authorization.k8s.io/aggregate-to-admin": "true"
@@ -1475,8 +1475,9 @@ _Resources: #Resources & {
 	}
 
 	// project-root-applications holds every Application outside Argo CD's
-	// own namespace, whoever writes it, to the namespace of a root and to
-	// that root's AppProject, which Argo CD holds it to again. It syncs
+	// own namespace, whoever writes it, to the namespace of a project, claimed
+	// in the console or in git, and to that project's AppProject, which Argo CD
+	// holds it to again. It syncs
 	// plain manifests: directory.recurse is what makes Argo CD read a
 	// directory as it is, where it would otherwise run Kustomize or Helm on
 	// one that holds their files. It makes and labels no Namespace, which
@@ -1503,8 +1504,8 @@ _Resources: #Resources & {
 		]
 		validations: [
 			{
-				expression:        "namespaceObject.metadata.?labels[?'\(R.namespaceLabel)'].orValue('') == request.namespace"
-				messageExpression: "variables.what + ' is not in the namespace of a console project: only there may an Application be outside \(ArgoCD.namespace).'"
+				expression:        "namespaceObject.metadata.?labels[?'\(R.projectLabel)'].orValue('') == request.namespace"
+				messageExpression: "variables.what + ' is not in the namespace of a project: only there may an Application be outside \(ArgoCD.namespace).'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1540,8 +1541,8 @@ _Resources: #Resources & {
 		]
 	}
 
-	// project-root-git-writes refuses Argo CD's create or update of a
-	// contract kind in the namespace of a released root. The release deletes
+	// project-root-git-writes refuses Argo CD's create or update of a kind
+	// marked for git in the namespace of a released root. The release deletes
 	// the project's agent and cuts its people's access, and an Application
 	// that heals itself would make the agent again before KRO has taken the
 	// AppProject away. It reads the release from the root itself: the
@@ -1552,11 +1553,11 @@ _Resources: #Resources & {
 			failurePolicy: "Fail"
 			paramKind: {apiVersion: R.apiVersion, kind: R.kind}
 			matchConstraints: {
-				resourceRules: [for C in Contracts if C.git {
-					apiGroups: [C.group]
+				resourceRules: [for G in GitKinds {
+					apiGroups: [G.group]
 					apiVersions: ["*"]
 					operations: ["CREATE", "UPDATE"]
-					resources: [C.resource]
+					resources: [G.resource]
 				}]
 				namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
 			}
@@ -1646,33 +1647,6 @@ _Resources: #Resources & {
 					parameterNotFoundAction: "Allow"
 				}
 			}
-		}
-	}
-}
-
-// The ClusterRole that lets a project's owners and editors read the Holos
-// API's Stacks (stacks.api.holos.run) in the project's namespace with
-// kubectl: get, list and watch, and nothing else. It aggregates into admin,
-// edit and view, which a project's owners and editors hold in its namespace,
-// so it reaches no other. A Stack changes only through the Holos API
-// (HolosAPI.roles), whose writers' policy refuses anyone else. It is the
-// projects' right and not the API server's, so it is here, where the cluster
-// serves Stacks (HolosAPI.stacks).
-StacksReader: name: "holos-api-stacks-reader"
-
-_Resources: {
-	if HolosAPI.stacks.enabled {
-		ClusterRole: (StacksReader.name): {
-			metadata: labels: {
-				"rbac.authorization.k8s.io/aggregate-to-view":  "true"
-				"rbac.authorization.k8s.io/aggregate-to-edit":  "true"
-				"rbac.authorization.k8s.io/aggregate-to-admin": "true"
-			}
-			rules: [{
-				apiGroups: [HolosAPI.group]
-				resources: ["stacks"]
-				verbs: ["get", "list", "watch"]
-			}]
 		}
 	}
 }

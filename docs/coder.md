@@ -172,7 +172,7 @@ everyone outside the claim, not from the claim's own editors and owners.
 `OnyxWorkspace` is namespaced, as every new kind of the platform's is: a
 workspace is a team's object, in the claim's namespace, and goes
 away with it. Its API group is its own, `workspaces.holos.run`, not
-`api.holos.run`, which only holos-api and KRO write.
+`api.holos.run`, which only holos-api writes.
 
 Coder writes it, and no one else: the `ValidatingAdmissionPolicy`
 `onyx-workspace-writers` admits Coder's provisioner, KRO's changes to its

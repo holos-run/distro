@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    name: hubble-relay
+    namespace: kube-system
+spec:
+    description: Lets capabilities-hosts alone read the flow log of the cluster
+    endpointSelector:
+        matchLabels:
+            k8s-app: hubble-relay
+    ingress:
+        - fromEndpoints:
+            - matchLabels:
+                app: capabilities-hosts
+                k8s:io.kubernetes.pod.namespace: capabilities-hosts
+          toPorts:
+            - ports:
+                - port: "4245"
+                  protocol: TCP

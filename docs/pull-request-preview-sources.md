@@ -96,6 +96,11 @@ with no change in Git
   passed.
 - No other project has the repository.
 
+**A request with `previews: 0`** connects a repository for Argo CD alone
+([Keep a project's resources in git](project-git.md)). It has no limit of previews, needs
+no `workloads`, and more than one project may have the repository so. For it,
+`projectRepositories` is the list that counts, and not `owners`.
+
 **What a person in a project cannot do**: write the status, which holds who signed in, or
 a `PreviewSource`. Only an owner of the project may write a `PreviewRepository`.
 
