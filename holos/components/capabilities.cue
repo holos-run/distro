@@ -129,6 +129,10 @@ Capabilities: {
 	//     Each claim in atespaces names principal as an editor of its atespace
 	//     (components/project), and the router's allowed list has spiffeID
 	//     (components/substrate).
+	//   - It reads how a workload connects to the kinds of others, such as
+	//     CloudNativePG's Cluster, from the entries of the platform's map that say
+	//     it (Provides, components/provides.cue), as a file that the component
+	//     makes, with the right to get those kinds.
 	//   - logs: the workloads' logs, an API of the cluster that the API server
 	//     passes on (an APIService), so a member reads them with their own
 	//     rights in the project, and the certificate it serves
