@@ -18,9 +18,9 @@ spec:
                 matchLabels:
                     k8s-app: kube-dns
         - ports:
-            - port: query
+            - port: 8444
               protocol: TCP
-            - port: review
+            - port: 8445
               protocol: TCP
           to:
             - namespaceSelector:

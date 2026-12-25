@@ -292,21 +292,48 @@ Kagent: {
 	// allowedGroups are the groups whose members may log in to kagent, as
 	// full paths, the form the ID token's groups claim carries
 	// (#ProjectRoleGroupPath): the platform's owners, and the owner and
-	// editor groups of each of claims, who drive their claim's agent. A
-	// viewer of a claim and a user of the realm in no group are refused at
-	// the login. Only claims with an agent here: an owner of any other claim
+	// editor groups of each of claims, who drive their claim's agent. Where
+	// viewers talk to agents (viewerRoles) the viewer groups are in it too, and
+	// elsewhere a viewer of a claim is refused at the login. A user of the
+	// realm in no group is refused always. Only claims with an agent here: an owner of any other claim
 	// would reach kagent's API and no agent of theirs. Without the
 	// authorizer (authorization, below) kagent has none of its own, so
 	// whoever is admitted may use every agent in every watched namespace
 	// (README.md, kagent).
 	allowedGroups: list.SortStrings([
 		Keycloak.groups.owners.path,
-		for C in claims for ROLE in claimRoles {
+		for C in claims for ROLE in list.Concat([claimRoles, viewerRoles]) {
 			(#ProjectRoleGroupPath & {project: C, role: ROLE}).claim
 		},
 	])
-	// claimRoles are the roles of a claim whose groups drive its agent.
+	// claimRoles are the roles of a claim whose groups change its agents, and
+	// use them.
 	claimRoles: ["owner", "editor"]
+	// viewerRoles are the roles whose groups use a claim's agents and change
+	// nothing: they read the agents and have their own conversations. It is
+	// empty where the pin's kagent does not know the difference
+	// (pins.kagent.viewers), and without the authorizer, since kagent then
+	// lets everyone it admits change every agent.
+	viewerRoles: [if authorization.enabled if Pins.viewers != _|_ if Pins.viewers {"viewer"}]
+
+	// #Grants is what the policy, and the list of projects
+	// (components/kagent-projects.cue), say of one namespace: the groups that may
+	// change what is in it, or, where viewers talk to agents, both lists. A kagent
+	// from before the two lists refuses a file that has them.
+	#Grants: {
+		P=project: string
+		_change: [for ROLE in claimRoles {(#ProjectRoleGroupPath & {project: P, role: ROLE}).claim}]
+		out: [...string] | {change: [...string], use: [...string]}
+		if len(viewerRoles) == 0 {
+			out: _change
+		}
+		if len(viewerRoles) > 0 {
+			out: {
+				change: _change
+				use: [for ROLE in viewerRoles {(#ProjectRoleGroupPath & {project: P, role: ROLE}).claim}]
+			}
+		}
+	}
 
 	// authorization is the controller's group-to-namespace authorizer, from
 	// the fork's b5cc6d46, on a cluster whose pin says its commit carries it
@@ -314,7 +341,9 @@ Kagent: {
 	// policy from ConfigMap configMap in its namespace, key file, and allows
 	// a caller in an admin group everything, and a caller in a claim's
 	// owner or editor group everything in that claim's namespace and
-	// nothing in another's. kagent's own namespace is in no entry, so it is
+	// nothing in another's. A caller in its viewer group reads the agents
+	// there and has their own conversations, and changes nothing
+	// (viewerRoles). kagent's own namespace is in no entry, so it is
 	// the platform's owners' alone. With the policy the controller also
 	// verifies the ID token oauth2-proxy forwards: signed by issuer, the
 	// realm's, as tokens carry it in iss, for one of audiences: oauth2-proxy's
@@ -340,7 +369,7 @@ Kagent: {
 			adminGroups: [Keycloak.groups.owners.path]
 			namespaces: {
 				for C in claims {
-					(C): [for ROLE in claimRoles {(#ProjectRoleGroupPath & {project: C, role: ROLE}).claim}]
+					(C): (#Grants & {project: C}).out
 				}
 			}
 		}

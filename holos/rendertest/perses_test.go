@@ -276,8 +276,8 @@ func TestPersesDashboardRules(t *testing.T) {
 		"a change that adds a data source": {map[string]any{"config": local}, "spec.config.datasources"},
 		"a change that adds a selector":    {map[string]any{"instanceSelector": map[string]any{"matchLabels": map[string]any{"a": "b"}}}, "spec.instanceSelector"},
 	} {
-		patch := map[string]any{"apiVersion": "perses.dev/v1alpha2", "kind": "PersesDashboard", "spec": c.spec}
-		code, msg := s.call("PATCH", objectPath(kept, true), patch, &ann, true)
+		patch := map[string]any{"apiVersion": "perses.dev/v1alpha2", "kind": "PersesDashboard", "metadata": map[string]any{"name": "kept", "namespace": "proj-a"}, "spec": c.spec}
+		code, msg := s.call("PATCH", objectPath(kept, true)+"?fieldManager=ann&force=true", patch, &ann, true)
 		if (code != 403 && code != 422) || !strings.Contains(msg, c.want) {
 			t.Errorf("%s: %d %q, want a refusal with %q", name, code, msg, c.want)
 		}

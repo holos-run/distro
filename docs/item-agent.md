@@ -121,7 +121,7 @@ the next change to its spec is refused. Move the agent to an entry of the list w
 
 ## Start a run
 
-Open kagent's page, `https://kagent.<ingress domain>`, as an owner or an editor of the
+Open kagent's page, `https://kagent.<ingress domain>`, as a member of the
 project. Choose the project's namespace and the agent, and give it an item: its slug
 when the entry names a planning root, or its slug, title and plan otherwise. In
 `stop` mode the agent opens one pull request, marks the item blocked for the developer,

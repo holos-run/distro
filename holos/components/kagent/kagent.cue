@@ -430,8 +430,9 @@ let Values = {
 		//
 		// allowed-group, only where kagent runs a claim's agent: the
 		// platform's owners and those claims' owner and editor groups
-		// (Kagent.allowedGroups), so a user of the realm in none of them is
-		// refused at the login, a claim's viewers among them. oauth2-proxy
+		// (Kagent.allowedGroups), and their viewer groups where viewers talk to
+		// agents (Kagent.viewerRoles), so a user of the realm in none of them is
+		// refused at the login. oauth2-proxy
 		// v7.15.6 reads a session's groups from the ID token's groups claim,
 		// oidc-groups-claim's default (providers/provider_data.go,
 		// buildSessionFromClaims), for its own login, on every refresh and for

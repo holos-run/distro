@@ -94,8 +94,9 @@ kubectl -n my-project wait agents.api.kagent.dev/helper --for=condition=Ready --
 kubectl -n my-project get agents.api.kagent.dev helper -o yaml
 ```
 
-When it is not ready, a condition in its status says why. The project's owners and
-editors talk to it on kagent's page.
+When it is not ready, a condition in its status says why. The project's owners,
+editors and viewers talk to it on kagent's page. A viewer can also approve a call that waits
+for a person, in their own conversation.
 
 ## Tools
 
