@@ -66,7 +66,7 @@ Production: {
 		"data.capabilities.holos.run": {postgresdatabases: "PostgresDatabase", valkeycaches: "ValkeyCache"}
 		"postgresql.cnpg.io": {clusters: "Cluster", databaseroles: "DatabaseRole", poolers: "Pooler", scheduledbackups: "ScheduledBackup"}
 		"temporal.io": {workerdeployments: "WorkerDeployment", temporalworkerdeployments: "TemporalWorkerDeployment"}
-		"api.kagent.dev": {agents: "Agent", agenttemplates: "AgentTemplate"}
+		"api.kagent.dev": {agents: "Agent", agenttemplates: "AgentTemplate", harnesses: "Harness", modelconfigs: "ModelConfig"}
 		"toolhive.stacklok.dev": {mcpservers: "MCPServer", mcpremoteproxies: "MCPRemoteProxy", virtualmcpservers: "VirtualMCPServer", embeddingservers: "EmbeddingServer"}
 		"monitoring.coreos.com": {servicemonitors: "ServiceMonitor", podmonitors: "PodMonitor", prometheusrules: "PrometheusRule"}
 		"console.holos.run": holosagents:       "HolosAgent"

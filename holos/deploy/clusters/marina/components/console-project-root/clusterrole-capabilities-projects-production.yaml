@@ -87,6 +87,8 @@ rules:
       resources:
         - agents
         - agenttemplates
+        - harnesses
+        - modelconfigs
       verbs:
         - list
     - apiGroups:

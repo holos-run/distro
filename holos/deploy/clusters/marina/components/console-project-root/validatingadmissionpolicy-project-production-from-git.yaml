@@ -29,6 +29,7 @@ spec:
                 - '*'
               operations:
                 - CREATE
+                - UPDATE
                 - DELETE
               resources:
                 - '*'
@@ -38,6 +39,7 @@ spec:
                 - '*'
               operations:
                 - CREATE
+                - UPDATE
                 - DELETE
               resources:
                 - '*'
@@ -45,7 +47,7 @@ spec:
         - expression: request.resource.group != 'apps' || variables.user != 'system:serviceaccount:argocd:argocd-application-controller' || object.spec.template.?metadata.?labels[?'app.kubernetes.io/name'].orValue('') != ''
           messageExpression: '''production: project '' + request.namespace + '' is production, so the pods of Deployment '' + request.name + '' must have the label app.kubernetes.io/name. Add it to spec.template in Git.'''
           reason: Forbidden
-        - expression: request.resource.group == 'apps' || variables.user == 'system:serviceaccount:argocd:argocd-application-controller'
+        - expression: request.resource.group == 'apps' || variables.user == 'system:serviceaccount:argocd:argocd-application-controller' || request.resource.resource == 'sandboxtemplates' || (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)
           messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + request.name + '' there for a person.'' + '' A change gets there when it is merged in Git'' + (variables.source.size() == 3 ? '': the branch '' + variables.source[1] + '' of '' + variables.source[0] + '', under '' + variables.source[2] + ''.'' : '', in the repository of the platform.'')'
           reason: Forbidden
     variables:

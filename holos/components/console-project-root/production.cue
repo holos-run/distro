@@ -20,7 +20,8 @@ import (
 //     project's objects ask for. The audit log has each request with its user.
 //   - gitRules holds Argo CD to Deployments whose pods say their name, and the platform's
 //     programs that write what a person tells them on a page of their own: they
-//     may make nothing there.
+//     may make, change and delete nothing there. They still write the finalizers
+//     and the status of what Git has, and kagent the SandboxTemplates that it makes.
 //   - markRules lets only Argo CD and KRO write the request, which come from Git, and
 //     only capabilities-projects the mark and the state.
 //   - programRules hold that program to the mark and the state of a project's
@@ -155,7 +156,7 @@ _ProductionRules: {
 				}, for G in Pages {
 					apiGroups: [G.group]
 					apiVersions: ["*"]
-					operations: ["CREATE", "DELETE"]
+					operations: ["CREATE", "UPDATE", "DELETE"]
 					resources: ["*"]
 				}]
 				namespaceSelector: matchLabels: (P.label): "true"
@@ -172,7 +173,7 @@ _ProductionRules: {
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "request.resource.group == 'apps' || variables.user == '\(U.argoCD)'"
+					expression:        "request.resource.group == 'apps' || variables.user == '\(U.argoCD)' || request.resource.resource == 'sandboxtemplates' || (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)"
 					messageExpression: "\(Refusal)' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + request.name + ' there for a person.' + \(How)"
 					reason:            "Forbidden"
 				},

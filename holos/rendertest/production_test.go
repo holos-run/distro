@@ -109,6 +109,7 @@ func TestProductionRules(t *testing.T) {
 			deployment(ns, "web", named("web")), pod(ns, "web-1"), application(ns, "resources"),
 			object("capabilities.holos.run/v1alpha1", "Database", ns, "db", spec(map[string]any{"size": "small"})),
 			object("postgresql.cnpg.io/v1alpha1", "Cluster", ns, "db", spec(map[string]any{"instances": 1})),
+			object("api.kagent.dev/v1alpha1", "Agent", ns, "in-git", spec(map[string]any{"x": "y"})),
 			object("v1", "ServiceAccount", ns, "web", nil),
 			object("v1", "PersistentVolumeClaim", ns, "data", spec(map[string]any{"accessModes": []any{"ReadWriteOnce"}, "resources": map[string]any{"requests": map[string]any{"storage": "1Gi"}}})),
 		} {
@@ -264,6 +265,7 @@ func TestProductionRules(t *testing.T) {
 
 	// What there is.
 	web, db := deployment("prod", "web", map[string]any{}), object("capabilities.holos.run/v1alpha1", "Database", "prod", "db", nil)
+	inGit := object("api.kagent.dev/v1alpha1", "Agent", "prod", "in-git", nil)
 	pvc := object("v1", "PersistentVolumeClaim", "prod", "data", nil)
 	edited := func(o map[string]any, set func(o map[string]any)) map[string]any {
 		o = s.get(o)
@@ -301,6 +303,9 @@ func TestProductionRules(t *testing.T) {
 		"Kubernetes makes a pod":                 {"POST", objectPath(pod("prod", "x"), false), pod("prod", "web-2"), replicas, ""},
 		"a controller of the platform makes one": {"POST", objectPath(web, false), deployment("prod", "made", map[string]any{}), worker, ""},
 		"kagent makes an agent for a person":     {"POST", objectPath(agent("prod"), false), agent("prod"), kagent, "create agents a there for a person."},
+		"kagent changes an agent for a person":   {"PUT", objectPath(inGit, true), edited(inGit, func(o map[string]any) { o["spec"].(map[string]any)["x"] = "z" }), kagent, "update agents in-git there for a person."},
+		"kagent deletes an agent for a person":   {"DELETE", objectPath(inGit, true), nil, kagent, "delete agents in-git there for a person."},
+		"kagent writes a finalizer":              {"PUT", objectPath(inGit, true), edited(inGit, func(o map[string]any) { meta(o)["finalizers"] = []any{"kagent.dev/x"} }), kagent, ""},
 		"kagent makes one elsewhere":             {"POST", objectPath(agent("test"), false), agent("test"), kagent, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
