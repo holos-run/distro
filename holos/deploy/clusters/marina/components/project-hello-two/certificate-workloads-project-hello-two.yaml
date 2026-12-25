@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: workloads-project-hello-two
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.hello-two.workloads.marina.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: workloads-project-hello-two-tls
