@@ -1,0 +1,51 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: platform-access-rules
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: object != null || oldObject != null
+          name: an-object
+        - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro","system:serviceaccount:capabilities-access:capabilities-access"]) && !(object == null ? ((request.userInfo.username == ''system:serviceaccount:argocd:argocd-application-controller'' && oldObject.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''project-'' + request.namespace + '':'')) || ''system:masters'' in request.userInfo.?groups.orValue([])) : ((request.userInfo.username == ''system:serviceaccount:argocd:argocd-application-controller'' && object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''project-'' + request.namespace + '':'')) || ''system:masters'' in request.userInfo.?groups.orValue([])))'
+          name: not-the-platforms-own
+        - expression: '!request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])'
+          name: not-the-platform-team
+        - expression: request.operation != 'DELETE' || !(request.userInfo.username in ["system:serviceaccount:kube-system:generic-garbage-collector","system:serviceaccount:kube-system:namespace-controller"])
+          name: not-the-cleanup
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - authorizationpolicies
+    validations:
+        - expression: '!variables.named && !variables.was'
+          message: The AuthorizationPolicy is the platform's.
+          messageExpression: '''AuthorizationPolicy '' + variables.name + '' in project '' + request.namespace + '' is the platform\''s, or has a name that the platform keeps, so '' + request.userInfo.username + '' may not '' + request.operation.lowerAscii() + '' it. Write a policy of your own, under a name that does not begin with platform-.'''
+          reason: Forbidden
+        - expression: variables.was || !variables.becomes
+          message: The AuthorizationPolicy has a mark of the platform's.
+          messageExpression: '''AuthorizationPolicy '' + variables.name + '' in project '' + request.namespace + '' may not have the label kro.run/owned, the label app.kubernetes.io/managed-by with the name of a program of the platform, or the tracking ID of the platform\''s Application: they mark the platform\''s own. Take them out.'''
+          reason: Forbidden
+    variables:
+        - expression: '(object == null ? oldObject : object).metadata.?name.orValue('''')'
+          name: name
+        - expression: variables.name in ["refuse-other-projects","signin","signin-upstream"] || ["platform-"].exists(s, variables.name.startsWith(s))
+          name: named
+        - expression: oldObject != null && (oldObject.metadata.?labels[?'app.kubernetes.io/managed-by'].orValue('') in ["capabilities-access","capabilities-access-waypoint","kro"] || oldObject.metadata.?labels[?'kro.run/owned'].hasValue() || oldObject.metadata.?annotations[?'argocd.argoproj.io/tracking-id'].orValue('').startsWith('project-' + request.namespace + ':'))
+          name: was
+        - expression: object != null && (object.metadata.?labels[?'app.kubernetes.io/managed-by'].orValue('') in ["capabilities-access","capabilities-access-waypoint","kro"] || object.metadata.?labels[?'kro.run/owned'].hasValue() || object.metadata.?annotations[?'argocd.argoproj.io/tracking-id'].orValue('').startsWith('project-' + request.namespace + ':'))
+          name: becomes

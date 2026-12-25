@@ -33,7 +33,7 @@ var projectKinds = []string{
 // TestClaimAppProjectKinds checks the committed tree's AppProject of every
 // claim on every cluster: its namespaceResourceWhitelist is projectKinds, with
 // no blacklist and no cluster-scoped kind. So no claim may sync a Secret, a
-// Gateway API or Istio kind, or a Role.
+// Gateway API kind, one of Istio's but AuthorizationPolicy, or a Role.
 func TestClaimAppProjectKinds(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*", "appproject-*.yaml"))
 	if err != nil {
@@ -44,14 +44,15 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	}
 	for _, path := range paths {
 		want := projectKinds
-		// The capabilities telemetry, postgres, temporal, agents and model-access have the rules of
+		// The capabilities telemetry, postgres, temporal, agents, model-access and access-rules have the rules of
 		// these kinds, and marina alone offers them.
 		if strings.Contains(path, "/marina/") {
 			i := slices.Index(want, "apps/ReplicaSet")
 			want = slices.Insert(slices.Clone(want), i,
 				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard",
 				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment",
-				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig")
+				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig",
+				"security.istio.io/AuthorizationPolicy")
 		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
@@ -229,11 +230,6 @@ func TestClaimManifests(t *testing.T) {
 			name:  "cluster-scoped",
 			files: map[string]string{"clusterrole.yaml": doc("rbac.authorization.k8s.io/v1", "ClusterRole", "mine", "rules: []\n")},
 			want:  prefix + "clusterrole.yaml: ClusterRole (rbac.authorization.k8s.io/v1) is not a kind a claim may sync, since it is cluster-scoped",
-		},
-		{
-			name:  "istio policy",
-			files: map[string]string{"policy.yaml": doc("security.istio.io/v1", "AuthorizationPolicy", "allow", "spec: {action: ALLOW, rules: [{}]}\n")},
-			want:  prefix + "policy.yaml: AuthorizationPolicy (security.istio.io/v1) is not a kind a claim may sync, since an owner's AuthorizationPolicy could open",
 		},
 		{
 			name:  "request authentication",

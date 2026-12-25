@@ -54,10 +54,12 @@ ProjectCallers: {
 	// front of the pod. A caller outside the mesh has no identity and is refused
 	// too; the kubelet's probes are not. Each project's namespace has it from the
 	// start: a claim's from components/project, a console project's from its
-	// ProjectRoot. No owner can change it, since no project role holds Istio's
-	// kinds, and the admission policy
-	// project-pods-stay-in-the-mesh (components/istio-cni)
-	// refuses the pods it would not hold.
+	// ProjectRoot. No owner can change it: the
+	// admission policy AccessRules.guard keeps it the platform's where owners write
+	// Istio's AuthorizationPolicy, and elsewhere no project role holds the kind. The
+	// admission policy project-pods-stay-in-the-mesh (components/istio-cni)
+	// refuses the pods it would not hold. An ALLOW of an owner's is at the waypoint and
+	// never at a pod (components/ingress-gateway/access-rules.cue).
 	//
 	// watched is whether the project PROJECT is not closed yet, on a cluster that
 	// lists it (#Cluster.watchedProjects).

@@ -36,20 +36,20 @@ spec:
       manages; a CUE claim of the same name cannot write in it, and Argo CD may not
       '' + request.operation.lowerAscii() + '' it. From git it may write the kinds
       apps/deployments, /services, /configmaps, /serviceaccounts, batch/cronjobs,
-      perses.dev/persesdashboards, capabilities.holos.run/temporalnamespaces, temporal.io/workerdeployments,
-      console.holos.run/holosagents, monitoring.coreos.com/servicemonitors, monitoring.coreos.com/podmonitors,
-      monitoring.coreos.com/prometheusrules, postgresql.cnpg.io/clusters, postgresql.cnpg.io/databaseroles,
-      capabilities.holos.run/workloads, capabilities.holos.run/databases, capabilities.holos.run/caches,
-      capabilities.holos.run/buckets, capabilities.holos.run/searchindexes, capabilities.holos.run/modelaccesses,
-      api.kagent.dev/agents, api.kagent.dev/agenttemplates, api.kagent.dev/harnesses,
-      api.kagent.dev/modelconfigs alone there (docs/project-git.md). Rename the claim,
-      or have the project released first.'''
+      perses.dev/persesdashboards, security.istio.io/authorizationpolicies, capabilities.holos.run/temporalnamespaces,
+      temporal.io/workerdeployments, console.holos.run/holosagents, monitoring.coreos.com/servicemonitors,
+      monitoring.coreos.com/podmonitors, monitoring.coreos.com/prometheusrules, postgresql.cnpg.io/clusters,
+      postgresql.cnpg.io/databaseroles, capabilities.holos.run/workloads, capabilities.holos.run/databases,
+      capabilities.holos.run/caches, capabilities.holos.run/buckets, capabilities.holos.run/searchindexes,
+      capabilities.holos.run/modelaccesses, api.kagent.dev/agents, api.kagent.dev/agenttemplates,
+      api.kagent.dev/harnesses, api.kagent.dev/modelconfigs alone there (docs/project-git.md).
+      Rename the claim, or have the project released first.'''
     reason: Forbidden
   variables:
   - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
     name: nsLabels
   - expression: request.?subResource.orValue('') == '' && (request.resource.group
-      + '/' + request.resource.resource in ["apps/deployments","/services","/configmaps","/serviceaccounts","batch/cronjobs","perses.dev/persesdashboards","capabilities.holos.run/temporalnamespaces","temporal.io/workerdeployments","console.holos.run/holosagents","monitoring.coreos.com/servicemonitors","monitoring.coreos.com/podmonitors","monitoring.coreos.com/prometheusrules","postgresql.cnpg.io/clusters","postgresql.cnpg.io/databaseroles","capabilities.holos.run/workloads","capabilities.holos.run/databases","capabilities.holos.run/caches","capabilities.holos.run/buckets","capabilities.holos.run/searchindexes","capabilities.holos.run/modelaccesses","api.kagent.dev/agents","api.kagent.dev/agenttemplates","api.kagent.dev/harnesses","api.kagent.dev/modelconfigs"]
+      + '/' + request.resource.resource in ["apps/deployments","/services","/configmaps","/serviceaccounts","batch/cronjobs","perses.dev/persesdashboards","security.istio.io/authorizationpolicies","capabilities.holos.run/temporalnamespaces","temporal.io/workerdeployments","console.holos.run/holosagents","monitoring.coreos.com/servicemonitors","monitoring.coreos.com/podmonitors","monitoring.coreos.com/prometheusrules","postgresql.cnpg.io/clusters","postgresql.cnpg.io/databaseroles","capabilities.holos.run/workloads","capabilities.holos.run/databases","capabilities.holos.run/caches","capabilities.holos.run/buckets","capabilities.holos.run/searchindexes","capabilities.holos.run/modelaccesses","api.kagent.dev/agents","api.kagent.dev/agenttemplates","api.kagent.dev/harnesses","api.kagent.dev/modelconfigs"]
       || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io'
       && request.resource.resource == 'applications'))
     name: fromGit

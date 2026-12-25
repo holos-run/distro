@@ -93,6 +93,13 @@ import (
 	// Database. That capability then says who may have it. Never one that writes
 	// what a project tells it to, such as Argo CD's.
 	makers: [...#ServiceAccountUser]
+	// own is CEL that is true for a write of the platform's own objects of the kind in
+	// a project's namespace, by an account that also writes what a project tells it
+	// to, such as Argo CD's. It passes as a write of makers does (#KindRules.own).
+	own?: string & !=""
+	// editors is whether a project's editors write the kinds with rules. Without it
+	// only its owners do.
+	editors: bool | *true
 	// contact is whom a refusal by the rules of a kind says to ask. It is
 	// written here, and not read from the Capability, since those rules hold
 	// also when the Capability is gone.
@@ -102,7 +109,7 @@ import (
 	// the names of the kinds' own policies.
 	policy: "capability-\(capability)"
 	// roles are the ClusterRoles of the kinds with rules, for a project's
-	// owners and editors, and for its viewers. A kind's Contracts entry names
+	// owners and editors (editors), and for its viewers. A kind's Contracts entry names
 	// edit as its adminRole.
 	roles: {
 		edit: "\(policy)-edit"
@@ -113,6 +120,8 @@ import (
 	let KINDS = resources
 	let EXEMPT = list.Concat([exempt, makers])
 	let MAKERS = makers
+	let OWN = [if own != _|_ {own}]
+	let WRITERS = ["admin", if editors {"edit"}]
 	let POLICY = policy
 	let ROLES = roles
 	let CONTACT = contact
@@ -197,6 +206,7 @@ import (
 					expression: strings.Join([
 						"(request.operation == 'UPDATE' && (variables.gone || variables.same || variables.ending || request.userInfo.username in \(json.Marshal(EXEMPT))))",
 						if len(MAKERS) > 0 {"(request.operation == 'CREATE' && request.userInfo.username in \(json.Marshal(MAKERS)))"},
+						for E in OWN {"(\(E))"},
 						"(variables.project == request.namespace && variables.why == '')",
 					], " || ")
 					message: "The project cannot use the capability \(CAPABILITY) on the cluster \(Cluster.name)."
@@ -238,7 +248,7 @@ import (
 
 	// The policy of each kind with rules, and the project roles of those kinds.
 	// Kubernetes adds the rules to its own roles by the labels: admin, which a
-	// project's owners have, edit, its editors, and view.
+	// project's owners have, edit, its editors (editors), and view.
 	for NAME, RULES in rules {
 		let Kind = [for R in KINDS if "\(R.resource).\(R.group)" == NAME {R}]
 		if len(Kind) == 0 {
@@ -262,7 +272,7 @@ import (
 		let To = {in: [...string], out: {for K in in {"rbac.authorization.k8s.io/aggregate-to-\(K)": "true"}}}
 		out: ClusterRole: {
 			(ROLES.edit): {
-				metadata: labels: (To & {in: ["admin", "edit"]}).out
+				metadata: labels: (To & {in: WRITERS}).out
 				"rules": [for R in Ruled {
 					apiGroups: [R.group]
 					resources: [R.resource, if R.scales {"\(R.resource)/scale"}]

@@ -10,6 +10,7 @@ rules:
       resourceNames:
         - oidc:bob@bank.internal
         - oidc:jeff@bank.internal
+        - oidc:sam.okafor@bank.internal
       resources:
         - users
       verbs:
@@ -19,6 +20,7 @@ rules:
       resourceNames:
         - oidc:/projects/temporal-smoke/roles/editor
         - oidc:/projects/temporal-smoke/roles/owner
+        - oidc:/projects/temporal-smoke/roles/viewer
       resources:
         - groups
       verbs:

@@ -79,6 +79,11 @@ import (
 //     model it uses. The rules of the capabilities agents
 //     (components/kagent/agents.cue) and model-access (ModelConfigs,
 //     components/modelconfigs.cue) hold them in the same way.
+//   - Istio's AuthorizationPolicy, by which a claim lets an app of another project or
+//     a block of addresses in at one of its Services. The rules of the capability
+//     access-rules (components/ingress-gateway/access-rules.cue) hold it to the
+//     project's waypoint, so it opens nothing around the proxy that the claim's
+//     route puts in front of its workloads.
 //
 // capability is for a kind that is safe only with the rules of a capability. The
 // AppProject of a claim has it where the cluster offers that capability, and on
@@ -87,10 +92,8 @@ import (
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds
 // a claim's secrets. Role and RoleBinding, since the claim's RBAC is the
-// platform's. Istio's AuthorizationPolicy and RequestAuthentication: an ALLOW
-// policy of the owner's would open the claim's workloads around the proxy the
-// claim's route puts in front of them, and a RequestAuthentication's jwksUri
-// makes istiod fetch any URL. Every kind of the Gateway API and of Istio's
+// platform's. Istio's RequestAuthentication, whose jwksUri makes istiod fetch
+// any URL, and its PeerAuthentication. Every kind of the Gateway API and of Istio's
 // networking, extensions and telemetry groups, and Ingress: the platform
 // renders a claim's route, and a route on the shared listener could take
 // another's hostname. Substrate's WorkerPool, whose workers run privileged.
@@ -123,6 +126,7 @@ import (
 	AgentTemplate: {group: "api.kagent.dev", capability: "agents"}
 	Harness: {group: "api.kagent.dev", capability: "agents"}
 	ModelConfig: {group: "api.kagent.dev", capability: "model-access"}
+	AuthorizationPolicy: {group: "security.istio.io", capability: "access-rules"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
@@ -245,7 +249,7 @@ import (
 		}
 	}
 	groups: {
-		"security.istio.io":         "an owner's AuthorizationPolicy could open the claim's workloads around the proxy in front of them, and a RequestAuthentication's jwksUri makes istiod fetch any URL"
+		"security.istio.io":         "a RequestAuthentication's jwksUri makes istiod fetch any URL, and a PeerAuthentication could let callers in with no identity"
 		"gateway.networking.k8s.io": "the platform renders a claim's route"
 		"networking.istio.io":       "the platform renders a claim's route, and Istio's networking kinds reach beyond the namespace"
 		"extensions.istio.io":       "it runs code in the mesh's proxies"
