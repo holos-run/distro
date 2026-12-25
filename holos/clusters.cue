@@ -2093,8 +2093,9 @@ clusters: treasury: {
 	// directory sets the real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which
 	// the router answers with treasury-cp-1's address. apiServer.address stays
@@ -2559,8 +2560,9 @@ clusters: shipyard: {
 	// real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with shipyard-cp-1's address. apiServer.address stays the
@@ -2618,8 +2620,9 @@ clusters: ate1: {
 	// docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with ate1-cp-1's address. apiServer.address stays the
