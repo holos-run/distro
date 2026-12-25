@@ -7575,7 +7575,9 @@ the providers break a rule of `apps.#Check`.
   addresses of the repositories, which `capabilities-repositories` writes, and
   `project-root-applications` and `project-root-git-writes` hold the owners'
   Applications and a released root ([Keep a project's resources in
-  git](../docs/project-git.md)). `TestProjectRootPolicies` runs them all in a real
+  git](../docs/project-git.md)). In a production project, only a merged change
+  changes what runs ([Make a project production](../docs/production.md)), which
+  `TestProductionRules` checks. `TestProjectRootPolicies` runs the others in a real
   kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role

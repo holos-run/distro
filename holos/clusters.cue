@@ -762,6 +762,18 @@ import (
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
+	// productionProjects are the projects claimed in the console that are
+	// production, by name, each with the repository, branch and path that it
+	// syncs from (docs/production.md). A claim in Git says it in its own file
+	// (#Project.production). false says that the project is not production,
+	// whatever its root says: that is how Git ends a mark that was set in the
+	// console.
+	productionProjects: [=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]: false | (proj.#Production & {repository: string, ...})
+	_productionProjects: "marks projects, where it names production projects"
+	if len(productionProjects) > 0 && (len(projectRepositories) == 0 || [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0]) {
+		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
+	}
+
 	// projectRepositories are the GitHub repositories that the owners of a
 	// project may connect, so that Argo CD syncs the project's resources from
 	// them (ProjectRoot.git, components/console-project-root.cue;

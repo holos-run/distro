@@ -100,7 +100,7 @@ ProjectName: string | *"" @tag(project)
 // conflicts with a sentence when a person on the cluster has the claim's name
 // as their username. Projects.#Unreserved refuses that name too, with only a
 // bound, so the sentence comes ahead of it to say why.
-let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimKagent[Cluster.name][ProjectName] & claimTemporal[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimKagent[Cluster.name][ProjectName] & claimTemporal[Cluster.name][ProjectName] & claimProduction[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Claimed is the claim's map of each role (#ProjectRoles).

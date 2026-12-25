@@ -304,6 +304,13 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// server is.
 	temporal: *false | true
 
+	// production makes the project production: only a change that is merged in
+	// Git changes what it runs (docs/production.md). The platform sets the mark once
+	// everything the project runs is in Git, and says on the namespace what is not.
+	// Take the field away to end it. Each cluster the claim lands on must mark
+	// projects, or the render fails (claimProduction, collections.cue).
+	production?: #Production
+
 	// quota asks for other figures than the platform's default for the
 	// claim's ResourceQuota (#Quota). A claim that says nothing gets each
 	// cluster's default (#Cluster.claimQuota, clusters.cue); one that asks
@@ -405,4 +412,16 @@ manifests: {
 	_dotdir3: _ @embed(glob="*/.*/*", type=binary, allowEmptyGlob)
 	_depth4:  _ @embed(glob="*/*/*/*", type=binary, allowEmptyGlob)
 	_depth5:  _ @embed(glob="*/*/*/*/*", type=binary, allowEmptyGlob)
+}
+
+// #Production is where the objects of a production project come from: a
+// connected repository of the project's own, its main branch and a path, which
+// one Application of the project syncs (docs/project-git.md); or platform, for a
+// claim whose manifests are all in this repository (projects/<name>/).
+#Production: {
+	repository!: =~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._]+$"
+	branch:      =~"^[-A-Za-z0-9._/]+$" | *"main"
+	path!:       =~"^[-A-Za-z0-9._/]+$"
+} | {
+	platform!: true
 }

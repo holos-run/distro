@@ -323,10 +323,11 @@ pins: marina: {
 			version: "c3841fb"
 			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
 		}
-		// Sets up a project when its owners turn a capability on.
+		// Sets up a project when its owners turn a capability on, and marks one as
+		// production when Git asks.
 		projects: {
-			version: "852922b"
-			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
+			version: "5b83af0"
+			digest:  "sha256:4ff01feab736e0695a1baf66e5fadbfaa5122f90361b1053fae8760a46b4380f"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {

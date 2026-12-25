@@ -1,0 +1,127 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: capabilities-projects-production
+rules:
+    - apiGroups:
+        - argoproj.io
+      resources:
+        - applications
+      verbs:
+        - list
+    - apiGroups:
+        - ate.dev
+      resources:
+        - workerpools
+      verbs:
+        - list
+    - apiGroups:
+        - capabilities.holos.run
+      resources:
+        - buckets
+        - caches
+        - databases
+        - modelaccesses
+        - previewrepositories
+        - previews
+        - searchindexes
+        - sharedsets
+        - temporalnamespaces
+        - workloads
+      verbs:
+        - list
+    - apiGroups:
+        - ""
+      resources:
+        - pods
+        - replicationcontrollers
+      verbs:
+        - list
+    - apiGroups:
+        - apps
+      resources:
+        - daemonsets
+        - deployments
+        - replicasets
+        - statefulsets
+      verbs:
+        - list
+    - apiGroups:
+        - batch
+      resources:
+        - cronjobs
+        - jobs
+      verbs:
+        - list
+    - apiGroups:
+        - autoscaling
+      resources:
+        - horizontalpodautoscalers
+      verbs:
+        - list
+    - apiGroups:
+        - data.capabilities.holos.run
+      resources:
+        - postgresdatabases
+        - valkeycaches
+      verbs:
+        - list
+    - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
+        - databaseroles
+        - poolers
+        - scheduledbackups
+      verbs:
+        - list
+    - apiGroups:
+        - temporal.io
+      resources:
+        - temporalworkerdeployments
+        - workerdeployments
+      verbs:
+        - list
+    - apiGroups:
+        - api.kagent.dev
+      resources:
+        - agents
+        - agenttemplates
+      verbs:
+        - list
+    - apiGroups:
+        - toolhive.stacklok.dev
+      resources:
+        - embeddingservers
+        - mcpremoteproxies
+        - mcpservers
+        - virtualmcpservers
+      verbs:
+        - list
+    - apiGroups:
+        - console.holos.run
+      resources:
+        - holosagents
+      verbs:
+        - list
+    - apiGroups:
+        - workspaces.holos.run
+      resources:
+        - onyxworkspaces
+      verbs:
+        - list
+    - apiGroups:
+        - policies.kyverno.io
+      resources:
+        - namespaceddeletingpolicies
+        - namespacedgeneratingpolicies
+        - namespacedmutatingpolicies
+      verbs:
+        - list
+    - apiGroups:
+        - kyverno.io
+      resources:
+        - cleanuppolicies
+        - policies
+      verbs:
+        - list

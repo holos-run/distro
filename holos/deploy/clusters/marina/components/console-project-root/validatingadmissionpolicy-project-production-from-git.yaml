@@ -1,0 +1,55 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-production-from-git
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username in ["system:serviceaccount:argocd:argocd-application-controller","system:serviceaccount:kagent:kagent-controller","system:serviceaccount:coder:coder"]
+          name: writes-for-somebody
+    matchConstraints:
+        namespaceSelector:
+            matchLabels:
+                holos.run/production: "true"
+        resourceRules:
+            - apiGroups:
+                - apps
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - deployments
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - DELETE
+              resources:
+                - '*'
+            - apiGroups:
+                - workspaces.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - DELETE
+              resources:
+                - '*'
+    validations:
+        - expression: request.resource.group != 'apps' || variables.user != 'system:serviceaccount:argocd:argocd-application-controller' || object.spec.template.?metadata.?labels[?'app.kubernetes.io/name'].orValue('') != ''
+          messageExpression: '''production: project '' + request.namespace + '' is production, so the pods of Deployment '' + request.name + '' must have the label app.kubernetes.io/name. Add it to spec.template in Git.'''
+          reason: Forbidden
+        - expression: request.resource.group == 'apps' || variables.user == 'system:serviceaccount:argocd:argocd-application-controller'
+          messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + request.name + '' there for a person.'' + '' A change gets there when it is merged in Git'' + (variables.source.size() == 3 ? '': the branch '' + variables.source[1] + '' of '' + variables.source[0] + '', under '' + variables.source[2] + ''.'' : '', in the repository of the platform.'')'
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: namespaceObject.metadata.?annotations[?'holos.run/production-source'].orValue('').split(' ')
+          name: source

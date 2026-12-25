@@ -220,6 +220,25 @@ claimKagent: {
 	}
 }
 
+// claimProduction checks each claim that is production (#Project.production)
+// against each cluster it lands on, as claimKagent checks kagent. The cluster must
+// have the program that sets the mark and the rules that follow it (Production,
+// components/production.cue). Without them the claim would say production and
+// anybody could change it.
+claimProduction: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let C = clusters[CLUSTER]
+				(NAME): NAME
+				if P.production != _|_ if len(C.projectRepositories) == 0 || [if C.pins.capabilities != _|_ {C.pins.capabilities.projects == _|_}, true][0] {
+					(NAME): "claim \(NAME) is production, and cluster \(CLUSTER) marks no project: it needs projectRepositories and the pin capabilities.projects (clusters.cue, pins/)"
+				}
+			}
+		}
+	}
+}
+
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
 // claimKagent checks kagent: the claim's name where the cluster
