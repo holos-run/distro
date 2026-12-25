@@ -3,7 +3,7 @@ kind: ValidatingAdmissionPolicy
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
-    capabilities.holos.run/fields: '{"group":"toolhive.stacklok.dev","resource":"mcpservers","version":"v1beta1","closed":true,"listed":["spec.args","spec.audit.enabled","spec.authzConfigRef.name","spec.env[].name","spec.env[].value","spec.image","spec.instructions","spec.maxRequestBodySize","spec.mcpPort","spec.oidcConfigRef.audience","spec.oidcConfigRef.name","spec.oidcConfigRef.resourceUrl","spec.oidcConfigRef.scopes","spec.proxyMode","spec.proxyPort","spec.proxyReadTimeout","spec.resources","spec.secrets[].key","spec.secrets[].name","spec.secrets[].targetEnvName","spec.sessionAffinity","spec.transport","spec.trustProxyHeaders"],"refused":[],"values":{"spec.oidcConfigRef.name":["agents","people"],"spec.proxyMode":["streamable-http","sse"],"spec.proxyPort":[8080],"spec.sessionAffinity":["ClientIP","None"],"spec.transport":["stdio","streamable-http","sse"],"spec.trustProxyHeaders":[false]}}'
+    capabilities.holos.run/fields: '{"group":"toolhive.stacklok.dev","resource":"mcpservers","version":"v1beta1","closed":true,"listed":["spec.args","spec.audit.enabled","spec.authzConfigRef.name","spec.env[].name","spec.env[].value","spec.image","spec.instructions","spec.maxRequestBodySize","spec.mcpPort","spec.oidcConfigRef.audience","spec.oidcConfigRef.name","spec.oidcConfigRef.resourceUrl","spec.oidcConfigRef.scopes","spec.proxyMode","spec.proxyPort","spec.proxyReadTimeout","spec.resourceOverrides.proxyDeployment.imagePullSecrets[].name","spec.resources","spec.secrets[].key","spec.secrets[].name","spec.secrets[].targetEnvName","spec.sessionAffinity","spec.transport","spec.trustProxyHeaders"],"refused":[],"values":{"spec.oidcConfigRef.name":["agents","people"],"spec.proxyMode":["streamable-http","sse"],"spec.proxyPort":[8080],"spec.sessionAffinity":["ClientIP","None"],"spec.transport":["stdio","streamable-http","sse"],"spec.trustProxyHeaders":[false]}}'
   name: capability-tool-servers-mcpservers.toolhive.stacklok.dev
 spec:
   failurePolicy: Fail
@@ -45,15 +45,21 @@ spec:
     name: gone
   - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
       '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
-      ["args","env","instructions","maxRequestBodySize","mcpPort","oidcConfigRef","proxyReadTimeout","resources","secrets","image","authzConfigRef","audit","proxyMode","proxyPort","sessionAffinity","transport","trustProxyHeaders"])).map(k,
+      ["args","env","instructions","maxRequestBodySize","mcpPort","oidcConfigRef","proxyReadTimeout","resourceOverrides","resources","secrets","image","authzConfigRef","audit","proxyMode","proxyPort","sessionAffinity","transport","trustProxyHeaders"])).map(k,
       ''spec.'' + k).join('', '')), ([dyn(object)[?''spec''][?''env''].orValue([]).map(e1,
       optional.of(e1).orValue({}).filter(k, !(k in ["name","value"])).map(k, ''spec.env[].''
       + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
       (dyn(object)[?''spec''][?''oidcConfigRef''].orValue({}).filter(k, !(k in ["resourceUrl","scopes","name","audience"])).map(k,
-      ''spec.oidcConfigRef.'' + k).join('', '')), ([dyn(object)[?''spec''][?''secrets''].orValue([]).map(e1,
-      optional.of(e1).orValue({}).filter(k, !(k in ["key","name","targetEnvName"])).map(k,
-      ''spec.secrets[].'' + k).join('', '')).filter(s, s != '''')].map(l, size(l)
-      == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''authzConfigRef''].orValue({}).filter(k,
+      ''spec.oidcConfigRef.'' + k).join('', '')), (dyn(object)[?''spec''][?''resourceOverrides''].orValue({}).filter(k,
+      !(k in ["proxyDeployment"])).map(k, ''spec.resourceOverrides.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''resourceOverrides''][?''proxyDeployment''].orValue({}).filter(k,
+      !(k in ["imagePullSecrets"])).map(k, ''spec.resourceOverrides.proxyDeployment.''
+      + k).join('', '')), ([dyn(object)[?''spec''][?''resourceOverrides''][?''proxyDeployment''][?''imagePullSecrets''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["name"])).map(k, ''spec.resourceOverrides.proxyDeployment.imagePullSecrets[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      ([dyn(object)[?''spec''][?''secrets''].orValue([]).map(e1, optional.of(e1).orValue({}).filter(k,
+      !(k in ["key","name","targetEnvName"])).map(k, ''spec.secrets[].'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''authzConfigRef''].orValue({}).filter(k,
       !(k in ["name"])).map(k, ''spec.authzConfigRef.'' + k).join('', '')), (dyn(object)[?''spec''][?''audit''].orValue({}).filter(k,
       !(k in ["enabled"])).map(k, ''spec.audit.'' + k).join('', ''))].filter(s, s
       != '''').join('', '')'
@@ -92,11 +98,13 @@ spec:
       ''/'' + dyn(object).metadata.?name.orValue('''') + ''/mcp'')) ? '''' : "spec.oidcConfigRef
       of a server for people has the audience tool-servers-<the project> and the resourceUrl
       https://toolhive.marina.bank.internal/projects/<the project>/<the name of the
-      MCPServer>/mcp"), ((!dyn(object).?spec.?podTemplateSpec.hasValue()) ? '''' :
-      "take out spec.podTemplateSpec: write env, secrets, args and resources in spec"),
-      ((!dyn(object).?spec.?serviceAccount.hasValue()) ? '''' : "take out spec.serviceAccount:
-      a tool server has no rights in the cluster"), ((!dyn(object).?spec.?resourceOverrides.hasValue())
-      ? '''' : "take out spec.resourceOverrides: the proxy is the platform''s"), ((!dyn(object).?spec.?volumes.hasValue())
+      MCPServer>/mcp"), ((!dyn(object).?spec.?resourceOverrides.?proxyService.hasValue()
+      && dyn(object).?spec.?resourceOverrides.?proxyDeployment.orValue({}).all(k,
+      k == ''imagePullSecrets'')) ? '''' : "spec.resourceOverrides may have proxyDeployment.imagePullSecrets
+      alone: the rest of the proxy is the platform''s"), ((!dyn(object).?spec.?podTemplateSpec.hasValue())
+      ? '''' : "take out spec.podTemplateSpec: write env, secrets, args and resources
+      in spec"), ((!dyn(object).?spec.?serviceAccount.hasValue()) ? '''' : "take out
+      spec.serviceAccount: a tool server has no rights in the cluster"), ((!dyn(object).?spec.?volumes.hasValue())
       ? '''' : "take out spec.volumes, which are directories of a node: put the files
       in the image"), ((!dyn(object).?spec.?authzConfig.hasValue()) ? '''' : "take
       out spec.authzConfig: write an MCPAuthzConfig and name it in spec.authzConfigRef")].filter(s,

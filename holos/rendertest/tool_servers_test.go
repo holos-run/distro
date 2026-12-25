@@ -107,15 +107,17 @@ func TestToolServerRules(t *testing.T) {
 		changes map[string]string
 		want    string
 	}{
-		"one for agents":          {nil, ""},
-		"one for people":          {map[string]string{"spec/oidcConfigRef": people}, ""},
-		"one that speaks stdio":   {map[string]string{"spec/transport": `"stdio"`, "spec/mcpPort": "", "spec/args": ""}, ""},
-		"a key in a Secret":       {map[string]string{"spec/secrets": `[{"name":"a","key":"b","targetEnvName":"C"}]`}, ""},
-		"resources and variables": {map[string]string{"spec/resources": `{"limits":{"memory":"1Gi"},"requests":{"cpu":"10m"}}`, "spec/env": `[{"name":"PORT","value":"3001"}]`}, ""},
+		"one for agents":           {nil, ""},
+		"one for people":           {map[string]string{"spec/oidcConfigRef": people}, ""},
+		"one that speaks stdio":    {map[string]string{"spec/transport": `"stdio"`, "spec/mcpPort": "", "spec/args": ""}, ""},
+		"a password for the image": {map[string]string{"spec/resourceOverrides": `{"proxyDeployment":{"imagePullSecrets":[{"name":"a"}]}}`}, ""},
+		"a key in a Secret":        {map[string]string{"spec/secrets": `[{"name":"a","key":"b","targetEnvName":"C"}]`}, ""},
+		"resources and variables":  {map[string]string{"spec/resources": `{"limits":{"memory":"1Gi"},"requests":{"cpu":"10m"}}`, "spec/env": `[{"name":"PORT","value":"3001"}]`}, ""},
 
+		"changes of the Service":     {map[string]string{"spec/resourceOverrides": `{"proxyService":{"annotations":{"a":"b"}}}`}, "spec.resourceOverrides may have"},
 		"a pod template":             {map[string]string{"spec/podTemplateSpec": `{"spec":{"serviceAccountName":"x"}}`}, "take out spec.podTemplateSpec"},
 		"an account":                 {map[string]string{"spec/serviceAccount": `"x"`}, "take out spec.serviceAccount"},
-		"changes of the proxy":       {map[string]string{"spec/resourceOverrides": `{"proxyDeployment":{"podTemplateMetadataOverrides":{"labels":{"a":"b"}}}}`}, "take out spec.resourceOverrides"},
+		"changes of the proxy":       {map[string]string{"spec/resourceOverrides": `{"proxyDeployment":{"podTemplateMetadataOverrides":{"labels":{"a":"b"}}}}`}, "spec.resourceOverrides may have proxyDeployment.imagePullSecrets alone"},
 		"a directory of the node":    {map[string]string{"spec/volumes": `[{"name":"a","hostPath":"/","mountPath":"/host"}]`}, "take out spec.volumes"},
 		"headers of another proxy":   {map[string]string{"spec/trustProxyHeaders": "true"}, "spec.trustProxyHeaders"},
 		"no audit log":               {map[string]string{"spec/audit": ""}, "spec.audit"},

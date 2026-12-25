@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1f2b5345ec585e6fe9b120cd53995ec00e0ad17c260b03ff02ffdec833095143",
+  "tree": "a2ca2873ab8a962d0043e3d0809e404981b51c9031b96b51a53144995c4c66d0",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -23286,7 +23286,7 @@
     {
       "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicy-capability-tool-servers-mcpservers.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "8b7c49adc3b36cfa00710c484ba00e955e09451f656e3ca12fccf137a379526c"
+        "sha256": "7aafa191df64b66b64d5da309f3534300fd5ca73a30226199c76963f35eaa933"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"

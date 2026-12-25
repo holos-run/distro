@@ -64,6 +64,8 @@ _Resources: {
 					"spec.oidcConfigRef.resourceUrl",
 					"spec.oidcConfigRef.scopes",
 					"spec.proxyReadTimeout",
+					// ToolHive gives these to the pod of the server too.
+					"spec.resourceOverrides.proxyDeployment.imagePullSecrets[].name",
 					"spec.resources",
 					"spec.secrets[].key",
 					"spec.secrets[].name",
@@ -102,14 +104,17 @@ _Resources: {
 						expression: "\(AUTH).?name.orValue('') != '\(P.people.config)' || (\(AUTH).?audience.orValue('') == \(Client) && \(AUTH).?resourceUrl.orValue('') == \(URL))"
 						message:    "spec.oidcConfigRef of a server for people has the audience \((Word & {in: P.people.client}).out) and the resourceUrl \((Word & {in: P.people.url}).out)"
 					},
+					{
+						expression: "!\(SPEC).?resourceOverrides.?proxyService.hasValue() && \(SPEC).?resourceOverrides.?proxyDeployment.orValue({}).all(k, k == 'imagePullSecrets')"
+						message:    "spec.resourceOverrides may have proxyDeployment.imagePullSecrets alone: the rest of the proxy is the platform's"
+					},
 				], [for F, W in {
 					// What a project might write from ToolHive's own documentation.
 					// The list of allowed fields refuses them.
-					podTemplateSpec:   "take out spec.podTemplateSpec: write env, secrets, args and resources in spec"
-					serviceAccount:    "take out spec.serviceAccount: a tool server has no rights in the cluster"
-					resourceOverrides: "take out spec.resourceOverrides: the proxy is the platform's"
-					volumes:           "take out spec.volumes, which are directories of a node: put the files in the image"
-					authzConfig:       "take out spec.authzConfig: write an MCPAuthzConfig and name it in spec.authzConfigRef"
+					podTemplateSpec: "take out spec.podTemplateSpec: write env, secrets, args and resources in spec"
+					serviceAccount:  "take out spec.serviceAccount: a tool server has no rights in the cluster"
+					volumes:         "take out spec.volumes, which are directories of a node: put the files in the image"
+					authzConfig:     "take out spec.authzConfig: write an MCPAuthzConfig and name it in spec.authzConfigRef"
 				} {
 					expression: "!\(SPEC).?\(F).hasValue()"
 					message:    W

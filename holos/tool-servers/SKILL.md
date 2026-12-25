@@ -143,7 +143,7 @@ another project.
   `proxyMode`, `sessionAffinity`, `proxyReadTimeout` and `maxRequestBodySize`.
 - `oidcConfigRef.name` is `agents` or `people`. `authzConfigRef` and `audit.enabled: true` are
   required.
-- Not the pod template, a ServiceAccount, `resourceOverrides` or `volumes`. Put files in the image.
+- Not the pod template, a ServiceAccount, `volumes` or another field of `resourceOverrides`. Put files in the image.
 - The name has at most 50 characters and does not end in `-proxy`.
 
 **A key** goes in a Secret of the project, never in `env` or `args`, which every viewer reads:
@@ -156,9 +156,18 @@ another project.
 **A host outside the cluster** has to be open for the server. Ask an owner to approve it for the
 `Pod` with the name of the `MCPServer`.
 
-**The image** has to be one that the cluster can pull without a password. It runs as the user 1000
-and can write no file, not even in `/tmp`. So one that downloads its package at each start, with `npx`
-or `uvx`, does not work: use one with the package in it, such as Stacklok's dockyard images.
+**An image that needs a password** gets it from a Secret of the type `kubernetes.io/dockerconfigjson`.
+ToolHive gives it to the server's pod too:
+
+```yaml
+  resourceOverrides:
+    proxyDeployment:
+      imagePullSecrets: [{name: my-registry}]
+```
+
+**The image** runs as the user 1000 and can write no file, not even in `/tmp`. So one that downloads
+its package at each start, with `npx` or `uvx`, does not work: use one with the package in it, such
+as Stacklok's dockyard images.
 
 ## What to know
 
