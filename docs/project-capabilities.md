@@ -202,12 +202,41 @@ opens nothing: a platform engineer first takes a role in the project.
 - A role that is taken away ends the access within five minutes, the life of an
   access token, also for a WebSocket that is open. A session ends after 12 hours.
 - A script or another service cannot sign in, so the URL is no address for a webhook
-  or an API's clients.
+  or an API's clients. The gate can check them (Programs, below), but no field of a
+  `Workload` opens a path to them yet.
 - The page of a workload may run any script, and a script can set a cookie for the
   whole of `workloads.<ingress domain>`. It cannot read or replace a sign-in of the
   gate, whose cookies are bound to one host. An app must not trust a cookie that it
   did not set.
 - A project that was claimed through the console has no part of the zone yet.
+
+**Programs.** For a path that a workload opens, the gate takes a program that proves who it is.
+No field of a `Workload` opens one yet, so this says what the gate does and not what a project can ask for.
+
+| Way | What is checked |
+| --- | --- |
+| GitHub's signature | `X-Hub-Signature-256`, over the body alone. The headers and the query are not proven |
+| [Standard Webhooks](https://www.standardwebhooks.com/) | `webhook-signature`, over the ID, the time and the body, and a time at most five minutes off |
+| A token of a listed issuer | signature, issuer, audience, expiry, and a subject that the path names |
+| A token of the cluster | the same, of a pod of the workload's own project, such as one of its `CronJob` |
+
+- `capabilities.programIssuers` in `clusters.cue` is the list of issuers. An issuer there opens nothing by
+  itself. A path has to name the subjects that it takes, since an issuer such as GitHub Actions gives
+  anybody a token for any audience. The audience is the workload's URL, unless the path says another.
+- Every check comes before the wake, so a request that is refused wakes nothing.
+- A body is 1 MiB at most (413) and has 10 seconds to come. A path takes 600 requests in a minute, and one
+  address may have 20 refused there. More gets 429.
+- A webhook that worked is not passed on a second time within ten minutes, by its ID. The gate forgets the IDs
+  when it starts again, so an app has to expect repeats.
+- A signed webhook goes on when its sender hangs up. GitHub waits for ten seconds.
+- The app reads who called in `X-Holos-Program` (`github`, `standard-webhooks`, `token` or `cluster-token`),
+  and in `X-Holos-Program-Issuer`, `-Subject`, `-Pod` and `-Delivery`. The gate removes such headers from
+  every request that comes in. The app gets neither the secret nor the token.
+- Each refusal is a line in the project's log, on a cluster with `victoria-logs`: the service is
+  `capabilities-controller`, and the line has the path, the way, the address of the caller, the status and
+  the reason, and never the signature, the token or the body.
+- The gate reads the secret of a signature from the project's Secret, and keeps it for 30 seconds. It has the
+  right to in a project that is claimed in Git and runs workloads, and in no other.
 
 **What runs.** `spec.template` is a standard pod template, as in a Deployment. Agent Substrate runs
 part of what a pod can have, so only these fields are allowed:
