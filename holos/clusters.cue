@@ -215,6 +215,13 @@ import (
 		}
 	}
 
+	// programIssuers are the issuers whose tokens a path of a Workload may take from
+	// a program that is no person (docs/project-capabilities.md, Programs), such as
+	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
+	// cluster's own is not in the list: a token of it counts in the project of its
+	// pod alone.
+	programIssuers: [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"]
+
 	// models are the model providers of model-access, by name, and the projects
 	// that may use each, with the models that each may use. The key of a provider is a
 	// Secret of the platform's (AgentGateway.providers), and no project gets it.
@@ -2641,6 +2648,8 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 			temporal: provider:                "temporal"
 		}
+		// The jobs of GitHub Actions. A path names the repositories that it takes.
+		programIssuers: ["https://token.actions.githubusercontent.com"]
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
