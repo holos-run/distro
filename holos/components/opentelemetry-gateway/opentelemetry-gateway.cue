@@ -30,7 +30,8 @@ import (
 //     would make it send the same again.
 //
 // The token is known only until a batch is made, so nothing before the exporters may
-// batch.
+// batch. Nor may anything after it: a store that refuses one sample of a request
+// can leave out the rest, so no request holds the records of two projects.
 //
 // It is a Deployment of its own, and not a port of opentelemetry-collector's
 // DaemonSet. That one runs as root and has every project's log on its node, and
@@ -38,13 +39,26 @@ import (
 // also a component of its own, since the keys come from telemetry-reader, which
 // syncs after opentelemetry-collector.
 //
-// No store keeps metrics or traces of projects yet. Until one does, the records end
-// in a count of them for each project, which the platform's Prometheus reads.
+// The metrics go to the Prometheus of the projects (Monitoring.projects), which
+// lets this program alone write, on a cluster that has it. No store keeps traces of
+// projects yet. The records of both are counted for each project too, for the
+// platform's Prometheus.
+//
+// Prometheus' label job is <project>/<app>, made of what this wrote on the resource,
+// and takes the place of a label job that the app put on a data point. A metric
+// whose values are differences and not sums (delta) is not kept.
 let G = Monitoring.gateway
 let NS = G.namespace
 let Conf = "/etc/opentelemetry-gateway"
 let Keys = "/etc/token-keys"
 let K = TelemetryReader.keys.files
+let CA = "/etc/private-ca"
+let P = Monitoring.projects
+
+// Labels are the most labels that an app may put on a data point, and Long the most
+// bytes in the value of one. What is over is cut, since each is kept with the series.
+let Labels = 30
+let Long = 1024
 
 // The two issuers of tokens.
 let Kubernetes = Cluster.serviceAccountIssuer
@@ -189,7 +203,11 @@ let Config = {
 			}]
 			metric_statements: [ClaimResource, ClaimScope, {
 				context: "datapoint"
-				statements: (Delete & {AT: "datapoint", FIELDS: list.Concat([Own, Never])}).out
+				statements: [
+					for S in (Delete & {AT: "datapoint", FIELDS: list.Concat([Own, Never])}).out {S},
+					"limit(datapoint.attributes, \(Labels), [])",
+					"truncate_all(datapoint.attributes, \(Long))",
+				]
 			}, {
 				context: "exemplar"
 				statements: (Delete & {AT: "exemplar", KEY: "filtered_attributes", FIELDS: list.Concat([Own, ["user.id"]])}).out
@@ -221,8 +239,8 @@ let Config = {
 		"filter/proven": {
 			error_mode: "propagate"
 			let Unproven = ["resource.attributes[\"holos.project\"] == nil"]
-			traces: span:       Unproven
-			metrics: datapoint: Unproven
+			traces: span: Unproven
+			metrics: datapoint: list.Concat([Unproven, [for S in Cluster.monitoring.projects.stopped {"resource.attributes[\"holos.project\"] == \(json.Marshal(S))"}]])
 		}
 		// The rest of a sender's resource would be labels of the counts, such as
 		// instance, and each new value a series of the platform's Prometheus.
@@ -256,9 +274,24 @@ let Config = {
 		}
 	}
 
-	exporters: prometheus: {
-		endpoint:          "0.0.0.0:\(G.ports.counts)"
-		metric_expiration: "1h"
+	exporters: {
+		prometheus: {
+			endpoint:          "0.0.0.0:\(G.ports.counts)"
+			metric_expiration: "1h"
+		}
+		if P.enabled {
+			prometheus_remote_write: {
+				http: {
+					endpoint: "https://\(P.host):\(P.port)/api/v1/write"
+					tls: ca_file: "\(CA)/\(PrivateCA.bundleKey)"
+				}
+				// Requests that wait in memory while the store does not answer.
+				remote_write_queue: queue_size: 1000
+				// It would be one more series for each app and each start of it,
+				// with whatever the sender said of itself.
+				target_info: enabled: false
+			}
+		}
 	}
 
 	service: {
@@ -269,8 +302,12 @@ let Config = {
 				processors: ["memory_limiter", "transform/claim", "k8s_attributes", "transform/project", "filter/proven"]
 				exporters: ["count"]
 			}
-			traces:  Proven
-			metrics: Proven
+			traces: Proven
+			metrics: {
+				receivers:  Proven.receivers
+				processors: Proven.processors
+				exporters: list.Concat([Proven.exporters, [if P.enabled {"prometheus_remote_write"}]])
+			}
 			"metrics/counts": {
 				receivers: ["count"]
 				processors: ["batch", "transform/counts", "delta_to_cumulative"]
@@ -343,7 +380,7 @@ holos: spec: tasks: {if Cluster.pins.openTelemetryCollector != _|_ {(#ResourcesT
 							image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:\(Pin.version)@\(Pin.digest)"
 							args: ["--config=\(Conf)/config.yaml"]
 							env: [{name: "GOMEMLIMIT", value: "400MiB"}]
-							ports: [for N, P in G.ports {name: N, containerPort: P}]
+							ports: [for N, PORT in G.ports {name: N, containerPort: PORT}]
 							readinessProbe: httpGet: {path: "/", port: "health"}
 							resources: {
 								requests: {cpu: "50m", memory: "128Mi"}
@@ -359,6 +396,7 @@ holos: spec: tasks: {if Cluster.pins.openTelemetryCollector != _|_ {(#ResourcesT
 								// A directory, so that the kubelet changes the files in
 								// place, and the collector reads them again.
 								{name: "keys", mountPath: Keys, readOnly: true},
+								if P.enabled {name: "private-ca", mountPath: CA, readOnly: true},
 							]
 						}]
 						volumes: [
@@ -370,6 +408,10 @@ holos: spec: tasks: {if Cluster.pins.openTelemetryCollector != _|_ {(#ResourcesT
 									{key: K.kubernetes, path: K.kubernetes},
 									if Takes.substrate {key: K.actors, path: K.actors},
 								]
+							}},
+							if P.enabled {name: "private-ca", configMap: {
+								name: PrivateCA.bundle
+								items: [{key: PrivateCA.bundleKey, path: PrivateCA.bundleKey}]
 							}},
 						]
 					}

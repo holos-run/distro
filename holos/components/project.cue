@@ -218,6 +218,7 @@ Projects: {
 			Capabilities.projects.namespace,
 			Capabilities.temporal.namespace,
 			Capabilities.temporal.workers.namespace,
+			Capabilities.access.namespace,
 			ToolHive.operator.namespace,
 			Kargo.systemNamespace,
 			Kargo.sharedNamespace,

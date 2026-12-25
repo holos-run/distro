@@ -52,6 +52,33 @@ spec:
               resources:
                 - holosagents
             - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - servicemonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - podmonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - prometheusrules
+            - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:
                 - '*'
@@ -123,6 +150,42 @@ spec:
                 - UPDATE
               resources:
                 - modelaccesses
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - agents
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - agenttemplates
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - harnesses
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - modelconfigs
     paramKind:
         apiVersion: console.holos.run/v1alpha1
         kind: ProjectRoot

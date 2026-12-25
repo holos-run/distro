@@ -88,7 +88,7 @@ let Problems = [if R.sites.enabled && !PlatformController.atespaces.enabled {"th
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
-	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources}).tasks}
+	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules}).tasks}
 }
 
 _Resources: #Resources & {
@@ -135,6 +135,12 @@ _Resources: #Resources & {
 					// (ProjectRoot.limits), which only the platform broker
 					// writes, and none on create.
 					(R.limits.field): #"map[string]integer | description="The limits that the project's owners raised above the platform's default, each a whole number by its name in the ResourceQuota: millicores of requests.cpu, MiB of memory and storage, and a count of the others. The platform's maximum always wins. Set by the platform broker alone, from the console.""#
+					// Where a production project comes from (Production), which
+					// only the platform broker writes, once, and none on create.
+					// The cluster's productionProjects win over it. The Namespace
+					// carries it as an annotation.
+					if Production.enabled {(Production.field): #"string | pattern="\#(Production.pattern)" description="Makes the project production: the repository, the branch and the path that it syncs from, with a space between them. Set once by the platform broker alone. Only the platform's Git repository ends it.""#}
+
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
 					(R.release.releasedAt): #"string | pattern="\#(R.release.timePattern)" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt.""#
@@ -189,6 +195,14 @@ _Resources: #Resources & {
 								// The hosts its owners approved, for the policy
 								// outside-hosts.
 								(R.approvedHosts.annotation): "${schema.spec.?\(R.approvedHosts.field).orValue([]).join(',')}"
+
+								// What makes it production (Production): what Git
+								// says, or else the root. Empty for one that is not.
+								if Production.enabled {
+									let InGit = {for N, P in Cluster.productionProjects {(N): [if P.repository == _|_ {""}, (Production.#Request & {in: P}).out][0]}}
+									let Asked = "schema.spec.?\(Production.field).orValue('')"
+									(Production.annotation): [if len(InGit) == 0 {"${\(Asked)}"}, "${\(json.Marshal(InGit))[?schema.metadata.name].orValue(\(Asked))}"][0]
+								}
 
 								// Before the atespace on the way down: a
 								// deleted StaticSite holds the Namespace until
@@ -451,8 +465,8 @@ _Resources: #Resources & {
 							name:      R.names.quota
 							namespace: NS
 							annotations: {
-								"holos.run/description": "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
-								"holos.run/ask":         "An owner of the project raises a limit on the project's page in the Holos console, or with Claude, up to \(strings.Join([for FIGURE, MAX in Cluster.claimQuota.max {"\(FIGURE) \(MAX)"}], ", ")). For more, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
+								"holos.run/description":  "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
+								"holos.run/ask":          "An owner of the project raises a limit on the project's page in the Holos console, or with Claude, up to \(strings.Join([for FIGURE, MAX in Cluster.claimQuota.max {"\(FIGURE) \(MAX)"}], ", ")). For more, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
 								"holos.run/restore-room": R.quota.room
 								// After the LimitRange, so no pod is admitted
 								// under the quota without its defaults.
@@ -1021,7 +1035,8 @@ _Resources: #Resources & {
 	//     (ProjectRoot.details), what its owners enabled
 	//     (ProjectRoot.enabledCapabilities), the hosts they approved
 	//     (ProjectRoot.approvedHosts), the limits they raised
-	//     (ProjectRoot.limits), and its release fields
+	//     (ProjectRoot.limits), what makes it production, once
+	//     (Production.field), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -1051,7 +1066,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, R.limits.field]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, R.limits.field, if Production.enabled {Production.field}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1162,7 +1177,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits\([if Production.enabled {", production source"}, ""][0]) and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1199,6 +1214,13 @@ _Resources: #Resources & {
 				message:           "Each limit of a \(R.kind) is a number of 1 or more, by a name of the ResourceQuota."
 				messageExpression: "'The limit ' + \(Limits).filter(k, \(Bad))[0] + ' of ' + variables.what + ' is not a number of 1 or more, by a name of the ResourceQuota.'"
 				reason:            "Invalid"
+			},
+			if Production.enabled {
+				let F = Production.field
+				expression:        "request.operation != 'UPDATE' || variables.status || !('\(F)' in oldObject.spec) || object.spec.?\(F) == oldObject.spec.?\(F)"
+				message:           "The production source of a \(R.kind) is set once. Only the platform's Git repository ends it."
+				messageExpression: "variables.what + ' is production from ' + oldObject.spec.\(F) + ', which is set once: only the platform\\'s Git repository ends or changes it (productionProjects).'"
+				reason:            "Forbidden"
 			},
 			// Each list, then between the lists: one search of every member
 			// among all of them, at the most a root holds, is more than the

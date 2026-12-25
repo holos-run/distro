@@ -28,7 +28,8 @@ import (
 //     (Harnesses). A project claimed in Git that opts in with kagent: true has all
 //     of these from Git already (Kagent.claims), so the kit leaves it out.
 //   - The entry in listConfigMap: the project, with the groups whose members may
-//     use its agents, its owners and its editors. The controller reads the list
+//     change its agents, its owners and its editors, and the group that may only
+//     talk to them, its viewers (pins.kagent.viewers). The controller reads the list
 //     again when it changes, without a restart, and adds the groups to its
 //     authorizer (pins.kagent.liveNamespaces). A released project stays on the
 //     list with no groups.
@@ -46,11 +47,14 @@ Kagent: {
 		capability:    "agents"
 		role:          "\(Kagent.release)-controller-project"
 		listConfigMap: "\(Kagent.release)-namespaces"
-		// kinds are the kinds of the capability.
+		// kinds are the kinds of the capability that kagent's page writes too. A Harness
+		// is the third (written): it runs an image, so a person writes it with their own
+		// rights, and not with the controller's.
 		kinds: {
 			group:   "api.kagent.dev"
 			version: "v1alpha3"
 			resources: ["agents", "agenttemplates"]
+			written: [for R in resources {R}, "harnesses"]
 		}
 
 		if enabled {
@@ -74,6 +78,26 @@ Kagent: {
 				_claimsMayUseIt: "the claims \(json.Marshal(Off)) of cluster \(Cluster.name) have kagent: true, and the capability \(capability) is not available to them and enabled for them (providers.holosAPI.capabilities, clusters.cue)"
 			}
 		}
+	}
+}
+
+// The rules of the kinds (components/kagent/agents.cue) are where projects.enabled is.
+// A cluster that offers the capability without them would let a claim sync the kinds
+// with no rule (#ProjectKinds).
+Kagent: projects: _offered: "the capability agents is offered only with its rules"
+if !Kagent.projects.enabled && Takes.kagent if Cluster.providers.holosAPI.capabilities[Kagent.projects.capability] != _|_ {
+	Kagent: projects: _offered: "cluster \(Cluster.name) offers the capability \(Kagent.projects.capability) and does not set agents.workers, without which it has no rules (clusters.cue)"
+}
+
+// Argo CD may write them in a project of the console too, from a repository of the
+// project's (GitKinds), since the rules hold it as they hold a person. They are no
+// contract kinds (Contracts): an editor writes an agent as an owner does.
+if Kagent.projects.enabled {
+	for KIND, R in {Agent: "agents", AgentTemplate: "agenttemplates", Harness: "harnesses"} {
+		GitKinds: "\(Kagent.projects.kinds.group)/\(R)": {group: Kagent.projects.kinds.group, resource: R, kind: KIND}
+	}
+	if ModelConfigs.enabled {
+		GitKinds: "\(ModelConfigs.resource.group)/\(ModelConfigs.resource.resource)": {ModelConfigs.resource, kind: "ModelConfig"}
 	}
 }
 
@@ -179,7 +203,7 @@ if Kagent.projects.enabled {
 			name:      P.listConfigMap
 			key:       "namespaces.yaml"
 			field:     "namespaces"
-			value: [for ROLE in K.claimRoles {(#ProjectRoleGroupPath & {project: Project, role: ROLE}).claim}]
+			value: (K.#Grants & {project: Project}).out
 			released: []
 		}
 	}

@@ -3,7 +3,7 @@ kind: ResourceQuota
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-1"
-        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/capability-lab.cue, up to requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
+        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/capability-lab.cue, up to requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
         holos.run/description: The quota claim capability-lab asks for on cluster marina (quota, projects/capability-lab.cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
         holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
     labels:
@@ -12,8 +12,12 @@ metadata:
     namespace: capability-lab
 spec:
     hard:
+        count/agents.api.kagent.dev: "10"
         count/bucketclaims.objectstorage.k8s.io: "5"
         count/clusters.postgresql.cnpg.io: "7"
+        count/podmonitors.monitoring.coreos.com: "5"
+        count/prometheusrules.monitoring.coreos.com: "5"
+        count/servicemonitors.monitoring.coreos.com: "5"
         count/workloads.capabilities.holos.run: "30"
         limits.memory: 10Gi
         pods: "22"

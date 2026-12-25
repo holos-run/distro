@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+    name: capabilities-projects-production
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: capabilities-projects-production
+subjects:
+    - kind: ServiceAccount
+      name: capabilities-projects
+      namespace: capabilities-projects

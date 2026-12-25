@@ -198,10 +198,12 @@ RenderWorker: {
 		// The memory request is what a render uses at its peak, 3 to 4 GiB,
 		// so the scheduler never puts on a node more renders than it has
 		// memory for: with 1Gi, four went to one 16 GiB node, which ran out
-		// and stopped answering (2026-12-22).
+		// and stopped answering (2026-12-22). The limit leaves room for a
+		// module that grows: at 6Gi most renders were killed (2026-12-25),
+		// and a killed Job says only that it failed with no message.
 		resources: {
 			requests: {cpu: "1", memory: "4Gi"}
-			limits: memory: "6Gi"
+			limits: memory: "10Gi"
 		}
 		// A render that runs longer is killed, its pod with it.
 		deadline: 2400

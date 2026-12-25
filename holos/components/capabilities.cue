@@ -37,12 +37,14 @@ Capabilities: {
 	// program that names an actor's app or agent (CallerLookup), that of
 	// the program that makes Temporal namespaces (capabilities-temporal.cue),
 	// that of the program that runs the projects' workers (the same file),
-	// and that of the one that opens the hosts outside the cluster
-	// (outside-hosts-network.cue).
+	// that of the one that opens the hosts outside the cluster
+	// (outside-hosts-network.cue), and that of the one that holds the callers
+	// of projects (project-access.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
 	let Hosts = Capabilities.hosts
+	let Access = Capabilities.access
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -70,6 +72,9 @@ Capabilities: {
 			// The program that stands before the count of the projects' daily budgets for
 			// models, and gives the words of a refusal. Nothing runs it yet.
 			budgets: "model-budgets"
+			// The program that holds who may call a project, and from where
+			// (project-access.cue).
+			access: "capabilities-access"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -95,6 +100,9 @@ Capabilities: {
 			if rendered && Namespaces.enabled {
 				temporal:        Namespaces.namespace
 				temporalWorkers: Namespaces.workers.namespace
+			}
+			if rendered && Access.enabled {
+				"access": Access.namespace
 			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace
@@ -129,6 +137,10 @@ Capabilities: {
 	//     Each claim in atespaces names principal as an editor of its atespace
 	//     (components/project), and the router's allowed list has spiffeID
 	//     (components/substrate).
+	//   - It reads how a workload connects to the kinds of others, such as
+	//     CloudNativePG's Cluster, from the entries of the platform's map that say
+	//     it (Provides, components/provides.cue), as a file that the component
+	//     makes, with the right to get those kinds.
 	//   - logs: the workloads' logs, an API of the cluster that the API server
 	//     passes on (an APIService), so a member reads them with their own
 	//     rights in the project, and the certificate it serves

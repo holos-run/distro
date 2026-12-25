@@ -42,8 +42,7 @@ kubectl -n my-project wait cluster.postgresql.cnpg.io/my-db --for=condition=Read
   also has the CA's private key, so mount `ca.crt` alone.
 - The label `provides.holos.run/postgres` is on each server. The platform sets it.
 
-Only pods of the project reach it. A `Workload` cannot take a connection to a `Cluster` yet:
-give it a `Database` (the capability `databases`), or run the app as a Deployment.
+Only pods and `Workload`s of the project reach it.
 
 ## Connect from a Deployment
 
@@ -84,6 +83,59 @@ spec:
             secretName: my-db-ca
             items: [{key: ca.crt, path: ca.crt}]
 ```
+
+## Connect from a Workload
+
+A `Workload` (the capability `workloads`) names the server in `connections`, and the platform finds
+the host, the port and the login:
+
+```yaml
+apiVersion: capabilities.holos.run/v1alpha1
+kind: Workload
+metadata:
+  name: my-app
+  namespace: my-project
+spec:
+  connections:
+    - name: db
+      source: {kind: Cluster, name: my-db}
+  template:
+    spec:
+      containers:
+        - name: app
+          image: IMAGE
+          command: ["sh", "-c", "printf %s \"$DB_CA\" > /tmp/ca.crt && psql -c 'select current_user' && sleep infinity"]
+          env:
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLNEGOTIATION, value: direct}
+            - {name: PGSSLROOTCERT, value: /tmp/ca.crt}
+            - {name: PGHOST, value: $(DB_HOST)}
+            - {name: PGPORT, value: $(DB_PORT)}
+            - {name: PGDATABASE, value: $(DB_DATABASE)}
+            - {name: PGUSER, value: $(DB_USERNAME)}
+            - {name: PGPASSWORD, value: $(DB_PASSWORD)}
+            - {name: DB_CA, value: $(DB_CA_CRT)}
+          resources:
+            limits: {cpu: 100m, memory: 128Mi}
+```
+
+- The names begin with that of the connection, in capitals. They are `$(DB_HOST)`, `$(DB_PORT)`, `$(DB_DATABASE)`,
+  `$(DB_USERNAME)`, `$(DB_PASSWORD)` and `$(DB_CA_CRT)`. There is no URI: the one in the Secret has a
+  host that a `Workload` cannot find.
+- A `Workload` cannot mount a Secret, so the command writes the certificate to a file.
+- TLS has to begin with the first byte: `sslnegotiation=direct`, which needs libpq 17 or later. A driver
+  without it cannot connect from a `Workload`.
+- The login is that of `my-db-app`, or of the Secret that `bootstrap` names. For another login (below),
+  take the user and the password from its Secret, and the rest from the connection:
+
+```yaml
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: my-db-writer, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: my-db-writer, key: password}}
+```
+
+- The `Workload` waits until the server is ready, and its `.status.message` says what is wrong.
 
 ## Add a login that writes data and cannot change the schema
 

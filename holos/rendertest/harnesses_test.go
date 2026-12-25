@@ -212,8 +212,7 @@ func TestHarnessEntryRefused(t *testing.T) {
 }
 
 // TestHarnessWarnings checks what the render warns of: an Agent in a claim's
-// own manifests on a harness that the claim cannot use. The test puts Agent
-// and Harness on the claims' list of kinds, which they are not on yet.
+// own manifests on a harness that the claim cannot use.
 func TestHarnessWarnings(t *testing.T) {
 	needsCue(t)
 	agent := func(name, harness string) string {
@@ -222,10 +221,6 @@ func TestHarnessWarnings(t *testing.T) {
 	dir := module(t, map[string]string{
 		"zz_harness.cue": acmeHarness + `
 Harnesses: entries: claude: enabled: false
-#ProjectKinds: {
-	Agent: group:   "api.kagent.dev"
-	Harness: group: "api.kagent.dev"
-}
 `,
 		"projects/sample/zz-agents.yaml": strings.Join([]string{
 			agent("fine", "kagent"), agent("off", "claude"), agent("gone", "old"), agent("other", "acme"), agent("own", "mine"),
@@ -369,10 +364,16 @@ func TestNoHarnessByName(t *testing.T) {
 				continue
 			}
 			policies++
+			// A Harness of a project's own is of the one type whose image is the
+			// project's, whatever is in the list.
+			own := strings.HasSuffix(path, "validatingadmissionpolicy-capability-agents-harnesses.api.kagent.dev.yaml")
 			for _, list := range []string{"validations", "variables", "matchConditions", "mutations"} {
 				rules, _ := field(spec, list).([]any)
 				for _, r := range rules {
 					expression, _ := field(r, "expression").(string)
+					if own {
+						expression = regexp.MustCompile(`["']byo["']`).ReplaceAllString(expression, "")
+					}
 					if word := quoted.FindString(strings.ReplaceAll(expression, generated, "")); word != "" {
 						t.Errorf("%s compares with the harness %s: %s", path, word, expression)
 					}

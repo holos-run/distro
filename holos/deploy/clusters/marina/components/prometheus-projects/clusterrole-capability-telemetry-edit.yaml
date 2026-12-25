@@ -1,0 +1,38 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.authorization.k8s.io/aggregate-to-admin: "true"
+        rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    name: capability-telemetry-edit
+rules:
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - servicemonitors
+      verbs:
+        - create
+        - delete
+        - deletecollection
+        - patch
+        - update
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - podmonitors
+      verbs:
+        - create
+        - delete
+        - deletecollection
+        - patch
+        - update
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - prometheusrules
+      verbs:
+        - create
+        - delete
+        - deletecollection
+        - patch
+        - update

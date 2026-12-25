@@ -319,6 +319,68 @@ import (
 
 #DeniedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
+// #ProjectAccess is who may call the projects of a cluster, and from which
+// addresses their names can be reached (#Cluster.projectAccess, clusters.cue;
+// docs/project-access.md). The lists of the cluster hold for every project, and
+// projects adds those of one. capabilities-access writes them as policies of the
+// mesh, so a cluster with a list pins its image (pins.capabilities.access).
+//
+//   - callers are apps of other projects. A denied one is refused whatever an
+//     owner of the called project allows. An allowed one may call one service.
+//   - addresses are blocks of the addresses of clients at the ingress Gateway. A
+//     project with an allow list is closed to every other address, and one with no
+//     list is open to all that can reach the Gateway.
+//   - widest is the widest block that an owner may allow in the console, as the
+//     least length of its prefix. Nothing reads it yet
+//     (owners-set-callers-in-the-console-and-the-connectors).
+#ProjectAccess: {
+	#AccessLists
+	widest: {
+		ipv4: int & >=1 & <=32 | *20
+		ipv6: int & >=1 & <=128 | *48
+	}
+	projects: [_#ProjectName]: {
+		#AccessLists
+		widest?: {
+			ipv4?: int & >=1 & <=32
+			ipv6?: int & >=1 & <=128
+		}
+	}
+}
+
+#AccessLists: {
+	callers: {
+		allow: [...#AllowedCaller]
+		deny: [...#DeniedCaller]
+	}
+	addresses: {
+		allow: [...#AddressBlock]
+		deny: [...#AddressBlock]
+	}
+}
+
+_#ProjectName: =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+_#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.][a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"
+
+// #AllowedCaller is one app and one service. The pods that name no ServiceAccount
+// share default, so it stands for no app.
+#AllowedCaller: {
+	project!:        _#ProjectName
+	serviceAccount!: _#AccountName & !="default"
+	service!:        _#ProjectName
+}
+
+// #DeniedCaller is every app of the project without a ServiceAccount, and is
+// refused at the whole called project without a service.
+#DeniedCaller: {
+	project!:        _#ProjectName
+	serviceAccount?: _#AccountName
+	service?:        _#ProjectName
+}
+
+// #AddressBlock is a block of IPv4 or IPv6 addresses, such as 192.0.2.0/24.
+#AddressBlock: net.IPCIDR & string
+
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
 // adding a cluster starts with a new entry here (README.md, "Adding a
@@ -538,6 +600,11 @@ import (
 	// components/outside-hosts.cue).
 	outsideHosts: #OutsideHosts
 
+	// projectAccess are the apps that may and may not call a project's services,
+	// and the addresses from which a project's names can be reached
+	// (docs/project-access.md).
+	projectAccess: #ProjectAccess
+
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of
 	// the person who reads them, or "*" alone for every project
@@ -572,6 +639,22 @@ import (
 		if sandboxClass == "gvisor" && sizing.gvisorWorkerMemory != _|_ {
 			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
 		}
+	}
+	// limits are how large an agent may be, in each project of the cluster
+	// (components/kagent/agents.cue): the characters of its instructions and of a
+	// description, and the entries of its list of tools. All of them go to the model
+	// at each step, and kagent's one controller holds them for every project. How many
+	// agents a project may have is in claimQuota. gitSources are the starts of the
+	// addresses of the Git repositories that skills and plugins may come from: what is
+	// there tells an agent what to do, so name only owners whom the platform team
+	// trusts. With none, a skill comes from an image alone, whose starts are a
+	// Workload's (capabilities.limits.workload). The host has to be open for the
+	// project too (outsideHosts).
+	agents?: limits: {
+		systemPrompt: int & >=1 | *32768
+		description:  int & >=1 | *1024
+		tools:        int & >=1 & <=50 | *20
+		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
 	}
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
@@ -761,6 +844,18 @@ import (
 	// cmd/project-callers, let in what has to stay (README.md, A project is
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
+
+	// productionProjects are the projects claimed in the console that are
+	// production, by name, each with the repository, branch and path that it
+	// syncs from (docs/production.md). A claim in Git says it in its own file
+	// (#Project.production). false says that the project is not production,
+	// whatever its root says: that is how Git ends a mark that was set in the
+	// console.
+	productionProjects: [=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]: false | (proj.#Production & {repository: string, ...})
+	_productionProjects: "marks projects, where it names production projects"
+	if len(productionProjects) > 0 && (len(projectRepositories) == 0 || [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0]) {
+		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
+	}
 
 	// projectRepositories are the GitHub repositories that the owners of a
 	// project may connect, so that Argo CD syncs the project's resources from
@@ -1019,6 +1114,15 @@ import (
 		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
 	}
 
+	// A cluster that names prometheus-projects names kube-prometheus-stack, whose
+	// operator runs it, and telemetry-reader, by which a project reads it, and with
+	// that holos-api, whose Capability says who may write a monitor
+	// (Monitoring.projects, components/monitoring.cue).
+	_projectMetrics: "names prometheus-projects with kube-prometheus-stack and telemetry-reader"
+	if list.Contains(components, "prometheus-projects") for C in ["kube-prometheus-stack", "telemetry-reader"] if !list.Contains(components, C) {
+		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -1093,13 +1197,19 @@ import (
 	//     in the platform's management project, which the platform team makes
 	//     through the secrets manager (SecretsManager.platform), and the key in
 	//     it. With no receiver the alerts still fire, and Alertmanager lists
-	//     them, but nobody is told (docs/capabilities/monitoring.md).
+	//     them, but nobody is told (docs/foundation/monitoring.md).
 	//   - logs is VictoriaLogs: how many days of logs it keeps, the size of its
 	//     volume, on the default class, and its memory. It drops its oldest days
 	//     before the days are up when they fill 80% of the volume. All projects
 	//     share the volume, so one that writes far too much shortens what is kept
 	//     of the others. It never drops the last two days, and stores nothing
 	//     when those alone fill the volume.
+	//   - projects is the Prometheus of the projects, on a cluster that names
+	//     prometheus-projects, with the settings of metrics. All projects share it.
+	//     An alert says when it holds more series than its memory is for
+	//     (Monitoring.projects.many). stopped are projects whose metrics are not
+	//     taken, scraped or sent, until the platform team takes them off the list:
+	//     for one that sends so many that the others' would be lost.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -1108,6 +1218,15 @@ import (
 				request: #MemoryQuantity | *"2Gi"
 				limit:   #MemoryQuantity | *"4Gi"
 			}
+		}
+		projects: {
+			retentionDays: int & >=1 | *15
+			volumeSize:    =~"^[1-9][0-9]+Gi$" | *"10Gi"
+			memory: {
+				request: #MemoryQuantity | *"512Mi"
+				limit:   #MemoryQuantity | *"2Gi"
+			}
+			stopped: [...proj.#Name]
 		}
 		alerts: {
 			volumeSize: #MemoryQuantity | *"1Gi"
@@ -1799,24 +1918,32 @@ import (
 			pods:              _ | *20
 			// Three databases of the largest size
 			// (capabilities.limits.database).
-			"requests.storage":                        _ | *"60Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *3
-			"count/bucketclaims.objectstorage.k8s.io": _ | *5
-			"count/workloads.capabilities.holos.run":  _ | *10
+			"requests.storage":                            _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *3
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *5
+			"count/workloads.capabilities.holos.run":      _ | *10
+			"count/agents.api.kagent.dev":                 _ | *10
+			"count/servicemonitors.monitoring.coreos.com": _ | *5
+			"count/podmonitors.monitoring.coreos.com":     _ | *5
+			"count/prometheusrules.monitoring.coreos.com": _ | *5
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":                            _ | *"4"
-			"requests.memory":                         _ | *"8Gi"
-			"limits.memory":                           _ | *"16Gi"
-			pods:                                      _ | *50
-			"requests.storage":                        _ | *"200Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *10
-			"count/bucketclaims.objectstorage.k8s.io": _ | *20
-			"count/workloads.capabilities.holos.run":  _ | *40
+			"requests.cpu":                                _ | *"4"
+			"requests.memory":                             _ | *"8Gi"
+			"limits.memory":                               _ | *"16Gi"
+			pods:                                          _ | *50
+			"requests.storage":                            _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *10
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *20
+			"count/workloads.capabilities.holos.run":      _ | *40
+			"count/agents.api.kagent.dev":                 _ | *40
+			"count/servicemonitors.monitoring.coreos.com": _ | *10
+			"count/podmonitors.monitoring.coreos.com":     _ | *10
+			"count/prometheusrules.monitoring.coreos.com": _ | *10
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2199,6 +2326,8 @@ clusters: marina: {
 		// How a project's apps and agents send theirs
 		// (components/opentelemetry-gateway).
 		"opentelemetry-gateway",
+		// The metrics of the projects (components/prometheus-projects).
+		"prometheus-projects",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2287,12 +2416,13 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
-	// Agents (docs/project-agents.md), limited to the project of the console that they
-	// are tried in, and off by default, so an owner turns them on. tax-assistant has
+	// Agents (docs/project-agents.md), limited to the projects of the console that they
+	// are tried in, and off by default, so an owner turns them on. agents-first-try is
+	// claimed anew for each try of the instructions, and released after it. tax-assistant has
 	// its agents from Git, and needs the capability to change one.
 	providers: holosAPI: capabilities: agents: _Agents & {
 		access: "Limited"
-		projects: ["static-site-testing", "tax-assistant"]
+		projects: ["agents-first-try", "static-site-testing", "tax-assistant"]
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
@@ -2307,6 +2437,7 @@ clusters: marina: {
 	}
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
+	agents: limits: gitSources: ["https://github.com/holos-run/"]
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, and to tax-assistant, whose previews of Onyx use them all
@@ -2324,7 +2455,7 @@ clusters: marina: {
 					// of the console, so Temporal is tried there too, and so is Argo CD's
 					// sync of a connected repository. It can run no preview
 					// (Capabilities.repositories, projects).
-					projects: ["capability-lab", if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2340,7 +2471,8 @@ clusters: marina: {
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
-				// The project of the staging console that tries agents.
+				// The projects of the staging console that try agents.
+				"agents-first-try": ["claude-haiku-5-5"]
 				"static-site-testing": ["claude-haiku-5-5"]
 				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
 				// that work its developers' items (docs/item-agent.md): kagent's Claude
@@ -2809,24 +2941,32 @@ clusters: tidepool: {
 	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
-			"requests.cpu":                            "1"
-			"requests.memory":                         "256Mi"
-			"limits.memory":                           "1Gi"
-			pods:                                      10
-			"requests.storage":                        "10Gi"
-			"count/clusters.postgresql.cnpg.io":       1
-			"count/bucketclaims.objectstorage.k8s.io": 2
-			"count/workloads.capabilities.holos.run":  2
+			"requests.cpu":                                "1"
+			"requests.memory":                             "256Mi"
+			"limits.memory":                               "1Gi"
+			pods:                                          10
+			"requests.storage":                            "10Gi"
+			"count/clusters.postgresql.cnpg.io":           1
+			"count/bucketclaims.objectstorage.k8s.io":     2
+			"count/workloads.capabilities.holos.run":      2
+			"count/agents.api.kagent.dev":                 2
+			"count/servicemonitors.monitoring.coreos.com": 2
+			"count/podmonitors.monitoring.coreos.com":     2
+			"count/prometheusrules.monitoring.coreos.com": 2
 		}
 		max: {
-			"requests.cpu":                            "2"
-			"requests.memory":                         "512Mi"
-			"limits.memory":                           "1536Mi"
-			pods:                                      20
-			"requests.storage":                        "20Gi"
-			"count/clusters.postgresql.cnpg.io":       2
-			"count/bucketclaims.objectstorage.k8s.io": 5
-			"count/workloads.capabilities.holos.run":  4
+			"requests.cpu":                                "2"
+			"requests.memory":                             "512Mi"
+			"limits.memory":                               "1536Mi"
+			pods:                                          20
+			"requests.storage":                            "20Gi"
+			"count/clusters.postgresql.cnpg.io":           2
+			"count/bucketclaims.objectstorage.k8s.io":     5
+			"count/workloads.capabilities.holos.run":      4
+			"count/agents.api.kagent.dev":                 4
+			"count/servicemonitors.monitoring.coreos.com": 5
+			"count/podmonitors.monitoring.coreos.com":     5
+			"count/prometheusrules.monitoring.coreos.com": 5
 		}
 		// A small database, since the worker has no room for more.
 		restore: {

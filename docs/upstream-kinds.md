@@ -23,7 +23,7 @@ each kind that a project may write comes with rules.
 | `#CapabilityAdmission` | Holds a project that may not use the capability | `holos/components/capability-admission.cue` |
 | `rules`, of the shape `#KindRules` | Say what a project may write in the kind | `holos/components/kind-rules.cue` |
 | The project roles | Let owners and editors write the kind, and viewers read it | The same `#CapabilityAdmission`, for each kind with rules |
-| The Git lists | Let a project keep the object in its repository | `#ProjectKinds` in `holos/manifests.cue`, and `Contracts` |
+| The Git lists | Let a project keep the object in its repository | `#ProjectKinds` in `holos/manifests.cue`, and `Contracts` or `GitKinds` |
 
 The rules of a kind are a `ValidatingAdmissionPolicy` of their own, named
 `capability-<capability>-<resource>.<group>`. The API server asks it at each write in a
@@ -35,7 +35,9 @@ A kind that names a host outside the cluster also goes on the cluster's lists
 
 CloudNativePG's `Cluster` and `DatabaseRole` are handed over this way, as the capability `postgres`:
 `holos/components/cloudnative-pg/postgres.cue` has the rules, `holos/postgres.cue` the words, and marina offers it. Read them as a
-whole example.
+whole example. kagent's `Agent`, `AgentTemplate` and `Harness` are the capability `agents`:
+`holos/components/kagent/agents.cue` has their rules. A project may not write kagent's `ModelProviderConfig` and
+`SandboxTemplate`, and `refused_kinds.cue` beside it is how a refusal says what to use instead.
 
 Temporal's `WorkerDeployment` is handed over too, as a second kind of the capability `temporal`.
 `holos/components/temporal-worker-controller/projects.cue` has its rules, which hold a whole pod template to the
@@ -89,6 +91,7 @@ a project may not set spec.nodeName; spec.color is required; spec.size may be at
 | `annotations`, `labels` | Those that a project may set, for each domain. Other domains are free. |
 | `checks` | What the rules above cannot say, in CEL, with a message. |
 | `exempt` | ServiceAccounts that the rules do not hold. |
+| `platforms` | The domain of annotations that mark the platform's own objects of the kind, which the rules do not hold. Only where another policy keeps everyone else from writing them. |
 
 A path starts at the top of the object. `[]` after a list stands for each element.
 `values` and `most` allow a field to be absent. Add it to `required` when its absence
@@ -149,7 +152,8 @@ refused, and nothing stops what already runs. List the objects before you make a
 
 Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
 The platform sets a project's quota in one place, `claimQuota`. It counts CloudNativePG's `Cluster`,
-COSI's `BucketClaim` and `Workload`, and all storage. To add a kind:
+COSI's `BucketClaim`, `Workload`, kagent's `Agent`, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor` and
+`PrometheusRule`, and all storage. To add a kind:
 
 1. Add the figure to `#QuotaFigures` and `#Quota` in `holos/projects/projects.cue`.
 2. Give it a default and a cap in `claimQuota` of `holos/clusters.cue`, for the garage and for tidepool. Start small.
@@ -280,6 +284,57 @@ The cluster sets the labels. A project does not write them:
    puts the labels on the kind's definition. `TestProvidesDefinitions` fails without it.
 3. Add a case to `TestProvidesLabels` for each condition.
 4. Name the label in the capability's `instructions`.
+
+### Say how to connect to it
+
+A label finds an object and does not say how to connect to it, and each kind keeps that in
+another place. The entry of the map can say it in `connect`. The controller of the workloads
+reads this as data, so a [`Workload`](project-capabilities.md#workloads-on-agent-substrate)
+takes a connection from a new kind with no change of the controller:
+
+```cue
+"widgets.example.com": {
+	component: "widgets"
+	version:   "v1"
+	labels: widget: {}
+	connect: {
+		kind:   "Widget"
+		ready:  "object.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"
+		host:   "object.status.endpoint"
+		suffix: ".widgets.example.com"
+		port:   "object.status.port"
+		tls:    "direct"
+		secret: "object.spec.login.name"
+		values: {
+			username: expr: "object.spec.user"
+			password: {key: "login", json: ["spec", "password"]}
+			"ca.crt": {secret: "object.metadata.name + '-ca'", key: "ca.crt"}
+		}
+	}
+}
+```
+
+| Field | What it says |
+| --- | --- |
+| `kind` | The kind, as a `Workload` names it in `source`. It has no group there, so no two entries may have the same one. |
+| `ready` | Whether the object can be used, as its condition says it. |
+| `host`, `port` | Where to connect. |
+| `suffix` | What the host has to end with. Without it, the host has to be a Service of the object's own namespace. |
+| `tls` | `direct` where the server takes TLS from the first byte. `none` for a server of the cluster that speaks HTTP or gRPC, leaves TLS to the mesh, and knows its caller by a token. `negotiated` is the rest, which a `Workload` cannot use. |
+| `token` | With `none` alone: the audience of that token. The egress gateway puts the app's own token in `Authorization`, over what the app sends there. |
+| `secret` | The name of the Secret with the login, in the project. |
+| `values` | What an app takes beside the host and the port: `expr`, for what is no secret, or the `key` in the login's Secret or in the one that `secret` names. `json` is the way to the value in a JSON document. |
+
+- `ready`, `host`, `port`, `secret`, `token` and `expr` are expressions in CEL. They read the object alone, and no Secret.
+  **A host never comes from a Secret**, since an owner can write every Secret of the project, and could send
+  an app to a host that nobody approved. Hold one that comes from a status with `suffix`.
+- Use the names of `values` that the label's other kinds have, so that one provider can stand in for
+  another. A Postgres has `database`, `username`, `password` and `ca.crt`.
+- Name each key alone, and never a whole Secret. The Secret with a certificate can have its private key too.
+- The controller gets the right to read the kind, one object at a time, from the same entry. A change of the map
+  starts the controller again.
+- `TestProvidesConnect` checks the expressions. Add the kind's own cases to it, one for each place that a
+  value can be in.
 
 ### Label the objects that are there
 

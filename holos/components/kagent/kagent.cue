@@ -430,8 +430,9 @@ let Values = {
 		//
 		// allowed-group, only where kagent runs a claim's agent: the
 		// platform's owners and those claims' owner and editor groups
-		// (Kagent.allowedGroups), so a user of the realm in none of them is
-		// refused at the login, a claim's viewers among them. oauth2-proxy
+		// (Kagent.allowedGroups), and their viewer groups where viewers talk to
+		// agents (Kagent.viewerRoles), so a user of the realm in none of them is
+		// refused at the login. oauth2-proxy
 		// v7.15.6 reads a session's groups from the ID token's groups claim,
 		// oidc-groups-claim's default (providers/provider_data.go,
 		// buildSessionFromClaims), for its own login, on every refresh and for
@@ -606,57 +607,20 @@ _Resources: #Resources & {
 			verbs: ["create", "update", "patch", "delete"]
 		}]
 
-		// A project's people read its harnesses and its egress policies, whose
-		// names an Agent takes. A policy has the name of a Secret at most.
-		ClusterRole: "\(K.release)-harnesses-view": {
+		// A project's people read its egress policies, whose names an Agent takes. A
+		// policy has the name of a Secret at most. The kinds that they may write are in
+		// the roles of the capability (agents.cue).
+		ClusterRole: "\(K.release)-egresspolicies-view": {
 			metadata: labels: {for A in ["admin", "edit", "view"] {"rbac.authorization.k8s.io/aggregate-to-\(A)": "true"}}
 			rules: [{
 				apiGroups: [Group]
-				resources: ["harnesses", "egresspolicies"]
+				resources: ["egresspolicies"]
 				verbs: ["get", "list", "watch"]
 			}]
 		}
 
 		// The program's right to the list, which it alone writes.
 		(#KitListRights & {list: Capabilities.projects.kits[P.capability].list}).out
-
-		// Who may write an agent, and what in it. A reference names an object of
-		// the agent's own project, since the fields for another namespace are not
-		// allowed. KRO writes the agents of the Holos API's Claude kinds. kagent's
-		// page writes as the controller, which is held as a person is.
-		(#CapabilityAdmission & {
-			capability: P.capability
-			resources: [for N in P.kinds.resources {group: Group, resource: N}]
-			contact: Cluster.providers.holosAPI.capabilities[P.capability].contact
-			let Template = {in: string, out: [for F in [
-				"description",
-				"modelConfig.name",
-				"systemPrompt",
-				"systemPromptFrom",
-				"promptTemplate",
-				"outputSchema",
-				"outputSchemaFrom",
-				"outputSchemaStrict",
-				"tools[].mcp.server.apiGroup",
-				"tools[].mcp.server.kind",
-				"tools[].mcp.server.name",
-				"tools[].mcp.tools",
-				"tools[].mcp.requireApproval",
-				"tools[].subAgent",
-			] {"\(in).\(F)"}]}
-			rules: {
-				"agents.\(Group)": {
-					version: P.kinds.version
-					allowed: list.Concat([["spec.harnessRef", "spec.egressPolicyRefs", "spec.template.ref"], (Template & {in: "spec.template.inline"}).out])
-					exempt: [KRO.admission.users.kro]
-				}
-				"agenttemplates.\(Group)": {
-					version: P.kinds.version
-					allowed: (Template & {in: "spec"}).out
-					exempt: [KRO.admission.users.kro]
-				}
-			}
-		}).out
 	}
 
 	// The route: every path of the host to oauth2-proxy, which forwards a

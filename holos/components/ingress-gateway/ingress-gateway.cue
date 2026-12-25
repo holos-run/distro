@@ -559,6 +559,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 		}
 	}
 
+	// The admission rule for the program that writes the rules on the address of
+	// the client here (project-access.cue).
+	resources: _ProjectAccess.resources
+
 	if PN.enabled {
 		resources: (#ScopedSecretStore & {
 			name:      "platform"

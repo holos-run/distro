@@ -23,6 +23,21 @@ Kagent: {
 	// ANTHROPIC_API_KEY: kagent-anthropic's in kagent's namespace.
 	modelKey: "ANTHROPIC_API_KEY"
 
+	// refused are the kinds of kagent's that no project writes, each with why, and
+	// what to use instead, as the end of a sentence. The admission policy that
+	// refuses them (components/kagent/refused_kinds.cue) and the render of a claim's
+	// own manifests (#RefusedKindReasons, manifests.cue) say it.
+	refused: {
+		ModelProviderConfig: {
+			resource: "modelproviderconfigs"
+			why:      "it holds a provider's key, and the model gateway has the keys; write a ModelConfig that points at the gateway instead, as the instructions of the capability agents say"
+		}
+		SandboxTemplate: {
+			resource: "sandboxtemplates"
+			why:      "it runs an image under no limit of the project; write a Workload of the capability workloads for a program, or a Harness for the program of an agent"
+		}
+	}
+
 	// release is the Helm release name. The chart names its objects after
 	// it, <release>-controller among them, which is the controller's
 	// ServiceAccount below.

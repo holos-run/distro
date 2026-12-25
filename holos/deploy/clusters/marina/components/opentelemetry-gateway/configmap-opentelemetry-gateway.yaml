@@ -98,6 +98,8 @@ data:
                   - delete_matching_keys(datapoint.attributes, "^client$$") where IsMap(datapoint.attributes["client"])
                   - delete_matching_keys(datapoint.attributes, "^client[.]service$$") where IsMap(datapoint.attributes["client.service"])
                   - delete_matching_keys(datapoint.attributes, "^user$$") where IsMap(datapoint.attributes["user"])
+                  - limit(datapoint.attributes, 30, [])
+                  - truncate_all(datapoint.attributes, 1024)
               - context: exemplar
                 statements:
                   - delete_matching_keys(exemplar.filtered_attributes, "^[^a-zA-Z0-9]*([hH][oO][lL][oO][sS]|[hH][oO][lL][oO][sS][^a-zA-Z0-9]+[pP][rR][oO][jJ][eE][cC][tT]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE][sS][pP][aA][cC][eE]|[cC][lL][iI][eE][nN][tT][^a-zA-Z0-9]+[sS][eE][rR][vV][iI][cC][eE][^a-zA-Z0-9]+[nN][aA][mM][eE]|[uU][sS][eE][rR][^a-zA-Z0-9]+[iI][dD])[^a-zA-Z0-9]*$$")
@@ -187,6 +189,15 @@ data:
           prometheus:
             endpoint: "0.0.0.0:8889"
             metric_expiration: 1h
+          prometheus_remote_write:
+            http:
+              endpoint: https://prometheus-projects.prometheus-projects.svc:9090/api/v1/write
+              tls:
+                ca_file: /etc/private-ca/ca.crt
+            remote_write_queue:
+              queue_size: 1000
+            target_info:
+              enabled: false
         service:
           extensions:
             - health_check
@@ -214,6 +225,7 @@ data:
                 - filter/proven
               exporters:
                 - count
+                - prometheus_remote_write
             metrics/counts:
               receivers:
                 - count

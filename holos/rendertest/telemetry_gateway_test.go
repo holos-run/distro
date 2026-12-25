@@ -214,7 +214,8 @@ func TestTelemetryGatewayRender(t *testing.T) {
 //
 // Three things of the configuration differ: the addresses, k8s_attributes, which
 // needs an API server and is replaced by what it would find, and a stand-in for a
-// store beside the counts.
+// store beside the counts. The metrics go to the Prometheus of the projects too
+// (components/prometheus-projects), of its own image.
 //
 // It runs only with RENDERTEST_TOOLS=1, and reads the image from its registry.
 func TestTelemetryGatewayRules(t *testing.T) {
@@ -262,6 +263,10 @@ func TestTelemetryGatewayRules(t *testing.T) {
 	delete(processors, "k8s_attributes")
 	processors["transform/k8s"] = map[string]any{"trace_statements": stand, "metric_statements": stand}
 	config["exporters"].(map[string]any)["otlp_http"] = map[string]any{"endpoint": store.URL, "encoding": "json", "compression": "none"}
+	// The Prometheus of the projects, without the certificate.
+	metricsStore := startPrometheus(t, []byte("storage: {tsdb: {out_of_order_time_window: 10m}}\n"))
+	remote := tdig(config, "exporters", "prometheus_remote_write").(map[string]any)
+	remote["http"] = map[string]any{"endpoint": metricsStore + "/api/v1/write"}
 	for _, name := range []string{"traces", "metrics"} {
 		p := tdig(config, "service", "pipelines", name).(map[string]any)
 		names := strs(p["processors"])
@@ -500,6 +505,35 @@ func TestTelemetryGatewayRules(t *testing.T) {
 		}
 	}
 
+	// Each metric is in Prometheus with the project and the app of the token, also in
+	// the label job, which a data point of the sender's had too.
+	for _, c := range []struct {
+		query string
+		want  []string
+	}{
+		{`count by (holos_project, service_name, job, instance) ({__name__=~"T_(actor|pod)_metric"})`, []string{
+			`{"holos_project":"proj-a","instance":"i-1","job":"proj-a/api","service_name":"api"}`,
+			`{"holos_project":"proj-b","instance":"i-1","job":"proj-b/web","service_name":"web"}`,
+		}},
+		{`count by (holos_project) ({__name__=~"T_.+",job=~".+"})`, []string{`{"holos_project":"proj-a"}`, `{"holos_project":"proj-b"}`}},
+		{`target_info`, nil},
+	} {
+		var got []string
+		var failed string
+		for range 50 {
+			if got, failed = promQuery(metricsStore, c.query); slices.Equal(got, c.want) {
+				break
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		if failed != "" || !slices.Equal(got, c.want) {
+			t.Errorf("%s gives\n%s%s\nwant\n%s", c.query, strings.Join(got, "\n"), failed, strings.Join(c.want, "\n"))
+		}
+	}
+	if got, failed := promQuery(metricsStore, `{__name__=~".+"}`); failed != "" || len(got) == 0 || strings.Contains(strings.Join(got, ""), "victim") {
+		t.Errorf("Prometheus has what a sender claimed: %s %v", failed, got)
+	}
+
 	// What has no project came out nowhere, and nothing else is counted.
 	time.Sleep(2 * time.Second)
 	sink.mu.Lock()
@@ -561,6 +595,37 @@ telemetry_received_spans_total{holos_project="proj-b"} 5`
 		return strings.Contains(counts(), `telemetry_received_spans_total{holos_project="proj-b"} 805`)
 	})
 
+	// Labels that are too many or too long are cut, and a sample that Prometheus
+	// refuses, from the future here, takes nothing of another project's with it.
+	point := func(name, token string, at time.Time, attributes ...any) {
+		t.Helper()
+		body := mustJSON(t, map[string]any{"resourceMetrics": []any{map[string]any{"scopeMetrics": []any{map[string]any{"metrics": []any{
+			map[string]any{"name": name, "gauge": map[string]any{"dataPoints": []any{map[string]any{"timeUnixNano": fmt.Sprint(at.UnixNano()), "asDouble": 1, "attributes": attributes}}}},
+		}}}}}})
+		if got := post("/v1/metrics", token, body); got != 200 {
+			t.Errorf("%s gets %d, want 200", name, got)
+		}
+	}
+	webToken := "Bearer " + actors.token(t, "actor/proj-b/workload-web", audience, time.Hour, nil)
+	podToken := "Bearer " + kubernetes.token(t, account("proj-a"), audience, time.Hour, pod)
+	var labels []any
+	for i := range 100 {
+		labels = append(labels, attribute(fmt.Sprintf("l%03d", i), strings.Repeat("x", 5000)))
+	}
+	point("wide", webToken, time.Now(), labels...)
+	for i := range 20 {
+		point("late", webToken, time.Now().Add(48*time.Hour), attribute("i", fmt.Sprint(i)))
+		point("good", podToken, time.Now(), attribute("i", fmt.Sprint(i)))
+	}
+	waitFor(t, "the good samples beside the refused ones", func() bool {
+		got, _ := promQuery(metricsStore, `count(good{holos_project="proj-a"}) == 20`)
+		return len(got) == 1
+	})
+	wide, _ := promQuery(metricsStore, `wide`)
+	if len(wide) != 1 || strings.Count(wide[0], `"l`) != 30 || strings.Contains(wide[0], strings.Repeat("x", 1025)) {
+		t.Errorf("the wide metric is %d series of %d bytes, want one with 30 labels of 1024 bytes", len(wide), len(strings.Join(wide, "")))
+	}
+
 	// A request that is small and holds a long key around many short ones, or very many
 	// keys, does not hold the door up or fill its memory.
 	var inner, many []any
@@ -570,8 +635,8 @@ telemetry_received_spans_total{holos_project="proj-b"} 5`
 	for i := range 60000 {
 		many = append(many, attribute(fmt.Sprint("k", i), "v"))
 	}
-	wide := map[string]any{"key": strings.Repeat("k", 900_000), "value": map[string]any{"kvlistValue": map[string]any{"values": inner}}}
-	for name, attributes := range map[string][]any{"a long key": {wide}, "many keys": many} {
+	long1 := map[string]any{"key": strings.Repeat("k", 900_000), "value": map[string]any{"kvlistValue": map[string]any{"values": inner}}}
+	for name, attributes := range map[string][]any{"a long key": {long1}, "many keys": many} {
 		start := time.Now()
 		body := mustJSON(t, map[string]any{"resourceSpans": []any{map[string]any{"resource": map[string]any{"attributes": attributes}, "scopeSpans": []any{map[string]any{"spans": []any{map[string]any{"traceId": "79fa82cf9df19200648513e7b1c76d56", "spanId": "00f067aa0ba902b7", "name": "w", "attributes": attributes}}}}}}})
 		if got := post("/v1/traces", web, body); got != 200 && got != 400 {

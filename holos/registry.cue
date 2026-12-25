@@ -769,6 +769,14 @@ registryLevels: [
 		// three, and before the claims, whose RoleBindings name its ClusterRoles.
 		// Only a cluster that names it, with its pin, takes it.
 		{name: "telemetry-reader", priority: "optional"},
+		// prometheus-projects is the Prometheus of the projects
+		// (Monitoring.projects, components/monitoring.cue), and the rules of what a
+		// project may write in a ServiceMonitor, a PodMonitor and a PrometheusRule.
+		// It needs kube-prometheus-stack, whose operator runs it and which has its
+		// namespace, private-ca and the volumes' class. The rules read a Capability,
+		// a kind of holos-api's. It comes before the claims, whose own manifests may
+		// hold the three kinds. Only a cluster that names it takes it.
+		{name: "prometheus-projects", priority: "optional"},
 		// caller-lookup says which app or agent is behind an actor's token
 		// (components/caller-lookup.cue), for the records of agentgateway. That one works without it, so it comes later, after quay,
 		// which has its image, and capabilities, whose Workloads it lists. Only a

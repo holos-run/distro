@@ -183,31 +183,42 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // memory in all, what they may be limited to of memory in all, how many
 // may be running or pending at once, what the volumes may ask for of storage
 // in all, and how many objects there may be of the kinds that take room: a
-// Postgres (CloudNativePG's Cluster), a bucket (BucketClaim) and an app on
-// Agent Substrate (Workload), whose pods are outside the namespace. A claim
+// Postgres (CloudNativePG's Cluster), a bucket (BucketClaim), an app on
+// Agent Substrate (Workload) and an agent (kagent's Agent), whose pods are
+// outside the namespace, and what
+// asks for work of the Prometheus that the projects share (ServiceMonitor,
+// PodMonitor and PrometheusRule). A claim
 // (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
 // them the same way, which is also the ResourceQuota's own shape.
 #QuotaFigures: {
-	"requests.cpu":                               #CPUQuantity
-	"requests.memory":                            #MemoryQuantity
-	"limits.memory":                              #MemoryQuantity
-	pods:                                         int & >=1
-	"requests.storage":                           #MemoryQuantity
-	"count/clusters.postgresql.cnpg.io":          int & >=0
-	"count/bucketclaims.objectstorage.k8s.io":    int & >=0
-	"count/workloads.capabilities.holos.run":     int & >=0
+	"requests.cpu":                                #CPUQuantity
+	"requests.memory":                             #MemoryQuantity
+	"limits.memory":                               #MemoryQuantity
+	pods:                                          int & >=1
+	"requests.storage":                            #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io":           int & >=0
+	"count/bucketclaims.objectstorage.k8s.io":     int & >=0
+	"count/workloads.capabilities.holos.run":      int & >=0
+	"count/agents.api.kagent.dev":                 int & >=0
+	"count/servicemonitors.monitoring.coreos.com": int & >=0
+	"count/podmonitors.monitoring.coreos.com":     int & >=0
+	"count/prometheusrules.monitoring.coreos.com": int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
 #Quota: {
-	"requests.cpu"?:    #CPUQuantity
-	"requests.memory"?: #MemoryQuantity
-	"limits.memory"?:   #MemoryQuantity
-	pods?:              int & >=1
-	"requests.storage"?: #MemoryQuantity
-	"count/clusters.postgresql.cnpg.io"?: int & >=0
-	"count/bucketclaims.objectstorage.k8s.io"?: int & >=0
-	"count/workloads.capabilities.holos.run"?: int & >=0
+	"requests.cpu"?:                                #CPUQuantity
+	"requests.memory"?:                             #MemoryQuantity
+	"limits.memory"?:                               #MemoryQuantity
+	pods?:                                          int & >=1
+	"requests.storage"?:                            #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io"?:           int & >=0
+	"count/bucketclaims.objectstorage.k8s.io"?:     int & >=0
+	"count/workloads.capabilities.holos.run"?:      int & >=0
+	"count/agents.api.kagent.dev"?:                 int & >=0
+	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
+	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
+	"count/prometheusrules.monitoring.coreos.com"?: int & >=0
 }
 
 // #Project is one claim.
@@ -303,6 +314,13 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// <claim>-temporal-token; and the ConfigMap temporal that says where the
 	// server is.
 	temporal: *false | true
+
+	// production makes the project production: only a change that is merged in
+	// Git changes what it runs (docs/production.md). The platform sets the mark once
+	// everything the project runs is in Git, and says on the namespace what is not.
+	// Take the field away to end it. Each cluster the claim lands on must mark
+	// projects, or the render fails (claimProduction, collections.cue).
+	production?: #Production
 
 	// quota asks for other figures than the platform's default for the
 	// claim's ResourceQuota (#Quota). A claim that says nothing gets each
@@ -405,4 +423,16 @@ manifests: {
 	_dotdir3: _ @embed(glob="*/.*/*", type=binary, allowEmptyGlob)
 	_depth4:  _ @embed(glob="*/*/*/*", type=binary, allowEmptyGlob)
 	_depth5:  _ @embed(glob="*/*/*/*/*", type=binary, allowEmptyGlob)
+}
+
+// #Production is where the objects of a production project come from: a
+// connected repository of the project's own, its main branch and a path, which
+// one Application of the project syncs (docs/project-git.md); or platform, for a
+// claim whose manifests are all in this repository (projects/<name>/).
+#Production: {
+	repository!: =~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._]+$"
+	branch:      =~"^[-A-Za-z0-9._/]+$" | *"main"
+	path!:       =~"^[-A-Za-z0-9._/]+$"
+} | {
+	platform!: true
 }

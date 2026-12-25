@@ -43,7 +43,9 @@ Capabilities: {
 
 		kits: [ID=strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: #CapabilityKit
 
-		// settings is the file that the program reads.
+		// settings is the file that the program reads. It marks a project as
+		// production too (Production, components/production.cue).
+		if Production.enabled {settings: production: Production.settings}
 		settings: "kits": {
 			for ID, K in kits {
 				(ID): {
@@ -77,7 +79,7 @@ Capabilities: {
 				{
 					apiGroups: [""]
 					"resources": ["namespaces"]
-					verbs: ["get", "list", "watch"]
+					verbs: ["get", "list", "watch", if Production.enabled {"patch"}]
 				},
 				if len(Bindings) > 0 {
 					apiGroups: [RBAC]

@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-production-mark
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - namespaces
+                - namespaces/status
+                - namespaces/finalize
+    validations:
+        - expression: 'object.metadata.?annotations[?''holos.run/production-source''].orValue('''') == (request.operation == ''CREATE'' ? '''' : oldObject.metadata.?annotations[?''holos.run/production-source''].orValue('''')) || request.userInfo.username == ''system:serviceaccount:argocd:argocd-application-controller'' || (request.userInfo.username == ''system:serviceaccount:kro:kro'' && object.metadata.?labels[?''console.holos.run/project-root''].orValue('''') == request.name)'
+          messageExpression: '''Only Git makes Namespace '' + request.name + '' production, and only Git ends it: '' + request.userInfo.username + '' may not write holos.run/production-source. Set production in the project\''s claim, or productionProjects on the cluster.'''
+          reason: Forbidden
+        - expression: '(object.metadata.?labels[?''holos.run/production''].orValue('''') == (request.operation == ''CREATE'' ? '''' : oldObject.metadata.?labels[?''holos.run/production''].orValue('''')) && object.metadata.?annotations[?''holos.run/production-state''].orValue('''') == (request.operation == ''CREATE'' ? '''' : oldObject.metadata.?annotations[?''holos.run/production-state''].orValue(''''))) || request.userInfo.username == ''system:serviceaccount:capabilities-projects:capabilities-projects'''
+          messageExpression: '''Only capabilities-projects writes holos.run/production and holos.run/production-state of Namespace '' + request.name + '', once it has looked at the project.'''
+          reason: Forbidden

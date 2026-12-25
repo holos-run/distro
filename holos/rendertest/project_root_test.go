@@ -41,7 +41,8 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	}
 	defaults := map[string]string{
 		"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
-		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
+		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10",
+		"count/servicemonitors.monitoring.coreos.com": "5", "count/podmonitors.monitoring.coreos.com": "5", "count/prometheusrules.monitoring.coreos.com": "5",
 	}
 	if len(hard) != len(defaults) {
 		t.Errorf("the ResourceQuota has %d figures, want %d", len(hard), len(defaults))
@@ -52,8 +53,8 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	}{
 		"no limits": {nil, nil},
 		"a raise of each": {
-			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20},
-			map[string]string{"requests.cpu": "3750m", "requests.memory": "14Gi", "limits.memory": "14848Mi", "pods": "42", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20"},
+			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8},
+			map[string]string{"requests.cpu": "3750m", "requests.memory": "14Gi", "limits.memory": "14848Mi", "pods": "42", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8"},
 		},
 		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4500m", "limits.memory": "26Gi", "pods": "52"}},
 		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
@@ -213,7 +214,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 		case "otherProjects":
 			tpl, _ := m["template"].(map[string]any)
-			if got, want := closes(tpl), "${projectNamespace.metadata.name}"; got != want || field(tpl, "metadata", "name") != otherProjects {
+			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes; got != want || field(tpl, "metadata", "name") != otherProjects {
 				t.Errorf("the AuthorizationPolicy %v closes the namespace to all but %q, want %s to close it to all but %q", field(tpl, "metadata", "name"), got, otherProjects, want)
 			}
 			// It is left out only for a project that the cluster still watches.
@@ -247,7 +248,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment"} {
+			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -1051,6 +1052,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"AppProject", rendered("appProject")},
 		{"AuthorizationPolicy of its databases' callers", rendered("databaseCallers")},
 		{"AuthorizationPolicy that closes it to the others", rendered("otherProjects")},
+		// As the definition before this one renders it, until KRO has the new one.
+		{"AuthorizationPolicy that closes it to the others and the Prometheus", changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = spec["rules"].([]any)[:1]
+		})},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -1129,8 +1134,14 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"closing AuthorizationPolicy that lets another project in", children, changed("otherProjects", func(_, spec map[string]any) {
 			spec["rules"] = []any{map[string]any{"from": []any{map[string]any{"source": map[string]any{"namespaces": []any{"acme", "other"}}}}}}
 		})},
-		{"closing AuthorizationPolicy with a second rule", children, changed("otherProjects", func(_, spec map[string]any) {
-			spec["rules"] = append(spec["rules"].([]any), map[string]any{})
+		{"closing AuthorizationPolicy with one more rule", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = append(spec["rules"].([]any)[:1], map[string]any{})
+		})},
+		{"closing AuthorizationPolicy that lets another in for the Prometheus", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"].([]any)[1] = map[string]any{"from": []any{map[string]any{"source": map[string]any{"principals": []any{"cluster.local/ns/other/sa/default"}}}}}
+		})},
+		{"closing AuthorizationPolicy of the Prometheus alone", children, changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = spec["rules"].([]any)[1:]
 		})},
 		{"closing AuthorizationPolicy of no rule", children, changed("otherProjects", func(_, spec map[string]any) { delete(spec, "rules") })},
 		{"closing AuthorizationPolicy on some pods alone", children, changed("otherProjects", func(_, spec map[string]any) {

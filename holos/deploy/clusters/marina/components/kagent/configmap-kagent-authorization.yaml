@@ -6,8 +6,11 @@ data:
       - /platform/owners
     namespaces:
       tax-assistant:
-        - /projects/tax-assistant/roles/owner
-        - /projects/tax-assistant/roles/editor
+        change:
+          - /projects/tax-assistant/roles/owner
+          - /projects/tax-assistant/roles/editor
+        use:
+          - /projects/tax-assistant/roles/viewer
 kind: ConfigMap
 metadata:
   name: kagent-authorization

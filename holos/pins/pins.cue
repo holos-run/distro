@@ -261,6 +261,12 @@ import (
 		// from the fork's holos-2026-12-16 at 7eaadfd0. It lets an owner of a
 		// project turn agents on (Kagent.projects). It needs the authorizer.
 		liveNamespaces?: bool
+		// viewers says that the commit knows two lists of groups for each
+		// namespace, those that change its agents and those that only talk to
+		// them (docs/forks.md), so the policy and the list of projects name a
+		// project's viewers too (Kagent.viewerRoles). A commit before it refuses
+		// such a policy and does not start. It needs the authorizer.
+		viewers?: bool
 	}
 
 	// keycloak is the operator's release and the server's, and postgresql the
@@ -663,6 +669,11 @@ import (
 		// pods of its projects, but for those in outsideHosts.watched
 		// (clusters.cue). Unset, the lists hold what an object says alone.
 		hosts?: #Image
+		// access is the image of capabilities-access, which turns the lists of
+		// callers and addresses into policies of the mesh (Capabilities.access), in
+		// the same Quay. A cluster with such a list sets it (projectAccess,
+		// clusters.cue).
+		access?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a
