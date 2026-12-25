@@ -407,6 +407,25 @@ ProjectRoot: {
 		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9.]{1,253}/[-A-Za-z0-9._~/]{1,200} [a-z-]{1,32}( [-A-Za-z0-9._~:/@+=|*]+){0,11}$"
 	}
 
+	// approvedAccess are the apps of other projects and the blocks of addresses that the
+	// project's owners let in (the Project_Claim_Waypoints planning project,
+	// ask-and-approve-in-the-console-and-over-mcp), on a cluster that runs
+	// capabilities-access (Capabilities.access.enabled). The platform broker writes
+	// them as it writes approvedHosts, and the annotation goes the same way. Each is
+	// App/<project>/<ServiceAccount>/<service> <seconds> <methods>, and then the paths,
+	// with a space between each two, or Addresses/<block> (AccessApproval.String of
+	// holos-run/api's delegation package). The broker judges none of them:
+	// capabilities-access compares each with the lists of the platform team
+	// (Cluster.projectAccess) and writes the policies. HolosBroker.choicesGuard holds
+	// who writes it.
+	approvedAccess: {
+		enabled:    Capabilities.access.enabled
+		field:      "approvedAccess"
+		annotation: Capabilities.access.approvedAnnotation
+		max:        100
+		pattern:    "^(Addresses/[0-9a-f.:]{2,39}/[0-9]{1,3}|App/[a-z0-9-]{1,63}/[a-z0-9.-]{1,253}/[a-z0-9-]{1,63} [0-9]{1,12} ([A-Z]{3,7}([+][A-Z]{3,7}){0,6}|[*])( /[A-Za-z0-9._~:@+=/-]*[*]?){0,10})$"
+	}
+
 	// limits are the limits that the project's owners raised (the
 	// Open_The_First_Set planning project, an-owner-raises-a-limit), a map from
 	// the figure, as the ResourceQuota names it, to a whole number:

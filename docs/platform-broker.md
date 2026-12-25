@@ -235,6 +235,7 @@ cluster: postgresql.cnpg.io/databaseroles get,list,watch
 cluster: postgresql.cnpg.io/databaseroles list
 cluster: rbac.authorization.k8s.io/clusterroles delete
 cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch
+cluster: security.istio.io/authorizationpolicies list
 cluster: toolhive.stacklok.dev/mcpauthzconfigs list
 cluster: toolhive.stacklok.dev/mcpservers get,list,watch
 cluster: toolhive.stacklok.dev/mcpservers list
@@ -254,7 +255,7 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
-| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts`, `holos.run/approved-paths` and `console.holos.run/enabled-capabilities-revision` |
+| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts`, `holos.run/approved-paths`, `holos.run/approved-access` and `console.holos.run/enabled-capabilities-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
@@ -628,6 +629,13 @@ holos-broker 0.34.0 and on a cluster that runs the capabilities
 `spec.approvedPaths`, the annotation `holos.run/approved-paths`, the ConfigMap
 `holos-broker-path-lists`, made from `capabilities.programPaths`, and the lines
 of the log have `path_approval`.
+
+**Who the owners let in**, an app of another project or a block of addresses, goes the same way too, from holos-broker
+0.35.0 and on a cluster that runs `capabilities-access`
+([What an owner approves in the console](project-access.md#what-an-owner-approves-in-the-console)). The field of the root is
+`spec.approvedAccess`, the annotation `holos.run/approved-access`, and the lines of the log have `access_approval`. The broker
+judges none of them: `capabilities-access` does, and says so in the annotation `holos.run/access-state`, which the
+broker sends to the console.
 
 | Field | What it has |
 |---|---|

@@ -46,13 +46,7 @@ _OwnerRules: {
 		out: "(request.userInfo.username == '\(U.argoCD)' && \(in).\(Track).startsWith('project-' + request.namespace + ':')) || 'system:masters' in request.userInfo.?groups.orValue([])"
 	}
 
-	// signIn are the Services of each claim with a route that only the sign-in proxy
-	// and the ingress Gateway lead to, by claim.
-	let SignIn = json.Marshal({
-		for NAME, P in clusterProjects[Cluster.name] if P.route != _|_ {
-			(NAME): [ClaimRoute.proxy.name, P.route.service]
-		}
-	})
+	let SignIn = json.Marshal(A.signIn)
 
 	// Widest is the CEL of the least length of a prefix in the project.
 	let Lists = Cluster.projectAccess
@@ -65,6 +59,7 @@ _OwnerRules: {
 	let SPEC = "dyn(object).?spec"
 	let RULES = "\(SPEC).?rules.orValue([])"
 	let DENIES = "\(SPEC).?action.orValue('ALLOW') == 'DENY'"
+
 	// Sources asks each source of each rule of an ALLOW, as s.
 	let Sources = {
 		is:  string
@@ -105,15 +100,15 @@ _OwnerRules: {
 			},
 			{
 				expression: (Sources & {is: "\(PRINCIPALS).all(p, p == '\(INGRESS)' || (p.matches('^\(strings.Replace(TRUST, ".", "[.]", -1))/ns/[a-z0-9]([-a-z0-9]*[a-z0-9])?/sa/[a-z0-9]([-.a-z0-9]*[a-z0-9])?$') && p.split('/')[4] != 'default'))"}).out
-				message:    "a principal of an ALLOW is \(TRUST)/ns/<project>/sa/<ServiceAccount>, in full and with no *. The ServiceAccount is the app's own, and not default, which every pod without one shares"
+				message: "a principal of an ALLOW is \(TRUST)/ns/<project>/sa/<ServiceAccount>, in full and with no *. The ServiceAccount is the app's own, and not default, which every pod without one shares"
 			},
 			{
 				expression: (Sources & {is: "\(PRINCIPALS).all(p, p == '\(INGRESS)' || p.split('/').size() != 5 || !(p.split('/')[2] in \(Reserved) || p.split('/')[2].matches('^(kube|project|\(Brand.slug))-')))"}).out
-				message:    "a principal of an ALLOW is an app of a project, and not of the platform, whose services carry the calls of everybody. The platform lets its own services in"
+				message: "a principal of an ALLOW is an app of a project, and not of the platform, whose services carry the calls of everybody. The platform lets its own services in"
 			},
 			{
 				expression: (Sources & {is: "('\(INGRESS)' in \(PRINCIPALS)) ? \(PRINCIPALS).size() == 1 && \(BLOCKS).size() > 0 : \(BLOCKS).size() == 0"}).out
-				message:    "an ALLOW by address has a source with the one principal \(INGRESS) and with remoteIpBlocks. The address of any other caller is not proven, so another source has no remoteIpBlocks"
+				message: "an ALLOW by address has a source with the one principal \(INGRESS) and with remoteIpBlocks. The address of any other caller is not proven, so another source has no remoteIpBlocks"
 			},
 			{
 				let V4 = (Widest & {of: "ipv4"}).out

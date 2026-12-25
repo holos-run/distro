@@ -111,13 +111,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "approvedPaths", "limits", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "approvedPaths", "approvedAccess", "limits", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "approvedPaths": "maxItems=100 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "approvedPaths": "maxItems=100 ", "approvedAccess": "maxItems=100 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -190,7 +190,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/approved-paths": "${schema.spec.?approvedPaths.orValue([]).join(',')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/approved-paths": "${schema.spec.?approvedPaths.orValue([]).join(',')}", "holos.run/approved-access": "${schema.spec.?approvedAccess.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -764,6 +764,26 @@ func TestProjectRootPolicies(t *testing.T) {
 	pathsRoot := root("other", "ann@example.com")
 	pathsRoot["spec"].(map[string]any)["approvedPaths"] = []any{hookPath}
 	do("a root created with an approved path", "POST", pathsRoot, false, ann, "a root is created", false)
+	// And who they let in.
+	withAccess := func(callers ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["approvedAccess"] = callers
+		return o
+	}
+	const app, block = "App/pay/invoices/web 1767323045 GET+POST /api/orders /api/orders/*", "Addresses/2001:db8:10::/48"
+	mostAccess := []any{}
+	for i := range 100 {
+		mostAccess = append(mostAccess, fmt.Sprintf("App/pay-%03d/invoices/web 1767323045 *", i)+strings.Repeat(" /"+strings.Repeat("a", 199), 10))
+	}
+	do("the broker sets who may call at the same revision", "PUT", withAccess(block, app, "App/pay/invoices.old/web 1767323045 *"), true, broker, "", false)
+	do("the broker sets the most callers", "PUT", withAccess(mostAccess...), true, broker, "", false)
+	do("the broker sets two callers in one", "PUT", withAccess(block+","+app), true, broker, "is not an app with a time and methods", false)
+	do("the broker sets a caller with no time", "PUT", withAccess("App/pay/invoices/web *"), true, broker, "is not an app with a time and methods", false)
+	do("an owner sets a caller", "PUT", withAccess(app), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a caller", "PUT", withAccess(app), true, asKRO, "KRO may change only", false)
+	accessRoot := root("other", "ann@example.com")
+	accessRoot["spec"].(map[string]any)["approvedAccess"] = []any{app}
+	do("a root created with a caller", "POST", accessRoot, false, ann, "a root is created", false)
 	// And the limits they raised.
 	withLimits := func(limits map[string]any) map[string]any {
 		o := acme()

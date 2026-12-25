@@ -124,7 +124,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.34.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.35.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -139,13 +139,14 @@ pins: marina: {
 	// project's owners enabled, which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, which paths of their
 	// apps they opened to programs, but for the ones that
-	// capabilities.programPaths denies, and which limits
+	// capabilities.programPaths denies, whom of other projects and which addresses
+	// they let in, and which limits
 	// they raised, up to claimQuota.max, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.34.0"
-		digest:  "sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b"
+		version: "0.35.0"
+		digest:  "sha256:3f3da519a2158293edac3270734e3751e7c9abbf6e9baa611e16bd076c5a5e58"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -368,10 +369,12 @@ pins: marina: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
-		// Holds who may call the projects, and from which addresses.
+		// Holds who may call the projects, and from which addresses. From 3c02e62 it takes
+		// whom the owners let in (ProjectRoot.approvedAccess), and an older one does not
+		// start with the settings that have the limits of that.
 		access: {
-			version: "33006f5"
-			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
+			version: "3c02e62"
+			digest:  "sha256:c4558451e2a0f647d2242fe8d064fcb4fcee9435b9f5d1823d3cb3e85fdb3d69"
 		}
 		// Backs up the PostgreSQL servers of the production projects.
 		backups: {

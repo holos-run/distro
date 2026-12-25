@@ -195,6 +195,8 @@ func TestProjectWaypointGuard(t *testing.T) {
 		}, labels},
 		{"a Service of the platform", object("v1", "Service", "platform", "web", nil), label("istio.io/use-waypoint"), project},
 		{"the state on a project", namespace, note("holos.run/waypoint"), ""},
+		{"what came of the approvals on a project", namespace, note("holos.run/access-state"), ""},
+		{"an approval of its own on a project", namespace, note("holos.run/approved-access"), "and nothing else"},
 		{"another annotation of a project", namespace, note("holos.run/state"), labels},
 		{"a label of a project", namespace, label("istio.io/dataplane-mode"), labels},
 	} {

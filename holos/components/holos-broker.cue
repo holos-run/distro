@@ -43,7 +43,7 @@ import (
 //     adoptLabel, and refuses on the namespaces the platform keeps, and to
 //     the annotations of what the owners of a project claimed in Git
 //     enabled and approved (ProjectRoot.enabledCapabilities,
-//     approvedHosts and approvedPaths), on that project's namespace;
+//     approvedHosts, approvedPaths and approvedAccess), on that project's namespace;
 //   - on the ResourceQuotas of the platform's name, which each project has,
 //     read (limits);
 //   - the one Secret holos-agent-provisioning in each root's namespace,
@@ -153,6 +153,9 @@ HolosBroker: {
 		if pathLists.enabled {
 			HOLOS_BROKER_PATH_LISTS_FILE: pathLists.file
 		}
+		if accessApprovals.enabled {
+			HOLOS_BROKER_ACCESS_APPROVALS: "true"
+		}
 		if limits.enabled {
 			HOLOS_BROKER_LIMITS_FILE: limits.file
 		}
@@ -253,9 +256,9 @@ HolosBroker: {
 			if enabled {
 				for _, C in HolosAPI.capabilities if C.resources != _|_ {
 					// The broker counts no kind of Kubernetes itself: the right to
-					// list one would also read the platform's own objects of it. Nor
-					// Istio's policies, most of which in a project are the platform's.
-					for R in C.resources if !list.Contains(["batch", AccessRules.group], R.group) {(R.group): (R.resource): true}
+					// list one would also read the platform's own objects of it. Of Istio's
+					// policies it leaves the platform's out, from 0.35.0.
+					for R in C.resources if R.group != "batch" {(R.group): (R.resource): true}
 				}
 			}
 		}
@@ -340,6 +343,14 @@ HolosBroker: {
 		if enabled {
 			lists: Capabilities.programPaths
 		}
+	}
+
+	// accessApprovals is whether the broker, from 0.35.0, takes who a project's owners let
+	// in (ProjectRoot.approvedAccess): where capabilities-access runs, which writes the
+	// policies and says what came of each approval (Capabilities.access).
+	accessApprovals: {
+		let V = strings.Split(version, ".")
+		enabled: ProjectRoot.approvedAccess.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 35)
 	}
 
 	// limits are the default of each limit of a project and the maximum that its

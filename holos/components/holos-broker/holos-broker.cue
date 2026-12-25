@@ -613,8 +613,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// kro-child-guard then lets KRO take it over (components/kro).
 	//
 	// Beside the label it lets the broker write the annotations of what the
-	// project's owners enabled and which hosts and paths they approved
-	// (ProjectRoot.enabledCapabilities, approvedHosts and approvedPaths), on the namespace of
+	// project's owners enabled and which hosts, paths and callers they approved
+	// (ProjectRoot.enabledCapabilities, approvedHosts, approvedPaths and approvedAccess), on the namespace of
 	// a project claimed in Git alone: one whose
 	// holos.run/project label is its own name, and which no root made.
 	ValidatingAdmissionPolicy: (B.namespaceLabel): {
@@ -634,7 +634,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 
 			let AN = "object.metadata.?annotations.orValue({})"
 			let OAN = "oldObject.metadata.?annotations.orValue({})"
-			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}])
+			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}, if PR.approvedAccess.enabled {PR.approvedAccess.annotation}])
 
 			variables: [
 				// changed is whether the request sets, changes or takes away
@@ -752,12 +752,13 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	}
 
 	// choicesGuard holds who sets, changes or takes away what a project's
-	// owners enabled and which hosts and paths they approved
-	// (ProjectRoot.enabledCapabilities, approvedHosts and approvedPaths) on a Namespace: KRO,
+	// owners enabled and which hosts, paths and callers they approved
+	// (ProjectRoot.enabledCapabilities, approvedHosts, approvedPaths and approvedAccess) on a Namespace: KRO,
 	// from the root, on a root's own, and the broker, which namespaceLabel holds
 	// to the namespace of a project claimed in Git. The site's owners are
 	// refused too: they enable a capability for a project in its Capability,
-	// and allow a host in outsideHosts and a path in programPaths, in Git.
+	// and allow a host in outsideHosts, a path in programPaths and a caller in
+	// projectAccess, in Git.
 	ValidatingAdmissionPolicy: (B.choicesGuard): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -775,7 +776,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			}
 			matchConditions: [{
 				name: "changed"
-				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}] {(Same & {key: K}).out}], " && ") + ")"
+				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}, if PR.approvedAccess.enabled {PR.approvedAccess.annotation}] {(Same & {key: K}).out}], " && ") + ")"
 			}]
 			validations: [{
 				expression: strings.Join([

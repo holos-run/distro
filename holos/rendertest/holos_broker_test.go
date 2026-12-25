@@ -82,6 +82,7 @@ var brokerRightsGolden = []string{
 	"cluster: postgresql.cnpg.io/databaseroles list",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
 	"cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch",
+	"cluster: security.istio.io/authorizationpolicies list",
 	"cluster: toolhive.stacklok.dev/mcpauthzconfigs list",
 	"cluster: toolhive.stacklok.dev/mcpservers get,list,watch",
 	"cluster: toolhive.stacklok.dev/mcpservers list",
@@ -522,6 +523,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	// else's.
 	const hostsKey, host = "holos.run/approved-hosts", "EgressPolicy/pay/api.example.com"
 	const pathsKey, path = "holos.run/approved-paths", "Workload/web/hooks/github github hook/secret"
+	const accessKey, access = "holos.run/approved-access", "Addresses/192.0.2.0/24,App/pay/invoices/web 1767323045 GET /api/orders"
 	const enabledKey, revisionKey = "holos.run/enabled-capabilities", "console.holos.run/enabled-capabilities-revision"
 	annotate := func(kv map[string]any) map[string]any {
 		return map[string]any{"metadata": map[string]any{"annotations": kv}}
@@ -538,13 +540,15 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker writes the choices of a project claimed in Git", 200, "PATCH", ns("in-git"), choice("cache,database"), merge, "")
 	expect("the broker takes the last one away", 200, "PATCH", ns("in-git"), choice(nil), merge, "")
 	expect("the broker writes them again", 200, "PATCH", ns("in-git"), choice("database"), merge, "")
-	expect("the broker writes the approved hosts and paths too", 200, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "database", revisionKey: "8", hostsKey: host, pathsKey: path}), merge, "")
+	expect("the broker writes the approved hosts, paths and callers too", 200, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "database", revisionKey: "8", hostsKey: host, pathsKey: path, accessKey: access}), merge, "")
 	expect("the broker writes them with another annotation", 403, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "cache", "holos.run/display-name": "x"}), merge, "and nothing else")
 	expect("the broker takes another annotation away", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/display-name": nil}), merge, "and nothing else")
 	const notGit = "it is not the namespace of a project claimed in Git"
 	expect("the broker writes the choices of a root's namespace", 403, "PATCH", ns("acme"), choice("database"), merge, notGit)
 	expect("the broker writes the approved hosts of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{hostsKey: host}), merge, notGit)
 	expect("the broker writes the approved paths of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{pathsKey: path}), merge, notGit)
+	expect("the broker writes the approved callers of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{accessKey: access}), merge, notGit)
+	expect("the broker says what came of them", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/access-state": "{}"}), merge, "and nothing else")
 	expect("the broker writes them on a namespace with another's label", 403, "PATCH", ns("borrowed"), choice("database"), merge, notGit)
 	expect("the broker writes them on a namespace made by hand", 403, "PATCH", ns("by-hand"), choice("database"), merge, notGit)
 	as := func(name string, want int, id *identity, nsName string, change func(annotations map[string]any), msg string) {
@@ -572,6 +576,9 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("an admin approves a path for a project", 403, nil, "in-git", set(pathsKey, path+",Workload/web/jobs cluster-token"), onlyBrokerChooses)
 	as("an admin takes a path away", 403, nil, "in-git", func(a map[string]any) { delete(a, pathsKey) }, onlyBrokerChooses)
 	as("an admin approves a path for a root's project", 403, nil, "acme", set(pathsKey, path), onlyBrokerChooses)
+	as("an admin lets a caller in", 403, nil, "in-git", set(accessKey, access+",App/pay/other/web 1767323045 *"), onlyBrokerChooses)
+	as("an admin takes a caller away", 403, nil, "in-git", func(a map[string]any) { delete(a, accessKey) }, onlyBrokerChooses)
+	as("an admin lets one in for a root's project", 403, nil, "acme", set(accessKey, access), onlyBrokerChooses)
 	as("an admin changes another annotation", 200, nil, "in-git", set("example.com/x", "y"), "")
 	// KRO's account, with the rights it has on a Namespace.
 	s.create(map[string]any{
@@ -584,6 +591,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("KRO writes the choices on a root's namespace", 200, &kro, "acme", set(enabledKey, "database"), "")
 	as("KRO writes the approved hosts on a root's namespace", 200, &kro, "acme", set(hostsKey, host), "")
 	as("KRO writes the approved paths on a root's namespace", 200, &kro, "acme", set(pathsKey, path), "")
+	as("KRO writes the approved callers on a root's namespace", 200, &kro, "acme", set(accessKey, access), "")
 	as("KRO writes them on a project's claimed in Git, too", 403, &kro, "in-git", set(hostsKey, ""), onlyBrokerChooses)
 	as("KRO writes them on a project's claimed in Git", 403, &kro, "in-git", set(enabledKey, "cache"), onlyBrokerChooses)
 	as("KRO writes the counter", 403, &kro, "acme", set(revisionKey, "1"), onlyBrokerChooses)

@@ -36,9 +36,9 @@ spec:
           message: A ProjectRoot is created unreleased, with none of releasedAt, releasedBy, deleteAt.
           messageExpression: 'variables.what + '' is created with '' + ["releasedAt","releasedBy","deleteAt"].filter(f, f in object.spec).join('', '') + '', and a root is created unreleased: only the platform broker releases it.'''
           reason: Forbidden
-        - expression: request.operation != 'CREATE' || variables.status || ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","approvedPaths","limits","production"].all(f, !(f in object.spec))
-          message: A ProjectRoot is created with none of editors, viewers, displayName, description, enabledCapabilities, approvedHosts, approvedPaths, limits, production.
-          messageExpression: 'variables.what + '' is created with '' + ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","approvedPaths","limits","production"].filter(f, f in object.spec).join('', '') + '', and a root is created with owners alone: only the platform broker adds the others.'''
+        - expression: request.operation != 'CREATE' || variables.status || ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","approvedPaths","approvedAccess","limits","production"].all(f, !(f in object.spec))
+          message: A ProjectRoot is created with none of editors, viewers, displayName, description, enabledCapabilities, approvedHosts, approvedPaths, approvedAccess, limits, production.
+          messageExpression: 'variables.what + '' is created with '' + ["editors","viewers","displayName","description","enabledCapabilities","approvedHosts","approvedPaths","approvedAccess","limits","production"].filter(f, f in object.spec).join('', '') + '', and a root is created with owners alone: only the platform broker adds the others.'''
           reason: Forbidden
         - expression: '!variables.write || ((''releasedAt'' in object.spec) == (''deleteAt'' in object.spec) && (!(''releasedBy'' in object.spec) || ''releasedAt'' in object.spec) && (!(''releasedAt'' in object.spec) || timestamp(object.spec.deleteAt) > timestamp(object.spec.releasedAt)))'
           message: A ProjectRoot's releasedAt and deleteAt are set together, deleteAt after releasedAt, and releasedBy only with them.
@@ -75,6 +75,10 @@ spec:
         - expression: '!variables.write || object.spec.?approvedPaths.orValue([]).all(h, h.matches(''^[A-Za-z0-9]{1,63}/[-A-Za-z0-9.]{1,253}/[-A-Za-z0-9._~/]{1,200} [a-z-]{1,32}( [-A-Za-z0-9._~:/@+=|*]+){0,11}$''))'
           message: Each approved path of a ProjectRoot is an app, a path and a way.
           messageExpression: '''The approved path '' + object.spec.?approvedPaths.orValue([]).filter(h, !h.matches(''^[A-Za-z0-9]{1,63}/[-A-Za-z0-9.]{1,253}/[-A-Za-z0-9._~/]{1,200} [a-z-]{1,32}( [-A-Za-z0-9._~:/@+=|*]+){0,11}$''))[0] + '' of '' + variables.what + '' is not a kind, a name and a path, with a way after them.'''
+          reason: Invalid
+        - expression: '!variables.write || object.spec.?approvedAccess.orValue([]).all(h, h.matches(''^(Addresses/[0-9a-f.:]{2,39}/[0-9]{1,3}|App/[a-z0-9-]{1,63}/[a-z0-9.-]{1,253}/[a-z0-9-]{1,63} [0-9]{1,12} ([A-Z]{3,7}([+][A-Z]{3,7}){0,6}|[*])( /[A-Za-z0-9._~:@+=/-]*[*]?){0,10})$''))'
+          message: Each caller that a ProjectRoot lets in is an app or a block of addresses.
+          messageExpression: '''The caller '' + object.spec.?approvedAccess.orValue([]).filter(h, !h.matches(''^(Addresses/[0-9a-f.:]{2,39}/[0-9]{1,3}|App/[a-z0-9-]{1,63}/[a-z0-9.-]{1,253}/[a-z0-9-]{1,63} [0-9]{1,12} ([A-Z]{3,7}([+][A-Z]{3,7}){0,6}|[*])( /[A-Za-z0-9._~:@+=/-]*[*]?){0,10})$''))[0] + '' of '' + variables.what + '' is not an app with a time and methods, and not a block of addresses.'''
           reason: Invalid
         - expression: '!variables.write || !object.spec.?limits.orValue({}).exists(k, !k.matches(''^[a-z0-9./-]{1,253}$'') || object.spec.limits[k] < 1)'
           message: Each limit of a ProjectRoot is a number of 1 or more, by a name of the ResourceQuota.

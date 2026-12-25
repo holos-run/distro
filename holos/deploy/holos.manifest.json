@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "da2eec23399e09f91142bc566bc0df76b23fe120b8b58146f82aef1d230c2864",
+  "tree": "aa7ff14cf55d5afdada9e2fa84ad90c8e2680dac27b01199281b68db2a001f74",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9580,6 +9580,14 @@
       "task": "marina:clair:slice"
     },
     {
+      "path": "clusters/marina/components/clair/service-clair-db-metrics.yaml",
+      "digest": {
+        "sha256": "912b5876779521565a678596c722106d3fae15c7d5ff42968c0890856e8cb727"
+      },
+      "component": "marina:clair",
+      "task": "marina:clair:slice"
+    },
+    {
       "path": "clusters/marina/components/clair/service-clair.yaml",
       "digest": {
         "sha256": "a72d298ed11099d4c28b538a46ad1fb42d706de5176b15332611cd2597a30408"
@@ -10262,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "b96803a55abfc717d24907e857c9cc03e113880050268854549100379aefc669"
+        "sha256": "a81bb03ab757674b0e9f835ee608c1004ec17baf24c975b311f52391ba9248cd"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10374,7 +10382,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "40dda8686da7f2ce73b8fab770528e5552c4f9579485427aada709c5f244d946"
+        "sha256": "b2eb4684c0429e7b6835e5a5eeda2bb672f910b255b87be2864ffb5bcbe0ce30"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11278,7 +11286,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "e26906f5c895c44fbb401fbfe98669d07abd3f4a9b90a9488a047b2c0ae5850d"
+        "sha256": "4ee98b1543e96426030130b3dd28a2ff03d614effc74d897a19c1820a2b91fcd"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11502,7 +11510,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "14272ea2f82631ec38c296f9d9b7e6e07b9b5f6a53a2642176954fbf6d7e3914"
+        "sha256": "1d1223d70e28a53c410a6787a470e12babfd8498f57d121eef3b8258c2eeaaa0"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11526,7 +11534,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-enabled-capabilities.yaml",
       "digest": {
-        "sha256": "88fc04aaeb099ee232a6ee08fda4858a8156052bf0391be289cbc9735b56f979"
+        "sha256": "7c2bc04de49dde1e240e7d5de7bc5cb7d339e45fdade6298de79b7900006ca28"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11534,7 +11542,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "fb2112def7076cc7c235b5251c7d1172ed653bf245dc989178ec8935f0f29bd2"
+        "sha256": "8e0ed6cd4d56f8547ac709cb56bf71055781919ca315e0ddb37c7cd3c5c972a6"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11846,7 +11854,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access-waypoints.yaml",
       "digest": {
-        "sha256": "2c2fb8ccdbb751a4304ee6ebe5ff3686effb3e65bc26f567f1290d4d0d6d2e4c"
+        "sha256": "3f064184f46cad2ba26a5afca95c4c049ddf8b7bb963fc1deb1b2b18ee2d5d89"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11854,7 +11862,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
       "digest": {
-        "sha256": "896b95e5fb332bec7d6c6ea7799bb669a9e4991f4887b8a4f30f3fb714937423"
+        "sha256": "753e61fe4e81b25c10d595ee0f57149f1587929c00f754d76c92410df30b4974"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -17750,7 +17758,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/namespace-hello-two.yaml",
       "digest": {
-        "sha256": "654274e89fbad87e20fbda762e84928fe75d38dcf3ff309c56d572c378fc9d11"
+        "sha256": "469dceef3dc81e6f3999555c11725e6c2dd2a406efc9b4a6827237144ede53fd"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -19350,7 +19358,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "99d0c3e1094b8894025e7e510e422798a1df8a736128701598c48168c8f5c8bc"
+        "sha256": "15f8743f53cf899e98001c03ee7be220a0f6dee3c73e384e3f8fed401a48389a"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -19543,6 +19551,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-repositories.yaml",
       "digest": {
         "sha256": "6a6b589a17259d20dd38bb0e0b4bd1c7fa888bd8e4123d32ae9bf1071e7cf478"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-signer.yaml",
+      "digest": {
+        "sha256": "46aff5dee91b670c167c0f4a995be6d178a5eaaff11da2c98697de01862eb18d"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -23562,14 +23578,6 @@
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:project-slice"
-    },
-    {
-      "path": "clusters/marina/projects/hello-two/cluster-backup-check.yaml",
-      "digest": {
-        "sha256": "3ae5a414054879fc394a152d354f7f9efaefe29bd7bcbcd2ca046d72ada42f96"
-      },
-      "component": "marina:project-hello-two",
-      "task": "marina:project-hello-two:project-slice"
     },
     {
       "path": "clusters/marina/projects/hello-two/configmap-project.yaml",
