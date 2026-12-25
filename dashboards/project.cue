@@ -158,9 +158,10 @@ project: #Dashboard & {
 		title: "Logs"
 		cols:  1
 		panels: [#LogCount & {
+			#legend:      true
 			#title:       "Log lines by app"
 			#description: "How many lines each app wrote."
-			#query:       #"* | stats by ("resource.attribute.service.name") count() as lines"#
+			#query:       #"* | copy "resource.attribute.service.name" as app | stats by (app) count() as lines"#
 		}]
 	}]
 }
