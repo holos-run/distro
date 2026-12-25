@@ -1,0 +1,66 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-production
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: '!request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])'
+          name: not-the-platform-team
+        - expression: '!request.userInfo.username.startsWith(''system:node:'') && !(request.userInfo.username in [''system:apiserver'', ''system:kube-controller-manager'', ''system:kube-scheduler''])'
+          name: not-the-cluster
+        - expression: '!(request.userInfo.username.startsWith(''system:serviceaccount:'') ? request.userInfo.username.split('':'')[2] : '''').startsWith(''kube-'') && !((request.userInfo.username.startsWith(''system:serviceaccount:'') ? request.userInfo.username.split('':'')[2] : '''') in ["agentgateway","api","approver-policy","argocd","argocd-apps","ate","ate-system","ate-workers","barman-cloud","caller-lookup","candidates","capabilities","capabilities-access","capabilities-hosts","capabilities-projects","capabilities-repositories","capabilities-temporal","capabilities-temporal-workers","ceph-csi-rbd","cert-manager","cilium","cilium-resources","cilium-secrets","claimers","clair","cloudnative-pg","cnpg-system","coder","coder-agents","console-project-root","coredns","dana-whitfield","default","demo","external-secrets","gateway-api","headlamp","hello","holos-agent","holos-api","holos-broker","ingress-gateway","istio-base","istio-cni","istio-ingress","istio-system","istiod","jeff","joe-member","k8s","kagent","kagent-crds","kargo","kargo-shared-resources","kargo-system-resources","keycloak","keycloak-operator","keycloak-realm","kro","kube-prometheus-stack","kyverno","lee-chen","local-path","local-path-storage","maintenance-windows","management-namespaces","metrics-server","microvm-test","monitoring","node-exporter","opentelemetry-collector","opentelemetry-gateway","outside-hosts","owen-brandt","perses","perses-operator","platform","podcertificate-controller-system","private-ca","private-ca-bundle","priya-raman","project-ateone","project-capability-lab","project-checkout","project-choria","project-hello-two","project-holos-run","project-ledger","project-payments","project-practice-manager","project-sample","project-tax-assistant","project-temporal-smoke","prometheus-operator-crds","prometheus-projects","provides-labels","quay","render-worker","repositories","restore-room","ri-pienaar","rustfs","sam-okafor","seabank-authenticator","seabank-controller","secrets","secrets-manager","signin","sites","start","substrate","substrate-shim","svc-quay-controller","telemetry","telemetry-reader","temporal","temporal-system","temporal-system-grpc","temporal-test","temporal-test-grpc","temporal-worker-controller","temporal-worker-controller-crds","toolhive","toolhive-crds","toolhive-operator","toolhive-system","trust-manager","trusted","victoria-logs","workloads","ztunnel"])'
+          name: not-the-platform
+    matchConstraints:
+        namespaceSelector:
+            matchLabels:
+                holos.run/production: "true"
+        resourceRules:
+            - apiGroups:
+                - '*'
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+                - CONNECT
+              resources:
+                - '*/*'
+              scope: Namespaced
+    validations:
+        - expression: '!(variables.kind == ''/pods'' && variables.sub in [''exec'', ''attach'', ''ephemeralcontainers''])'
+          messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not open a shell in '' + variables.what + '' or add a container to it.'' + '' A change gets there when it is merged in Git'' + (variables.source.size() == 3 ? '': the branch '' + variables.source[1] + '' of '' + variables.source[0] + '', under '' + variables.source[2] + ''.'' : '', in the repository of the platform.'')'
+          reason: Forbidden
+        - expression: (variables.kind == '/pods' && variables.sub in ['exec', 'attach', 'ephemeralcontainers']) || variables.byHand || variables.application || variables.ownWork || variables.forward || request.resource.group == 'authorization.k8s.io'
+          messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + variables.what + '' there by hand.'' + '' A change gets there when it is merged in Git'' + (variables.source.size() == 3 ? '': the branch '' + variables.source[1] + '' of '' + variables.source[0] + '', under '' + variables.source[2] + ''.'' : '', in the repository of the platform.'')'
+          reason: Forbidden
+        - expression: '!variables.application || (object.spec == oldObject.spec && object.?status == oldObject.?status && object.metadata.?labels == oldObject.metadata.?labels && object.metadata.?finalizers == oldObject.metadata.?finalizers && object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences && object.metadata.?annotations.orValue({}).all(k, k == ''argocd.argoproj.io/refresh'' || oldObject.metadata.?annotations[?k].orValue(null) == object.metadata.annotations[k]) && oldObject.metadata.?annotations.orValue({}).all(k, k == ''argocd.argoproj.io/refresh'' || k in object.metadata.?annotations.orValue({})) && (!has(object.operation) || object.?operation == oldObject.?operation || (object.operation.all(k, k in [''sync'', ''initiatedBy'', ''info'']) && object.operation.?sync.orValue({}).all(k, k in [''prune'', ''dryRun'']))))'
+          messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not change Application '' + request.name + ''. They may set the annotation argocd.argoproj.io/refresh, and ask for a sync with no revision and no option but prune and dryRun.'' + '' A change gets there when it is merged in Git'' + (variables.source.size() == 3 ? '': the branch '' + variables.source[1] + '' of '' + variables.source[0] + '', under '' + variables.source[2] + ''.'' : '', in the repository of the platform.'')'
+          reason: Forbidden
+        - expression: variables.kind != '/secrets' || variables.sub != '' || request.operation == 'DELETE' || object.?type.orValue('') != 'kubernetes.io/service-account-token'
+          messageExpression: '''production: project '' + request.namespace + '' is production, so '' + variables.user + '' may not make a token of a ServiceAccount.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: namespaceObject.metadata.?annotations[?'holos.run/production-source'].orValue('').split(' ')
+          name: source
+        - expression: request.?subResource.orValue('')
+          name: sub
+        - expression: request.resource.group + '/' + request.resource.resource
+          name: kind
+        - expression: 'request.resource.resource + (variables.sub == '''' ? '''' : ''/'' + variables.sub) + (request.name == '''' ? '''' : '' '' + request.name)'
+          name: what
+        - expression: variables.user.startsWith('system:serviceaccount:' + request.namespace + ':')
+          name: own
+        - expression: variables.own && request.operation == 'UPDATE' && (variables.sub == 'status' || (variables.sub == '' && has(object.spec) && object.spec == oldObject.?spec.orValue(null) && object.metadata.?labels == oldObject.metadata.?labels && object.metadata.?annotations == oldObject.metadata.?annotations))
+          name: ownWork
+        - expression: variables.sub == '' && variables.kind in ["/secrets","/services","/configmaps","/serviceaccounts","/persistentvolumeclaims","/events","events.k8s.io/events","coordination.k8s.io/leases","policy/poddisruptionbudgets","networking.k8s.io/networkpolicies","networking.k8s.io/ingresses","rbac.authorization.k8s.io/roles","rbac.authorization.k8s.io/rolebindings","external-secrets.io/externalsecrets","external-secrets.io/secretstores","external-secrets.io/pushsecrets","cert-manager.io/certificates","cert-manager.io/issuers","cert-manager.io/certificaterequests","postgresql.cnpg.io/backups","api.holos.run/staticsites"] && !(request.operation == 'DELETE' && variables.kind == '/persistentvolumeclaims')
+          name: byHand
+        - expression: variables.kind == 'argoproj.io/applications' && variables.sub == '' && request.operation == 'UPDATE'
+          name: application
+        - expression: request.operation == 'CONNECT' && variables.sub in ['portforward', 'proxy']
+          name: forward

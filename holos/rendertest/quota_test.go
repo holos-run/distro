@@ -27,6 +27,13 @@ var quotaFigures = []string{
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
 }
 
+// quotaFiguresOn are the figures on a cluster. Only marina has dashboards to count.
+func quotaFiguresOn(cluster string) []string {
+	return slices.DeleteFunc(slices.Clone(quotaFigures), func(f string) bool {
+		return f == "count/persesdashboards.perses.dev" && cluster != "marina"
+	})
+}
+
 // restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
 // part of its figures that is for one restore of a database.
 func restoreRoom(s string) (figures, error) {
@@ -404,8 +411,8 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
 			keys := slices.Sorted(maps.Keys(spec.Hard))
-			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
-				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
+			if want := quotaFiguresOn(cluster); f.cpuMilli == 0 || !slices.Equal(keys, want) {
+				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, want)
 			}
 			// What the render runs has to fit without the room for a restore.
 			room, err := restoreRoom(o.Metadata.Annotations["holos.run/restore-room"])

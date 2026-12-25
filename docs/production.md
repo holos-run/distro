@@ -1,0 +1,169 @@
+# Make a project production
+
+In a production project, only a change that is merged in Git changes what runs.
+Nobody can change it by hand: not in the console, not with `kubectl` and not through
+an agent. An owner of a project reads this guide to get a project ready and to know what
+they can still do. A platform engineer reads it to set the mark, and to decide if the
+rules are strict enough.
+
+The words this guide uses:
+
+| Word | Meaning |
+|---|---|
+| The mark | The label `holos.run/production: "true"` on the project's namespace. The rules follow it. |
+| The source | The repository, the branch and the path that the project syncs from. |
+| Marked for git | A kind that Argo CD may write in a project from the project's own repository ([Keep a project's resources in git](project-git.md)). |
+
+## Get the project ready
+
+You are an owner of the project.
+
+1. Sync the project from one repository, as
+   [Keep a project's resources in git](project-git.md#sync-a-repository) says. Ask for
+   `previews: 0`: a production project has no previews.
+
+2. Set the Application to delete what you delete in Git, and to put back what changed:
+
+   ```yaml
+   spec:
+     syncPolicy:
+       automated:
+         prune: true
+         selfHeal: true
+   ```
+
+3. Give the pods of each `Deployment` the label `app.kubernetes.io/name`, in
+   `spec.template.metadata.labels`.
+
+4. Put each object that runs something in Git, or delete it. The mark is refused while
+   there is one that Git does not have, since nobody could change it afterwards.
+
+5. Ask the platform team for the mark. Tell them the repository, the branch and the
+   path of the Application.
+
+## Set the mark
+
+You are a platform engineer.
+
+1. For a project claimed in the console, add it to the cluster in
+   `holos/clusters.cue`, or in the site directory:
+
+   ```cue
+   clusters: "my-cluster": productionProjects: demo: {
+   	repository: "https://github.com/my-org/demo-config"
+   	branch:     "main"
+   	path:       "deploy"
+   }
+   ```
+
+   For a project claimed in Git, say it in the claim, `holos/projects/<name>.cue`:
+
+   ```cue
+   projects: "demo": production: {
+   	repository: "https://github.com/my-org/demo-config"
+   	path:       "deploy"
+   }
+   ```
+
+   For a claim whose manifests are all in the platform's repository
+   (`holos/projects/<name>/`), write `production: {platform: true}`. Then the project
+   may have no Application of its own.
+
+2. Render, and merge the change.
+
+3. Read what came of it:
+
+   ```bash
+   kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/production-state}{"\n"}'
+   ```
+
+   | It says | Meaning |
+   |---|---|
+   | `Production: …` | The mark is set, and the rules hold. |
+   | `Checking: …` | The mark is set, and the project is looked at once more, 10 seconds later. |
+   | `Refused: …` | The mark is not set. The text says why, and names up to 20 objects that Git does not have. The project is looked at again every 30 seconds. |
+
+The program `capabilities-projects` looks at the project and sets the mark. Nobody else
+can write it.
+
+## End it
+
+Take the entry out of Git, and merge the change. The mark goes, and the project's
+people can write by hand again. For a project whose owners set the mark in the console,
+write `productionProjects: demo: false`. Nobody can end it by hand.
+
+To change the source, change it in Git, and then have the platform team change the
+Application to match. The mark stays all the while.
+
+## Change production
+
+Merge the change to the source's branch. Argo CD applies it within 30 seconds. To take
+something away, delete its file.
+
+To go back, revert the commit. A sync of an older commit is refused, since the branch
+would no longer say what runs.
+
+## What is refused, and what is not
+
+These rules hold for each person of the project, by whatever way they come, and for the
+ServiceAccounts of the project, since a person can hold a token of one.
+
+| What | In production |
+|---|---|
+| Make, change or delete a kind that is marked for git | Refused |
+| Make, change or delete anything else that runs or changes what runs, such as a `Job`, a `Pod`, an agent, a scaler or a Kyverno policy | Refused |
+| Make, change or delete a kind that is not in this table | Refused |
+| Restart: delete a pod, evict it, or scale | Refused |
+| Open a shell with `exec` or `attach`, or add an ephemeral container | Refused |
+| Make a token of a ServiceAccount | Refused |
+| Make or delete an Application, or change its spec | Refused |
+| Ask the Application to refresh or to sync the branch | Allowed |
+| Read objects and logs, and forward a port | Allowed |
+| Write a `Secret`, an `ExternalSecret`, a `SecretStore`, a certificate | Allowed |
+| Write a `Role`, a `RoleBinding`, a `NetworkPolicy`, an `Ingress`, a `PodDisruptionBudget` | Allowed |
+| Write a `Service`, a `ConfigMap`, a `ServiceAccount` | Allowed, until these kinds are marked for git |
+| Make a `PersistentVolumeClaim` | Allowed. To delete one is refused. |
+| Publish a static site | Allowed |
+
+**A `ConfigMap` can change what an app does**, and Git cannot have one yet. Until it can,
+put settings that matter in the `Deployment` or the `Workload`.
+
+A refusal says how the change gets there:
+
+```text
+production: project demo is production, so oidc:ann@example.com may not delete databases
+main there by hand. A change gets there when it is merged in Git: the branch main of
+https://github.com/my-org/demo-config, under deploy.
+```
+
+## The platform team's way in
+
+The site's owners, and whoever holds the cluster's own administrator credential, are not
+held by these rules. This is for an incident. Argo CD puts back what Git has within
+minutes, so merge the change too. The cluster's audit log has each request with the name
+of its user.
+
+The platform's own controllers go on: they make the pods, the databases and the
+certificates that the project's objects ask for.
+
+## What is held
+
+| What | Held by |
+|---|---|
+| What people and the project's ServiceAccounts write | The policy `project-production` |
+| Argo CD makes no `Deployment` whose pods have no name. kagent and Coder make nothing that a person asks for on their own page | The policy `project-production-from-git` |
+| Only Git asks for the mark and ends it, and only `capabilities-projects` sets it | The policy `project-production-mark` |
+| `capabilities-projects` changes nothing else of a namespace | The policy `project-production-marker` |
+
+They are in `holos/components/console-project-root/production.cue`. A cluster has them
+when it names `projectRepositories` and pins `capabilities.projects`. On another cluster a
+claim that says `production` fails the render.
+
+**A kind that the platform adds is closed from the start.** To let people write it by
+hand, add it to `ByHand` there. When you mark a kind for git, add it to
+`Production.kinds` (`holos/components/production.cue`) too. The render fails until you do.
+
+**What the rules do not hold.** An owner can still release a project in the console,
+which ends the sync, and can turn a capability on or raise a limit there. None of them
+changes an object that Git has. When the hold of a released project ends, the platform
+deletes it, with everything in it.

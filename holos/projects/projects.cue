@@ -204,7 +204,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com": int & >=0
 	"count/podmonitors.monitoring.coreos.com":     int & >=0
 	"count/prometheusrules.monitoring.coreos.com": int & >=0
-	"count/persesdashboards.perses.dev": int & >=0
+	// On a cluster that has the dashboards (#Cluster.components, perses).
+	"count/persesdashboards.perses.dev"?: int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
@@ -221,7 +222,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
 	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
 	"count/prometheusrules.monitoring.coreos.com"?: int & >=0
-	"count/persesdashboards.perses.dev"?: int & >=0
+	"count/persesdashboards.perses.dev"?:           int & >=0
 }
 
 // #Project is one claim.
@@ -317,6 +318,13 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// <claim>-temporal-token; and the ConfigMap temporal that says where the
 	// server is.
 	temporal: *false | true
+
+	// production makes the project production: only a change that is merged in
+	// Git changes what it runs (docs/production.md). The platform sets the mark once
+	// everything the project runs is in Git, and says on the namespace what is not.
+	// Take the field away to end it. Each cluster the claim lands on must mark
+	// projects, or the render fails (claimProduction, collections.cue).
+	production?: #Production
 
 	// quota asks for other figures than the platform's default for the
 	// claim's ResourceQuota (#Quota). A claim that says nothing gets each
@@ -419,4 +427,16 @@ manifests: {
 	_dotdir3: _ @embed(glob="*/.*/*", type=binary, allowEmptyGlob)
 	_depth4:  _ @embed(glob="*/*/*/*", type=binary, allowEmptyGlob)
 	_depth5:  _ @embed(glob="*/*/*/*/*", type=binary, allowEmptyGlob)
+}
+
+// #Production is where the objects of a production project come from: a
+// connected repository of the project's own, its main branch and a path, which
+// one Application of the project syncs (docs/project-git.md); or platform, for a
+// claim whose manifests are all in this repository (projects/<name>/).
+#Production: {
+	repository!: =~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._]+$"
+	branch:      =~"^[-A-Za-z0-9._/]+$" | *"main"
+	path!:       =~"^[-A-Za-z0-9._/]+$"
+} | {
+	platform!: true
 }

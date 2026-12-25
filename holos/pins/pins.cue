@@ -676,6 +676,11 @@ import (
 		// pods of its projects, but for those in outsideHosts.watched
 		// (clusters.cue). Unset, the lists hold what an object says alone.
 		hosts?: #Image
+		// access is the image of capabilities-access, which turns the lists of
+		// callers and addresses into policies of the mesh (Capabilities.access), in
+		// the same Quay. A cluster with such a list sets it (projectAccess,
+		// clusters.cue).
+		access?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

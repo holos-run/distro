@@ -1188,7 +1188,7 @@ entries have no hand step.
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
 | `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster. On a cluster that runs `capabilities-hosts`, also the policies of Cilium that hold the projects' pods to the same hosts (Hosts outside the cluster, below) |
 | `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
-| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
+| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal`. On a cluster that runs `capabilities-access`, also the admission policy that holds what that program writes (Who may call a project, [docs/project-access.md](../docs/project-access.md)) |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
 | `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, from the ConfigMap `start` the component renders (`components/start`) |
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
@@ -7717,7 +7717,9 @@ the providers break a rule of `apps.#Check`.
   addresses of the repositories, which `capabilities-repositories` writes, and
   `project-root-applications` and `project-root-git-writes` hold the owners'
   Applications and a released root ([Keep a project's resources in
-  git](../docs/project-git.md)). `TestProjectRootPolicies` runs them all in a real
+  git](../docs/project-git.md)). In a production project, only a merged change
+  changes what runs ([Make a project production](../docs/production.md)), which
+  `TestProductionRules` checks. `TestProjectRootPolicies` runs the others in a real
   kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
@@ -8758,6 +8760,17 @@ outside the mesh has no identity, and no policy can name it. Add it to
 `TestProjectCallers` (`holos/rendertest`) too, which checks that each caller a
 rule names is in the render and in the mesh. `cmd/project-callers` lists who
 calls each project on a running cluster.
+
+**The lists of the platform team.** `projectAccess` of a cluster (`clusters.cue`)
+has the apps of other projects that may, or may not, call a project's services,
+and the blocks of addresses from which its names can be reached, for every
+project and for one. The program `capabilities-access` (`Capabilities.access`,
+`components/project-access.cue`) writes the policies, since a project that is
+claimed in the console is not in Git. An admission policy in the component
+`ingress-gateway` holds the program to policies of these shapes. The program's
+own component is the site's (docs/sites.md).
+[docs/project-access.md](../docs/project-access.md) says how to change a list,
+and how to take the rules away.
 
 **Owners in Argo CD.** A claim's `AppProject` `<name>` has no role, so its
 owners see nothing in Argo CD. The platform's `Applications` for the claim,

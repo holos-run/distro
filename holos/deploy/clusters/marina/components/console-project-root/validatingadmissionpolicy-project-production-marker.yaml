@@ -1,0 +1,32 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-production-marker
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:capabilities-projects:capabilities-projects'
+          name: by-capabilities-projects
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - namespaces
+                - namespaces/status
+                - namespaces/finalize
+    validations:
+        - expression: request.operation == 'UPDATE' && request.?subResource.orValue('') == '' && oldObject.metadata.?labels[?'holos.run/project'].orValue('') == request.name
+          messageExpression: '''capabilities-projects may not '' + request.operation.lowerAscii() + '' Namespace '' + request.name + '': it marks the namespace of a project, and nothing else.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || (object.spec == oldObject.spec && object.metadata.?finalizers == oldObject.metadata.?finalizers && object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences && object.metadata.?labels.orValue({}).all(k, k == 'holos.run/production' || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, k == 'holos.run/production' || k in object.metadata.?labels.orValue({})) && object.metadata.?annotations.orValue({}).all(k, k == 'holos.run/production-state' || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, k == 'holos.run/production-state' || k in object.metadata.?annotations.orValue({})))
+          messageExpression: '''capabilities-projects may change only holos.run/production and holos.run/production-state of Namespace '' + request.name + ''.'''
+          reason: Forbidden

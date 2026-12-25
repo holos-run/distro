@@ -305,7 +305,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "08a1a4da30437c952f359871b32d62491f2619af"
+		config:  "8597f47f95dede74b3bb289bed6580324158a4c3"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -314,25 +314,32 @@ pins: marina: {
 		// Runs each Workload as an actor on Agent Substrate.
 		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
 		// from 2b45b89 it reads how to connect to the kinds of others
-		// (#ProvidesConnect), which the component gives it with a flag.
+		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
+		// runs a pod template, which needs the kind of that commit or later (config).
 		controller: {
-			version: "2b45b89"
-			digest:  "sha256:a42a79aa24875b0c86b897c6bef78864f46ecfc43c07bda5c15bfb1765ae8908"
+			version: "8597f47"
+			digest:  "sha256:0ec4795a6e3dba6eb2e9433de9d2151947cbcf0d0d41247f9a1b23631d9a0671"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
 			version: "c3841fb"
 			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
 		}
-		// Sets up a project when its owners turn a capability on.
+		// Sets up a project when its owners turn a capability on, and marks one as
+		// production when Git asks.
 		projects: {
-			version: "852922b"
-			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
+			version: "b0b2267"
+			digest:  "sha256:81c07614c450d126c045cb68e89012e9e5b93d9adb97e8609f37639ef00e30e8"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
+		}
+		// Holds who may call the projects, and from which addresses.
+		access: {
+			version: "4d2be8e"
+			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {
@@ -514,8 +521,8 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "5919f42"
-		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+		version: "dfb8659"
+		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
 	}
 
 	perses: {

@@ -319,6 +319,68 @@ import (
 
 #DeniedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
+// #ProjectAccess is who may call the projects of a cluster, and from which
+// addresses their names can be reached (#Cluster.projectAccess, clusters.cue;
+// docs/project-access.md). The lists of the cluster hold for every project, and
+// projects adds those of one. capabilities-access writes them as policies of the
+// mesh, so a cluster with a list pins its image (pins.capabilities.access).
+//
+//   - callers are apps of other projects. A denied one is refused whatever an
+//     owner of the called project allows. An allowed one may call one service.
+//   - addresses are blocks of the addresses of clients at the ingress Gateway. A
+//     project with an allow list is closed to every other address, and one with no
+//     list is open to all that can reach the Gateway.
+//   - widest is the widest block that an owner may allow in the console, as the
+//     least length of its prefix. Nothing reads it yet
+//     (owners-set-callers-in-the-console-and-the-connectors).
+#ProjectAccess: {
+	#AccessLists
+	widest: {
+		ipv4: int & >=1 & <=32 | *20
+		ipv6: int & >=1 & <=128 | *48
+	}
+	projects: [_#ProjectName]: {
+		#AccessLists
+		widest?: {
+			ipv4?: int & >=1 & <=32
+			ipv6?: int & >=1 & <=128
+		}
+	}
+}
+
+#AccessLists: {
+	callers: {
+		allow: [...#AllowedCaller]
+		deny: [...#DeniedCaller]
+	}
+	addresses: {
+		allow: [...#AddressBlock]
+		deny: [...#AddressBlock]
+	}
+}
+
+_#ProjectName: =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+_#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.][a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"
+
+// #AllowedCaller is one app and one service. The pods that name no ServiceAccount
+// share default, so it stands for no app.
+#AllowedCaller: {
+	project!:        _#ProjectName
+	serviceAccount!: _#AccountName & !="default"
+	service!:        _#ProjectName
+}
+
+// #DeniedCaller is every app of the project without a ServiceAccount, and is
+// refused at the whole called project without a service.
+#DeniedCaller: {
+	project!:        _#ProjectName
+	serviceAccount?: _#AccountName
+	service?:        _#ProjectName
+}
+
+// #AddressBlock is a block of IPv4 or IPv6 addresses, such as 192.0.2.0/24.
+#AddressBlock: net.IPCIDR & string
+
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
 // adding a cluster starts with a new entry here (README.md, "Adding a
@@ -537,6 +599,11 @@ import (
 	// the hosts of the model providers too (ModelProviderHosts,
 	// components/outside-hosts.cue).
 	outsideHosts: #OutsideHosts
+
+	// projectAccess are the apps that may and may not call a project's services,
+	// and the addresses from which a project's names can be reached
+	// (docs/project-access.md).
+	projectAccess: #ProjectAccess
 
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of
@@ -777,6 +844,18 @@ import (
 	// cmd/project-callers, let in what has to stay (README.md, A project is
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
+
+	// productionProjects are the projects claimed in the console that are
+	// production, by name, each with the repository, branch and path that it
+	// syncs from (docs/production.md). A claim in Git says it in its own file
+	// (#Project.production). false says that the project is not production,
+	// whatever its root says: that is how Git ends a mark that was set in the
+	// console.
+	productionProjects: [=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]: false | (proj.#Production & {repository: string, ...})
+	_productionProjects: "marks projects, where it names production projects"
+	if len(productionProjects) > 0 && (len(projectRepositories) == 0 || [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0]) {
+		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
+	}
 
 	// projectRepositories are the GitHub repositories that the owners of a
 	// project may connect, so that Argo CD syncs the project's resources from
@@ -1061,6 +1140,14 @@ import (
 	}
 	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
 		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
+	}
+
+	// How many dashboards a project may have. Only this cluster has the kind.
+	if DASHBOARDS {
+		claimQuota: {
+			default: "count/persesdashboards.perses.dev": _ | *20
+			max: "count/persesdashboards.perses.dev":     _ | *40
+		}
 	}
 
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
@@ -1866,7 +1953,6 @@ import (
 			"count/servicemonitors.monitoring.coreos.com": _ | *5
 			"count/podmonitors.monitoring.coreos.com":     _ | *5
 			"count/prometheusrules.monitoring.coreos.com": _ | *5
-			"count/persesdashboards.perses.dev": _ | *20
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1885,7 +1971,6 @@ import (
 			"count/servicemonitors.monitoring.coreos.com": _ | *10
 			"count/podmonitors.monitoring.coreos.com":     _ | *10
 			"count/prometheusrules.monitoring.coreos.com": _ | *10
-			"count/persesdashboards.perses.dev": _ | *40
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2891,7 +2976,6 @@ clusters: tidepool: {
 			"count/servicemonitors.monitoring.coreos.com": 2
 			"count/podmonitors.monitoring.coreos.com":     2
 			"count/prometheusrules.monitoring.coreos.com": 2
-			"count/persesdashboards.perses.dev": 5
 		}
 		max: {
 			"requests.cpu":                                "2"
@@ -2906,7 +2990,6 @@ clusters: tidepool: {
 			"count/servicemonitors.monitoring.coreos.com": 5
 			"count/podmonitors.monitoring.coreos.com":     5
 			"count/prometheusrules.monitoring.coreos.com": 5
-			"count/persesdashboards.perses.dev": 10
 		}
 		// A small database, since the worker has no room for more.
 		restore: {

@@ -129,8 +129,8 @@ everyone who writes one, a controller and Argo CD too.
 
 | Limit | What it holds |
 | --- | --- |
-| `workload.containers`, `cpu`, `memory` | the containers of one Workload, and their CPU and memory together |
-| `workload.imagePrefixes` | the starts of the images that a Workload may run. With none, it runs none |
+| `workload.containers`, `cpu`, `memory` | the containers of one Workload, and their CPU and memory together, in its template too |
+| `workload.imagePrefixes` | the starts of the images that a Workload may run, or mount as a volume. With none, it runs none |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
 | `temporalNamespace.retentionDays` | how long a `TemporalNamespace` may keep the history of a closed workflow, 30 days unless set |
@@ -205,11 +205,43 @@ opens nothing: a platform engineer first takes a role in the project.
   did not set.
 - A project that was claimed through the console has no part of the zone yet.
 
+**What runs.** `spec.template` is a standard pod template, as in a Deployment. Agent Substrate runs
+part of what a pod can have, so only these fields are allowed:
+
+| Of | Fields |
+| --- | --- |
+| the pod | `containers`, and `volumes` that are an `image` |
+| a container | `name`, `image`, `command`, `args`, `env` with `value` or `secretKeyRef`, `ports`, `readinessProbe` with `httpGet`, `resources` with `limits`, `securityContext` with `runAsUser`, `runAsGroup` and `capabilities`, and `volumeMounts` |
+
+- Any other field is refused by its name, and never ignored: init containers, liveness probes,
+  service accounts, placement, access to the host, and Secrets and ConfigMaps as files. The policy
+  `capabilities-fields-workloads` does this, from a list that `holos-run/capabilities` makes of the
+  kind itself. A cluster sets nothing in it.
+- The `limits` of all containers together are the size of the workload, and Agent Substrate holds them
+  together. It does not hold a container to its own, so one may use what the others leave. A workload
+  that takes more memory than its size is stopped, and says so in `.status.message`.
+- At most one container has a port, and it speaks HTTP there. A template has 10 minutes to be ready.
+- The controller puts in each `$(NAME)`, and reads each `secretKeyRef`. Agent Substrate does neither.
+- An older form has `containers`, `port`, `readiness` and `secrets` in the spec itself. Previews still
+  write it. An object uses one form or the other.
+
 **Connections.** A workload reaches what it lists in `connections`, and the controller reads the
-object that each one names as its `source`. For the kinds of `capabilities.holos.run` it copies the
-status of the object. For a kind of others, such as CloudNativePG's `Cluster`, the platform's map says
-how to connect ([Say how to connect to it](upstream-kinds.md#say-how-to-connect-to-it)). A
-connection whose host, port or Secret is not that of the object is refused, and the message has the right ones.
+object that each one names as its `source`. Beside a template, a connection is a name and that object:
+
+```yaml
+connections:
+  - name: db
+    source: {kind: Cluster, name: orders}
+```
+
+The template then has `$(DB_HOST)`, `$(DB_PORT)` and one more for each key of the login, such as
+`$(DB_PASSWORD)` and `$(DB_CA_CRT)`. A wrong name is refused, and the message has the right ones.
+In the older form the connection says the host, the port and the Secret too.
+
+For the kinds of `capabilities.holos.run` the controller takes the connection from the status of the
+object. For a kind of others, such as CloudNativePG's `Cluster`, the platform's map says how to connect
+([Say how to connect to it](upstream-kinds.md#say-how-to-connect-to-it)). A connection that says another
+host, port or Secret than the object is refused.
 
 **Sleep.** A workload with a port sleeps after five minutes without a request,
 and the next request wakes it. While it is awake it keeps awake what it is

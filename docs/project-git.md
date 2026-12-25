@@ -128,6 +128,9 @@ was synced stays and runs.
 the project is claimed again before the hold ends. When the hold ends, the
 Application goes with the namespace.
 
+**To let only Git change the project**, make it production
+([Make a project production](production.md)).
+
 ## Who the audit log names
 
 A write from git is Argo CD's, not a person's. The cluster's audit log names
@@ -176,7 +179,8 @@ sync it.
 
 **To mark a kind**, set `git: true` where its package declares it in
 `Contracts`, or add it to `GitKinds` when the console does not write it (both are in
-`holos/components/console-project-root.cue`). Argo CD holds every
+`holos/components/console-project-root.cue`), and add it to `Production.kinds`
+(`holos/components/production.cue`). Argo CD holds every
 right on the cluster. So mark only a kind that lets its writer do nothing
 that the project's owners cannot do themselves. `WorkerResourceTemplate` is
 not marked, because its webhook asks what its writer may do.
