@@ -313,8 +313,8 @@ _Resources: {
 			variables: [
 				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
 				// fromGit is a write Argo CD may make in a console project's
-				// namespace: of a contract kind its package marks for git
-				// (Contracts, components/console-project-root.cue), and of the
+				// namespace: of a kind marked for git (GitKinds,
+				// components/console-project-root.cue), and of the
 				// status and the operation of an owner's Application there,
 				// whose spec project-root-applications holds.
 				{
@@ -326,7 +326,7 @@ _Resources: {
 			// Namespace carries ProjectRoot.namespaceLabel (kro-child-guard).
 			// A CUE claim of the same name, which project-root-names refuses
 			// only while the claim is in the render, cannot write in it. The
-			// contract kinds marked for git pass, which the project's owners
+			// kinds marked for git pass, which the project's owners
 			// sync from a repository of theirs (ProjectRoot.git).
 			validations: [{
 				expression:        "!(\(NS)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue()) || variables.fromGit"

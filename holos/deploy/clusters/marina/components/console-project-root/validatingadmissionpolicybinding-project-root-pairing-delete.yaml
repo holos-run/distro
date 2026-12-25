@@ -21,6 +21,15 @@ spec:
               resources:
                 - temporalnamespaces
             - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - workerdeployments
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'
@@ -29,6 +38,33 @@ spec:
                 - DELETE
               resources:
                 - holosagents
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - servicemonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - podmonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - prometheusrules
             - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:

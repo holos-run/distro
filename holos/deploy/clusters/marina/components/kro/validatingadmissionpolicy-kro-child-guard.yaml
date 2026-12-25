@@ -527,9 +527,12 @@ spec:
       == ''authorizationpolicies'') && request.name == ''refuse-other-projects'' &&
       (!(request.operation != ''DELETE'') || (object.spec.?action.orValue('''') ==
       ''ALLOW'' && [''selector'', ''targetRef'', ''targetRefs'', ''provider''].all(f,
-      !(f in object.spec)) && size(object.spec.?rules.orValue([])) == 1 && object.spec.rules.all(r,
-      size(r.?from.orValue([])) == 1 && r.from.all(f, f.?source.?namespaces.orValue([])
-      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')])))))
+      !(f in object.spec)) && size(object.spec.?rules.orValue([])) <= 2 && object.spec.?rules.orValue([]).all(r,
+      size(r.?from.orValue([])) == 1 && (r.from[0].?source.?namespaces.orValue([])
+      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      || r.from[0].?source.?principals.orValue([]) == [''cluster.local/ns/prometheus-projects/sa/prometheus-projects'']))
+      && object.spec.?rules.orValue([]).exists(r, r.from[0].?source.?namespaces.orValue([])
+      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]))))
       || (variables.ns == ''seabank-authenticator'' && (request.resource.group ==
       ''authenticator.holos.run'' && request.resource.resource == ''groupgrants'')
       && request.name == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -562,14 +565,14 @@ spec:
       + ''/roles/owner'']))))) || (variables.ns == ''argocd'' && (request.resource.group
       == ''argoproj.io'' && request.resource.resource == ''appprojects'') && request.name
       == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?sourceRepos.orValue([])
-      == ["https://github.com/holos-run/*"] && object.spec.?sourceNamespaces.orValue([])
-      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      + '''' && (!(request.operation != ''DELETE'') || ((size(object.spec.?sourceRepos.orValue([]))
+      == 0 || (request.operation == ''UPDATE'' && object.spec.sourceRepos == oldObject.spec.?sourceRepos.orValue([])))
+      && object.spec.?sourceNamespaces.orValue([]) == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && object.spec.?destinations.orValue([]).map(d, d.?server.orValue('''') + ''
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
-      k.group + ''/'' + k.kind) == ["capabilities.holos.run/TemporalNamespace","console.holos.run/HolosAgent","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole"]
+      k.group + ''/'' + k.kind) == ["apps/Deployment","capabilities.holos.run/TemporalNamespace","temporal.io/WorkerDeployment","console.holos.run/HolosAgent","monitoring.coreos.com/ServiceMonitor","monitoring.coreos.com/PodMonitor","monitoring.coreos.com/PrometheusRule","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole","capabilities.holos.run/Workload","capabilities.holos.run/Database","capabilities.holos.run/Cache","capabilities.holos.run/Bucket","capabilities.holos.run/SearchIndex","capabilities.holos.run/ModelAccess","api.kagent.dev/Agent","api.kagent.dev/AgentTemplate","api.kagent.dev/Harness","api.kagent.dev/ModelConfig"]
       && [''roles'', ''destinationServiceAccounts''].all(f, !(f in object.spec)))))
       || (variables.ns == ''ate-system'' && (request.resource.group == ''substrate.holos.run''
       && request.resource.resource == ''atespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -624,17 +627,17 @@ spec:
       of its owner group alone for the Backend delegated-writes; its ResourceQuota
       platform-quota-ask-site-owners and LimitRange platform-default there; its AuthorizationPolicy
       platform-callers-databases there, of the platform\''s callers alone, and refuse-other-projects
-      there, of its own namespace alone; its GroupGrant project-<name> in seabank-authenticator
-      of its owner and editor groups alone for the Backend kubernetes; its kubectl
-      identity ClusterRole of impersonate alone on its owners and editors and their
-      groups; its ReferenceGrant in keycloak from those two kinds there to the realm\''s
-      Instance; and its identity ClusterRole of impersonate:user-info alone on its
-      owners, its owner group and the delegated writes\'' userextras; its AppProject
-      project-<name> in argocd, of its own namespace and the contract kinds marked
-      for git alone; its Atespace in ate-system, which holos-api alone edits; and
-      its part of the zone sites.marina.bank.internal, a Certificate and a ListenerSet
-      in istio-ingress and an HTTPRoute in holos-api, each named for the root, and
-      each already the root\''s if it exists'''
+      there, of its own namespace and the Prometheus of the projects alone; its GroupGrant
+      project-<name> in seabank-authenticator of its owner and editor groups alone
+      for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
+      alone on its owners and editors and their groups; its ReferenceGrant in keycloak
+      from those two kinds there to the realm\''s Instance; and its identity ClusterRole
+      of impersonate:user-info alone on its owners, its owner group and the delegated
+      writes\'' userextras; its AppProject project-<name> in argocd, of its own namespace
+      and the kinds marked for git alone, with no repository that KRO adds; its Atespace
+      in ate-system, which holos-api alone edits; and its part of the zone sites.marina.bank.internal,
+      a Certificate and a ListenerSet in istio-ingress and an HTTPRoute in holos-api,
+      each named for the root, and each already the root\''s if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||

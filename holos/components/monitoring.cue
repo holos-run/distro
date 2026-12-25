@@ -14,7 +14,8 @@ import (
 //
 // Prometheus reads a ServiceMonitor, a PodMonitor or a PrometheusRule in a
 // namespace of the platform's (namespaces) and in no other, so nothing that a
-// project's people write changes what is scraped or which alert fires. A
+// project's people write changes what is scraped or which alert fires. What they
+// write is for a second Prometheus, which looks at the projects alone (projects). A
 // component renders its own monitor beside what the monitor selects, under
 //
 //	if Monitoring.enabled {
@@ -44,10 +45,12 @@ Monitoring: {
 	caFile: "/etc/prometheus/configmaps/\(PrivateCA.bundle)/\(PrivateCA.bundleKey)"
 
 	// operator is the Prometheus Operator, which serves its own webhook.
+	// instances are the namespaces that it runs a Prometheus in.
 	operator: {
 		name:        "prometheus-operator"
 		certificate: "prometheus-operator-webhook"
 		secret:      "prometheus-operator-webhook-tls"
+		instances: [namespace, if projects.enabled {projects.namespace}]
 	}
 
 	// nodeExporter reads each node's own counters. Its pods use the node's
@@ -89,10 +92,8 @@ Monitoring: {
 	}
 
 	// retentionSize is where Prometheus drops its oldest metrics whatever
-	// their age: 85% of its volume, which leaves room for the write-ahead log
-	// and for a compaction. Prometheus counts its GB in powers of 1024.
-	let Volume = strconv.Atoi(strings.TrimSuffix(Cluster.monitoring.metrics.volumeSize, "Gi"))
-	retentionSize: "\(div(Volume*85, 100))GB"
+	// their age.
+	retentionSize: (#RetentionSize & {volume: Cluster.monitoring.metrics.volumeSize}).out
 
 	// databases are the namespaces of the platform's own CloudNativePG
 	// clusters, whose instances the cloudnative-pg component's PodMonitor
@@ -156,10 +157,12 @@ Monitoring: {
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
 		if Capabilities.projects.enabled {Capabilities.projects.namespace},
 		if Capabilities.temporal.enabled {Capabilities.temporal.namespace},
+		if Capabilities.temporal.enabled {Capabilities.temporal.workers.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 		if Takes["telemetry-reader"] {TelemetryReader.namespace},
+		if projects.enabled {projects.namespace},
 		if Takes["caller-lookup"] {CallerLookup.namespace},
 	])
 
@@ -262,6 +265,9 @@ Monitoring: {
 		// token.
 		host: "\(name).\(namespace).svc.\(Cluster.network.dnsDomain)"
 
+		// principal is who it is in the mesh.
+		principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(name)"
+
 		// ports are OTLP's, over gRPC and over HTTP, and those of its health, of
 		// its own metrics and of the records it counts for each project.
 		ports: {
@@ -274,6 +280,62 @@ Monitoring: {
 
 		// agentName is service.name on what a kagent agent sends.
 		agentName: "unknown_agent"
+	}
+
+	// projects is the Prometheus of the projects, on a cluster that names
+	// prometheus-projects (components/prometheus-projects): it scrapes what the
+	// monitors in the projects' namespaces select, runs their rules, and keeps
+	// what their apps send to gateway and what the platform measures of them.
+	// Each series has its project in the label holos_project, which no project
+	// writes.
+	projects: {
+		enabled: Takes["prometheus-projects"]
+
+		// name is the Prometheus object's, and object that of all beside it. The
+		// operator names the pods' owner prometheus-<name>, which is object too.
+		name:      "projects"
+		object:    "prometheus-\(name)"
+		namespace: object
+
+		// labels are what the operator puts on its pods.
+		labels: {
+			"app.kubernetes.io/name": "prometheus"
+			prometheus:               name
+		}
+
+		certificate: object
+		secret:      "\(object)-tls"
+		port:        9090
+		host:        "\(object).\(namespace).svc"
+
+		// principal is who it is in the mesh, by which each project lets it in
+		// (ProjectCallers).
+		principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(object)"
+
+		// group and kinds are what a project writes, by kind and resource, and
+		// adminRole the ClusterRole by which an owner does.
+		group: "monitoring.coreos.com"
+		kinds: {
+			ServiceMonitor: "servicemonitors"
+			PodMonitor:     "podmonitors"
+			PrometheusRule: "prometheusrules"
+		}
+		adminRole: "capability-\(TelemetryReader.capability)-edit"
+
+		// label is the label of a series that holds its project. The reader puts
+		// it in each query (TelemetryReader).
+		label: "holos_project"
+
+		// retentionSize is as the platform's, below.
+		retentionSize: (#RetentionSize & {volume: Cluster.monitoring.projects.volumeSize}).out
+
+		// many is the number of series at which the platform team is told, well
+		// before they fill the memory. sent is that of the data points that one
+		// project sends in a minute, or that its targets give, and added that of
+		// the new series in a scrape of its targets.
+		many:  200000
+		sent:  50000
+		added: 5000
 	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
@@ -293,4 +355,29 @@ Monitoring: {
 			file: "/etc/alertmanager/secrets/\(settings.secret)/\(settings.key)"
 		}
 	}
+}
+
+// A project's owners may keep its monitors and rules in Git too, whichever way the
+// project was claimed. Each names nothing outside the project, and the rules of what
+// may be in one hold Argo CD as they hold a person (components/prometheus-projects).
+if Monitoring.projects.enabled {
+	Contracts: {
+		for KIND, RESOURCE in Monitoring.projects.kinds {
+			(KIND): {
+				group:     Monitoring.projects.group
+				resource:  RESOURCE
+				adminRole: Monitoring.projects.adminRole
+				git:       true
+			}
+		}
+	}
+}
+
+// #RetentionSize is 85% of a Prometheus's volume, which leaves room for the
+// write-ahead log and for a compaction. Prometheus counts its GB in powers of
+// 1024.
+#RetentionSize: {
+	volume: string
+	let GiB = strconv.Atoi(strings.TrimSuffix(volume, "Gi"))
+	out: "\(div(GiB*85, 100))GB"
 }

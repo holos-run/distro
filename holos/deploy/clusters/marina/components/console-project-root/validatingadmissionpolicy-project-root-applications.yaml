@@ -21,8 +21,8 @@ spec:
               resources:
                 - applications
     validations:
-        - expression: namespaceObject.metadata.?labels[?'console.holos.run/project-root'].orValue('') == request.namespace
-          messageExpression: 'variables.what + '' is not in the namespace of a console project: only there may an Application be outside argocd.'''
+        - expression: namespaceObject.metadata.?labels[?'holos.run/project'].orValue('') == request.namespace
+          messageExpression: 'variables.what + '' is not in the namespace of a project: only there may an Application be outside argocd.'''
           reason: Forbidden
         - expression: object.spec.project == variables.project
           messageExpression: variables.what + ' must be in the AppProject ' + variables.project + ', not ' + object.spec.project + '.'

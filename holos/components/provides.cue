@@ -19,6 +19,10 @@ import (
 // provides-labels component renders. docs/upstream-kinds.md, Label what it
 // provides, says how to add a kind.
 //
+// An entry can also say how to connect to an object of the kind (connect). The
+// controller of the workloads reads that as data, in a file that the
+// capabilities component makes (components/capabilities.cue).
+//
 // A label describes an object. It grants nothing, and does not say that the
 // object is ready.
 Provides: {
@@ -33,11 +37,40 @@ Provides: {
 			component: "cloudnative-pg"
 			version:   "v1"
 			labels: postgres: {}
+			connect: {
+				kind:  "Cluster"
+				ready: "object.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"
+				// An app on Agent Substrate does not find the name that ends with .svc.
+				host: "object.metadata.name + '-rw.' + object.metadata.namespace + '.svc.\(Cluster.network.dnsDomain)'"
+				port: "5432"
+				tls:  "direct"
+				// The server makes <name>-app, unless the project gave a Secret of its
+				// own, which need not name the database.
+				let Boot = "object.spec.?bootstrap"
+				secret: "\(Boot).?recovery.?secret.?name.or(\(Boot).?initdb.?secret.?name).orValue(object.metadata.name + '-app')"
+				values: {
+					database: expr: "\(Boot).?recovery.?database.or(\(Boot).?initdb.?database).orValue('app')"
+					username: key:  "username"
+					password: key:  "password"
+					// The Secret holds the key of the authority too, which no app gets.
+					"ca.crt": {secret: "object.metadata.name + '-ca'", key: "ca.crt"}
+				}
+			}
 		}
 		"temporalnamespaces.capabilities.holos.run": {
 			component: "capabilities"
 			version:   "v1alpha1"
 			labels: temporal: {}
+		}
+		"workerdeployments.temporal.io": {
+			component: "temporal-worker-controller-crds"
+			version:   "v1alpha1"
+			labels: "temporal-worker": {}
+		}
+		"agents.api.kagent.dev": {
+			component: "kagent-crds"
+			version:   "v1alpha3"
+			labels: agent: {}
 		}
 	}
 
@@ -68,6 +101,48 @@ Provides: {
 		when: =~"[^ ]" | *"true"
 	}
 	labels: {[_]: _, _}
+	// connect is how an app connects to an object of the kind. Without it, a
+	// Workload takes no connection from one.
+	connect?: #ProvidesConnect
+}
+
+// #ProvidesConnect is how to connect to an object of a kind. The expressions are
+// in CEL, over object, and see no Secret: an owner can write every Secret of the
+// project, and one that gave the host could send an app to a host that nobody
+// approved. A Workload names the kind with no group, so no two entries may have
+// the same kind, nor one the name of a kind of capabilities.holos.run.
+#ProvidesConnect: {
+	kind: =~"^[A-Z][A-Za-z0-9]*$"
+	// ready says whether the object can be used, as its condition has it. One that
+	// fails, as for a new object with no status, says no.
+	ready: string
+	// host is the name to connect to, and port the port, a number.
+	host: string
+	port: string
+	// suffix is what the host has to end with. Without it, the host has to be a
+	// Service of the object's own namespace. Name one for a host that is somewhere
+	// else, above all when it comes from the status.
+	suffix?: =~"^[.][-a-z0-9]+([.][-a-z0-9]+)+$"
+	// tls is direct where the server takes TLS from the first byte, which is what a
+	// Workload needs. A client checks the server's certificate against ca.crt.
+	tls: "direct" | "negotiated"
+	// secret is the name of the Secret with the login. Without it there is none.
+	secret?: string
+	// values are what an app takes beside the host and the port, by the platform's
+	// own names, so that one provider can stand in for another. A Postgres has
+	// database, username, password and ca.crt.
+	values: [!~"^(host|port)$" & =~"^[-._a-zA-Z0-9]+$"]: {
+		// expr is a value that is no secret, such as a public certificate.
+		expr: string
+	} | {
+		// key is the key in the Secret of the login, or in the one that secret
+		// names, as an expression too.
+		key:     string
+		secret?: string
+		// json are the fields on the way to the value, where the key holds a JSON
+		// document.
+		json?: [string, ...string]
+	}
 }
 
 // #ProvidesPatches are the patches that put the labels on the definitions of

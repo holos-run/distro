@@ -47,7 +47,7 @@ spec:
         - --config-reloader-memory-limit=64Mi
         - --alertmanager-instance-namespaces=monitoring
         - --alertmanager-config-namespaces=monitoring
-        - --prometheus-instance-namespaces=monitoring
+        - --prometheus-instance-namespaces=monitoring,prometheus-projects
         - --thanos-default-base-image=quay.io/thanos/thanos:v0.42.5
         - --thanos-ruler-instance-namespaces=monitoring
         - --secret-field-selector=type!=kubernetes.io/dockercfg,type!=helm.sh/release.v1

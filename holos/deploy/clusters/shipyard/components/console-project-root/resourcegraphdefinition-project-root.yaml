@@ -186,15 +186,19 @@ spec:
             metadata:
                 annotations:
                     console.holos.run/after-limitRange: ${limitRange.metadata.name}
-                    holos.run/ask: 'An owner of the project raises a limit on the project''s page in the Holos console, or with Claude, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40. For more, ask the owners of site garage: jeff@bank.internal.'
+                    holos.run/ask: 'An owner of the project raises a limit on the project''s page in the Holos console, or with Claude, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10. For more, ask the owners of site garage: jeff@bank.internal.'
                     holos.run/description: 'The quota of project ${schema.metadata.name} on cluster shipyard: the platform''s default (claimQuota.default, clusters.cue), or what the project''s owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).'
                     holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
                 name: platform-quota-ask-site-owners
                 namespace: ${projectNamespace.metadata.name}
             spec:
                 hard:
+                    count/agents.api.kagent.dev: '${[schema.spec.?limits[?''count/agents.api.kagent.dev''].orValue(10)].map(n, (n < 10 ? 10 : n > 40 ? 40 : n) + 0).map(n, string(n))[0]}'
                     count/bucketclaims.objectstorage.k8s.io: '${[schema.spec.?limits[?''count/bucketclaims.objectstorage.k8s.io''].orValue(5)].map(n, (n < 5 ? 5 : n > 20 ? 20 : n) + 0).map(n, string(n))[0]}'
                     count/clusters.postgresql.cnpg.io: '${[schema.spec.?limits[?''count/clusters.postgresql.cnpg.io''].orValue(3)].map(n, (n < 3 ? 3 : n > 10 ? 10 : n) + 1).map(n, string(n))[0]}'
+                    count/podmonitors.monitoring.coreos.com: '${[schema.spec.?limits[?''count/podmonitors.monitoring.coreos.com''].orValue(5)].map(n, (n < 5 ? 5 : n > 10 ? 10 : n) + 0).map(n, string(n))[0]}'
+                    count/prometheusrules.monitoring.coreos.com: '${[schema.spec.?limits[?''count/prometheusrules.monitoring.coreos.com''].orValue(5)].map(n, (n < 5 ? 5 : n > 10 ? 10 : n) + 0).map(n, string(n))[0]}'
+                    count/servicemonitors.monitoring.coreos.com: '${[schema.spec.?limits[?''count/servicemonitors.monitoring.coreos.com''].orValue(5)].map(n, (n < 5 ? 5 : n > 10 ? 10 : n) + 0).map(n, string(n))[0]}'
                     count/workloads.capabilities.holos.run: '${[schema.spec.?limits[?''count/workloads.capabilities.holos.run''].orValue(10)].map(n, (n < 10 ? 10 : n > 40 ? 40 : n) + 0).map(n, string(n))[0]}'
                     limits.memory: '${[schema.spec.?limits[?''limits.memory''].orValue(8192)].map(n, (n < 8192 ? 8192 : n > 16384 ? 16384 : n) + 2048).map(n, n % 1024 == 0 ? string(n / 1024) + ''Gi'' : string(n) + ''Mi'')[0]}'
                     pods: '${[schema.spec.?limits[?''pods''].orValue(20)].map(n, (n < 20 ? 20 : n > 50 ? 50 : n) + 2).map(n, string(n))[0]}'
@@ -374,18 +378,17 @@ spec:
                 name: project-${schema.metadata.name}
                 namespace: argocd
             spec:
-                description: The contract instances of the console project ${schema.metadata.name}, from a repository of its owners
+                description: What the owners of the project ${schema.metadata.name} sync from its connected repositories
                 destinations:
                     - namespace: ${projectNamespace.metadata.name}
                       server: https://kubernetes.default.svc
                 namespaceResourceWhitelist:
-                    - group: console.holos.run
-                      kind: HolosAgent
                     - group: temporal.io
                       kind: WorkerDeployment
+                    - group: console.holos.run
+                      kind: HolosAgent
                 sourceNamespaces:
                     - ${projectNamespace.metadata.name}
-                sourceRepos: []
     schema:
         additionalPrinterColumns:
             - jsonPath: .spec.owners

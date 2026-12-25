@@ -99,6 +99,12 @@ PrivateCA: requesters: {
 		_rendered: Monitoring.logs.enabled
 		dnsNames: [Monitoring.logs.store.host]
 	}
+	// The Prometheus of the projects, on a cluster that names it
+	// (components/prometheus-projects).
+	(Monitoring.projects.namespace): (Monitoring.projects.certificate): {
+		_rendered: Monitoring.projects.enabled
+		dnsNames: [Monitoring.projects.host]
+	}
 	// The API by which a project reads its telemetry, which the API server passes
 	// on to the reader (components/telemetry-reader).
 	(TelemetryReader.namespace): (TelemetryReader.certificate): {

@@ -15,9 +15,10 @@ import "strings"
 // Where the cluster's Temporal is the system instance (Temporal.system), the
 // controller serves the platform's workers alone. It then watches only their
 // namespaces (watched), and holds no right on a Secret or a Deployment
-// elsewhere; no role lets a claim's people write or read its kinds; and they
-// are no contract kinds. The component renders each of those namespaces too,
-// with the worker's identity and Connection.
+// elsewhere. A project there writes a WorkerDeployment with the capability
+// temporal, which a program of its own serves (Capabilities.temporal.workers).
+// The component renders each of the namespaces of watched too, with the worker's
+// identity and Connection.
 //
 // To bump a cluster, set its pins.temporalWorkerController to the release's
 // version, the two charts' version, which they number apart from the
@@ -120,5 +121,18 @@ if Cluster.pins.temporalWorkerController != _|_ && Cluster.temporal.instance == 
 			// owners make themselves.
 			git: KIND == "WorkerDeployment"
 		}
+	}
+}
+
+// With the capability temporal, a project's people write a WorkerDeployment,
+// whichever way the project was claimed. The rules of the kind
+// (components/temporal-worker-controller/projects.cue) hold its pod template, for
+// Argo CD too.
+if Capabilities.temporal.enabled {
+	Contracts: WorkerDeployment: {
+		group:     Capabilities.temporal.workers.kind.group
+		resource:  Capabilities.temporal.workers.kind.resource
+		adminRole: "capability-\(Capabilities.temporal.capability)-edit"
+		git:       true
 	}
 }

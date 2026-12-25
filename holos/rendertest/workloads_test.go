@@ -1,7 +1,9 @@
 package rendertest
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,7 +27,8 @@ const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities
 //     URLs, *.<claim>.workloads.<domain>: a listener that admits the routes of
 //     the namespace capabilities alone, and a route to the controller's gate;
 //   - in a site's render, which has the component, the shim's Gateway denies
-//     both, whoever asks, the Deployment runs one replica and never two,
+//     both, whoever asks, the controller has the map of how to connect to the
+//     kinds of others and may get those kinds, the Deployment runs one replica and never two,
 //     the logs' APIService names a Service of the controller's namespace, the
 //     controller opens the way to the telemetry gateway where the cluster has
 //     one and nowhere else, and the gate has a Keycloak client of its own, whose one redirect URI is on
@@ -107,6 +110,9 @@ func TestHolosAPIWorkloads(t *testing.T) {
 			continue
 		}
 		denied, one, logs, client, opens := false, false, false, false, false
+		// What the controller reads the map of the kinds of others with
+		// (#ProvidesConnect): the file, the kinds in it, and those it may get.
+		reads, inMap, gets := false, "", ""
 		_, err = os.Stat(filepath.Join(dir, telemetryGateway))
 		gateway := err == nil
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
@@ -120,17 +126,41 @@ func TestHolosAPIWorkloads(t *testing.T) {
 					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-* capability-*]]]]]]"
 			case "Deployment":
 				one = fmt.Sprint(field(o, "spec", "replicas")) == "1" && field(o, "spec", "strategy", "type") == "Recreate"
+				reads = strings.Contains(fmt.Sprint(field(o, "spec", "template", "spec", "containers")), "--provides-file=/etc/capabilities/provides/provides.json")
 				opens = strings.Contains(fmt.Sprint(field(o, "spec", "template", "spec", "containers")), "--telemetry-gateway=opentelemetry-gateway.opentelemetry-collector.svc.cluster.local")
 			case "Client":
 				uris := fmt.Sprint(field(o, "spec", "redirectUris"))
 				client = field(o, "spec", "clientId") == "capabilities-gate" && field(o, "spec", "ownAudience") == true &&
 					strings.HasPrefix(uris, "[https://signin.workloads."+cluster+".") && strings.HasSuffix(uris, "/oauth2/callback]") && !strings.Contains(uris, " ")
+			case "ConfigMap":
+				if s, ok := field(o, "data", "provides.json").(string); ok {
+					var kinds map[string]any
+					if err := json.Unmarshal([]byte(s), &kinds); err != nil {
+						t.Errorf("%s: the map of kinds: %v", cluster, err)
+					}
+					inMap = strings.Join(slices.Sorted(maps.Keys(kinds)), " ")
+				}
+			case "ClusterRole":
+				if field(o, "metadata", "name") == "capabilities-controller-provides" {
+					var names []string
+					for _, r := range field(o, "rules").([]any) {
+						if v := fmt.Sprint(field(r, "verbs")); v != "[get]" {
+							t.Errorf("%s: the controller may %s a kind of others, want get alone", cluster, v)
+						}
+						names = append(names, strs(field(r, "resources"))[0]+"."+strs(field(r, "apiGroups"))[0])
+					}
+					slices.Sort(names)
+					gets = strings.Join(names, " ")
+				}
 			case "APIService":
 				logs = field(o, "spec", "service", "namespace") == "capabilities"
 			}
 		}
 		if !denied || !one || !logs || !client {
 			t.Errorf("%s: capabilities renders the DENY of the controller's actors on the shim %v, one replica at a time %v, the logs' APIService %v and the gate's client %v, want all", cluster, denied, one, logs, client)
+		}
+		if !reads || !strings.Contains(inMap, "clusters.postgresql.cnpg.io") || gets != inMap {
+			t.Errorf("%s: the controller reads the map of kinds %v, with %q, and may get %q, want the same kinds, and CloudNativePG's Cluster among them", cluster, reads, inMap, gets)
 		}
 		if opens != gateway {
 			t.Errorf("%s: the controller opens the way to the telemetry gateway %v, and the cluster has one %v", cluster, opens, gateway)

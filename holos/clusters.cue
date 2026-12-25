@@ -125,8 +125,8 @@ import (
 		//     agentgateway, pins.capabilities.controller, and models, below.
 		//   - temporal: temporal gives a project a namespace on the cluster's
 		//     Temporal for tests (Capabilities.temporal). It needs the components
-		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
-		//     and projects.
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal,
+		//     temporalWorkers and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -640,6 +640,22 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
 		}
 	}
+	// limits are how large an agent may be, in each project of the cluster
+	// (components/kagent/agents.cue): the characters of its instructions and of a
+	// description, and the entries of its list of tools. All of them go to the model
+	// at each step, and kagent's one controller holds them for every project. How many
+	// agents a project may have is in claimQuota. gitSources are the starts of the
+	// addresses of the Git repositories that skills and plugins may come from: what is
+	// there tells an agent what to do, so name only owners whom the platform team
+	// trusts. With none, a skill comes from an image alone, whose starts are a
+	// Workload's (capabilities.limits.workload). The host has to be open for the
+	// project too (outsideHosts).
+	agents?: limits: {
+		systemPrompt: int & >=1 | *32768
+		description:  int & >=1 | *1024
+		tools:        int & >=1 & <=50 | *20
+		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
+	}
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -829,20 +845,26 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
-	// projectRepositories are the git repositories the owners of a console
-	// project may sync its contract instances from (ProjectRoot.git,
-	// components/console-project-root.cue; docs/project-git.md), as Argo CD's
-	// AppProject matches them: * matches any characters but a slash, so
-	// https://github.com/acme/* is every repository of acme. Argo CD reads
-	// them with no credential, so each is public. The host is stated, never
-	// a pattern: Argo CD fetches from it. With none, the default, no owner
-	// may. What they hold is not the platform's: it is signed by nobody and
+	// projectRepositories are the GitHub repositories that the owners of a
+	// project may connect, so that Argo CD syncs the project's resources from
+	// them (ProjectRoot.git, components/console-project-root.cue;
+	// docs/project-git.md). * matches any characters but a slash, so
+	// https://github.com/acme/* is every repository of acme. A project gets none
+	// of them by this list: an owner connects each with a PreviewRepository, and
+	// somebody who administers it on GitHub agrees. Only its exact address
+	// reaches the project's AppProject, with a token that reads it alone, so it
+	// may be private. The program that does that has to be on the cluster
+	// (pins.capabilities.repositories). With none, the default, no owner may.
+	// What they hold is not the platform's: it is signed by nobody and
 	// attested by nobody, and the owners may write the same kinds with
 	// kubectl.
-	projectRepositories: [...=~"^https://[a-z0-9][-a-z0-9.]*[a-z0-9]/[^ ?#]+$"] | *[]
-	_projectRepositories: "names console-project-root where it names project repositories"
+	projectRepositories: [...=~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._*]+$"] | *[]
+	_projectRepositories: "names console-project-root, and connects repositories, where it names project repositories"
 	if len(projectRepositories) > 0 && !list.Contains(components, "console-project-root") {
 		_projectRepositories: "\(name) sets projectRepositories but does not name console-project-root, whose roots they are for (components/console-project-root.cue)"
+	}
+	if len(projectRepositories) > 0 && [if pins.capabilities != _|_ {pins.capabilities.repositories == _|_}, true][0] {
+		_projectRepositories: "\(name) sets projectRepositories but does not pin capabilities.repositories, the program that connects them to projects (pins/\(name).cue)"
 	}
 
 	// A cluster that names holos-broker, the platform broker
@@ -1080,6 +1102,15 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
 	}
 
+	// A cluster that names prometheus-projects names kube-prometheus-stack, whose
+	// operator runs it, and telemetry-reader, by which a project reads it, and with
+	// that holos-api, whose Capability says who may write a monitor
+	// (Monitoring.projects, components/monitoring.cue).
+	_projectMetrics: "names prometheus-projects with kube-prometheus-stack and telemetry-reader"
+	if list.Contains(components, "prometheus-projects") for C in ["kube-prometheus-stack", "telemetry-reader"] if !list.Contains(components, C) {
+		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -1161,6 +1192,12 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	//     share the volume, so one that writes far too much shortens what is kept
 	//     of the others. It never drops the last two days, and stores nothing
 	//     when those alone fill the volume.
+	//   - projects is the Prometheus of the projects, on a cluster that names
+	//     prometheus-projects, with the settings of metrics. All projects share it.
+	//     An alert says when it holds more series than its memory is for
+	//     (Monitoring.projects.many). stopped are projects whose metrics are not
+	//     taken, scraped or sent, until the platform team takes them off the list:
+	//     for one that sends so many that the others' would be lost.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -1169,6 +1206,15 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 				request: #MemoryQuantity | *"2Gi"
 				limit:   #MemoryQuantity | *"4Gi"
 			}
+		}
+		projects: {
+			retentionDays: int & >=1 | *15
+			volumeSize:    =~"^[1-9][0-9]+Gi$" | *"10Gi"
+			memory: {
+				request: #MemoryQuantity | *"512Mi"
+				limit:   #MemoryQuantity | *"2Gi"
+			}
+			stopped: [...proj.#Name]
 		}
 		alerts: {
 			volumeSize: #MemoryQuantity | *"1Gi"
@@ -1281,6 +1327,9 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
 		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
 			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if (pins.capabilities.temporal != _|_) != (pins.capabilities.temporalWorkers != _|_) {
+			_capabilities: "\(name) pins capabilities.temporal, or capabilities.temporalWorkers, but not both (pins/\(name).cue)"
 		}
 		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
 			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
@@ -1638,7 +1687,8 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			// announcements follow the setting: before, a node with no gateway
 			// pod can answer for the address, and drops what it gets. When the
 			// gateway pod of the answering node goes, connections are refused
-			// for about 4 seconds, until another node answers.
+			// until another node answers, about 4 seconds, and until a router
+			// in front learns of it, which took 27 seconds in the garage.
 			//
 			// There is no choice of the PROXY protocol here, as
 			// publicNames.proxyProtocol is for the second Gateway. A Gateway
@@ -1856,24 +1906,32 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			pods:              _ | *20
 			// Three databases of the largest size
 			// (capabilities.limits.database).
-			"requests.storage":                        _ | *"60Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *3
-			"count/bucketclaims.objectstorage.k8s.io": _ | *5
-			"count/workloads.capabilities.holos.run":  _ | *10
+			"requests.storage":                            _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *3
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *5
+			"count/workloads.capabilities.holos.run":      _ | *10
+			"count/agents.api.kagent.dev":                 _ | *10
+			"count/servicemonitors.monitoring.coreos.com": _ | *5
+			"count/podmonitors.monitoring.coreos.com":     _ | *5
+			"count/prometheusrules.monitoring.coreos.com": _ | *5
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":                            _ | *"4"
-			"requests.memory":                         _ | *"8Gi"
-			"limits.memory":                           _ | *"16Gi"
-			pods:                                      _ | *50
-			"requests.storage":                        _ | *"200Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *10
-			"count/bucketclaims.objectstorage.k8s.io": _ | *20
-			"count/workloads.capabilities.holos.run":  _ | *40
+			"requests.cpu":                                _ | *"4"
+			"requests.memory":                             _ | *"8Gi"
+			"limits.memory":                               _ | *"16Gi"
+			pods:                                          _ | *50
+			"requests.storage":                            _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *10
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *20
+			"count/workloads.capabilities.holos.run":      _ | *40
+			"count/agents.api.kagent.dev":                 _ | *40
+			"count/servicemonitors.monitoring.coreos.com": _ | *10
+			"count/podmonitors.monitoring.coreos.com":     _ | *10
+			"count/prometheusrules.monitoring.coreos.com": _ | *10
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2158,8 +2216,9 @@ clusters: treasury: {
 	// directory sets the real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which
 	// the router answers with treasury-cp-1's address. apiServer.address stays
@@ -2255,6 +2314,8 @@ clusters: marina: {
 		// How a project's apps and agents send theirs
 		// (components/opentelemetry-gateway).
 		"opentelemetry-gateway",
+		// The metrics of the projects (components/prometheus-projects).
+		"prometheus-projects",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2294,8 +2355,8 @@ clusters: marina: {
 		// cloud reach (publicNames, below).
 		connector: cloudReachable: true
 	}
-	// A project's owners may keep its contract instances in a public
-	// repository of holos-run (docs/project-git.md).
+	// A project's owners may keep its resources in a repository of holos-run
+	// that they connect (docs/project-git.md).
 	projectRepositories: ["https://github.com/holos-run/*"]
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
 	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
@@ -2343,18 +2404,20 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
-	// Agents (docs/project-agents.md), limited to the project of the console that they
-	// are tried in, and off by default, so an owner turns them on. tax-assistant has
+	// Agents (docs/project-agents.md), limited to the projects of the console that they
+	// are tried in, and off by default, so an owner turns them on. agents-first-try is
+	// claimed anew for each try of the instructions, and released after it. tax-assistant has
 	// its agents from Git, and needs the capability to change one.
 	providers: holosAPI: capabilities: agents: _Agents & {
 		access: "Limited"
-		projects: ["static-site-testing", "tax-assistant"]
+		projects: ["agents-first-try", "static-site-testing", "tax-assistant"]
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
 	}
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
+	agents: limits: gitSources: ["https://github.com/holos-run/"]
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, and to tax-assistant, whose previews of Onyx use them all
@@ -2369,8 +2432,10 @@ clusters: marina: {
 				(ID): {
 					access: "Limited"
 					// static-site-testing tries agents, which use a model. It is a project
-					// of the console, so Temporal is tried there too.
-					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					// of the console, so Temporal is tried there too, and so is Argo CD's
+					// sync of a connected repository. It can run no preview
+					// (Capabilities.repositories, projects).
+					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2386,7 +2451,8 @@ clusters: marina: {
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
-				// The project of the staging console that tries agents.
+				// The projects of the staging console that try agents.
+				"agents-first-try": ["claude-haiku-5-5"]
 				"static-site-testing": ["claude-haiku-5-5"]
 				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
 				// that work its developers' items (docs/item-agent.md): kagent's Claude
@@ -2622,8 +2688,9 @@ clusters: shipyard: {
 	// real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with shipyard-cp-1's address. apiServer.address stays the
@@ -2681,8 +2748,9 @@ clusters: ate1: {
 	// docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with ate1-cp-1's address. apiServer.address stays the
@@ -2853,24 +2921,32 @@ clusters: tidepool: {
 	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
-			"requests.cpu":                            "1"
-			"requests.memory":                         "256Mi"
-			"limits.memory":                           "1Gi"
-			pods:                                      10
-			"requests.storage":                        "10Gi"
-			"count/clusters.postgresql.cnpg.io":       1
-			"count/bucketclaims.objectstorage.k8s.io": 2
-			"count/workloads.capabilities.holos.run":  2
+			"requests.cpu":                                "1"
+			"requests.memory":                             "256Mi"
+			"limits.memory":                               "1Gi"
+			pods:                                          10
+			"requests.storage":                            "10Gi"
+			"count/clusters.postgresql.cnpg.io":           1
+			"count/bucketclaims.objectstorage.k8s.io":     2
+			"count/workloads.capabilities.holos.run":      2
+			"count/agents.api.kagent.dev":                 2
+			"count/servicemonitors.monitoring.coreos.com": 2
+			"count/podmonitors.monitoring.coreos.com":     2
+			"count/prometheusrules.monitoring.coreos.com": 2
 		}
 		max: {
-			"requests.cpu":                            "2"
-			"requests.memory":                         "512Mi"
-			"limits.memory":                           "1536Mi"
-			pods:                                      20
-			"requests.storage":                        "20Gi"
-			"count/clusters.postgresql.cnpg.io":       2
-			"count/bucketclaims.objectstorage.k8s.io": 5
-			"count/workloads.capabilities.holos.run":  4
+			"requests.cpu":                                "2"
+			"requests.memory":                             "512Mi"
+			"limits.memory":                               "1536Mi"
+			pods:                                          20
+			"requests.storage":                            "20Gi"
+			"count/clusters.postgresql.cnpg.io":           2
+			"count/bucketclaims.objectstorage.k8s.io":     5
+			"count/workloads.capabilities.holos.run":      4
+			"count/agents.api.kagent.dev":                 4
+			"count/servicemonitors.monitoring.coreos.com": 5
+			"count/podmonitors.monitoring.coreos.com":     5
+			"count/prometheusrules.monitoring.coreos.com": 5
 		}
 		// A small database, since the worker has no room for more.
 		restore: {

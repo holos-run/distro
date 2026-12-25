@@ -37,10 +37,26 @@ spec:
           kind: HolosAgent
         - group: capabilities.holos.run
           kind: TemporalNamespace
+        - group: monitoring.coreos.com
+          kind: ServiceMonitor
+        - group: monitoring.coreos.com
+          kind: PodMonitor
+        - group: monitoring.coreos.com
+          kind: PrometheusRule
         - group: postgresql.cnpg.io
           kind: Cluster
         - group: postgresql.cnpg.io
           kind: DatabaseRole
+        - group: temporal.io
+          kind: WorkerDeployment
+        - group: api.kagent.dev
+          kind: Agent
+        - group: api.kagent.dev
+          kind: AgentTemplate
+        - group: api.kagent.dev
+          kind: Harness
+        - group: api.kagent.dev
+          kind: ModelConfig
         - group: apps
           kind: ReplicaSet
         - group: ""

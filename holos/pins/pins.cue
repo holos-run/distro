@@ -653,6 +653,10 @@ import (
 		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
 		// exactly where temporal is the provider of temporal (clusters.cue).
 		temporal?: #Image
+		// temporalWorkers is the image of capabilities-temporal-workers, which runs
+		// the Temporal workers of the projects (Capabilities.temporal.workers), in
+		// the same Quay. It is set exactly where temporal is.
+		temporalWorkers?: #Image
 		// hosts is the image of capabilities-hosts, which opens the hosts outside
 		// the cluster that a project may use for its pods (Capabilities.hosts), in
 		// the same Quay. Set, the cluster also closes every other way out for the

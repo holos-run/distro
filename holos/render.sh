@@ -10,8 +10,9 @@
 #  1. `tools.sh check`: holos, cue, helm and kubectl are the versions deploy/
 #     is rendered with. Where one is not, it says so and names tools.sh,
 #     which installs them.
-#  2. `cue vet ./...`, because the render does not report every error in
-#     clusters.cue or projects/ (README.md, Adding a project).
+#  2. vet.sh, which is `cue vet ./...` in groups of packages, because the
+#     render does not report every error in clusters.cue or projects/
+#     (README.md, Adding a project).
 #
 # The platform is a v1beta1 platform, so `holos render platform` removes a
 # file a component no longer renders itself: it writes
@@ -52,8 +53,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PATH=$("$here/tools.sh" bin):$PATH
 
 cd "$here"
-log "cue vet ./..."
-cue vet ./... || die "cue vet failed; nothing was rendered"
+log "cue vet, in groups (vet.sh)"
+"$here/vet.sh" || die "cue vet failed; nothing was rendered"
 # What the platform warns of and still renders (Harnesses.warnings,
 # harnesses.cue).
 warnings=$(cue export . --out text -e 'strings.Join(Harnesses.warnings, "\n")') || die "cue export failed; nothing was rendered"

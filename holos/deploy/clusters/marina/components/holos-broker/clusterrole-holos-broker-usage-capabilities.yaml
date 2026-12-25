@@ -27,9 +27,18 @@ rules:
       verbs:
         - list
     - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - podmonitors
+        - prometheusrules
+        - servicemonitors
+      verbs:
+        - list
+    - apiGroups:
         - api.kagent.dev
       resources:
         - agents
         - agenttemplates
+        - harnesses
       verbs:
         - list

@@ -1,0 +1,280 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+    name: projects
+    namespace: prometheus-projects
+spec:
+    arbitraryFSAccessThroughSMs:
+        deny: true
+    bodySizeLimit: 10MB
+    enableRemoteWriteReceiver: true
+    enforcedNamespaceLabel: holos_project
+    evaluationInterval: 60s
+    excludedFromEnforcement:
+        - name: platform
+          namespace: prometheus-projects
+          resource: scrapeconfigs
+        - name: model-gateway
+          namespace: prometheus-projects
+          resource: scrapeconfigs
+    externalLabels:
+        cluster: marina
+    externalUrl: https://prometheus-projects.prometheus-projects.svc:9090
+    ignoreNamespaceSelectors: true
+    image: quay.io/prometheus/prometheus:v3.17.0-distroless@sha256:733d21052814f68f8d65a336342f7f6e946a9c0575cf5a61da8a5f81dec9dba7
+    keepDroppedTargets: 10
+    labelLimit: 40
+    labelNameLengthLimit: 200
+    labelValueLengthLimit: 1024
+    overrideHonorTimestamps: true
+    podMetadata:
+        labels:
+            istio.io/dataplane-mode: ambient
+    podMonitorNamespaceSelector:
+        matchExpressions:
+            - key: holos.run/project
+              operator: Exists
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values:
+                - agentgateway
+                - argocd
+                - ate-system
+                - ate-workers
+                - caller-lookup
+                - capabilities
+                - capabilities-projects
+                - capabilities-repositories
+                - capabilities-temporal
+                - capabilities-temporal-workers
+                - ceph-csi-rbd
+                - cert-manager
+                - cilium-secrets
+                - clair
+                - cnpg-system
+                - coder
+                - coder-agents
+                - default
+                - external-secrets
+                - headlamp
+                - hello
+                - holos-api
+                - holos-broker
+                - istio-ingress
+                - istio-system
+                - kagent
+                - kargo
+                - kargo-shared-resources
+                - kargo-system-resources
+                - keycloak
+                - kro
+                - kube-system
+                - kyverno
+                - local-path-storage
+                - monitoring
+                - node-exporter
+                - opentelemetry-collector
+                - podcertificate-controller-system
+                - prometheus-projects
+                - quay
+                - rustfs
+                - seabank-authenticator
+                - seabank-controller
+                - seabank-org-platform
+                - seabank-previews
+                - seabank-prj-platform
+                - seabank-promotion
+                - secrets-manager
+                - start
+                - substrate-shim
+                - telemetry
+                - telemetry-reader
+                - temporal-system
+                - temporal-test
+                - temporal-worker-controller
+                - toolhive
+                - toolhive-system
+    podMonitorSelector: {}
+    query:
+        maxConcurrency: 10
+        maxSamples: 2000000
+        timeout: 15s
+    replicas: 1
+    resources:
+        limits:
+            memory: 2Gi
+        requests:
+            cpu: 100m
+            memory: 512Mi
+    retention: 15d
+    retentionSize: 8GB
+    ruleNamespaceSelector:
+        matchExpressions:
+            - key: holos.run/project
+              operator: Exists
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values:
+                - agentgateway
+                - argocd
+                - ate-system
+                - ate-workers
+                - caller-lookup
+                - capabilities
+                - capabilities-projects
+                - capabilities-repositories
+                - capabilities-temporal
+                - capabilities-temporal-workers
+                - ceph-csi-rbd
+                - cert-manager
+                - cilium-secrets
+                - clair
+                - cnpg-system
+                - coder
+                - coder-agents
+                - default
+                - external-secrets
+                - headlamp
+                - hello
+                - holos-api
+                - holos-broker
+                - istio-ingress
+                - istio-system
+                - kagent
+                - kargo
+                - kargo-shared-resources
+                - kargo-system-resources
+                - keycloak
+                - kro
+                - kube-system
+                - kyverno
+                - local-path-storage
+                - monitoring
+                - node-exporter
+                - opentelemetry-collector
+                - podcertificate-controller-system
+                - prometheus-projects
+                - quay
+                - rustfs
+                - seabank-authenticator
+                - seabank-controller
+                - seabank-org-platform
+                - seabank-previews
+                - seabank-prj-platform
+                - seabank-promotion
+                - secrets-manager
+                - start
+                - substrate-shim
+                - telemetry
+                - telemetry-reader
+                - temporal-system
+                - temporal-test
+                - temporal-worker-controller
+                - toolhive
+                - toolhive-system
+    ruleSelector: {}
+    sampleLimit: 2000
+    scrapeConfigNamespaceSelector:
+        matchLabels:
+            kubernetes.io/metadata.name: prometheus-projects
+    scrapeConfigSelector:
+        matchLabels:
+            prometheus: projects
+    scrapeInterval: 60s
+    securityContext:
+        fsGroup: 2000
+        runAsGroup: 2000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+            type: RuntimeDefault
+    serviceAccountName: prometheus-projects
+    serviceDiscoveryRole: EndpointSlice
+    serviceMonitorNamespaceSelector:
+        matchExpressions:
+            - key: holos.run/project
+              operator: Exists
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values:
+                - agentgateway
+                - argocd
+                - ate-system
+                - ate-workers
+                - caller-lookup
+                - capabilities
+                - capabilities-projects
+                - capabilities-repositories
+                - capabilities-temporal
+                - capabilities-temporal-workers
+                - ceph-csi-rbd
+                - cert-manager
+                - cilium-secrets
+                - clair
+                - cnpg-system
+                - coder
+                - coder-agents
+                - default
+                - external-secrets
+                - headlamp
+                - hello
+                - holos-api
+                - holos-broker
+                - istio-ingress
+                - istio-system
+                - kagent
+                - kargo
+                - kargo-shared-resources
+                - kargo-system-resources
+                - keycloak
+                - kro
+                - kube-system
+                - kyverno
+                - local-path-storage
+                - monitoring
+                - node-exporter
+                - opentelemetry-collector
+                - podcertificate-controller-system
+                - prometheus-projects
+                - quay
+                - rustfs
+                - seabank-authenticator
+                - seabank-controller
+                - seabank-org-platform
+                - seabank-previews
+                - seabank-prj-platform
+                - seabank-promotion
+                - secrets-manager
+                - start
+                - substrate-shim
+                - telemetry
+                - telemetry-reader
+                - temporal-system
+                - temporal-test
+                - temporal-worker-controller
+                - toolhive
+                - toolhive-system
+    serviceMonitorSelector: {}
+    storage:
+        volumeClaimTemplate:
+            spec:
+                accessModes:
+                    - ReadWriteOnce
+                resources:
+                    requests:
+                        storage: 10Gi
+                storageClassName: ceph-rbd
+    targetLimit: 10
+    tsdb:
+        outOfOrderTimeWindow: 10m
+    version: v3.17.0-distroless
+    web:
+        tlsConfig:
+            cert:
+                secret:
+                    key: tls.crt
+                    name: prometheus-projects-tls
+            keySecret:
+                key: tls.key
+                name: prometheus-projects-tls
+            minVersion: TLS13

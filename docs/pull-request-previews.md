@@ -68,6 +68,9 @@ can be.
 | a limit | disconnect another repository, or ask for fewer previews |
 | access was lost | give it back within a day. The previews are deleted after that |
 
+**Argo CD can sync a connected repository** to the project too
+([Keep a project's resources in git](project-git.md)).
+
 **To disconnect it**, choose **Disconnect**, or set `disconnect: true`. This deletes
 the previews in the column **Previews**, with their data. A delete of the
 `PreviewRepository` does the same.

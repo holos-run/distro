@@ -20,17 +20,50 @@ package holos
 //     the realm. Both stay, when the project goes, until the last
 //     TemporalNamespace and the last GroupAttribute are gone.
 //   - settings is the file that the program reads.
+//   - workers is a second program, capabilities-temporal-workers, which makes the
+//     pods of each project's WorkerDeployment, a kind of Temporal's own. It is
+//     Temporal's worker controller, run once for each project on list, which the kit
+//     writes. Nobody reaches it, and the server knows it by each project's own token.
+//     It stays, with the rights in the project, until the last WorkerDeployment
+//     and the last Connection are gone, since both have its finalizer.
+//   - serviceAccount and connection are what the first program makes in a project
+//     for its workers (internal/temporalnamespace of holos-run/capabilities).
+//   - What a project may write in a WorkerDeployment is in
+//     components/temporal-worker-controller/projects.cue, and not here: every
+//     component evaluates this file.
 Capabilities: {
 	let Enabled = Capabilities.enabled
 	let Registry = Capabilities.registry
 	temporal: {
 		enabled: [if Enabled if Cluster.capabilities.offered.temporal != _|_ {Cluster.capabilities.offered.temporal.provider == "temporal"}, false][0]
 
+		capability: "temporal"
+
 		name:      "capabilities-temporal"
 		namespace: name
 		// principal is how the mesh knows it.
 		principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(name)"
 		role:      "\(name)-project"
+
+		serviceAccount: "temporal-worker"
+		connection:     "temporal"
+
+		workers: {
+			name:      "capabilities-temporal-workers"
+			namespace: name
+			role:      "\(name)-project"
+			// list is the ConfigMap of the projects, in the program's namespace.
+			list: {
+				name:  "temporal-projects"
+				key:   "projects.json"
+				field: "projects"
+			}
+			kind: {group: TemporalWorkerController.group, resource: "workerdeployments"}
+			if enabled {
+				let P = Cluster.pins.capabilities.temporalWorkers
+				image: "\(Quay.host)/\(Registry.org)/\(Registry.repositories.temporalWorkers):\(P.version)@\(P.digest)"
+			}
+		}
 
 		// ca is where the program finds the private root, which is in a ConfigMap
 		// of every namespace.
@@ -62,9 +95,29 @@ Capabilities: {
 			}
 		}
 	}
+
+	// handover are the kinds that others wrote and that a capability of
+	// holos-run/capabilities holds beside its own, by the capability's ID. The
+	// site's component capabilities adds them to the rule of who may use the
+	// capability, and to the Capability with the columns of their list. The rules
+	// of what a project may write in each are with the component that installs it.
+	handover: [ID=string]: [...{
+		group:    string
+		resource: string
+		columns: [_, ...]
+	}]
 }
 
 if Capabilities.temporal.enabled {
+	Capabilities: handover: (Capabilities.temporal.capability): [{
+		Capabilities.temporal.workers.kind
+		columns: [
+			{label: "Name", path: "metadata.name", format: "Text"},
+			{label: "Version", path: "status.currentVersion.buildID", format: "Text"},
+			{label: "Created", path: "metadata.creationTimestamp", format: "Time"},
+		]
+	}]
+
 	Capabilities: projects: kits: temporal: {
 		let P = Capabilities.temporal
 		let Project = "$(project)"
@@ -75,6 +128,13 @@ if Capabilities.temporal.enabled {
 				metadata: name: P.name
 				roleRef: name:  P.role
 				subjects: [{name: P.name, namespace: P.namespace}]
+			}
+		}, {
+			resource: "rolebindings"
+			object: {
+				metadata: name: P.workers.name
+				roleRef: name:  P.workers.role
+				subjects: [{name: P.workers.name, namespace: P.workers.namespace}]
 			}
 		}, {
 			resource: "referencegrants"
@@ -94,7 +154,16 @@ if Capabilities.temporal.enabled {
 		last: [
 			{apiVersion: "\(Capabilities.group)/v1alpha1", kind: "TemporalNamespace", resource: "temporalnamespaces"},
 			{apiVersion: "\(Keycloaks)/v1alpha1", kind: "GroupAttribute", resource: "groupattributes"},
+			{apiVersion: "\(P.workers.kind.group)/v1alpha1", kind: "WorkerDeployment", resource: P.workers.kind.resource},
+			{apiVersion: "\(P.workers.kind.group)/v1alpha1", kind: "Connection", resource: "connections"},
 		]
+		// A project that is released keeps its workers, as it keeps its other pods.
+		list: {
+			namespace: P.workers.namespace
+			P.workers.list
+			value: {}
+			released: {}
+		}
 	}
 
 	// An owner of a project may keep it in Git too, whichever way the project was

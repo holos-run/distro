@@ -131,6 +131,9 @@ var syncChains = [][]string{
 	{"private-ca-bundle", "opentelemetry-collector"},
 	// The door after the program that writes the keys it checks tokens with.
 	{"opentelemetry-collector", "telemetry-reader", "opentelemetry-gateway"},
+	// The Prometheus of the projects after its operator and its certificate's issuer.
+	{"kube-prometheus-stack", "prometheus-projects"},
+	{"private-ca", "prometheus-projects"},
 	// The key of the alerts' receiver is made in the Secrets Manager.
 	{"secrets-manager", "kube-prometheus-stack"},
 }
@@ -138,7 +141,7 @@ var syncChains = [][]string{
 // beforeClaims and afterClaims are the components on each side of every
 // claim's.
 var (
-	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
+	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo", "prometheus-projects"}
 	afterClaims  = []string{"coder", "kagent"}
 )
 

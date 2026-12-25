@@ -1,0 +1,275 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"temporal.io","resource":"workerdeployments","version":"v1alpha1","closed":true,"listed":["spec.drainingDeployment.replicas","spec.minReadySeconds","spec.progressDeadlineSeconds","spec.replicas","spec.rollout.gate.encoding","spec.rollout.gate.input","spec.rollout.gate.messageType","spec.rollout.gate.workflowType","spec.rollout.steps","spec.rollout.strategy","spec.sunset.deleteDelay","spec.sunset.scaledownDelay","spec.template.metadata.annotations","spec.template.metadata.labels","spec.template.spec.automountServiceAccountToken","spec.template.spec.containers[].args","spec.template.spec.containers[].command","spec.template.spec.containers[].env","spec.template.spec.containers[].envFrom","spec.template.spec.containers[].image","spec.template.spec.containers[].imagePullPolicy","spec.template.spec.containers[].lifecycle.postStart","spec.template.spec.containers[].lifecycle.preStop","spec.template.spec.containers[].livenessProbe","spec.template.spec.containers[].name","spec.template.spec.containers[].ports[].containerPort","spec.template.spec.containers[].ports[].name","spec.template.spec.containers[].ports[].protocol","spec.template.spec.containers[].readinessProbe","spec.template.spec.containers[].resources.limits.cpu","spec.template.spec.containers[].resources.limits.ephemeral-storage","spec.template.spec.containers[].resources.limits.memory","spec.template.spec.containers[].resources.requests.cpu","spec.template.spec.containers[].resources.requests.ephemeral-storage","spec.template.spec.containers[].resources.requests.memory","spec.template.spec.containers[].securityContext.allowPrivilegeEscalation","spec.template.spec.containers[].securityContext.capabilities.drop","spec.template.spec.containers[].securityContext.readOnlyRootFilesystem","spec.template.spec.containers[].securityContext.runAsGroup","spec.template.spec.containers[].securityContext.runAsNonRoot","spec.template.spec.containers[].securityContext.runAsUser","spec.template.spec.containers[].securityContext.seccompProfile.type","spec.template.spec.containers[].startupProbe","spec.template.spec.containers[].terminationMessagePath","spec.template.spec.containers[].terminationMessagePolicy","spec.template.spec.containers[].volumeMounts","spec.template.spec.containers[].workingDir","spec.template.spec.enableServiceLinks","spec.template.spec.imagePullSecrets","spec.template.spec.initContainers[].args","spec.template.spec.initContainers[].command","spec.template.spec.initContainers[].env","spec.template.spec.initContainers[].envFrom","spec.template.spec.initContainers[].image","spec.template.spec.initContainers[].imagePullPolicy","spec.template.spec.initContainers[].lifecycle.postStart","spec.template.spec.initContainers[].lifecycle.preStop","spec.template.spec.initContainers[].livenessProbe","spec.template.spec.initContainers[].name","spec.template.spec.initContainers[].ports[].containerPort","spec.template.spec.initContainers[].ports[].name","spec.template.spec.initContainers[].ports[].protocol","spec.template.spec.initContainers[].readinessProbe","spec.template.spec.initContainers[].resources.limits.cpu","spec.template.spec.initContainers[].resources.limits.ephemeral-storage","spec.template.spec.initContainers[].resources.limits.memory","spec.template.spec.initContainers[].resources.requests.cpu","spec.template.spec.initContainers[].resources.requests.ephemeral-storage","spec.template.spec.initContainers[].resources.requests.memory","spec.template.spec.initContainers[].restartPolicy","spec.template.spec.initContainers[].securityContext.allowPrivilegeEscalation","spec.template.spec.initContainers[].securityContext.capabilities.drop","spec.template.spec.initContainers[].securityContext.readOnlyRootFilesystem","spec.template.spec.initContainers[].securityContext.runAsGroup","spec.template.spec.initContainers[].securityContext.runAsNonRoot","spec.template.spec.initContainers[].securityContext.runAsUser","spec.template.spec.initContainers[].securityContext.seccompProfile.type","spec.template.spec.initContainers[].startupProbe","spec.template.spec.initContainers[].terminationMessagePath","spec.template.spec.initContainers[].terminationMessagePolicy","spec.template.spec.initContainers[].volumeMounts","spec.template.spec.initContainers[].workingDir","spec.template.spec.restartPolicy","spec.template.spec.securityContext.fsGroup","spec.template.spec.securityContext.fsGroupChangePolicy","spec.template.spec.securityContext.runAsGroup","spec.template.spec.securityContext.runAsNonRoot","spec.template.spec.securityContext.runAsUser","spec.template.spec.securityContext.seccompProfile.type","spec.template.spec.securityContext.supplementalGroups","spec.template.spec.serviceAccountName","spec.template.spec.terminationGracePeriodSeconds","spec.template.spec.topologySpreadConstraints","spec.template.spec.volumes[].configMap","spec.template.spec.volumes[].downwardAPI","spec.template.spec.volumes[].emptyDir","spec.template.spec.volumes[].name","spec.template.spec.volumes[].persistentVolumeClaim","spec.template.spec.volumes[].projected","spec.template.spec.volumes[].secret","spec.workerOptions.connectionRef.name","spec.workerOptions.temporalNamespace"],"refused":["spec.template.spec.containers[].lifecycle.postStart.httpGet.host","spec.template.spec.containers[].lifecycle.postStart.tcpSocket.host","spec.template.spec.containers[].lifecycle.preStop.httpGet.host","spec.template.spec.containers[].lifecycle.preStop.tcpSocket.host","spec.template.spec.containers[].livenessProbe.httpGet.host","spec.template.spec.containers[].livenessProbe.tcpSocket.host","spec.template.spec.containers[].readinessProbe.httpGet.host","spec.template.spec.containers[].readinessProbe.tcpSocket.host","spec.template.spec.containers[].startupProbe.httpGet.host","spec.template.spec.containers[].startupProbe.tcpSocket.host","spec.template.spec.initContainers[].lifecycle.postStart.httpGet.host","spec.template.spec.initContainers[].lifecycle.postStart.tcpSocket.host","spec.template.spec.initContainers[].lifecycle.preStop.httpGet.host","spec.template.spec.initContainers[].lifecycle.preStop.tcpSocket.host","spec.template.spec.initContainers[].livenessProbe.httpGet.host","spec.template.spec.initContainers[].livenessProbe.tcpSocket.host","spec.template.spec.initContainers[].readinessProbe.httpGet.host","spec.template.spec.initContainers[].readinessProbe.tcpSocket.host","spec.template.spec.initContainers[].startupProbe.httpGet.host","spec.template.spec.initContainers[].startupProbe.tcpSocket.host"],"values":{"spec.template.spec.containers[].securityContext.allowPrivilegeEscalation":[false],"spec.template.spec.containers[].securityContext.seccompProfile.type":["RuntimeDefault"],"spec.template.spec.initContainers[].securityContext.allowPrivilegeEscalation":[false],"spec.template.spec.initContainers[].securityContext.seccompProfile.type":["RuntimeDefault"],"spec.workerOptions.connectionRef.name":["temporal"],"spec.template.spec.serviceAccountName":["temporal-worker"],"spec.template.spec.restartPolicy":["Always"],"spec.template.spec.securityContext.seccompProfile.type":["RuntimeDefault"],"spec.template.spec.initContainers[].restartPolicy":["Always"]}}'
+  name: capability-temporal-workerdeployments.temporal.io
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - temporal.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - workerdeployments
+      - workerdeployments/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability temporal on the cluster marina
+      in this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      temporal on the cluster marina in this way: '' + (size(variables.problems) >
+      1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["workerOptions","minReadySeconds","progressDeadlineSeconds","rollout","sunset","template","replicas","drainingDeployment"])).map(k,
+      ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''workerOptions''].orValue({}).filter(k,
+      !(k in ["temporalNamespace","connectionRef"])).map(k, ''spec.workerOptions.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''rollout''].orValue({}).filter(k,
+      !(k in ["strategy","steps","gate"])).map(k, ''spec.rollout.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''rollout''][?''gate''].orValue({}).filter(k,
+      !(k in ["encoding","input","messageType","workflowType"])).map(k, ''spec.rollout.gate.''
+      + k).join('', '')), (dyn(object)[?''spec''][?''sunset''].orValue({}).filter(k,
+      !(k in ["deleteDelay","scaledownDelay"])).map(k, ''spec.sunset.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''template''].orValue({}).filter(k, !(k in ["metadata","spec"])).map(k,
+      ''spec.template.'' + k).join('', '')), (dyn(object)[?''spec''][?''template''][?''metadata''].orValue({}).filter(k,
+      !(k in ["annotations","labels"])).map(k, ''spec.template.metadata.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''template''][?''spec''].orValue({}).filter(k,
+      !(k in ["automountServiceAccountToken","enableServiceLinks","imagePullSecrets","topologySpreadConstraints","securityContext","volumes","containers","initContainers","serviceAccountName","restartPolicy","terminationGracePeriodSeconds"])).map(k,
+      ''spec.template.spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''template''][?''spec''][?''securityContext''].orValue({}).filter(k,
+      !(k in ["fsGroup","fsGroupChangePolicy","runAsGroup","runAsNonRoot","runAsUser","supplementalGroups","seccompProfile"])).map(k,
+      ''spec.template.spec.securityContext.'' + k).join('', '')), ([dyn(object)[?''spec''][?''template''][?''spec''][?''volumes''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["name","configMap","downwardAPI","emptyDir","persistentVolumeClaim","projected","secret"])).map(k,
+      ''spec.template.spec.volumes[].'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["args","command","env","envFrom","image","imagePullPolicy","name","ports","resources","securityContext","terminationMessagePath","terminationMessagePolicy","volumeMounts","workingDir","livenessProbe","readinessProbe","startupProbe","lifecycle"])).map(k,
+      ''spec.template.spec.containers[].'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      [e1[?''ports''].orValue([]).map(e2, optional.of(e2).orValue({}).filter(k, !(k
+      in ["containerPort","name","protocol"])).map(k, ''spec.template.spec.containers[].ports[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''resources''].orValue({}).filter(k, !(k in ["limits","requests"])).map(k,
+      ''spec.template.spec.containers[].resources.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''resources''][?''limits''].orValue({}).filter(k, !(k in ["cpu","ephemeral-storage","memory"])).map(k,
+      ''spec.template.spec.containers[].resources.limits.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''resources''][?''requests''].orValue({}).filter(k, !(k in ["ephemeral-storage","cpu","memory"])).map(k,
+      ''spec.template.spec.containers[].resources.requests.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''securityContext''].orValue({}).filter(k, !(k in ["capabilities","readOnlyRootFilesystem","runAsGroup","runAsNonRoot","runAsUser","allowPrivilegeEscalation","seccompProfile"])).map(k,
+      ''spec.template.spec.containers[].securityContext.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''securityContext''][?''capabilities''].orValue({}).filter(k, !(k in ["drop"])).map(k,
+      ''spec.template.spec.containers[].securityContext.capabilities.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''lifecycle''].orValue({}).filter(k, !(k in ["postStart","preStop"])).map(k,
+      ''spec.template.spec.containers[].lifecycle.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["args","command","env","envFrom","image","imagePullPolicy","name","ports","resources","securityContext","terminationMessagePath","terminationMessagePolicy","volumeMounts","workingDir","livenessProbe","readinessProbe","startupProbe","lifecycle","restartPolicy"])).map(k,
+      ''spec.template.spec.initContainers[].'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      [e1[?''ports''].orValue([]).map(e2, optional.of(e2).orValue({}).filter(k, !(k
+      in ["containerPort","name","protocol"])).map(k, ''spec.template.spec.initContainers[].ports[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''resources''].orValue({}).filter(k, !(k in ["limits","requests"])).map(k,
+      ''spec.template.spec.initContainers[].resources.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''resources''][?''limits''].orValue({}).filter(k, !(k in ["cpu","ephemeral-storage","memory"])).map(k,
+      ''spec.template.spec.initContainers[].resources.limits.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''resources''][?''requests''].orValue({}).filter(k, !(k in ["ephemeral-storage","cpu","memory"])).map(k,
+      ''spec.template.spec.initContainers[].resources.requests.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''securityContext''].orValue({}).filter(k, !(k in ["capabilities","readOnlyRootFilesystem","runAsGroup","runAsNonRoot","runAsUser","allowPrivilegeEscalation","seccompProfile"])).map(k,
+      ''spec.template.spec.initContainers[].securityContext.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''securityContext''][?''capabilities''].orValue({}).filter(k, !(k in ["drop"])).map(k,
+      ''spec.template.spec.initContainers[].securityContext.capabilities.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''lifecycle''].orValue({}).filter(k, !(k in ["postStart","preStop"])).map(k,
+      ''spec.template.spec.initContainers[].lifecycle.'' + k).join('', '')).filter(s,
+      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''workerOptions''][?''connectionRef''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.workerOptions.connectionRef.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''template''][?''spec''][?''securityContext''][?''seccompProfile''].orValue({}).filter(k,
+      !(k in ["type"])).map(k, ''spec.template.spec.securityContext.seccompProfile.''
+      + k).join('', '')), ([dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).map(e1,
+      e1[?''securityContext''][?''seccompProfile''].orValue({}).filter(k, !(k in ["type"])).map(k,
+      ''spec.template.spec.containers[].securityContext.seccompProfile.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).map(e1,
+      e1[?''securityContext''][?''seccompProfile''].orValue({}).filter(k, !(k in ["type"])).map(k,
+      ''spec.template.spec.initContainers[].securityContext.seccompProfile.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''drainingDeployment''].orValue({}).filter(k,
+      !(k in ["replicas"])).map(k, ''spec.drainingDeployment.'' + k).join('', '')),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''livenessProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].livenessProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''livenessProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].livenessProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''readinessProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].readinessProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''readinessProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].readinessProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''startupProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].startupProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''startupProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.containers[].startupProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''postStart''][?''httpGet''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.containers[].lifecycle.postStart.httpGet.host''), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''postStart''][?''tcpSocket''][?''host''].hasValue()) ?
+      '''' : ''spec.template.spec.containers[].lifecycle.postStart.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''preStop''][?''httpGet''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.containers[].lifecycle.preStop.httpGet.host''), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''preStop''][?''tcpSocket''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.containers[].lifecycle.preStop.tcpSocket.host''), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''livenessProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].livenessProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''livenessProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].livenessProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''readinessProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].readinessProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''readinessProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].readinessProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''startupProbe''][?''httpGet''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].startupProbe.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''startupProbe''][?''tcpSocket''][?''host''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].startupProbe.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''postStart''][?''httpGet''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.initContainers[].lifecycle.postStart.httpGet.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''postStart''][?''tcpSocket''][?''host''].hasValue()) ?
+      '''' : ''spec.template.spec.initContainers[].lifecycle.postStart.tcpSocket.host''),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''preStop''][?''httpGet''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.initContainers[].lifecycle.preStop.httpGet.host''), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      !e1[?''lifecycle''][?''preStop''][?''tcpSocket''][?''host''].hasValue()) ? ''''
+      : ''spec.template.spec.initContainers[].lifecycle.preStop.tcpSocket.host'')].filter(s,
+      s != '''').join('', '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''workerOptions''][?''connectionRef''][?''name''].hasValue()
+      ? '''' : ''spec.workerOptions.connectionRef.name is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''serviceAccountName''].hasValue()
+      ? '''' : ''spec.template.spec.serviceAccountName is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      e1[?''resources''][?''requests''][?''cpu''].hasValue()) ? '''' : ''spec.template.spec.containers[].resources.requests.cpu
+      is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      e1[?''resources''][?''requests''][?''memory''].hasValue()) ? '''' : ''spec.template.spec.containers[].resources.requests.memory
+      is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      e1[?''resources''][?''limits''][?''memory''].hasValue()) ? '''' : ''spec.template.spec.containers[].resources.limits.memory
+      is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      e1[?''resources''][?''requests''][?''cpu''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].resources.requests.cpu
+      is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      e1[?''resources''][?''requests''][?''memory''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].resources.requests.memory
+      is required''), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      e1[?''resources''][?''limits''][?''memory''].hasValue()) ? '''' : ''spec.template.spec.initContainers[].resources.limits.memory
+      is required''), ((!dyn(object)[?''spec''][?''workerOptions''][?''connectionRef''][?''name''].hasValue()
+      || dyn(object)[?''spec''][?''workerOptions''][?''connectionRef''][?''name''].value()
+      in ["temporal"]) ? '''' : "spec.workerOptions.connectionRef.name may only be
+      temporal"), ((!dyn(object)[?''spec''][?''template''][?''spec''][?''serviceAccountName''].hasValue()
+      || dyn(object)[?''spec''][?''template''][?''spec''][?''serviceAccountName''].value()
+      in ["temporal-worker"]) ? '''' : "spec.template.spec.serviceAccountName may
+      only be temporal-worker"), ((!dyn(object)[?''spec''][?''template''][?''spec''][?''restartPolicy''].hasValue()
+      || dyn(object)[?''spec''][?''template''][?''spec''][?''restartPolicy''].value()
+      in ["Always"]) ? '''' : "spec.template.spec.restartPolicy may only be Always"),
+      ((!dyn(object)[?''spec''][?''template''][?''spec''][?''securityContext''][?''seccompProfile''][?''type''].hasValue()
+      || dyn(object)[?''spec''][?''template''][?''spec''][?''securityContext''][?''seccompProfile''][?''type''].value()
+      in ["RuntimeDefault"]) ? '''' : "spec.template.spec.securityContext.seccompProfile.type
+      may only be RuntimeDefault"), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      (!e1[?''restartPolicy''].hasValue() || e1[?''restartPolicy''].value() in ["Always"]))
+      ? '''' : "spec.template.spec.initContainers[].restartPolicy may only be Always"),
+      (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      (!e1[?''securityContext''][?''allowPrivilegeEscalation''].hasValue() || e1[?''securityContext''][?''allowPrivilegeEscalation''].value()
+      in [false])) ? '''' : "spec.template.spec.containers[].securityContext.allowPrivilegeEscalation
+      may only be false"), (dyn(object)[?''spec''][?''template''][?''spec''][?''containers''].orValue([]).all(e1,
+      (!e1[?''securityContext''][?''seccompProfile''][?''type''].hasValue() || e1[?''securityContext''][?''seccompProfile''][?''type''].value()
+      in ["RuntimeDefault"])) ? '''' : "spec.template.spec.containers[].securityContext.seccompProfile.type
+      may only be RuntimeDefault"), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      (!e1[?''securityContext''][?''allowPrivilegeEscalation''].hasValue() || e1[?''securityContext''][?''allowPrivilegeEscalation''].value()
+      in [false])) ? '''' : "spec.template.spec.initContainers[].securityContext.allowPrivilegeEscalation
+      may only be false"), (dyn(object)[?''spec''][?''template''][?''spec''][?''initContainers''].orValue([]).all(e1,
+      (!e1[?''securityContext''][?''seccompProfile''][?''type''].hasValue() || e1[?''securityContext''][?''seccompProfile''][?''type''].value()
+      in ["RuntimeDefault"])) ? '''' : "spec.template.spec.initContainers[].securityContext.seccompProfile.type
+      may only be RuntimeDefault"), ((!dyn(object)[?''spec''][?''replicas''].hasValue()
+      || (type(dyn(object)[?''spec''][?''replicas''].value()) == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''replicas''].value())).isGreaterThan(quantity(''10''))
+      : isQuantity(string(dyn(object)[?''spec''][?''replicas''].value())) && !quantity(string(dyn(object)[?''spec''][?''replicas''].value())).isGreaterThan(quantity(''10''))))
+      ? '''' : "spec.replicas may be at most 10"), ((!dyn(object)[?''spec''][?''drainingDeployment''][?''replicas''].hasValue()
+      || (type(dyn(object)[?''spec''][?''drainingDeployment''][?''replicas''].value())
+      == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''drainingDeployment''][?''replicas''].value())).isGreaterThan(quantity(''10''))
+      : isQuantity(string(dyn(object)[?''spec''][?''drainingDeployment''][?''replicas''].value()))
+      && !quantity(string(dyn(object)[?''spec''][?''drainingDeployment''][?''replicas''].value())).isGreaterThan(quantity(''10''))))
+      ? '''' : "spec.drainingDeployment.replicas may be at most 10"), ((!dyn(object)[?''spec''][?''template''][?''spec''][?''terminationGracePeriodSeconds''].hasValue()
+      || (type(dyn(object)[?''spec''][?''template''][?''spec''][?''terminationGracePeriodSeconds''].value())
+      == int ? !quantity(''0'').add(int(dyn(object)[?''spec''][?''template''][?''spec''][?''terminationGracePeriodSeconds''].value())).isGreaterThan(quantity(''600''))
+      : isQuantity(string(dyn(object)[?''spec''][?''template''][?''spec''][?''terminationGracePeriodSeconds''].value()))
+      && !quantity(string(dyn(object)[?''spec''][?''template''][?''spec''][?''terminationGracePeriodSeconds''].value())).isGreaterThan(quantity(''600''))))
+      ? '''' : "spec.template.spec.terminationGracePeriodSeconds may be at most 600"),
+      ((dyn(object).spec.?workerOptions.?temporalNamespace.orValue('''') == request.namespace)
+      ? '''' : "spec.workerOptions.temporalNamespace has to be the project''s name"),
+      ((!dyn(object).spec.?deployment.hasValue()) ? '''' : "write spec.replicas and
+      spec.template, and not spec.deployment"), ((!dyn(object).spec.?rollout.?gate.?inputFrom.hasValue())
+      ? '''' : "write the input of the gate in spec.rollout.gate.input"), (((dyn(object).spec.?template.?spec.?containers.orValue([])
+      + dyn(object).spec.?template.?spec.?initContainers.orValue([])).all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true)
+      == false)) ? '''' : "each container has to set securityContext.allowPrivilegeEscalation
+      to false"), (((dyn(object).spec.?template.?spec.?containers.orValue([]) + dyn(object).spec.?template.?spec.?initContainers.orValue([])).all(c,
+      ''ALL'' in c.?securityContext.?capabilities.?drop.orValue([]))) ? '''' : "each
+      container has to drop ALL in securityContext.capabilities"), (((dyn(object).spec.?template.?spec.?containers.orValue([])
+      + dyn(object).spec.?template.?spec.?initContainers.orValue([])).all(c, c.?securityContext.?runAsNonRoot.orValue(dyn(object).spec.?template.?spec.?securityContext.?runAsNonRoot.orValue(false))))
+      ? '''' : "securityContext.runAsNonRoot has to be true, for the pod or for each
+      container"), ((dyn(object).spec.?template.?spec.?securityContext.?runAsUser.orValue(1)
+      != 0 && (dyn(object).spec.?template.?spec.?containers.orValue([]) + dyn(object).spec.?template.?spec.?initContainers.orValue([])).all(c,
+      c.?securityContext.?runAsUser.orValue(1) != 0)) ? '''' : "securityContext.runAsUser
+      may not be 0"), ((dyn(object).spec.?template.?spec.?securityContext.?seccompProfile.?type.hasValue()
+      || (dyn(object).spec.?template.?spec.?containers.orValue([]) + dyn(object).spec.?template.?spec.?initContainers.orValue([])).all(c,
+      c.?securityContext.?seccompProfile.?type.hasValue())) ? '''' : "securityContext.seccompProfile.type
+      has to be RuntimeDefault, for the pod or for each container"), ((!dyn(object).spec.?template.?metadata.?annotations.orValue({}).exists(k,
+      k.startsWith(''container.apparmor.security.beta.kubernetes.io/''))) ? '''' :
+      "take out the annotations container.apparmor.security.beta.kubernetes.io/ of
+      the pods")].filter(s, s != '''').join(''; '')'
+    name: held
+  - expression: '[(dyn(object).metadata[?''annotations''].orValue({}).filter(k, (k.split(''/'')[0]
+      == ''temporal.io'' || k.split(''/'')[0].endsWith(''.temporal.io'')) && !(k in
+      []) && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''annotations''].orValue({})
+      : {})[k] == dyn(object).metadata.annotations[k])).map(k, ''the annotation ''
+      + k).join('', '')), (dyn(object).metadata[?''labels''].orValue({}).filter(k,
+      (k.split(''/'')[0] == ''temporal.io'' || k.split(''/'')[0].endsWith(''.temporal.io''))
+      && !(k in []) && !(k in (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {}) && (request.operation == ''UPDATE'' ? dyn(oldObject).metadata[?''labels''].orValue({})
+      : {})[k] == dyn(object).metadata.labels[k])).map(k, ''the label '' + k).join('',
+      ''))].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''temporal.io/v1alpha1'' ? ''it is written as ''
+      + dyn(object).apiVersion + '', and a project writes it as temporal.io/v1alpha1''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems

@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: prometheus-projects
+    namespace: prometheus-projects
+spec:
+    groups:
+        - name: prometheus-projects
+          rules:
+            - alert: ProjectMetricsDown
+              annotations:
+                description: The Prometheus of the projects has not answered for 10 minutes. No project can read its metrics, and what the apps send is lost after a while.
+                summary: The metrics of the projects are not kept.
+              expr: absent(up{job="prometheus-projects"} == 1)
+              for: 10m
+              labels:
+                severity: warning
+            - alert: ProjectMetricsConfigRefused
+              annotations:
+                description: It runs with the last one that worked, so no new monitor or rule of any project has an effect. Its log names the fault.
+                summary: The Prometheus of the projects does not load its configuration.
+              expr: prometheus_config_last_reload_successful{job="prometheus-projects"} == 0
+              for: 10m
+              labels:
+                severity: warning
+            - alert: ProjectMetricsTooMany
+              annotations:
+                description: It holds {{ $value | humanize }} series, and its memory is for about twice 200000. Find the project that has the most, and give Prometheus more memory or stop that project's metrics (monitoring.projects, clusters.cue).
+                summary: The Prometheus of the projects holds many series.
+              expr: prometheus_tsdb_head_series{job="prometheus-projects"} > 200000
+              for: 5m
+              labels:
+                severity: warning
+            - alert: ProjectScrapesManyMetrics
+              annotations:
+                description: The targets of {{ $labels.holos_project }} give more than 50000 series, or more than 5000 new ones in each scrape. Ask its owners, or stop them (monitoring.projects.stopped, clusters.cue) before they fill the memory that all projects share.
+                summary: The monitors of a project give very many metrics.
+              expr: sum by (holos_project) (scrape_samples_post_metric_relabeling{job="prometheus-projects-targets"}) > 50000 or sum by (holos_project) (avg_over_time(scrape_series_added{job="prometheus-projects-targets"}[10m])) > 5000
+              for: 5m
+              labels:
+                severity: warning
+            - alert: ProjectSendsManyMetrics
+              annotations:
+                description: The apps of {{ $labels.holos_project }} send {{ $value | humanize }} data points a minute, about as many as their series. Ask its owners, or stop them (monitoring.projects.stopped, clusters.cue) before they fill the memory that all projects share.
+                summary: A project sends very many metrics.
+              expr: sum by (holos_project) (rate(telemetry_received_datapoints_total[10m])) * 60 > 50000
+              for: 15m
+              labels:
+                severity: warning

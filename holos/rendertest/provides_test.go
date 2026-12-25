@@ -10,6 +10,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/cel-go/cel"
+	"github.com/google/cel-go/ext"
 )
 
 // providesExample is the map of the tree with a kind added to it that provides
@@ -300,6 +303,116 @@ func TestProvidesLabels(t *testing.T) {
 		refused(t, "another label", "POST", cluster("acme", "f", providesDomain+"cache=true"), providesDomain+"cache")
 		refused(t, "on one of KRO's", "POST", cluster("acme", "f", "kro.run/owned=true", providesDomain+"postgres=true"), providesDomain+"postgres")
 	})
+}
+
+// TestProvidesConnect reads how to connect to an object of each kind of the map
+// (#ProvidesConnect), as the controller of the workloads does: with CEL that knows
+// the object alone. The controller does not start with an expression that is wrong.
+func TestProvidesConnect(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1, and cue is missing: put it on PATH", envtestVar)
+		}
+		t.Skipf("no cue: put it on PATH, or %s=1 to fail", envtestVar)
+	}
+	cmd := exec.Command("cue", "export", "-t", "clusterName=marina", "./components/provides-labels", "-e", "Provides.kinds")
+	cmd.Dir = ".."
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr.String())
+	}
+	var kinds map[string]struct {
+		Connect *struct {
+			Kind, Ready, Host, Port, Secret string
+			Values                          map[string]struct{ Expr, Key, Secret string }
+		}
+	}
+	if err := json.Unmarshal(out, &kinds); err != nil {
+		t.Fatal(err)
+	}
+	env, err := cel.NewEnv(cel.Variable("object", cel.DynType), cel.OptionalTypes(), ext.Strings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	compile := func(expr string) cel.Program {
+		t.Helper()
+		ast, iss := env.Compile(expr)
+		if iss.Err() != nil {
+			t.Fatalf("%s: %v", expr, iss.Err())
+		}
+		p, err := env.Program(ast)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// The controller knows these by itself.
+	taken := map[string]bool{"Workload": true, "Database": true, "Cache": true, "Bucket": true, "SearchIndex": true, "ModelAccess": true}
+	for name, k := range kinds {
+		c := k.Connect
+		if c == nil {
+			continue
+		}
+		if taken[c.Kind] {
+			t.Errorf("%s: a workload names the kind %s alone, and there is another", name, c.Kind)
+		}
+		taken[c.Kind] = true
+		exprs := []string{c.Ready, c.Host, c.Port, c.Secret}
+		for _, v := range c.Values {
+			exprs = append(exprs, v.Expr, v.Secret)
+		}
+		for _, e := range exprs {
+			if e != "" {
+				compile(e)
+			}
+		}
+	}
+
+	c := kinds["clusters.postgresql.cnpg.io"].Connect
+	if c == nil {
+		t.Fatal("the map does not say how to connect to a Cluster")
+	}
+	read := func(spec map[string]any, status map[string]any) string {
+		vars := map[string]any{"object": map[string]any{"metadata": map[string]any{"name": "db", "namespace": "acme"}, "spec": spec, "status": status}}
+		var got []string
+		for _, e := range []string{c.Ready, c.Host, c.Port, c.Secret, c.Values["database"].Expr, c.Values["ca.crt"].Secret} {
+			v, _, err := compile(e).Eval(vars)
+			if err != nil {
+				t.Fatalf("%s: %v", e, err)
+			}
+			got = append(got, fmt.Sprint(v.Value()))
+		}
+		return strings.Join(got, " ")
+	}
+	condition := func(status string) map[string]any {
+		return map[string]any{"conditions": []any{map[string]any{"type": "ContinuousArchiving", "status": "True"}, map[string]any{"type": "Ready", "status": status}}}
+	}
+	boot := func(how string, with map[string]any) map[string]any {
+		return map[string]any{"bootstrap": map[string]any{how: with}}
+	}
+	own := map[string]any{"database": "shop", "owner": "shop", "secret": map[string]any{"name": "mine"}}
+	for _, r := range []struct {
+		what         string
+		spec, status map[string]any
+		want         string
+	}{
+		{"a plain one", map[string]any{}, condition("True"), "true db-rw.acme.svc.cluster.local 5432 db-app app db-ca"},
+		{"one that starts", map[string]any{}, condition("False"), "false db-rw.acme.svc.cluster.local 5432 db-app app db-ca"},
+		{"with a database of its own name", boot("initdb", map[string]any{"database": "shop", "owner": "shop"}), condition("True"), "true db-rw.acme.svc.cluster.local 5432 db-app shop db-ca"},
+		{"with a Secret of the project's own", boot("initdb", own), condition("True"), "true db-rw.acme.svc.cluster.local 5432 mine shop db-ca"},
+		{"from a backup", boot("recovery", own), condition("True"), "true db-rw.acme.svc.cluster.local 5432 mine shop db-ca"},
+	} {
+		if got := read(r.spec, r.status); got != r.want {
+			t.Errorf("%s: %s; want %s", r.what, got, r.want)
+		}
+	}
+	for key, want := range map[string]string{"username": "username", "password": "password", "ca.crt": "ca.crt"} {
+		if v := c.Values[key]; v.Key != want || v.Expr != "" {
+			t.Errorf("%s is %+v; want the key %s", key, v, want)
+		}
+	}
 }
 
 // TestProvidesDefinitions checks the committed render of each cluster: each

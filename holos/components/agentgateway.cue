@@ -62,6 +62,9 @@ AgentGateway: {
 	// numbers of every project, so nothing else may read it. While it is not set,
 	// nothing does.
 	metricsReader?: {namespace: string, serviceAccount: string}
+	if Monitoring.projects.enabled {
+		metricsReader: {namespace: Monitoring.projects.namespace, serviceAccount: Monitoring.projects.object}
+	}
 
 	// traces is where the spans go, the host and port of an OpenTelemetry collector
 	// that takes OTLP over HTTP. While it is not set, the gateway makes none. A span of

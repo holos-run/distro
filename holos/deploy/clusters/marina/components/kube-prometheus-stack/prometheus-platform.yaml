@@ -67,6 +67,7 @@ spec:
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
+      - capabilities-temporal-workers
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -95,6 +96,7 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
+      - prometheus-projects
       - quay
       - rustfs
       - seabank-authenticator
@@ -129,6 +131,7 @@ spec:
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
+      - capabilities-temporal-workers
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -157,6 +160,7 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
+      - prometheus-projects
       - quay
       - rustfs
       - seabank-authenticator
@@ -200,6 +204,7 @@ spec:
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
+      - capabilities-temporal-workers
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -228,6 +233,7 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
+      - prometheus-projects
       - quay
       - rustfs
       - seabank-authenticator
@@ -266,6 +272,7 @@ spec:
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
+      - capabilities-temporal-workers
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -294,6 +301,7 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
+      - prometheus-projects
       - quay
       - rustfs
       - seabank-authenticator
@@ -312,7 +320,12 @@ spec:
       - temporal-worker-controller
       - toolhive
       - toolhive-system
-  scrapeConfigSelector: {}
+  scrapeConfigSelector:
+    matchExpressions:
+    - key: prometheus
+      operator: NotIn
+      values:
+      - projects
   securityContext:
     fsGroup: 2000
     runAsGroup: 2000
@@ -336,6 +349,7 @@ spec:
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
+      - capabilities-temporal-workers
       - ceph-csi-rbd
       - cert-manager
       - cilium-secrets
@@ -364,6 +378,7 @@ spec:
       - node-exporter
       - opentelemetry-collector
       - podcertificate-controller-system
+      - prometheus-projects
       - quay
       - rustfs
       - seabank-authenticator

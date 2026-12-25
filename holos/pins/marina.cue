@@ -158,25 +158,26 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#7:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#9:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
 	// group-to-namespace authorizer, which authorizer turns on, the check that
 	// holds an Agent whose harness does not declare approval or the tool list
-	// that it needs, and the list of namespaces that changes while the
+	// that it needs, or that could pass by an approval through a second server
+	// with the same address, and the list of namespaces that changes while the
 	// controller runs, which liveNamespaces turns on (docs/forks.md). Published
-	// by run 51674736917. v1.0.2 changes no
+	// by run 51721342686. v1.0.2 changes no
 	// Go harness, so upstream stays on v1.0.1's images.
 	kagent: {
-		commit:  "ffecd513861885a7fffcf49f9287eccb33cf8320"
-		version: "0.0.0-holos.20261224.ffecd51"
+		commit:  "43669c6d35671667d778b83a238b2ca0e6dd36d6"
+		version: "0.0.0-holos.20261225.43669c6"
 		charts: {
-			crds:   "sha256:6b722b4154f9da0124dfc267a67f88bf404e7f7092c5f5dc68d669a41ef96291"
-			kagent: "sha256:6ad92ac0dc43e00b93d26722c1fcefea7a7299f7da7fd88148de1deb385af252"
+			crds:   "sha256:a4d9522cfd9752f90f86b49404e659e0d1b56e901785d8e65032a83d15f40e51"
+			kagent: "sha256:d0d967503a502b3896fba8abf55b92ef2e0887907108e2e164ae2457e98ba8de"
 		}
 		digests: {
-			controller: "sha256:d9a05da359c4a049b97cdfdc28f446a0e3f6e5dc85281da1f2ab6acaf48021ad"
-			ui:         "sha256:307fceca949ac5d19ab5543a1048d05a333a60ceb4da539f81ff0cbd3fc0365c"
+			controller: "sha256:16221744b15f838054f9b294f77f78c17dce0727329a123644b8cd703a6dc9c3"
+			ui:         "sha256:4bc714ee2a81b339f1166a6a1e88ccf3d58c91ecdc66f44d2a7b2ff5653c1f94"
 		}
 		authorizer:     true
 		liveNamespaces: true
@@ -304,22 +305,24 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "0bdcfb1658c3f0a087e0bd59cc85f0a07adfce59"
+		config:  "08a1a4da30437c952f359871b32d62491f2619af"
 		enabled: true
 		worker: {
 			version: "f1617a4"
 			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
-		// From 9232379 it opens the way to opentelemetry-gateway for each one.
+		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
+		// from 2b45b89 it reads how to connect to the kinds of others
+		// (#ProvidesConnect), which the component gives it with a flag.
 		controller: {
-			version: "9232379"
-			digest:  "sha256:9726a31fe863ce8d3ad7e09a7b5505ada38cad5651237b765a609c18c6fd0756"
+			version: "2b45b89"
+			digest:  "sha256:a42a79aa24875b0c86b897c6bef78864f46ecfc43c07bda5c15bfb1765ae8908"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "2a14bc4"
-			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
+			version: "c3841fb"
+			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
 		}
 		// Sets up a project when its owners turn a capability on.
 		projects: {
@@ -335,6 +338,11 @@ pins: marina: {
 		access: {
 			version: "4d2be8e"
 			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
+		}
+		// Runs the Temporal workers of the projects.
+		temporalWorkers: {
+			version: "08a1a4d"
+			digest:  "sha256:b33c029b4f7498f50e33a8d3d2b79e3d3d7cb93c9cfcbe25306f666603424fe4"
 		}
 		// Opens the hosts outside the cluster that a project may use for its pods.
 		hosts: {

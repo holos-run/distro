@@ -20,6 +20,14 @@ spec:
               resources:
                 - temporalnamespaces
             - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - workerdeployments
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'
@@ -27,6 +35,30 @@ spec:
                 - CREATE
               resources:
                 - holosagents
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - servicemonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - podmonitors
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - prometheusrules
             - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:

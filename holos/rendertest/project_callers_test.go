@@ -17,6 +17,10 @@ const (
 	operatorIdentity = "cluster.local/ns/cnpg-system/sa/cloudnative-pg"
 	databaseCallers  = "platform-callers-databases"
 	otherProjects    = "refuse-other-projects"
+	metricsIdentity  = "cluster.local/ns/prometheus-projects/sa/prometheus-projects"
+
+	// scrapes is what closes adds for the Prometheus of the projects.
+	scrapes = " and " + metricsIdentity
 )
 
 // watchedProjects are the projects of the cluster that clusters.cue does not close
@@ -41,10 +45,18 @@ func watchedProjects(t *testing.T, cluster string) []string {
 }
 
 // closes is the one namespace whose pods an ALLOW policy lets in at every pod of
-// its own namespace, or what the policy says when it is not such a policy.
+// its own namespace, with scrapes when it lets the Prometheus of the projects in too,
+// or what the policy says when it is not such a policy.
 func closes(policy map[string]any) string {
 	spec, _ := field(policy, "spec").(map[string]any)
-	if got := allowed(policy); len(spec) == 2 && spec["action"] == "ALLOW" && len(got) == 1 {
+	got := allowed(policy)
+	if len(spec) != 2 || spec["action"] != "ALLOW" {
+		return fmt.Sprint(spec)
+	}
+	if len(got) == 2 && got[1] == metricsIdentity+" on any port" {
+		return strings.TrimSuffix(got[0], " on any port") + scrapes
+	}
+	if len(got) == 1 {
 		return strings.TrimSuffix(got[0], " on any port")
 	}
 	return fmt.Sprint(spec)
@@ -59,6 +71,10 @@ func TestProjectsAreClosed(t *testing.T) {
 	for _, dir := range clusters {
 		cluster := filepath.Base(dir)
 		watched := watchedProjects(t, cluster)
+		others := ""
+		if fileExists(filepath.Join(dir, "components", projectMetrics)) {
+			others = scrapes
+		}
 		for _, project := range globbed(t, filepath.Join(dir, "components", "project-*")) {
 			objects := decodeAll(t, project)
 			for _, ns := range ofKind(objects, "Namespace") {
@@ -78,8 +94,8 @@ func TestProjectsAreClosed(t *testing.T) {
 					continue
 				}
 				closed++
-				if got := closes(policy); got != name || field(policy, "metadata", "namespace") != name {
-					t.Errorf("%s: claim %s's %s lets in %s, want its own namespace alone", cluster, name, otherProjects, got)
+				if got := closes(policy); got != name+others || field(policy, "metadata", "namespace") != name {
+					t.Errorf("%s: claim %s's %s lets in %s, want %s alone", cluster, name, otherProjects, got, name+others)
 				}
 			}
 		}
