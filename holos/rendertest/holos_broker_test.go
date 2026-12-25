@@ -81,6 +81,9 @@ var brokerRightsGolden = []string{
 	"cluster: postgresql.cnpg.io/databaseroles list",
 	"cluster: rbac.authorization.k8s.io/clusterroles delete",
 	"cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch",
+	"cluster: toolhive.stacklok.dev/mcpauthzconfigs list",
+	"cluster: toolhive.stacklok.dev/mcpservers get,list,watch",
+	"cluster: toolhive.stacklok.dev/mcpservers list",
 	"holos-api: api.holos.run/capabilities get,list,watch",
 	"holos-broker: apps/statefulsets [holos-broker] get,patch",
 	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
@@ -1098,12 +1101,13 @@ func TestHolosBrokerLimitsRender(t *testing.T) {
 			if err := json.Unmarshal([]byte(data), &got); err != nil {
 				t.Fatalf("%v: %s", err, data)
 			}
-			if got.Quota != claimQuotaName || !slices.Equal(slices.Sorted(maps.Keys(got.Figures)), quotaFigures) {
+			if got.Quota != claimQuotaName || !slices.Equal(slices.Sorted(maps.Keys(got.Figures)), figuresOn("marina")) {
 				t.Errorf("the file names the quota %s and %q", got.Quota, slices.Sorted(maps.Keys(got.Figures)))
 			}
+			// The room on top is for a restore and for a waypoint.
 			for f, want := range map[string]map[string]string{
-				"requests.cpu":  {"default": "2", "maximum": "4", "restore": "500m"},
-				"limits.memory": {"default": "8Gi", "maximum": "24Gi", "restore": "2Gi"},
+				"requests.cpu":  {"default": "2", "maximum": "4", "restore": "700m"},
+				"limits.memory": {"default": "8Gi", "maximum": "24Gi", "restore": "4Gi"},
 				"count/bucketclaims.objectstorage.k8s.io": {"default": "5", "maximum": "20"},
 			} {
 				if !maps.Equal(got.Figures[f], want) {

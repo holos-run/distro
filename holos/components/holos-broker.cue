@@ -245,7 +245,9 @@ HolosBroker: {
 		kinds: {
 			if enabled {
 				for _, C in HolosAPI.capabilities if C.resources != _|_ {
-					for R in C.resources {(R.group): (R.resource): true}
+					// The broker counts no kind of Kubernetes itself: the right to
+					// list one would also read the platform's own objects of it.
+					for R in C.resources if R.group != "batch" {(R.group): (R.resource): true}
 				}
 			}
 		}
@@ -338,7 +340,9 @@ HolosBroker: {
 					(K): {
 						default: (#QuotaQuantity & {figure: K, in: D}).canonical
 						maximum: (#QuotaQuantity & {figure: K, in: Q.max[K]}).canonical
-						if Q.restore[K] != _|_ {restore: (#QuotaQuantity & {figure: K, in: Q.restore[K]}).canonical}
+						// restore is all that is on top of a project's limit, the
+						// room for its waypoint too.
+						if Q.restore[K] != _|_ {restore: (#QuotaCanonical & {figure: K, in: (#QuotaRoom & {figure: K, rooms: [Q.restore, Capabilities.access.waypoint.room]}).out}).out}
 					}
 				}
 			}

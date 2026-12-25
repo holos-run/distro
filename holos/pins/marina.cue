@@ -284,17 +284,19 @@ pins: marina: {
 	// that commit's config/ and a broker from 0.28.0. From d617bd0 the layers,
 	// stacks, kinds and data services are gone, with their flags, and the
 	// sign-in gate serves the static sites alone, on a port of its own
-	// (HolosAPI.gate).
+	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
+	// which needs that commit's config/. From f8e49ef its connector takes the
+	// CronJob's name; config/ did not change.
 	holosAPI: {
-		config:  "d617bd00f3223ac695000a60d7c1ae72fccf4699"
+		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "d617bd0"
-		digest:        "sha256:b34f61f06bcfddcef2293513c0a0104fe721abc10ea5f9ba4421ee7bad3b80ac"
+		version:       "f8e49ef"
+		digest:        "sha256:d4e16b54c8339f66f67cd8d565a9ab66f88c0b4ccca5f154defd94694b705cdd"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -307,7 +309,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "3829c17caa739957a436f9180c04822cff5fc86b"
+		config:  "73d00c3f4145135cab9ad79469cfac0e436d56fd"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -342,8 +344,8 @@ pins: marina: {
 		}
 		// Holds who may call the projects, and from which addresses.
 		access: {
-			version: "4d2be8e"
-			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
+			version: "33006f5"
+			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {
@@ -394,6 +396,19 @@ pins: marina: {
 		version: "1.0.4"
 		busybox: "1.37.0"
 		rc:      "v0.1.36"
+	}
+
+	dataStore: {
+		version: "1.1.0"
+		digest:  "sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620"
+		busybox: {
+			version: "1.37.0"
+			digest:  "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
+		}
+		rc: {
+			version: "v0.1.40"
+			digest:  "sha256:2efea3a709947d58b6d501aa62272dad09970de8225664875e7b3f733d558f43"
+		}
 	}
 
 	headlamp: {
@@ -548,20 +563,22 @@ pins: marina: {
 		}
 	}
 
+	// 0.82.0 is the version that the trial of tool servers in projects ran. From
+	// 0.79.0 the ServiceAccount of a proxy may change its own server alone.
 	toolhive: {
-		version: "0.63.0"
+		version: "0.82.0"
 		charts: {
-			crds:     "sha256:88d683797fdd9c76cb8171e2c4962bf3b0c43f8da21a6d2ad22cff250eb04163"
-			operator: "sha256:710fd900c96c4edb12e3a91b8beeea7709d1034194e31d664aac2fb15eb6d175"
+			crds:     "sha256:7f24fb64a7abdc360260ce1ba14d2708203d4c74b25bab4cabfad7418cf2643b"
+			operator: "sha256:dd3cc8eb1201a5354f67ff9d8832152ba393de62d2e6a42f5271f51d15189e1d"
 		}
 		digests: {
-			operator:    "sha256:3cfc741dbb0e37724b4f316ea3e6d0f5a3df36c0ac76cc534952c906525158bd"
-			proxyrunner: "sha256:d2bfa6a3c19712eec4c87599696e69ed9234254414754d9dbb3953af383ce4af"
-			vmcp:        "sha256:7d07294e3f78995c9f1e7fde7ec34135ad505503b0ab521847625bffe592f72d"
+			operator:    "sha256:92a50e1feeda4570e23ccac18d31230e0cf3e333e2db708368a5535c3e271f71"
+			proxyrunner: "sha256:9fee6b9f9cb50f7fd58d741f9b6963bcb094647db32fa91bcdcda504bc25a50a"
+			vmcp:        "sha256:20e22df42dd744307dd1e0deef3aad0daff1c871635ff4defbcc38f0981d937d"
 		}
 		registryAPI: {
-			version: "v1.5.3"
-			digest:  "sha256:323652f7bd195a0a6a84815e749f52a809633a07d911580abb2d58945abc78f3"
+			version: "v1.5.4"
+			digest:  "sha256:404b8b8fc3dde3b0a07e5aad1b6ef08d9ecea0c3e5edabd9a701775efb2d16f9"
 		}
 		everything: {
 			version: "2026.8.31"

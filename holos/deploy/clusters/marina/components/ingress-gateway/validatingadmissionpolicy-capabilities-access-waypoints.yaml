@@ -1,0 +1,75 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capabilities-access-waypoints
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:capabilities-access:capabilities-access'
+          name: by-capabilities-access
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - gateway.networking.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - gateways
+            - apiGroups:
+                - telemetry.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - telemetries
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - services
+                - namespaces
+    validations:
+        - expression: variables.labels[?'holos.run/project'].orValue('') == variables.project
+          message: capabilities-access makes a waypoint in a project alone.
+          reason: Forbidden
+        - expression: 'variables.patches || [object, oldObject].all(o, o == null || dyn(o).metadata.?labels[?''app.kubernetes.io/managed-by''].orValue('''') == ''capabilities-access-waypoint'') && variables.new.metadata.name == (variables.what == ''gateways'' ? ''waypoint'' : ''platform-waypoint'')'
+          message: 'capabilities-access writes the Gateway waypoint and the Telemetry platform-waypoint, with the label app.kubernetes.io/managed-by: capabilities-access-waypoint, and no other.'
+          reason: Forbidden
+        - expression: variables.deletes || variables.what != 'gateways' || variables.new.spec.all(k, k in ['gatewayClassName', 'listeners']) && variables.new.spec.gatewayClassName == 'istio-waypoint' && variables.new.spec.listeners.size() == 1 && variables.new.spec.listeners.all(l, l.protocol == 'HBONE' && l.port == 15008 && l.?allowedRoutes.?namespaces.?from.orValue('Same') == 'Same') && variables.new.metadata.?annotations.orValue({}).size() == 0
+          message: capabilities-access makes a Gateway of the class istio-waypoint alone, with the one listener of the mesh.
+          reason: Forbidden
+        - expression: variables.deletes || variables.what != 'telemetries' || variables.new.spec.all(k, k in ['targetRefs', 'accessLogging']) && variables.new.spec.targetRefs.size() == 1 && variables.new.spec.targetRefs.all(t, t.kind == 'Gateway' && t.name == 'waypoint')
+          message: capabilities-access sets the log of a waypoint alone.
+          reason: Forbidden
+        - expression: '!variables.patches || request.operation == ''UPDATE'' && variables.new.?spec == variables.old.?spec && variables.new.metadata.?finalizers == variables.old.metadata.?finalizers && variables.new.metadata.?ownerReferences == variables.old.metadata.?ownerReferences && (variables.what == ''services'' ? variables.new.metadata.?annotations == variables.old.metadata.?annotations && variables.new.metadata.?labels.orValue({}).transformMapEntry(k, v, !(k in ["istio.io/use-waypoint","istio.io/use-waypoint-namespace","istio.io/ingress-use-waypoint"]), {k: v}) == variables.old.metadata.?labels.orValue({}).transformMapEntry(k, v, !(k in ["istio.io/use-waypoint","istio.io/use-waypoint-namespace","istio.io/ingress-use-waypoint"]), {k: v}) : variables.new.metadata.?labels == variables.old.metadata.?labels && variables.new.metadata.?annotations.orValue({}).transformMapEntry(k, v, !(k in ["holos.run/waypoint"]), {k: v}) == variables.old.metadata.?annotations.orValue({}).transformMapEntry(k, v, !(k in ["holos.run/waypoint"]), {k: v}))'
+          message: capabilities-access changes the labels of a Service that send it through a waypoint, and the annotation holos.run/waypoint of a Namespace, and nothing else of them.
+          reason: Forbidden
+    variables:
+        - expression: request.operation == 'DELETE'
+          name: deletes
+        - expression: 'dyn(variables.deletes ? oldObject : object)'
+          name: new
+        - expression: 'dyn(request.operation == ''CREATE'' ? object : oldObject)'
+          name: old
+        - expression: request.resource.resource
+          name: what
+        - expression: 'variables.what == ''namespaces'' ? variables.new.metadata.?labels.orValue({}) : dyn(namespaceObject).metadata.?labels.orValue({})'
+          name: labels
+        - expression: 'variables.what == ''namespaces'' ? string(variables.new.metadata.name) : request.namespace'
+          name: project
+        - expression: variables.what in ['services', 'namespaces']
+          name: patches

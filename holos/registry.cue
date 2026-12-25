@@ -379,6 +379,11 @@ registryLevels: [
 		// after the storage entries and external-secrets; its Job registers the
 		// consumers' buckets and users once RustFS is up.
 		{name: "rustfs", priority: "standard"},
+		// data-store is a second RustFS, for the buckets of projects' data and the
+		// backups of databases (ObjectStorage, components/object-storage.cue). It
+		// needs what rustfs needs, and comes ahead of every database that is backed
+		// up to it. Only a cluster that names it, with its pin, takes it.
+		{name: "data-store", priority: "optional"},
 		// keycloak-operator is the Keycloak Operator, its CRDs and the keycloak
 		// namespace. It needs only the mesh's node agents.
 		{name: "keycloak-operator", priority: "standard"},

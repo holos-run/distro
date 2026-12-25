@@ -98,6 +98,8 @@ var syncChains = [][]string{
 	// Storage before every component that claims a volume.
 	{"ceph-csi-rbd", "rustfs", "keycloak", "seabank-controller", "keycloak-realm", "seabank-authenticator", "headlamp"},
 	{"local-path", "rustfs"},
+	{"ceph-csi-rbd", "data-store", "temporal-test"},
+	{"external-secrets", "data-store"},
 	{"ingress-gateway", "hello"},
 	{"ingress-gateway", "start"},
 	{"keycloak-realm", "secrets-manager"},

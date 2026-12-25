@@ -1,0 +1,7 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "toolhive-operator.fullname" . }}-manager-role
+rules:
+{{- (.Files.Get "files/rbac/role.yaml" | fromYaml).rules | toYaml | nindent 0 }}

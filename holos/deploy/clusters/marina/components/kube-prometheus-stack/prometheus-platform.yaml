@@ -75,6 +75,7 @@ spec:
       - cnpg-system
       - coder
       - coder-agents
+      - data-store
       - default
       - external-secrets
       - headlamp
@@ -140,6 +141,7 @@ spec:
       - cnpg-system
       - coder
       - coder-agents
+      - data-store
       - default
       - external-secrets
       - headlamp
@@ -214,6 +216,7 @@ spec:
       - cnpg-system
       - coder
       - coder-agents
+      - data-store
       - default
       - external-secrets
       - headlamp
@@ -283,6 +286,7 @@ spec:
       - cnpg-system
       - coder
       - coder-agents
+      - data-store
       - default
       - external-secrets
       - headlamp
@@ -361,6 +365,7 @@ spec:
       - cnpg-system
       - coder
       - coder-agents
+      - data-store
       - default
       - external-secrets
       - headlamp

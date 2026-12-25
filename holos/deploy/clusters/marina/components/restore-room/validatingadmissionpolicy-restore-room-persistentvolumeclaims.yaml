@@ -29,21 +29,25 @@ spec:
         kind: ResourceQuota
     validations:
         - expression: size(variables.over) == 0
-          message: The project has no room for this in its limits. The rest is kept for one restore of a database. See the ResourceQuota platform-quota-ask-site-owners.
-          messageExpression: '''The project '' + request.namespace + '' has no room in its limits for this '' + request.kind.kind + '' ('' + variables.over.join(''; '') + ''). What is kept is for one restore of a database. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.'''
+          message: The project has no room for this in its limits. The rest is kept for one restore of a database and for the waypoint of the project. See the ResourceQuota platform-quota-ask-site-owners.
+          messageExpression: '''The project '' + request.namespace + '' has no room in its limits for this '' + request.kind.kind + '' ('' + variables.over.join(''; '') + ''). What is kept is for one restore of a database and for the waypoint of the project. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota platform-quota-ask-site-owners says how.'''
           reason: Forbidden
     variables:
         - expression: params.metadata.?annotations[?'holos.run/restore-room'].orValue('').split(',')
           name: rooms
+        - expression: 'namespaceObject.metadata.?annotations[?''holos.run/waypoint''].orValue(''Starting'').startsWith(''Starting'') ? params.metadata.?annotations[?''holos.run/waypoint-room''].orValue('''').split('','') : []'
+          name: waypoint
         - expression: (variables.rooms.filter(r, r.startsWith('requests.storage=')).map(r, r.substring(17)) + ['0'])[0]
           name: room0
+        - expression: (variables.waypoint.filter(r, r.startsWith('requests.storage=')).map(r, r.substring(17)) + ['0'])[0]
+          name: waypoint0
         - expression: string(params.spec.?hard[?'requests.storage'].orValue('0'))
           name: hard0
         - expression: string(params.?status.?used[?'requests.storage'].orValue('0'))
           name: used0
         - expression: 'quantity(string(object.spec.?resources.?requests[?''storage''].orValue(''0''))).asApproximateFloat() - (request.operation == ''UPDATE'' ? quantity(string(oldObject.spec.?resources.?requests[?''storage''].orValue(''0''))).asApproximateFloat() : 0.0)'
           name: want0
-        - expression: variables.room0 != '0' && variables.want0 > 0.0 && quantity(string(variables.used0)).asApproximateFloat() + variables.want0 > quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() + 0.0001
+        - expression: (variables.room0 != '0' || variables.waypoint0 != '0') && variables.want0 > 0.0 && quantity(string(variables.used0)).asApproximateFloat() + variables.want0 > quantity(string(variables.hard0)).asApproximateFloat() - quantity(string(variables.room0)).asApproximateFloat() - quantity(string(variables.waypoint0)).asApproximateFloat() + 0.0001
           name: over0
-        - expression: '(variables.over0 ? [''requests.storage: '' + variables.used0 + '' in use of '' + variables.hard0 + '', of which '' + variables.room0 + '' is kept''] : [])'
+        - expression: '(variables.over0 ? [''requests.storage: '' + variables.used0 + '' in use of '' + variables.hard0 + '', of which '' + variables.room0 + (variables.waypoint0 == ''0'' ? '''' : '' and '' + variables.waypoint0) + '' is kept''] : [])'
           name: over
