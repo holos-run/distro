@@ -2293,6 +2293,14 @@ clusters: marina: {
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
 	}
+	// Tool servers by ToolHive, limited to the projects that they are tried in, and off
+	// by default, so an owner turns them on.
+	providers: holosAPI: capabilities: "tool-servers": _ToolServers & {
+		access: "Limited"
+		projects: ["capability-lab", "static-site-testing"]
+		enabledByDefault: false
+		contact:          "the platform team"
+	}
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
 	// The capabilities that a project uses with an object of its own

@@ -218,7 +218,7 @@ import (
 	EgressPolicy?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 
 	// ToolHive's MCPServer, MCPOIDCConfig and MCPAuthzConfig,
-	// toolhive.stacklok.dev/v1beta1, the storage version of its 0.63.0 CRDs
+	// toolhive.stacklok.dev/v1beta1, the storage version of its CRDs since 0.63.0
 	// (components/toolhive). Namespaced too.
 	MCPServer?: [_]: {apiVersion: "toolhive.stacklok.dev/v1beta1", metadata: {...}, ...}
 	MCPOIDCConfig?: [_]: {apiVersion: "toolhive.stacklok.dev/v1beta1", metadata: {...}, ...}

@@ -182,6 +182,161 @@ func TestTemporalKit(t *testing.T) {
 	}
 }
 
+// TestToolServersKit checks that a project of marina gets ToolHive's operator, and that
+// the operator is never left with no list of namespaces, which it would take for the
+// whole cluster.
+func TestToolServersKit(t *testing.T) {
+	needsCue(t)
+	kit := marinaKits(t, nil).Settings.Kits["tool-servers"]
+	if len(kit.Objects) != 1 || kit.Objects[0].Object["kind"] != "RoleBinding" || !kit.Objects[0].Hold {
+		t.Fatalf("the kit is not the operator's RoleBinding, held: %v", kit.Objects)
+	}
+	const operator, namespace = "toolhive-operator", "toolhive-system"
+	rendered := committed(t, operator)
+	role := findKind(t, rendered, "ClusterRole", fmt.Sprint(field(kit.Objects[0].Object, "roleRef", "name")))
+	for _, o := range ofKind(rendered, "ClusterRoleBinding") {
+		if field(o, "roleRef", "name") == meta(role)["name"] {
+			t.Errorf("%v gives the operator the role on the whole cluster", meta(o)["name"])
+		}
+	}
+	if got, want := mustJSON(t, kit.List["names"]), `{"always":["toolhive"]}`; got != want {
+		t.Errorf("the list always has %s, want %s", got, want)
+	}
+	if kit.List["namespace"] != namespace || kit.List["restart"] != operator {
+		t.Errorf("the program writes the list %v, and not the operator's", kit.List)
+	}
+
+	deployment := findKind(t, rendered, "Deployment", operator)
+	container := field(deployment, "spec", "template", "spec", "containers").([]any)[0].(map[string]any)
+	for _, e := range container["env"].([]any) {
+		if e.(map[string]any)["name"] == "WATCH_NAMESPACE" {
+			t.Error("the operator's env has WATCH_NAMESPACE, which wins over the list")
+		}
+	}
+	// The last one wins, and the first is not optional.
+	want := `[{"configMapRef":{"name":"toolhive-namespaces-default"}},{"configMapRef":{"name":"toolhive-namespaces","optional":true}}]`
+	if got := mustJSON(t, container["envFrom"]); got != want {
+		t.Errorf("the operator reads %s, want %s", got, want)
+	}
+	if kit.List["name"] != "toolhive-namespaces" || kit.List["key"] != "WATCH_NAMESPACE" {
+		t.Errorf("the program writes %v of %v, which the operator does not read", kit.List["key"], kit.List["name"])
+	}
+	first := findKind(t, rendered, "ConfigMap", "toolhive-namespaces-default")
+	if got := field(first, "data", "WATCH_NAMESPACE"); got != "toolhive" {
+		t.Errorf("a new cluster's operator works in %q, want toolhive", got)
+	}
+
+	// Every kind that the operator has a finalizer on holds the binding, when the
+	// cluster has the kind.
+	crds := map[string]bool{}
+	for _, o := range ofKind(committed(t, "toolhive-crds"), "CustomResourceDefinition") {
+		crds[fmt.Sprint(field(o, "spec", "names", "kind"))] = true
+	}
+	for _, l := range kit.Last {
+		if !crds[fmt.Sprint(l["kind"])] {
+			t.Errorf("the kit waits for the last of %v, which the cluster has not", l["kind"])
+		}
+	}
+	if len(kit.Last) == 0 || kit.Last[0]["kind"] != "MCPServer" {
+		t.Errorf("the kit does not wait for the last MCPServer: %v", kit.Last)
+	}
+}
+
+// TestToolServerProxyAccounts loads the rule on the accounts of the tool servers'
+// proxies into a real API server.
+func TestToolServerProxyAccounts(t *testing.T) {
+	assets := envtestAssets()
+	if assets == "" {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1, and etcd or kube-apiserver is missing: set KUBEBUILDER_ASSETS (setup-envtest use -p path)", envtestVar)
+		}
+		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
+	}
+	s := startAPIServer(t, assets)
+	rendered := committed(t, "toolhive-operator")
+	s.create(findKind(t, rendered, "ValidatingAdmissionPolicy", "toolhive-proxy-accounts"))
+	s.create(findKind(t, rendered, "ValidatingAdmissionPolicyBinding", "toolhive-proxy-accounts"))
+	for name, project := range map[string]string{"team": "team", "toolhive": ""} {
+		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name}}
+		if project != "" {
+			setLabel(o, "holos.run/project", project)
+		}
+		s.create(o)
+	}
+	const account, refused = "acme-proxy-runner", "is for the proxy of a tool server"
+	pod := func(account string) map[string]any {
+		return map[string]any{
+			"metadata": map[string]any{"labels": map[string]any{"app": "web"}},
+			"spec": map[string]any{
+				"serviceAccountName": account, "restartPolicy": "Always",
+				"containers": []any{map[string]any{"name": "app", "image": "x"}},
+			},
+		}
+	}
+	workload := func(kind, namespace, name, account string) map[string]any {
+		o := map[string]any{"kind": kind, "metadata": map[string]any{"name": name, "namespace": namespace}}
+		selector := map[string]any{"matchLabels": map[string]any{"app": "web"}}
+		job := pod(account)
+		job["spec"].(map[string]any)["restartPolicy"] = "Never"
+		switch kind {
+		case "Pod":
+			o["apiVersion"], o["spec"] = "v1", pod(account)["spec"]
+		case "ReplicationController":
+			o["apiVersion"], o["spec"] = "v1", map[string]any{"selector": map[string]any{"app": "web"}, "template": pod(account)}
+		case "Job":
+			o["apiVersion"], o["spec"] = "batch/v1", map[string]any{"template": job}
+		case "CronJob":
+			o["apiVersion"], o["spec"] = "batch/v1", map[string]any{"schedule": "0 0 * * *", "jobTemplate": map[string]any{"spec": map[string]any{"template": job}}}
+		default:
+			o["apiVersion"], o["spec"] = "apps/v1", map[string]any{"selector": selector, "template": pod(account)}
+		}
+		return o
+	}
+	try := func(user, method string, o map[string]any) (int, string) {
+		return s.call(method, objectPath(o, method != "POST"), o, &identity{user: user, groups: []string{"system:masters", "system:authenticated"}}, method == "POST")
+	}
+	check := func(name, user, method string, o map[string]any, admit bool) {
+		t.Helper()
+		code, msg := try(user, method, o)
+		switch {
+		case admit && (code < 200 || code > 299):
+			t.Errorf("%s: %d %s, want it admitted", name, code, msg)
+		case !admit && !strings.Contains(msg, refused):
+			t.Errorf("%s: %d %s, want it refused with %q", name, code, msg, refused)
+		}
+	}
+	const (
+		owner    = "oidc:owner@example.org"
+		operator = "system:serviceaccount:toolhive-system:toolhive-operator"
+		kube     = "system:serviceaccount:kube-system:"
+	)
+	waitFor(t, "the rule to hold", func() bool {
+		_, msg := try(owner, "POST", workload("Deployment", "team", "web", account))
+		return strings.Contains(msg, refused)
+	})
+	for _, kind := range []string{"Pod", "ReplicationController", "DaemonSet", "Deployment", "ReplicaSet", "StatefulSet", "CronJob", "Job"} {
+		check(kind+" as the proxy", owner, "POST", workload(kind, "team", "web", account), false)
+		check(kind+" as another account", owner, "POST", workload(kind, "team", "web", "web"), true)
+		check(kind+" with no account", owner, "POST", workload(kind, "team", "web", ""), true)
+		check(kind+" outside of a project", owner, "POST", workload(kind, "toolhive", "web", account), true)
+	}
+	check("the operator makes the proxy", operator, "POST", workload("Deployment", "team", "acme", account), true)
+	check("the pods of the proxy", kube+"deployment-controller", "POST", workload("ReplicaSet", "team", "acme", account), true)
+	check("a job of Kubernetes' own controller", kube+"job-controller", "POST", workload("Job", "team", "acme", account), false)
+
+	proxy := workload("Deployment", "team", "acme", account)
+	if code, msg := s.call("POST", objectPath(proxy, false), proxy, &identity{user: operator, groups: []string{"system:masters", "system:authenticated"}}, false); code != 201 {
+		t.Fatalf("the operator makes the proxy: %d %s", code, msg)
+	}
+	live := s.get(proxy)
+	setLabel(live, "team", "a")
+	check("the owner changes the proxy's labels", owner, "PUT", live, true)
+	live = s.get(proxy)
+	field(live, "spec", "template", "spec", "containers").([]any)[0].(map[string]any)["image"] = "mine"
+	check("the owner changes the proxy's image", owner, "PUT", live, false)
+	check("the operator changes the proxy's image", operator, "PUT", live, true)
+}
+
 // resourceVerbs are the rights of a role, as "<group> <resource> <verb>".
 func resourceVerbs(t *testing.T, role map[string]any) map[string]bool {
 	t.Helper()
@@ -341,6 +496,46 @@ func TestCapabilitiesProjectsGuard(t *testing.T) {
 	check("it makes another ConfigMap there", "POST", edit(list, func(o map[string]any) { meta(o)["name"] = "kagent-authorization" }), alone)
 	check("it makes a ConfigMap in a project", "POST", edit(list, func(o map[string]any) { meta(o)["namespace"] = "team" }), rbac)
 	check("it makes a Secret", "POST", map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"namespace": "team", "name": "x"}}, rbac)
+	// ToolHive's operator reads its list at its start alone, so the program may start
+	// it again, and may change nothing else of it.
+	toolhive := committed(t, "toolhive-operator")
+	namespace("toolhive-system", "")
+	s.create(findKind(t, toolhive, "Role", "capabilities-projects-list"))
+	s.create(findKind(t, toolhive, "RoleBinding", "capabilities-projects-list"))
+	deployment := findKind(t, toolhive, "Deployment", "toolhive-operator")
+	s.create(deployment)
+	theirs := copyObject(deployment)
+	meta(theirs)["name"] = "other"
+	s.create(theirs)
+	patch := func(name, deployment, body, refuse string) {
+		t.Helper()
+		var o map[string]any
+		if err := json.Unmarshal([]byte(body), &o); err != nil {
+			t.Fatal(err)
+		}
+		o["apiVersion"], o["kind"], o["metadata"] = "apps/v1", "Deployment", map[string]any{"name": deployment, "namespace": "toolhive-system"}
+		check(name, "APPLY", o, refuse)
+	}
+	const restart = `{"spec":{"template":{"metadata":{"annotations":{"capabilities.holos.run/list":"%s"}}}}}`
+	for _, sum := range []string{"a", "b"} {
+		patch("it starts the operator again", "toolhive-operator", fmt.Sprintf(restart, sum), "")
+	}
+	if got := field(s.get(deployment), "spec", "template", "metadata", "annotations", "capabilities.holos.run/list"); got != "b" {
+		t.Errorf("the operator's pods have the annotation %v, want b", got)
+	}
+	patch("it starts another Deployment again", "other", fmt.Sprintf(restart, "a"), rbac)
+	patch("another annotation", "toolhive-operator", `{"spec":{"template":{"metadata":{"annotations":{"x":"y"}}}}}`, alone)
+	patch("a label of the pods", "toolhive-operator", `{"spec":{"template":{"metadata":{"labels":{"x":"y"}}}}}`, alone)
+	patch("the replicas", "toolhive-operator", `{"spec":{"replicas":0}}`, alone)
+	patch("the operator's image", "toolhive-operator", `{"spec":{"template":{"spec":{"containers":[{"name":"manager","image":"mine"}]}}}}`, alone)
+	names := edit(list, func(o map[string]any) {
+		meta(o)["namespace"], meta(o)["name"] = "toolhive-system", "toolhive-namespaces"
+		setLabel(o, label, "tool-servers")
+		o["data"] = map[string]any{"WATCH_NAMESPACE": "toolhive,team"}
+	})
+	check("it writes the operator's list", "APPLY", names, "")
+	check("it writes the list that Git has", "APPLY", edit(names, func(o map[string]any) { meta(o)["name"] = "toolhive-namespaces-default" }), rbac)
+
 	if code, msg := s.call("GET", "/apis/api.kagent.dev/v1alpha3/namespaces/team/agents", nil, &program, false); code != 200 {
 		t.Errorf("it lists the agents of a project: %d %s", code, msg)
 	}

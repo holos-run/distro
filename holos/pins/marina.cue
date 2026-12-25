@@ -323,8 +323,8 @@ pins: marina: {
 		}
 		// Sets up a project when its owners turn a capability on.
 		projects: {
-			version: "852922b"
-			digest:  "sha256:1582464c570345b9c262ad0da6bfe1e2a58ae1afe5c202602845eac1924f70ce"
+			version: "85a22ad"
+			digest:  "sha256:56c6f0977ca302d4c186b3112148360d67cedea5c3fb4470e4a7ab7b5b97f166"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
@@ -520,20 +520,22 @@ pins: marina: {
 		}
 	}
 
+	// 0.82.0 is the version that the trial of tool servers in projects ran. From
+	// 0.79.0 the ServiceAccount of a proxy may change its own server alone.
 	toolhive: {
-		version: "0.63.0"
+		version: "0.82.0"
 		charts: {
-			crds:     "sha256:88d683797fdd9c76cb8171e2c4962bf3b0c43f8da21a6d2ad22cff250eb04163"
-			operator: "sha256:710fd900c96c4edb12e3a91b8beeea7709d1034194e31d664aac2fb15eb6d175"
+			crds:     "sha256:7f24fb64a7abdc360260ce1ba14d2708203d4c74b25bab4cabfad7418cf2643b"
+			operator: "sha256:dd3cc8eb1201a5354f67ff9d8832152ba393de62d2e6a42f5271f51d15189e1d"
 		}
 		digests: {
-			operator:    "sha256:3cfc741dbb0e37724b4f316ea3e6d0f5a3df36c0ac76cc534952c906525158bd"
-			proxyrunner: "sha256:d2bfa6a3c19712eec4c87599696e69ed9234254414754d9dbb3953af383ce4af"
-			vmcp:        "sha256:7d07294e3f78995c9f1e7fde7ec34135ad505503b0ab521847625bffe592f72d"
+			operator:    "sha256:92a50e1feeda4570e23ccac18d31230e0cf3e333e2db708368a5535c3e271f71"
+			proxyrunner: "sha256:9fee6b9f9cb50f7fd58d741f9b6963bcb094647db32fa91bcdcda504bc25a50a"
+			vmcp:        "sha256:20e22df42dd744307dd1e0deef3aad0daff1c871635ff4defbcc38f0981d937d"
 		}
 		registryAPI: {
-			version: "v1.5.3"
-			digest:  "sha256:323652f7bd195a0a6a84815e749f52a809633a07d911580abb2d58945abc78f3"
+			version: "v1.5.4"
+			digest:  "sha256:404b8b8fc3dde3b0a07e5aad1b6ef08d9ecea0c3e5edabd9a701775efb2d16f9"
 		}
 		everything: {
 			version: "2026.8.31"

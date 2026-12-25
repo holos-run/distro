@@ -146,10 +146,31 @@ Capabilities: {
 				for O in Objects {"\(O.id) \(O.group) \(O.resource) \(O.object.metadata.namespace) \(O.object.metadata.name)"},
 				for ID, K in kits if K.list != _|_ {"\(ID)  configmaps \(K.list.namespace) \(K.list.name)"},
 			]
+
+			// Restarts are the Deployments that the program starts again, with
+			// an annotation of their pods and nothing else.
+			let Restarts = [for _, K in kits if K.list != _|_ if K.list.restart != _|_ {"\(K.list.namespace)/\(K.list.restart)"}]
 			let Kinds = Others & {
 				(RBAC): rolebindings: true
 				"": configmaps:       true
+				if len(Restarts) > 0 {
+					apps: deployments: true
+				}
 			}
+			let Same = {
+				a:   string
+				b:   string
+				but: string
+				out: "dyn(\(a)).all(k, k == '\(but)' || (k in dyn(\(b)) && dyn(\(a))[k] == dyn(\(b))[k])) && dyn(\(b)).all(k, k == '\(but)' || k in dyn(\(a)))"
+			}
+			let Restart = strings.Join([
+				"request.resource.group == 'apps' && request.resource.resource == 'deployments' && request.operation == 'UPDATE'",
+				"(request.namespace + '/' + request.name) in \(json.Marshal(Restarts))",
+				(Same & {a: "object.spec", b: "oldObject.spec", but: "template"}).out,
+				(Same & {a: "object.spec.template", b: "oldObject.spec.template", but: "metadata"}).out,
+				(Same & {a: "object.spec.template.metadata", b: "oldObject.spec.template.metadata", but: "annotations"}).out,
+				(Same & {a: "object.spec.template.metadata.?annotations.orValue({})", b: "oldObject.spec.template.metadata.?annotations.orValue({})", but: #CapabilityKit.#listAnnotation}).out,
+			], " && ")
 			let WAVE = {"argocd.argoproj.io/sync-wave": "-1"}
 			ValidatingAdmissionPolicy: (NAME): {
 				metadata: annotations: WAVE
@@ -170,9 +191,11 @@ Capabilities: {
 						{"name": "kit", expression: "variables.labels[?'\(#CapabilityKit.#label)'].orValue('')"},
 						{"name": "project", expression: "variables.labels[?'\(#CapabilityKit.#projectLabel)'].orValue('')"},
 						{"name": "it", expression: "variables.kit + ' ' + request.resource.group + ' ' + request.resource.resource + ' ' + request.namespace + ' ' + request.name"},
+						if len(Restarts) > 0 {"name": "restart", expression: Restart},
 					]
 					validations: [{
-						expression: "request.operation == 'DELETE' ? variables.kit != '' && variables.project != '' : \(json.Marshal(Named)).exists(n, n.replace('$(project)', variables.project) == variables.it)"
+						let OR = [if len(Restarts) > 0 {"variables.restart || "}, ""][0]
+						expression: "\(OR)(request.operation == 'DELETE' ? variables.kit != '' && variables.project != '' : \(json.Marshal(Named)).exists(n, n.replace('$(project)', variables.project) == variables.it))"
 						message:    "\(NAME) makes and changes the objects of the kits alone, and deletes no object without their labels."
 						reason:     "Forbidden"
 					}, {
@@ -264,13 +287,58 @@ Capabilities: {
 	// the kit, in JSON: {"<field>": {"<project>": <value>}}. A project goes on it
 	// after its objects are there, and off it before they go. released takes the
 	// place of value while the project is released from the cluster.
+	//
+	// names is for a controller that reads its projects as names with commas
+	// between them, and takes the place of field, value and released. always are
+	// the names that are on the list whatever the projects do, so it is never
+	// empty. A project is on it only while its objects with hold are there. restart
+	// is the controller's Deployment in namespace, for one that reads the list at
+	// its start alone: the program starts it again when the list changes.
+	//
+	// The controller's component gives the program its rights to the ConfigMap and
+	// to the Deployment, with #KitListRights.
 	list?: {
 		namespace!: string
 		name!:      string
 		key!:       string
-		field!:     string
-		value!:     _
-		released!:  _
+		names?: always!: [string, ...string]
+		if names == _|_ {
+			field!:    string
+			value!:    _
+			released!: _
+		}
+		restart?: string
+	}
+}
+
+// #KitListRights are the rights of capabilities-projects to the list of a kit and
+// to the Deployment that it starts again. The component of the capability's
+// controller renders them, in the controller's namespace.
+#KitListRights: {
+	list: #CapabilityKit.list
+	let L = list
+	let NAME = "\(Capabilities.projects.name)-list"
+	out: {
+		// RBAC cannot name an object that is to be made. The program's guard does.
+		Role: (NAME): {
+			metadata: namespace: L.namespace
+			rules: [
+				{apiGroups: [""], resources: ["configmaps"], verbs: ["create"]},
+				{apiGroups: [""], resources: ["configmaps"], resourceNames: [L.name], verbs: ["get", "patch"]},
+				if L.restart != _|_ {
+					{apiGroups: ["apps"], resources: ["deployments"], resourceNames: [L.restart], verbs: ["get", "patch"]}
+				},
+			]
+		}
+		RoleBinding: (NAME): {
+			metadata: namespace: L.namespace
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: NAME}
+			subjects: [{
+				kind:      "ServiceAccount"
+				name:      Capabilities.projects.name
+				namespace: Capabilities.projects.namespace
+			}]
+		}
 	}
 }
 
@@ -278,4 +346,7 @@ Capabilities: {
 #CapabilityKit: {
 	#label:        "capabilities.holos.run/kit"
 	#projectLabel: "capabilities.holos.run/kit-project"
+
+	// #listAnnotation is on the pods that list.restart starts again.
+	#listAnnotation: "capabilities.holos.run/list"
 }

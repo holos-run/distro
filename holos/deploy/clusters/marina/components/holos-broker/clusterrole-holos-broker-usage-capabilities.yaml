@@ -33,3 +33,10 @@ rules:
         - agenttemplates
       verbs:
         - list
+    - apiGroups:
+        - toolhive.stacklok.dev
+      resources:
+        - mcpauthzconfigs
+        - mcpservers
+      verbs:
+        - list

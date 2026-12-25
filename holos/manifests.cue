@@ -454,6 +454,11 @@ claimManifests: {
 		for KEY, M in manifests {
 			(KEY): list.Concat([
 				[
+					if strings.HasSuffix(M.serviceAccount, ToolServerProxyAccount) {
+						"\(M.file): \(M.kind) \(M.name) runs as the ServiceAccount \(M.serviceAccount), and one whose name ends in \(ToolServerProxyAccount) is for the proxy of a tool server, which ToolHive runs; give it another ServiceAccount of the claim's own"
+					},
+				],
+				[
 					if M.serviceAccount != ""
 					for R in InNamespace
 					if R.kind == "ServiceAccount" && R.name == M.serviceAccount {

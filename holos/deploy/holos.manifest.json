@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6a39575e94d52887bea7b432942f19c3045afcc3d25ed8a31edb5598c42d6b66",
+  "tree": "939cdbee3d0241cbd03543ab41c63b0e24af2c52c32a519ca6fcbfc4695a464f",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10926,7 +10926,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-project-objects-capabilities.yaml",
       "digest": {
-        "sha256": "814bff6492eba172b58ac745afafe7c9aafb59a9baadaace4ee6ea68affdaa0a"
+        "sha256": "6b647344734c95278592afdc58cf37f1eafca27342f8ee93f89f980ed7c0b565"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10958,7 +10958,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "52af642dbe5723f6eac7698e05de874141e832514ae7a2cea375f3df5cf0ecc3"
+        "sha256": "c275be3ca913cd8551c9c332b4d8350beb573d256cbbe07beac4e462bac04590"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -21638,7 +21638,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-embeddingservers.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "c272b7b90fd943f60f959f8b2fe92de8ac992c95d10ef2a24a9cbd4032535ff6"
+        "sha256": "8b20612c0f598c1c825d0ff65cb6061173bfc39600317ba30f0087ceb652974e"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21646,7 +21646,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpauthzconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "b7f6037927c6e58093a6b7f4a660ba6335f351b11c0274729297d32c5007e719"
+        "sha256": "49b674d446204a6bdd17808114822cad6dffc158840c5308da69984d2009ff2a"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21654,7 +21654,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpexternalauthconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "2628e9d3e298ba05b164212383de245733c10976123bf4c288ccf1c1523b0950"
+        "sha256": "42d99dc40d0669b92c3790d34c0b892ce08a892723c17d322188385f2ab89b95"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21662,7 +21662,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpgroups.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "56037b8bb1da5e5deb08d702fe5ed411687b3af5341ff0245c8550561b80b174"
+        "sha256": "7d50bc23089f95771dfb45c636e4f0ebcdc480802418553522d80e8418b3d0b2"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21670,7 +21670,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpoidcconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "7dff34d0cf0e89ef4875e5884419258d0a2553272055538894f086990c55b17d"
+        "sha256": "041de9dcb22c8b6dd313a8fa8181c084833c08e4cffa4daaffc7e591145e7e9d"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21678,7 +21678,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpregistries.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "b6970ce35c3a5a666d944971d4368566ffdc6ab02fee161efd091dbab2ddc2a5"
+        "sha256": "cd277db7fc59a2951385d66c9216a59ee205cc9cdfe00a257fd9472df629a5a9"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21686,7 +21686,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpremoteproxies.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "19e9eeda1dcf6523004720d4427329b4eed9a2fe585cb45e303e544aec2c7e4e"
+        "sha256": "7b1339859b3d0888f37566a44dce54eefb81e79a091e35f3d08c39f44fdaf9eb"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21694,7 +21694,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpserverentries.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "34d05406c261860bae587fab71beed0ca9a6af57fa2ed4ce9b4e813188d7ade1"
+        "sha256": "a5e17bdba575e356104f1080bffb508c0b662fcf287ccb35a6d7995b463f8aac"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21702,7 +21702,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpservers.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "4acd1b7a85dc54d1267250196971843e6ec8755b621bc6927e07ca8f1dae0b1f"
+        "sha256": "43eaa80e018b4ad7af8dff96281ae24e9fa679adfb2a413ac3ed8000e087c2e9"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21710,7 +21710,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcptelemetryconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "0cf3b76f6f8bc42a8c5416940cd379bebe46b647e78dcffd78bada954f55546a"
+        "sha256": "78ff7230c40a84bafaeba8e2c4c6f4010ea5d05c4b895cc5274b7a4ed7c2e788"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21718,7 +21718,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcptoolconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "f27afd43872d7c4e9a34c68d56d0f7dfd9787a6eb7b70dc3a2e649edb3fe51c0"
+        "sha256": "9e0ffca719ac69898168bb4208dfeb919423a296a4ee102002edb827a710059f"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21726,7 +21726,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-mcpwebhookconfigs.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "e86c34a0fc5d20dfbf05e44b992d5bd313bc321c766e87787a02c4b47d5d2cea"
+        "sha256": "52b9b8b2d9dac2f7c7f526d68cf5efc9cc2a4518520a9f267763f8766cbfe326"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21734,7 +21734,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-virtualmcpcompositetooldefinitions.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "def53d171a408d11d4852693b8ecc25bee6d84cdc4c05f08486c7bf08d9f7032"
+        "sha256": "bdd950cc7f8b54a35b9a0db7508e28e5f3ef42e5841e5984b7fecfa3ab7c99be"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21742,7 +21742,7 @@
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-virtualmcpservers.toolhive.stacklok.dev.yaml",
       "digest": {
-        "sha256": "730b30f034f95fc54aac78b42b1d17096dc7924031b381c8ef87ddaed036733f"
+        "sha256": "5df3ba6aa8148ca123944c1301e5886cc0b8dac0c19e4ea27cdf17fe38b485ba"
       },
       "component": "marina:toolhive-crds",
       "task": "marina:toolhive-crds:slice"
@@ -21750,7 +21750,15 @@
     {
       "path": "clusters/marina/components/toolhive-operator/clusterrole-toolhive-operator-manager-role.yaml",
       "digest": {
-        "sha256": "b9486abadc15ba9d47436f951d580f80888a0580224cac338826c262bf205af9"
+        "sha256": "645629c0c194e637c22668f46698f4e7cad82018656f9e1dfba1606b881294a1"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/configmap-toolhive-namespaces-default.yaml",
+      "digest": {
+        "sha256": "7443b1bfbb36c9187ea626d0718bbb203e4594057f559698aae4b5dc0ffc1a43"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"
@@ -21758,7 +21766,7 @@
     {
       "path": "clusters/marina/components/toolhive-operator/deployment-toolhive-operator.yaml",
       "digest": {
-        "sha256": "91503771b28c40cc8eb9e0ee4bd5aa91789c75ad992c4051e8ed9b0f3cd6b899"
+        "sha256": "abd1a00f9c30d5f7dd65b1f737297c9b3f718c4250b2e814aa67940a378f853e"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"
@@ -21780,9 +21788,25 @@
       "task": "marina:toolhive-operator:slice"
     },
     {
+      "path": "clusters/marina/components/toolhive-operator/role-capabilities-projects-list.yaml",
+      "digest": {
+        "sha256": "2f4b6314776cd9c1f038b61a8e0292e293f9f05e98dfa8cf40d5e6b30e55b6d8"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
       "path": "clusters/marina/components/toolhive-operator/role-toolhive-operator-leader-election-role.yaml",
       "digest": {
-        "sha256": "9a57166e230d044fc288417dcebaf6fda2005d6df4ed458b15cf786ffa7ff40d"
+        "sha256": "4a02e516ac1ef8b2ae7dfbcb3236cd6cefdccaa4512db8466632ddec9eb87920"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/rolebinding-capabilities-projects-list.yaml",
+      "digest": {
+        "sha256": "1402ed0cc87b49c97902c7692e3ce4f4575377960b605964e0572a07844763e1"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"
@@ -21790,7 +21814,7 @@
     {
       "path": "clusters/marina/components/toolhive-operator/rolebinding-toolhive-operator-leader-election-rolebinding.yaml",
       "digest": {
-        "sha256": "4f6d470411e59fb1e7980dd5d1b19456c9c9adf73f9441c53d880c598b606a44"
+        "sha256": "764f27bed97b79a0088603c8f73d1805b9b8dc84ba37077f799165f5fe3b67f9"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"
@@ -21807,6 +21831,46 @@
       "path": "clusters/marina/components/toolhive-operator/serviceaccount-toolhive-operator.yaml",
       "digest": {
         "sha256": "241d9f1e2a0ece5afbece29f24c3ff2a84e4f39cf0eae1eadf09decf31affd29"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicy-capability-tool-servers.yaml",
+      "digest": {
+        "sha256": "4028474e87b2c1866229ea45d77eb6e53d9f6fc0228e7076c3b5321787386c7d"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicy-toolhive-proxy-accounts.yaml",
+      "digest": {
+        "sha256": "5375e168e07bb717361e48fea9ac040dc5f112bd39d61df458d691f05e9b2f8f"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicybinding-capability-tool-servers-change.yaml",
+      "digest": {
+        "sha256": "9b76667e0f49606408ef80180eb0ce6db46d11d46719bdb8bd7f3dcb85526db9"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicybinding-capability-tool-servers-create.yaml",
+      "digest": {
+        "sha256": "6e712c6d97bcc93986f4ffade0a4190823fd99885b5656202933b2ec5cf7cc59"
+      },
+      "component": "marina:toolhive-operator",
+      "task": "marina:toolhive-operator:slice"
+    },
+    {
+      "path": "clusters/marina/components/toolhive-operator/validatingadmissionpolicybinding-toolhive-proxy-accounts.yaml",
+      "digest": {
+        "sha256": "a2934456aeb58dbb683cd21cea7127995df46037f0c631c5b327d65b815ab4e2"
       },
       "component": "marina:toolhive-operator",
       "task": "marina:toolhive-operator:slice"
