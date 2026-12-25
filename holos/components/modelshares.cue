@@ -56,6 +56,9 @@ ModelShares: {
 		}
 	}
 
+	// role is the ClusterRole by which capabilities-controller lists the namespaces.
+	role: "\(Capabilities.controller.name)-model-shares"
+
 	// budgets is the file that capabilities-controller reads: the budgets, and where it
 	// writes them with the shares.
 	budgets: {

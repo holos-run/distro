@@ -14,7 +14,6 @@ package holos
 //     again.
 let B = ModelBudgets
 let NS = B.namespace
-let Namespaces = "\(Capabilities.controller.name)-model-shares"
 let Controller = {
 	kind:      "ServiceAccount"
 	name:      Capabilities.controller.name
@@ -38,8 +37,9 @@ holos: spec: tasks: {if Cluster.pins.modelBudgets != _|_ {(#ResourcesTasks & {
 
 		// What capabilities-controller needs to write the ConfigMap written, which is not
 		// here: the pod waits for it at the first start. The rights are to that one alone,
-		// except that RBAC cannot name an object that is not made yet, and to list and
-		// watch the namespaces, whose annotations have the shares.
+		// except that RBAC cannot name an object that is not made yet. Its right to list the
+		// namespaces, whose annotations have the shares, comes with the controller, which
+		// does not run without it.
 		Role: (B.written.name): {
 			metadata: namespace: NS
 			rules: [{
@@ -58,16 +58,6 @@ holos: spec: tasks: {if Cluster.pins.modelBudgets != _|_ {(#ResourcesTasks & {
 			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: B.written.name}
 			subjects: [Controller]
 		}
-		ClusterRole: (Namespaces): rules: [{
-			apiGroups: [""]
-			resources: ["namespaces"]
-			verbs: ["get", "list", "watch"]
-		}]
-		ClusterRoleBinding: (Namespaces): {
-			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Namespaces}
-			subjects: [Controller]
-		}
-
 		StatefulSet: (B.name): {
 			metadata: {
 				namespace: NS

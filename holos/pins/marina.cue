@@ -341,12 +341,12 @@ pins: marina: {
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
 		// older one does not start with a map that has it. From e5d2dc2 its gate takes
 		// programs, and it reads the list of issuers (capabilities.programIssuers),
-		// for which an older one has no flag. From a51858b it writes the budgets of
+		// for which an older one has no flag. From 323a406 it writes the budgets of
 		// model-budgets with the shares of the apps (ModelShares), for which an older one
 		// has no flag.
 		controller: {
-			version: "a51858b"
-			digest:  "sha256:b67cfe798daff9f47972d688517b38f8b40ca9d45b8cc23c4b950d50af24abc0"
+			version: "323a406"
+			digest:  "sha256:c10e0cf364045cb0ab303a170e8e34d257f8e8c23bf8c15b4ff2c9815e69bf31"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
