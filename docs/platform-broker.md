@@ -519,7 +519,7 @@ email.
 |---|---|
 | Owner | `admin` in the project's namespace with `kubectl`, and the writes the console makes for them |
 | Editor | `edit` in the project's namespace with `kubectl` |
-| Viewer | Opens the project's sites. No access with `kubectl`. |
+| Viewer | Opens the project's sites. `view` in the project's namespace with `kubectl`, on a cluster that pins `holosAuthenticator.viewers`: it reads the logs too, and no Secret. No access with `kubectl` on any other cluster. |
 
 On a cluster that runs the Holos API, each role also has its rank in the API:
 admin, editor or viewer of the project's objects.

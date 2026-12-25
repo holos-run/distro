@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "04f5fe4296de77a6c30320564ec2ab8af9b8edfedc5c5141f7eae025288e85a8",
+  "tree": "759e53a0713d84aa3e9673450be8ef276a29d7e09444a4a4caee6b3275fae3ae",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10182,7 +10182,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "dc80104ffd73fd418e36695a144c9b6b626b636b2853e0718fb841dc2cce70d4"
+        "sha256": "80de76edb18d0d63b57b74a675a003e087d24fd526feabccf3b33d0f8b930932"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11398,7 +11398,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-release-deletes.yaml",
       "digest": {
-        "sha256": "d69a503ede807cad5cd454b62c09287a9dbe0cd5f724a2cd5436dc1e9021be5b"
+        "sha256": "e3adb7850152a2543794fe43961f9f9470143ec9b94abac2d2cd7e7156d5b9d5"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -14142,7 +14142,7 @@
     {
       "path": "clusters/marina/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "3322dbb3a1124e78aed1791d43ff8ddf245be05839acf2537f3cd4e48f55979a"
+        "sha256": "43cd5966b745fe6e06262de194f68026cb44e3bae01fc5d65ad4535e69996432"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -14270,7 +14270,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "993687d31ec62612b412278cd29c6061b610d49f89b5ac1e27028a40eb19f4e1"
+        "sha256": "083d4cd93d91b83b2548c78f8ccc4d65eca8fdae5c19a1cddd62dde02fc5141e"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -16206,7 +16206,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/clusterrole-seabank-authenticator-impersonator-project-capability-lab.yaml",
       "digest": {
-        "sha256": "4af391b8283c5a84bd63c709c0215cc1d067a7bb8a9533b719b406aaf324bfa9"
+        "sha256": "239c49cfa2bcb1d6239b98a551cce8e9166cde138d7a16fa07e4f0be8a99c04b"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -16278,7 +16278,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/groupgrant-project-capability-lab.yaml",
       "digest": {
-        "sha256": "1e118b789fd253d403253c76949290005927a5d4eec703d95e1ea2b7f3dab96e"
+        "sha256": "f266d29c62fd4e99314da7caf54d100807f3770bf5676fd0ad36c67f7231e149"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -16468,6 +16468,14 @@
       "task": "marina:project-capability-lab:slice"
     },
     {
+      "path": "clusters/marina/components/project-capability-lab/rolebinding-capability-lab-viewers.yaml",
+      "digest": {
+        "sha256": "079d1ab6c972bc7ae12f29d0e3cae87535ac87753497a77e7e27aefc87accb52"
+      },
+      "component": "marina:project-capability-lab",
+      "task": "marina:project-capability-lab:slice"
+    },
+    {
       "path": "clusters/marina/components/project-capability-lab/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "3c701a10ececf1719772d6841744a0b07d844ec265cb5a55aa1d02d2667f5a63"
@@ -16606,7 +16614,7 @@
     {
       "path": "clusters/marina/components/project-choria/clusterrole-seabank-authenticator-impersonator-project-choria.yaml",
       "digest": {
-        "sha256": "feae30d2866cee9d0ed7290fa90b26c07c21119fa21bc92fe8f3f38a94fa8dd9"
+        "sha256": "3066af41e5416bda83b13271e064bc3a4a3040218b5c05c25ac6bfee14f5626f"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -16670,7 +16678,7 @@
     {
       "path": "clusters/marina/components/project-choria/groupgrant-project-choria.yaml",
       "digest": {
-        "sha256": "b37ae12c16ce4a97feb61fb7efa5f04759b8f587f49a2de1c2896194edc8971f"
+        "sha256": "388ffde6d31a56eb164d9a6c148adcf8950d38b3f6e70963a852b2083a447508"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -16831,6 +16839,14 @@
       "path": "clusters/marina/components/project-choria/rolebinding-choria-viewers-telemetry.yaml",
       "digest": {
         "sha256": "b252102e46f92999ec5f74d278ec8f21f007f13ba935f2c43a3088b4c1abe866"
+      },
+      "component": "marina:project-choria",
+      "task": "marina:project-choria:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-viewers.yaml",
+      "digest": {
+        "sha256": "675cae7d58408a75864b8766700c76e118ffd09b387b3f74daa2e62031683af4"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -17006,7 +17022,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/clusterrole-seabank-authenticator-impersonator-project-hello-two.yaml",
       "digest": {
-        "sha256": "4295c8a16847c3364ca4563b3ba05dbd33a63fc09ef14ac1c08794a993939048"
+        "sha256": "74525e187793a214ef2dd9e4bd2925709e547c07d8f30a371446db6d47af52e5"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17086,7 +17102,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/groupgrant-project-hello-two.yaml",
       "digest": {
-        "sha256": "8183e54879cf4d0f817bc73fd2e6e9d892da820f005980ef84809567a7a6ec87"
+        "sha256": "7e363e844f3c3ce31d5e0dcdc9165ecd689c017a720b276f42e882888373797a"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17260,6 +17276,14 @@
       "task": "marina:project-hello-two:slice"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-viewers.yaml",
+      "digest": {
+        "sha256": "6775f0b2a1466833cb926aaa03e11b09e91f9dc04a70f8cec9a1889bafc7fcc8"
+      },
+      "component": "marina:project-hello-two",
+      "task": "marina:project-hello-two:slice"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/service-signin.yaml",
       "digest": {
         "sha256": "34add417eb5d19cdf3ecf9565880cf3ff8d777bb64eda762910c363c4af8b8a5"
@@ -17406,7 +17430,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/clusterrole-seabank-authenticator-impersonator-project-practice-manager.yaml",
       "digest": {
-        "sha256": "b971ac63b5a677220ea06f2e95c245d960247f92f41bfc518c1560f190b06fcd"
+        "sha256": "e37d9018b11fbc99864d7d3be7410410b0e50c15c423934cc4c18bfbed56c8b5"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17470,7 +17494,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/groupgrant-project-practice-manager.yaml",
       "digest": {
-        "sha256": "79fa265ae13b8c5e3adb5edce10c54233089428615f28b7703df27510e5883d4"
+        "sha256": "209198e251bef2f7738472ba31c7d920a8b3410ae72fda20c948c9973b74a595"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17623,6 +17647,14 @@
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-viewers-telemetry.yaml",
       "digest": {
         "sha256": "732bdb64ac43d2664daa9b13c55aa554e0b813fd9b85f6405b9ae29378d45c2c"
+      },
+      "component": "marina:project-practice-manager",
+      "task": "marina:project-practice-manager:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-viewers.yaml",
+      "digest": {
+        "sha256": "daaad2263c9487325385d3a230c7a83dea038dba19ca97c96d9bb6e6a5e7f843"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17790,7 +17822,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/clusterrole-seabank-authenticator-impersonator-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "fb93042f901628b7393e8750506f1a3752493696b6e529323762efc25624ce55"
+        "sha256": "43ff35686942a6822ec421209d19e0169f55e18007df91e85cb66ac6a1d17f1c"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -17862,7 +17894,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/groupgrant-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "6648b5ec770d0a798d7e8f7dc19d5450592ea7a486d40dda34cdd41352bbb6ad"
+        "sha256": "6f2cc6fbc385fd8b6b131992f6c9dc736d5010bcd0371e57ad46014e1495b227"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -18055,6 +18087,14 @@
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-viewers-telemetry.yaml",
       "digest": {
         "sha256": "dfa221c547e66146dfdd901355dac48be273d124d57d801b914d3400ba3aef4a"
+      },
+      "component": "marina:project-tax-assistant",
+      "task": "marina:project-tax-assistant:slice"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-viewers.yaml",
+      "digest": {
+        "sha256": "088a2acdaf094197e2796fe16be5b618cc3c5b2a0a84fa2974d9fca04c610db2"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"

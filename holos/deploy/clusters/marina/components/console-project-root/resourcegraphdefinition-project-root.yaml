@@ -269,6 +269,23 @@ spec:
                 - apiGroup: rbac.authorization.k8s.io
                   kind: Group
                   name: oidc:/projects/${schema.metadata.name}/roles/editor
+        - id: viewerBinding
+          includeWhen:
+            - ${schema.spec.?releasedAt.orValue('') == ''}
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-viewers
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: view
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/viewer
         - id: projectConfigMap
           template:
             apiVersion: v1
@@ -395,6 +412,7 @@ spec:
                 groups:
                     - oidc:/projects/${schema.metadata.name}/roles/editor
                     - oidc:/projects/${schema.metadata.name}/roles/owner
+                    - oidc:/projects/${schema.metadata.name}/roles/viewer
         - id: kubectlIdentity
           template:
             apiVersion: rbac.authorization.k8s.io/v1
@@ -406,7 +424,7 @@ spec:
             rules:
                 - apiGroups:
                     - ""
-                  resourceNames: ${(schema.spec.owners + schema.spec.?editors.orValue([])).map(e, 'oidc:' + e)}
+                  resourceNames: ${(schema.spec.owners + schema.spec.?editors.orValue([]) + schema.spec.?viewers.orValue([])).map(e, 'oidc:' + e)}
                   resources:
                     - users
                   verbs:
@@ -416,6 +434,7 @@ spec:
                   resourceNames:
                     - oidc:/projects/${schema.metadata.name}/roles/editor
                     - oidc:/projects/${schema.metadata.name}/roles/owner
+                    - oidc:/projects/${schema.metadata.name}/roles/viewer
                   resources:
                     - groups
                   verbs:

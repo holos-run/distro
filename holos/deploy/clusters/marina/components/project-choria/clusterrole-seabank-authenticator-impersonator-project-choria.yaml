@@ -9,6 +9,7 @@ rules:
         - ""
       resourceNames:
         - oidc:ri.pienaar@bank.internal
+        - oidc:sam.okafor@bank.internal
       resources:
         - users
       verbs:
@@ -18,6 +19,7 @@ rules:
       resourceNames:
         - oidc:/projects/choria/roles/editor
         - oidc:/projects/choria/roles/owner
+        - oidc:/projects/choria/roles/viewer
       resources:
         - groups
       verbs:

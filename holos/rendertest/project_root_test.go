@@ -135,6 +135,7 @@ func TestProjectRootRender(t *testing.T) {
 		"editorAPIBinding":       "RoleBinding",
 		"viewerAPIBinding":       "RoleBinding",
 		"editorBinding":          "RoleBinding",
+		"viewerBinding":          "RoleBinding",
 		"ownerTelemetryBinding":  "RoleBinding",
 		"editorTelemetryBinding": "RoleBinding",
 		"viewerTelemetryBinding": "RoleBinding",
@@ -225,8 +226,8 @@ func TestProjectRootRender(t *testing.T) {
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
 				t.Errorf("the kubectl GroupGrant does not come after the kubectl identity role: %v", got)
 			}
-			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/editor oidc:/projects/${schema.metadata.name}/roles/owner]" {
-				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner and editor groups for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
+			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/editor oidc:/projects/${schema.metadata.name}/roles/owner oidc:/projects/${schema.metadata.name}/roles/viewer]" {
+				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner, editor and viewer groups for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
 			}
 		case "ownerAPIBinding":
 			// The owners' role in the Holos API, as a ProjectClaim's, and
@@ -261,6 +262,11 @@ func TestProjectRootRender(t *testing.T) {
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
 				t.Errorf("the kubectl identity role does not carry %s", kubectlIdentityLabel)
 			}
+			for _, list := range []string{"owners", "editors", "viewers"} {
+				if got := fmt.Sprint(field(m, "template", "rules")); !strings.Contains(got, "schema.spec."+list) && !strings.Contains(got, "schema.spec.?"+list) {
+					t.Errorf("the kubectl identity role does not name the %s: %s", list, got)
+				}
+			}
 		case "projectConfigMap":
 			if field(m, "template", "metadata", "name") != "project" {
 				t.Errorf("the ConfigMap is %v, want project", field(m, "template", "metadata", "name"))
@@ -275,6 +281,14 @@ func TestProjectRootRender(t *testing.T) {
 			// delegated writes, which act for an owner.
 			if got := fmt.Sprint(field(m, "template", "spec", "groups")); got != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
 				t.Errorf("the delegated writes' GroupGrant is of %s, want the owner group alone", got)
+			}
+		case "viewerBinding":
+			if field(m, "template", "metadata", "name") != "${schema.metadata.name}-viewers" || field(m, "template", "roleRef", "name") != projectViewerRole ||
+				!strings.Contains(fmt.Sprint(field(m, "template", "subjects")), "name:oidc:/projects/${schema.metadata.name}/roles/viewer]") {
+				t.Errorf("the viewers' RoleBinding is %v, want <name>-viewers of %s to the viewer group", m["template"], projectViewerRole)
+			}
+			if got := fmt.Sprint(m["includeWhen"]); !strings.Contains(got, "releasedAt") {
+				t.Errorf("the viewers' RoleBinding is included when %s, want while the root is not released", got)
 			}
 		case "editorBinding":
 			if got := fmt.Sprint(field(m, "template", "roleRef", "name")); got != "edit" {
@@ -1025,6 +1039,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"viewers' Group", kcOf("Group", "viewer")},
 		{"viewers' GroupMembership", kcOf("GroupMembership", "viewer")},
 		{"RoleBinding of edit to the editor group", roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of view to the viewer group", roleBinding("acme-viewers", projectViewerRole, "oidc:/projects/acme/roles/viewer")},
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
@@ -1042,6 +1057,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"LimitRange", core("LimitRange", "platform-default")},
 		{"GroupGrant of the owner and editor groups for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole of the owner and editor groups", withKubectlLabel(clusterRole(kubectlName, kubectlRules[0], coreRule("groups", "impersonate", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")))},
+		{"GroupGrant of the three groups for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl identity ClusterRole on the viewer group", withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
 		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
 		{"RoleBinding of the broker's seeding role", seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker")},
@@ -1080,7 +1097,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of admin to the editor group by the owners' name", children, roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/editor")},
 		{"RoleBinding of edit to the viewer group", children, roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of edit to another project's editor group", children, roleBinding("acme-editors", "edit", "oidc:/projects/other/roles/editor")},
-		{"RoleBinding of the viewer group", children, roleBinding("acme-viewers", "edit", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of edit by the viewers' name", children, roleBinding("acme-viewers", "edit", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of view to another project's viewer group", children, roleBinding("acme-viewers", projectViewerRole, "oidc:/projects/other/roles/viewer")},
 		{"ConfigMap of another name", children, configMap("acme", "other")},
 		{"RoleBinding to another group", children, roleBinding("acme-owners", "admin", "oidc:/projects/other/roles/owner")},
 		{"RoleBinding of the Holos API's admin role to another project's group", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/other/roles/owner")},
@@ -1148,9 +1166,9 @@ func TestProjectRootPolicies(t *testing.T) {
 			spec["selector"] = map[string]any{"matchLabels": map[string]any{"app": "web"}}
 		})},
 		{"closing AuthorizationPolicy that denies", children, changed("otherProjects", func(_, spec map[string]any) { spec["action"] = "DENY" })},
-		{"kubectl GroupGrant of the viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl GroupGrant of another project's viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/other/roles/viewer")},
 		{"kubectl GroupGrant of another project's editor group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
-		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
+		{"kubectl identity ClusterRole on another project's viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/other/roles/viewer")))},
 		{"identity ClusterRole on the editor group", children, clusterRole(identityName, rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/editor"))},
 		{"kubectl GroupGrant of the site's owners", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
 		{"kubectl GroupGrant for the delegated writes' Backend", grantChildren, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},

@@ -204,7 +204,8 @@ KRO: {
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get, and,
 	// on a cluster that names console-project-root, edit, which a
-	// ProjectRoot binds its editor group to, the writes
+	// ProjectRoot binds its editor group to, where the cluster has it
+	// view, which it binds its viewer group to (ProjectViewer), the writes
 	// impersonator's action role, which a ProjectRoot binds in its own
 	// namespace to that account alone (kro-child-guard), and, where the
 	// cluster names holos-broker too, the broker's seeding role
@@ -215,7 +216,7 @@ KRO: {
 	// telemetry, its two roles, in the same way (TelemetryReader). A RoleBinding to
 	// any other role is refused unless KRO already holds every permission
 	// the role grants.
-	bindable: ["admin", if ProjectRoot.enabled {ProjectRoot.editorRole}, if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}, if ProjectRoot.enabled && HolosAPI.enabled for _, B in ProjectRoot.apiBindings {B.clusterRole}, if ProjectRoot.enabled && TelemetryReader.enabled for _, ROLE in TelemetryReader.roles {ROLE.name}]
+	bindable: ["admin", if ProjectRoot.enabled {ProjectRoot.editorRole}, if ProjectRoot.enabled && ProjectViewer.enabled {ProjectViewer.role}, if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}, if ProjectRoot.enabled && HolosAPI.enabled for _, B in ProjectRoot.apiBindings {B.clusterRole}, if ProjectRoot.enabled && TelemetryReader.enabled for _, ROLE in TelemetryReader.roles {ROLE.name}]
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be

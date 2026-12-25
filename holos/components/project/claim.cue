@@ -384,8 +384,8 @@ import (
 		// walks a path, so they have no resources of their own; deleting a
 		// Group deletes only its own group, and leaves the parents in the
 		// realm (README.md, Removing a project). The owner and editor
-		// groups are bound in the namespace (#ProjectBoundRoles), the viewer
-		// group to nothing in Kubernetes; each syncs a Quay team. Their
+		// groups are bound in the namespace (#ProjectBoundRoles), and the viewer
+		// group where the cluster has ProjectViewer; each syncs a Quay team. Their
 		// members are the claim's, below, and whoever was added in Keycloak
 		// by hand, whom the claim leaves alone.
 		for ROLE, G in Groups {
@@ -595,7 +595,8 @@ import (
 		// the claim's atespace in effect, which the shim's policy admits them
 		// to (ShimAtespace). The editor group
 		// is bound whether or not the claim names an editor, as its Group
-		// is made either way. The viewer group is bound to nothing.
+		// is made either way. So is the viewer group, to view, which
+		// only reads (ProjectViewer), where the cluster turns it on.
 		//
 		// The subject is the group as holos-authenticator forwards it,
 		// oidc:/projects/<project>/roles/<role> (PlatformAuthenticator.#Group,
@@ -610,7 +611,11 @@ import (
 		// allowlist is made from (#ProjectBoundGroupClaims), and
 		// `grep -r /projects/<project>/roles/owner deploy/` finds both.
 		let Access = #ProjectRoleAccess & {ownerAccess: P.ownerAccess}
-		for ROLE in #ProjectBoundRoles {
+		let BoundTo = {
+			for R in #ProjectBoundRoles {(R): Access[R]}
+			viewer: ProjectViewer.role
+		}
+		for ROLE in ProjectViewer.kubectlRoles {
 			RoleBinding: "\(NAME)-\(ROLE)s": {
 				metadata: {
 					namespace: NAME
@@ -619,7 +624,7 @@ import (
 				roleRef: {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
-					name:     Access[ROLE]
+					name:     BoundTo[ROLE]
 				}
 				subjects: [{
 					apiGroup: "rbac.authorization.k8s.io"
@@ -737,20 +742,20 @@ import (
 		// (PlatformAuthenticator.groupGrants), in place of an entry in the two
 		// shared lists, the Backend's groupMapping.anyOf and the
 		// impersonator's resourceNames, which an object a claim renders cannot
-		// append to. Only the bound roles (#ProjectBoundRoles): nothing in the
-		// cluster binds the viewer group.
+		// append to. Only the roles with kubectl access on this cluster
+		// (ProjectViewer.kubectlRoles).
 		//
-		// The GroupGrant adds the owner and editor groups' claims to the
+		// The GroupGrant adds those roles' groups' claims to the
 		// Backend's allowlist, in the authenticator's namespace, which the
 		// manager watches alone and a claim's owner cannot write. It is the
 		// same definition the RoleBindings above bind (#ProjectRoleGroupPath).
 		//
 		// The ClusterRole lets the impersonator impersonate those groups and
-		// the owners and editors, oidc:<email>
+		// their people, oidc:<email>
 		// (PlatformAuthenticator.#User; oidc:<username> before its oidcNames
 		// gate), by name, and nothing else; the
 		// ClusterRoleBinding gives it to the impersonator. Neither list is
-		// ever empty: the groups are always two names, and a claim with no
+		// ever empty: the groups are always two names or more, and a claim with no
 		// owners fails the render at its GroupMembership.
 		//
 		// The shared lists keep this claim's entries beside these, so turning
@@ -761,7 +766,7 @@ import (
 		if PlatformAuthenticator.groupGrants.enabled {
 			let HA = PlatformAuthenticator
 			let Impersonator = "\(HA.impersonator)-project-\(NAME)"
-			let BoundGroups = list.SortStrings([for ROLE in #ProjectBoundRoles {Groups[ROLE].subject}])
+			let BoundGroups = list.SortStrings([for ROLE in ProjectViewer.kubectlRoles {Groups[ROLE].subject}])
 			GroupGrant: "project-\(NAME)": {
 				metadata: {
 					namespace: HA.namespace
@@ -780,7 +785,7 @@ import (
 						resources: ["users"]
 						verbs: ["impersonate"]
 						resourceNames: list.SortStrings([
-							for USERNAME, EMAIL in {for ROLE in #ProjectBoundRoles for O in members[ROLE] {(O.username): O.email}} {
+							for USERNAME, EMAIL in {for ROLE in ProjectViewer.kubectlRoles for O in members[ROLE] {(O.username): O.email}} {
 								(HA.#User & {username: USERNAME, email: EMAIL}).out
 							},
 						]) & [_, ...]

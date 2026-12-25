@@ -191,6 +191,18 @@ import (
 		#Image
 		groupGrantsOnly?: bool
 
+		// viewers gives each project's viewers read-only kubectl in its
+		// namespace (ProjectViewer, components/project-viewer.cue). Their
+		// names and group are in each project's own objects alone, so it needs
+		// groupGrantsOnly.
+		viewers?: bool
+
+		let Viewers = [if HA.viewers != _|_ {HA.viewers}, false][0]
+		_viewers: "agrees with groupGrantsOnly"
+		if Viewers && !Only {
+			_viewers: "holosAuthenticator.viewers is set without groupGrantsOnly: the viewers are in the projects' own GroupGrants alone, so set groupGrantsOnly first (pins.cue)"
+		}
+
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, HA.version)
 		let Only = [if HA.groupGrantsOnly != _|_ {HA.groupGrantsOnly}, false][0]
 		_groupGrantsOnly: "agrees with the version"

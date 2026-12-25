@@ -19,9 +19,9 @@ import "list"
 //     (enabledCapabilities);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole
-//     admin and of the editor group to edit; the viewer group is bound to
-//     nothing else in Kubernetes, as a ProjectClaim's (Static_Sites,
-//     editors-and-viewers-on-the-cluster);
+//     admin and of the editor group to edit, and, on a cluster whose viewers
+//     have kubectl (ProjectViewer), of the viewer group to view,
+//     which only reads, as a ProjectClaim's;
 //   - on a cluster that runs holos-api (HolosAPI.enabled), the RoleBinding
 //     of each of the three groups to the Holos API's role of its rank in the
 //     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
@@ -37,8 +37,9 @@ import "list"
 //     GroupMembership name the realm's Instance;
 //   - the ConfigMap project, with the owners, editors and viewers keys, as a
 //     ProjectClaim's has, which only KRO may write (configMapGuard);
-//   - the owners' and the editors' kubectl: the GroupGrant project-<name> of
-//     their two groups for the kubectl Backend, as a ProjectClaim's, and the
+//   - kubectl for the owners and the editors, and for the viewers where
+//     ProjectViewer is on: the GroupGrant project-<name> of
+//     their groups for the kubectl Backend, as a ProjectClaim's, and the
 //     kubectl impersonator's identity role for the project
 //     (names.kubectlIdentity), which lets that impersonator impersonate them
 //     and their groups, by name, and aggregates into kubectl.role, bound to
@@ -158,7 +159,8 @@ ProjectRoot: {
 	// people of each, by email. role is the one every root has someone in, and
 	// the one a delegated write is made in. editorRole is the ClusterRole the
 	// editor group is bound to in the namespace, as a ProjectClaim's
-	// (#ProjectRoleAccess); the viewer group is bound to none of them.
+	// (#ProjectRoleAccess); the viewer group is bound to ProjectViewer.role,
+	// where the cluster has it.
 	roles: ["owner", "editor", "viewer"]
 	role: "owner"
 	lists: {for R in roles {(R): "\(R)s"}}
@@ -181,6 +183,7 @@ ProjectRoot: {
 		group:          groups[role]
 		roleBinding:    "%s-\(role)s"
 		editorBinding:  "%s-editors"
+		viewerBinding:  ProjectViewer.binding
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
@@ -271,13 +274,14 @@ ProjectRoot: {
 	// at the release (HolosBroker.release). The telemetry's it does not know by
 	// name yet: it finds them after, with each other binding that gives people
 	// access.
-	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
+	cut: [names.roleBinding, names.editorBinding, if ProjectViewer.enabled {names.viewerBinding}, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
 
-	// kubectl is how the root's owners and editors reach their namespace
+	// kubectl is how the root's owners and editors, and its viewers
+	// where ProjectViewer is on, reach their namespace
 	// with kubectl, as a ProjectClaim's do: the kubectl Backend forwards
-	// their two groups by the root's GroupGrant, and its impersonator, which
+	// their groups by the root's GroupGrant, and its impersonator, which
 	// impersonates each person with the classic verb, may impersonate them
-	// and the two groups by each root's identity role
+	// and the groups by each root's identity role
 	// (names.kubectlIdentity), which aggregates by label into role, bound
 	// to that impersonator. A root's role binds nothing itself, so KRO
 	// writes no ClusterRoleBinding and needs no bind on it, and a person
