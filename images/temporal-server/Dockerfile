@@ -1,7 +1,7 @@
 # ghcr.io/holos-run/temporal-server: upstream's temporalio/server image with
 # its temporal-server binary replaced by this module's build, which is
-# upstream's at the same version with the member authorizer (authorizer.go) and
-# the token issuers (issuers.go).
+# upstream's at the same version with the member authorizer (authorizer.go),
+# the token issuers (issuers.go) and the audit log (audit.go).
 # Everything else is the upstream image's, pinned by index digest: alpine with
 # ca-certificates and tzdata, the user temporal (1000), /etc/temporal as the
 # working directory and /etc/temporal/entrypoint.sh as the command, which runs

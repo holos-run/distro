@@ -2,10 +2,10 @@
 // version go.mod requires, built for the platform's image
 // ghcr.io/holos-run/temporal-server (docs/forks.md, Images). This file is
 // upstream's cmd/server/main.go at that version, copied unchanged but for
-// three changes, marked below: the configured Authorizer is wrapped in
-// newMemberAuthorizer, the claim mapper in newClientClaimMapper, and the claim
+// four changes, marked below: the configured Authorizer is wrapped in
+// newMemberAuthorizer, the claim mapper in newClientClaimMapper, the claim
 // mapper knows the issuers HOLOS_TOKEN_ISSUERS names, where it is set
-// (issuers.go). The flags, the subcommands, the configuration it loads and the
+// (issuers.go), and newAuditAuthorizer logs who changes something (audit.go). The flags, the subcommands, the configuration it loads and the
 // audience mapper are upstream's.
 //
 // Upstream's main.go is MIT licensed:
@@ -224,7 +224,9 @@ func buildCLI() *cli.App {
 				// Authorizer is the configured one wrapped by
 				// newMemberAuthorizer (authorizer.go). The noop check above
 				// reads the configured one, as upstream's does.
-				authorizer = newMemberAuthorizer(authorizer)
+				// The fourth change: newAuditAuthorizer (audit.go) logs its
+				// decisions.
+				authorizer = newAuditAuthorizer(newMemberAuthorizer(authorizer), logger)
 
 				// Authorization mappers: claim and audience
 				// The third change: newConfiguredClaimMapper (issuers.go)
