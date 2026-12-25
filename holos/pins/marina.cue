@@ -138,11 +138,12 @@ pins: marina: {
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, and which limits
-	// they raised, up to claimQuota.max, and sends the console only what its
+	// they raised, up to claimQuota.max, and what people stopped (Stops), of
+	// the kinds whose controllers obey, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.30.0"
-		digest:  "sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7"
+		version: "0.32.1"
+		digest:  "sha256:b81899c21db1f8109dc0ea1a93fbc54d92eeebc13b4ad343ca3fa7777968aef3"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

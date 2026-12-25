@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "918f12842318f1e2e45fd56f014b45994b43d866c0cee70e8a5df4741a5b6171",
+  "tree": "934194561afadbaecf77b4fc832aec6dda5a2bd3e2e71228f34462861369427c",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10214,7 +10214,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "8b31b171ab1437364b5b1326ab0d12169139684bac3ef822be0b5c019eacee83"
+        "sha256": "e0457adf442077b0c785cfa1e2d508092f015839cd5fe2ad17f5e0d037c67075"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10326,7 +10326,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "bbd1b7d2731522374a90fe16a2b16f3bd26b5a6449baf6e9571c0b3ccdc78361"
+        "sha256": "57d0152d262b31f70e71e65204cb2483ede808e2ebbbbddf9bce5dd509fc5d18"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11316,6 +11316,14 @@
       "task": "marina:holos-broker:slice"
     },
     {
+      "path": "clusters/marina/components/holos-broker/configmap-holos-stops.yaml",
+      "digest": {
+        "sha256": "a89b07b655d8ceda94fd4bd3cecfb367ac83b19b8151acd211d4acb933a3668b"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
       "path": "clusters/marina/components/holos-broker/customresourcedefinition-claimpolicies.console.holos.run.yaml",
       "digest": {
         "sha256": "5652c5d9542ae8287c2b89e18a441b16c08908ecaba4b37433b3d0fe724849bf"
@@ -11422,7 +11430,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "4303ce4e7061c9f1a162ead0d23c02ebbc22416ab3dfc4a9aa6c36c4f2b4e8c1"
+        "sha256": "e6370cc4b8c6d49f44a007071ae1610b71f9bc39fdf41c138d44e9ae7ac86263"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11446,7 +11454,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-enabled-capabilities.yaml",
       "digest": {
-        "sha256": "b8ce29c481e88030092d37587ef988b68fd6af90a29cd48944b141585e297481"
+        "sha256": "8466519637664ea723b72d5df81012709ba13f3e65b3f2388d3ec22f01814c13"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11454,7 +11462,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "24df11ad17246dc2e2a3bec731b47b9d9007d2813b86ab7fcd2396f9c894c5ba"
+        "sha256": "891bdaf94bf7e8bb8950bc0136b565d3e8122d698e89ec2cb6969bd548b3b356"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"

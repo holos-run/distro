@@ -7773,13 +7773,14 @@ the providers break a rule of `apps.#Check`.
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
   the hosts outside the cluster that they approved, and `limits`, the limits
-  that they raised, which the console's
+  that they raised, and `stops`, what is stopped in the project, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
   `holos.run/description` with the two, and `holos.run/enabled-capabilities`
   and `holos.run/approved-hosts`
-  with what the owners enabled and approved, joined with commas, each empty where the
+  with what the owners enabled and approved, joined with commas, and `holos.run/stops`
+  with what is stopped ([Stops](../docs/stops.md)), each empty where the
   console holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
   it by email, which never gates the

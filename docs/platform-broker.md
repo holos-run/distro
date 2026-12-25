@@ -253,7 +253,7 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
-| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |
+| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts`, `holos.run/stops`, `console.holos.run/enabled-capabilities-revision` and `console.holos.run/stops-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
@@ -675,6 +675,18 @@ kubectl -n holos-broker logs statefulset/holos-broker | grep project_limit
 | `reason` | why a refused one is refused |
 
 This needs holos-broker 0.30.0 or later, and a console that sends the limits.
+
+## What is stopped
+
+An owner of a project, or your platform team, stops one agent, one app or everything in
+a project in the console. The broker writes the stops to the root as `spec.stops`, and
+KRO writes them to the project's namespace as the annotation `holos.run/stops`. For a
+project claimed in Git the broker writes the annotation itself. The policy
+`holos-broker-enabled-capabilities` lets nobody else change it. The ConfigMap
+`holos-stops` in the broker's namespace has what your team stopped in Git.
+[Stops](stops.md) says how to stop something, what a stop does and what the logs have.
+
+This needs holos-broker 0.32.0 or later, and a console that sends stops.
 
 ## What a release does
 
