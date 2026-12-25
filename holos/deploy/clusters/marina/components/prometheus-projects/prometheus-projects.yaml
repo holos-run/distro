@@ -67,6 +67,7 @@ spec:
                 - ate-workers
                 - caller-lookup
                 - capabilities
+                - capabilities-backups
                 - capabilities-projects
                 - capabilities-repositories
                 - capabilities-temporal
@@ -146,6 +147,7 @@ spec:
                 - ate-workers
                 - caller-lookup
                 - capabilities
+                - capabilities-backups
                 - capabilities-projects
                 - capabilities-repositories
                 - capabilities-temporal
@@ -235,6 +237,7 @@ spec:
                 - ate-workers
                 - caller-lookup
                 - capabilities
+                - capabilities-backups
                 - capabilities-projects
                 - capabilities-repositories
                 - capabilities-temporal
