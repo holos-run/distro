@@ -10,7 +10,7 @@ spec:
     template:
         metadata:
             annotations:
-                holos.run/config-sha256: 03a78ad7e9d259f912e26b1b590792f2e588660e4c1d45f06b71d57e05937eac
+                holos.run/config-sha256: 80951c601ca67d29a41942d0e3c179a2c6dbe7cb5408567edc3927de25e81caf
             labels:
                 app.kubernetes.io/name: opentelemetry-collector
         spec:

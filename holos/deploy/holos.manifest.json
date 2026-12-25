@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d0761c0232fbeba056b2213ff8c9433630e59bd56729f18956864575d1357b9e",
+  "tree": "e78c805d3b8e1642293573df5f7102fd3c3d427d584c1932c1bb23305c5421f8",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -15812,22 +15812,6 @@
       "task": "marina:model-budgets:slice"
     },
     {
-      "path": "clusters/marina/components/model-budgets/clusterrole-capabilities-controller-model-shares.yaml",
-      "digest": {
-        "sha256": "8ce54370e68e2d8ecf49e75a8939c7a7f66e91a0bcb7706dd1ff7dfa652e730a"
-      },
-      "component": "marina:model-budgets",
-      "task": "marina:model-budgets:slice"
-    },
-    {
-      "path": "clusters/marina/components/model-budgets/clusterrolebinding-capabilities-controller-model-shares.yaml",
-      "digest": {
-        "sha256": "51565f59fe1305139865ebdc96cccb1503e2b970387c8c74baee7c3b09b09ee0"
-      },
-      "component": "marina:model-budgets",
-      "task": "marina:model-budgets:slice"
-    },
-    {
       "path": "clusters/marina/components/model-budgets/namespace-model-budgets.yaml",
       "digest": {
         "sha256": "1cfc585db488fe3373cd2ad2eb9716c29ee95294353dda1e7598f523b0bdff1b"
@@ -15918,7 +15902,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/configmap-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "2cac883ef2ea4443008f0dbfd0db3bc2422793ad0fdb780d92e95d13538b1f04"
+        "sha256": "e5975d9f76c44591062832af6c51e31a92509c7276b36e3337a5f6eaa4d2cdb9"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -15926,7 +15910,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "228197f5eb9f65b33bc4da08607a41d5ba993c9fcc688141551a2f0e69ac81d4"
+        "sha256": "846d437405a6034b139900985b846adf6dc811c3d0c6bbd078d6d2e759ab1635"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"

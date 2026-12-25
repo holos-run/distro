@@ -1585,6 +1585,10 @@ The project comes from what an app cannot write:
   in a project's own zone (`Monitoring.logs.gateway`). Only the platform gives
   out those names, and the line says who was refused at that project and at no
   other. A line about any other host is the platform's.
+- For a connection that ztunnel refused, from the namespace of the pod that was
+  called (`Monitoring.logs.ztunnel`), so the called project sees who was closed
+  out. Its other lines are the platform's, and so is a refusal at the
+  platform's own pods.
 - Anywhere else, from the namespace, when the namespace is a claimed project's.
 
 A record that matches none of them has no project, so a mistake hides a line
@@ -7614,6 +7618,10 @@ manifests, or in the project's repository. An editor does not. `holos/access-rul
 The rules are in `components/ingress-gateway/access-rules.cue`, beside those of the program that makes a project's
 waypoint. The same file has the admission policy `platform-access-rules`, which keeps the platform's own policies
 in a project the platform's.
+
+The capability `refused-calls` beside it is words alone (`refused-calls.cue`, `refused-calls/SKILL.md`): the commands that show a project
+which calls were refused, and by which rule
+([docs/project-access.md](../docs/project-access.md#what-an-owner-sees-of-a-refusal)).
 
 ### KRO
 
