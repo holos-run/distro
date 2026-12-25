@@ -39,8 +39,11 @@ rules:
     - apiGroups:
         - ""
       resources:
+        - configmaps
         - pods
         - replicationcontrollers
+        - serviceaccounts
+        - services
       verbs:
         - list
     - apiGroups:

@@ -155,14 +155,14 @@ func (r *renderer) runCommand(c *exec.Cmd) error {
 	return err
 }
 
-// vet is dir's vet.sh: cue vet of every package, in several processes, so that
+// vet is dir's vet.sh: cue vet of every package, in a process of its own, so that
 // its memory does not grow with the module. dir is the module or a copy of it
 // with a site's files, and vet.sh vets the packages of the directory it is in.
 func (r *renderer) vet(ctx context.Context, dir string, paths *pathMap) error {
 	if r.vetted {
 		return nil
 	}
-	r.log("cue vet, in groups (vet.sh)")
+	r.log("cue vet of each package (vet.sh)")
 	if err := r.runCommand(r.command(ctx, dir, paths, "bash", "vet.sh")); err != nil {
 		return errors.New("cue vet failed; nothing was rendered")
 	}

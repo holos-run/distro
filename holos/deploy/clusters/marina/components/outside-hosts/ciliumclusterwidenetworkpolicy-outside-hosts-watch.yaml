@@ -31,7 +31,6 @@ spec:
                 - hello-two
                 - m10-seed
                 - practice-manager
-                - static-site-testing
                 - tax-assistant
             - key: ate.dev/worker-pool
               operator: DoesNotExist

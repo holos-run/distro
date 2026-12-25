@@ -18,6 +18,7 @@ rules:
       resourceNames:
         - oidc:/projects/hello-two/roles/editor
         - oidc:/projects/hello-two/roles/owner
+        - oidc:/projects/hello-two/roles/viewer
       resources:
         - groups
       verbs:

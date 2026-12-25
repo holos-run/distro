@@ -35,7 +35,7 @@ holos/
 ├── components/     one directory per component, each producing a TaskSet
 ├── vendor/         the Substrate fork's files a component renders from, at the pinned commit (go generate ./...)
 ├── tools.sh        installs the tools a render runs, at their pinned versions
-├── vet.sh          cue vet of every package, in groups
+├── vet.sh          cue vet of every package, up to 8 at once
 ├── render.sh       checks the tools, then cue vet and the render
 └── deploy/         rendered manifests, committed; never edited by hand
 ```
@@ -1677,8 +1677,14 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
   three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
+<<<<<<< HEAD
   the dashboards (below), since a viewer has no `kubectl`. Both may read the
   project's dashboards and data sources. Neither role
+=======
+  the dashboards to come. A viewer who has `kubectl` (Viewers in Kubernetes,
+  below) reads the logs of what runs now with `kubectl logs` and
+  `workloads/log`, and not the history here. Neither role
+>>>>>>> origin/main
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
   right to the whole cluster.
@@ -7773,7 +7779,8 @@ the providers break a rule of `apps.#Check`.
   `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
   `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
   group and `<name>-editors` of `edit` to the editor group; on a cluster
-  that runs holos-api, the `RoleBindings` `<name>-owners-holos-api`,
+  that pins `holosAuthenticator.viewers`, `<name>-viewers` of `view` to the
+  viewer group; on a cluster that runs holos-api, the `RoleBindings` `<name>-owners-holos-api`,
   `<name>-editors-holos-api` and `<name>-viewers-holos-api` of each group's
   role in the Holos API, as a claim's (`ProjectRoot.apiBindings`), so a
   person uses the Holos API and the cluster's connector on the project
@@ -8786,7 +8793,9 @@ Q66), and on any other cluster it renders nothing:
   `ownerAccess` is `view`), in that namespace and
   no other (`#ProjectBoundRoles` and `#ProjectRoleAccess`, in
   `collections.cue`; Editors and viewers, below). The editor group is bound
-  whether or not the claim names an editor. Each subject is the group's full
+  whether or not the claim names an editor. On a cluster that pins
+  `holosAuthenticator.viewers`, `<name>-viewers` binds the viewer group to
+  `view` the same way (`ProjectViewer`, in `components/project-viewer.cue`). Each subject is the group's full
   path, with the leading slash the groups claim carries: the bare path
   matches nothing.
 - **Argo CD**: the `AppProject` `<name>`, which may sync only from its
@@ -9315,8 +9324,10 @@ networking, host paths and privileged pods in any of them.
   (`#MeshOptOuts`). Admission refuses the same on the cluster;
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
-  `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
-  root, and the `ServiceAccount` `default` (`#ReservedManifestNames`);
+  `istio-ca-root-cert`, `istio-ca-crl` and `private-ca`, trust-manager's copy
+  of the private root, `outside-hosts`, the hosts that an owner approved, and
+  `cnpg-default-monitoring`, CloudNativePG's, and the `ServiceAccount`s
+  `default` and `ateworker`, Substrate's (`#ReservedManifestNames`);
 - a namespace other than the claim's, `""` included;
 - a document with no `apiVersion`, `kind` or `metadata.name`, or that is not
   an object, and two documents of one kind and name.
@@ -9639,8 +9650,9 @@ git status deploy/
   #      member new to the cluster their Password and ExternalSecret in
   #      components/keycloak-realm/
   # changed: projects/<name>/configmap-project.yaml, and the ReferenceGrant
-  #      project-<name> for a member with a User here; for an editor, the
-  #      users the impersonator may impersonate: the claim's own
+  #      project-<name> for a member with a User here; for an editor,
+  #      and for a viewer on a cluster that pins
+  #      holosAuthenticator.viewers, the users the impersonator may impersonate: the claim's own
   #      clusterrole-seabank-authenticator-impersonator-project-<name>.yaml,
   #      and, on a cluster without groupGrantsOnly, the shared ClusterRole
   #      seabank-authenticator-impersonator in components/seabank-authenticator/
@@ -9654,7 +9666,9 @@ can log in to Quay, whose users and organizations share a namespace.
 
 **What they get** is the role's team in the project's Quay organization and,
 for an editor, `edit` in the project's namespace (Editors in Kubernetes,
-below). A viewer gets nothing else. A member joins it at their next web login to Quay, since a team
+below). A viewer gets `view` there on a cluster that pins
+`holosAuthenticator.viewers` (Viewers in Kubernetes, below), and nothing else.
+A member joins it at their next web login to Quay, since a team
 follows the groups claim at each such login, not before. `docker login` with a
 saved credential does not count. Each team has a role and a default permission,
 which are different grants:
@@ -9718,17 +9732,37 @@ editor never holds more than an owner (`#ProjectRoleAccess`, in
 `Secret`, and runs nothing as its ServiceAccounts. On a claim whose
 `ownerAccess` is `edit` the two roles are the same in Kubernetes.
 
+**Viewers in Kubernetes.** On a cluster that pins
+`holosAuthenticator.viewers`, the `RoleBinding` `<name>-viewers` binds the
+viewer group, `/projects/<name>/roles/viewer`, to the built-in `ClusterRole`
+`view` in `<name>` and nowhere else, whatever the claim's `ownerAccess`. The
+viewers' usernames and the group join the claim's own `GroupGrant` and
+impersonator `ClusterRole`, as the editors' do, so the pin needs
+`holosAuthenticator.groupGrantsOnly`. A project of the console gets the same
+from its `ProjectRoot`. In `<name>` a viewer:
+
+- reads the namespace's workloads, pods, `Service`s, `ConfigMap`s, events and
+  quotas, and each kind that aggregates into `view`, such as the objects of the
+  capabilities;
+- reads the logs of its pods and of its `Workload`s;
+- reads no `Secret`, writes nothing, and does not `exec` into, attach to or
+  port-forward to a pod.
+
+A `ConfigMap` and the plain environment variables of a pod are thus open to
+each viewer. An owner keeps a secret value in a `Secret`. The test
+`TestProjectViewerRole` fails when a role that aggregates into `view` can write
+or read a `Secret`.
+
 **What they do not get:**
 
-- **Kubernetes, for a viewer.** No `RoleBinding` names the viewer group, and
+- **Kubernetes, for a viewer, on a cluster without the pin.** No `RoleBinding` names the viewer group, and
   neither the viewers' usernames nor their group join
   `PlatformAuthenticator.users` or `.groups` (`#ProjectBoundRoles`, in
   `collections.cue`, is owner and editor alone). So `kubectl` through
   `k8s.$domain` is refused with 403, as for a person nobody has named. Someone
   who owns or edits another project on the cluster is on the allowlist for
   that, and this project's viewer group is dropped from what is forwarded, so
-  they have nothing in `<name>`. A change that binds the viewer group adds it
-  to `#ProjectBoundRoles` too.
+  they have nothing in `<name>`.
 - **Kubernetes, for an editor, beyond `<name>`.** Nothing binds the editor
   group outside the namespace, and `edit` grants nothing cluster-scoped.
 - **Argo CD.** `policy.csv` names `/platform/owners` alone, `policy.default` is
@@ -10405,8 +10439,8 @@ Two places admit any realm user, so a person reaches these without being named:
   reaches kagent's UI and API.
 
 The rest stays true until a claim or a group names them. As an editor or a
-viewer they get the role's Quay team, and `kubectl`, Argo CD and the Substrate
-shim stay closed to them (Editors and viewers, above). Giving someone in a claim a selector for the same cluster
+viewer they get the role's Quay team and what the role has in Kubernetes, and
+Argo CD stays closed to them (Editors and viewers, above). Giving someone in a claim a selector for the same cluster
 moves their `User`: the claim's goes, and `Orphan` leaves the realm's user, and
 the one in `keycloak` adopts them, which sets their password from their Secret
 again, so a password they changed in Keycloak is replaced by the generated
@@ -10568,8 +10602,9 @@ script and nowhere else. Tools installed another way do as well, when they
 are on `PATH` at the same versions.
 
 `render.sh` is `vet.sh` and `holos render platform`, after
-`tools.sh check`. `vet.sh` is `cue vet ./...` in groups of 20 packages, one
-after another, since one process for all of them needs 6 GiB of memory: a tool that is missing or at another version stops it
+`tools.sh check`. `vet.sh` is `cue vet ./...` with a process for each
+package, up to 8 at once, since one process for all of them needs 6 GiB of
+memory: a tool that is missing or at another version stops it
 before anything is rendered, and so does
 a failed `cue vet`. On 2026-12-05, on a 16-core Linux machine, the vet took
 26 seconds, the render 25 and `render.sh` 53 in all.

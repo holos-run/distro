@@ -2689,7 +2689,7 @@ clusters: marina: {
 		// The projects from before the cluster held the pods too. Each stays here
 		// until its people know what the hold closes for it, which the ConfigMap
 		// outside-hosts of its namespace says.
-		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
+		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "tax-assistant"]
 		watchedGateway: true
 	}
 	// The console project the page data is tried in (Static_Sites,

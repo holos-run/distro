@@ -19,9 +19,9 @@ import "list"
 //     (enabledCapabilities);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole
-//     admin and of the editor group to edit; the viewer group is bound to
-//     nothing else in Kubernetes, as a ProjectClaim's (Static_Sites,
-//     editors-and-viewers-on-the-cluster);
+//     admin and of the editor group to edit, and, on a cluster whose viewers
+//     have kubectl (ProjectViewer), of the viewer group to view,
+//     which only reads, as a ProjectClaim's;
 //   - on a cluster that runs holos-api (HolosAPI.enabled), the RoleBinding
 //     of each of the three groups to the Holos API's role of its rank in the
 //     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
@@ -37,8 +37,9 @@ import "list"
 //     GroupMembership name the realm's Instance;
 //   - the ConfigMap project, with the owners, editors and viewers keys, as a
 //     ProjectClaim's has, which only KRO may write (configMapGuard);
-//   - the owners' and the editors' kubectl: the GroupGrant project-<name> of
-//     their two groups for the kubectl Backend, as a ProjectClaim's, and the
+//   - kubectl for the owners and the editors, and for the viewers where
+//     ProjectViewer is on: the GroupGrant project-<name> of
+//     their groups for the kubectl Backend, as a ProjectClaim's, and the
 //     kubectl impersonator's identity role for the project
 //     (names.kubectlIdentity), which lets that impersonator impersonate them
 //     and their groups, by name, and aggregates into kubectl.role, bound to
@@ -158,7 +159,8 @@ ProjectRoot: {
 	// people of each, by email. role is the one every root has someone in, and
 	// the one a delegated write is made in. editorRole is the ClusterRole the
 	// editor group is bound to in the namespace, as a ProjectClaim's
-	// (#ProjectRoleAccess); the viewer group is bound to none of them.
+	// (#ProjectRoleAccess); the viewer group is bound to ProjectViewer.role,
+	// where the cluster has it.
 	roles: ["owner", "editor", "viewer"]
 	role: "owner"
 	lists: {for R in roles {(R): "\(R)s"}}
@@ -181,6 +183,7 @@ ProjectRoot: {
 		group:          groups[role]
 		roleBinding:    "%s-\(role)s"
 		editorBinding:  "%s-editors"
+		viewerBinding:  ProjectViewer.binding
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
@@ -245,12 +248,21 @@ ProjectRoot: {
 	//     project's.
 	//   - kinds are the marked kinds, as <group>/<resource>, and whitelist as
 	//     an AppProject names them.
+	//   - platformNames are the objects that the platform or Kubernetes writes in
+	//     each project, by kind, which no repository of a project may write or
+	//     prune: those that a claim's own manifests may not name, and the
+	//     ServiceAccount that acts for the project on Substrate.
 	git: {
 		enabled:      ProjectRoot.enabled && len(repositories) > 0
 		repositories: Cluster.projectRepositories
 		adminRole:    "project-applications-admin"
 		kinds: [for KEY, _ in GitKinds {KEY}]
 		whitelist: [for K in GitKinds {group: K.group, kind: K.kind}]
+		platformNames: {
+			for KIND, NAMES in #ReservedManifestNames {
+				(KIND): list.SortStrings(list.Concat([[for N, _ in NAMES {N}], if KIND == "ServiceAccount" {[Substrate.client.serviceAccount]}]))
+			}
+		}
 	}
 
 	// apiBindings are the RoleBindings of the project's groups to the Holos
@@ -271,13 +283,14 @@ ProjectRoot: {
 	// at the release (HolosBroker.release). The telemetry's it does not know by
 	// name yet: it finds them after, with each other binding that gives people
 	// access.
-	cut: [names.roleBinding, names.editorBinding, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
+	cut: [names.roleBinding, names.editorBinding, if ProjectViewer.enabled {names.viewerBinding}, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
 
-	// kubectl is how the root's owners and editors reach their namespace
+	// kubectl is how the root's owners and editors, and its viewers
+	// where ProjectViewer is on, reach their namespace
 	// with kubectl, as a ProjectClaim's do: the kubectl Backend forwards
-	// their two groups by the root's GroupGrant, and its impersonator, which
+	// their groups by the root's GroupGrant, and its impersonator, which
 	// impersonates each person with the classic verb, may impersonate them
-	// and the two groups by each root's identity role
+	// and the groups by each root's identity role
 	// (names.kubectlIdentity), which aggregates by label into role, bound
 	// to that impersonator. A root's role binds nothing itself, so KRO
 	// writes no ClusterRoleBinding and needs no bind on it, and a person
@@ -677,6 +690,11 @@ Contracts: [KIND=string]: {
 //   - The capabilities' kinds: the policies of their capability and its limits
 //     judge the object and the namespace it is in, whoever writes it, and their
 //     controller acts with its own account and in the project alone.
+//   - A Service, a ConfigMap and a ServiceAccount: the editors write them with
+//     kubectl. The policies project-app-objects and project-platform-accounts
+//     (components/console-project-root/app_objects.cue) hold Argo CD and the
+//     people alike: none of them writes an object of the platform's, opens a
+//     Service to the outside or gives a ServiceAccount rights by a name.
 //
 // A kind here is not a contract kind for that: the console writes only
 // Contracts, and only an owner may write those, where an editor writes these.
@@ -691,6 +709,9 @@ for C in Contracts if C.git {
 }
 if ProjectRoot.git.enabled {
 	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
+	GitKinds: "/services": {group: "", resource: "services", kind: "Service"}
+	GitKinds: "/configmaps": {group: "", resource: "configmaps", kind: "ConfigMap"}
+	GitKinds: "/serviceaccounts": {group: "", resource: "serviceaccounts", kind: "ServiceAccount"}
 	// Only where its rules are (components/provides-labels/scheduled-jobs.cue).
 	if Cluster.providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
 		GitKinds: "batch/cronjobs": {group: "batch", resource: "cronjobs", kind: "CronJob"}

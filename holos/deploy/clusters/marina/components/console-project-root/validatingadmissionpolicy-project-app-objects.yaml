@@ -1,0 +1,68 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-app-objects
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: object != null || oldObject != null
+          name: an-object
+        - expression: '!request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"]) || ["api.holos.run/client","delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k, k in request.userInfo.?extra.orValue({}))'
+          name: not-the-platform-team
+        - expression: '!request.userInfo.username.startsWith(''system:node:'') && !(request.userInfo.username in [''system:apiserver'', ''system:kube-controller-manager'', ''system:kube-scheduler''])'
+          name: not-the-cluster
+        - expression: 'request.userInfo.username == ''system:serviceaccount:argocd:argocd-application-controller'' ? (object == null ? oldObject.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''') : object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''')) == '''' || (object == null ? oldObject.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''') : object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''')).startsWith(request.namespace + ''_'') : !((request.userInfo.username.startsWith(''system:serviceaccount:'') ? request.userInfo.username.split('':'')[2] : '''').startsWith(''kube-'') || (request.userInfo.username.startsWith(''system:serviceaccount:'') ? request.userInfo.username.split('':'')[2] : '''') in ["agentgateway","api","approver-policy","argocd","argocd-apps","ate","ate-system","ate-workers","barman-cloud","caller-lookup","candidates","capabilities","capabilities-access","capabilities-hosts","capabilities-projects","capabilities-repositories","capabilities-temporal","capabilities-temporal-workers","ceph-csi-rbd","cert-manager","cilium","cilium-resources","cilium-secrets","claimers","clair","cloudnative-pg","cnpg-system","coder","coder-agents","console-project-root","coredns","dana-whitfield","data-store","default","demo","external-secrets","gateway-api","headlamp","hello","holos-agent","holos-api","holos-broker","ingress-gateway","istio-base","istio-cni","istio-ingress","istio-system","istiod","jeff","joe-member","k8s","kagent","kagent-crds","kargo","kargo-shared-resources","kargo-system-resources","keycloak","keycloak-operator","keycloak-realm","kro","kube-prometheus-stack","kyverno","lee-chen","local-path","local-path-storage","maintenance-windows","management-namespaces","metrics-server","microvm-test","monitoring","node-exporter","opentelemetry-collector","opentelemetry-gateway","outside-hosts","owen-brandt","perses","perses-operator","platform","podcertificate-controller-system","private-ca","private-ca-bundle","priya-raman","project-ateone","project-capability-lab","project-checkout","project-choria","project-hello-two","project-holos-run","project-ledger","project-payments","project-practice-manager","project-sample","project-tax-assistant","project-temporal-smoke","prometheus-operator-crds","prometheus-projects","provides-labels","quay","render-worker","repositories","restore-room","ri-pienaar","rustfs","sam-okafor","seabank-authenticator","seabank-controller","secrets","secrets-manager","signin","sites","start","substrate","substrate-shim","svc-quay-controller","telemetry","telemetry-reader","temporal","temporal-system","temporal-system-grpc","temporal-test","temporal-test-grpc","temporal-worker-controller","temporal-worker-controller-crds","toolhive","toolhive-crds","toolhive-operator","toolhive-system","trust-manager","trusted","victoria-logs","workloads","ztunnel"])'
+          name: not-the-platform
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - configmaps
+                - serviceaccounts
+                - services
+    validations:
+        - expression: '!variables.git || object == null || namespaceObject.metadata.?labels[?''console.holos.run/released''].orValue('''') != ''true'''
+          messageExpression: '''Argo CD may not '' + request.operation.lowerAscii() + '' '' + request.kind.kind + '' '' + variables.name + '' in project '' + request.namespace + '': the project is released.'''
+          reason: Forbidden
+        - expression: '!variables.named && !variables.made'
+          messageExpression: 'request.kind.kind + '' '' + variables.name + '' in project '' + request.namespace + '' is the platform\''s, or belongs to an object that made it, so '' + (variables.git ? ''a repository of the project'' : request.userInfo.username) + '' may not '' + request.operation.lowerAscii() + '' it. Use another name, or change the object that made it.'''
+          reason: Forbidden
+        - expression: size(variables.open) == 0
+          messageExpression: 'request.kind.kind + '' '' + variables.name + '' in project '' + request.namespace + '' may not set '' + variables.open.join('', '') + '': a Service of a project is reached from the cluster alone. Use the type ClusterIP. The platform team makes the way in from outside.'''
+          reason: Forbidden
+        - expression: variables.kind != 'serviceaccounts' || object == null || dyn(object).?secrets.orValue([]).all(s, oldObject != null && s in dyn(oldObject).?secrets.orValue([]))
+          messageExpression: request.kind.kind + ' ' + variables.name + ' in project ' + request.namespace + ' may not name secrets. Use imagePullSecrets for an image, and name another Secret in the pod that needs it.'
+          reason: Forbidden
+        - expression: variables.kind != 'serviceaccounts' || object == null || (object.metadata.?annotations.orValue({}).all(k, !k.matches('^([^/]*[.])?(amazonaws[.]com|gke[.]io|azure[.]workload[.]identity)/') || (oldObject != null && oldObject.metadata.?annotations[?k].orValue('') == object.metadata.annotations[k])) && object.metadata.?labels.orValue({}).all(k, !k.matches('^([^/]*[.])?(amazonaws[.]com|gke[.]io|azure[.]workload[.]identity)/') || (oldObject != null && oldObject.metadata.?labels[?k].orValue('') == object.metadata.labels[k])))
+          messageExpression: request.kind.kind + ' ' + variables.name + ' in project ' + request.namespace + ' may not ask for an identity of a cloud, with an annotation or a label of amazonaws.com, gke.io or azure.workload.identity. Ask the platform team.'
+          reason: Forbidden
+    variables:
+        - expression: '(object == null ? oldObject : object).metadata.?name.orValue('''')'
+          name: name
+        - expression: request.resource.resource
+          name: kind
+        - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+          name: git
+        - expression: (variables.name in {"configmaps":["cnpg-default-monitoring","istio-ca-crl","istio-ca-root-cert","kube-root-ca.crt","outside-hosts","private-ca","project"],"serviceaccounts":["ate-client","ateworker","default"]}[?variables.kind].orValue([]) && (variables.git || variables.name != 'default')) || (variables.kind == 'serviceaccounts' && variables.name.endsWith('-proxy-runner'))
+          name: named
+        - expression: oldObject != null && (oldObject.metadata.?labels[?'kro.run/instance-kind'].hasValue() || oldObject.metadata.?annotations[?'argocd.argoproj.io/tracking-id'].orValue('').startsWith('project-' + request.namespace + ':') || oldObject.metadata.?ownerReferences.orValue([]).exists(r, r.apiVersion.split('/')[0].contains('.')))
+          name: made
+        - expression: 'variables.kind == ''services'' && object != null ? dyn(object).?spec.orValue({}) : {}'
+          name: spec
+        - expression: 'variables.kind == ''services'' && oldObject != null ? dyn(oldObject).?spec.orValue({}) : {}'
+          name: oldSpec
+        - expression: '[!(variables.spec.?type.orValue(''ClusterIP'') in [''ClusterIP'', ''ExternalName'']) && variables.spec.?type != variables.oldSpec.?type ? ''the type '' + variables.spec.type : '''', variables.spec.?externalIPs.hasValue() && variables.spec.?externalIPs != variables.oldSpec.?externalIPs && !(variables.spec.externalIPs in [dyn(''''), dyn([])]) ? ''externalIPs'' : '''', variables.spec.?loadBalancerIP.hasValue() && variables.spec.?loadBalancerIP != variables.oldSpec.?loadBalancerIP && !(variables.spec.loadBalancerIP in [dyn(''''), dyn([])]) ? ''loadBalancerIP'' : '''', variables.spec.?loadBalancerSourceRanges.hasValue() && variables.spec.?loadBalancerSourceRanges != variables.oldSpec.?loadBalancerSourceRanges && !(variables.spec.loadBalancerSourceRanges in [dyn(''''), dyn([])]) ? ''loadBalancerSourceRanges'' : '''', variables.spec.?loadBalancerClass.hasValue() && variables.spec.?loadBalancerClass != variables.oldSpec.?loadBalancerClass && !(variables.spec.loadBalancerClass in [dyn(''''), dyn([])]) ? ''loadBalancerClass'' : '''', variables.spec.?ports.orValue([]).exists(p, p.?nodePort.orValue(0) != 0 && !variables.oldSpec.?ports.orValue([]).exists(o, o.?nodePort.orValue(0) == p.nodePort)) ? ''a nodePort'' : ''''].filter(f, f != '''')'
+          name: open

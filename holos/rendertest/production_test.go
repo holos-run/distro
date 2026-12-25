@@ -243,8 +243,9 @@ func TestProductionRules(t *testing.T) {
 		"an Application":           {func(ns string) map[string]any { return application(ns, "second") }, byHand},
 		"a Secret":                 {func(ns string) map[string]any { return secret(ns, "Opaque") }, ""},
 		"a Secret with a token":    {func(ns string) map[string]any { return secret(ns, "kubernetes.io/service-account-token") }, "make a token of a ServiceAccount"},
-		"a Service":                {service, ""},
-		"a ConfigMap":              {config, ""},
+		"a Service":                {service, byHand},
+		"a ConfigMap":              {config, byHand},
+		"a ServiceAccount":         {func(ns string) map[string]any { return object("v1", "ServiceAccount", ns, "new", nil) }, byHand},
 	} {
 		t.Run("a person makes "+name, func(t *testing.T) {
 			o := c.make("test")
@@ -305,6 +306,8 @@ func TestProductionRules(t *testing.T) {
 		"Argo CD changes a Deployment":           {"PUT", objectPath(web, true), edited(web, scale), argo, ""},
 		"Argo CD deletes a Database":             {"DELETE", objectPath(db, true), nil, argo, ""},
 		"Argo CD makes a Workload":               {"POST", objectPath(workload("prod"), false), workload("prod"), argo, ""},
+		"Argo CD makes a Service":                {"POST", objectPath(service("prod"), false), service("prod"), argo, ""},
+		"Argo CD makes a ConfigMap":              {"POST", objectPath(config("prod"), false), config("prod"), argo, ""},
 		"Argo CD makes a Deployment, not named":  {"POST", objectPath(web, false), deployment("prod", "new", map[string]any{}), argo, "the pods of Deployment new must have the label app.kubernetes.io/name"},
 		"Kubernetes makes a pod":                 {"POST", objectPath(pod("prod", "x"), false), pod("prod", "web-2"), replicas, ""},
 		"a controller of the platform makes one": {"POST", objectPath(web, false), deployment("prod", "made", map[string]any{}), worker, ""},

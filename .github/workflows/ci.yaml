@@ -695,8 +695,8 @@ jobs:
       # directory an adopter copies, and checks that its render fails the
       # example check on the site's own values alone, each of which reaches
       # the render, so the example stays in step with the public CUE.
-      # cue vet of the whole module takes over 3 GiB, and each test here runs
-      # it, so two run at a time, not four, on a runner of 16 GiB.
+      # A render takes up to about 2 GiB, and each test here runs several
+      # programs, so two run at a time, not four, on a runner of 16 GiB.
       - name: site render
         env:
           RENDERTEST_TOOLS: "1"
@@ -828,7 +828,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestProjectMetrics$|TestPersesDashboardRules$|TestProductionRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestProjectMetrics$|TestPersesDashboardRules$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller
