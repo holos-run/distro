@@ -38,6 +38,8 @@ Climb it one rung at a time:
   what capabilities and controls stand on.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.
+- [Stop an app or a project](stops.md) says what a cluster keeps as stopped, who
+  may stop and lift, and how a controller reads it.
 - [Offer a capability of your own](your-own-capability.md) takes something that
   your team built, and lets projects find it and use it.
 - [Keep a project's resources in git](project-git.md) says how a project's

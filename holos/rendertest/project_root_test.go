@@ -111,13 +111,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "stops", "stopsRevision", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "stops": "maxItems=102 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -190,7 +190,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -758,6 +758,35 @@ func TestProjectRootPolicies(t *testing.T) {
 	limitsRoot := root("other", "ann@example.com")
 	limitsRoot["spec"].(map[string]any)["limits"] = map[string]any{"pods": 30}
 	do("a root created with a limit", "POST", limitsRoot, false, ann, "a root is created", false)
+	// And what is stopped.
+	withStops := func(list ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["stops"] = list
+		return o
+	}
+	stop := func(name string) string {
+		return `{"kind":"Agent","name":"` + name + `","authority":"platform-team","reason":"` + strings.Repeat("é", 200) + `","person":"user_1","email":"` + strings.Repeat("a", 240) + `@example.com","time":"2026-12-25T18:00:00Z"}`
+	}
+	mostStops := []any{}
+	for i := range 102 {
+		mostStops = append(mostStops, stop(fmt.Sprintf("%s%03d", strings.Repeat("a", 250), i)))
+	}
+	do("the broker sets a stop at the same revision", "PUT", withStops(stop("answers")), true, broker, "", false)
+	stopsAt := func(rev int) map[string]any {
+		o := withStops(stop("answers"))
+		o["spec"].(map[string]any)["stopsRevision"] = rev
+		return o
+	}
+	do("the broker sets a stop with a counter ahead of the owners'", "PUT", stopsAt(9), true, broker, "", false)
+	do("the broker lowers the counter of the stops", "PUT", stopsAt(-1), true, broker, "The stopsRevision of", false)
+	do("an owner raises the counter of the stops", "PUT", stopsAt(9), true, annOwner, "Only the platform broker may change", false)
+	do("the broker sets the most stops", "PUT", withStops(mostStops...), true, broker, "", false)
+	do("the broker sets a stop that is no object", "PUT", withStops(stop("answers"), "Agent/answers"), true, broker, "is not a JSON object on one line", false)
+	do("an owner sets a stop", "PUT", withStops(stop("answers")), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a stop", "PUT", withStops(stop("answers")), true, asKRO, "KRO may change only", false)
+	stopsRoot := root("other", "ann@example.com")
+	stopsRoot["spec"].(map[string]any)["stops"] = []any{stop("answers")}
+	do("a root created with a stop", "POST", stopsRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
