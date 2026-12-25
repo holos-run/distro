@@ -60,6 +60,16 @@ spec:
                       - server auth
                       - client auth
                       validity: 8760h
+                    - name: hubble-relay-client-certs
+                      namespace: kube-system
+                      commonName: "*.hubble-relay.cilium.io"
+                      hosts:
+                      - "*.hubble-relay.cilium.io"
+                      usage:
+                      - signing
+                      - key encipherment
+                      - client auth
+                      validity: 8760h
                 
           hostNetwork: false
           serviceAccountName: "hubble-generate-certs"

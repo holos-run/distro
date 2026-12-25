@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/yaml"
+	"list"
 	"strings"
 )
 
@@ -626,15 +627,16 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// -1, so it is there before the Organization asks for it. Not the
 		// ones into Kargo's Project's namespace, or its shared one, and
 		// Kyverno's, which the kargo and kyverno components render, nor holos-api's pull Secret's, which
-		// the holos-api component renders, nor the previews' worker's, which
-		// temporal-worker-controller does, nor those of
-		// capabilities-controller, capabilities-repositories,
-		// capabilities-projects and capabilities-temporal, which the capabilities
-		// component does, nor telemetry-reader's and caller-lookup's, which their components do: each namespace is theirs, and a
-		// grant here would fail this sync on a new cluster until the
-		// component, later in the stack, made it.
-		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Promotion.kargo.project && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace && S.namespace != Temporal.previews.name && S.namespace != Capabilities.controller.namespace && S.namespace != Capabilities.repositories.namespace && S.namespace != Capabilities.projects.namespace && S.namespace != Capabilities.temporal.namespace && S.namespace != TelemetryReader.namespace && S.namespace != CallerLookup.namespace {
+		// the holos-api component renders, nor those of the programs that pull
+		// an image of the capabilities (Capabilities.registry.pulls), which the component that
+		// makes each one's namespace does: a grant here would fail this sync
+		// until that component, later in the stack, made the namespace, and
+		// the root waits for this one before it gets there.
+		let Later = list.Concat([
+			[Promotion.kargo.project, Kyverno.namespace, HolosAPI.namespace],
+			[for _, N in Capabilities.registry.pulls {N}],
+		])
+		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets if !list.Contains(Later, S.namespace) {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 

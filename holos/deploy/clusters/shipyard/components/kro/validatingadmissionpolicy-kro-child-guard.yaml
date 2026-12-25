@@ -417,8 +417,9 @@ spec:
       + ''/roles/owner'']))))) || (variables.ns == ''argocd'' && (request.resource.group
       == ''argoproj.io'' && request.resource.resource == ''appprojects'') && request.name
       == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?sourceRepos.orValue([])
-      == [] && object.spec.?sourceNamespaces.orValue([]) == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
+      + '''' && (!(request.operation != ''DELETE'') || ((size(object.spec.?sourceRepos.orValue([]))
+      == 0 || (request.operation == ''UPDATE'' && object.spec.sourceRepos == oldObject.spec.?sourceRepos.orValue([])))
+      && object.spec.?sourceNamespaces.orValue([]) == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && object.spec.?destinations.orValue([]).map(d, d.?server.orValue('''') + ''
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
@@ -443,8 +444,9 @@ spec:
       in keycloak from those two kinds there to the realm\''s Instance; and its identity
       ClusterRole of impersonate:user-info alone on its owners, its owner group and
       the delegated writes\'' userextras; its AppProject project-<name> in argocd,
-      of its own namespace and the contract kinds marked for git alone, each named
-      for the root, and each already the root\''s if it exists'''
+      of its own namespace and the kinds marked for git alone, with no repository
+      that KRO adds, each named for the root, and each already the root\''s if it
+      exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||

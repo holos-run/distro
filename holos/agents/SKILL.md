@@ -59,6 +59,19 @@ An agent uses the models and the templates of its own project alone. For
 instructions that several agents share, make an `AgentTemplate`, whose `spec` has the
 same fields as `inline`, and name it in `template.ref`.
 
+An agent uses a tool server through `tools` in its template. When it may use only some
+of the server's tools, list them, and choose a harness that keeps to a list. This
+prints `true` beside each one that does:
+
+```bash
+kubectl -n my-project get harnesses \
+  -o custom-columns='NAME:.metadata.name,KEEPS TO A TOOL LIST:.metadata.annotations.harnesses\.holos\.run/tool-list'
+```
+
+On another harness an agent with a list does not become ready. Do not drop the list
+to make it start without asking the person: the agent then gets every tool of the
+server.
+
 ## See that it worked
 
 ```bash

@@ -653,6 +653,12 @@ import (
 		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
 		// exactly where temporal is the provider of temporal (clusters.cue).
 		temporal?: #Image
+		// hosts is the image of capabilities-hosts, which opens the hosts outside
+		// the cluster that a project may use for its pods (Capabilities.hosts), in
+		// the same Quay. Set, the cluster also closes every other way out for the
+		// pods of its projects, but for those in outsideHosts.watched
+		// (clusters.cue). Unset, the lists hold what an object says alone.
+		hosts?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

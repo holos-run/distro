@@ -21,7 +21,7 @@ Harnesses: {
 	// domain is the domain of the annotations that say on a Harness what the
 	// harness can do (#Harness). Only the platform may write one
 	// (Kagent.harnessGuard): a kagent Harness has no field for these, and
-	// kagent believes approval.
+	// kagent believes approval and tool-list.
 	domain: "harnesses.holos.run"
 
 	entries: [NAME=string]: #Harness & {name: NAME}
@@ -33,6 +33,7 @@ Harnesses: {
 			default: true
 			modelFormats: ["anthropic", "openai", "openai-responses"]
 			approval: true
+			toolList: true
 			// It has memory only with an embedding model in its spec, and the
 			// platform has none yet.
 			memory: false
@@ -41,6 +42,8 @@ Harnesses: {
 			type: "claude"
 			modelFormats: ["anthropic"]
 			approval: true
+			// Claude Code gets every tool of a server that an Agent names.
+			toolList: false
 			memory:   false
 		}
 		// Off until the gateway has a model that speaks OpenAI's Responses
@@ -50,6 +53,8 @@ Harnesses: {
 			type:    "codex"
 			modelFormats: ["openai-responses"]
 			approval: true
+			// Its source keeps to a list, and nobody has seen it do so here.
+			toolList: false
 			memory:   false
 		}
 	}
@@ -108,7 +113,9 @@ Harnesses: {
 	enabled: *true | false
 
 	// type is kagent's: a harness it ships, or byo for any other, whose image
-	// speaks kagent's runtime contract.
+	// speaks kagent's runtime contract. Such an image must be ready within 30
+	// seconds at each wake-up of a session, and not only at its start, or the
+	// session takes no message (README.md, The list of harnesses).
 	type: "kagent" | "claude" | "codex" | "byo"
 
 	// image is the harness's image, by digest. A type that kagent ships takes
@@ -132,6 +139,12 @@ Harnesses: {
 	// leaves such an Agent not ready. Say true only of an image that somebody
 	// has seen wait: kagent does not test it.
 	approval!: bool
+
+	// toolList is whether it gives an agent only the tools that a template
+	// lists of a server, where it lists some. Without it, the platform's build
+	// of kagent leaves such an Agent not ready, and says so. Say true only of an
+	// image that somebody has seen keep to a list, as for approval.
+	toolList!: bool
 
 	// memory is whether an agent on it has kagent's memory, as the entry
 	// renders it, and not whether the harness could have it.

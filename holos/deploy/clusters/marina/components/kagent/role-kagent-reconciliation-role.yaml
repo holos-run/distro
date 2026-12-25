@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.7eaadfd
-    helm.sh/chart: kagent-0.0.0-holos.20261224.7eaadfd
+    app.kubernetes.io/version: 0.0.0-holos.20261224.ffecd51
+    helm.sh/chart: kagent-0.0.0-holos.20261224.ffecd51
   name: kagent-reconciliation-role
   namespace: kagent
 rules:
@@ -88,8 +88,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.7eaadfd
-    helm.sh/chart: kagent-0.0.0-holos.20261224.7eaadfd
+    app.kubernetes.io/version: 0.0.0-holos.20261224.ffecd51
+    helm.sh/chart: kagent-0.0.0-holos.20261224.ffecd51
   name: kagent-reconciliation-role
   namespace: tax-assistant
 rules:
