@@ -1824,6 +1824,15 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			// (Substrate.workerPool).
 			gvisorWorkers: int & >=1 | *3
 		}
+		// waypoint is the size of a project's waypoint, the proxy in front of its
+		// Services where a rule needs one (Capabilities.access.waypoint): how many
+		// pods, each on its own node when there are two, and the memory at which one is
+		// stopped, Istio's own figure unless the cluster is small. Twice that memory is
+		// on top of each project's quota.
+		waypoint: {
+			replicas:    int & >=1 | *2
+			memoryLimit: proj.#MemoryQuantity | *"1Gi"
+		}
 		// gvisorWorkerCPU is the CPU limit of each worker of the platform's
 		// gVisor WorkerPool, and of every claim's copy of it
 		// (Substrate.workerPool). A worker reports its pod's limits as its
@@ -2065,20 +2074,30 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 
 // #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota, and the
 // value of its annotation holos.run/restore-room: figures, with the room for
-// one restore on top (#Cluster.claimQuota.restore), each as the API server writes
-// it back.
+// one restore on top (#Cluster.claimQuota.restore), and for the project's waypoint
+// (Capabilities.access.waypoint.room), each as the API server writes it back.
+// waypointRoom is the value of the annotation for the latter.
 #QuotaHard: {
 	figures: {...}
 	restore: {...}
-	let R = restore
+	waypoint: {...}
+	let Rooms = [restore, waypoint]
 	hard: {
 		for K, V in figures {
-			let Own = (#QuotaQuantity & {figure: K, in: V}).out
-			if R[K] == _|_ {(K): (#QuotaCanonical & {figure: K, in: Own}).out}
-			if R[K] != _|_ {(K): (#QuotaCanonical & {figure: K, in: Own + (#QuotaQuantity & {figure: K, in: R[K]}).out}).out}
+			(K): (#QuotaCanonical & {figure: K, in: (#QuotaQuantity & {figure: K, in: V}).out + (#QuotaRoom & {figure: K, rooms: Rooms}).out}).out
 		}
 	}
-	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
+	let Text = {of: {...}, out: strings.Join([for K, V in of {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")}
+	room: (Text & {of: restore}).out
+	waypointRoom: (Text & {of: waypoint}).out
+}
+
+// #QuotaRoom is how much of a figure rooms hold together, as #QuotaQuantity's out.
+#QuotaRoom: {
+	figure: string
+	rooms: [...{...}]
+	let F = figure
+	out: list.Sum([for R in rooms if R[F] != _|_ {(#QuotaQuantity & {figure: F, in: R[F]}).out}])
 }
 
 // #RaisedHard is the spec.hard of the ResourceQuota of a project claimed in the
@@ -2093,12 +2112,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	default: {...}
 	max: {...}
 	restore: {...}
-	let R = restore
+	waypoint: {...}
+	let Rooms = [restore, waypoint]
 	hard: {
 		for K, V in default {
 			let D = (#QuotaQuantity & {figure: K, in: V}).out
 			let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
-			let Room = [if R[K] != _|_ {(#QuotaQuantity & {figure: K, in: R[K]}).out}, 0][0]
+			let Room = (#QuotaRoom & {figure: K, rooms: Rooms}).out
 			let Text = [
 				if K == "requests.cpu" {"n % 1000 == 0 ? string(n / 1000) : string(n) + 'm'"},
 				if K == "pods" || strings.HasPrefix(K, "count/") {"string(n)"},
@@ -2911,6 +2931,10 @@ clusters: tidepool: {
 			shimGateway:              1
 			gvisorWorkers:            1
 		}
+		waypoint: {
+			replicas:    1
+			memoryLimit: "256Mi"
+		}
 		memoryRequests: {
 			istiod:            "256Mi"
 			ztunnel:           "128Mi"
@@ -2932,14 +2956,8 @@ clusters: tidepool: {
 	// pod that states no requests gets 10m and 32 MiB, and is stopped at
 	// 256 MiB.
 	//
-	// A waypoint does not fit under the limit, nor under the cap: istiod
-	// gives one a 1 GiB memory limit, so a waypoint and a proxy come to
-	// 1152 MiB, and 2176 MiB while the waypoint rolls. A claim with a
-	// waypoint takes max limits.memory raised to 2304Mi or more here and
-	// the claim asking for it, which lets the claim's pods use more than the
-	// worker has spare, and rests the platform on the kubelet evicting the
-	// claim's pods first, which use more than they request; or a lower
-	// waypoint limit in istiod's values.
+	// Where the cluster gives the projects waypoints, what one asks for is on top
+	// of these figures (Capabilities.access.waypoint.room), and not a part of them.
 	claimQuota: {
 		default: {
 			"requests.cpu":                                "1"

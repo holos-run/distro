@@ -465,9 +465,13 @@ _Resources: #Resources & {
 							name:      R.names.quota
 							namespace: NS
 							annotations: {
-								"holos.run/description":  "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room)."
+								"holos.run/description":  "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).\(Capabilities.access.waypoint.roomSays)"
 								"holos.run/ask":          "An owner of the project raises a limit on the project's page in the Holos console, or with Claude, up to \(strings.Join([for FIGURE, MAX in Cluster.claimQuota.max {"\(FIGURE) \(MAX)"}], ", ")). For more, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
 								"holos.run/restore-room": R.quota.room
+								if Capabilities.access.waypoint.enabled {
+									(Capabilities.access.waypoint.roomAnnotation): R.quota.waypointRoom
+								}
+
 								// After the LimitRange, so no pod is admitted
 								// under the quota without its defaults.
 								"\(R.orderAnnotation)limitRange": "${limitRange.metadata.name}"

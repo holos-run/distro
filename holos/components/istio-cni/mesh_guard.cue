@@ -27,9 +27,19 @@ import (
 // the mesh on purpose, with a NetworkPolicy that lets nobody in
 // (components/coder), and kro-child-guard says which pods KRO writes.
 //
+// A waypoint is exempt from one of the list's labels, on a cluster that gives the
+// projects waypoints (Capabilities.access): it is a proxy of the mesh itself, and
+// istiod takes its pods out of ztunnel with istio.io/dataplane-mode: none. The
+// label passes from istiod on the Deployment, from the controller of Deployments on
+// the ReplicaSet and from the controller of ReplicaSets on the pod, each of which
+// copies what the one before wrote, and from nobody else. What an owner could still
+// do is to change a waypoint that is there, so the policy project-waypoints
+// (_WaypointGuard) keeps them to these three.
+//
 // It is in this component since every cluster with the mesh has it.
 _MeshGuard: {
 	let NAME = "project-pods-stay-in-the-mesh"
+	let Waypoints = Capabilities.access.enabled
 	let Exempt = [if list.Contains(Cluster.components, "kro") {KRO.admission.users.kro}]
 
 	// Template is the CEL of the pod's metadata in the object at in.
@@ -43,7 +53,8 @@ _MeshGuard: {
 	let Found = [for FIELD, NOUN in {labels: "label", annotations: "annotation"} for KEY, V in #MeshOptOuts[FIELD] {
 		let Value = "[?'\(KEY)']"
 		let New = "variables.new.?\(FIELD)\(Value)"
-		"\(New).hasValue() && !(\(New).orValue('') in \(json.Marshal(V.allowed))) && variables.old.?\(FIELD)\(Value) != \(New) ? \(json.Marshal("the \(NOUN) \(KEY), which \(V.why)")) : ''"
+		let Waypoint = [if Waypoints && KEY == "istio.io/dataplane-mode" {" && !variables.waypoint"}, ""][0]
+		"\(New).hasValue() && !(\(New).orValue('') in \(json.Marshal(V.allowed))) && variables.old.?\(FIELD)\(Value) != \(New)\(Waypoint) ? \(json.Marshal("the \(NOUN) \(KEY), which \(V.why)")) : ''"
 	}]
 
 	ValidatingAdmissionPolicy: (NAME): spec: {
@@ -73,6 +84,9 @@ _MeshGuard: {
 		variables: [
 			{name: "new", expression: "\((Template & {in: "dyn(object)"}).out).orValue({})"},
 			{name: "old", expression: "request.operation == 'UPDATE' ? \((Template & {in: "dyn(oldObject)"}).out).orValue({}) : {}"},
+			if Waypoints {
+				{name: "waypoint", expression: "variables.new.?labels[?'\(Waypoint.label)'].hasValue() && \(Waypoint.writes)"}
+			},
 			{name: "found", expression: "[" + strings.Join([for F in Found {"(\(F))"}], ", ") + "].filter(s, s != '')"},
 		]
 		validations: [{
@@ -80,6 +94,75 @@ _MeshGuard: {
 			message:           "A project's pods stay in the mesh, which keeps the other projects out of them."
 			messageExpression: "'The pods of the project ' + request.namespace + ' stay in the mesh, which keeps the other projects out of them. Take away from ' + (request.resource.resource == 'pods' ? 'the pod ' : 'the pod template of ') + (request.name == '' ? object.metadata.?name.orValue('') : request.name) + ' ' + variables.found.join('; ') + '.'"
 			reason:            "Forbidden"
+		}]
+	}
+	ValidatingAdmissionPolicyBinding: (NAME): spec: {
+		policyName: NAME
+		validationActions: ["Deny"]
+	}
+}
+
+if Capabilities.access.enabled {
+	_MeshGuard: _WaypointGuard
+}
+
+// Waypoint is how the pods of a waypoint are known. label is the one that istiod
+// puts on what it makes for a Gateway, with the Gateway's name. writes is the CEL of
+// whether the user makes objects of the kind for istiod's Gateways: istiod the
+// Deployment, and Kubernetes the rest from it.
+let Waypoint = {
+	label: "gateway.networking.k8s.io/gateway-name"
+	let Writers = {
+		deployments: "\(Istio.namespace):istiod"
+		replicasets: "kube-system:deployment-controller"
+		pods:        "kube-system:replicaset-controller"
+	}
+	writes: "(request.userInfo.username == {\(strings.Join([for R, U in Writers {"'\(R)': 'system:serviceaccount:\(U)'"}], ", "))}[?request.resource.resource].orValue(''))"
+}
+
+// _WaypointGuard is the admission policy project-waypoints: in a project's
+// namespace, only istiod and Kubernetes write the Deployment, the ReplicaSets and
+// the pods of a Gateway. The project's owner holds each of these kinds, and could
+// else put an image of their own into a pod that is out of the mesh, which every
+// pod on the cluster can reach. A write that changes neither the spec nor the
+// labels passes, such as an annotation or an owner reference. An owner still
+// deletes a pod of a waypoint, and it comes back.
+_WaypointGuard: {
+	let NAME = "project-waypoints"
+	let Labels = {
+		in:  string
+		out: "(request.resource.resource == 'pods' ? \(in).?metadata.?labels : \(in).?spec.?template.?metadata.?labels).orValue({})"
+	}
+	ValidatingAdmissionPolicy: (NAME): spec: {
+		failurePolicy: "Fail"
+		matchConstraints: {
+			namespaceSelector: matchExpressions: [{key: "holos.run/project", operator: "Exists"}]
+			resourceRules: [for G, R in {
+				"": ["pods", "pods/ephemeralcontainers", "replicationcontrollers"]
+				apps: ["daemonsets", "deployments", "replicasets", "statefulsets"]
+				batch: ["jobs"]
+			} {
+				apiGroups: [G]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE"]
+				resources: R
+				scope:     "Namespaced"
+			}]
+		}
+		matchConditions: [{
+			name:       "is-of-a-gateway"
+			expression: "[object, oldObject].exists(o, o != null && '\(Waypoint.label)' in \((Labels & {in: "dyn(o)"}).out))"
+		}, {
+			name:       "changes-it"
+			expression: "request.operation == 'CREATE' || dyn(object).spec != dyn(oldObject).spec || dyn(object).metadata.?labels != dyn(oldObject).metadata.?labels"
+		}, {
+			name:       "not-the-platform"
+			expression: "!\(Waypoint.writes) || request.?subResource.orValue('') != ''"
+		}]
+		validations: [{
+			expression: "false"
+			message:    "The label \(Waypoint.label) is for the waypoint, which the platform runs for the project: nobody else makes or changes its Deployment, its ReplicaSets or its pods."
+			reason:     "Forbidden"
 		}]
 	}
 	ValidatingAdmissionPolicyBinding: (NAME): spec: {

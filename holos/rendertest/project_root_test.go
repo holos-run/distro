@@ -30,8 +30,8 @@ const (
 )
 
 // checkRaisedQuota evaluates the figures of a root's ResourceQuota on marina, as
-// KRO does, for the limits that a root holds: the room for one restore is on
-// top, a figure that no owner raised is the default, as of a ProjectClaim that
+// KRO does, for the limits that a root holds: the rooms for one restore and
+// for a waypoint are on top, a figure that no owner raised is the default, as of a ProjectClaim that
 // asks for none, and no limit is above the maximum or below the default.
 func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	t.Helper()
@@ -40,7 +40,7 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 		t.Fatal(err)
 	}
 	defaults := map[string]string{
-		"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
+		"requests.cpu": "2700m", "requests.memory": "6400Mi", "limits.memory": "12Gi", "pods": "24", "requests.storage": "80Gi",
 		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10",
 		"count/servicemonitors.monitoring.coreos.com": "5", "count/podmonitors.monitoring.coreos.com": "5", "count/prometheusrules.monitoring.coreos.com": "5",
 	}
@@ -54,9 +54,9 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 		"no limits": {nil, nil},
 		"a raise of each": {
 			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8},
-			map[string]string{"requests.cpu": "3750m", "requests.memory": "14Gi", "limits.memory": "14848Mi", "pods": "42", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8"},
+			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8"},
 		},
-		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4500m", "limits.memory": "26Gi", "pods": "52"}},
+		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4700m", "limits.memory": "28Gi", "pods": "54"}},
 		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
 		"a figure of no quota": {map[string]any{"services": 5}, nil},
 	} {

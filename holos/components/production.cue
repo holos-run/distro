@@ -93,6 +93,11 @@ Production: {
 
 	// The pool that a kit gives the project's agents.
 	kinds: "ate.dev/workerpools": {group: "ate.dev", resource: "workerpools", kind: "WorkerPool", platform: true}
+	// The project's waypoint, whose pods istiod runs (project-access.cue).
+	if Capabilities.access.enabled {
+		kinds: "gateway.networking.k8s.io/gateways": {group: "gateway.networking.k8s.io", resource: "gateways", kind: "Gateway", platform: true}
+	}
+
 	// A repository that is connected for Argo CD alone.
 	kinds: "\(Capabilities.group)/previewrepositories": {
 		group:    Capabilities.group

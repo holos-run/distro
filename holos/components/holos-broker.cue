@@ -338,7 +338,9 @@ HolosBroker: {
 					(K): {
 						default: (#QuotaQuantity & {figure: K, in: D}).canonical
 						maximum: (#QuotaQuantity & {figure: K, in: Q.max[K]}).canonical
-						if Q.restore[K] != _|_ {restore: (#QuotaQuantity & {figure: K, in: Q.restore[K]}).canonical}
+						// restore is all that is on top of a project's limit, the
+						// room for its waypoint too.
+						if Q.restore[K] != _|_ {restore: (#QuotaCanonical & {figure: K, in: (#QuotaRoom & {figure: K, rooms: [Q.restore, Capabilities.access.waypoint.room]}).out}).out}
 					}
 				}
 			}

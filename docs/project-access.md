@@ -73,9 +73,11 @@ Git, so Git cannot have its policies. A new project has its policies some second
 | `platform-denied-waypoint`, `platform-denied-waypoint-<service>` | the project, at its waypoint | The same, since pods behind a waypoint see the waypoint as their caller |
 | `platform-allowed-pods-<service>` | the project, on the pods | Lets the allowed callers in at the ports that do not speak HTTP, such as a database's |
 | `platform-allowed-waypoint-<service>` | the project, at its waypoint | Lets them in at a Service with an HTTP port |
+| `platform-waypoint` | the project, at its waypoint | Lets the project itself in |
+| `platform-waypoint-callers-<service>` | the project, at its waypoint | Lets in whom the platform lets in at the pods, such as the ingress Gateway at a sign-in proxy |
 
 - **A port speaks HTTP** when the Service says so: `appProtocol`, or a port name that starts with `http`, `http2` or
-  `grpc`. An allowed caller of such a port waits until the project has a waypoint.
+  `grpc`. An allowed caller of such a port waits until the project's waypoint answers, about 30 seconds.
 - **The rule at the Gateway goes by the name in TLS**, and not by the host of the request. Istio compares a host with its
   port, and the client chooses the port. The name in TLS chooses the listener, and a listener of a project has the routes of that
   project alone. So a rule touches no name of the platform, and none that the Gateway passes through,
@@ -85,6 +87,47 @@ Git, so Git cannot have its policies. A new project has its policies some second
   connections that it has, such as an MCP stream. So put the changes of `addresses` in one commit.
 - **An admission policy** of the same name (`holos/components/ingress-gateway/project-access.cue`) holds the program to these
   names and shapes. It refuses the names that no project can have (`Projects.reserved`), a rule for everybody, and a change of another policy.
+
+## The waypoint of a project
+
+A waypoint is a proxy of the mesh in front of the Services of one project. It reads the path and the method of a call,
+which the pods' own guard, ztunnel, does not. The program makes one, the Gateway `waypoint` in the project's namespace, when a rule there needs it:
+
+- the lists allow a caller at a Service that has a port that speaks HTTP; or
+- a policy of the project's owner has a `targetRefs` to such a Service, or to the Gateway `waypoint`. The second is for every
+  such Service.
+
+When the last such rule goes, the program takes the waypoint away.
+
+- **The order is fixed**: the rules, the waypoint, and only when one of its pods answers, the labels
+  `istio.io/use-waypoint` and `istio.io/ingress-use-waypoint` on the Service. A waypoint without a rule would let every
+  project in, and the pods behind it would take the calls for the project's own. A second guard holds that too:
+  `waypoints-closed`, in `istio-system`, lets nobody in at a waypoint that has no rule.
+- **Requests from outside go through it too.** For an app behind sign-in, the waypoint is in front of the sign-in proxy. The rule of an owner
+  belongs on the Service of that proxy: the Service behind it takes calls from the proxy alone, and
+  does not go through the waypoint.
+- **The pods see the waypoint as their caller.** So a rule about a caller belongs at the waypoint.
+- **Two pods** run on different nodes, and `sizing.waypoint` of a cluster changes that. The project's quota has
+  [room for them](../holos/README.md) on top (`holos.run/waypoint-room`).
+- **It logs each refusal**, with the ID of the request, as the ingress Gateway does.
+- **Nobody else writes its pods.** They are out of ambient, so the admission policies `project-pods-stay-in-the-mesh` and
+  `project-waypoints` (`holos/components/istio-cni/mesh_guard.cue`) let istiod and Kubernetes alone make them.
+
+The annotation `holos.run/waypoint` of the namespace says how it is:
+
+```sh
+kubectl get namespaces -l holos.run/project -o custom-columns='PROJECT:.metadata.name,WAYPOINT:.metadata.annotations.holos\.run/waypoint'
+```
+
+| State | What it means |
+| --- | --- |
+| `Starting: <reason>` | The waypoint is on its way. No Service goes through it yet |
+| `Ready: <services>` | These Services go through it. Those after `Soon:` follow within a minute |
+| `NotReady: <reason>` | None of its pods answers. **No call reaches the Services that it names**, since a way around it would also be a way around its rules |
+| `Stopping: no rule needs it` | It goes, after the Services have left it |
+
+**A changed rule can need 45 seconds** at a waypoint in use, on a connection that was open before the change. New
+connections follow the new rule at once.
 
 ## Change a list
 
@@ -126,6 +169,16 @@ Make sure that the list is empty after a minute:
 ```sh
 kubectl get authorizationpolicies -A -l app.kubernetes.io/managed-by=capabilities-access
 ```
+
+The waypoints go in some two minutes: first the labels of the Services, so that no call is lost, and then the rest. When the
+program does not run, take the Services away from their waypoints yourself. The pods then refuse the callers that only
+the waypoint let in:
+
+```sh
+kubectl label services -A -l istio.io/use-waypoint=waypoint istio.io/use-waypoint- istio.io/ingress-use-waypoint-
+```
+
+With the program running and no `stop`, it puts the labels back.
 
 Then correct the lists in Git and merge. Read the lists that the program has, and start it again:
 

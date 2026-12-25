@@ -5,7 +5,8 @@ import "list"
 // Capabilities.access is the program capabilities-access of
 // holos-run/capabilities. It turns the lists of a cluster (projectAccess,
 // clusters.cue) into policies of the mesh: who may call each project's services,
-// and from which addresses its names can be reached (docs/project-access.md).
+// and from which addresses its names can be reached (docs/project-access.md). Where a
+// rule has to read a request, it makes a waypoint in the project.
 //
 //   - namespace is its own, which no project may take (Projects.reserved). Nobody
 //     reaches the program there: it serves its health and its metrics.
@@ -49,13 +50,58 @@ Capabilities: {
 				addresses: L.addresses
 			}}}
 			gateway: {
-				namespace: IngressGateway.namespace
-				"name":    IngressGateway.name
-				"zones":   zones
+				namespace:      IngressGateway.namespace
+				"name":         IngressGateway.name
+				serviceAccount: IngressGateway.serviceAccount
+				"zones":        zones
 			}
 			trustDomain: Istio.trustDomain
-			// waypoint is the name of a project's waypoint, in a project that has one.
-			waypoint: "waypoint"
+			"waypoint": {
+				"name": waypoint.name
+				accessLogging: (RequestLog.#WaypointLogging & {gateway: "\(Istio.trustDomain)/ns/\(IngressGateway.namespace)/sa/\(IngressGateway.serviceAccount)"}).out
+			}
+		}
+
+		// waypoint is the proxy that the program makes in a project where a rule needs
+		// to read a request: an allowed caller of a Service that speaks HTTP, or a policy
+		// of the project's owner (docs/project-access.md). It is Istio's own, on Envoy.
+		//
+		//   - managedBy marks what is the waypoint's, and stateAnnotation is on the
+		//     project's Namespace and says how the waypoint is.
+		//   - replicas and resources are its pods', which istiod makes from the defaults
+		//     of the class (components/istiod).
+		//   - room is what two pods of it ask for, on top of each project's quota, so that
+		//     the platform's proxy takes nothing of what the project may use
+		//     (components/restore-room.cue). roomAnnotation is on the quota and says it.
+		//     It is there before a waypoint is, since what makes the quota does not know
+		//     which project has one.
+		waypoint: {
+			"enabled":       enabled
+			"name":          "waypoint"
+			managedBy:       "\(NAME)-waypoint"
+			stateAnnotation: "holos.run/waypoint"
+			roomAnnotation:  "holos.run/waypoint-room"
+			replicas:        Cluster.sizing.waypoint.replicas
+			resources: {
+				requests: {cpu: "100m", memory: "128Mi"}
+				limits: {cpu: "2", memory: Cluster.sizing.waypoint.memoryLimit}
+			}
+			room: {}
+			// roomSays is what the quota's description adds.
+			roomSays: [if enabled {" They also have room for the project's waypoint, a proxy that the platform makes where a rule about callers or addresses needs one (\(roomAnnotation))."}, ""][0]
+			if enabled {
+				let Two = {
+					of:  string
+					one: string
+					out: (#QuotaCanonical & {figure: of, in: 2 * (#QuotaQuantity & {figure: of, in: one}).out}).out
+				}
+				room: {
+					"requests.cpu": (Two & {of: "requests.cpu", one: resources.requests.cpu}).out
+					"requests.memory": (Two & {of: "requests.memory", one: resources.requests.memory}).out
+					"limits.memory": (Two & {of: "limits.memory", one: resources.limits.memory}).out
+					pods: 2
+				}
+			}
 		}
 
 		let NAME = name
@@ -64,12 +110,16 @@ Capabilities: {
 			let RBAC = "rbac.authorization.k8s.io"
 			let Subjects = [{kind: "ServiceAccount", "name": NAME, "namespace": NAMESPACE}]
 
-			// RBAC cannot hold a write to a name or to a kind of rule. The guard does.
+			// RBAC cannot hold a write to a name, to a kind of rule or to a label. The
+			// guard does.
 			ClusterRole: (NAME): rules: [
-				{apiGroups: [""], "resources": ["namespaces"], verbs: ["get", "list", "watch"]},
-				{apiGroups: [""], "resources": ["services"], verbs: ["get"]},
+				{apiGroups: [""], "resources": ["namespaces"], verbs: ["get", "list", "watch", "patch"]},
+				{apiGroups: [""], "resources": ["services"], verbs: ["get", "list", "patch"]},
+				{apiGroups: [""], "resources": ["pods"], verbs: ["list"]},
 				{apiGroups: ["discovery.k8s.io"], "resources": ["endpointslices"], verbs: ["list"]},
-				{apiGroups: ["security.istio.io"], "resources": ["authorizationpolicies"], verbs: ["get", "list", "create", "update", "delete"]},
+				{apiGroups: ["security.istio.io"], "resources": ["authorizationpolicies"], verbs: ["get", "list", "watch", "create", "update", "delete"]},
+				{apiGroups: ["gateway.networking.k8s.io"], "resources": ["gateways"], verbs: ["get", "list", "create", "update", "delete"]},
+				{apiGroups: ["telemetry.istio.io"], "resources": ["telemetries"], verbs: ["get", "create", "update", "delete"]},
 			]
 			ClusterRoleBinding: (NAME): {
 				roleRef: {apiGroup: RBAC, kind: "ClusterRole", "name": NAME}

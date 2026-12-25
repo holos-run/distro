@@ -69,7 +69,7 @@ func plural(kind string) string {
 	switch {
 	case strings.HasSuffix(k, "s"):
 		return k + "es"
-	case strings.HasSuffix(k, "ey"):
+	case strings.HasSuffix(k, "ey"), strings.HasSuffix(k, "ay"):
 		return k + "s"
 	}
 	if strings.HasSuffix(k, "y") {
