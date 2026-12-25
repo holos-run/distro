@@ -310,7 +310,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "73d00c3f4145135cab9ad79469cfac0e436d56fd"
+		config:  "066dd8d936945c0983866e90c61a236ce327d45b"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -337,6 +337,11 @@ pins: marina: {
 		projects: {
 			version: "2c1dc6e"
 			digest:  "sha256:2a2db9c7d3cbffa3987f066b1290f4d0ca1e63c571c014e700692ca102ffd32c"
+		}
+		// Checks the images of a production project and signs them.
+		signer: {
+			version: "0000000"
+			digest:  "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {

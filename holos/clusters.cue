@@ -874,6 +874,36 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
 	}
 
+	// imageCheck is what the cluster asks of the images that a pull request brings to a
+	// production project (Capabilities.signer, components/image-signer.cue;
+	// docs/production-images.md). It has an effect only where the pin
+	// capabilities.signer is set.
+	//
+	//   - app is the ID of the GitHub App that writes the status, a number that its page
+	//     shows. The rules of a branch have to ask for the status from this App alone.
+	//   - unknown says what a flaw does that has a fix and no severity: report names it in
+	//     the comment, and refuse stops the change. Most flaws of a program in Go or in
+	//     Python have none.
+	//   - others are the images of somebody else that every production project may run, by
+	//     the start of their names where they came from, such as
+	//     "docker.io/library/nginx". One that ends with a slash names all below it.
+	//   - contact is where a team asks for help.
+	imageCheck?: {
+		app!:    int & >0
+		unknown: *"report" | "refuse"
+		others: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/[a-z0-9][-._/a-z0-9]*$"]
+		contact: string | *"the platform team"
+	}
+	_imageCheck: "pins the image signer with what it needs"
+	if [if pins.capabilities != _|_ {pins.capabilities.signer != _|_}, false][0] {
+		if imageCheck == _|_ {
+			_imageCheck: "\(name) pins capabilities.signer but sets no imageCheck (clusters.cue)"
+		}
+		if len(projectRepositories) == 0 || pins.capabilities.worker == _|_ || pins.capabilities.repositories == _|_ || pins.capabilities.projects == _|_ || !list.Contains(components, "clair") {
+			_imageCheck: "\(name) pins capabilities.signer, which needs clair, projectRepositories and the pins capabilities.worker, repositories and projects (clusters.cue, pins/\(name).cue)"
+		}
+	}
+
 	// projectRepositories are the GitHub repositories that the owners of a
 	// project may connect, so that Argo CD syncs the project's resources from
 	// them (ProjectRoot.git, components/console-project-root.cue;
@@ -2649,6 +2679,9 @@ clusters: marina: {
 			searchIndex: size: "10Gi"
 		}
 	}
+	// What a pull request to a production project must pass
+	// (docs/production-images.md). The App is the one that connects the repositories.
+	imageCheck: app: 6363061
 	// The agents and workspaces of tax-assistant work on GitHub.
 	outsideHosts: {
 		allow: ["holos.run"]

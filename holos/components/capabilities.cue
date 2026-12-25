@@ -38,13 +38,15 @@ Capabilities: {
 	// the program that makes Temporal namespaces (capabilities-temporal.cue),
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
-	// (outside-hosts-network.cue), and that of the one that holds the callers
-	// of projects (project-access.cue).
+	// (outside-hosts-network.cue), that of the one that holds the callers
+	// of projects (project-access.cue), and that of the one that signs the images
+	// of production (image-signer.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
 	let Hosts = Capabilities.hosts
 	let Access = Capabilities.access
+	let Signer = Capabilities.signer
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -75,6 +77,9 @@ Capabilities: {
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
 			access: "capabilities-access"
+			// The program that checks the images of production and signs them
+			// (image-signer.cue).
+			signer: "capabilities-signer"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -106,6 +111,9 @@ Capabilities: {
 			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace
+			}
+			if rendered && Signer.enabled {
+				"signer": Signer.namespace
 			}
 		}
 	}
