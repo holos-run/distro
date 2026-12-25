@@ -12,8 +12,8 @@
 //     deploy/ is rendered with. The tools tools.sh installed, in .tools/bin
 //     at the repository's root, come first on PATH, for holos too, which runs
 //     helm and kubectl itself.
-//  2. cue vet ./..., in holos/, because the render does not report every
-//     error in clusters.cue or projects/.
+//  2. holos/vet.sh, which is cue vet ./... in groups of packages, because the
+//     render does not report every error in clusters.cue or projects/.
 //  3. holos render platform, in holos/, which writes holos/deploy/ and its
 //     manifest, deploy/holos.manifest.json, and prunes each file the previous
 //     manifest lists and this render does not write.
@@ -139,7 +139,7 @@
 // known (the tag, below). The render needs the tools, as above, and no
 // network but the push.
 //
-//  1. The tools check and cue vet ./..., as above.
+//  1. The tools check and vet.sh, as above.
 //  2. Pass one: holos render platform --selector cluster=<cluster> into a
 //     temporary directory, the stray-file check on it, the example check for
 //     a site, and contract-check (cmd/contract-check), which CI's Render job
