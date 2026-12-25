@@ -31,9 +31,9 @@ capabilities and controls.
 The parts are defined in CUE in
 [`holos/foundation/`](../../holos/foundation/). Each part names its verb
 (secure, contain, control, monitor or evaluate) or the platform group, a
-one-line outcome, the components that deliver it as the registry knows them, the upstream projects,
-and the vendors who publicly sell a commercial offer on those projects, each
-with the URL of that offer. The site shows the group `control` as Govern, so
+one-line outcome, the components that deliver it as the registry knows them,
+the upstream projects, and the vendors who publicly sell a commercial offer on
+those projects, each with the URL of that offer. The site shows the group `control` as Govern, so
 that nobody takes it for the list of controls.
 
 The data carries no status. The site says what each part does, and its page

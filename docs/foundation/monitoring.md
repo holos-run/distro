@@ -40,6 +40,7 @@ An alert goes to the Slack channel or the email address that the cluster names.
 With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
+One cluster of the maintainer runs it today.
 What is planned and does not work yet: dashboards and traces, and telling a project
 of the alerts of its own applications.
 
@@ -97,7 +98,7 @@ address leads to them. A platform engineer reaches them through the Kubernetes A
 rights that Kubernetes gives them. A project's people reach their own logs through
 an API of the cluster: Kubernetes checks the person's role, and a small program
 then adds the project's name to each query, which nothing in the query can take
-away.
+away. That program is not in this distribution yet: its image is private.
 
 A second collector, apart from the one for the logs, takes the metrics and the
 traces of the projects' apps. It refuses a request without a token that was signed
