@@ -60,6 +60,11 @@ import (
 //   - TemporalNamespace, the project's namespace on the cluster's Temporal
 //     (Capabilities.temporal), which names nothing outside the project. It is
 //     the same on a cluster without it as a HolosAgent.
+//   - ServiceMonitor, PodMonitor and PrometheusRule, by which the cluster's
+//     Prometheus of the projects (Monitoring.projects) reads the claim's own pods
+//     and runs its rules. None reaches past the project, and what may be in one is
+//     held by the rules of the capability telemetry (components/prometheus-projects),
+//     which hold Argo CD too.
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
 //     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
@@ -99,6 +104,9 @@ import (
 	NetworkPolicy: group:           "networking.k8s.io"
 	HolosAgent: group:              "console.holos.run"
 	TemporalNamespace: group:       "capabilities.holos.run"
+	ServiceMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
+	PodMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
+	PrometheusRule: {group: "monitoring.coreos.com", capability: "telemetry"}
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 	WorkerDeployment: {group: "temporal.io", capability: "temporal"}

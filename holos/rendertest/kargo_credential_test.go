@@ -29,6 +29,7 @@ var nameOnly = map[string]bool{
 	"PrometheusRule":            true,
 	"Role":                      true,
 	"RoleBinding":               true,
+	"ScrapeConfig":              true,
 	"ValidatingAdmissionPolicy": true,
 }
 

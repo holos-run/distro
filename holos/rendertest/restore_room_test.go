@@ -47,7 +47,7 @@ func TestRestoreRoom(t *testing.T) {
 	}
 	for k, want := range map[string]string{
 		"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
-		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10",
+		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/servicemonitors.monitoring.coreos.com": "5",
 	} {
 		if hard[k] != want {
 			t.Fatalf("the quota's %s is %q, want %s", k, hard[k], want)

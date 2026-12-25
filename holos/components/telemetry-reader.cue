@@ -69,6 +69,13 @@ TelemetryReader: {
 		}
 	}
 
+	if Monitoring.projects.enabled {
+		stores: metrics: {
+			url:  "https://\(Monitoring.projects.host):\(Monitoring.projects.port)"
+			kept: "\(Cluster.monitoring.projects.retentionDays) days"
+		}
+	}
+
 	// keys is the ConfigMap of the public keys, beside the collector. The render
 	// has it with no data, which the reader writes.
 	keys: {
@@ -107,10 +114,18 @@ TelemetryReader: {
 	// that offers it (HolosAPI.capabilities), unless the cluster says its own.
 	capability: "telemetry"
 	spec: {
-		let Description = "Read the logs of a project's own apps with kubectl, also of one that no longer runs. The metrics and the traces come later."
-		displayName:  *"Telemetry" | string
-		description:  *Description | string
-		category:     *"operations" | string
+		let Description = [
+			if stores.metrics != _|_ {"Read the logs and the metrics of a project's own apps with kubectl, and have an app's own metrics collected. The traces come later."},
+			"Read the logs of a project's own apps with kubectl, also of one that no longer runs. The metrics and the traces come later.",
+		][0]
+		displayName: *"Telemetry" | string
+		description: *Description | string
+		category:    *"operations" | string
+		// What a project may write is admitted by the rules of
+		// components/prometheus-projects.
+		if stores.metrics != _|_ {
+			resources: [for R in Monitoring.projects.kinds {group: Monitoring.projects.group, resource: R}]
+		}
 		instructions: *"""
 			---
 			name: \(capability)
@@ -176,6 +191,23 @@ TelemetryReader: {
 
 			- The query is [PromQL](https://prometheus.io/docs/prometheus/latest/querying/basics/), encoded for a URL. `api/v1/query_range` takes `start`, `end` and `step` too, and `api/v1/label/__name__/values` lists the names.
 			- Do not filter on the project. The platform does it.
+			- What the platform measures is there for every project: `container_*` and `kube_*` for its pods, `atenet_router_route_duration_seconds_*` and `ate_actor_*` for its apps on Agent Substrate, by `service_name`, and `agentgateway_*` for its use of models.
+			- An app on Agent Substrate sends its own metrics with an OpenTelemetry library, which finds the address and needs no setup. A name gets `_` for each dot, and the unit and `_total` at its end.
+			- An ordinary pod's own metrics are read when the project has a `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator:
+
+			```yaml
+			apiVersion: monitoring.coreos.com/v1
+			kind: PodMonitor
+			metadata: {name: web, namespace: my-project}
+			spec:
+			  selector: {matchLabels: {app: web}}
+			  podMetricsEndpoints:
+			    - {port: metrics, path: /metrics, followRedirects: false}
+			```
+
+			- `port` is the name of the container's port. `followRedirects: false` is required. A refusal names a field that a project may not set. Ask for `up` after two minutes: 1 says that the pod answers.
+			- A `PrometheusRule` records what is often asked, over the project's own metrics. Each group needs a `limit`, such as 100. Nobody is told of its alerts yet: ask for `ALERTS`.
+			- `kubectl describe resourcequota` shows how many of each the project may have.
 			- The metrics are kept for KEPT. Those from before the project was claimed can still show.
 			"""
 		traces:  """

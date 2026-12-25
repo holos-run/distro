@@ -249,7 +249,8 @@ an app with an OpenTelemetry library sends with no setup:
   can still send.
 - A workload that ran before the cluster had the gateway may send at once. It gets the
   variables when its containers start anew, as after a change of its spec.
-- What becomes of the records is in `holos/README.md`, Sending metrics and traces.
+- The metrics are kept for the project, with those that the platform measures of the
+  workload ([Metrics of a project](project-metrics.md)). The traces are not kept yet.
 
 **When it does not work:**
 
@@ -710,6 +711,10 @@ A project's owners and editors run its workers with `WorkerDeployment`
 in Git. Each change of its pod template starts a new version beside the old one. New runs
 go to it, and the runs that are open finish on the old one, whose pods then go. The
 instructions of the capability have a whole worker in Go.
+
+In a project that is claimed in the console, only an owner writes a `WorkerDeployment` with
+`kubectl`, as with each kind that such a project may keep in Git. The refusal of an editor
+begins with `pairing:`. In a project that is claimed in Git, an editor may write it too.
 
 **What a project may write** is in
 `holos/components/temporal-worker-controller/projects.cue`, and the refusal names the field:

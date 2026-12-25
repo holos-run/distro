@@ -18,8 +18,12 @@ import "list"
 //     another's server. It is in the mesh where projects may run workloads (Capabilities,
 //     components/substrate), and is no caller elsewhere.
 //
+//   - metrics is the Prometheus of the projects (Monitoring.projects), which
+//     scrapes the pods that a project's own monitors select, on any port, since
+//     the project says which. A monitor reaches no other project's pods.
+//
 // The ingress gateway is let in at a claim's sign-in proxy (ClaimRoute,
-// components/project.cue). The platform's Prometheus reads no project. A service
+// components/project.cue). The platform's own Prometheus reads no project. A service
 // added later that calls into projects joins the mesh with its pod alone and gets
 // a rule here, or beside the server that expects it.
 ProjectCallers: {
@@ -36,9 +40,14 @@ ProjectCallers: {
 		principal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
 	}
 
+	metrics: {
+		enabled:   Monitoring.projects.enabled
+		principal: Monitoring.projects.principal
+	}
+
 	// others is the one policy that closes a project to every other namespace: an
-	// ALLOW with no selector that names the namespace itself, so Istio refuses
-	// each caller that no other ALLOW on the pod names. ztunnel enforces it in
+	// ALLOW with no selector that names the namespace itself, and metrics where the
+	// cluster has it, so Istio refuses each caller that no other ALLOW on the pod names. ztunnel enforces it in
 	// front of the pod. A caller outside the mesh has no identity and is refused
 	// too; the kubelet's probes are not. Each project's namespace has it from the
 	// start: a claim's from components/project, a console project's from its
@@ -56,7 +65,10 @@ ProjectCallers: {
 			let Namespace = namespace
 			out: {
 				action: "ALLOW"
-				rules: [{from: [{source: namespaces: [Namespace]}]}]
+				rules: [
+					{from: [{source: namespaces: [Namespace]}]},
+					if metrics.enabled {from: [{source: principals: [metrics.principal]}]},
+				]
 			}
 		}
 		#Watched: {

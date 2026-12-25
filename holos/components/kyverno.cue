@@ -58,8 +58,8 @@ Kyverno: {
 	let P = Cluster.pins.kyverno
 	if P != _|_ {
 		version: P.version
-		chart: version:    P.chart.version
-		image: tag:        "v\(version)@\(P.digest)"
-		preImage: tag:     "v\(version)@\(P.pre)"
+		chart: version: P.chart.version
+		image: tag:     "v\(version)@\(P.digest)"
+		preImage: tag:  "v\(version)@\(P.pre)"
 	}
 }

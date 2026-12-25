@@ -253,6 +253,10 @@ func TestProductionRules(t *testing.T) {
 			// With a token of a ServiceAccount of the project, and of another project.
 			call(t, "POST", objectPath(o, false), o, account("prod", "web"), c.refuse, false)
 			call(t, "POST", objectPath(o, false), o, account("test", "web"), c.refuse, false)
+			// A form of the console, which writes as the person.
+			form := owner
+			form.extra = map[string]string{"delegated.holos.run/project": "prod", "delegated.holos.run/kind": strings.ToLower(o["kind"].(string)) + "s"}
+			call(t, "POST", objectPath(o, false), o, form, c.refuse, false)
 			// The platform team's way in.
 			call(t, "POST", objectPath(o, false), o, siteOwner, "", false)
 		})
