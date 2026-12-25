@@ -6,7 +6,7 @@ metadata:
 spec:
     accessLogging:
         - providers:
-            - name: public-gateway-log
+            - name: request-log
     targetRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway

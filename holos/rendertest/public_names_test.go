@@ -185,8 +185,8 @@ func TestPublicNames(t *testing.T) {
 
 // TestPublicUploadName checks the upload name: a listener of the second
 // Gateway for the Holos API's namespace alone, the client's address from the
-// PROXY protocol header, a request log that has the address and not the path,
-// which holds an upload's secret, and the policy on addresses.
+// PROXY protocol header, a request log that has the address, and the policy on
+// addresses. That the log has no upload's secret is TestRequestLogPath's.
 func TestPublicUploadName(t *testing.T) {
 	const host = "upload." + publicDomain
 	for _, tc := range []struct {
@@ -226,15 +226,11 @@ func TestPublicUploadName(t *testing.T) {
 			}
 
 			logging, _ := dig(findKind(t, objs, "Telemetry", "public"), "spec", "accessLogging").([]any)
-			if len(logging) != 1 || !strings.Contains(fmt.Sprint(logging[0]), "public-gateway-log") {
-				t.Errorf("the second Gateway logs with %v", logging)
+			if len(logging) != 1 || !strings.Contains(fmt.Sprint(logging[0]), requestLog) || dig(logging[0], "filter") != nil {
+				t.Errorf("the second Gateway logs with %v, want each request", logging)
 			}
-			mesh, _ := dig(findKind(t, objs, "ConfigMap", "istio"), "data", "mesh").(string)
-			if !strings.Contains(mesh, "name: public-gateway-log") || !strings.Contains(mesh, "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%") {
-				t.Errorf("the mesh has no request log with the client's address:\n%s", mesh)
-			}
-			if strings.Contains(strings.ToUpper(mesh), "PATH)") {
-				t.Errorf("the request log has the path, which holds an upload's secret:\n%s", mesh)
+			if tdig(requestLogFields(t, objs), "source") != "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%" {
+				t.Error("the request log has no client's address")
 			}
 
 			var policy map[string]any

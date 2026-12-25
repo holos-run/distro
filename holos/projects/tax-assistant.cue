@@ -18,22 +18,18 @@ projects: "tax-assistant": {
 		"priya.raman@bank.internal": _
 		"lee.chen@bank.internal":    _
 	}
-	// The Claude agent of its developers is a stack of the Holos API
-	// (docs/claude-agent-stack.md). Opting in lets holos-api's ServiceAccount
-	// get, create and update every Secret in the namespace, as on every claim
-	// that opts in (holos-api-project-secrets, components/project).
-	holosAPI: true
 	// priya.raman's Coder workspace runs here (components/coder.cue): its
 	// pod requests about 2.35 CPUs and 13.25 GiB and limits about 18.5 GiB,
 	// so one workspace fits beside the claim's other pods, under the cap
 	// marina raises for it (clusters.cue).
-	// Claude agents, made through the Holos API's Claude kinds
-	// (docs/claude-agent-stack.md), work its developers' items: kagent
+	// Claude agents, objects of its own (docs/item-agent.md), work its
+	// developers' items: kagent
 	// watches the namespace and admits its owners and editors to them. Their
 	// actors run on the microVM class, as choria's do: marina's gVisor
 	// workers take more than half a node, so a claim's copy of that pool
 	// would not fit (Kagent.pools, components/kagent.cue). Nothing else of the
-	// claim reads the class: holos-api's actors run on holos-api's own pool.
+	// claim reads the class: its workloads run on the pool that holos-api's actors
+	// run on.
 	kagent: true
 	runtime: {name: "substrate", sandboxClass: "microvm"}
 	quota: {

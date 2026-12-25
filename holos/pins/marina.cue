@@ -55,7 +55,10 @@ pins: marina: {
 
 	cilium: version: "1.20.4"
 
-	cloudNativePG: chart: "0.29.1"
+	cloudNativePG: {
+		chart:      "0.29.1"
+		postgresql: "18.6-system-trixie"
+	}
 
 	// Coder v2.39.7, the release GitHub marks latest on 2026-12-15, its
 	// stable channel, from Coder's own image. The workspace's dev container
@@ -155,24 +158,25 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#5:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#7:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
 	// group-to-namespace authorizer, which authorizer turns on, the check that
-	// holds an Agent whose harness does not declare approval, and the list of
-	// namespaces that changes while the controller runs, which liveNamespaces
-	// turns on (docs/forks.md). Published by run 51620264658. v1.0.2 changes no
+	// holds an Agent whose harness does not declare approval or the tool list
+	// that it needs, and the list of namespaces that changes while the
+	// controller runs, which liveNamespaces turns on (docs/forks.md). Published
+	// by run 51674736917. v1.0.2 changes no
 	// Go harness, so upstream stays on v1.0.1's images.
 	kagent: {
-		commit:  "7eaadfd08f85475ca6c0ea787c06ea0ee14343ab"
-		version: "0.0.0-holos.20261224.7eaadfd"
+		commit:  "ffecd513861885a7fffcf49f9287eccb33cf8320"
+		version: "0.0.0-holos.20261224.ffecd51"
 		charts: {
-			crds:   "sha256:f93db1ac5bc487182672549990cf0f2fb5d4025400a398be67b1385b895b99bb"
-			kagent: "sha256:efcd7e88e592b12f330b651ea3f78d5115efa1c485f5f48b69b523bc64197115"
+			crds:   "sha256:6b722b4154f9da0124dfc267a67f88bf404e7f7092c5f5dc68d669a41ef96291"
+			kagent: "sha256:6ad92ac0dc43e00b93d26722c1fcefea7a7299f7da7fd88148de1deb385af252"
 		}
 		digests: {
-			controller: "sha256:f3865ffc43ab1bded58e7ba26a952f141cace1b4c8891d86216b94af2cc479ee"
-			ui:         "sha256:136de5bd14facc313f8068fb09c1bfb8a6a3ff97c6193cfb8c7cc7d751ac1d36"
+			controller: "sha256:d9a05da359c4a049b97cdfdc28f446a0e3f6e5dc85281da1f2ab6acaf48021ad"
+			ui:         "sha256:307fceca949ac5d19ab5543a1048d05a333a60ceb4da539f81ff0cbd3fc0365c"
 		}
 		authorizer:     true
 		liveNamespaces: true
@@ -245,19 +249,7 @@ pins: marina: {
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
 	// in-the-distro), on, from its image in marina's Quay, the private
 	// organization holos-api the pin makes; config is the same commit's
-	// config/, vendored (components/holos-api, vendor.sh). From 094e710 it
-	// serves Postgres and Valkey instances through the data service graphs
-	// (managed-postgres-and-valkey-on-namespaced-graphs). From d34cc0e it
-	// serves buckets, each project's on a RustFS actor of its own
-	// (buckets-on-a-rustfs-actor-per-project). From b8a0a2b it serves layers
-	// that stacks share, each a Substrate actor beside its data services
-	// (stacks-as-ordered-layers). From df6f3b4 it serves stacks, each a
-	// Substrate actor on the layers it lists, with a host in the stacks zone.
-	// From 4d2e576 it packs a container's env into HOLOS_ENV when it passes
-	// Substrate's limit of 32, which the onyx kinds' commands eval first.
-	// Its config/ is e42ce5c's, which lets a kind be graph-backed (the
-	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
-	// need an image of e42ce5c or later (claude, below), which it runs. From
+	// config/, vendored (components/holos-api, vendor.sh). From
 	// a2351ae it publishes static sites (staticSites, below). From b50da5e it
 	// registers MCP clients and names the cluster (HolosAPI.registration).
 	// From bcad9cc it tells them which scopes to ask Keycloak for, and
@@ -286,42 +278,20 @@ pins: marina: {
 	// form of the console for the viewers of a static site. From d59bd41 it
 	// has tools for the objects of every capability, and says in a
 	// Capability's status.useMethod how the capability is used, which needs
-	// that commit's config/ and a broker from 0.28.0.
+	// that commit's config/ and a broker from 0.28.0. From d617bd0 the layers,
+	// stacks, kinds and data services are gone, with their flags, and the
+	// sign-in gate serves the static sites alone, on a port of its own
+	// (HolosAPI.gate).
 	holosAPI: {
-		config:  "d59bd41a36426fa81acaeef1d519b474af412d48"
+		config:  "d617bd00f3223ac695000a60d7c1ae72fccf4699"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "d59bd41"
-		digest:        "sha256:7b0f6878b4a0ba636fb759b5e49d53637856ac7c23af2cadc42e2f679668eeb0"
-		// The API's own Postgres and Valkey instances
-		// (HolosAPI.dataServices), each pinned here apart from any other
-		// component's.
-		postgresql: "18.6-system-trixie"
-		valkey: {
-			version: "8.1.12-alpine"
-			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
-		}
-		// The RustFS of each project's buckets (HolosAPI.buckets), the
-		// platform's RustFS release (rustfs, below) by its index digest.
-		rustfs: {
-			version: "1.0.4"
-			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
-		}
-		// The actor plane, the actors' egress and the credential provider
-		// (HolosAPI.actors).
-		actorPlane: true
-		// Layers and the platform's layer kinds (HolosAPI.layers).
-		layers: true
-		// Stacks and the platform's stack kinds (HolosAPI.stacks).
-		stacks: true
-		// The sign-in gate on the stacks zone (HolosAPI.gate).
-		gate: true
-		// The platform's Claude kinds and their graphs (HolosAPI.claude).
-		claude: true
+		version:       "d617bd0"
+		digest:        "sha256:b34f61f06bcfddcef2293513c0a0104fe721abc10ea5f9ba4421ee7bad3b80ac"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -341,9 +311,10 @@ pins: marina: {
 			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
+		// From 9232379 it opens the way to opentelemetry-gateway for each one.
 		controller: {
-			version: "f1617a4"
-			digest:  "sha256:1176669db61c7595014aba3483d0d3ae897055198459b1c346f2a4728b4bac0e"
+			version: "9232379"
+			digest:  "sha256:9726a31fe863ce8d3ad7e09a7b5505ada38cad5651237b765a609c18c6fd0756"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
@@ -361,13 +332,14 @@ pins: marina: {
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
-		// data services, above.
+		// earlier data services.
 		postgresql: "18.6-system-trixie"
 		valkey: {
 			version: "8.1.12-alpine"
 			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
 		}
-		// The store of each project's buckets: holos-api's RustFS, above.
+		// The store of each project's buckets, the platform's RustFS release (rustfs, below)
+		// by its index digest.
 		rustfs: {
 			version: "1.0.4"
 			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"

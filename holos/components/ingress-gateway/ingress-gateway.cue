@@ -132,6 +132,13 @@ holos: spec: tasks: (#ResourcesTasks & {
 					]
 				})
 			}
+
+			// The Service hands a connection to a gateway pod on the node that
+			// took it, and so does not put that node's address in place of the
+			// client's (IngressGateway.keepsClientAddress).
+			if IG.keepsClientAddress {
+				data: service: yaml.Marshal({spec: externalTrafficPolicy: "Local"})
+			}
 			data: deployment: yaml.Marshal({
 				spec: {
 					replicas: Cluster.sizing.replicas.ingressGateway
@@ -479,15 +486,24 @@ holos: spec: tasks: (#ResourcesTasks & {
 			}
 		}
 
-		// The second Gateway's request log (PublicNames.gateway.log), with the
-		// client's address, for a person to look up who sent a request.
-		if PN.open {
-			Telemetry: (PN.gateway.name): {
+		// Each Gateway's request log, with the client's address, and the ID of
+		// the request in each answer (RequestLog, components/istio.cue). The
+		// ingress Gateway logs refusals alone, so that the log stays small and
+		// holds less about people. The second Gateway is open to the internet and
+		// takes few requests, so it logs each one: who uploaded a site, and from
+		// where, is looked up there (docs/public-names.md).
+		for G in [{name: IG.name, refusals: true}, if PN.open {name: PN.gateway.name, refusals: false}] {
+			let Target = {group: "gateway.networking.k8s.io", kind: "Gateway", name: G.name}
+			Telemetry: (G.name): {
 				metadata: namespace: IG.namespace
 				spec: {
-					targetRefs: [{group: "gateway.networking.k8s.io", kind: "Gateway", name: PN.gateway.name}]
-					accessLogging: [{providers: [{name: PN.gateway.log.name}]}]
+					targetRefs: [Target]
+					accessLogging: (RequestLog.#Logging & {refusals: G.refusals}).out
 				}
+			}
+			EnvoyFilter: "\(G.name)-request-id": {
+				metadata: namespace: IG.namespace
+				spec: (RequestLog.#Answer & {target: Target}).out
 			}
 		}
 

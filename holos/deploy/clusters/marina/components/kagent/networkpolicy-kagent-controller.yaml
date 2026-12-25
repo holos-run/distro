@@ -18,15 +18,6 @@ spec:
         matchLabels:
           app: atenet-egress
     - namespaceSelector:
-        matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: In
-          values:
-          - tax-assistant
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: kagent-a2a
-    - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: caller-lookup
       podSelector:

@@ -18,8 +18,6 @@ spec:
                     - '*.tax-assistant.ate.marina.bank.internal'
                     - '*.tax-assistant.ate.marina.bank.internal:443'
                 notHosts:
-                    - stack-*
-                    - layer-*
                     - site-*
                     - workload-*
                     - capability-*

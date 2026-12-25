@@ -13,7 +13,7 @@ import "strings"
 // two providers that share any of them.
 #Platform: {
 	// gateway is the provider's own listener on the ingress Gateway, and its
-	// zone, <zone>.<ingress domain>, such as stacks for holos-api. The zone's
+	// zone, <zone>.<ingress domain>, such as workloads for the capabilities' controller. The zone's
 	// label is reserved, so no claim takes it.
 	gateway?: {
 		listener!: #DNSLabel

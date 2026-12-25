@@ -32,6 +32,26 @@ spec:
               resources:
                 - holosagents
             - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clusters
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - databaseroles
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'

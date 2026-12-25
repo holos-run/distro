@@ -19,17 +19,6 @@ spec:
       || (request.resource.group == ''argoproj.io'' && request.resource.resource in
       ["appprojects"]) || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
       in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
-      && request.resource.resource in ["listenersets","httproutes"]))) || (((request.operation
-      == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
-      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''api.holos.run'') && !((request.resource.group == '''' && request.resource.resource
-      in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
-      && request.resource.resource in ["networkpolicies"]) || (request.resource.group
-      == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"])
-      || (request.resource.group == ''argoproj.io'' && request.resource.resource in
-      ["appprojects"]) || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
-      in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
       && request.resource.resource in ["listenersets","httproutes"]))))'
     name: not-an-app-child
   matchConstraints:
@@ -580,7 +569,7 @@ spec:
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
-      k.group + ''/'' + k.kind) == ["apps/Deployment","capabilities.holos.run/TemporalNamespace","console.holos.run/HolosAgent","capabilities.holos.run/Workload","capabilities.holos.run/Database","capabilities.holos.run/Cache","capabilities.holos.run/Bucket","capabilities.holos.run/SearchIndex","capabilities.holos.run/ModelAccess"]
+      k.group + ''/'' + k.kind) == ["apps/Deployment","capabilities.holos.run/TemporalNamespace","console.holos.run/HolosAgent","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole","capabilities.holos.run/Workload","capabilities.holos.run/Database","capabilities.holos.run/Cache","capabilities.holos.run/Bucket","capabilities.holos.run/SearchIndex","capabilities.holos.run/ModelAccess"]
       && [''roles'', ''destinationServiceAccounts''].all(f, !(f in object.spec)))))
       || (variables.ns == ''ate-system'' && (request.resource.group == ''substrate.holos.run''
       && request.resource.resource == ''atespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')

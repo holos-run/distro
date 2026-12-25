@@ -27,6 +27,22 @@ spec:
                 - CREATE
               resources:
                 - holosagents
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - clusters
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - databaseroles
     paramRef:
         name: project
         parameterNotFoundAction: Deny

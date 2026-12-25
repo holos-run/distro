@@ -194,46 +194,13 @@ claimQuotaFigures: {
 	}
 }
 
-// claimHolosAPI checks each claim that opts in to the Holos API's stacks
-// (#Project.holosAPI) against each cluster the claim lands on, by cluster
-// and then project name, as claimSandboxClasses checks a sandbox class: the
-// claim's name, and otherwise also a sentence
-// naming the claim, the cluster and what is wrong. It needs substrate and
-// substrate-shim, which give a claim an atespace, holos-api, and the claims'
-// atespaces made by Atespace records alone (holosController.atespacesOnly),
-// since only the record names holos-api as editor: the older hook Job
-// replaces a policy that disagrees with it and knows nothing of holos-api.
-// The project component folds the entry into the claim's name
-// (components/project).
-claimHolosAPI: {
-	for CLUSTER, PROJECTS in clusterProjects {
-		(CLUSTER): {
-			for NAME, P in PROJECTS {
-				let C = clusters[CLUSTER]
-				let MISSING = [for X in ["substrate", "substrate-shim", "holos-api"] if !list.Contains(C.components, X) {X}]
-				let ONLY = [if C.pins.holosController.atespacesOnly != _|_ {C.pins.holosController.atespacesOnly}, false][0]
-				let PROBLEMS = [
-					if len(MISSING) > 0 {"cluster \(CLUSTER) does not take \(strings.Join(MISSING, ", "))"},
-					if !ONLY {"cluster \(CLUSTER) does not set holosController.atespacesOnly"},
-				]
-				(NAME): NAME
-				if P.holosAPI && len(PROBLEMS) > 0 {
-					(NAME): "claim \(NAME) opts in to the Holos API, which needs Substrate, the shim and holos-api on each of its clusters, with the claims' atespaces made by Atespace records alone: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
-				}
-			}
-		}
-	}
-}
-
 // claimKagent checks each claim that opts in to kagent's agents
-// (#Project.kagent) against each cluster the claim lands on, as claimHolosAPI
-// does: the claim's name, and otherwise also a sentence naming the claim, the
+// (#Project.kagent) against each cluster the claim lands on, as claimSandboxClasses
+// checks a sandbox class: the claim's name, and otherwise also a sentence naming the claim, the
 // cluster and what is wrong. It needs kagent on the cluster, with the
 // authorizer its pin carries (pins.kagent.authorizer), since without it every
-// user kagent admits may use every agent in every watched namespace, and the
-// claim's opt-in to the Holos API (#Project.holosAPI), through which its
-// agents are made. The project component folds the entry into the claim's name
-// (components/project).
+// user kagent admits may use every agent in every watched namespace. The project
+// component folds the entry into the claim's name (components/project).
 claimKagent: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): {
@@ -243,11 +210,10 @@ claimKagent: {
 				let PROBLEMS = [
 					if !list.Contains(C.components, "kagent") {"cluster \(CLUSTER) does not take kagent"},
 					if list.Contains(C.components, "kagent") && !AUTHORIZER {"cluster \(CLUSTER) pins no kagent with the authorizer"},
-					if !P.holosAPI {"the claim does not opt in to the Holos API (holosAPI)"},
 				]
 				(NAME): NAME
 				if P.kagent && len(PROBLEMS) > 0 {
-					(NAME): "claim \(NAME) opts in to kagent, which needs kagent with its authorizer on each of its clusters and the claim's opt-in to the Holos API: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
+					(NAME): "claim \(NAME) opts in to kagent, which needs kagent with its authorizer on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
 				}
 			}
 		}
@@ -256,7 +222,7 @@ claimKagent: {
 
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
-// claimHolosAPI checks the Holos API: the claim's name where the cluster
+// claimKagent checks kagent: the claim's name where the cluster
 // takes temporal and the name fits, and otherwise also a sentence naming the
 // claim, the cluster and what is wrong, which conflicts with the name and fails
 // cue vet. It needs:

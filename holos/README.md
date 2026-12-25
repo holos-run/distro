@@ -1493,6 +1493,10 @@ The project comes from what an app cannot write:
   gateway's, from the line's own `holos.project`. A service goes on that list
   when it fills the field from the caller's token and prints nothing else that
   a caller could shape into a line.
+- In the ingress Gateway's namespace, from the host that was called, where it is
+  in a project's own zone (`Monitoring.logs.gateway`). Only the platform gives
+  out those names, and the line says who was refused at that project and at no
+  other. A line about any other host is the platform's.
 - Anywhere else, from the namespace, when the namespace is a claimed project's.
 
 A record that matches none of them has no project, so a mistake hides a line
@@ -1650,6 +1654,10 @@ as root and has every project's log, and a flood of metrics must not stop it.
 - **The keys.** Its pods start when `telemetry-reader` has written the ConfigMap
   `token-keys`, and it reads the keys again when they change.
 
+A `Workload` needs nothing for this: Agent Substrate puts its token on each request, and
+its containers have the address in the standard variables
+([Workloads on Agent Substrate](../docs/project-capabilities.md#workloads-on-agent-substrate)).
+
 An ordinary pod gets a token for the door from a projected volume. The kubelet
 replaces the token before it expires, and OpenTelemetry's libraries take a header
 as fixed text. So a small collector beside the app reads the file, and the app
@@ -1719,10 +1727,9 @@ spec:
 - **An agent that does not name it** answers as before. The door refuses its records
   with 401 and logs a warning for each request.
 - **An agent that names it where there is no such policy** does not become ready.
-- **Not covered:** the agents of the Claude agent stack
-  ([docs/claude-agent-stack.md](../docs/claude-agent-stack.md)), whose graph makes a
-  harness of its own, and a harness that a project makes. A project's harness can take
-  the same four variables.
+- **Not covered:** a harness that a project makes, such as the one of the agent that works items
+  ([docs/item-agent.md](../docs/item-agent.md)). It can take the same four
+  variables.
 
 #### Bumping the logs
 
@@ -2456,10 +2463,19 @@ workload's mesh identity is
   `istio.io/ingress-use-waypoint` through the Service's waypoint. It was
   turned on for the platform authenticator, which in the end runs on a Gateway of
   its own and needs no waypoint, so nothing relies on it yet.
-- The mesh configuration lists one extension provider,
-  `seabank-authenticator`: ext_authz over gRPC to
+- The mesh configuration lists two extension providers.
+  `seabank-authenticator` is ext_authz over gRPC to
   `seabank-authenticator.seabank-authenticator.svc.cluster.local:9000`,
-  two seconds, not failing open (holos-authenticator, below).
+  two seconds, not failing open (holos-authenticator, below). `request-log`
+  is the log of requests (Refusals, under The ingress gateway, below).
+- **At each Istio upgrade, check the request ID.** `EnvoyFilter`s put it in the
+  gateways' answers, and name parts of Envoy's configuration that an upgrade can
+  change. Istio then drops the change without an error. Call any host of the
+  cluster and look for `x-request-id` in the answer:
+
+  ```bash
+  curl -sSI https://argocd.<ingress domain>/ | grep -i x-request-id
+  ```
 - A namespace joins the mesh with the label
   `istio.io/dataplane-mode=ambient` (`Istio.ambient`). Substrate's
   namespaces stay out: their port-scoped NetworkPolicies would have to admit
@@ -2578,9 +2594,8 @@ is `hostPort` (Variants, above).
 - **Providers' listeners.** One for each deployment provider the cluster
   enables with a zone of its own, from the provider's `#Platform.gateway`
   (`IngressGateway.providerZones`, `components/ingress.cue`), with a
-  certificate of its own: on a cluster with holos-api, `stacks` for
-  `*.stacks.<ingressDomain>` (holos-api, below). It accepts only
-  `HTTPRoute`s from the provider's namespace. `app` stays a name no claim may
+  certificate of its own. It accepts only `HTTPRoute`s from the provider's
+  namespace. No provider has one now. `app` stays a name no claim may
   take, as `ate` is.
 - **Claims' zones.** On a cluster with a claim, the Gateway sets
   `allowedListeners` to its own namespace, and each claim adds an HTTPS
@@ -2598,6 +2613,57 @@ is `hostPort` (Variants, above).
   `istio-ingress/ingress-gateway`, whose `deployment` key istiod merges into
   the Deployment it generates: two replicas spread across nodes, so draining
   a worker does not drop the gateway.
+- **The client's address.** With `ingress.loadBalancer.keepsClientAddress` the
+  gateway's Service has `externalTrafficPolicy: Local`, and the gateway sees the
+  address that the network brought. Without it, it sees the address of the node
+  that took the connection, unless a gateway pod runs on that node. A rule on
+  an address at the gateway needs the setting, and the render fails without it
+  (`IngressGateway.addressRules`).
+  - The gateway adds the address at the end of `X-Forwarded-For`, and sets
+    `X-Envoy-External-Address`, over what the client sent. What stands before
+    the last entry of the first is the client's word.
+  - Only a node with a gateway pod that is ready answers for the address. When
+    that pod goes, such as at an Istio upgrade or a drain, new connections can be
+    refused for about 4 seconds, until another node answers. Without the setting
+    there is no such gap. A shorter `l2announcements.leaseRetryPeriod` of Cilium
+    makes it less, and costs calls to the API server from every node.
+  - Pods and nodes of the cluster still reach the gateway from every node.
+  - Two clients that reach the network from one address cannot be told apart,
+    and only one of them may get an answer. On hosts of an EVPN fabric that all
+    have the same gateway address, a host's own calls work only while the node
+    that answers runs on that host. Call from the host's own address there.
+- **A `DENY` here names what it leaves alone.** The listeners `ate` and `k8s`
+  pass TLS through, so Istio cannot read a host, a path or a method there. It
+  drops those from a `DENY`, and what is left refuses every connection to the
+  Kubernetes API's name and to the Substrate shim's. Istio warns, and accepts
+  the policy. So each rule of a `DENY` on this Gateway has the condition
+  `IngressGateway.passedThrough`, which leaves out those names by
+  `connection.sni`. A condition on the names that are refused is not enough: a
+  client can write one name in TLS and another in the request. Tried on a local
+  cluster with 1.32.2.
+- **Refusals.** The gateway logs a request that a policy refused, and no other,
+  as one line of JSON on its standard output (`RequestLog`,
+  `components/istio.cue`): `time`, `requestID`, the client's address in
+  `source`, `host`, `method`, `path` without its query, `status`, and in
+  `reason` the policy that refused. It holds no query, no `Authorization` and no
+  cookie, since a sign-in callback has a code in its query. `matched_policy[none]` says that no `ALLOW`
+  matched. The gateway makes the request ID, over one that the client sent, and
+  each proxy behind it keeps it. Every answer has it in `X-Request-Id`, and the
+  page or the text of a refusal shows it. To find a refusal by its ID:
+
+  ```bash
+  kubectl -n istio-ingress logs -l gateway.networking.k8s.io/gateway-name=ingress --tail=-1 --prefix=false | grep <request ID>
+  ```
+
+  On a cluster that keeps its logs, a refusal at a project's own names is that
+  project's record, and its owners and editors can read it (Logs, above). The
+  second Gateway logs every request ([Read the request
+  log](../docs/public-names.md#5-read-the-request-log)).
+
+  A waypoint has the same log when a `Telemetry` in its namespace names the
+  provider, with `RequestLog.#Logging`. It has the caller's identity in
+  `caller`. A `Telemetry` for the GatewayClass `istio-waypoint` has no effect on
+  1.32.2, and an `EnvoyFilter` for it, with `RequestLog.#Answer`, has.
 - `istio-ingress` is not in ambient: the gateway is its own mesh proxy and
   reaches an ambient workload over HBONE through the workload's ztunnel.
 
@@ -3909,8 +3975,7 @@ takes this path:
   in-cluster host, `k8s-holos-api.seabank-authenticator.svc`, on port 8446,
   with its `Certificate`, `Service`, listener, `NetworkPolicy` and `DENY`
   `AuthorizationPolicy`, as the Secrets Manager's. The Holos API writes the
-  records a request names, an Organization, a Layer, a Stack, a Bucket, a
-  PostgresInstance or a ValkeyInstance, through it as the request's caller
+  records a request names, an Organization or a StaticSite, through it as the request's caller
   (`--kubernetes-backend-url`): it presents the caller's own access token,
   whose `aud` is `holos-api`, and the Backend names the person as kubectl's
   does, `oidc:<email>` and `oidc:<group>`, with `requirePrefix`. It stamps
@@ -6144,8 +6209,8 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   acts with its rights, so the chart's `ClusterRole`s, which read and write
   Secrets and ConfigMaps in every namespace, would be theirs. The platform's
   Agents, Harnesses, ModelConfigs, Secrets and placeholder pool are in
-  `kagent`; a claim's are in its namespace, made by the Holos API's Claude
-  kinds (`docs/claude-agent-stack.md`), on the claim's own worker pool
+  `kagent`; a claim's are in its namespace, made by its owners and editors
+  (`docs/item-agent.md` is an example), on the claim's own worker pool
   (`Kagent.pools`). Where any claim opts in, as tax-assistant does on
   marina, only the platform's owners and those claims' owners and editors may
   log in, the authorizer gives each claim's groups its namespace alone, and
@@ -6210,6 +6275,7 @@ Harnesses: entries: acme: {
 	command: ["/acme"]
 	modelFormats: ["openai"]
 	approval: false
+	toolList: false
 	memory:   false
 	projects: ["tax-assistant"]
 }
@@ -6221,6 +6287,7 @@ Harnesses: entries: acme: {
 | `image`, `command` | Its image, by digest, and its entrypoint. A `byo` entry needs both; the others take the release that the cluster pins (`Kagent.harnessImages`) |
 | `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
 | `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
+| `toolList` | Whether it gives an agent only the tools that a template lists, where the template lists some of a server's tools |
 | `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
 | `projects` | Who may use it: `"all"`, the default, or a list of projects |
 | `default` | Whether the instructions and the console offer it first. Exactly one entry does |
@@ -6230,7 +6297,7 @@ Harnesses: entries: acme: {
 the gateway has a model that it can use.
 
 - **What a harness can do is declared.** kagent's `Harness` has no field for the
-  formats, approval and memory, so the render writes them as annotations of
+  formats, approval, the tool list and memory, so the render writes them as annotations of
   `harnesses.holos.run`.
 - **Approval is given or the agent does not start.** Our build of kagent leaves
   an `Agent` with a `requireApproval` tool not ready, with the reason
@@ -6240,6 +6307,24 @@ the gateway has a model that it can use.
   commit with the check, as marina's does. kagent does not test the image, so set `approval: true`
   only for an image that somebody has seen wait. The harnesses that the demo's
   Claude kinds make declare nothing.
+- **A tool list holds or the agent does not start.** An `Agent` that lists tools of
+  a server is held in the same way, where its harness does not declare
+  `toolList`. `claude` does not, since it gives the agent the whole server. The
+  message names the server and says what to do: list no tools, or choose a harness
+  that declares it. Every list counts, also one that names all the tools of the
+  server, since the server can add one later. This holds on a cluster whose
+  `pins.kagent` names a commit with
+  [holos-run/kagent#7](https://github.com/holos-run/kagent/pull/7), as marina's does. A project's
+  own Harness cannot declare it, so an agent on it cannot list tools.
+- **Neither holds for the agent's shell.** An agent can run commands, and they
+  reach the tool server's address too. A list and an approval keep the model to its
+  tools, and do not stop code that it wrote. A tool that no agent may use has to be
+  refused by the server.
+- **A `byo` image must be ready within 30 seconds**, at each wake-up and not only at the
+  first one: a snapshot keeps `/data` and no memory, so the container starts again for
+  the first message after a pause. When it is late, the session's actor counts as
+  crashed and takes no message until the session is reverted. For Python, compile
+  the bytecode in the image and leave out packages that the agent does not use.
 - **A project cannot change the platform's entries.** The policy
   `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
   but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who
@@ -7022,8 +7107,7 @@ that no release promises: the first fields of each line of an export, and the ta
 holos-api (the private holos-run/holos-api) is the Holos API server: ConnectRPC,
 gRPC, gRPC-Web and MCP at `https://holos-api.<ingress domain>` (the Holos_API
 planning project). It is a deployment provider of its own, `holosAPI`
-(`components/providers.cue`), with its own namespace `holos-api`, its zone `*.stacks.<ingress domain>` on
-the ingress Gateway's listener `stacks` with its own wildcard certificate,
+(`components/providers.cue`), with its own namespace `holos-api`,
 its SPIFFE ID on the Substrate router's allowed list, its login audience
 `holos-api` and its own Keycloak clients. `HolosAPI`
 (`components/holos-api.cue`) holds the names; the `holos-api` component, which
@@ -7038,8 +7122,12 @@ audience `holos-api` to its tokens. An MCP client gets `holos-api-mcp` by
 registering itself: routes of the component send Keycloak's registration
 endpoint to the server, which gives everyone that one client (`HolosAPI.registration`). Where it runs, every claim's owners,
 editors and viewers get the API role of the same rank in the claim's
-namespace, capped at the claim's ownerAccess, and a claim that sets
-`holosAPI: true` makes holos-api editor of its atespace.
+namespace, capped at the claim's ownerAccess.
+
+A project gets a database, a bucket, a workload or a preview with an object of its
+own ([docs/project-capabilities.md](../docs/project-capabilities.md)), which the
+connector's tools make too. holos-api runs nothing for those. It runs the static
+sites alone.
 
 It is behind the cluster's pin, `holosAPI` (`pins/marina.cue`). A pin with
 `enabled: false` renders only the private Quay organization `holos-api`,
@@ -7061,162 +7149,52 @@ its repository and its push robot, whose credential is the Secret
    imagePullSecret. The Organization reports not Ready until the
    `holos-api` Application has synced the grant for it.
 
-Buckets (`HolosAPI.buckets`) are on where the pin enables holos-api, the
-cluster runs Substrate and the pin sets `holosAPI.rustfs`, the tag and index
-digest of `docker.io/rustfs/rustfs`, whose tag must be the platform's own
-RustFS release (`rustfs.version`). Each project's buckets are in a RustFS
-actor of its own in the project's atespace, which the server makes through
-Substrate's Control API, with a projected token of the API's audience, and
-reaches through Substrate's router, with its pod certificate. A claim that
-sets `holosAPI: true` binds the ClusterRole `holos-api-project-secrets` to
-the server in its namespace, where it writes each bucket's connection
-Secret. The endpoint that Secret names is
-`https://s3-<project>.stacks.<ingress domain>`, in the provider's zone, so a
-stack may not be named `s3` or start with `s3-`. The actor plane answers
-it, below; without it nothing does.
-
-The actor plane, the actors' egress and the credential provider
-(`HolosAPI.actors`) are on where buckets are and the pin sets
-`holosAPI.actorPlane: true`, which says the image serves them:
-
-- **In-project names.** The server keeps a Service in `holos-api` for each
-  actor that serves others in its project, `<actor>-<project>`, selecting
-  its own pods on the actor plane's port, 8081, so an actor reaches it at
-  `http://<actor>-<project>.holos-api.svc.<cluster domain>`. The plane
-  forwards a request on that name through Substrate's router only when it
-  carries the sender's actor JWT, which the egress gateway sets on the
-  name's own egress rule, and the sender is of the same project. The
-  Services are the server's, not the render's.
-- **The bucket endpoint.** An HTTPRoute on the stacks zone's listener for
-  `s3-<claim>` of each claim that sets `holosAPI: true`, to the plane's
-  Service `holos-api-actors`, which forwards it to the claim's RustFS; RustFS
-  checks the S3 signature. It is for people and pods outside Substrate;
-  actors use the in-project name, `rustfs-<project>`.
-- **Egress.** The server writes each actor's Substrate egress policy from
-  its kind: passthrough for the allow list, an intercepted https rule for
-  each credential's host, and a rule for each in-project name it reaches.
-  An actor with a credential mounts the egress gateway's trust bundle,
-  with `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and their kin set.
-- **Credentials.** The server is a credential provider of the egress
-  gateway, `holos-api`, at `holos-api-credentials.holos-api.svc:8443`, gRPC
-  over mutual TLS with a servicedns certificate, beside the bundled one
-  (`components/substrate`). It gives each credential to the
-  gateway alone, for an actor of the credential URI's project whose egress
-  policy sends it to the credential's one host and header and has held
-  that version for 30 seconds, and only to the projects the cluster lists
-  for it. Each credential is a platform secret the cluster lists in
-  `providers.holosAPI.credentials` (`clusters.cue`) with those projects,
-  copied into `holos-api` as `credential-<name>` by an ExternalSecret.
-- **Who reaches the ports.** Ports 8081 and 8443 are reachable from
-  anywhere in the cluster: no policy narrows them, since the egress
-  gateway serves every actor and is not put in the mesh for
-  holos-api. The protection is the actor JWT check on 8081 and the exact
-  mutual TLS identity of the egress gateway on 8443.
-
-Layers that stacks share (`HolosAPI.layers`) are on where the actor plane is
-and the pin sets `holosAPI.layers: true`, which says the image serves them:
-
-- **The server.** `--serve-layers`, and `--layer-image-registry` with the
-  prefixes a layer's images may come from, `ghcr.io/holos-run/` and
-  `docker.io/opensearchproject/`. Each layer runs its kind's containers in
-  one Substrate actor, `layer-<layer>`, in the project's atespace, beside
-  its data services, and gets an in-project name and egress through the
-  actor plane.
-- **The platform's layer kinds.** `onyx-data` and `onyx-workers`, Kinds in
-  `holos-api` that Argo CD syncs (the site's `cue/components/holos-api/onyx.cue`). Each is
-  the onyx-foss fork's `deployment/holos/kinds/<kind>.yaml` on its `holos`
-  branch, field for field in spec, with its images pinned by digest there;
-  a change to one goes to both. `onyx-workers` names the credential
-  `anthropic-api-key`, which the server gives only to the projects
-  `providers.holosAPI.credentials` lists for it.
-- **The workers' logs.** A layer whose readiness is a log match, such as
-  `onyx-workers`, is read from the log of Substrate's worker pod that runs
-  its actor. A RoleBinding in `ate-workers` binds holos-api's ClusterRole
-  `holos-api-worker-logs` to the server there alone, which lets it read
-  every tenant's actors' output on those pods.
-  The worker pods have one container, so the server takes no
-  `--worker-log-container`.
-
-Stacks (`HolosAPI.stacks`) are on where layers are and the pin sets
-`holosAPI.stacks: true`, which says the image serves them:
-
-- **The server.** `--serve-stacks` and `--stack-domain`, the stacks zone, so
-  a stack's URI is `https://<stack>-<project>.stacks.<ingress domain>`. Each
-  stack runs its kind's containers in one Substrate actor, `stack-<stack>`,
-  in the project's atespace, on the layers it lists; its images come from
-  the same `--layer-image-registry` prefixes, which take
-  `docker.io/onyxdotapp/` for the Onyx web server too. The server claims
-  each host with a Lease, `host-<stack>-<project>`, in `holos-api`, and
-  keeps its finalizer on the Stack records, which the vendored RBAC grants.
-- **The zone's route.** One HTTPRoute, `holos-api-stacks`, takes the zone's
-  wildcard on the listener `stacks` to the plane's Service
-  `holos-api-actors`. A bucket endpoint's own route names its exact host,
-  which the Gateway prefers over the wildcard. Where the gate is off
-  (below), the plane answers a stack's host 404.
-- **The platform's stack kind.** `onyx-app`, a Kind in `holos-api` that Argo
-  CD syncs (the site's `cue/components/holos-api/onyx.cue`), the onyx-foss fork's
-  `deployment/holos/kinds/onyx-app.yaml` field for field in spec. Its `api`
-  and `mcp` containers take the stack's own image; `web` is one a stack may
-  replace. It takes the data layer's secret `onyx-member`, the members'
-  connection, which `onyx-data` gives to the role `stack`; the owner's
-  secret `onyx` goes to the workers alone. The workers' setup makes the
-  members, a Postgres role that the owner's `CREATEROLE` allows.
-
-The stacks' request path (`HolosAPI.gate`) is on where stacks are and the
-pin sets `holosAPI.gate: true`, which says the image serves it. The server
-is then the only way from outside Substrate to a stack's actor:
-
-- **Sign-in.** A confidential Keycloak client of its own, `holos-api-gate`,
-  which holos-controller makes, with the authorization code flow (and
-  PKCE, which the server sends), full scope off and its own ID as its
-  tokens' audience, so a gate token is no credential for the API. Its one
-  redirect URI is `https://signin.stacks.<ingress domain>/oauth2/callback`,
-  since Keycloak takes no wildcard in a redirect URI's host; `signin` has
-  no dash, so no stack's `<stack>-<project>` takes it, and the zone's
-  wildcard route already sends it to the plane. holos-controller writes the
-  client's secret into the Secret `holos-api-gate-client`, which the pod
-  mounts read-only and optional, so the pod starts first; the server
-  answers sign-ins 503 until the key is there. Its session cookies are
-  sealed with keys of their own, `current` and `previous` in the Secret
-  `holos-api-gate-session-keys`, which the platform generates once
-  (External Secrets); a rotation writes the old `current` as `previous`.
-  Each stack's host gets a session cookie of its own.
-- **The shim.** Substrate's per-actor names,
-  `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
-  the shim's Gateway, `holos-api-actors-deny`, refuses every `stack-*`,
-  `layer-*` and `site-*` host there, and the rule of each claim whose atespace
-  holos-api edits names them as `notHosts`. The workloads of
-  `capabilities-controller`, `workload-*`, have a DENY of their own,
-  `capabilities-actors-deny`
-  ([docs/project-capabilities.md](../docs/project-capabilities.md)), and a
-  gate, a zone and a client of their own (`Capabilities.urls`).
-- **Who gets in.** A person with a verified email and a role in the
-  stack's project: `get` on `stacks/api`, which the API's viewer role and
-  up grant. The server strips every client copy of the identity headers
-  and sets `X-Auth-Request-Email`, `-User` and `-Preferred-Username`,
-  which `onyx-app` reads. A refused request wakes nothing.
-- **Sleep and wake.** `--idle-timeout=5m`: a stack with no request for
-  five minutes is suspended, and a layer's actor once no awake stack has
-  listed it for as long. `--wake-timeout=2m`: a request to a sleeping
-  stack is held while its layers and then the stack wake.
-
-Static sites (`HolosAPI.staticSites`) are on where the gate is and the pin
-sets `holosAPI.staticSites`, the site server's image
+Static sites (`HolosAPI.staticSites`) are on where the cluster runs Substrate and
+the pin sets `holosAPI.staticSites`, the site server's image
 ([docs/static-sites.md](../docs/static-sites.md) turns them on and checks
-them):
+them). The server makes a Substrate actor for each site, `site-<site>`, in the
+project's atespace, through Substrate's Control API, with a projected token of the
+API's audience, and reaches it through Substrate's router, with its pod certificate:
 
 - **The zone.** `sites.<ingress domain>`, with the sign-in host
   `signin.sites.<ingress domain>` on the ingress Gateway's listener `sites`.
   Each claim's own Application renders the claim's part,
   `*.<claim>.sites.<ingress domain>`: a ListenerSet, a wildcard certificate
-  with its approval, and a route to the actor plane, where the gate answers.
+  with its approval, and a route to the gate.
   A console project's root makes the same for it, with its atespace
   (`ProjectRoot.sites`).
+- **The gate** (`HolosAPI.gate`) answers every host of the zone on the server's
+  second port, 8081, behind the Service `holos-api-actors`. It is the only way from
+  outside Substrate to a site.
+- **Sign-in.** A confidential Keycloak client of its own, `holos-api-gate`,
+  which holos-controller makes, with the authorization code flow (and
+  PKCE, which the server sends), full scope off and its own ID as its
+  tokens' audience, so a gate token is no credential for the API. Its one
+  redirect URI is `https://signin.sites.<ingress domain>/oauth2/callback`,
+  since Keycloak takes no wildcard in a redirect URI's host. holos-controller
+  writes the client's secret into the Secret `holos-api-gate-client`, which the
+  pod mounts read-only and optional, so the pod starts first; the server
+  answers sign-ins 503 until the key is there. Its session cookies are
+  sealed with keys of their own, `current` and `previous` in the Secret
+  `holos-api-gate-session-keys`, which the platform generates once
+  (External Secrets); a rotation writes the old `current` as `previous`.
+- **Who gets in.** A person with a verified email who has a role in the site's
+  project, `get` on `staticsites/api`, or a place on the site's list. A refused
+  request wakes nothing.
+- **Sleep and wake.** `--idle-timeout=5m`: a site with no request for five
+  minutes is suspended. `--wake-timeout=2m`: a request to a sleeping site is held
+  while it wakes.
+- **The shim.** Substrate's per-actor names,
+  `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
+  the shim's Gateway, `holos-api-actors-deny`, refuses every `site-*` host there,
+  and the rule of each claim whose atespace holos-api edits names them as
+  `notHosts`. The workloads of `capabilities-controller`, `workload-*`, have a
+  DENY of their own, `capabilities-actors-deny`
+  ([docs/project-capabilities.md](../docs/project-capabilities.md)), and a
+  gate, a zone and a client of their own (`Capabilities.urls`).
 - **The rights.** The API's viewer role reads `staticsites`, and its editor
   role writes them. holos-api edits every claim's atespace
-  (`HolosAPI.atespaces`), whether or not the claim sets `holosAPI: true`.
-- **The shim.** `site-*` joins `stack-*` and `layer-*` in the DENY policy and
-  the claims' `notHosts`, so a page is reached through the gate alone.
+  (`HolosAPI.atespaces`).
 - **The offer.** `providers: holosAPI: capabilities: "static-sites": {}` in
   `clusters.cue` renders the Capability `static-sites` in `holos-api`, whose
   Ready condition says whether static sites would work.
@@ -7409,8 +7387,8 @@ the providers break a rule of `apps.#Check`.
   their own guard: the provider's entry in `KRO.guard` names those
   resources in `holds`, exactly, and `kro-child-guard` leaves its
   compositions' children of them, and of no other owned resource, to that
-  guard. holos-api's entry holds ServiceAccounts and StatefulSets where its
-  data service graphs run. No composition writes a NetworkPolicy, a pod or a
+  guard. The capabilities' entry holds ServiceAccounts and StatefulSets where
+  the cluster offers databases or caches. No composition writes a NetworkPolicy, a pod or a
   PersistentVolumeClaim, so those stay `kro-child-guard`'s for every
   instance.
 
@@ -8941,6 +8919,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
 | `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
+| `Cluster`, `DatabaseRole` | `postgresql.cnpg.io` | A Postgres server and a login on it, on a cluster that offers the capability `postgres`, whose rules hold them (`docs/upstream-kinds.md`) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -9006,7 +8985,7 @@ every cluster the claim lands on, with the file in the message
 claim's:
 
 ```
-claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent (manifests.cue, #ProjectKinds)" and "my-app"
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent, Cluster, DatabaseRole (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
 The render alone, which sees the platform's objects in the namespace, also
@@ -9380,15 +9359,6 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
   no cluster has a `ClusterSecretStore` or `ClusterGenerator` a namespaced
   object could name. KRO's `edit` role names only the cluster-scoped
   `ResourceGraphDefinition`, which a `RoleBinding` does not grant.
-- read the Holos API's `Stack`s (`stacks.api.holos.run`) in `<name>`, with
-  `get`, `list` and `watch`, where the cluster serves them, through the
-  `ClusterRole` `holos-api-stacks-reader`, which the `console-project-root`
-  component renders and which aggregates into `admin`, `edit` and `view`
-  (`StacksReader`, `components/console-project-root/console-project-root.cue`). So
-  `kubectl get stacks -n <name>` works for an owner and an editor, and an
-  owner may make a `Role` that reads `Stack`s. Neither changes a `Stack`
-  with `kubectl`: a stack changes only through the Holos API, and a viewer,
-  bound to nothing in Kubernetes, reads stacks through the API alone.
 
 `edit` does not reach the namespace's RBAC, its `ResourceQuota` and
 `LimitRange`, the `Namespace` itself, holos-controller's, Quay's, Substrate's,
@@ -9489,7 +9459,7 @@ keyed as the quota's `spec.hard` is:
 The last three count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
-`Database` or a `PostgresInstance` counts as one that a project makes. A preview's
+`Database` counts as one that a project makes. A preview's
 objects count too. A preview that does not fit waits and says so in its
 status, and the ones that run go on. A quota can count a kind that the cluster does not have
 yet. For up to a minute after the kind arrives, its objects are refused with `status

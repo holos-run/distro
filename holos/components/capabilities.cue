@@ -55,9 +55,15 @@ Capabilities: {
 			// The program that makes the Temporal namespace of a project
 			// (capabilities-temporal.cue).
 			temporal: "capabilities-temporal"
+			// The program that runs the Temporal workers of the projects. Nothing
+			// runs it yet.
+			temporalWorkers: "capabilities-temporal-workers"
 			// The program that opens the hosts that a project may use for its pods.
 			// Nothing runs it yet.
 			hosts: "capabilities-hosts"
+			// The program that stands before the count of the projects' daily budgets for
+			// models, and gives the words of a refusal. Nothing runs it yet.
+			budgets: "model-budgets"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -336,8 +342,7 @@ Capabilities: {
 	//   - An object's name, and so the name of all that its definition makes, is
 	//     prefix and 16 digits of a hash of the project and the name (hashPattern),
 	//     so none is on the cluster twice. The certificate rules hold a request to
-	//     that shape. The prefixes are not holos-api's (HolosAPI.dataServices), which
-	//     go later, and nothing is shared with those.
+	//     that shape.
 	//   - egressPrincipal is Substrate's egress gateway in the mesh. A server takes
 	//     connections from it and from its own namespace. It carries the actors of
 	//     every project, so it is not what keeps one project's out of another's: the
@@ -409,8 +414,7 @@ Capabilities: {
 	// buckets is the store of each project's buckets, where the cluster names
 	// in-cluster as the provider of the capability (bucket): one RustFS, which the
 	// controller runs as the actor capability-buckets in the project's atespace,
-	// with a user for each Bucket. It shares nothing with holos-api's
-	// (HolosAPI.buckets), whose actor is rustfs, so a project may have both.
+	// with a user for each Bucket.
 	//
 	//   - size is the room of all the buckets of a project, which the store holds
 	//     in memory.
@@ -478,7 +482,7 @@ Capabilities: {
 	// urls are the URLs of the workloads, https://<workload>.<project>.<zone>,
 	// which only a member of the project can open, after they sign in
 	// (a-url-behind-sign-in-for-a-workload). The controller's gate answers every
-	// host of the zone. It is a copy of holos-api's, which stays for the static
+	// host of the zone. It is a copy of holos-api's, which is for the static
 	// sites (HolosAPI.gate), and shares nothing with it, so a sign-in at one is no
 	// sign-in at the other:
 	//
@@ -547,7 +551,6 @@ Capabilities: {
 	// workload's own, or that of a store of the platform's (buckets, search).
 	// policy is a DENY on the shim's Gateway of every host with them, in any
 	// atespace, and the rule of each claim in atespaces names them as notHosts.
-	// The prefixes are not holos-api's, so the rule stays when holos-api's go.
 	shim: {
 		hosts: ["workload-*", "capability-*"]
 		policy: "capabilities-actors-deny"

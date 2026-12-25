@@ -39,9 +39,8 @@ SharedGuards: {
 	names: [atespaces, groupGrants, backendImpersonation, argoCD, if ProjectRoot.enabled {argoCDNamespace}]
 
 	// holosAPIClaims are the CUE claims on the cluster whose atespace
-	// holos-api edits (HolosAPI.atespaces), sorted: those that opt in to the
-	// Holos API (#Project.holosAPI) and, where static sites are installed,
-	// every claim.
+	// holos-api edits (HolosAPI.atespaces), sorted: every claim, where static
+	// sites are installed.
 	holosAPIClaims: list.SortStrings([for NAME, _ in HolosAPI.atespaces {NAME}])
 
 	#article: {
@@ -353,7 +352,7 @@ _Resources: {
 
 // ArgoCDGuarded are the resources SharedGuards.argoCD matches, by API group:
 // every kind a KRO instance's children are on a cluster, a console project's,
-// a Coder workspace's and the Holos API's data service graphs' among them,
+// a Coder workspace's and the capabilities' databases' and caches' among them,
 // which a CUE claim renders too or could.
 let ArgoCDGuarded = {
 	"": ["configmaps", "limitranges", "namespaces", "persistentvolumeclaims", "pods", "resourcequotas", "secrets", "serviceaccounts", "services"]

@@ -87,6 +87,9 @@ import (
 	// v2alpha1 is deprecated.
 	NetworkPolicy?: [_]: {apiVersion: "networking.k8s.io/v1", metadata: {...}, ...}
 	Cluster?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	// CloudNativePG's DatabaseRole, a login on a Cluster, which a claim's own
+	// manifests may hold (#ProjectKinds, manifests.cue).
+	DatabaseRole?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
 	// CloudNativePG's Database, a database of a Cluster beside the one its
 	// initdb creates, such as Temporal's visibility store (components/temporal).
 	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
@@ -172,9 +175,11 @@ import (
 	// policy that selects ambient pods. Namespaced too.
 	AuthorizationPolicy?: [_]: {apiVersion: "security.istio.io/v1", metadata: {...}, ...}
 
-	// Istio's Telemetry, which turns on the request log of the second Gateway
-	// (PublicNames.gateway). Namespaced too.
+	// Istio's Telemetry, which turns on the request log of a Gateway, and its
+	// EnvoyFilter, which puts the request's ID in an answer (RequestLog,
+	// components/istio.cue). Namespaced too.
 	Telemetry?: [_]: {apiVersion: "telemetry.istio.io/v1", metadata: {...}, ...}
+	EnvoyFilter?: [_]: {apiVersion: "networking.istio.io/v1alpha3", metadata: {...}, ...}
 
 	// The rest of the Substrate shim's Istio policy (components/substrate-shim):
 	// the RequestAuthentication and the DestinationRule at the versions

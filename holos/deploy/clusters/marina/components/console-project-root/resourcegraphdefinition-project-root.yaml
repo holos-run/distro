@@ -511,6 +511,10 @@ spec:
                       kind: TemporalNamespace
                     - group: console.holos.run
                       kind: HolosAgent
+                    - group: postgresql.cnpg.io
+                      kind: Cluster
+                    - group: postgresql.cnpg.io
+                      kind: DatabaseRole
                     - group: capabilities.holos.run
                       kind: Workload
                     - group: capabilities.holos.run

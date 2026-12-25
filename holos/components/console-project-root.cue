@@ -98,8 +98,8 @@ import "list"
 //     a site's actor out (HolosAPI.shim.hosts). A root has no listener, no
 //     route and no rule there, so the shim admits none of its actors, and a
 //     site is reached through the gate alone;
-//   - the holos-api opt-in and its objects, but for each group's API role
-//     (apiBindings), which every ProjectClaim has without the opt-in.
+//   - every object of holos-api, but for each group's API role
+//     (apiBindings), which every ProjectClaim has.
 //
 // The ResourceGraphDefinition, and the policies of who writes a root and
 // which names it may take, are the console-project-root component's

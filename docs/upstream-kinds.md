@@ -33,6 +33,10 @@ project's namespace, by a person, an agent, Argo CD or a controller. It does not
 A kind that names a host outside the cluster also goes on the cluster's lists
 ([Hosts outside the cluster](outside-hosts.md)).
 
+CloudNativePG's `Cluster` and `DatabaseRole` are handed over this way, as the capability `postgres`:
+`holos/components/cloudnative-pg/postgres.cue` has the rules, `holos/postgres.cue` the words, and marina offers it. Read them as a
+whole example.
+
 ## An example
 
 ```cue
@@ -69,11 +73,12 @@ a project may not set spec.nodeName; spec.color is required; spec.size may be at
 | Rule | What it says |
 | --- | --- |
 | `version` | The version of the kind that the paths are for. A write through another version is refused. |
-| `allowed` | The only fields that a project may set, with those of `required`, `values`, `most` and `scale`. |
+| `allowed` | The only fields that a project may set, with those of `required`, `values`, `most`, `keys` and `scale`. |
 | `refused` | Fields that a project may not set. Use it inside an allowed field, or without `allowed`. |
 | `required` | Fields that have to be set, in each element of a list. |
 | `values` | The values that a field may have, when it is set. |
 | `most` | The most that a field may be, a number or a quantity, when it is set. |
+| `keys` | The keys that a map may have, such as the parameters of a server. One that ends with a dot stands for each key that begins with it. |
 | `scale` | The field that `kubectl scale` writes. Without it, a project cannot scale the object that way. |
 | `annotations`, `labels` | Those that a project may set, for each domain. Other domains are free. |
 | `checks` | What the rules above cannot say, in CEL, with a message. |
@@ -118,9 +123,18 @@ ones to allow under upstream's domain, and leave the rest refused.
 7. Put a controller in `exempt` when it writes the platform's own objects of the kind in a
    project's namespace. KRO is one, for a `Cluster` behind a `Database`. Do not exempt Argo CD, or a
    controller that writes what a project tells it to.
+8. Put such a controller in `makers` of `#CapabilityAdmission` too. A project that may use the platform's own kind,
+   such as a `Database`, need not have the upstream capability, and the controller could not make the object there. It still needs the `Capability` object: while that is
+   missing, every create of the kind is refused. So make the `Capability` before the rules, or together with them.
 
 The kind's own controller needs no exemption to write the status, the metadata or a
 finalizer. If it writes the spec, its writes have to obey the rules, or it has to be exempt.
+
+A webhook keeps the value that an object has. So when a release changes a default, keep the old value in `values`
+beside the new one, or the owner of an older object cannot change it.
+
+A controller can also copy annotations of other domains to its pods, such as AppArmor's. Search its code for
+them, and add their domain to `annotations`.
 
 A new rule also holds for the objects that are there. The next change of the spec of one that breaks it is
 refused, and nothing stops what already runs. List the objects before you make a rule stricter.
@@ -157,7 +171,9 @@ There are two ways, and each has its own list:
 
 - **The manifests of a claim**, in the platform's own repository, may hold the kinds of
   `#ProjectKinds` (`holos/manifests.cue`). Add the kind with its group and the reason. Give it
-  an entry in `holos/resources.cue`, or the render does not take it.
+  an entry in `holos/resources.cue`, or the render does not take it. Name the `capability`
+  whose rules hold the kind: on a cluster that does not offer it, Argo CD would write the kind
+  with no rule, so there a project's `AppProject` leaves the kind out.
 - **A project's own repository**, for both forms of project
   ([Keep a project's resources in git](project-git.md)), may hold the kinds of `GitKinds`
   (`holos/components/console-project-root.cue`). Those of `Contracts` that say `git: true` are

@@ -26,8 +26,9 @@ const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities
 //     the namespace capabilities alone, and a route to the controller's gate;
 //   - in a site's render, which has the component, the shim's Gateway denies
 //     both, whoever asks, the Deployment runs one replica and never two,
-//     the logs' APIService names a Service of the controller's namespace, and
-//     the gate has a Keycloak client of its own, whose one redirect URI is on
+//     the logs' APIService names a Service of the controller's namespace, the
+//     controller opens the way to the telemetry gateway where the cluster has
+//     one and nowhere else, and the gate has a Keycloak client of its own, whose one redirect URI is on
 //     the zone's sign-in host;
 //   - the static sites' gate has another client and never names an actor
 //     of these. Each gate decides alone when its actors sleep, so an actor of
@@ -105,7 +106,9 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		if site == "" {
 			continue
 		}
-		denied, one, logs, client := false, false, false, false
+		denied, one, logs, client, opens := false, false, false, false, false
+		_, err = os.Stat(filepath.Join(dir, telemetryGateway))
+		gateway := err == nil
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
 			// The programs that connect repositories, that set up projects and that make Temporal namespaces are others, beside the gate.
 			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") || strings.HasPrefix(name, "capabilities-temporal") {
@@ -117,6 +120,7 @@ func TestHolosAPIWorkloads(t *testing.T) {
 					fmt.Sprint(field(o, "spec", "rules")) == "[map[to:[map[operation:map[hosts:[workload-* capability-*]]]]]]"
 			case "Deployment":
 				one = fmt.Sprint(field(o, "spec", "replicas")) == "1" && field(o, "spec", "strategy", "type") == "Recreate"
+				opens = strings.Contains(fmt.Sprint(field(o, "spec", "template", "spec", "containers")), "--telemetry-gateway=opentelemetry-gateway.opentelemetry-collector.svc.cluster.local")
 			case "Client":
 				uris := fmt.Sprint(field(o, "spec", "redirectUris"))
 				client = field(o, "spec", "clientId") == "capabilities-gate" && field(o, "spec", "ownAudience") == true &&
@@ -127,6 +131,9 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		}
 		if !denied || !one || !logs || !client {
 			t.Errorf("%s: capabilities renders the DENY of the controller's actors on the shim %v, one replica at a time %v, the logs' APIService %v and the gate's client %v, want all", cluster, denied, one, logs, client)
+		}
+		if opens != gateway {
+			t.Errorf("%s: the controller opens the way to the telemetry gateway %v, and the cluster has one %v", cluster, opens, gateway)
 		}
 		for _, o := range decodeAll(t, filepath.Join(dir, "holos-api")) {
 			switch s := fmt.Sprint(o["spec"]); {

@@ -35,13 +35,13 @@ holos: spec: tasks: (#HelmTasks & {
 					port:    PlatformAuthenticator.provider.port
 					timeout: "2s"
 				}
-			}, if PublicNames.open {
-				// The request log of the second Gateway alone: a provider
+			}, {
+				// The request log of the gateways and the waypoints: a provider
 				// logs nothing until a Telemetry names it.
-				name: PublicNames.gateway.log.name
+				name: RequestLog.name
 				envoyFileAccessLog: {
 					path: "/dev/stdout"
-					logFormat: labels: PublicNames.gateway.log.fields
+					logFormat: labels: RequestLog.fields
 				}
 			}]
 		}
