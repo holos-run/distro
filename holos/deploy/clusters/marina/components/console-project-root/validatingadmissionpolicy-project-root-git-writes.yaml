@@ -25,6 +25,15 @@ spec:
               resources:
                 - deployments
             - apiGroups:
+                - batch
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - cronjobs
+            - apiGroups:
                 - capabilities.holos.run
               apiVersions:
                 - '*'

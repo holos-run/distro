@@ -24,7 +24,8 @@ import (
 //   - instructions are one SKILL.md, with its name and description in the
 //     header, that says how to use it with kubectl.
 //   - resources are the kinds it offers, which are what is limited and
-//     counted. They are custom resources in a project's namespace.
+//     counted. They are custom resources in a project's namespace, or
+//     Kubernetes' own CronJob, and no other kind of Kubernetes.
 //   - lists and forms say how the Holos console shows what a project made with
 //     it, and how a person makes or changes such an object. Each names one of
 //     resources. A path is the names of the fields to one field, with a dot
@@ -51,8 +52,11 @@ import (
 		instructions!: _
 	}
 	resources?: [...{
-		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
+		group:    "batch" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
 		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+		if group == "batch" {
+			resource: "cronjobs"
+		}
 	}]
 	lists?: [...{
 		group!:    string
@@ -656,6 +660,19 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		tools:        int & >=1 & <=50 | *20
 		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
 	}
+
+	// scheduledJobs.limits are what a project may ask for in a CronJob, on a
+	// cluster that offers scheduled-jobs (components/provides-labels/scheduled-jobs.cue): how many
+	// times in an hour one may start, the seconds that one run may take, and how
+	// many finished runs it keeps of each result. Each start makes a Job and a pod,
+	// which is work for the control plane, so the starts in an hour are the limit
+	// that protects the cluster. How many a project may have is in claimQuota.
+	scheduledJobs: limits: {
+		startsPerHour: int & >=1 & <=60 | *12
+		seconds:       int & >=60 | *21600
+		history:       int & >=1 | *3
+	}
+
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -1935,6 +1952,11 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			"count/servicemonitors.monitoring.coreos.com": _ | *5
 			"count/podmonitors.monitoring.coreos.com":     _ | *5
 			"count/prometheusrules.monitoring.coreos.com": _ | *5
+			// Only where the cluster offers it, since only there is a CronJob
+			// held to a few starts in an hour (scheduledJobs.limits).
+			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+				"count/cronjobs.batch": _ | *5
+			}
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1953,6 +1975,9 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			"count/servicemonitors.monitoring.coreos.com": _ | *10
 			"count/podmonitors.monitoring.coreos.com":     _ | *10
 			"count/prometheusrules.monitoring.coreos.com": _ | *10
+			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+				"count/cronjobs.batch": _ | *20
+			}
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2435,6 +2460,11 @@ clusters: marina: {
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
 	// telemetry).
 	providers: holosAPI: capabilities: telemetry: {
+		contact: "the platform team"
+	}
+	// Kubernetes' own CronJob (README.md, The CronJobs of the projects), for every
+	// project: each may write one with no step before it.
+	providers: holosAPI: capabilities: "scheduled-jobs": _ScheduledJobs & {
 		contact: "the platform team"
 	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they

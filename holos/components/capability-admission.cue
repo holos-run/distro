@@ -71,10 +71,14 @@ import (
 	// capability is the ID of the capability, the Capability's name.
 	capability: strings.MaxRunes(63) & =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
 	// resources are the kinds it holds, each namespaced: the resources of
-	// the Capability.
+	// the Capability. None is Kubernetes' own but its CronJob, which only
+	// rules make safe to hand over (components/provides-labels/scheduled-jobs.cue).
 	resources: [_, ...] & [...{
-		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$" & !=HolosAPI.group
+		group:    "batch" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$" & !=HolosAPI.group
 		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+		if group == "batch" {
+			resource: "cronjobs"
+		}
 	}]
 	// rules are what a project may write in a kind that the platform did not
 	// write itself, by the kind's <resource>.<group>.

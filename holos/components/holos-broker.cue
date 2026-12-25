@@ -245,7 +245,9 @@ HolosBroker: {
 		kinds: {
 			if enabled {
 				for _, C in HolosAPI.capabilities if C.resources != _|_ {
-					for R in C.resources {(R.group): (R.resource): true}
+					// The broker counts no kind of Kubernetes itself: the right to
+					// list one would also read the platform's own objects of it.
+					for R in C.resources if R.group != "batch" {(R.group): (R.resource): true}
 				}
 			}
 		}

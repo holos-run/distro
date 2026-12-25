@@ -113,7 +113,7 @@ stay.
 
 **The kinds that you can sync** are a list, `namespaceResourceWhitelist` in the
 AppProject: a `Deployment`, and the kinds of the capabilities that the cluster
-offers. A file of another kind stops the whole sync, and the Application says
+offers, such as `CronJob` with `scheduled-jobs`. A file of another kind stops the whole sync, and the Application says
 `resource :ConfigMap is not permitted in project project-demo`. Write that one with
 `kubectl`.
 

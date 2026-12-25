@@ -1,0 +1,30 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capability-scheduled-jobs-change
+spec:
+    matchResources:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - batch
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - cronjobs
+                - cronjobs/scale
+              scope: Namespaced
+    paramRef:
+        name: scheduled-jobs
+        namespace: holos-api
+        parameterNotFoundAction: Allow
+    policyName: capability-scheduled-jobs
+    validationActions:
+        - Deny

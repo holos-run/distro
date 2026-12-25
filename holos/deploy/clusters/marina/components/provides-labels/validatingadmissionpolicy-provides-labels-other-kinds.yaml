@@ -49,6 +49,16 @@ spec:
               resources:
                 - agents
               scope: Namespaced
+            - apiGroups:
+                - batch
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - cronjobs
+              scope: Namespaced
         namespaceSelector:
             matchExpressions:
                 - key: holos.run/project
