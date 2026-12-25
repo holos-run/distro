@@ -1185,7 +1185,7 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	//     in the platform's management project, which the platform team makes
 	//     through the secrets manager (SecretsManager.platform), and the key in
 	//     it. With no receiver the alerts still fire, and Alertmanager lists
-	//     them, but nobody is told (docs/capabilities/monitoring.md).
+	//     them, but nobody is told (docs/foundation/monitoring.md).
 	//   - logs is VictoriaLogs: how many days of logs it keeps, the size of its
 	//     volume, on the default class, and its memory. It drops its oldest days
 	//     before the days are up when they fill 80% of the volume. All projects

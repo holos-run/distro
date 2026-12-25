@@ -11,9 +11,9 @@ func TestWrite(t *testing.T) {
 	dir := t.TempDir()
 	body := "## What it does\n\nIt works.\n\n## How Holos delivers it\n\nA component.\n\n## Evidence\n\nA log.\n"
 	files := map[string]string{
-		"identity.md": "---\ntype: capabilities\ntitle: Old\n---\n\n" + body,
+		"identity.md": "---\ntype: foundation\ntitle: Old\n---\n\n" + body,
 		"planned.md":  body,
-		"README.md":   "# Capabilities\n",
+		"README.md":   "# Foundation\n",
 	}
 	for name, s := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(s), 0o644); err != nil {
@@ -22,13 +22,13 @@ func TestWrite(t *testing.T) {
 	}
 	pages := map[string]page{
 		"identity": {
-			Type: "capabilities", Title: "Identity", Group: "secure", Weight: 10,
+			Type: "foundation", Title: "Identity", Group: "secure", Weight: 10,
 			Outcome: "People sign in.", Components: []string{"keycloak"},
 			Projects: []project{{Name: "Keycloak", URL: "https://www.keycloak.org/", Note: "A note."}},
 			Vendors:  []vendor{{Name: "Red Hat", Offer: "RHBK", Project: "Keycloak", URL: "https://example.com/"}},
 		},
 		"planned": {
-			Type: "capabilities", Title: "Planned", Group: "evaluate", Weight: 10,
+			Type: "foundation", Title: "Planned", Group: "evaluate", Weight: 10,
 			Outcome: "Planned: later.", Planned: true,
 			Components: []string{}, Projects: []project{}, Vendors: []vendor{},
 		},
@@ -39,7 +39,7 @@ func TestWrite(t *testing.T) {
 
 	got := read(t, filepath.Join(dir, "identity.md"))
 	for _, want := range []string{
-		"type: capabilities\ntitle: Identity\ngroup: secure\nweight: 10\n",
+		"type: foundation\ntitle: Identity\ngroup: secure\nweight: 10\n",
 		"outcome: People sign in.\nplanned: false\n",
 		"components:\n  - keycloak\n",
 		"    note: A note.\n",
@@ -80,17 +80,17 @@ func TestWrite(t *testing.T) {
 }
 
 func TestWriteRefuses(t *testing.T) {
-	p := page{Type: "capabilities", Title: "Identity", Group: "secure", Weight: 10, Outcome: "People sign in."}
+	p := page{Type: "foundation", Title: "Identity", Group: "secure", Weight: 10, Outcome: "People sign in."}
 
-	t.Run("a capability with no page", func(t *testing.T) {
+	t.Run("a part with no page", func(t *testing.T) {
 		dir := t.TempDir()
 		err := write(dir, map[string]page{"identity": p})
-		if err == nil || !strings.Contains(err.Error(), "capability identity has no page") {
-			t.Fatalf("got %v, want an error naming the capability", err)
+		if err == nil || !strings.Contains(err.Error(), "part identity has no page") {
+			t.Fatalf("got %v, want an error naming the part", err)
 		}
 	})
 
-	t.Run("a page with no capability", func(t *testing.T) {
+	t.Run("a page with no part", func(t *testing.T) {
 		dir := t.TempDir()
 		for _, name := range []string{"identity.md", "stale.md"} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte("## What it does\n"), 0o644); err != nil {
@@ -98,7 +98,7 @@ func TestWriteRefuses(t *testing.T) {
 			}
 		}
 		err := write(dir, map[string]page{"identity": p})
-		if err == nil || !strings.Contains(err.Error(), "stale.md: no capability stale") {
+		if err == nil || !strings.Contains(err.Error(), "stale.md: no part stale") {
 			t.Fatalf("got %v, want an error naming the page", err)
 		}
 	})

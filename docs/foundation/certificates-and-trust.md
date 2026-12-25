@@ -1,7 +1,7 @@
 ---
-# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Generated from holos/foundation by go generate ./... (cmd/foundation-pages).
 # Edit the CUE, not this front matter. The prose below is written by hand.
-type: capabilities
+type: foundation
 title: Certificates and trust
 group: secure
 weight: 20

@@ -10,7 +10,7 @@ import (
 // the Prometheus Operator, one Prometheus, one Alertmanager, node-exporter on
 // every node, kube-state-metrics, and the chart's default rules. Grafana is left
 // out: its licence, the AGPL, is one that many platform teams may not run, and
-// the platform's dashboards are another component's (docs/capabilities/monitoring.md).
+// the platform's dashboards are another component's (docs/foundation/monitoring.md).
 //
 // Prometheus and Alertmanager have no sign-in of their own, so neither has a
 // route, and the namespace's NetworkPolicies admit no pod of another

@@ -1,7 +1,7 @@
 ---
-# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Generated from holos/foundation by go generate ./... (cmd/foundation-pages).
 # Edit the CUE, not this front matter. The prose below is written by hand.
-type: capabilities
+type: foundation
 title: Monitoring
 group: monitor
 weight: 10
@@ -40,6 +40,7 @@ An alert goes to the Slack channel or the email address that the cluster names.
 With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
+One cluster of the maintainer runs it today.
 What is planned and does not work yet: dashboards and traces, and telling a project
 of the alerts of its own applications.
 
@@ -76,9 +77,9 @@ the size of each volume, the memory, and where the alerts go. The key of the
 Slack channel or of the mail server is a platform secret, and never in git.
 
 The rules watch the pods and the volumes of every component of the platform.
-Keycloak, the platform's databases, External Secrets, the Secrets Manager and
-Agent Substrate also give Prometheus metrics of their own; the other components
-do not yet. Prometheus reads the monitors and the rules of the platform's
+Keycloak, the platform's databases, External Secrets, Agent Substrate, and the
+Secrets Manager from its version 0.22.0, also give Prometheus metrics of their
+own; the other components do not yet. Prometheus reads the monitors and the rules of the platform's
 namespaces alone, so a project's people cannot change what the platform
 watches.
 
@@ -97,7 +98,7 @@ address leads to them. A platform engineer reaches them through the Kubernetes A
 rights that Kubernetes gives them. A project's people reach their own logs through
 an API of the cluster: Kubernetes checks the person's role, and a small program
 then adds the project's name to each query, which nothing in the query can take
-away.
+away. That program is not in this distribution yet: its image is private.
 
 A second collector, apart from the one for the logs, takes the metrics and the
 traces of the projects' apps. It refuses a request without a token that was signed

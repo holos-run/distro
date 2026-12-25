@@ -33,7 +33,7 @@ Bank of the Salish Sea.  Holos is a Kubernetes distribution: as Debian is to
 Linux and GNU, this distribution is to Kubernetes and the CNCF. The problems
 Holos solves are:
 
- 1. Distributing new platform capabilities as broadly and openly as possible to
+ 1. Distributing new platform software as broadly and openly as possible to
     secure our future.
  2. Enable vendors and their customers to integrate software holistically and
     efficient into a cohesive and coherent platform, complete with rapid
@@ -92,8 +92,8 @@ projects into a holistic platform for the fictional Bank of the Salish Sea:
 ## The Path Forward
 
 The approach these component definitions package is used in production, for
-the use case of deploying and updating software capabilities (the
-maintainer's statement, under Get started).
+the use case of deploying and updating software (the maintainer's statement,
+under Get started).
 However, three main gaps urgently need to be filled to support agentic
 products.  Agentic workflows need well defined interfaces at the component
 integration layer for:

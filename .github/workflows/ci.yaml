@@ -360,8 +360,8 @@ jobs:
       # shows as a change here, and it fails when a pinned commit has no
       # input in holos/components/substrate/upstream. The render checks that
       # each pin has a tree as well. go generate ./...
-      # also writes the front matter of docs/capabilities/<slug>.md from
-      # holos/capabilities (cmd/capability-pages), so a page out of step with
+      # also writes the front matter of docs/foundation/<slug>.md from
+      # holos/foundation (cmd/foundation-pages), so a page out of step with
       # the CUE shows as a change here too.
       - name: go generate ./... changes nothing
         run: |
@@ -887,13 +887,13 @@ jobs:
     # holos.run publishes docs/ at the latest release, under the docsite
     # contract (https://github.com/holos-run/holos.run/blob/main/docs/contract.md). docsite check reads docs/
     # as the site will and fails on a page the site would refuse, such as a
-    # capability page without one of its keys or sections, or a relative
+    # foundation page without one of its keys or sections, or a relative
     # link to a file that does not exist. It writes nothing, but it downloads
     # the docsite module and cue. The tool's version is the tool line in
     # go.mod.
     #
-    # The capability pages' front matter is made from holos/capabilities by
-    # cmd/capability-pages, which needs cue. This job runs it alone and
+    # The foundation pages' front matter is made from holos/foundation by
+    # cmd/foundation-pages, which needs cue. This job runs it alone and
     # fails when it changes a page; the Render job runs all of
     # go generate ./... the same way.
     #
@@ -923,12 +923,12 @@ jobs:
       - name: install cue
         run: holos/tools.sh cue
 
-      - name: the capability pages are generated
+      - name: the foundation pages are generated
         run: |
-          go run ./cmd/capability-pages
+          go run ./cmd/foundation-pages
           changes="$(git status --porcelain)"
           if [ -n "${changes}" ]; then
-            echo "::error::go generate ./... changed the capability pages; run it and commit the result:"
+            echo "::error::go generate ./... changed the foundation pages; run it and commit the result:"
             echo "${changes}"
             git diff
             exit 1
