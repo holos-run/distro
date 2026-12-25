@@ -14,6 +14,7 @@ components:
   - opentelemetry-collector
   - telemetry-reader
   - opentelemetry-gateway
+  - prometheus-projects
 projects:
   - name: Prometheus
     url: https://prometheus.io/
@@ -39,8 +40,8 @@ An alert goes to the Slack channel or the email address that the cluster names.
 With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
-What is planned and does not work yet: dashboards and traces, and the metrics and
-the alerts of a project's own applications.
+What is planned and does not work yet: dashboards and traces, and telling a project
+of the alerts of its own applications.
 
 The platform also keeps the log of every container and of every app for 30 days,
 unless the cluster says otherwise. An app that sleeps when nobody uses it, and
@@ -55,8 +56,16 @@ who may, by their role in the project, and nobody sees another project's lines.
 An app can also send metrics and traces of its own to one address in the cluster.
 The app proves who it is with a token that the cluster signed for it, and the
 platform writes the project's name on each record from that token, so no app can
-send as another project. The platform counts the records and does not keep them
-yet.
+send as another project. The platform keeps the metrics for 15 days, unless the
+cluster says otherwise. It counts the traces and does not keep them yet.
+
+A project's metrics are in a Prometheus of their own, apart from the platform's.
+A project can ask for the metrics of its own pods with the Prometheus
+Operator's `ServiceMonitor` and `PodMonitor`, and for rules with a
+`PrometheusRule`. It also finds there what the platform measures of its apps: their
+memory and CPU, their restarts and crashes, their requests, and what they use of a
+model. Each project reads its own metrics alone, with the same `kubectl` command as
+its logs.
 
 ## How Holos delivers it
 
@@ -73,6 +82,12 @@ do not yet. Prometheus reads the monitors and the rules of the platform's
 namespaces alone, so a project's people cannot change what the platform
 watches.
 
+A second Prometheus, which the same operator runs, reads the monitors and the rules
+of the projects' namespaces. The operator writes the project's name on every metric
+of a monitor and into every rule, after all that the monitor says. The API server
+refuses a monitor that would read another project's pods or send the reader through a
+proxy.
+
 The OpenTelemetry Collector on every node reads the logs and sends them,
 encrypted, to VictoriaLogs, one server with one volume. The logs hold whatever an
 application prints, so an application that prints a password puts it there.
@@ -88,6 +103,7 @@ A second collector, apart from the one for the logs, takes the metrics and the
 traces of the projects' apps. It refuses a request without a token that was signed
 for it alone, deletes every field in which a sender names a project or an app, and
 then writes both from the token.
+It sends the metrics to the Prometheus of the projects, and no other program does.
 
 ## Evidence
 
@@ -97,6 +113,7 @@ What an auditor can read today:
   change.
 - The metrics of the last 15 days in Prometheus, and the alerts that fire now
   in Alertmanager.
+- The metrics of the projects of the last 15 days, in a Prometheus of their own.
 - The logs of the last 30 days in VictoriaLogs. They are for finding a fault, and
   are not the audit trail.
 - Argo CD's sync status for each Application, and the commit it synced.

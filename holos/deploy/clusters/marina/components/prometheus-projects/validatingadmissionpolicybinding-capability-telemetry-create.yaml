@@ -1,0 +1,47 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capability-telemetry-create
+spec:
+    matchResources:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - servicemonitors
+              scope: Namespaced
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - podmonitors
+              scope: Namespaced
+            - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - prometheusrules
+              scope: Namespaced
+    paramRef:
+        name: telemetry
+        namespace: holos-api
+        parameterNotFoundAction: Deny
+    policyName: capability-telemetry
+    validationActions:
+        - Deny

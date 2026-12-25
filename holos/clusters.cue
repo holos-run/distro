@@ -1019,6 +1019,15 @@ import (
 		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
 	}
 
+	// A cluster that names prometheus-projects names kube-prometheus-stack, whose
+	// operator runs it, and telemetry-reader, by which a project reads it, and with
+	// that holos-api, whose Capability says who may write a monitor
+	// (Monitoring.projects, components/monitoring.cue).
+	_projectMetrics: "names prometheus-projects with kube-prometheus-stack and telemetry-reader"
+	if list.Contains(components, "prometheus-projects") for C in ["kube-prometheus-stack", "telemetry-reader"] if !list.Contains(components, C) {
+		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -1100,6 +1109,12 @@ import (
 	//     share the volume, so one that writes far too much shortens what is kept
 	//     of the others. It never drops the last two days, and stores nothing
 	//     when those alone fill the volume.
+	//   - projects is the Prometheus of the projects, on a cluster that names
+	//     prometheus-projects, with the settings of metrics. All projects share it.
+	//     An alert says when it holds more series than its memory is for
+	//     (Monitoring.projects.many). stopped are projects whose metrics are not
+	//     taken, scraped or sent, until the platform team takes them off the list:
+	//     for one that sends so many that the others' would be lost.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -1108,6 +1123,15 @@ import (
 				request: #MemoryQuantity | *"2Gi"
 				limit:   #MemoryQuantity | *"4Gi"
 			}
+		}
+		projects: {
+			retentionDays: int & >=1 | *15
+			volumeSize:    =~"^[1-9][0-9]+Gi$" | *"10Gi"
+			memory: {
+				request: #MemoryQuantity | *"512Mi"
+				limit:   #MemoryQuantity | *"2Gi"
+			}
+			stopped: [...proj.#Name]
 		}
 		alerts: {
 			volumeSize: #MemoryQuantity | *"1Gi"
@@ -1799,24 +1823,30 @@ import (
 			pods:              _ | *20
 			// Three databases of the largest size
 			// (capabilities.limits.database).
-			"requests.storage":                        _ | *"60Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *3
-			"count/bucketclaims.objectstorage.k8s.io": _ | *5
-			"count/workloads.capabilities.holos.run":  _ | *10
+			"requests.storage":                            _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *3
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *5
+			"count/workloads.capabilities.holos.run":      _ | *10
+			"count/servicemonitors.monitoring.coreos.com": _ | *5
+			"count/podmonitors.monitoring.coreos.com":     _ | *5
+			"count/prometheusrules.monitoring.coreos.com": _ | *5
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":                            _ | *"4"
-			"requests.memory":                         _ | *"8Gi"
-			"limits.memory":                           _ | *"16Gi"
-			pods:                                      _ | *50
-			"requests.storage":                        _ | *"200Gi"
-			"count/clusters.postgresql.cnpg.io":       _ | *10
-			"count/bucketclaims.objectstorage.k8s.io": _ | *20
-			"count/workloads.capabilities.holos.run":  _ | *40
+			"requests.cpu":                                _ | *"4"
+			"requests.memory":                             _ | *"8Gi"
+			"limits.memory":                               _ | *"16Gi"
+			pods:                                          _ | *50
+			"requests.storage":                            _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":           _ | *10
+			"count/bucketclaims.objectstorage.k8s.io":     _ | *20
+			"count/workloads.capabilities.holos.run":      _ | *40
+			"count/servicemonitors.monitoring.coreos.com": _ | *10
+			"count/podmonitors.monitoring.coreos.com":     _ | *10
+			"count/prometheusrules.monitoring.coreos.com": _ | *10
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2199,6 +2229,8 @@ clusters: marina: {
 		// How a project's apps and agents send theirs
 		// (components/opentelemetry-gateway).
 		"opentelemetry-gateway",
+		// The metrics of the projects (components/prometheus-projects).
+		"prometheus-projects",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2801,24 +2833,30 @@ clusters: tidepool: {
 	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
-			"requests.cpu":                            "1"
-			"requests.memory":                         "256Mi"
-			"limits.memory":                           "1Gi"
-			pods:                                      10
-			"requests.storage":                        "10Gi"
-			"count/clusters.postgresql.cnpg.io":       1
-			"count/bucketclaims.objectstorage.k8s.io": 2
-			"count/workloads.capabilities.holos.run":  2
+			"requests.cpu":                                "1"
+			"requests.memory":                             "256Mi"
+			"limits.memory":                               "1Gi"
+			pods:                                          10
+			"requests.storage":                            "10Gi"
+			"count/clusters.postgresql.cnpg.io":           1
+			"count/bucketclaims.objectstorage.k8s.io":     2
+			"count/workloads.capabilities.holos.run":      2
+			"count/servicemonitors.monitoring.coreos.com": 2
+			"count/podmonitors.monitoring.coreos.com":     2
+			"count/prometheusrules.monitoring.coreos.com": 2
 		}
 		max: {
-			"requests.cpu":                            "2"
-			"requests.memory":                         "512Mi"
-			"limits.memory":                           "1536Mi"
-			pods:                                      20
-			"requests.storage":                        "20Gi"
-			"count/clusters.postgresql.cnpg.io":       2
-			"count/bucketclaims.objectstorage.k8s.io": 5
-			"count/workloads.capabilities.holos.run":  4
+			"requests.cpu":                                "2"
+			"requests.memory":                             "512Mi"
+			"limits.memory":                               "1536Mi"
+			pods:                                          20
+			"requests.storage":                            "20Gi"
+			"count/clusters.postgresql.cnpg.io":           2
+			"count/bucketclaims.objectstorage.k8s.io":     5
+			"count/workloads.capabilities.holos.run":      4
+			"count/servicemonitors.monitoring.coreos.com": 5
+			"count/podmonitors.monitoring.coreos.com":     5
+			"count/prometheusrules.monitoring.coreos.com": 5
 		}
 		// A small database, since the worker has no room for more.
 		restore: {

@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    name: prometheus-projects
+    namespace: prometheus-projects
+spec:
+    dnsNames:
+        - prometheus-projects.prometheus-projects.svc
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        rotationPolicy: Always
+        size: 256
+    secretName: prometheus-projects-tls

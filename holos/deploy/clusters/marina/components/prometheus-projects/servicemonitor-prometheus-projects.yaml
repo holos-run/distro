@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+    name: prometheus-projects
+    namespace: prometheus-projects
+spec:
+    endpoints:
+        - interval: 30s
+          port: web
+          scheme: https
+          tlsConfig:
+            caFile: /etc/prometheus/configmaps/private-ca/ca.crt
+            serverName: prometheus-projects.prometheus-projects.svc
+        - honorLabels: false
+          interval: 30s
+          params:
+            match[]:
+                - '{__name__=~"scrape_samples_post_metric_relabeling|scrape_series_added",holos_project!=""}'
+          path: /federate
+          port: web
+          relabelings:
+            - replacement: prometheus-projects-targets
+              targetLabel: job
+          scheme: https
+          tlsConfig:
+            caFile: /etc/prometheus/configmaps/private-ca/ca.crt
+            serverName: prometheus-projects.prometheus-projects.svc
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: prometheus-projects
