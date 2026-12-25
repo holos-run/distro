@@ -28,7 +28,8 @@ const workloadsPrincipal = "user:system:serviceaccount:capabilities:capabilities
 //     the namespace capabilities alone, and a route to the controller's gate;
 //   - in a site's render, which has the component, the shim's Gateway denies
 //     both, whoever asks, the controller has the map of how to connect to the
-//     kinds of others and may get those kinds, the Deployment runs one replica and never two,
+//     kinds of others and may get those kinds, a policy refuses the
+//     fields of a pod template that a workload cannot honour, the Deployment runs one replica and never two,
 //     the logs' APIService names a Service of the controller's namespace, the
 //     controller opens the way to the telemetry gateway where the cluster has
 //     one and nowhere else, and the gate has a Keycloak client of its own, whose one redirect URI is on
@@ -110,6 +111,7 @@ func TestHolosAPIWorkloads(t *testing.T) {
 			continue
 		}
 		denied, one, logs, client, opens := false, false, false, false, false
+		names, denies := false, false
 		// What the controller reads the map of the kinds of others with
 		// (#ProvidesConnect): the file, the kinds in it, and those it may get.
 		reads, inMap, gets := false, "", ""
@@ -152,6 +154,15 @@ func TestHolosAPIWorkloads(t *testing.T) {
 					slices.Sort(names)
 					gets = strings.Join(names, " ")
 				}
+			case "ValidatingAdmissionPolicy":
+				// A platform replaces the variables of a limit. These it must not.
+				if field(o, "metadata", "name") == "capabilities-fields-workloads" {
+					names = strings.Contains(fmt.Sprint(field(o, "spec", "variables")), "'spec.template.spec.containers['")
+				}
+			case "ValidatingAdmissionPolicyBinding":
+				if field(o, "spec", "policyName") == "capabilities-fields-workloads" {
+					denies = fmt.Sprint(field(o, "spec", "validationActions")) == "[Deny]"
+				}
 			case "APIService":
 				logs = field(o, "spec", "service", "namespace") == "capabilities"
 			}
@@ -161,6 +172,9 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		}
 		if !reads || !strings.Contains(inMap, "clusters.postgresql.cnpg.io") || gets != inMap {
 			t.Errorf("%s: the controller reads the map of kinds %v, with %q, and may get %q, want the same kinds, and CloudNativePG's Cluster among them", cluster, reads, inMap, gets)
+		}
+		if !names || !denies {
+			t.Errorf("%s: a policy names the fields of a template that a workload cannot honour %v, and is bound to refuse them %v, want both", cluster, names, denies)
 		}
 		if opens != gateway {
 			t.Errorf("%s: the controller opens the way to the telemetry gateway %v, and the cluster has one %v", cluster, opens, gateway)

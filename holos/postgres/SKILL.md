@@ -86,8 +86,8 @@ spec:
 
 ## Connect from a Workload
 
-A `Workload` (the capability `workloads`) names the server in `connections`. Write the host, the
-port and the Secret as below, with the server's name and the project:
+A `Workload` (the capability `workloads`) names the server in `connections`, and the platform finds
+the host, the port and the login:
 
 ```yaml
 apiVersion: capabilities.holos.run/v1alpha1
@@ -98,41 +98,41 @@ metadata:
 spec:
   connections:
     - name: db
-      host: my-db-rw.my-project.svc.cluster.local
-      port: 5432
-      secretRef: {name: my-db-app}
       source: {kind: Cluster, name: my-db}
-  containers:
-    - name: app
-      image: IMAGE
-      command: ["sh", "-c", "printf %s \"$DB_CA\" > /tmp/ca.crt && psql -c 'select current_user' && sleep infinity"]
-      cpu: 100m
-      memory: 128Mi
-      env:
-        - {name: PGSSLMODE, value: verify-full}
-        - {name: PGSSLNEGOTIATION, value: direct}
-        - {name: PGSSLROOTCERT, value: /tmp/ca.crt}
-        - {name: PGHOST, valueFrom: {connection: {name: db, key: host}}}
-        - {name: PGPORT, valueFrom: {connection: {name: db, key: port}}}
-        - {name: PGDATABASE, valueFrom: {connection: {name: db, key: database}}}
-        - {name: PGUSER, valueFrom: {connection: {name: db, key: username}}}
-        - {name: PGPASSWORD, valueFrom: {connection: {name: db, key: password}}}
-        - {name: DB_CA, valueFrom: {connection: {name: db, key: ca.crt}}}
+  template:
+    spec:
+      containers:
+        - name: app
+          image: IMAGE
+          command: ["sh", "-c", "printf %s \"$DB_CA\" > /tmp/ca.crt && psql -c 'select current_user' && sleep infinity"]
+          env:
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLNEGOTIATION, value: direct}
+            - {name: PGSSLROOTCERT, value: /tmp/ca.crt}
+            - {name: PGHOST, value: $(DB_HOST)}
+            - {name: PGPORT, value: $(DB_PORT)}
+            - {name: PGDATABASE, value: $(DB_DATABASE)}
+            - {name: PGUSER, value: $(DB_USERNAME)}
+            - {name: PGPASSWORD, value: $(DB_PASSWORD)}
+            - {name: DB_CA, value: $(DB_CA_CRT)}
+          resources:
+            limits: {cpu: 100m, memory: 128Mi}
 ```
 
-- The keys are `host`, `port`, `database`, `username`, `password` and `ca.crt`. There is no `uri`: the one in the Secret has a
+- The names begin with that of the connection, in capitals. They are `$(DB_HOST)`, `$(DB_PORT)`, `$(DB_DATABASE)`,
+  `$(DB_USERNAME)`, `$(DB_PASSWORD)` and `$(DB_CA_CRT)`. There is no URI: the one in the Secret has a
   host that a `Workload` cannot find.
+- A `Workload` cannot mount a Secret, so the command writes the certificate to a file.
 - TLS has to begin with the first byte: `sslnegotiation=direct`, which needs libpq 17 or later. A driver
   without it cannot connect from a `Workload`.
-- `secretRef` is `my-db-app`, or the Secret that `bootstrap` names. For another login (below), take the
-  user and the password from `secrets`, and the rest from the connection:
+- The login is that of `my-db-app`, or of the Secret that `bootstrap` names. For another login (below),
+  take the user and the password from its Secret, and the rest from the connection:
 
 ```yaml
-  secrets:
-    - {name: writer, secretRef: {name: my-db-writer}}
-  # and in env:
-  #   - {name: PGUSER, valueFrom: {secret: {name: writer, key: username}}}
-  #   - {name: PGPASSWORD, valueFrom: {secret: {name: writer, key: password}}}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: my-db-writer, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: my-db-writer, key: password}}
 ```
 
 - The `Workload` waits until the server is ready, and its `.status.message` says what is wrong.
