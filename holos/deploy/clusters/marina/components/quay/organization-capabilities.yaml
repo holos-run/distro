@@ -39,6 +39,9 @@ spec:
               namespace: capabilities-temporal-workers
             - format: DockerConfigJSON
               name: capabilities-pull
+              namespace: capabilities-access
+            - format: DockerConfigJSON
+              name: capabilities-pull
               namespace: capabilities-hosts
         - name: push
           role: write

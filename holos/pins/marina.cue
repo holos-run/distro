@@ -305,7 +305,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "08a1a4da30437c952f359871b32d62491f2619af"
+		config:  "8597f47f95dede74b3bb289bed6580324158a4c3"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -314,10 +314,11 @@ pins: marina: {
 		// Runs each Workload as an actor on Agent Substrate.
 		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
 		// from 2b45b89 it reads how to connect to the kinds of others
-		// (#ProvidesConnect), which the component gives it with a flag.
+		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
+		// runs a pod template, which needs the kind of that commit or later (config).
 		controller: {
-			version: "2b45b89"
-			digest:  "sha256:a42a79aa24875b0c86b897c6bef78864f46ecfc43c07bda5c15bfb1765ae8908"
+			version: "8597f47"
+			digest:  "sha256:0ec4795a6e3dba6eb2e9433de9d2151947cbcf0d0d41247f9a1b23631d9a0671"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
@@ -334,6 +335,11 @@ pins: marina: {
 		temporal: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
+		}
+		// Holds who may call the projects, and from which addresses.
+		access: {
+			version: "4d2be8e"
+			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {

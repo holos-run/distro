@@ -30,8 +30,8 @@ var dataServers = map[string]struct{ definition, port string }{
 //     one;
 //   - in a site's render, which has the component, the two policies that KRO's
 //     guards leave the children to are there and bound to Deny;
-//   - each definition denies its server's port to all but its own namespace and
-//     the egress gateway, and no definition writes a Secret or a namespace;
+//   - no definition writes a Secret or a namespace, or a rule that denies, which
+//     no list of the platform team could open again (docs/project-access.md);
 //   - the caches' definition lets those two in by name too, for a project that
 //     refuses everybody else. The databases' leaves that to the policy of each
 //     project's namespace (TestProjectCallers);
@@ -111,7 +111,7 @@ func TestHolosAPICapabilitiesData(t *testing.T) {
 				t.Errorf("%s: %v defines %s, want one of %v", cluster, field(o, "metadata", "name"), kind, dataServers)
 				continue
 			}
-			closed, callers := false, []string(nil)
+			var callers []string
 			resources, _ := field(o, "spec", "resources").([]any)
 			for _, r := range resources {
 				tpl, _ := field(r.(map[string]any), "template").(map[string]any)
@@ -123,12 +123,10 @@ func TestHolosAPICapabilitiesData(t *testing.T) {
 						callers = append(callers, allowed(tpl)...)
 						continue
 					}
-					closed = field(tpl, "spec", "action") == "DENY" &&
-						fmt.Sprint(field(tpl, "spec", "rules")) == "[map[from:[map[source:map[notNamespaces:[${schema.metadata.namespace}] notPrincipals:[cluster.local/ns/ate-system/sa/atenet-egress]]]] to:[map[operation:map[ports:["+want.port+"]]]]]]"
+					// Istio checks a deny before what the platform team allows
+					// (projectAccess, clusters.cue).
+					t.Errorf("%s: %s has a rule that no list can open: %v", cluster, want.definition, field(tpl, "spec"))
 				}
-			}
-			if !closed {
-				t.Errorf("%s: %s does not deny port %s to all but its own namespace and the egress gateway", cluster, want.definition, want.port)
 			}
 			var let []string
 			if kind == "ValkeyCache" {
