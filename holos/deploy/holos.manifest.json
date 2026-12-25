@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "777790f21e312f43b001445efc9bb20b63dea3cbbf14904c00f403cfd3622b80",
+  "tree": "1bd53a5622c50b0cbafb133d0cf341b390b95202178751409bd263bec8be85b1",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2468,6 +2468,14 @@
       "task": "ate1:ingress-gateway:slice"
     },
     {
+      "path": "clusters/ate1/components/ingress-gateway/envoyfilter-ingress-request-id.yaml",
+      "digest": {
+        "sha256": "ace2e8df3787da92f817e80d907dafd463f3b9bbf647d728b0832ae2f4ca7f06"
+      },
+      "component": "ate1:ingress-gateway",
+      "task": "ate1:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/ate1/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
         "sha256": "8883853c99bdadab9e5cdb1b03e8763f24ccebdc025a439ac908ff323cccd0ea"
@@ -2495,6 +2503,14 @@
       "path": "clusters/ate1/components/ingress-gateway/namespace-istio-ingress.yaml",
       "digest": {
         "sha256": "3ce76f7a20d8ae9703a65e8770ed34ce5a2c4e11ef7104c5a37d7b91c2303332"
+      },
+      "component": "ate1:ingress-gateway",
+      "task": "ate1:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/telemetry-ingress.yaml",
+      "digest": {
+        "sha256": "ea78ff2130ceacc91c6a583d15d7b5ee7eecc8b9baef90deab505f3aa4c89671"
       },
       "component": "ate1:ingress-gateway",
       "task": "ate1:ingress-gateway:slice"
@@ -2790,7 +2806,7 @@
     {
       "path": "clusters/ate1/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -2798,7 +2814,7 @@
     {
       "path": "clusters/ate1/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
+        "sha256": "8a7b0777de7aad8bbacce8ccc8a9a2a15e8dbe7edff785d75142f96c85e9db0e"
       },
       "component": "ate1:istiod",
       "task": "ate1:istiod:slice"
@@ -11214,7 +11230,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/configmap-ingress-gateway.yaml",
       "digest": {
-        "sha256": "46979ed3e583e3c480ae9701c1f12ed850d946017243ee33aaef602eae08195c"
+        "sha256": "2e5951ef9cea6ae721a59cf21e187a89e164954a438a4b366907184f03506858"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11223,6 +11239,22 @@
       "path": "clusters/marina/components/ingress-gateway/configmap-public-gateway.yaml",
       "digest": {
         "sha256": "2ffad219b121a3636e25b0d91e6c03473adb6dbd42a023f31d275aea912abf74"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/envoyfilter-ingress-request-id.yaml",
+      "digest": {
+        "sha256": "ace2e8df3787da92f817e80d907dafd463f3b9bbf647d728b0832ae2f4ca7f06"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/envoyfilter-public-request-id.yaml",
+      "digest": {
+        "sha256": "6a5b4355aceff52ac4e55c9fb24dd7cc885d1a6f81caa0539b5ce2374e605cfd"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11316,9 +11348,17 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
+      "path": "clusters/marina/components/ingress-gateway/telemetry-ingress.yaml",
+      "digest": {
+        "sha256": "ea78ff2130ceacc91c6a583d15d7b5ee7eecc8b9baef90deab505f3aa4c89671"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/marina/components/ingress-gateway/telemetry-public.yaml",
       "digest": {
-        "sha256": "90b06156ef373c567234cdc4b4a52163c2db4cc1371add02cb829d4bb6c81c14"
+        "sha256": "f47306c64cb865aeff70b4d2b6920c3ac2bd853448e3175383c56c6717a6ebbd"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11614,7 +11654,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "dd9f3cd75c2481d64acbdf2b6cbed03d9c5e09685e66cbb3eb390c2b890be558"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -11622,7 +11662,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "0f26644c1494d681e27c4d4bef518c6cf16f0b3c864bcb211f06fb4c8c151bd7"
+        "sha256": "8a7b0777de7aad8bbacce8ccc8a9a2a15e8dbe7edff785d75142f96c85e9db0e"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -15174,7 +15214,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/configmap-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "7568a60c8764474f8133b420a9384270b39ac6284de4242e42f7c781d103c083"
+        "sha256": "9c1e172a3d3058a85c91b77a97677cec7ba98b7e98f6f5e0f90b005cf03fd4be"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -15182,7 +15222,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "3a00e517c16a6d537b6ed3ced2e18c940606c01efda8acd4804159338aa3a5d3"
+        "sha256": "fa367060871c355b77223b5b64139b2e5bb52de3421c534848f1e67d4f63cb08"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -24788,6 +24828,14 @@
       "task": "shipyard:ingress-gateway:slice"
     },
     {
+      "path": "clusters/shipyard/components/ingress-gateway/envoyfilter-ingress-request-id.yaml",
+      "digest": {
+        "sha256": "ace2e8df3787da92f817e80d907dafd463f3b9bbf647d728b0832ae2f4ca7f06"
+      },
+      "component": "shipyard:ingress-gateway",
+      "task": "shipyard:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/shipyard/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
         "sha256": "5af83166761c3ba3c6d1fc55587cb8e555e86a6bfa09334685850717b4237ee0"
@@ -24815,6 +24863,14 @@
       "path": "clusters/shipyard/components/ingress-gateway/namespace-istio-ingress.yaml",
       "digest": {
         "sha256": "3ce76f7a20d8ae9703a65e8770ed34ce5a2c4e11ef7104c5a37d7b91c2303332"
+      },
+      "component": "shipyard:ingress-gateway",
+      "task": "shipyard:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/ingress-gateway/telemetry-ingress.yaml",
+      "digest": {
+        "sha256": "ea78ff2130ceacc91c6a583d15d7b5ee7eecc8b9baef90deab505f3aa4c89671"
       },
       "component": "shipyard:ingress-gateway",
       "task": "shipyard:ingress-gateway:slice"
@@ -25110,7 +25166,7 @@
     {
       "path": "clusters/shipyard/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -25118,7 +25174,7 @@
     {
       "path": "clusters/shipyard/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
+        "sha256": "8a7b0777de7aad8bbacce8ccc8a9a2a15e8dbe7edff785d75142f96c85e9db0e"
       },
       "component": "shipyard:istiod",
       "task": "shipyard:istiod:slice"
@@ -33980,6 +34036,14 @@
       "task": "tidepool:ingress-gateway:slice"
     },
     {
+      "path": "clusters/tidepool/components/ingress-gateway/envoyfilter-ingress-request-id.yaml",
+      "digest": {
+        "sha256": "ace2e8df3787da92f817e80d907dafd463f3b9bbf647d728b0832ae2f4ca7f06"
+      },
+      "component": "tidepool:ingress-gateway",
+      "task": "tidepool:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/tidepool/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
         "sha256": "543e111683079f86d604fe40456df9b1f6fe067fc361d5ebaac07b04bdfced2d"
@@ -34007,6 +34071,14 @@
       "path": "clusters/tidepool/components/ingress-gateway/namespace-istio-ingress.yaml",
       "digest": {
         "sha256": "3ce76f7a20d8ae9703a65e8770ed34ce5a2c4e11ef7104c5a37d7b91c2303332"
+      },
+      "component": "tidepool:ingress-gateway",
+      "task": "tidepool:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/tidepool/components/ingress-gateway/telemetry-ingress.yaml",
+      "digest": {
+        "sha256": "ea78ff2130ceacc91c6a583d15d7b5ee7eecc8b9baef90deab505f3aa4c89671"
       },
       "component": "tidepool:ingress-gateway",
       "task": "tidepool:ingress-gateway:slice"
@@ -34302,7 +34374,7 @@
     {
       "path": "clusters/tidepool/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -34310,7 +34382,7 @@
     {
       "path": "clusters/tidepool/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "b2e8f1dc5cf0ff5434a6d4a01d6ba755433947549d09281002d2a28dbf4921c1"
+        "sha256": "09031756d941afe6799941e8a5fba3ea538627a987ad6e85161e1f3bb29ec017"
       },
       "component": "tidepool:istiod",
       "task": "tidepool:istiod:slice"
@@ -40068,6 +40140,14 @@
       "task": "treasury:ingress-gateway:slice"
     },
     {
+      "path": "clusters/treasury/components/ingress-gateway/envoyfilter-ingress-request-id.yaml",
+      "digest": {
+        "sha256": "ace2e8df3787da92f817e80d907dafd463f3b9bbf647d728b0832ae2f4ca7f06"
+      },
+      "component": "treasury:ingress-gateway",
+      "task": "treasury:ingress-gateway:slice"
+    },
+    {
       "path": "clusters/treasury/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
         "sha256": "7108c79b4c25ba7264c9a086abbf260bc1975e92ec5ffeadedac94e5a3d4ae34"
@@ -40095,6 +40175,14 @@
       "path": "clusters/treasury/components/ingress-gateway/namespace-istio-ingress.yaml",
       "digest": {
         "sha256": "3ce76f7a20d8ae9703a65e8770ed34ce5a2c4e11ef7104c5a37d7b91c2303332"
+      },
+      "component": "treasury:ingress-gateway",
+      "task": "treasury:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/treasury/components/ingress-gateway/telemetry-ingress.yaml",
+      "digest": {
+        "sha256": "ea78ff2130ceacc91c6a583d15d7b5ee7eecc8b9baef90deab505f3aa4c89671"
       },
       "component": "treasury:ingress-gateway",
       "task": "treasury:ingress-gateway:slice"
@@ -40390,7 +40478,7 @@
     {
       "path": "clusters/treasury/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "ccaf2e6adfb4a9700e9c8bb4c2829c35ee1abf98deb279fe780e03173187fdb8"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"
@@ -40398,7 +40486,7 @@
     {
       "path": "clusters/treasury/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "c3e74baa5ff51978cf804102da4d96ba64574173921a4a0a6e348285aacec415"
+        "sha256": "8a7b0777de7aad8bbacce8ccc8a9a2a15e8dbe7edff785d75142f96c85e9db0e"
       },
       "component": "treasury:istiod",
       "task": "treasury:istiod:slice"

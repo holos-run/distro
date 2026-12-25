@@ -38,6 +38,25 @@ data:
         service: seabank-authenticator.seabank-authenticator.svc.cluster.local
         timeout: 2s
       name: seabank-authenticator
+    - envoyFileAccessLog:
+        logFormat:
+          labels:
+            caller: '%FILTER_STATE(io.istio.peer_principal:PLAIN)%'
+            duration: '%DURATION%'
+            host: '%REQ(:AUTHORITY)%'
+            method: '%REQ(:METHOD)%'
+            path: '%CEL(request.host.matches(''(?i)^upload[.]'') || request.url_path.matches(''(?i)^/+upload(/|$)'')
+              ? '''' : request.url_path)%'
+            reason: '%RESPONSE_CODE_DETAILS%'
+            received: '%BYTES_RECEIVED%'
+            requestID: '%REQ(X-REQUEST-ID)%'
+            sent: '%BYTES_SENT%'
+            source: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+            status: '%RESPONSE_CODE%'
+            time: '%START_TIME%'
+            userAgent: '%REQ(USER-AGENT)%'
+        path: /dev/stdout
+      name: request-log
     rootNamespace: istio-system
     serviceScopeConfigs:
     - scope: GLOBAL

@@ -172,9 +172,11 @@ import (
 	// policy that selects ambient pods. Namespaced too.
 	AuthorizationPolicy?: [_]: {apiVersion: "security.istio.io/v1", metadata: {...}, ...}
 
-	// Istio's Telemetry, which turns on the request log of the second Gateway
-	// (PublicNames.gateway). Namespaced too.
+	// Istio's Telemetry, which turns on the request log of a Gateway, and its
+	// EnvoyFilter, which puts the request's ID in an answer (RequestLog,
+	// components/istio.cue). Namespaced too.
 	Telemetry?: [_]: {apiVersion: "telemetry.istio.io/v1", metadata: {...}, ...}
+	EnvoyFilter?: [_]: {apiVersion: "networking.istio.io/v1alpha3", metadata: {...}, ...}
 
 	// The rest of the Substrate shim's Istio policy (components/substrate-shim):
 	// the RequestAuthentication and the DestinationRule at the versions

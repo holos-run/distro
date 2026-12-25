@@ -85,27 +85,6 @@ PublicNames: {
 			sectionName: "keycloak" | "holos-api" | "upload"
 		}
 
-		// log is the provider of the Gateway's request log, one JSON object a
-		// line on the proxy's standard output (components/istiod). It has no
-		// path, since the path of an upload holds the secret that lets it in.
-		// requestID is in the Holos API's log line of an upload too.
-		log: {
-			name: "public-gateway-log"
-			fields: {
-				time:      "%START_TIME%"
-				source:    "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-				host:      "%REQ(:AUTHORITY)%"
-				method:    "%REQ(:METHOD)%"
-				status:    "%RESPONSE_CODE%"
-				reason:    "%RESPONSE_CODE_DETAILS%"
-				received:  "%BYTES_RECEIVED%"
-				sent:      "%BYTES_SENT%"
-				duration:  "%DURATION%"
-				userAgent: "%REQ(USER-AGENT)%"
-				requestID: "%REQ(X-REQUEST-ID)%"
-			}
-		}
-
 		// sources are the only address blocks that may use the upload name
 		// here, any when empty.
 		sources: [if upload {C.upload.sources}, []][0]

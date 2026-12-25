@@ -1493,6 +1493,10 @@ The project comes from what an app cannot write:
   gateway's, from the line's own `holos.project`. A service goes on that list
   when it fills the field from the caller's token and prints nothing else that
   a caller could shape into a line.
+- In the ingress Gateway's namespace, from the host that was called, where it is
+  in a project's own zone (`Monitoring.logs.gateway`). Only the platform gives
+  out those names, and the line says who was refused at that project and at no
+  other. A line about any other host is the platform's.
 - Anywhere else, from the namespace, when the namespace is a claimed project's.
 
 A record that matches none of them has no project, so a mistake hides a line
@@ -2456,10 +2460,19 @@ workload's mesh identity is
   `istio.io/ingress-use-waypoint` through the Service's waypoint. It was
   turned on for the platform authenticator, which in the end runs on a Gateway of
   its own and needs no waypoint, so nothing relies on it yet.
-- The mesh configuration lists one extension provider,
-  `seabank-authenticator`: ext_authz over gRPC to
+- The mesh configuration lists two extension providers.
+  `seabank-authenticator` is ext_authz over gRPC to
   `seabank-authenticator.seabank-authenticator.svc.cluster.local:9000`,
-  two seconds, not failing open (holos-authenticator, below).
+  two seconds, not failing open (holos-authenticator, below). `request-log`
+  is the log of requests (Refusals, under The ingress gateway, below).
+- **At each Istio upgrade, check the request ID.** `EnvoyFilter`s put it in the
+  gateways' answers, and name parts of Envoy's configuration that an upgrade can
+  change. Istio then drops the change without an error. Call any host of the
+  cluster and look for `x-request-id` in the answer:
+
+  ```bash
+  curl -sSI https://argocd.<ingress domain>/ | grep -i x-request-id
+  ```
 - A namespace joins the mesh with the label
   `istio.io/dataplane-mode=ambient` (`Istio.ambient`). Substrate's
   namespaces stay out: their port-scoped NetworkPolicies would have to admit
@@ -2598,6 +2611,57 @@ is `hostPort` (Variants, above).
   `istio-ingress/ingress-gateway`, whose `deployment` key istiod merges into
   the Deployment it generates: two replicas spread across nodes, so draining
   a worker does not drop the gateway.
+- **The client's address.** With `ingress.loadBalancer.keepsClientAddress` the
+  gateway's Service has `externalTrafficPolicy: Local`, and the gateway sees the
+  address that the network brought. Without it, it sees the address of the node
+  that took the connection, unless a gateway pod runs on that node. A rule on
+  an address at the gateway needs the setting, and the render fails without it
+  (`IngressGateway.addressRules`).
+  - The gateway adds the address at the end of `X-Forwarded-For`, and sets
+    `X-Envoy-External-Address`, over what the client sent. What stands before
+    the last entry of the first is the client's word.
+  - Only a node with a gateway pod that is ready answers for the address. When
+    that pod goes, such as at an Istio upgrade or a drain, new connections can be
+    refused for about 4 seconds, until another node answers. Without the setting
+    there is no such gap. A shorter `l2announcements.leaseRetryPeriod` of Cilium
+    makes it less, and costs calls to the API server from every node.
+  - Pods and nodes of the cluster still reach the gateway from every node.
+  - Two clients that reach the network from one address cannot be told apart,
+    and only one of them may get an answer. On hosts of an EVPN fabric that all
+    have the same gateway address, a host's own calls work only while the node
+    that answers runs on that host. Call from the host's own address there.
+- **A `DENY` here names what it leaves alone.** The listeners `ate` and `k8s`
+  pass TLS through, so Istio cannot read a host, a path or a method there. It
+  drops those from a `DENY`, and what is left refuses every connection to the
+  Kubernetes API's name and to the Substrate shim's. Istio warns, and accepts
+  the policy. So each rule of a `DENY` on this Gateway has the condition
+  `IngressGateway.passedThrough`, which leaves out those names by
+  `connection.sni`. A condition on the names that are refused is not enough: a
+  client can write one name in TLS and another in the request. Tried on a local
+  cluster with 1.32.2.
+- **Refusals.** The gateway logs a request that a policy refused, and no other,
+  as one line of JSON on its standard output (`RequestLog`,
+  `components/istio.cue`): `time`, `requestID`, the client's address in
+  `source`, `host`, `method`, `path` without its query, `status`, and in
+  `reason` the policy that refused. It holds no query, no `Authorization` and no
+  cookie, since a sign-in callback has a code in its query. `matched_policy[none]` says that no `ALLOW`
+  matched. The gateway makes the request ID, over one that the client sent, and
+  each proxy behind it keeps it. Every answer has it in `X-Request-Id`, and the
+  page or the text of a refusal shows it. To find a refusal by its ID:
+
+  ```bash
+  kubectl -n istio-ingress logs -l gateway.networking.k8s.io/gateway-name=ingress --tail=-1 --prefix=false | grep <request ID>
+  ```
+
+  On a cluster that keeps its logs, a refusal at a project's own names is that
+  project's record, and its owners and editors can read it (Logs, above). The
+  second Gateway logs every request ([Read the request
+  log](../docs/public-names.md#5-read-the-request-log)).
+
+  A waypoint has the same log when a `Telemetry` in its namespace names the
+  provider, with `RequestLog.#Logging`. It has the caller's identity in
+  `caller`. A `Telemetry` for the GatewayClass `istio-waypoint` has no effect on
+  1.32.2, and an `EnvoyFilter` for it, with `RequestLog.#Answer`, has.
 - `istio-ingress` is not in ambient: the gateway is its own mesh proxy and
   reaches an ambient workload over HBONE through the workload's ztunnel.
 
