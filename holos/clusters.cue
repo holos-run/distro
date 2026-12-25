@@ -2497,7 +2497,7 @@ clusters: marina: {
 		// For the check of a production project (docs/production.md), and gone after
 		// it. No pull request has the label.
 		previews: projects: "hello-two": check: {
-			repository: "https://github.com/holos-run/git-sync-test"
+			repository: "https://github.com/holos-run/production-check"
 			baseBranch: "main"
 			eligible: label: "no-preview"
 			limits: {

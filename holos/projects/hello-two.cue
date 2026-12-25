@@ -13,9 +13,9 @@ projects: "hello-two": {
 	// For the check of a production project (docs/production.md), and gone after it.
 	owners: "joe-member@aavis.dev": _
 	production: {
-		repository: "https://github.com/holos-run/git-sync-test"
-		branch:     "production-check"
-		path:       "production-check"
+		repository: "https://github.com/holos-run/production-check"
+		branch:     "main"
+		path:       "deploy"
 	}
 	route: {
 		host:    "web"
