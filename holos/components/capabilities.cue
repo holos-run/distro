@@ -58,6 +58,9 @@ Capabilities: {
 			// The program that opens the hosts that a project may use for its pods.
 			// Nothing runs it yet.
 			hosts: "capabilities-hosts"
+			// The program that writes the platform team's rules on who may call a project.
+			// Nothing runs it yet.
+			access: "capabilities-access"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"

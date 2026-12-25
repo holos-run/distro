@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d91739ae2a909cbd18b62ab46a90e8766f572094191f3709c2ac1c30b6825a36",
+  "tree": "c3514de6f152521b30bdce25b5716d7b9e63b67d95f34d2271c5a041c8ee78c4",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18055,6 +18055,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-caller-lookup.yaml",
       "digest": {
         "sha256": "499863e212c856849639dee7ac0477d2d87a454744d14bacba7c39efde142abe"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-access.yaml",
+      "digest": {
+        "sha256": "2da873813debabb02b9a5fbfac4caa8c8dd355b3f4d645654545fdc584ef1fb4"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
