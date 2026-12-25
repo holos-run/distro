@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: toolhive-operator
     app.kubernetes.io/part-of: toolhive-operator
-    app.kubernetes.io/version: 0.63.0
-    helm.sh/chart: toolhive-operator-0.63.0
+    app.kubernetes.io/version: 0.82.0
+    helm.sh/chart: toolhive-operator-0.82.0
   name: toolhive-operator
   namespace: toolhive-system
 spec:
@@ -24,8 +24,8 @@ spec:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: toolhive-operator
         app.kubernetes.io/part-of: toolhive-operator
-        app.kubernetes.io/version: 0.63.0
-        helm.sh/chart: toolhive-operator-0.63.0
+        app.kubernetes.io/version: 0.82.0
+        helm.sh/chart: toolhive-operator-0.82.0
     spec:
       containers:
       - args:
@@ -43,23 +43,31 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
+        - name: TOOLHIVE_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         - name: TOOLHIVE_USE_CONFIGMAP
           value: "true"
         - name: ENABLE_EXPERIMENTAL_FEATURES
           value: "false"
         - name: TOOLHIVE_ENABLE_STORAGE_VERSION_MIGRATOR
           value: "false"
-        - name: WATCH_NAMESPACE
-          value: toolhive
         - name: TOOLHIVE_RUNNER_IMAGE
-          value: ghcr.io/stacklok/toolhive/proxyrunner:v0.63.0@sha256:d2bfa6a3c19712eec4c87599696e69ed9234254414754d9dbb3953af383ce4af
+          value: ghcr.io/stacklok/toolhive/proxyrunner:v0.82.0@sha256:9fee6b9f9cb50f7fd58d741f9b6963bcb094647db32fa91bcdcda504bc25a50a
         - name: VMCP_IMAGE
-          value: ghcr.io/stacklok/toolhive/vmcp:v0.63.0@sha256:7d07294e3f78995c9f1e7fde7ec34135ad505503b0ab521847625bffe592f72d
+          value: ghcr.io/stacklok/toolhive/vmcp:v0.82.0@sha256:20e22df42dd744307dd1e0deef3aad0daff1c871635ff4defbcc38f0981d937d
         - name: TOOLHIVE_PROXY_HOST
           value: 0.0.0.0
         - name: TOOLHIVE_REGISTRY_API_IMAGE
-          value: ghcr.io/stacklok/thv-registry-api:v1.5.3@sha256:323652f7bd195a0a6a84815e749f52a809633a07d911580abb2d58945abc78f3
-        image: ghcr.io/stacklok/toolhive/operator:v0.63.0@sha256:3cfc741dbb0e37724b4f316ea3e6d0f5a3df36c0ac76cc534952c906525158bd
+          value: ghcr.io/stacklok/thv-registry-api:v1.5.4@sha256:404b8b8fc3dde3b0a07e5aad1b6ef08d9ecea0c3e5edabd9a701775efb2d16f9
+        envFrom:
+        - configMapRef:
+            name: toolhive-namespaces-default
+        - configMapRef:
+            name: toolhive-namespaces
+            optional: true
+        image: ghcr.io/stacklok/toolhive/operator:v0.82.0@sha256:92a50e1feeda4570e23ccac18d31230e0cf3e333e2db708368a5535c3e271f71
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:

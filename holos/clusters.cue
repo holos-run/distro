@@ -2425,10 +2425,11 @@ clusters: marina: {
 		contact:          "the platform team"
 	}
 	// Postgres by CloudNativePG's own kinds (docs/upstream-kinds.md), limited to
-	// the project that capabilities are tried in until it is open to every one.
+	// the projects that it is tried in until it is open to every one. static-site-testing
+	// is a project of the console, whose owner raises its limits there.
 	providers: holosAPI: capabilities: postgres: _Postgres & {
 		access: "Limited"
-		projects: ["capability-lab"]
+		projects: ["capability-lab", "static-site-testing"]
 		contact: "the platform team"
 	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
@@ -2446,6 +2447,14 @@ clusters: marina: {
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
+	}
+	// Tool servers by ToolHive, limited to the projects that they are tried in, and off
+	// by default, so an owner turns them on.
+	providers: holosAPI: capabilities: "tool-servers": _ToolServers & {
+		access: "Limited"
+		projects: ["capability-lab", "static-site-testing"]
+		enabledByDefault: false
+		contact:          "the platform team"
 	}
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"

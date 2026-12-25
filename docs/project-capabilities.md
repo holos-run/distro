@@ -805,7 +805,7 @@ connections:
   refused one, by an app, a worker or a person, a person by the ID of their account:
 
   ```bash
-  kubectl -n temporal-test logs deploy/temporal-test-frontend | jq -c 'select(.msg == "audit")'
+  kubectl -n temporal-test logs deploy/temporal-test-frontend | jq -cR 'fromjson? | select(.msg == "audit")'
   ```
 
 How to connect comes from the entry of `TemporalNamespace` in the platform's map

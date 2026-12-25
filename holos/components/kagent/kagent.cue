@@ -619,35 +619,8 @@ _Resources: #Resources & {
 			}]
 		}
 
-		// The program's right to the list, which it alone writes. RBAC cannot
-		// name an object that is to be made; the program's guard does
-		// (Capabilities.projects).
-		Role: "\(Capabilities.projects.name)-list": {
-			metadata: namespace: NS
-			rules: [{
-				apiGroups: [""]
-				resources: ["configmaps"]
-				verbs: ["create"]
-			}, {
-				apiGroups: [""]
-				resources: ["configmaps"]
-				resourceNames: [P.listConfigMap]
-				verbs: ["get", "patch"]
-			}]
-		}
-		RoleBinding: "\(Capabilities.projects.name)-list": {
-			metadata: namespace: NS
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "Role"
-				name:     "\(Capabilities.projects.name)-list"
-			}
-			subjects: [{
-				kind:      "ServiceAccount"
-				name:      Capabilities.projects.name
-				namespace: Capabilities.projects.namespace
-			}]
-		}
+		// The program's right to the list, which it alone writes.
+		(#KitListRights & {list: Capabilities.projects.kits[P.capability].list}).out
 	}
 
 	// The route: every path of the host to oauth2-proxy, which forwards a
