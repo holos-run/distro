@@ -47,7 +47,7 @@ import (
 //   - A change of the scale subresource is a change. A write of the status
 //     subresource, a read and a delete are never refused.
 //   - A namespace with the project label of another, as the Secrets Manager
-//     and the data services make, is no project, and is refused the same. One
+//     makes, is no project, and is refused the same. One
 //     with no such label belongs to the platform team, and the rule does not
 //     look at it.
 //

@@ -1,0 +1,41 @@
+# The project's GitHub token, minted from a GitHub App of the project's own and
+# made again before it expires (docs/item-agent.md, The GitHub token). The App's
+# ID, its installation's ID and its private key are in the Secret github-app.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: GithubAccessToken
+metadata:
+  name: claude-github
+spec:
+  appID: "<App ID>"
+  installID: "<installation ID>"
+  auth:
+    privateKey:
+      secretRef: {name: github-app, key: privateKey}
+  repositories: [onyx-foss, onyx-demo-board]
+  permissions:
+    contents: write
+    pull_requests: write
+    issues: write
+    metadata: read
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: claude-github
+spec:
+  # An installation token lives an hour.
+  refreshInterval: 30m
+  target:
+    name: claude-github
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        authorization: '{{ printf "x-access-token:%s" .token | b64enc }}'
+        token: '{{ .token }}'
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: GithubAccessToken
+          name: claude-github

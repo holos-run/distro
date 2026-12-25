@@ -331,8 +331,7 @@ let Values = {
 	// the namespace from the request, so cluster-wide its reads and writes of
 	// Secrets and ConfigMaps would be anyone's with a login. A claim's
 	// Agents, Harness, ModelConfig and EgressPolicies are in the claim's
-	// namespace, which the Claude kinds' graphs make there
-	// (HolosAPI.claude), with its placeholder pool (below), and the
+	// namespace, with its placeholder pool (below), and the
 	// controller has to watch them and the Secrets they name there; a claim
 	// that does not opt in is not watched.
 	// rbac.namespaces, not global.watchNamespaces, which the tool server's
@@ -952,9 +951,7 @@ _Resources: #Resources & {
 	// Substrate's egress gateway, through which sandboxed agents call the
 	// control plane back with actor tokens: the controlPlaneUrl, the A2A
 	// gateway and the kagent-api MCP server are all this port. oauth2-proxy
-	// forwards to the UI, and the tool server never calls it. Where kagent
-	// runs claims' agents, also each agent's A2A front in its claim's
-	// namespace (Kagent.a2a), whose callers bring their own token. And
+	// forwards to the UI, and the tool server never calls it. And
 	// caller-lookup, which asks whose session a token is of, with that token.
 	NetworkPolicy: "\(K.release)-controller": {
 		metadata: namespace: NS
@@ -967,14 +964,6 @@ _Resources: #Resources & {
 					{
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": S.namespace
 						podSelector: matchLabels: app:                                 "atenet-egress"
-					},
-					if len(K.claims) > 0 {
-						namespaceSelector: matchExpressions: [{
-							key:      "kubernetes.io/metadata.name"
-							operator: "In"
-							values:   K.claims
-						}]
-						podSelector: matchLabels: K.a2a.podLabels
 					},
 					if CallerLookup.enabled {
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": CallerLookup.namespace

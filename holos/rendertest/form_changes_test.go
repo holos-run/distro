@@ -26,7 +26,7 @@ clusters: marina: providers: holosAPI: capabilities: widgets: {
 		Use it.
 		"""
 	resources: [{group: "example.com", resource: "widgets"}]
-	forms: [for K in [{g: "example.com", r: "widgets"}, {g: "console.holos.run", r: "holosagents"}, {g: "api.holos.run", r: "stacks"}] {
+	forms: [for K in [{g: "example.com", r: "widgets"}, {g: "console.holos.run", r: "holosagents"}, {g: "api.holos.run", r: "organizations"}] {
 		name:     K.r
 		title:    "Make one"
 		group:    K.g
@@ -89,7 +89,7 @@ func TestFormWriteGrants(t *testing.T) {
 	s.create(project("Ed@example.com\neve@example.com"))
 	for _, c := range []struct{ group, kind, plural string }{
 		{"example.com", "Widget", "widgets"}, {"api.holos.run", "StaticSite", "staticsites"},
-		{"console.holos.run", "HolosAgent", "holosagents"}, {"api.holos.run", "Stack", "stacks"},
+		{"console.holos.run", "HolosAgent", "holosagents"}, {"api.holos.run", "Organization", "organizations"},
 		{"capabilities.holos.run", "Database", "databases"}, {"capabilities.holos.run", "Workload", "workloads"},
 	} {
 		crd := kindCRD(c.kind, c.plural)
@@ -182,7 +182,7 @@ func TestFormWriteGrants(t *testing.T) {
 	}
 	expect("a form deletes nothing", 403, "", forms, "DELETE", widgets+"/one", nil, as("ann", "owner", "acme", "widgets", "one"))
 	expect("a contract kind", 403, "", forms, "POST", path("console.holos.run", "acme", "holosagents"), object("console.holos.run", "HolosAgent", "acme", "a"), as("ann", "owner", "acme", "holosagents", "a"))
-	expect("a kind of the Holos API", 403, "", forms, "POST", path("api.holos.run", "acme", "stacks"), object("api.holos.run", "Stack", "acme", "a"), as("ann", "owner", "acme", "stacks", "a"))
+	expect("a kind of the Holos API", 403, "", forms, "POST", path("api.holos.run", "acme", "organizations"), object("api.holos.run", "Organization", "acme", "a"), as("ann", "owner", "acme", "organizations", "a"))
 	// What a project asks for with an object of its own (Capabilities.forms).
 	database := object("capabilities.holos.run", "Database", "acme", "orders")
 	expect("an editor makes a database", 201, "", forms, "POST", path("capabilities.holos.run", "acme", "databases"), database, as("ed", "editor", "acme", "databases", "orders"))

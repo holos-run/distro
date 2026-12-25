@@ -807,7 +807,7 @@ _Resources: #Resources & {
 						spec: {
 							parentRefs: [S.parentRef]
 							hostnames: [S.hostname]
-							rules: [{backendRefs: [{name: HolosAPI.actors.service, port: 80}]}]
+							rules: [{backendRefs: [{name: HolosAPI.gate.service, port: 80}]}]
 						}
 					}
 				},
@@ -1646,33 +1646,6 @@ _Resources: #Resources & {
 					parameterNotFoundAction: "Allow"
 				}
 			}
-		}
-	}
-}
-
-// The ClusterRole that lets a project's owners and editors read the Holos
-// API's Stacks (stacks.api.holos.run) in the project's namespace with
-// kubectl: get, list and watch, and nothing else. It aggregates into admin,
-// edit and view, which a project's owners and editors hold in its namespace,
-// so it reaches no other. A Stack changes only through the Holos API
-// (HolosAPI.roles), whose writers' policy refuses anyone else. It is the
-// projects' right and not the API server's, so it is here, where the cluster
-// serves Stacks (HolosAPI.stacks).
-StacksReader: name: "holos-api-stacks-reader"
-
-_Resources: {
-	if HolosAPI.stacks.enabled {
-		ClusterRole: (StacksReader.name): {
-			metadata: labels: {
-				"rbac.authorization.k8s.io/aggregate-to-view":  "true"
-				"rbac.authorization.k8s.io/aggregate-to-edit":  "true"
-				"rbac.authorization.k8s.io/aggregate-to-admin": "true"
-			}
-			rules: [{
-				apiGroups: [HolosAPI.group]
-				resources: ["stacks"]
-				verbs: ["get", "list", "watch"]
-			}]
 		}
 	}
 }
