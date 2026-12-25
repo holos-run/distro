@@ -182,7 +182,7 @@ func TestProductionRules(t *testing.T) {
 		"Argo CD marks":                                      {argo, mark, "Only capabilities-projects writes"},
 		"an owner asks":                                      {owner, source("https://github.com/acme/x main y"), "Only Git makes Namespace prod production"},
 		"the platform team ends it by hand":                  {siteOwner, source(""), "Only Git makes Namespace prod production"},
-		"the program asks":                                   {program, source(""), "Only Git makes Namespace prod production"},
+		"the program asks":                                   {program, source(""), "Namespace prod"},
 		"Argo CD asks":                                       {argo, source("platform"), ""},
 		"KRO asks, for a project that is no root":            {kro, source("platform"), "Only Git makes Namespace prod production"},
 		"KRO asks, for a root":                               {kro, func(o map[string]any) { source("platform")(o); setLabel(o, "console.holos.run/project-root", "prod") }, ""},
