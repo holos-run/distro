@@ -1,7 +1,8 @@
 package holos
 
-// Backups is how the platform backs up a PostgreSQL of its own (the
-// Temporal_And_Events planning project): the Barman Cloud plugin
+// Backups is how the platform backs up a PostgreSQL, of its own (the
+// Temporal_And_Events planning project) and of a production project
+// (project-backups.cue): the Barman Cloud plugin
 // (components/barman-cloud) sends the log of the database all the time, and a
 // full copy of it once a day, to a bucket. From the two, the database comes back
 // as it was at any moment since the oldest full copy that is kept.
@@ -19,6 +20,25 @@ Backups: {
 	// cluster brings back what a person or a program broke, and is lost with the
 	// cluster.
 	store: ObjectStorage.backups
+
+	// spec is what every ObjectStore has, but for its path, its keys and its days.
+	spec: {
+		configuration: {
+			endpointURL:       store.endpoint
+			s3AddressingStyle: store.addressing
+			// One file at a time: data-store's volume is on the disks that also
+			// hold the control plane's etcd, on a cluster whose storage is ceph.
+			wal: {compression: "gzip", maxParallel: 1}
+			data: {compression: "gzip", jobs: 1}
+		}
+		instanceSidecarConfiguration: {
+			env: [{name: "AWS_DEFAULT_REGION", value: store.region}]
+			resources: {
+				requests: {cpu: "10m", memory: "64Mi"}
+				limits: memory: "512Mi"
+			}
+		}
+	}
 
 	// buckets are those of the platform's own databases, each with a user that
 	// opens it alone and whose keys are a Secret (ObjectStorage.#Secret). data-store
@@ -100,26 +120,13 @@ Backups: {
 				namespace: Namespace
 				annotations: Keep & {(Wave): "-2"}
 			}
-			spec: {
+			spec: Backups.spec & {
 				retentionPolicy: "\(retentionDays)d"
 				configuration: {
-					destinationPath:   "s3://\(bucket)/"
-					endpointURL:       Backups.store.endpoint
-					s3AddressingStyle: Backups.store.addressing
+					destinationPath: "s3://\(bucket)/"
 					s3Credentials: {
 						accessKeyId: {name: Keys, key: "access-key"}
 						secretAccessKey: {name: Keys, key: "secret-key"}
-					}
-					// One file at a time: data-store's volume is on the disks that also
-					// hold the control plane's etcd, on a cluster whose storage is ceph.
-					wal: {compression: "gzip", maxParallel: 1}
-					data: {compression: "gzip", jobs: 1}
-				}
-				instanceSidecarConfiguration: {
-					env: [{name: "AWS_DEFAULT_REGION", value: Backups.store.region}]
-					resources: {
-						requests: {cpu: "10m", memory: "64Mi"}
-						limits: memory: "512Mi"
 					}
 				}
 			}
