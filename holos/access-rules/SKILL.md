@@ -1,6 +1,6 @@
 ---
 name: access-rules
-description: Say who may call the services of a project with Istio's AuthorizationPolicy. Use it when a person wants an app of another project, or a block of addresses, to reach a service, wants to refuse a caller, or asks why a call answers 403 or "RBAC: access denied".
+description: Say who may call the services of a project with Istio's AuthorizationPolicy. Use it when a person wants an app of another project, or a block of addresses, to reach a service, wants to refuse a caller, or asks why a call answers 403 or says that RBAC denied the access.
 ---
 
 # Access rules
