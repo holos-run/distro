@@ -411,7 +411,7 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
 			keys := slices.Sorted(maps.Keys(spec.Hard))
-			if want := quotaFiguresOn(cluster); f.cpuMilli == 0 || !slices.Equal(keys, want) {
+			if want := quotaFiguresOn(filepath.Base(tree)); f.cpuMilli == 0 || !slices.Equal(keys, want) {
 				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, want)
 			}
 			// What the render runs has to fit without the room for a restore.
