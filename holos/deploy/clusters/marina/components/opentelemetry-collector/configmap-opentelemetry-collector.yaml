@@ -114,6 +114,7 @@ data:
                   - set(log.cache["substrate"], true) where resource.attributes["k8s.namespace.name"] == "ate-workers"
                   - set(log.cache["substrate"], true) where resource.attributes["k8s.namespace.name"] == "ate-system"
                   - set(log.cache["shared"], true) where resource.attributes["k8s.namespace.name"] == "agentgateway"
+                  - set(log.cache["shared"], true) where resource.attributes["k8s.namespace.name"] == "capabilities"
                   - set(log.cache["line"], ParseJSON(log.body, parse_ints=true)) where log.attributes["logtag"] == "F" and IsMatch(log.body, "^\\{")
                   - set(log.cache["line"]["labels"], log.cache["line"]["logging.googleapis.com/labels"]) where log.cache["substrate"] == true and log.cache["line"]["labels"] == nil and IsMap(log.cache["line"]["logging.googleapis.com/labels"])
                   - set(log.cache["wrapped"], true) where log.cache["substrate"] == true and IsMap(log.cache["line"]["labels"])

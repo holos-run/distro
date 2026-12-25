@@ -338,10 +338,12 @@ pins: marina: {
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
-		// older one does not start with a map that has it.
+		// older one does not start with a map that has it. From e5d2dc2 its gate takes
+		// programs, and it reads the list of issuers (capabilities.programIssuers),
+		// for which an older one has no flag.
 		controller: {
-			version: "3829c17"
-			digest:  "sha256:9ed3739a2bffe54cb6645266d666a04ec629492f09030003e877e34c0ba871c5"
+			version: "e5d2dc2"
+			digest:  "sha256:13bf9f86f87d857e78a2bd7bf9584f7b2dfe17ee8d69ce39823a0c4e940de91d"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
