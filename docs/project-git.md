@@ -61,8 +61,10 @@ You must be an owner of the project, with `kubectl` access to the cluster.
 
 3. Put the resources in a directory of the repository, as plain YAML.
    Do not set a namespace. The directory
-   [`examples/project-resources`](../examples/project-resources) is an
-   example.
+   [`examples/project-resources/app`](../examples/project-resources/app) is an
+   example of an app. The section
+   [Services, ConfigMaps and ServiceAccounts](#services-configmaps-and-serviceaccounts)
+   says what these three may hold.
 
 4. Write one Application in the project's namespace. `repoURL` is the address
    that GitHub shows, with no `.git`:
@@ -112,10 +114,11 @@ they are. Helm, Kustomize, plugins and Jsonnet parameters are refused.
 stay.
 
 **The kinds that you can sync** are a list, `namespaceResourceWhitelist` in the
-AppProject: a `Deployment`, and the kinds of the capabilities that the cluster
-offers, such as `CronJob` with `scheduled-jobs`. A file of another kind stops the whole sync, and the Application says
-`resource :ConfigMap is not permitted in project project-demo`. Write that one with
-`kubectl`.
+AppProject: a `Deployment`, a `Service`, a `ConfigMap`, a `ServiceAccount`, and the
+kinds of the capabilities that the cluster offers, such as `CronJob` with
+`scheduled-jobs`. A file of another kind stops the whole sync, and the Application
+says `resource :Secret is not permitted in project project-demo`. Write that one with
+`kubectl`. A `Secret` never comes from git.
 
 **Two projects can sync from one repository**, such as a test project and its
 production project. Connect it in each of them, with `previews: 0` in one or both.
@@ -130,6 +133,46 @@ Application goes with the namespace.
 
 **To let only Git change the project**, make it production
 ([Make a project production](production.md)).
+
+## Services, ConfigMaps and ServiceAccounts
+
+These rules hold for your repository and for you with `kubectl`:
+
+| Kind | What you may not do |
+|---|---|
+| `Service` | Use a type other than `ClusterIP` or `ExternalName`, or set a `nodePort`, `externalIPs` or a field of a load balancer. For `ExternalName`, an owner approves the host ([Hosts outside the cluster](outside-hosts.md)). |
+| `ServiceAccount` | Name `secrets`, or ask for an identity of a cloud with an annotation such as `eks.amazonaws.com/role-arn`. You may name `imagePullSecrets`. |
+| All three | Write or delete one that the platform made, or that an object of the platform's made, such as the `Service` of a database. |
+| A workload | Run as a `ServiceAccount` that the platform made, such as `ate-client` or the one of a database. Temporal's `temporal-worker` is there for your pods. |
+
+These names are the platform's in each project:
+
+- `ConfigMap`: `project`, `outside-hosts`, `private-ca`, `kube-root-ca.crt`,
+  `istio-ca-root-cert`, `istio-ca-crl` and `cnpg-default-monitoring`.
+- `ServiceAccount`: `ate-client`, `ateworker`, and each name that ends in
+  `-proxy-runner`. A repository may not have `default` either, but you can
+  change it with `kubectl`.
+
+**A changed `ConfigMap` starts no pod again.** A pod that reads it as environment
+variables keeps the old values. To start the pods from git, give the `ConfigMap` a new
+name for each change, and name the new one in the `Deployment`:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-2
+```
+
+The commit changes both files, so a revert puts both back. With `prune: true`, Argo CD
+deletes the old `ConfigMap`. So that the old pods have it until the new ones run, set
+`PruneLast=true` in the `syncOptions` of the Application. If you want to keep one name, change
+an annotation in `spec.template.metadata.annotations` of the `Deployment` in the same commit.
+
+**To move an object that you made with `kubectl` to git**, add a file with its kind and its
+name. Argo CD takes the object over, and nothing starts again when the file says the same. To
+delete one that you no longer need, delete it with `kubectl`. In a production project you
+cannot, so add its file, and delete the file in a second commit.
 
 ## Who the audit log names
 
@@ -194,8 +237,26 @@ not marked, because its webhook asks what its writer may do.
 | The AppProject allows nothing else | `kro-child-guard`, for a project claimed in the console, where KRO writes all but the addresses. `capabilities-repositories-sync-appprojects`, for the program, which writes the addresses, and the whole object for a project claimed in git |
 | A token of Argo CD's is for one project and one repository | The policy `capabilities-repositories-sync-secrets`. The program can write its own Secrets in `argocd`, and read none |
 | An Application outside `argocd` is in a project's namespace, names that project's AppProject, reads plain manifests, makes no Namespace and has no finalizer | The policy `project-root-applications` |
-| Argo CD writes nothing in a released project | The policy `project-root-git-writes` |
+| Argo CD writes nothing in a released project | The policy `project-root-git-writes`, and `project-app-objects` for a `Service`, a `ConfigMap` and a `ServiceAccount` |
+| Nobody of the project, and no repository of it, writes a `Service`, a `ConfigMap` or a `ServiceAccount` of the platform's, opens a `Service` to the outside, or gives a `ServiceAccount` a `Secret` or an identity of a cloud | The policy `project-app-objects` |
+| No workload that they write runs as a `ServiceAccount` of the platform's | The policy `project-platform-accounts` |
 | Only an owner writes an Application | The ClusterRole `project-applications-admin`, which is part of `admin` |
+
+**How the platform's own writes pass.** Argo CD writes with one account for the platform
+and for the projects. It puts the name of the Application in the annotation
+`argocd.argoproj.io/tracking-id` of each object that it writes, and the name of a
+project's Application begins with `<project>_`. The two policies hold those writes, and not
+the platform's own.
+
+**What the two policies do not hold:**
+
+- What was there before. A change passes when it leaves the field as it was.
+- A delete that Argo CD makes for a hook, or for the sync option `Replace=true`, of an object
+  that the platform's own Application has, such as the `ServiceAccount` `ate-client`. The
+  request does not say which Application asks. The write that follows is refused, and
+  the platform's Application makes the object again.
+- A `Deployment` that was there before the `ServiceAccount` of the platform's that it names,
+  such as one that names a database that somebody makes later.
 
 **What this changes on a cluster that promotes.** There, each platform
 Application syncs only an attested artifact

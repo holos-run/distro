@@ -233,6 +233,18 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	meta(otherAgent)["name"] = "other"
 	expect("writes creates another HolosAgent than its record names", 403, writes, "POST", agents("acme"), otherAgent, &owner, "")
 
+	// A form's record names the kind by its resource, and is held to the one
+	// object in the same way.
+	named := func(kind, name string) *impersonation {
+		return ptr(with(owner, func(i *impersonation) {
+			i.extras["delegated.holos.run/kind"], i.extras["delegated.holos.run/name"] = kind, name
+		}))
+	}
+	expect("a record names the kind by its resource", 201, writes, "POST", agents("acme")+"?dryRun=All", agent("acme"), named("holosagents", "holos-agent"), "")
+	expect("a record names the resource and another object", 403, writes, "POST", agents("acme")+"?dryRun=All", agent("acme"), named("holosagents", "other"), "")
+	expect("a record names another resource", 403, writes, "POST", agents("acme")+"?dryRun=All", agent("acme"), named("temporalnamespaces", "holos-agent"), "")
+	expect("a record names a subresource", 403, writes, "POST", agents("acme")+"?dryRun=All", agent("acme"), named("holosagents/status", "holos-agent"), "")
+
 	// Nothing but the contract kind, nowhere but acme, nobody but its owner.
 	expect("writes creates a ConfigMap, not a contract kind, which the owner may", 403, writes, "POST", "/api/v1/namespaces/acme/configmaps", configMap, &owner, "")
 	expect("writes creates a HolosAgent in another namespace, where the owner may", 403, writes, "POST", agents("other"), agent("other"), &owner, "")
