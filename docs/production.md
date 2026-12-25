@@ -30,7 +30,14 @@ You are an owner of the project.
        automated:
          prune: true
          selfHeal: true
+       retry:
+         limit: 5
+         refresh: true
    ```
+
+   `retry.refresh` makes Argo CD take your newest commit when it tries again. Without it,
+   a commit that a rule refuses holds back the commit that corrects it for about 5
+   minutes.
 
 3. Give the pods of each `Deployment` the label `app.kubernetes.io/name`, in
    `spec.template.metadata.labels`.
@@ -98,7 +105,7 @@ Application to match. The mark stays all the while.
 ## Change production
 
 Merge the change to the source's branch. Argo CD applies it within 30 seconds. To take
-something away, delete its file.
+something away, delete its file. If it is a `Database`, its data goes too.
 
 To go back, revert the commit. A sync of an older commit is refused, since the branch
 would no longer say what runs.
@@ -138,8 +145,10 @@ https://github.com/my-org/demo-config, under deploy.
 
 ## The platform team's way in
 
-The site's owners, and whoever holds the cluster's own administrator credential, are not
-held by these rules. This is for an incident. Argo CD puts back what Git has within
+The site's owners with `kubectl`, and whoever holds the cluster's own administrator
+credential, are not held by these rules. A site's owner who writes through the console or
+a connector is held like everybody else, so that an agent changes production for nobody.
+This way in is for an incident. Argo CD puts back what Git has within
 minutes, so merge the change too. The cluster's audit log has each request with the name
 of its user.
 
