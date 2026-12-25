@@ -45,6 +45,9 @@ spec:
               namespace: capabilities-access
             - format: DockerConfigJSON
               name: capabilities-pull
+              namespace: capabilities-backups
+            - format: DockerConfigJSON
+              name: capabilities-pull
               namespace: capabilities-hosts
         - name: push
           role: write

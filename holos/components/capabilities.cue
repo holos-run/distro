@@ -39,13 +39,15 @@ Capabilities: {
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
 	// (outside-hosts-network.cue), that of the one that holds the callers
-	// of projects (project-access.cue), and that of the one that says why a
-	// budget refuses (ModelBudgets).
+	// of projects (project-access.cue), that of the one that says why a budget
+	// refuses (ModelBudgets), and that of the one that backs up the PostgreSQL
+	// servers of production projects (project-backups.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
 	let Hosts = Capabilities.hosts
 	let Access = Capabilities.access
+	let Saved = Capabilities.backups
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -76,6 +78,9 @@ Capabilities: {
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
 			access: "capabilities-access"
+			// The program that backs up the servers of production projects
+			// (project-backups.cue).
+			backups: "capabilities-backups"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -107,6 +112,9 @@ Capabilities: {
 			}
 			if rendered && Access.enabled {
 				"access": Access.namespace
+			}
+			if rendered && Saved.enabled {
+				backups: Saved.namespace
 			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace

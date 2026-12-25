@@ -107,10 +107,49 @@ Application to match. The mark stays all the while.
 ## Change production
 
 Merge the change to the source's branch. Argo CD applies it within 30 seconds. To take
-something away, delete its file. If it is a `Database`, its data goes too.
+something away, delete its file. If it is a `Database`, its data goes too. A PostgreSQL server has a
+backup (below).
 
 To go back, revert the commit. A sync of an older commit is refused, since the branch
 would no longer say what runs.
+
+## The PostgreSQL servers are backed up
+
+Each `Cluster` of CloudNativePG in a production project is backed up, and nobody has to set
+it up. One that is there when the mark is set gets the backup then, which starts its
+instances again. The server can be restored to any moment of the last 30 days, and the
+backups of one that is deleted stay for 30 days. The platform team can change that number
+(`databaseBackups`, `holos/clusters.cue`). **The server behind a `Database` is not backed
+up.**
+
+An owner sees the state in the `ObjectStore` with the server's name:
+
+```bash
+kubectl -n demo get objectstores.barmancloud.cnpg.io main-backup -o jsonpath='{.status.serverRecoveryWindow}{"\n"}'
+```
+
+It has the first moment that a restore can go back to, and the time of the last full copy.
+The first copy is there some minutes after the server is ready. One is taken each night.
+
+**To restore**, add a second `Cluster` to Git that names that store, and point the app at it.
+The project's quota keeps room for it. The instructions of the capability `postgres` have
+the YAML (`holos/postgres/SKILL.md`). For a server that is deleted, name the store
+`<name>-gone-<…>`. Its annotation `holos.run/backup-until` says when it ends.
+
+**The last 5 minutes can be missing.** A server sends its log when a file of it is full, and
+at least every 5 minutes while something is written. What was written after the last file
+is lost with a server that is deleted. A restore to a moment that the log does not reach
+yet fails, and tries again until it does. A moment after the last write is never reached:
+leave out `recoveryTarget` for the newest state.
+
+**Nobody in the project can end the backups.** A change of `spec.plugins` is put back, and the
+Secret `postgres-backups`, the `ObjectStore` and the daily copy are not the project's to
+write. An owner can read that Secret, and could delete files in the bucket with it. The
+bucket keeps each deleted file for 7 days, which that login cannot change, so the platform
+team can bring it back.
+
+When the mark goes, the backups end, and the instances start again without them. What is
+there stays for 30 days.
 
 ## What is refused, and what is not
 
@@ -128,7 +167,7 @@ ServiceAccounts of the project, since a person can hold a token of one.
 | Make or delete an Application, or change its spec | Refused |
 | Ask the Application to refresh or to sync the branch | Allowed |
 | Read objects and logs, and forward a port | Allowed |
-| Write a `Secret`, an `ExternalSecret`, a `SecretStore`, a certificate | Allowed |
+| Write a `Secret`, an `ExternalSecret`, a `SecretStore`, a certificate | Allowed, but for the Secret `postgres-backups` (below) |
 | Write a `Role`, a `RoleBinding`, a `NetworkPolicy`, an `Ingress`, a `PodDisruptionBudget` | Allowed |
 | Make a `PersistentVolumeClaim` | Allowed. To delete one is refused. |
 | Publish a static site | Allowed |
@@ -165,8 +204,11 @@ certificates that the project's objects ask for.
 | Argo CD makes no `Deployment` whose pods have no name. kagent and Coder make nothing that a person asks for on their own page | The policy `project-production-from-git` |
 | Only Git asks for the mark and ends it, and only `capabilities-projects` sets it | The policy `project-production-mark` |
 | `capabilities-projects` changes nothing else of a namespace | The policy `project-production-marker` |
+| Each PostgreSQL server has its backup, and nobody in the project writes the login | The policies `project-backups` and `project-backups-login` |
+| `capabilities-backups`, which makes the backups, writes nothing else | The policy `capabilities-backups` |
 
-They are in `holos/components/console-project-root/production.cue`. A cluster has them
+They are in `holos/components/console-project-root/production.cue`, and those of the backups in
+`holos/components/cloudnative-pg/project-backups.cue`. A cluster has them
 when it names `projectRepositories` and pins `capabilities.projects`. On another cluster a
 claim that says `production` fails the render.
 

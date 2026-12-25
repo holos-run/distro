@@ -727,6 +727,10 @@ import (
 		// the same Quay. A cluster with such a list sets it (projectAccess,
 		// clusters.cue).
 		access?: #Image
+		// backups is the image of capabilities-backups, which backs up the PostgreSQL
+		// servers of production projects (Capabilities.backups), in the same Quay. A
+		// cluster that marks projects as production and offers postgres sets it.
+		backups?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

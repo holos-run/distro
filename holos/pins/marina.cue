@@ -366,6 +366,11 @@ pins: marina: {
 			version: "33006f5"
 			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
 		}
+		// Backs up the PostgreSQL servers of the production projects.
+		backups: {
+			version: "f60ccf2"
+			digest:  "sha256:5ea24d2b6c2d4811e61ffb28ed5867cd51f0e0c49eb55e153cb9497263e4f148"
+		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {
 			version: "08a1a4d"

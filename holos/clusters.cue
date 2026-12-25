@@ -1124,6 +1124,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		backups:    *"data-store" | #BucketEndpoint
 	}
 
+	// databaseBackups is how the PostgreSQL servers of production projects are backed
+	// up (Capabilities.backups, components/project-backups.cue).
+	//
+	//   - retentionDays is how far back a server can be restored, and how long the
+	//     backups of one that is gone stay.
+	//   - versionDays is how long the store keeps what a project deleted, for the
+	//     platform team to bring back.
+	//   - night is when the daily full copies begin, in UTC: from an hour of the day,
+	//     spread over the hours.
+	databaseBackups: {
+		retentionDays: int & >=1 | *30
+		versionDays:   int & >=1 | *7
+		night: {
+			from:  int & >=0 & <=23 | *8
+			hours: int & >=1 & <=24 | *5
+		}
+	}
+
 	// #BucketEndpoint is an object store outside the cluster. The keys of each of
 	// its buckets are in the Secret bucket-<bucket> of the platform's management
 	// namespace, under access-key and secret-key.
