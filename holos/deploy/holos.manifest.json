@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "44918960ca1ed67b2c77597d56a058485016fb06a2e04ce1f95fcb9e11c43e59",
+  "tree": "6a39575e94d52887bea7b432942f19c3045afcc3d25ed8a31edb5598c42d6b66",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2462,7 +2462,7 @@
     {
       "path": "clusters/ate1/components/ingress-gateway/configmap-ingress-gateway.yaml",
       "digest": {
-        "sha256": "46979ed3e583e3c480ae9701c1f12ed850d946017243ee33aaef602eae08195c"
+        "sha256": "2e5951ef9cea6ae721a59cf21e187a89e164954a438a4b366907184f03506858"
       },
       "component": "ate1:ingress-gateway",
       "task": "ate1:ingress-gateway:slice"
@@ -24958,7 +24958,7 @@
     {
       "path": "clusters/shipyard/components/ingress-gateway/configmap-ingress-gateway.yaml",
       "digest": {
-        "sha256": "46979ed3e583e3c480ae9701c1f12ed850d946017243ee33aaef602eae08195c"
+        "sha256": "2e5951ef9cea6ae721a59cf21e187a89e164954a438a4b366907184f03506858"
       },
       "component": "shipyard:ingress-gateway",
       "task": "shipyard:ingress-gateway:slice"
@@ -40270,7 +40270,7 @@
     {
       "path": "clusters/treasury/components/ingress-gateway/configmap-ingress-gateway.yaml",
       "digest": {
-        "sha256": "46979ed3e583e3c480ae9701c1f12ed850d946017243ee33aaef602eae08195c"
+        "sha256": "2e5951ef9cea6ae721a59cf21e187a89e164954a438a4b366907184f03506858"
       },
       "component": "treasury:ingress-gateway",
       "task": "treasury:ingress-gateway:slice"

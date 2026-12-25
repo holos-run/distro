@@ -12,6 +12,9 @@ data:
                   labelSelector:
                     matchLabels:
                       gateway.networking.k8s.io/gateway-name: ingress
+    service: |
+        spec:
+          externalTrafficPolicy: Local
 kind: ConfigMap
 metadata:
     name: ingress-gateway
