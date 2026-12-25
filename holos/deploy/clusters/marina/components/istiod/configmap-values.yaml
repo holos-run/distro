@@ -47,9 +47,11 @@ data:
             "envoyFileAccessLog": {
               "logFormat": {
                 "labels": {
+                  "caller": "%FILTER_STATE(io.istio.peer_principal:PLAIN)%",
                   "duration": "%DURATION%",
                   "host": "%REQ(:AUTHORITY)%",
                   "method": "%REQ(:METHOD)%",
+                  "path": "%CEL(request.host.matches('(?i)^upload[.]') || request.url_path.matches('(?i)^/+upload(/|$)') ? '' : request.url_path)%",
                   "reason": "%RESPONSE_CODE_DETAILS%",
                   "received": "%BYTES_RECEIVED%",
                   "requestID": "%REQ(X-REQUEST-ID)%",
@@ -62,7 +64,7 @@ data:
               },
               "path": "/dev/stdout"
             },
-            "name": "public-gateway-log"
+            "name": "request-log"
           }
         ],
         "trustDomain": "cluster.local"
@@ -273,9 +275,11 @@ data:
             "envoyFileAccessLog": {
               "logFormat": {
                 "labels": {
+                  "caller": "%FILTER_STATE(io.istio.peer_principal:PLAIN)%",
                   "duration": "%DURATION%",
                   "host": "%REQ(:AUTHORITY)%",
                   "method": "%REQ(:METHOD)%",
+                  "path": "%CEL(request.host.matches('(?i)^upload[.]') || request.url_path.matches('(?i)^/+upload(/|$)') ? '' : request.url_path)%",
                   "reason": "%RESPONSE_CODE_DETAILS%",
                   "received": "%BYTES_RECEIVED%",
                   "requestID": "%REQ(X-REQUEST-ID)%",
@@ -288,7 +292,7 @@ data:
               },
               "path": "/dev/stdout"
             },
-            "name": "public-gateway-log"
+            "name": "request-log"
           }
         ],
         "serviceScopeConfigs": [
