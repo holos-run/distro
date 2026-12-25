@@ -193,6 +193,7 @@ part: monitoring: {
 		"opentelemetry-collector",
 		"telemetry-reader",
 		"opentelemetry-gateway",
+		"prometheus-projects",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},

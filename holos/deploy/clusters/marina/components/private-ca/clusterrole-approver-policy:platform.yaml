@@ -13,6 +13,7 @@ rules:
         - private-ca-istio-ingress
         - private-ca-kargo
         - private-ca-monitoring
+        - private-ca-prometheus-projects
         - private-ca-root
         - private-ca-seabank-authenticator
         - private-ca-substrate-shim

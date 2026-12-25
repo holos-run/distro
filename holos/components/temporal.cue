@@ -218,7 +218,7 @@ Temporals: [INSTANCE=string]: {
 			let Base = "\(release)-db"
 			out: [if generation > 1 {"\(Base)-\(generation)"}, Base][0]
 		}
-		cluster:    (NAMED & {generation: D.generation}).out
+		cluster: (NAMED & {generation: D.generation}).out
 		secret:     "\(release)-db"
 		generation: D.generation
 		volumeSize: D.volumeSize

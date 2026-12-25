@@ -183,31 +183,39 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // memory in all, what they may be limited to of memory in all, how many
 // may be running or pending at once, what the volumes may ask for of storage
 // in all, and how many objects there may be of the kinds that take room: a
-// Postgres (CloudNativePG's Cluster), a bucket (BucketClaim) and an app on
-// Agent Substrate (Workload), whose pods are outside the namespace. A claim
+// Postgres (CloudNativePG's Cluster), a bucket (BucketClaim), an app on
+// Agent Substrate (Workload), whose pods are outside the namespace, and what
+// asks for work of the Prometheus that the projects share (ServiceMonitor,
+// PodMonitor and PrometheusRule). A claim
 // (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
 // them the same way, which is also the ResourceQuota's own shape.
 #QuotaFigures: {
-	"requests.cpu":                               #CPUQuantity
-	"requests.memory":                            #MemoryQuantity
-	"limits.memory":                              #MemoryQuantity
-	pods:                                         int & >=1
-	"requests.storage":                           #MemoryQuantity
-	"count/clusters.postgresql.cnpg.io":          int & >=0
-	"count/bucketclaims.objectstorage.k8s.io":    int & >=0
-	"count/workloads.capabilities.holos.run":     int & >=0
+	"requests.cpu":                                #CPUQuantity
+	"requests.memory":                             #MemoryQuantity
+	"limits.memory":                               #MemoryQuantity
+	pods:                                          int & >=1
+	"requests.storage":                            #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io":           int & >=0
+	"count/bucketclaims.objectstorage.k8s.io":     int & >=0
+	"count/workloads.capabilities.holos.run":      int & >=0
+	"count/servicemonitors.monitoring.coreos.com": int & >=0
+	"count/podmonitors.monitoring.coreos.com":     int & >=0
+	"count/prometheusrules.monitoring.coreos.com": int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
 #Quota: {
-	"requests.cpu"?:    #CPUQuantity
-	"requests.memory"?: #MemoryQuantity
-	"limits.memory"?:   #MemoryQuantity
-	pods?:              int & >=1
-	"requests.storage"?: #MemoryQuantity
-	"count/clusters.postgresql.cnpg.io"?: int & >=0
-	"count/bucketclaims.objectstorage.k8s.io"?: int & >=0
-	"count/workloads.capabilities.holos.run"?: int & >=0
+	"requests.cpu"?:                                #CPUQuantity
+	"requests.memory"?:                             #MemoryQuantity
+	"limits.memory"?:                               #MemoryQuantity
+	pods?:                                          int & >=1
+	"requests.storage"?:                            #MemoryQuantity
+	"count/clusters.postgresql.cnpg.io"?:           int & >=0
+	"count/bucketclaims.objectstorage.k8s.io"?:     int & >=0
+	"count/workloads.capabilities.holos.run"?:      int & >=0
+	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
+	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
+	"count/prometheusrules.monitoring.coreos.com"?: int & >=0
 }
 
 // #Project is one claim.

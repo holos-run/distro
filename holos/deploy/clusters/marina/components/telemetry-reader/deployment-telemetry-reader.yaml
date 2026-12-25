@@ -25,6 +25,8 @@ spec:
                     - --store-ca-file=/etc/private-ca/ca.crt
                     - --logs-url=https://victoria-logs.telemetry.svc:9428
                     - --logs-kept=30 days
+                    - --metrics-url=https://prometheus-projects.prometheus-projects.svc:9090
+                    - --metrics-kept=15 days
                     - --project-queries=5
                     - --capability-namespace=holos-api
                     - --capability=telemetry

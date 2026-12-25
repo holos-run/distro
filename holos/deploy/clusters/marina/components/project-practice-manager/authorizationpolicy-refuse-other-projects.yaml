@@ -12,3 +12,7 @@ spec:
             - source:
                 namespaces:
                     - practice-manager
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/prometheus-projects/sa/prometheus-projects

@@ -382,9 +382,11 @@ spec:
       == ''authorizationpolicies'') && request.name == ''refuse-other-projects'' &&
       (!(request.operation != ''DELETE'') || (object.spec.?action.orValue('''') ==
       ''ALLOW'' && [''selector'', ''targetRef'', ''targetRefs'', ''provider''].all(f,
-      !(f in object.spec)) && size(object.spec.?rules.orValue([])) == 1 && object.spec.rules.all(r,
-      size(r.?from.orValue([])) == 1 && r.from.all(f, f.?source.?namespaces.orValue([])
-      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')])))))
+      !(f in object.spec)) && size(object.spec.?rules.orValue([])) <= 2 && object.spec.?rules.orValue([]).all(r,
+      size(r.?from.orValue([])) == 1 && (r.from[0].?source.?namespaces.orValue([])
+      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]))
+      && object.spec.?rules.orValue([]).exists(r, r.from[0].?source.?namespaces.orValue([])
+      == [variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]))))
       || (variables.ns == ''seabank-authenticator'' && (request.resource.group ==
       ''authenticator.holos.run'' && request.resource.resource == ''groupgrants'')
       && request.name == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
