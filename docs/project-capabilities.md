@@ -205,6 +205,12 @@ opens nothing: a platform engineer first takes a role in the project.
   did not set.
 - A project that was claimed through the console has no part of the zone yet.
 
+**Connections.** A workload reaches what it lists in `connections`, and the controller reads the
+object that each one names as its `source`. For the kinds of `capabilities.holos.run` it copies the
+status of the object. For a kind of others, such as CloudNativePG's `Cluster`, the platform's map says
+how to connect ([Say how to connect to it](upstream-kinds.md#say-how-to-connect-to-it)). A
+connection whose host, port or Secret is not that of the object is refused, and the message has the right ones.
+
 **Sleep.** A workload with a port sleeps after five minutes without a request,
 and the next request wakes it. While it is awake it keeps awake what it is
 connected to. A workload without a port keeps nothing awake, and always runs

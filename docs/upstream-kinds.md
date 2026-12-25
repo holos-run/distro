@@ -272,6 +272,56 @@ The cluster sets the labels. A project does not write them:
 3. Add a case to `TestProvidesLabels` for each condition.
 4. Name the label in the capability's `instructions`.
 
+### Say how to connect to it
+
+A label finds an object and does not say how to connect to it, and each kind keeps that in
+another place. The entry of the map can say it in `connect`. The controller of the workloads
+reads this as data, so a [`Workload`](project-capabilities.md#workloads-on-agent-substrate)
+takes a connection from a new kind with no change of the controller:
+
+```cue
+"widgets.example.com": {
+	component: "widgets"
+	version:   "v1"
+	labels: widget: {}
+	connect: {
+		kind:   "Widget"
+		ready:  "object.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"
+		host:   "object.status.endpoint"
+		suffix: ".widgets.example.com"
+		port:   "object.status.port"
+		tls:    "direct"
+		secret: "object.spec.login.name"
+		values: {
+			username: expr: "object.spec.user"
+			password: {key: "login", json: ["spec", "password"]}
+			"ca.crt": {secret: "object.metadata.name + '-ca'", key: "ca.crt"}
+		}
+	}
+}
+```
+
+| Field | What it says |
+| --- | --- |
+| `kind` | The kind, as a `Workload` names it in `source`. It has no group there, so no two entries may have the same one. |
+| `ready` | Whether the object can be used, as its condition says it. |
+| `host`, `port` | Where to connect. |
+| `suffix` | What the host has to end with. Without it, the host has to be a Service of the object's own namespace. |
+| `tls` | `direct` where the server takes TLS from the first byte. A `Workload` can use no other. |
+| `secret` | The name of the Secret with the login, in the project. |
+| `values` | What an app takes beside the host and the port: `expr`, for what is no secret, or the `key` in the login's Secret or in the one that `secret` names. `json` is the way to the value in a JSON document. |
+
+- `ready`, `host`, `port`, `secret` and `expr` are expressions in CEL. They read the object alone, and no Secret.
+  **A host never comes from a Secret**, since an owner can write every Secret of the project, and could send
+  an app to a host that nobody approved. Hold one that comes from a status with `suffix`.
+- Use the names of `values` that the label's other kinds have, so that one provider can stand in for
+  another. A Postgres has `database`, `username`, `password` and `ca.crt`.
+- Name each key alone, and never a whole Secret. The Secret with a certificate can have its private key too.
+- The controller gets the right to read the kind, one object at a time, from the same entry. A change of the map
+  starts the controller again.
+- `TestProvidesConnect` checks the expressions. Add the kind's own cases to it, one for each place that a
+  value can be in.
+
 ### Label the objects that are there
 
 The policies see a write. After the map changes, write each object of the kind once, with
