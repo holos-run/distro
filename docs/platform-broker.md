@@ -323,6 +323,8 @@ needs holos-broker 0.25.0 or later.
 | The name of each object | Every other field of the object, also its labels and its annotations |
 | The value of each field that a column of the list, its link, or a field of a form names. For a column of the format `Count`, the number of entries alone. | The objects in a namespace that is not a project's |
 | How many objects there are | The objects of a project that a person released |
+| The UID of each object, and whether it is being deleted | |
+| What makes an object again: the Argo CD Application with the address of its Git repository, or the kind and the name of the object that owns it | Every other field of the Application or the owner |
 
 For the static sites these are the name, the address, the state, who published
 it and when, the email addresses of the people it is shared with, and the number
@@ -579,7 +581,9 @@ kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/enable
 An admission policy, `holos-broker-enabled-capabilities`, refuses a change of the
 annotation by anyone else, also by you: enable a capability for a project in the
 capability's `enabledProjects`, in Git. When an owner turns a capability off,
-what the project made with it keeps running, and nobody makes or changes one.
+what the project made with it keeps running, and nobody makes or changes one. The
+console lists what still runs, and offers to delete it as the owner
+([Objects that people delete in the console](delegated-writes.md#objects-that-people-delete-in-the-console)).
 This needs holos-broker 0.23.0 or later.
 
 ## The hosts that the project's owners approved

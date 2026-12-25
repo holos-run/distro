@@ -620,6 +620,34 @@ Capabilities: {
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}
 		}
 	}
+
+	// deletes are the kinds whose objects a person can delete in the console, by
+	// the ID of a capability that the cluster offers: every kind that its list
+	// shows there. The lists themselves are in the private definitions, and the
+	// component refuses kinds here that are not theirs. The authenticator gives
+	// the console's deletes these kinds
+	// (PlatformAuthenticator.formChanges.deletes). ownerOnly is a kind that an
+	// editor has no right to write.
+	deletes: {
+		if enabled {
+			let Kinds = {
+				workloads: workloads:            false
+				databases: databases:            false
+				caches: caches:                  false
+				buckets: buckets:                false
+				"search-indexes": searchindexes: false
+				"model-access": modelaccesses:   false
+				temporal: temporalnamespaces:    true
+				"pull-request-previews": {previews: false, previewrepositories: true}
+			}
+			for ID, KS in Kinds if Cluster.capabilities.offered[ID] != _|_ {
+				(ID): list.Concat([
+					[for R, O in KS {"group": group, resource: R, ownerOnly: O}],
+					[if Capabilities.handover[ID] != _|_ for H in Capabilities.handover[ID] {group: H.group, resource: H.resource, ownerOnly: false}],
+				])
+			}
+		}
+	}
 }
 
 // The entry of the databases and the caches in KRO's guard (Capabilities.data):
