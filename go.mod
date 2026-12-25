@@ -14,7 +14,7 @@ require (
 )
 
 require (
-	github.com/holos-run/holos.run/tools v0.2.0 // indirect
+	github.com/holos-run/holos.run/tools v0.6.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 )

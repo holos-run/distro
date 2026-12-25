@@ -335,6 +335,11 @@ pins: marina: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
+		// Holds who may call the projects, and from which addresses.
+		access: {
+			version: "4d2be8e"
+			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
+		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {
 			version: "08a1a4d"
