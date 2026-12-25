@@ -25,13 +25,13 @@ The forks are public, since a fork of a public repository cannot be private.
 | Fork | Branch | Commit |
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
-| holos-run/kagent | `holos-2026-12-16` | `7eaadfd08f85475ca6c0ea787c06ea0ee14343ab` |
+| holos-run/kagent | `holos-2026-12-16` | `ffecd513861885a7fffcf49f9287eccb33cf8320` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
 kagent has three rows because a kagent bump moves one cluster at a time:
-marina pins `7eaadfd0`, every other cluster its ancestor `92142503`, both on
+marina pins `ffecd513`, every other cluster its ancestor `92142503`, both on
 `holos-2026-12-16`, and `c1dbae1b` on
 `holos-2026-11-25` was cartography's, the last cluster on it, which was
 destroyed on 2026-12-09, so no cluster pins it now.
@@ -179,13 +179,15 @@ mount, and the branch a pull request to upstream starts from.
   else in the platform depends on it. The fork drops the commit once
   upstream takes it.
 
-The kagent fork carries six commits on top of upstream's v1.0.2 on
+The kagent fork carries eight commits on top of upstream's v1.0.2 on
 `holos-2026-12-16`: `92788cfa`, `a575bf7d`, `b5cc6d46`, merged in
 `92142503` ([holos-run/kagent#2](https://github.com/holos-run/kagent/pull/2)),
 `f11b373c` and `ad207926`, merged in `1ff55c96`
-([holos-run/kagent#3](https://github.com/holos-run/kagent/pull/3)), and
+([holos-run/kagent#3](https://github.com/holos-run/kagent/pull/3)),
 `27e1db79`, merged in `7eaadfd0`
-([holos-run/kagent#5](https://github.com/holos-run/kagent/pull/5)).
+([holos-run/kagent#5](https://github.com/holos-run/kagent/pull/5)), and
+`5170a773` and `61f66ee0`, merged in `ffecd513`
+([holos-run/kagent#7](https://github.com/holos-run/kagent/pull/7)).
 `holos-2026-11-25` carries the first alone, on v1.0.1, as `c1dbae1b`.
 
 - **kagent builds against the Substrate fork.** Upstream kagent's `go/go.mod`
@@ -234,6 +236,15 @@ The kagent fork carries six commits on top of upstream's v1.0.2 on
   ([holos/README.md](../holos/README.md), The list of harnesses).
   `holos-2026-12-23` carries the same change
   ([holos-run/kagent#4](https://github.com/holos-run/kagent/pull/4)). The fork
+  carries it until upstream has a field of its own.
+- **An Agent that lists tools gets only those or does not start.** `5170a773`
+  and `61f66ee0`. A template can name some of a server's tools. Claude Code gets
+  the whole server all the same, and upstream says so in a warning alone. The controller now reads
+  `harnesses.holos.run/tool-list` in the same way as approval, and holds an Agent with
+  any list on a Harness without `"true"` there. The list may be complete, or of a
+  server that kagent has not read: what a server offers changes, and the check does
+  not. `holos-2026-12-23` carries the same change
+  ([holos-run/kagent#8](https://github.com/holos-run/kagent/pull/8)). The fork
   carries it until upstream has a field of its own.
 - **The controller follows a list of namespaces.** `27e1db79`. Upstream's
   controller reads the namespaces that it watches at its start, so each new
@@ -604,7 +615,7 @@ branch of its fork:
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
   -f substrate_sha=b3b3685255cd5e21a1fb66bddf92d342d2fa40e0 \
-  -f kagent_sha=7eaadfd08f85475ca6c0ea787c06ea0ee14343ab
+  -f kagent_sha=ffecd513861885a7fffcf49f9287eccb33cf8320
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```

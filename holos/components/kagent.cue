@@ -195,8 +195,8 @@ Kagent: {
 	// (placeholderName), and its snapshots go under a directory of the
 	// namespace's own in Substrate's bucket, which ate-api-server's
 	// PerTemplateSnapshotLocation gate admits (components/substrate). Its
-	// annotations say what the harness can do: kagent reads approval, and
-	// people, the console and the instructions read them all. Its environment
+	// annotations say what the harness can do: kagent reads approval and
+	// tool-list, and people, the console and the instructions read them all. Its environment
 	// sends the metrics and the traces of its agents to the platform (telemetry).
 	#HarnessObject: {
 		entry:   #Harness
@@ -210,6 +210,7 @@ Kagent: {
 				annotations: {
 					"\(Harnesses.domain)/model-formats": strings.Join(entry.modelFormats, ",")
 					"\(Harnesses.domain)/approval":      "\(entry.approval)"
+					"\(Harnesses.domain)/tool-list":     "\(entry.toolList)"
 					"\(Harnesses.domain)/memory":        "\(entry.memory)"
 					"\(Harnesses.domain)/default":       "\(entry.default)"
 				}
