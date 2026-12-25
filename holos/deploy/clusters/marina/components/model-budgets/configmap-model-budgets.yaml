@@ -12,7 +12,7 @@ data:
             value: capability-lab
             rate_limit:
               unit: day
-              requests_per_unit: 3000
+              requests_per_unit: 1000000
           - key: project
             value: static-site-testing
             rate_limit:
