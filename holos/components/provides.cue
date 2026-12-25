@@ -61,6 +61,18 @@ Provides: {
 			component: "capabilities"
 			version:   "v1alpha1"
 			labels: temporal: {}
+			// The status is the platform's to write. The host is another namespace's,
+			// so the suffix holds it to a Service of the cluster.
+			connect: {
+				kind:   "TemporalNamespace"
+				ready:  "object.status.state == 'Ready'"
+				host:   "object.status.connection.host"
+				suffix: ".svc.\(Cluster.network.dnsDomain)"
+				port:   "object.status.connection.port"
+				tls:    "none"
+				token:  "object.status.audience"
+				values: {}
+			}
 		}
 		"workerdeployments.temporal.io": {
 			component: "temporal-worker-controller-crds"
@@ -123,9 +135,16 @@ Provides: {
 	// Service of the object's own namespace. Name one for a host that is somewhere
 	// else, above all when it comes from the status.
 	suffix?: =~"^[.][-a-z0-9]+([.][-a-z0-9]+)+$"
-	// tls is direct where the server takes TLS from the first byte, which is what a
-	// Workload needs. A client checks the server's certificate against ca.crt.
-	tls: "direct" | "negotiated"
+	// tls is direct where the server takes TLS from the first byte. A client checks
+	// the server's certificate against ca.crt. It is none for a server of the cluster
+	// that speaks HTTP or gRPC, leaves TLS to the mesh, and knows its caller by a
+	// token. A Workload can use both, and not negotiated.
+	tls: "direct" | "negotiated" | "none"
+	// token is the audience of that token. The egress gateway puts the app's own
+	// token on each call, so the app never holds it.
+	if tls == "none" {
+		token: string
+	}
 	// secret is the name of the Secret with the login. Without it there is none.
 	secret?: string
 	// values are what an app takes beside the host and the port, by the platform's
