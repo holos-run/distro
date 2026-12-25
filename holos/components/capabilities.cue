@@ -64,6 +64,9 @@ Capabilities: {
 			// The program that opens the hosts that a project may use for its pods
 			// (outside-hosts-network.cue).
 			hosts: "capabilities-hosts"
+			// The program that writes the platform team's rules on who may call a project.
+			// Nothing runs it yet.
+			access: "capabilities-access"
 			// The program that stands before the count of the projects' daily budgets for
 			// models, and gives the words of a refusal. Nothing runs it yet.
 			budgets: "model-budgets"
