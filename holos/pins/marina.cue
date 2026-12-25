@@ -331,6 +331,11 @@ pins: marina: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
+		// Opens the hosts outside the cluster that a project may use for its pods.
+		hosts: {
+			version: "d47307c"
+			digest:  "sha256:10899ecf8fbd44fc076d3d6327d788e769acd6d8ba37d6ec26b60f1ecfa2cca9"
+		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// earlier data services.
 		postgresql: "18.6-system-trixie"

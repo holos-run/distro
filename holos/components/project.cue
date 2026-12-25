@@ -214,6 +214,7 @@ Projects: {
 			Kagent.namespace,
 			Coder.agentNamespace,
 			Capabilities.repositories.namespace,
+			Capabilities.hosts.namespace,
 			Capabilities.projects.namespace,
 			Capabilities.temporal.namespace,
 			ToolHive.operator.namespace,

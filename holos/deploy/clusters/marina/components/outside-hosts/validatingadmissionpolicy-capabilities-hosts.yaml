@@ -1,0 +1,40 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capabilities-hosts
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:capabilities-hosts:capabilities-hosts'
+          name: by-capabilities-hosts
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - cilium.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - ciliumnetworkpolicies
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - configmaps
+    validations:
+        - expression: '(request.operation == ''DELETE'' ? oldObject : object).metadata.name == ''outside-hosts'' && (has(namespaceObject.metadata.labels) && ''holos.run/project'' in namespaceObject.metadata.labels || request.namespace == ''ate-system'')'
+          message: capabilities-hosts writes the objects named outside-hosts alone, in the namespaces of the projects and of the egress gateway.
+          reason: Forbidden
+        - expression: request.operation == 'DELETE' || request.resource.resource != 'ciliumnetworkpolicies' || !has(dyn(object).spec) && dyn(object).specs.all(s, s.?enableDefaultDeny.?egress.orValue(true) == false && s.?enableDefaultDeny.?ingress.orValue(true) == false && !has(s.ingress) && !has(s.ingressDeny) && !has(s.egressDeny))
+          message: capabilities-hosts opens ways out alone. It writes no policy that closes one, and none that lets a caller in.
+          reason: Forbidden

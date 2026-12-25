@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+    name: outside-hosts-gateway
+spec:
+    description: Shows the names that the egress gateway of Substrate looks up, and closes nothing
+    egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: ANY
+              rules:
+                dns:
+                    - matchPattern: '*'
+    enableDefaultDeny:
+        egress: false
+        ingress: false
+    endpointSelector:
+        matchLabels:
+            app: atenet-egress
+            k8s:io.kubernetes.pod.namespace: ate-system

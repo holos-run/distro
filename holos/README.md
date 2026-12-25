@@ -1166,7 +1166,7 @@ entries have no hand step.
 
 | Component | What it renders |
 | --- | --- |
-| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements |
+| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements. Hubble Relay too, on a cluster that runs `capabilities-hosts` |
 | `cilium-resources` | The cluster's two `CiliumLoadBalancerIPPool`s, one reserving the gateway's address and one for the rest of the block, a `CiliumL2AnnouncementPolicy` on `eth0`, and the `allow-ambient-hostprobes` `CiliumClusterwideNetworkPolicy` |
 | `coredns` | CoreDNS from the CoreDNS project's Helm chart, replacing the one Talos deploys, with the site's private zone forwarded to its resolvers, or the cluster's hostnames rewritten to the ingress Gateway's Service where the site's `dns` is `rewrite` |
 | `argocd` | Argo CD v3.5.7 from argo-helm's `argo-cd` chart 10.11.7, in `argocd`, syncing this repository's `main` |
@@ -1185,7 +1185,7 @@ entries have no hand step.
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
-| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster (Hosts outside the cluster, below) |
+| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster. On a cluster that runs `capabilities-hosts`, also the policies of Cilium that hold the projects' pods to the same hosts (Hosts outside the cluster, below) |
 | `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
@@ -7284,6 +7284,12 @@ may not name, for all projects and for one. `OutsideHosts` (`components/outside-
 policies of the `outside-hosts` component from them. They hold each kind that names a host, such as `Workload`
 and kagent's `EgressPolicy`, `RemoteMCPServer` and `ModelConfig`. A deny wins, and every cluster denies the hosts of the
 model providers. [docs/outside-hosts.md](../docs/outside-hosts.md) says how to change a list.
+
+Those hold what an object says. `OutsideHosts.network` (`components/outside-hosts-network.cue`) holds the pods
+themselves, on a cluster that sets `pins.capabilities.hosts`. Its policies of Cilium close the way out of the
+cluster for the projects and for Substrate's egress gateway, and the program `capabilities-hosts` opens the hosts
+of the lists and of the owners' approvals. The projects in `outsideHosts.watched` are not held yet: the program
+lists what their pods call. The program's component is the site's own (docs/sites.md).
 
 ### KRO
 
