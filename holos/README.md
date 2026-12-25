@@ -1677,10 +1677,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
   query inside it.
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
-  three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
-  below) reads the logs of what runs now with `kubectl logs` and
-  `workloads/log`, and not the history here. Both may read the project's
+  three. The viewers have `telemetry-viewer`, which reads the metrics and the
+  logs, on the dashboards (below) and with `kubectl` where they have it (Viewers
+  in Kubernetes, below). A log holds what an app prints, also a
+  password that it prints by mistake, and each viewer can read that. Both may read the project's
   dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
@@ -2808,7 +2808,7 @@ is `hostPort` (Variants, above).
   ```
 
   On a cluster that keeps its logs, a refusal at a project's own names is that
-  project's record, and its owners and editors can read it (Logs, above). The
+  project's record, and the project's people can read it (Logs, above). The
   second Gateway logs every request ([Read the request
   log](../docs/public-names.md#5-read-the-request-log)).
 

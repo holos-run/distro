@@ -6,6 +6,7 @@ rules:
     - apiGroups:
         - telemetry.holos.run
       resources:
+        - logs/query
         - metrics/query
       verbs:
         - get
