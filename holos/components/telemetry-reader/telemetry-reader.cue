@@ -36,6 +36,10 @@ holos: spec: tasks: {if Cluster.pins.telemetryReader != _|_ {(#ResourcesTasks & 
 				apiGroups: [R.group]
 				resources: [for S in ROLE.signals {"\(S)/query"}]
 				verbs: ["get"]
+			}, if len(R.dashboards) > 0 {
+				apiGroups: [Perses.group]
+				resources: R.dashboards
+				verbs: ["get"]
 			}]
 		}
 
@@ -46,6 +50,10 @@ holos: spec: tasks: {if Cluster.pins.telemetryReader != _|_ {(#ResourcesTasks & 
 		}, {
 			apiGroups: ["authorization.k8s.io"]
 			resources: ["subjectaccessreviews"]
+			verbs: ["create"]
+		}, if Perses.enabled {
+			apiGroups: ["authentication.k8s.io"]
+			resources: ["tokenreviews"]
 			verbs: ["create"]
 		}]
 		ClusterRoleBinding: (R.name): {
@@ -159,10 +167,28 @@ holos: spec: tasks: {if Cluster.pins.telemetryReader != _|_ {(#ResourcesTasks & 
 									"--actor-issuer=\(Substrate.issuer)",
 									"--actor-ca-file=\(Issuer)/ca.pem",
 								] {X},
+								if Perses.enabled for X in [
+									"--query-address=:\(R.ports.query)",
+									"--oidc-issuer=\(Keycloak.issuer)",
+									"--oidc-audience=\(Perses.clientId)",
+									"--review-address=:\(R.ports.review)",
+									"--review-callers=system:serviceaccount:\(Perses.namespace):\(Perses.name)",
+									"--review-audience=\(R.review.audience)",
+									"--review-programs=\(Perses.operator.user)",
+									"--review-programs-audience=\(Perses.operator.audience)",
+									"--platform-project=\(Perses.platform)",
+									"--platform-metrics-url=http://\(Monitoring.name)-prometheus.\(Monitoring.namespace).svc:9090",
+									"--platform-metrics-kept=\(Cluster.monitoring.metrics.retentionDays) days",
+								] {X},
 							]
 							// Under the limit, so that Go gives memory back before the
 							// kernel stops it.
-							env: [{name: "GOMEMLIMIT", value: "400MiB"}]
+							env: [
+								{name: "GOMEMLIMIT", value: "400MiB"},
+								// For Keycloak, whose certificate the private CA signs, or a
+								// public one that the bundle has too.
+								if Perses.enabled {name: "SSL_CERT_FILE", value: "\(CA)/\(PrivateCA.bundleKey)"},
+							]
 							ports: [for N, P in R.ports {name: N, containerPort: P}]
 							livenessProbe: httpGet: {path: "/healthz", port: "health"}
 							readinessProbe: httpGet: {path: "/readyz", port: "health"}
@@ -213,6 +239,7 @@ holos: spec: tasks: {if Cluster.pins.telemetryReader != _|_ {(#ResourcesTasks & 
 				ports: [
 					{name: "https", port: 443, targetPort: "kube"},
 					{name: "metrics", port: R.ports.metrics, targetPort: "metrics"},
+					if Perses.enabled for D in ["query", "review"] {name: D, port: R.ports[D], targetPort: D},
 				]
 			}
 		}
@@ -251,6 +278,12 @@ holos: spec: tasks: {if Cluster.pins.telemetryReader != _|_ {(#ResourcesTasks & 
 						podSelector: matchLabels: "app.kubernetes.io/name":            "prometheus"
 					}]
 					ports: [{protocol: "TCP", port: "metrics"}]
+				}, if Perses.enabled {
+					from: [{
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Perses.namespace
+						podSelector: matchLabels: Perses.labels
+					}]
+					ports: [for D in ["query", "review"] {protocol: "TCP", port: D}]
 				}]
 			}
 		}

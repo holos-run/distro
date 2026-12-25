@@ -59,6 +59,10 @@ let OwnerSubject = (PA.#Group & {claim: OwnerPath.claim}).out
 // EditorSubject is the editor group, the same way.
 let EditorSubject = (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: "editor"}).claim}).out
 
+// KubectlSubjects are the groups with kubectl access on this cluster, sorted.
+let KubectlSubjects = [EditorSubject, OwnerSubject, if ProjectViewer.enabled {ViewerSubject}]
+let ViewerSubject = (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: "viewer"}).claim}).out
+
 // Listed is the CEL of the emails a root's spec lists in the role of a list
 // field, empty where it lists none.
 let Listed = {
@@ -67,9 +71,9 @@ let Listed = {
 }
 
 // KubectlUsers is the CEL of the people who reach the namespace with kubectl,
-// the owners and the editors, as the authenticator names each. The viewers
-// have no kubectl access, as a ProjectClaim's.
-let KubectlUsers = "(schema.spec.owners + \((Listed & {list: R.lists.editor}).out)).map(e, '\(PA.usernamePrefix)' + e)"
+// the owners and the editors, and the viewers where ProjectViewer is on, as the
+// authenticator names each.
+let KubectlUsers = "(schema.spec.owners + \((Listed & {list: R.lists.editor}).out)\([if ProjectViewer.enabled {" + \((Listed & {list: R.lists.viewer}).out)"}, ""][0])).map(e, '\(PA.usernamePrefix)' + e)"
 
 // Missing is the CEL of the members of one GroupMembership, by its child's
 // id, who have no Keycloak user yet, by email: the ones holos-controller has
@@ -427,6 +431,30 @@ _Resources: #Resources & {
 						}]
 					}
 				},
+				if ProjectViewer.enabled {
+					// The viewers' read of the namespace, as a ProjectClaim's
+					// (ProjectViewer), while the root is not released.
+					id: "viewerBinding"
+					includeWhen: [Unreleased]
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: R.names.viewerBinding}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     ProjectViewer.role
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name:     ViewerSubject
+						}]
+					}
+				},
 				{
 					// The project's ConfigMap, as a ProjectClaim's: the
 					// owners, one email a line, which the pairing policy
@@ -541,8 +569,8 @@ _Resources: #Resources & {
 				{
 					// The owner and the editor group, as the kubectl Backend
 					// forwards them: a ProjectClaim's GroupGrant. The viewer
-					// group has no kubectl access, so it is not
-					// forwarded. It is in the authenticator's namespace, where
+					// group is one of them only where the cluster gives
+					// viewers kubectl (ProjectViewer). It is in the authenticator's namespace, where
 					// the Backend is.
 					id: "kubectlGroupGrant"
 					template: {
@@ -563,7 +591,7 @@ _Resources: #Resources & {
 						}
 						spec: {
 							backendRef: name: PA.backend
-							groups: [EditorSubject, OwnerSubject]
+							groups: KubectlSubjects
 						}
 					}
 				},
@@ -571,8 +599,8 @@ _Resources: #Resources & {
 					// The kubectl impersonator's identity grant for this
 					// project, as a ProjectClaim's impersonator ClusterRole:
 					// the classic verb, which the kubectl Backend uses, on
-					// each owner and editor and on their two groups, by name,
-					// and on no viewer, who has no kubectl access. It binds
+					// each owner and editor, and each viewer where ProjectViewer
+					// is on, and on their groups, by name. It binds
 					// nothing itself: its label aggregates it into
 					// ProjectRoot.kubectl.role, which is bound to that
 					// impersonator, so KRO needs no bind on it.
@@ -595,7 +623,7 @@ _Resources: #Resources & {
 								apiGroups: [""]
 								resources: ["groups"]
 								verbs: ["impersonate"]
-								resourceNames: [EditorSubject, OwnerSubject]
+								resourceNames: KubectlSubjects
 							},
 						]
 					}
@@ -1629,8 +1657,9 @@ _Resources: #Resources & {
 					matchResources: {
 						namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
 						// Creates only: an update and a delete are the next
-						// binding's.
-						resourceRules: [for C in Contracts {
+						// binding's, and so is a create of a kind that the
+						// platform writes too.
+						resourceRules: [for C in Contracts if !C.platforms {
 							apiGroups: [C.group]
 							apiVersions: ["*"]
 							operations: ["CREATE"]
@@ -1660,6 +1689,11 @@ _Resources: #Resources & {
 	// them would keep a deleted root's namespace Terminating for ever. A
 	// person's update or delete with the ConfigMap in place is paired as a
 	// create is.
+	//
+	// A create of a kind that the platform writes too (Contracts.platforms) is
+	// here for the same reason: KRO writes the policies that close a new project
+	// beside its ConfigMap, in any order. A person has no right in the namespace
+	// before KRO bound the roles there.
 	if len(Contracts) > 0 {
 		ValidatingAdmissionPolicyBinding: "\(R.policies.pairing)-delete": {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -1671,7 +1705,7 @@ _Resources: #Resources & {
 					resourceRules: [for C in Contracts {
 						apiGroups: [C.group]
 						apiVersions: ["*"]
-						operations: ["UPDATE", "DELETE"]
+						operations: [if C.platforms {"CREATE"}, "UPDATE", "DELETE"]
 						resources: [C.resource]
 					}]
 				}

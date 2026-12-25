@@ -18,6 +18,18 @@ spec:
           ports:
             - port: metrics
               protocol: TCP
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                    kubernetes.io/metadata.name: perses
+              podSelector:
+                matchLabels:
+                    app.kubernetes.io/name: perses
+          ports:
+            - port: query
+              protocol: TCP
+            - port: review
+              protocol: TCP
     podSelector:
         matchLabels:
             app.kubernetes.io/name: telemetry-reader

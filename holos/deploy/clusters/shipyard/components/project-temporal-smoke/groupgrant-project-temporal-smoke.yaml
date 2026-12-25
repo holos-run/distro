@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/temporal-smoke/roles/editor
         - oidc:/projects/temporal-smoke/roles/owner
+        - oidc:/projects/temporal-smoke/roles/viewer

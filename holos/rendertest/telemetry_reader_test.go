@@ -46,9 +46,9 @@ func TestTelemetryReader(t *testing.T) {
 				return out
 			}
 			for name, want := range map[string][]string{
-				"telemetry-member":              {"logs/query get", "metrics/query get", "traces/query get"},
-				"telemetry-viewer":              {"metrics/query get"},
-				telemetryReader:                 {"namespaces get,list,watch", "subjectaccessreviews create"},
+				"telemetry-member":              {"logs/query get", "metrics/query get", "persesdashboards get", "persesdatasources get", "traces/query get"},
+				"telemetry-viewer":              {"metrics/query get", "persesdashboards get", "persesdatasources get"},
+				telemetryReader:                 {"namespaces get,list,watch", "subjectaccessreviews create", "tokenreviews create"},
 				telemetryReader + "-keys":       {"configmaps get,patch token-keys"},
 				telemetryReader + "-capability": {"capabilities get telemetry"},
 			} {

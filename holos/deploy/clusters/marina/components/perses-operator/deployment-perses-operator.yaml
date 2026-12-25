@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: perses-operator
+  name: perses-operator
+  namespace: perses
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: perses-operator
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: perses-operator
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - --metrics-bind-address=:8082
+        - --health-probe-bind-address=:8081
+        - --perses-default-base-image=docker.io/persesdev/perses:v0.55.2@sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d
+        - --resource-sync-interval=1m
+        env:
+        - name: KUBECONFIG
+          value: /etc/perses-operator/kubeconfig
+        - name: ENABLE_WEBHOOKS
+          value: "false"
+        - name: GOMEMLIMIT
+          value: 200MiB
+        image: docker.io/persesdev/perses-operator:v0.6.1@sha256:eacf3b8a2d0a03c93569aee3b711a11618e192ff7afacdcddf2c391ba49f8909
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: health
+        name: perses-operator
+        ports:
+        - containerPort: 8081
+          name: health
+        - containerPort: 8082
+          name: metrics
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: health
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/perses-operator
+          name: api
+          readOnly: true
+        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          name: perses
+          readOnly: true
+      securityContext:
+        fsGroup: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: perses-operator
+      volumes:
+      - name: api
+        projected:
+          sources:
+          - serviceAccountToken:
+              expirationSeconds: 3600
+              path: token
+          - configMap:
+              items:
+              - key: ca.crt
+                path: ca.crt
+              name: kube-root-ca.crt
+          - configMap:
+              name: perses-operator-api
+      - name: perses
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: perses
+              expirationSeconds: 3600
+              path: token

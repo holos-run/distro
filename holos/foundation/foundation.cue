@@ -194,6 +194,8 @@ part: monitoring: {
 		"telemetry-reader",
 		"opentelemetry-gateway",
 		"prometheus-projects",
+		"perses-operator",
+		"perses",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},
@@ -201,6 +203,7 @@ part: monitoring: {
 		{name: "kube-prometheus-stack", url: "https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack"},
 		{name: "OpenTelemetry Collector", url: "https://opentelemetry.io/docs/collector/"},
 		{name: "VictoriaLogs", url: "https://docs.victoriametrics.com/victorialogs/"},
+		{name: "Perses", url: "https://perses.dev/"},
 	]
 }
 

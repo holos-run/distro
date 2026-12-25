@@ -39,7 +39,7 @@ projectAccess: {
 | `addresses: allow` | The names of the project answer these blocks, and no other address |
 | `addresses: deny` | The names of the project do not answer these blocks |
 | `projects: <name>` | The same lists for one project, added to those of the cluster |
-| `widest` | The widest block that an owner may allow, as the least length of a prefix, for `ipv4` and `ipv6`. Nothing reads it yet |
+| `widest` | The widest block that an owner may allow, as the least length of a prefix, for `ipv4` and `ipv6` ([The policies of a project's owners](#the-policies-of-a-projects-owners)). The figure of a project replaces that of the cluster |
 
 - **A deny wins.** The render fails when an entry of `allow` is denied for the same project too. A project can
   deny what every project allows.
@@ -128,6 +128,42 @@ kubectl get namespaces -l holos.run/project -o custom-columns='PROJECT:.metadata
 
 **A changed rule can need 45 seconds** at a waypoint in use, on a connection that was open before the change. New
 connections follow the new rule at once.
+
+## The policies of a project's owners
+
+An owner writes Istio's own `AuthorizationPolicy` in the project, on a cluster that offers the capability `access-rules`
+(`holos/clusters.cue`). marina offers it to every project. It is for one service at a time, and the lists above stay yours: a
+`callers: deny` wins over an owner's `ALLOW`. The capability's instructions (`holos/access-rules/SKILL.md`) are what a person or an
+agent reads.
+
+| What holds an owner | Where |
+| --- | --- |
+| `targetRefs` names a Service of the project or its waypoint. A `selector` is refused, since a rule at the pods would open them around the waypoint | The rules `capability-access-rules-authorizationpolicies.security.istio.io` (`holos/components/ingress-gateway/access-rules.cue`) |
+| `ALLOW` and `DENY` alone, and no annotation of Istio's, such as the one for a dry run | The same |
+| An `ALLOW` names each caller in full: a project and a `ServiceAccount`, and not `default`. A namespace of the platform is refused | The same |
+| Or it names the ingress Gateway together with `remoteIpBlocks`, none wider than `widest` | The same |
+| An `ALLOW` opens no service behind the platform's sign-in to another project. The render knows those from the claims' routes | The same |
+| Only the owners write the kind. Editors and viewers read it | The ClusterRole `capability-access-rules-edit`, which only `admin` has, and `project-root-pairing` for a project of the console |
+| Nobody in the project writes a policy of the platform's, or gives a policy its name or its marks | The admission policy `platform-access-rules` |
+
+- **A refusal names the field** and what to write instead.
+- **These rules hold you too**, but for the cluster's break-glass credential (`system:masters`). Put a policy of the platform's in
+  Git, in the claim's own Application, or let KRO or `capabilities-access` write it.
+- **A caller on Agent Substrate cannot be named.** The mesh sees the apps of every project there as one caller, `atenet-egress`. Where
+  the platform lets it in, as at a cache, a rule of Substrate holds the projects apart, and the platform writes both.
+- **No limit holds the owner who wants around them.** An owner can run a pod that passes calls on. The rules stop a mistake, and
+  they make each opening an object that you can list:
+
+  ```sh
+  kubectl get authorizationpolicies -A -l '!kro.run/owned,app.kubernetes.io/managed-by notin (capabilities-access,capabilities-access-waypoint)'
+  ```
+
+- **Release a project, and its name is free.** An `ALLOW` that names it then lets in whoever claims the name later. List the
+  policies that name it before you give the name away.
+- **Keep the `Capability`** `access-rules` in `holos-api` while the rules are on the cluster. Without it every create of
+  the kind is refused, the platform's own too, and a new project does not become ready. To stop owners, set `access: "Withdrawn"`.
+
+To allow wider blocks in one project, set `projects: "shop": widest: ipv4: 16`.
 
 ## Change a list
 

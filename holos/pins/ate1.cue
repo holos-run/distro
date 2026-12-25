@@ -61,6 +61,7 @@ pins: ate1: {
 		version:         "0.25.1"
 		digest:          "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
 		groupGrantsOnly: true
+		viewers:         true
 	}
 
 	holosController: {

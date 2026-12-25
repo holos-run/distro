@@ -11,3 +11,10 @@ rules:
         - traces/query
       verbs:
         - get
+    - apiGroups:
+        - perses.dev
+      resources:
+        - persesdashboards
+        - persesdatasources
+      verbs:
+        - get

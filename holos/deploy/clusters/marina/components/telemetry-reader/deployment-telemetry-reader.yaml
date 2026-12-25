@@ -36,10 +36,23 @@ spec:
                     - --keys-actors-file=ate.json
                     - --actor-issuer=https://idp.ate-system.svc
                     - --actor-ca-file=/etc/telemetry-reader/issuer/ca.pem
+                    - --query-address=:8444
+                    - --oidc-issuer=https://keycloak.marina.aavis.dev/realms/default
+                    - --oidc-audience=perses
+                    - --review-address=:8445
+                    - --review-callers=system:serviceaccount:perses:perses
+                    - --review-audience=telemetry-reader
+                    - --review-programs=system:serviceaccount:perses:perses-operator
+                    - --review-programs-audience=perses
+                    - --platform-project=monitoring
+                    - --platform-metrics-url=http://platform-prometheus.monitoring.svc:9090
+                    - --platform-metrics-kept=15 days
                   env:
                     - name: GOMEMLIMIT
                       value: 400MiB
-                  image: quay.marina.bank.internal/capabilities/telemetry-reader:5919f42@sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405
+                    - name: SSL_CERT_FILE
+                      value: /etc/private-ca/ca.crt
+                  image: quay.marina.bank.internal/capabilities/telemetry-reader:dfb8659@sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a
                   livenessProbe:
                     httpGet:
                         path: /healthz
@@ -52,6 +65,10 @@ spec:
                       name: health
                     - containerPort: 9090
                       name: metrics
+                    - containerPort: 8444
+                      name: query
+                    - containerPort: 8445
+                      name: review
                   readinessProbe:
                     httpGet:
                         path: /readyz

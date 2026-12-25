@@ -20,6 +20,7 @@ rules:
       resourceNames:
         - oidc:/projects/tax-assistant/roles/editor
         - oidc:/projects/tax-assistant/roles/owner
+        - oidc:/projects/tax-assistant/roles/viewer
       resources:
         - groups
       verbs:

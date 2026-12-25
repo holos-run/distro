@@ -1,0 +1,744 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+    name: platform
+    namespace: monitoring
+spec:
+    config:
+        display:
+            description: 'The cluster, for the platform''s owners: its nodes, its API server, its volumes, Agent Substrate and what each project uses.'
+            name: Platform
+        duration: 6h
+        layouts:
+            - kind: Grid
+              spec:
+                display:
+                    title: Now
+                items:
+                    - content:
+                        $ref: '#/spec/panels/0_0'
+                      height: 4
+                      width: 4
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/0_1'
+                      height: 4
+                      width: 4
+                      x: 4
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/0_2'
+                      height: 4
+                      width: 4
+                      x: 8
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/0_3'
+                      height: 4
+                      width: 4
+                      x: 12
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/0_4'
+                      height: 4
+                      width: 4
+                      x: 16
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/0_5'
+                      height: 4
+                      width: 4
+                      x: 20
+                      "y": 0
+            - kind: Grid
+              spec:
+                display:
+                    title: What needs a look
+                items:
+                    - content:
+                        $ref: '#/spec/panels/1_0'
+                      height: 9
+                      width: 12
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/1_1'
+                      height: 9
+                      width: 12
+                      x: 12
+                      "y": 0
+            - kind: Grid
+              spec:
+                display:
+                    title: Nodes
+                items:
+                    - content:
+                        $ref: '#/spec/panels/2_0'
+                      height: 8
+                      width: 8
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/2_1'
+                      height: 8
+                      width: 8
+                      x: 8
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/2_2'
+                      height: 8
+                      width: 8
+                      x: 16
+                      "y": 0
+            - kind: Grid
+              spec:
+                display:
+                    title: Kubernetes API
+                items:
+                    - content:
+                        $ref: '#/spec/panels/3_0'
+                      height: 8
+                      width: 12
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/3_1'
+                      height: 8
+                      width: 12
+                      x: 12
+                      "y": 0
+            - kind: Grid
+              spec:
+                display:
+                    title: Projects and namespaces
+                items:
+                    - content:
+                        $ref: '#/spec/panels/4_0'
+                      height: 8
+                      width: 12
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/4_1'
+                      height: 8
+                      width: 12
+                      x: 12
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/4_2'
+                      height: 8
+                      width: 12
+                      x: 0
+                      "y": 8
+                    - content:
+                        $ref: '#/spec/panels/4_3'
+                      height: 8
+                      width: 12
+                      x: 12
+                      "y": 8
+            - kind: Grid
+              spec:
+                display:
+                    title: Agent Substrate
+                items:
+                    - content:
+                        $ref: '#/spec/panels/5_0'
+                      height: 8
+                      width: 12
+                      x: 0
+                      "y": 0
+                    - content:
+                        $ref: '#/spec/panels/5_1'
+                      height: 8
+                      width: 12
+                      x: 12
+                      "y": 0
+        panels:
+            "0_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: Nodes whose Ready condition is not true.
+                        name: Nodes not ready
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#c62828'
+                                      value: 1
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: count(kube_node_info) - sum(kube_node_status_condition{condition="Ready",status="true"})
+            "0_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: Warnings and critical alerts that fire now.
+                        name: Alerts
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#c62828'
+                                      value: 1
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: count(ALERTS{alertstate="firing",severity=~"warning|critical"}) or vector(0)
+            "0_2":
+                kind: Panel
+                spec:
+                    display:
+                        description: What Prometheus scrapes and cannot reach.
+                        name: Targets down
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#b26a00'
+                                      value: 1
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: count(up == 0) or vector(0)
+            "0_3":
+                kind: Panel
+                spec:
+                    display:
+                        description: Of all the nodes together.
+                        name: CPU
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: percent-decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#b26a00'
+                                      value: 0.7
+                                    - color: '#c62828'
+                                      value: 0.9
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))
+            "0_4":
+                kind: Panel
+                spec:
+                    display:
+                        description: Of all the nodes together.
+                        name: Memory
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: percent-decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#b26a00'
+                                      value: 0.8
+                                    - color: '#c62828'
+                                      value: 0.9
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: 1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)
+            "0_5":
+                kind: Panel
+                spec:
+                    display:
+                        description: Instances of the platform's own Postgres databases that do not answer.
+                        name: Databases down
+                    plugin:
+                        kind: StatChart
+                        spec:
+                            calculation: last-number
+                            format:
+                                decimalPlaces: 0
+                                unit: decimal
+                            legendMode: "off"
+                            thresholds:
+                                defaultColor: '#2e7d32'
+                                mode: absolute
+                                steps:
+                                    - color: '#c62828'
+                                      value: 1
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: count(cnpg_collector_up == 0) or vector(0)
+            "1_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: Every warning and critical alert that waits or fires.
+                        name: Alerts
+                    plugin:
+                        kind: Table
+                        spec:
+                            columnSettings:
+                                - header: Alert
+                                  name: alertname
+                                - header: Namespace
+                                  name: namespace
+                                - header: Severity
+                                  name: severity
+                                  width: 110
+                                - header: State
+                                  name: alertstate
+                                  width: 110
+                            defaultColumnHidden: true
+                            density: compact
+                            enableSorting: true
+                            pagination: true
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    instant: true
+                                    query: max by (alertname, severity, alertstate, namespace) (ALERTS{severity=~"warning|critical"})
+            "1_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: The containers that restarted the most.
+                        name: Restarts in the last 24 hours
+                    plugin:
+                        kind: Table
+                        spec:
+                            columnSettings:
+                                - header: Namespace
+                                  name: namespace
+                                - header: Pod
+                                  name: pod
+                                - header: Container
+                                  name: container
+                                - align: right
+                                  format:
+                                    decimalPlaces: 0
+                                    unit: decimal
+                                  header: Restarts
+                                  name: value
+                                  sort: desc
+                                  width: 110
+                            defaultColumnHidden: true
+                            density: compact
+                            enableSorting: true
+                            pagination: true
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    instant: true
+                                    query: topk(15, sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5)
+            "2_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: How much of each node's CPU is used.
+                        name: CPU by node
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: bottom
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                max: 1
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: 1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval]) * on (namespace, pod) group_left (nodename) node_uname_info)
+                                    seriesNameFormat: '{{nodename}}'
+            "2_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: How much of each node's memory is used.
+                        name: Memory by node
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: bottom
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                max: 1
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: max by (nodename) ((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on (namespace, pod) group_left (nodename) node_uname_info)
+                                    seriesNameFormat: '{{nodename}}'
+            "2_2":
+                kind: Panel
+                spec:
+                    display:
+                        description: How full the disk is that holds images, logs and local volumes.
+                        name: Disk by node
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: bottom
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                max: 1
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: max by (nodename) ((1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}) * on (namespace, pod) group_left (nodename) node_uname_info)
+                                    seriesNameFormat: '{{nodename}}'
+            "3_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: The answers of the API server, by the class of their code.
+                        name: Requests each second by answer
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 2
+                                    unit: decimal
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: sum by (class) (label_replace(rate(apiserver_request_total[$__rate_interval]), "class", "${1}xx", "code", "([0-9]).*"))
+                                    seriesNameFormat: '{{class}}'
+            "3_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: By verb, without the requests that stay open.
+                        name: Slowest 1% of requests
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 3
+                                    unit: seconds
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: histogram_quantile(0.99, sum by (le, verb) (rate(apiserver_request_sli_duration_seconds_bucket{verb!~"CONNECT|WATCH"}[$__rate_interval]))) >= 0
+                                    seriesNameFormat: '{{verb}}'
+            "4_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: In cores, of the ten namespaces that use the most.
+                        name: CPU by namespace
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 2
+                                    unit: decimal
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: topk(10, sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[$__rate_interval])))
+                                    seriesNameFormat: '{{namespace}}'
+            "4_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: Of the ten namespaces that use the most.
+                        name: Memory by namespace
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 1
+                                    unit: bytes
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: topk(10, sum by (namespace) (container_memory_working_set_bytes{container!=""}))
+                                    seriesNameFormat: '{{namespace}}'
+            "4_2":
+                kind: Panel
+                spec:
+                    display:
+                        description: The limits that are used the most.
+                        name: Projects close to a limit
+                    plugin:
+                        kind: Table
+                        spec:
+                            columnSettings:
+                                - header: Project
+                                  name: namespace
+                                - header: Limit
+                                  name: resource
+                                - align: right
+                                  format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                  header: Used
+                                  name: value
+                                  sort: desc
+                                  width: 110
+                            defaultColumnHidden: true
+                            density: compact
+                            enableSorting: true
+                            pagination: true
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    instant: true
+                                    query: topk(20, max by (namespace, resource) (kube_resourcequota{type="used"}) / (max by (namespace, resource) (kube_resourcequota{type="hard"}) > 0))
+            "4_3":
+                kind: Panel
+                spec:
+                    display:
+                        description: Of the volumes that a pod mounts.
+                        name: Fullest volumes
+                    plugin:
+                        kind: Table
+                        spec:
+                            columnSettings:
+                                - header: Namespace
+                                  name: namespace
+                                - header: Volume
+                                  name: persistentvolumeclaim
+                                - align: right
+                                  format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                  header: Full
+                                  name: value
+                                  sort: desc
+                                  width: 110
+                            defaultColumnHidden: true
+                            density: compact
+                            enableSorting: true
+                            pagination: true
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    instant: true
+                                    query: topk(20, max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes))
+            "5_0":
+                kind: Panel
+                spec:
+                    display:
+                        description: The workers of each pool that are ready.
+                        name: Workers
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 0
+                                    unit: decimal
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: max by (ate_workerpool_namespace, ate_workerpool_name) (ate_workerpool_ready_workers)
+                                    seriesNameFormat: '{{ate_workerpool_namespace}}/{{ate_workerpool_name}}'
+            "5_1":
+                kind: Panel
+                spec:
+                    display:
+                        description: How much of each pool's room for awake apps is taken.
+                        name: Room for apps
+                    plugin:
+                        kind: TimeSeriesChart
+                        spec:
+                            legend:
+                                mode: list
+                                position: right
+                                size: small
+                            visual:
+                                areaOpacity: 0
+                                connectNulls: false
+                                display: line
+                                lineWidth: 1.5
+                            yAxis:
+                                format:
+                                    decimalPlaces: 0
+                                    unit: percent-decimal
+                                max: 1
+                                min: 0
+                    queries:
+                        - kind: TimeSeriesQuery
+                          spec:
+                            plugin:
+                                kind: PrometheusTimeSeriesQuery
+                                spec:
+                                    query: sum by (ate_workerpool_namespace, ate_workerpool_name) (ate_worker_actor_allocated) / (sum by (ate_workerpool_namespace, ate_workerpool_name) (ate_worker_actor_capacity) > 0)
+                                    seriesNameFormat: '{{ate_workerpool_namespace}}/{{ate_workerpool_name}}'
+        refreshInterval: 1m
+        variables: []

@@ -93,11 +93,15 @@ make the project's Temporal namespace, and change its retention.
 - **A workload and a preview have no form.** A form cannot fill in the containers of a
   workload, and each pull request gets its preview by itself. The form of the previews
   connects a repository, which only an owner of the project may do.
+- **An owner or an editor deletes an object there too**, one at a time, also while the
+  capability is off. An owner alone deletes the Temporal namespace and the connection
+  of a repository. An object that Git or another object makes again has no delete
+  ([Objects that people delete in the console](delegated-writes.md#objects-that-people-delete-in-the-console)).
 
 The lists and the forms are part of each definition. The broker reads the kinds with
 the ClusterRole `holos-broker-project-objects-project-capabilities`. The kinds that a
-form may write are in `Capabilities.forms`
-(`holos/components/capabilities.cue`).
+form may write are in `Capabilities.forms`, and the kinds that a person may delete in
+`Capabilities.deletes` (`holos/components/capabilities.cue`).
 
 ## Offer one
 
@@ -311,7 +315,8 @@ an app with an OpenTelemetry library sends with no setup:
 - A workload that ran before the cluster had the gateway may send at once. It gets the
   variables when its containers start anew, as after a change of its spec.
 - The metrics are kept for the project, with those that the platform measures of the
-  workload ([Metrics of a project](project-metrics.md)). The traces are not kept yet.
+  workload ([Metrics of a project](project-metrics.md)), and shown in its
+  [dashboards](project-dashboards.md). The traces are not kept yet.
 
 **When it does not work:**
 
@@ -485,6 +490,7 @@ capabilities: models: {
 		requestsPerMinute: 60
 		tokensPerMinute:   200000
 	}
+	budgets: default: 10
 }
 ```
 
@@ -619,6 +625,73 @@ the same for every project. A request over one gets 429. The tokens of an answer
 counted after it, so one long answer can go over. The gateway counts in its memory:
 it is one pod, and a restart starts the counts again.
 
+**The budget** is what one project may spend on models in a day, in dollars, of all its
+apps and agents together. It holds on a cluster that names the component `model-budgets`.
+A day starts at midnight UTC. Without a setting it is 10 dollars. A project can have an
+amount of its own:
+
+```cue
+capabilities: models: budgets: {
+	default: 10
+	projects: "my-project": 25.50
+}
+```
+
+A change needs no restart, and holds within two minutes of the sync. The count of the day
+stays, so a project whose budget was spent goes on at once with the higher one.
+
+The gateway asks before a call whether anything is left, and adds the cost after the
+answer. When nothing is left, the call gets 429, with an error that names the project and
+its budget, and says when the next day starts and whom to ask. The header
+`x-should-retry: false` tells the provider's library not to wait for it. Another project is
+not held back. An answer has what was left before the call, in dollars, in the header
+`x-holos-budget-left`.
+
+Know this about the amounts:
+
+- They come from the provider's list prices, and are no invoice. A discount is not in them.
+- Calls that are on their way when a budget runs out are finished, and so it can go over by
+  what those cost.
+- The unit is a thousandth of a cent, and each call is rounded up to one.
+- A call that the client or the provider ends early counts what the provider had said by
+  then.
+
+Every model needs a price, or its calls would cost nothing. The render refuses one that has
+none. For a new model, add its list prices, in dollars for a million tokens, until a
+version of the gateway has them:
+
+```cue
+capabilities: models: prices: anthropic: "claude-new-1": {
+	input:        3
+	output:       15
+	cacheRead:    0.3
+	cacheWrite:   3.75
+	cacheWrite1h: 6
+}
+```
+
+A first price or a changed one restarts the gateway.
+
+What each project has spent today, in thousandths of a cent:
+
+```bash
+kubectl -n model-budgets exec model-budgets-0 -c store -- sh -c \
+  'for K in $(valkey-cli keys "models_*"); do echo "$K $(valkey-cli get "$K")"; done'
+```
+
+The counts are on a volume, and last through a restart. **When the counts do not work, calls
+go on**, and the limits for a minute alone hold them. The log's field `holos.budget` says it
+for each call: `counted`, `spent` for a refused one, or `not counted`. The alert
+`ModelBudgetsDoNotCount` fires after ten minutes of it. The service's log has the reason:
+
+```bash
+kubectl -n agentgateway logs deploy/agentgateway --since 1h | grep '"holos.budget":"not counted"'
+kubectl -n model-budgets logs model-budgets-0 -c budgets --since 1h
+```
+
+To take a new version, push the image from a clone of holos-run/capabilities with
+`TARGET=model-budgets`, and set `modelBudgets` in the cluster's pins to its tag and digest.
+
 **Who used how much.** The gateway counts the requests and the tokens of each project
 since it started:
 
@@ -679,7 +752,9 @@ provider and not from the workload, so the hosts that a workload may reach do no
 them. The app's data goes to the provider, as with any use of a model.
 
 **A new version** changes the image that holds the keys. Before you pin one, run the
-gateway with the rendered configuration through its refusals. This needs Docker:
+gateway with the rendered configuration through its refusals. This needs Docker. Also add the
+version to `ModelBudgets.priced`, with the models in `catalog/model-catalog.json` of its
+source:
 
 ```bash
 RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusals
@@ -697,7 +772,9 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | The model answers that a number is missing | `holos.masked` in the gateway's log. The number was masked |
 | An agent's calls have no `client.service.name` | `caller-lookup`, above. A session of another audience than `kagent-agent-info` has no name |
 | The app gets 404 | no project of the cluster has the model |
-| The app gets 429 | a limit, here (`rate limit exceeded`) or at the provider |
+| The app gets 429, and the error names a budget | The budget, above. Raise it in Git, or wait until midnight UTC |
+| The app gets another 429 | a limit for a minute, here (`rate limit exceeded`) or at the provider |
+| The render refuses a model with a list of others | the model has no price. See `prices`, above |
 | The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |
 
 ## Temporal namespaces

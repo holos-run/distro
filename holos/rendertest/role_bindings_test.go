@@ -27,8 +27,9 @@ const (
 // TestClaimRoleBindings checks, in the committed tree, every claim on every
 // cluster: the bound roles (#ProjectBoundRoles, collections.cue) are owner and
 // editor, each bound in the claim's namespace and nowhere else, and their
-// groups and members reach holos-authenticator, while the viewer group
-// reaches neither (README.md, Editors and viewers).
+// groups and members reach holos-authenticator. So does the viewer group, to
+// view, on a cluster that pins holosAuthenticator.viewers, and
+// reaches neither elsewhere (README.md, Editors and viewers).
 //
 //   - RoleBinding <claim>-owners binds the owner group, by its full path with
 //     the leading slash as the authenticator forwards it (oidcNames), to the
@@ -39,11 +40,12 @@ const (
 //     group is bound whether or not the claim names an editor.
 //   - Where the cluster's authenticator takes GroupGrants, the claim's
 //     GroupGrant and the groups rule of its impersonator ClusterRole name
-//     exactly its owner and editor groups; editorSample's impersonator role
+//     exactly its owner and editor groups, and its viewer group with the
+//     pin; editorSample's impersonator role
 //     names its editor's user.
 //   - Without groupGrantsOnly, the shared Backend's anyOf and the shared
 //     impersonator's groups name both groups of every claim; with it,
-//     neither. The viewer group is in no list, shared or the claim's own.
+//     neither. The viewer group is in no shared list.
 func TestClaimRoleBindings(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil {
@@ -55,6 +57,7 @@ func TestClaimRoleBindings(t *testing.T) {
 		cluster := filepath.Base(cdir)
 		t.Run(cluster, func(t *testing.T) {
 			grantsOnly := pinFlag(t, cluster, "holosAuthenticator", "groupGrantsOnly")
+			viewers := pinFlag(t, cluster, "holosAuthenticator", "viewers")
 			names := clusterOIDCNames(t, cluster)
 			auth := readDocs(t, filepath.Join(cdir, "components", "seabank-authenticator"))
 			anyOf := strs(field(find(auth, "Backend", "kubernetes"), "spec", "groupMapping", "anyOf"))
@@ -85,10 +88,16 @@ func TestClaimRoleBindings(t *testing.T) {
 				}
 
 				objects := readRenderedObjects(t, c)
-				for _, want := range []struct{ name, role, clusterRole string }{
+				bindings := []struct{ name, role, clusterRole string }{
 					{claim + "-owners", "owner", access},
 					{claim + "-editors", "editor", editorAccess[access]},
-				} {
+				}
+				if viewers {
+					bindings = append(bindings, struct{ name, role, clusterRole string }{claim + "-viewers", "viewer", projectViewerRole})
+				} else if find(readDocs(t, c), "RoleBinding", claim+"-viewers") != nil {
+					t.Errorf("%s: RoleBinding %s-viewers without the pin holosAuthenticator.viewers", claim, claim)
+				}
+				for _, want := range bindings {
 					var rb *renderedObject
 					for i := range objects {
 						if objects[i].Kind == "RoleBinding" && objects[i].Metadata.Name == want.name {
@@ -115,7 +124,10 @@ func TestClaimRoleBindings(t *testing.T) {
 					}
 				}
 				if slices.Contains(anyOf, group("viewer")) || slices.Contains(shared, group("viewer")) {
-					t.Errorf("%s: the shared allowlist names %s, which nothing binds", claim, group("viewer"))
+					t.Errorf("%s: the shared allowlist names %s, which only the claim's own objects may", claim, group("viewer"))
+				}
+				if viewers {
+					bound = append(bound, group("viewer"))
 				}
 
 				docs := readDocs(t, c)

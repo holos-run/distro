@@ -16,3 +16,4 @@ package holos
 
 //go:generate go run ../cmd/vendor-substrate
 //go:generate go run ../cmd/foundation-pages
+//go:generate go run ../cmd/dashboards

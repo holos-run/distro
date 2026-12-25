@@ -21,6 +21,8 @@ spec:
       valueClaim: holos_name
     - key: delegated.holos.run/request-id
       valueClaim: holos_request_id
+    - key: delegated.holos.run/purpose
+      valueClaim: holos_purpose
     groupsClaim: groups
     groupsPrefix: 'oidc:'
     issuerURL: https://console.stage.holos.run
@@ -31,6 +33,7 @@ spec:
     - claim: holos_purpose
       values:
       - form-write
+      - object-delete
     usernameClaim: email
     usernamePrefix: 'oidc:'
   requirePrefix: true

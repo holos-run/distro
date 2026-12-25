@@ -218,6 +218,7 @@ cluster: api.kagent.dev/agents get,list,watch
 cluster: api.kagent.dev/agents list
 cluster: api.kagent.dev/agenttemplates list
 cluster: api.kagent.dev/harnesses list
+cluster: argoproj.io/applications get
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: example.holos.run/maintenancewindows get,list,watch
@@ -226,6 +227,7 @@ cluster: monitoring.coreos.com/podmonitors list
 cluster: monitoring.coreos.com/prometheusrules list
 cluster: monitoring.coreos.com/servicemonitors list
 cluster: namespaces get,patch
+cluster: perses.dev/persesdashboards list
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: postgresql.cnpg.io/clusters get,list,watch
 cluster: postgresql.cnpg.io/clusters list
@@ -249,7 +251,7 @@ Admission policies hold five of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
-| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
+| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
 | Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |
@@ -258,8 +260,8 @@ Admission policies hold five of these to less than RBAC can say:
 The `deny-all` line is a right of every account on the cluster, and approves
 nothing. The two `staticsites` lines come from the capability `static-sites`, the
 four of `postgresql.cnpg.io` from `postgres`, the three of
-`monitoring.coreos.com` from `telemetry`, and the two `maintenancewindows` lines
-from the [example](your-own-capability.md) of a capability of your own. A line
+`monitoring.coreos.com` and the one of `perses.dev` from `telemetry`, and the two
+`maintenancewindows` lines from the [example](your-own-capability.md) of a capability of your own. A line
 with `list` alone is there for each kind that a capability offers, so that the
 broker can [count its objects](#how-many-objects-each-project-made). The other
 is there for each kind that a capability [lists in the console](#what-a-project-made). The `holos-api`
@@ -271,7 +273,10 @@ The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)
 says how. The same holds for a change that a person makes with a form in the
 console, such as sharing a static site (holos-broker 0.26.0 or later): the
-broker has no right of its own to make it, so no line above names one.
+broker has no right of its own to make it, so no line above names one. The same
+holds for the delete of an object in the console (0.31.0 or later). The
+`applications` line is there for it: the broker reads which Git repository holds an
+object, since Argo CD makes such an object again.
 
 ## What the broker sends to the console
 
@@ -323,6 +328,8 @@ needs holos-broker 0.25.0 or later.
 | The name of each object | Every other field of the object, also its labels and its annotations |
 | The value of each field that a column of the list, its link, or a field of a form names. For a column of the format `Count`, the number of entries alone. | The objects in a namespace that is not a project's |
 | How many objects there are | The objects of a project that a person released |
+| The UID of each object, and whether it is being deleted | |
+| What makes an object again: the Argo CD Application with the address of its Git repository, or the kind and the name of the object that owns it | Every other field of the Application or the owner |
 
 For the static sites these are the name, the address, the state, who published
 it and when, the email addresses of the people it is shared with, and the number
@@ -519,7 +526,7 @@ email.
 |---|---|
 | Owner | `admin` in the project's namespace with `kubectl`, and the writes the console makes for them |
 | Editor | `edit` in the project's namespace with `kubectl` |
-| Viewer | Opens the project's sites. No access with `kubectl`. |
+| Viewer | Opens the project's sites. `view` in the project's namespace with `kubectl`, on a cluster that pins `holosAuthenticator.viewers`: it reads the logs too, and no Secret. No access with `kubectl` on any other cluster. |
 
 On a cluster that runs the Holos API, each role also has its rank in the API:
 admin, editor or viewer of the project's objects.
@@ -579,7 +586,9 @@ kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/enable
 An admission policy, `holos-broker-enabled-capabilities`, refuses a change of the
 annotation by anyone else, also by you: enable a capability for a project in the
 capability's `enabledProjects`, in Git. When an owner turns a capability off,
-what the project made with it keeps running, and nobody makes or changes one.
+what the project made with it keeps running, and nobody makes or changes one. The
+console lists what still runs, and offers to delete it as the owner
+([Objects that people delete in the console](delegated-writes.md#objects-that-people-delete-in-the-console)).
 This needs holos-broker 0.23.0 or later.
 
 ## The hosts that the project's owners approved

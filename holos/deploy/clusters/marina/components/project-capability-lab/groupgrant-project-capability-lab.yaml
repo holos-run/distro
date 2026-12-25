@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/capability-lab/roles/editor
         - oidc:/projects/capability-lab/roles/owner
+        - oidc:/projects/capability-lab/roles/viewer
