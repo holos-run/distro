@@ -281,6 +281,14 @@ _ProductionRules: {
 			_kinds: "marked for Git and not in Production.kinds (components/production.cue): \(strings.Join(Forgotten, ", "))"
 		}
 
+		// The check of a pull request refuses a kind that it does not know.
+		let Fields = Capabilities.signer.fields
+		let Unread = [for K, G in GitKinds if Fields["\(G.group)/\(G.kind)"] == _|_ {K}]
+		_images: "the image signer knows where each kind that is marked for Git names an image"
+		if len(Unread) > 0 {
+			_images: "marked for Git and not in Capabilities.signer.fields, which says where a kind names an image (components/image-signer.cue): \(strings.Join(Unread, ", "))"
+		}
+
 		// In the wave before the definition, as the root's own.
 		let WAVE = {"argocd.argoproj.io/sync-wave": "-1"}
 		for NAME, SPEC in Policies {

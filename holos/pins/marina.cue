@@ -326,11 +326,11 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "73d00c3f4145135cab9ad79469cfac0e436d56fd"
+		config:  "323a40639619309901ae03f498ebe7921d220d68"
 		enabled: true
 		worker: {
-			version: "f1617a4"
-			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
+			version: "323a406"
+			digest:  "sha256:287df35beed4e4dd23d1844e2924d5ca77668805be8e0b0216389d8093baac6b"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
@@ -347,14 +347,19 @@ pins: marina: {
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "c3841fb"
-			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
+			version: "323a406"
+			digest:  "sha256:1f03bd8fdd204867ee26f5a2d5103882562959877cdcce9950461c3a30cb8608"
 		}
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
 			version: "d7404ef"
 			digest:  "sha256:11941fdc3eb90b03e9c705ce61e5e2f2a77acd31b022eb6a93834e7eb08b0179"
+		}
+		// Checks the images of a production project and signs them.
+		signer: {
+			version: "323a406"
+			digest:  "sha256:5a17cf92da82fa6babfa74000b2d72241e6b7e031365969f6c2dd17a14ac03bf"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
