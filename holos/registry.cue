@@ -367,6 +367,10 @@ registryLevels: [
 		// ahead of every Cluster that names it. Only a cluster that names it,
 		// with its pin, takes it.
 		{name: "barman-cloud", priority: "optional"},
+		// perses-operator is the operator of Perses and its kinds
+		// (components/perses.cue). It needs the mesh alone, and its kinds are there
+		// long before a project's dashboards. Only a cluster that names it takes it.
+		{name: "perses-operator", priority: "optional"},
 		{name: "metrics-server", priority: "important"},
 	],
 	[
@@ -782,11 +786,23 @@ registryLevels: [
 		// a kind of holos-api's. It comes before the claims, whose own manifests may
 		// hold the three kinds. Only a cluster that names it takes it.
 		{name: "prometheus-projects", priority: "optional"},
+		// perses is the dashboards of the projects (components/perses.cue): the
+		// server that perses-operator runs, its sign-in and its route, and the
+		// dashboard of the platform, in kube-prometheus-stack's namespace. Its client
+		// needs the Instance from keycloak-realm. It asks telemetry-reader who a
+		// person is, and shows nothing until that answers. Only a cluster that
+		// names it takes it.
+		{name: "perses", priority: "optional"},
 		// caller-lookup says which app or agent is behind an actor's token
 		// (components/caller-lookup.cue), for the records of agentgateway. That one works without it, so it comes later, after quay,
 		// which has its image, and capabilities, whose Workloads it lists. Only a
 		// cluster that names it, with its pin, takes it.
 		{name: "caller-lookup", priority: "optional"},
+		// model-budgets counts what each project spends on models
+		// (components/modelbudgets.cue). agentgateway works without it, so it comes later,
+		// after quay, which has an image of it. Only a cluster that names it, with its
+		// pin, takes it.
+		{name: "model-budgets", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

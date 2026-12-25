@@ -104,6 +104,8 @@ IngressGateway: {
 
 		// The Holos API (HolosAPI.host), where its pin enables it.
 		if HolosAPI.enabled {"holos-api": _}
+		// The dashboards (Perses, components/perses.cue).
+		if Takes.perses {perses: _}
 		if Quay.enabled {quay: _}
 		secrets: _
 		// The cluster's start page, a link to each of the others

@@ -1,0 +1,28 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: perses
+    namespace: perses
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/perses/sa/perses-sign-in
+                    - cluster.local/ns/perses/sa/perses-operator
+          to:
+            - operation:
+                ports:
+                    - "8080"
+        - from:
+            - source:
+                notPrincipals:
+                    - '*'
+          to:
+            - operation:
+                ports:
+                    - "8080"
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: perses

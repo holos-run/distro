@@ -4,6 +4,10 @@ data:
         {
           "quota": "platform-quota-ask-site-owners",
           "figures": {
+            "count/persesdashboards.perses.dev": {
+              "default": "20",
+              "maximum": "40"
+            },
             "requests.cpu": {
               "default": "2",
               "maximum": "4",

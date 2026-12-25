@@ -2,6 +2,7 @@ package holos
 
 import (
 	"list"
+	"math"
 	"net"
 	"regexp"
 	"strconv"
@@ -228,6 +229,29 @@ import (
 			requestsPerMinute: int & >=1 | *60
 			tokensPerMinute:   int & >=1 | *200000
 		}
+
+		// budgets are what one project may spend on models in a day, in dollars, of all its
+		// apps and agents together (ModelBudgets): default for each project, and projects
+		// for one that has another amount, by its name. A spent budget refuses until
+		// midnight UTC, with 429. They hold on a cluster that names model-budgets, and a
+		// change needs no restart.
+		budgets: {
+			#Dollars: number & >0 & <=40000 & math.MultipleOf(0.01)
+			default:  #Dollars | *10
+			projects: [#DNSLabel]: #Dollars
+		}
+
+		// prices are the list prices of models that the gateway has no price for yet, in
+		// dollars for a million tokens, by the provider and the model. The gateway has those
+		// in ModelBudgets.priced, and a price here goes before its own. cacheWrite1h is that of
+		// a cache that is kept for an hour.
+		prices: [or(#ModelProviders)]: [=~"^[a-z0-9][-.a-z0-9]*$"]: close({
+			input!:        number & >0
+			output!:       number & >0
+			cacheRead!:    number & >0
+			cacheWrite!:   number & >0
+			cacheWrite1h!: number & >0
+		})
 
 		// masks are the bank's own numbers that the gateway masks in every prompt,
 		// beside cards, social security numbers, IBANs and account numbers
@@ -708,6 +732,17 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_callerLookup: "\(name) names caller-lookup but not \(C), which it needs (clusters.cue)"
 	}
 
+	// A cluster that names model-budgets sets its pin. It counts for the gateway, and
+	// its program's image is in the capabilities' organization (ModelBudgets,
+	// components/modelbudgets.cue).
+	_modelBudgets: "names model-budgets with its pin, agentgateway and capabilities"
+	if list.Contains(components, "model-budgets") && pins.modelBudgets == _|_ {
+		_modelBudgets: "\(name) names model-budgets but sets no pins.modelBudgets (pins/\(name).cue)"
+	}
+	if list.Contains(components, "model-budgets") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
+		_modelBudgets: "\(name) names model-budgets but not \(C), which it needs (clusters.cue)"
+	}
+
 	// A cluster that names coder sets the pin it runs, pins.coder
 	// (components/coder.cue), and names kro, which expands its workspaces:
 	// without it the component has no image, and a workspace no pod.
@@ -1183,6 +1218,33 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	_projectMetrics: "names prometheus-projects with kube-prometheus-stack and telemetry-reader"
 	if list.Contains(components, "prometheus-projects") for C in ["kube-prometheus-stack", "telemetry-reader"] if !list.Contains(components, C) {
 		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
+	}
+
+	// A cluster names perses, the dashboards of the projects, together with its
+	// operator, and sets their pin. It reads the metrics of the projects through
+	// telemetry-reader, and the data sources and dashboards of each project come from
+	// the program that sets up the projects (Perses, components/perses.cue).
+	_perses: "names perses with perses-operator, prometheus-projects and their pins"
+	let DASHBOARDS = list.Contains(components, "perses")
+	if DASHBOARDS != list.Contains(components, "perses-operator") {
+		_perses: "\(name) names one of perses and perses-operator but not both (clusters.cue)"
+	}
+	if DASHBOARDS && !list.Contains(components, "prometheus-projects") {
+		_perses: "\(name) names perses but not prometheus-projects, whose metrics it shows (clusters.cue)"
+	}
+	if DASHBOARDS && pins.perses == _|_ {
+		_perses: "\(name) names perses but sets no pins.perses (pins/\(name).cue)"
+	}
+	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
+		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
+	}
+
+	// How many dashboards a project may have. Only this cluster has the kind.
+	if DASHBOARDS {
+		claimQuota: {
+			default: "count/persesdashboards.perses.dev": _ | *20
+			max: "count/persesdashboards.perses.dev":     _ | *40
+		}
 	}
 
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
@@ -2401,6 +2463,8 @@ clusters: marina: {
 		"agentgateway",
 		// What says which agent called it (components/caller-lookup.cue).
 		"caller-lookup",
+		// What each project has spent on models today (components/modelbudgets.cue).
+		"model-budgets",
 		// The platform's monitoring, and its CRDs (components/monitoring.cue).
 		"prometheus-operator-crds",
 		"kube-prometheus-stack",
@@ -2421,6 +2485,10 @@ clusters: marina: {
 		"opentelemetry-gateway",
 		// The metrics of the projects (components/prometheus-projects).
 		"prometheus-projects",
+		// The dashboards of the projects, and of the platform
+		// (components/perses.cue).
+		"perses-operator",
+		"perses",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2588,6 +2656,8 @@ clusters: marina: {
 				requestsPerMinute: 60
 				tokensPerMinute:   200000
 			}
+			// In dollars for a day, for each project.
+			budgets: default: 10
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a

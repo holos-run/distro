@@ -1217,6 +1217,7 @@ entries have no hand step.
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `caller-lookup` | What says which app or agent is behind an actor's token, on marina, in the ambient namespace `caller-lookup` (restricted): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks over Envoy's external authorization, and which asks kagent's controller and lists the projects' `Workload`s. While it is down, model calls go on without a name ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `model-budgets` | What each project has spent on models today, on marina, in the ambient namespace `model-budgets` (restricted): one pod with a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks before each call and tells the cost after, Envoy's rate limit service and a Valkey that keeps the counts on a volume. A project whose budget for the day is spent is refused until midnight UTC. While it is down, model calls go on uncounted ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
@@ -1224,6 +1225,8 @@ entries have no hand step.
 | `telemetry-reader` | How a project reads its own logs and metrics, and later its traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
 | `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. The metrics go to `prometheus-projects`, and no store keeps the traces yet (Sending metrics and traces, below) |
 | `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor` and `PrometheusRule` (The metrics of the projects, below) |
+| `perses-operator` | The operator of Perses 0.6.1, image by digest, on marina, in `perses` (restricted, in the mesh): the four `perses.dev` CRDs with the version `v1alpha2` alone, which Argo CD neither prunes nor deletes, and the program that runs the server and writes each project's dashboards and data sources into it (The dashboards of the projects, below) |
+| `perses` | The dashboards of the projects and of the platform, Perses 0.55.2, image by digest, on marina, in `perses`, at `perses.marina.bank.internal` behind oauth2-proxy and Keycloak: one server with no volume, its sign-in, its Keycloak `Client` `perses`, and the platform's own dashboard in `monitoring` (The dashboards of the projects, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1675,7 +1678,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
   three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-  the dashboards to come, since a viewer has no `kubectl`. Neither role
+  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
+  below) reads the logs of what runs now with `kubectl logs` and
+  `workloads/log`, and not the history here. Both may read the project's
+  dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
   right to the whole cluster.
@@ -1703,6 +1709,53 @@ To take a new version, push the image from a clone of holos-run/capabilities wit
 `telemetryReader` in the cluster's pins to its tag and digest. The controller names
 the command for a stopped workload with a flag, `--telemetry`, that its image must
 know, so a cluster that gets the reader takes a new controller with it.
+
+#### The dashboards of the projects
+
+`perses` shows each project's metrics and logs in the browser (`Perses`,
+`components/perses.cue`). marina takes it. A cluster that names it names `perses-operator`
+and `prometheus-projects` too, and sets the pin `perses`. How a project uses it is in
+[docs/project-dashboards.md](../docs/project-dashboards.md).
+
+A request goes through these, in this order:
+
+| Step | What it does |
+| --- | --- |
+| `perses-sign-in`, an oauth2-proxy | Signs the person in with Keycloak, and sends their ID token on |
+| `perses` | Asks the reader's door `review` whose token it is, which projects there are, and whether the person may `get` the dashboards of one. Then it sends the query, with the person's token, to the door `query` |
+| `telemetry-reader` | Checks the token itself, asks the API server what the groups in it may do in the project, and adds the project to the query, as it does for `kubectl` |
+
+- **Perses has no right of its own.** It stores no password, reads no store, and may connect
+  to the reader and the DNS alone. Its configuration names the reader as the one host for
+  a data source too.
+- **What it asks the reader for** is `TokenReview`, `SubjectAccessReview` and the list of the
+  namespaces, as it would ask Kubernetes. The reader answers for a person and for the
+  operator, and to nobody but Perses.
+- **Whose the objects are.** The capability `telemetry` gives each project the data sources
+  `metrics` and `logs` and the dashboards `app` and `project`, from the settings of
+  `capabilities-projects`. A project writes `PersesDashboard` alone. The rules in
+  `components/prometheus-projects` refuse one that brings a data source.
+- **The dashboards are in `../dashboards`**, a CUE module of its own with Perses' library.
+  Change them there, run `go generate ./...`, and render. The dashboard `platform` is for
+  the platform's owners, in the project `monitoring`, which the reader takes to the
+  platform's Prometheus.
+- **What the page does not do.** Nobody changes a dashboard on it, since the operator would
+  write the object's version over it again.
+- **Nothing is on a volume.** A new pod of Perses is empty, and the operator fills it again
+  within a minute or two.
+- **The operator lists the Secrets of the whole cluster.** It wants those with the label
+  `perses.dev/watch: "true"`, keeps no other, and Kubernetes cannot limit a right to a label.
+  Upstream has no setting to turn it off.
+- **To take a new version**, move the pin `perses`, the definitions in
+  `components/perses-operator/vendor` and the versions in `dashboards/cue.mod/module.cue`
+  together. Before 0.56, read the note at `perses` in `pins/pins.cue`.
+
+To see why a dashboard is not on the page:
+
+```sh
+kubectl get persesdashboards -A
+kubectl -n perses logs deploy/perses-operator
+```
 
 #### Sending metrics and traces
 
@@ -7734,7 +7787,8 @@ the providers break a rule of `apps.#Check`.
   `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
   `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
   group and `<name>-editors` of `edit` to the editor group; on a cluster
-  that runs holos-api, the `RoleBindings` `<name>-owners-holos-api`,
+  that pins `holosAuthenticator.viewers`, `<name>-viewers` of `view` to the
+  viewer group; on a cluster that runs holos-api, the `RoleBindings` `<name>-owners-holos-api`,
   `<name>-editors-holos-api` and `<name>-viewers-holos-api` of each group's
   role in the Holos API, as a claim's (`ProjectRoot.apiBindings`), so a
   person uses the Holos API and the cluster's connector on the project
@@ -8747,7 +8801,9 @@ Q66), and on any other cluster it renders nothing:
   `ownerAccess` is `view`), in that namespace and
   no other (`#ProjectBoundRoles` and `#ProjectRoleAccess`, in
   `collections.cue`; Editors and viewers, below). The editor group is bound
-  whether or not the claim names an editor. Each subject is the group's full
+  whether or not the claim names an editor. On a cluster that pins
+  `holosAuthenticator.viewers`, `<name>-viewers` binds the viewer group to
+  `view` the same way (`ProjectViewer`, in `components/project-viewer.cue`). Each subject is the group's full
   path, with the leading slash the groups claim carries: the bare path
   matches nothing.
 - **Argo CD**: the `AppProject` `<name>`, which may sync only from its
@@ -9603,8 +9659,9 @@ git status deploy/
   #      member new to the cluster their Password and ExternalSecret in
   #      components/keycloak-realm/
   # changed: projects/<name>/configmap-project.yaml, and the ReferenceGrant
-  #      project-<name> for a member with a User here; for an editor, the
-  #      users the impersonator may impersonate: the claim's own
+  #      project-<name> for a member with a User here; for an editor,
+  #      and for a viewer on a cluster that pins
+  #      holosAuthenticator.viewers, the users the impersonator may impersonate: the claim's own
   #      clusterrole-seabank-authenticator-impersonator-project-<name>.yaml,
   #      and, on a cluster without groupGrantsOnly, the shared ClusterRole
   #      seabank-authenticator-impersonator in components/seabank-authenticator/
@@ -9618,7 +9675,9 @@ can log in to Quay, whose users and organizations share a namespace.
 
 **What they get** is the role's team in the project's Quay organization and,
 for an editor, `edit` in the project's namespace (Editors in Kubernetes,
-below). A viewer gets nothing else. A member joins it at their next web login to Quay, since a team
+below). A viewer gets `view` there on a cluster that pins
+`holosAuthenticator.viewers` (Viewers in Kubernetes, below), and nothing else.
+A member joins it at their next web login to Quay, since a team
 follows the groups claim at each such login, not before. `docker login` with a
 saved credential does not count. Each team has a role and a default permission,
 which are different grants:
@@ -9682,17 +9741,37 @@ editor never holds more than an owner (`#ProjectRoleAccess`, in
 `Secret`, and runs nothing as its ServiceAccounts. On a claim whose
 `ownerAccess` is `edit` the two roles are the same in Kubernetes.
 
+**Viewers in Kubernetes.** On a cluster that pins
+`holosAuthenticator.viewers`, the `RoleBinding` `<name>-viewers` binds the
+viewer group, `/projects/<name>/roles/viewer`, to the built-in `ClusterRole`
+`view` in `<name>` and nowhere else, whatever the claim's `ownerAccess`. The
+viewers' usernames and the group join the claim's own `GroupGrant` and
+impersonator `ClusterRole`, as the editors' do, so the pin needs
+`holosAuthenticator.groupGrantsOnly`. A project of the console gets the same
+from its `ProjectRoot`. In `<name>` a viewer:
+
+- reads the namespace's workloads, pods, `Service`s, `ConfigMap`s, events and
+  quotas, and each kind that aggregates into `view`, such as the objects of the
+  capabilities;
+- reads the logs of its pods and of its `Workload`s;
+- reads no `Secret`, writes nothing, and does not `exec` into, attach to or
+  port-forward to a pod.
+
+A `ConfigMap` and the plain environment variables of a pod are thus open to
+each viewer. An owner keeps a secret value in a `Secret`. The test
+`TestProjectViewerRole` fails when a role that aggregates into `view` can write
+or read a `Secret`.
+
 **What they do not get:**
 
-- **Kubernetes, for a viewer.** No `RoleBinding` names the viewer group, and
+- **Kubernetes, for a viewer, on a cluster without the pin.** No `RoleBinding` names the viewer group, and
   neither the viewers' usernames nor their group join
   `PlatformAuthenticator.users` or `.groups` (`#ProjectBoundRoles`, in
   `collections.cue`, is owner and editor alone). So `kubectl` through
   `k8s.$domain` is refused with 403, as for a person nobody has named. Someone
   who owns or edits another project on the cluster is on the allowlist for
   that, and this project's viewer group is dropped from what is forwarded, so
-  they have nothing in `<name>`. A change that binds the viewer group adds it
-  to `#ProjectBoundRoles` too.
+  they have nothing in `<name>`.
 - **Kubernetes, for an editor, beyond `<name>`.** Nothing binds the editor
   group outside the namespace, and `edit` grants nothing cluster-scoped.
 - **Argo CD.** `policy.csv` names `/platform/owners` alone, `policy.default` is
@@ -9772,9 +9851,10 @@ keyed as the quota's `spec.hard` is:
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
+| `count/persesdashboards.perses.dev`, on a cluster that names `perses` | 20 | 40 | none | none |
 | `count/cronjobs.batch`, where the cluster offers `scheduled-jobs` | 5 | 20 | none | none |
 
-The last eight count objects, which no other limit does. An app on Agent
+The last nine count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's
@@ -10368,8 +10448,8 @@ Two places admit any realm user, so a person reaches these without being named:
   reaches kagent's UI and API.
 
 The rest stays true until a claim or a group names them. As an editor or a
-viewer they get the role's Quay team, and `kubectl`, Argo CD and the Substrate
-shim stay closed to them (Editors and viewers, above). Giving someone in a claim a selector for the same cluster
+viewer they get the role's Quay team and what the role has in Kubernetes, and
+Argo CD stays closed to them (Editors and viewers, above). Giving someone in a claim a selector for the same cluster
 moves their `User`: the claim's goes, and `Orphan` leaves the realm's user, and
 the one in `keycloak` adopts them, which sets their password from their Secret
 again, so a password they changed in Keycloak is replaced by the generated

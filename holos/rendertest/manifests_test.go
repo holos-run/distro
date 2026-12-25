@@ -49,7 +49,7 @@ func TestClaimAppProjectKinds(t *testing.T) {
 		if strings.Contains(path, "/marina/") {
 			i := slices.Index(want, "apps/ReplicaSet")
 			want = slices.Insert(slices.Clone(want), i,
-				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule",
+				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard",
 				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment",
 				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig",
 				"security.istio.io/AuthorizationPolicy")

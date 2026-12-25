@@ -34,6 +34,15 @@ spec:
               resources:
                 - cronjobs
             - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - persesdashboards
+            - apiGroups:
                 - security.istio.io
               apiVersions:
                 - '*'

@@ -65,6 +65,9 @@ import (
 //     and runs its rules. None reaches past the project, and what may be in one is
 //     held by the rules of the capability telemetry (components/prometheus-projects),
 //     which hold Argo CD too.
+//   - PersesDashboard, a dashboard of the project's own telemetry (Perses,
+//     components/perses.cue), held by the rules of the same capability. It names no
+//     data source, so it shows a person what they may read anyway.
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
 //     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
@@ -115,6 +118,7 @@ import (
 	ServiceMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PodMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PrometheusRule: {group: "monitoring.coreos.com", capability: "telemetry"}
+	PersesDashboard: {group: "perses.dev", capability: "telemetry"}
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 	WorkerDeployment: {group: "temporal.io", capability: "temporal"}

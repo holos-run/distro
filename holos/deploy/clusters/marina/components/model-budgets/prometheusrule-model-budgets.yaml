@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: model-budgets
+    namespace: model-budgets
+spec:
+    groups:
+        - name: model-budgets
+          rules:
+            - alert: ModelBudgetsDoNotCount
+              annotations:
+                description: The count of what the projects spend on models has failed for ten minutes. Model calls go on, held by the limits for a minute alone. The logs of the containers budgets and counts have the reason.
+                summary: Model calls go on without being counted against a budget.
+              expr: sum(rate(model_budget_questions_total{namespace="model-budgets",result=~"failed|no_budget"}[10m])) > 0 or absent(up{namespace="model-budgets",service="model-budgets"} == 1)
+              for: 10m
+              labels:
+                severity: warning

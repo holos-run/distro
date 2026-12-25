@@ -41,6 +41,16 @@ spec:
                 - prometheusrules
                 - prometheusrules/scale
               scope: Namespaced
+            - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - persesdashboards
+                - persesdashboards/scale
+              scope: Namespaced
     paramRef:
         name: telemetry
         namespace: holos-api

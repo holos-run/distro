@@ -72,9 +72,11 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector
+                - perses
                 - podcertificate-controller-system
                 - prometheus-projects
                 - quay
@@ -151,9 +153,11 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector
+                - perses
                 - podcertificate-controller-system
                 - prometheus-projects
                 - quay
@@ -234,9 +238,11 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector
+                - perses
                 - podcertificate-controller-system
                 - prometheus-projects
                 - quay

@@ -165,7 +165,7 @@ refused, and nothing stops what already runs. List the objects before you make a
 Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
 The platform sets a project's quota in one place, `claimQuota`. It counts CloudNativePG's `Cluster`,
 COSI's `BucketClaim`, `Workload`, kagent's `Agent`, Kubernetes' `CronJob` where the cluster offers it, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor` and
-`PrometheusRule`, and all storage. To add a kind:
+`PrometheusRule`, Perses' `PersesDashboard` where the cluster has the dashboards, and all storage. To add a kind:
 
 1. Add the figure to `#QuotaFigures` and `#Quota` in `holos/projects/projects.cue`.
 2. Give it a default and a cap in `claimQuota` of `holos/clusters.cue`, for the garage and for tidepool. Start small.

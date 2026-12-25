@@ -43,12 +43,26 @@ TelemetryReader: {
 
 	// ports are its doors, whose names are the Service's too: kube, for the API
 	// server alone, by its client certificate, and those of its health and of its
-	// own metrics.
+	// own metrics. On a cluster with dashboards (Perses, components/perses.cue) it has
+	// two more, for Perses alone: query, which answers a query with the token of the
+	// person who is signed in, and review, which answers what Perses asks Kubernetes
+	// of that person. The reader checks the token itself, since the API server knows
+	// no person's token, and then asks the API server what the person may do.
 	ports: {
 		kube:    8443
 		health:  8081
 		metrics: 9090
+		if Perses.enabled {
+			query:  8444
+			review: 8445
+		}
 	}
+
+	// doors are the addresses of the last two.
+	doors: {for D in ["query", "review"] {(D): "https://\(host):\(ports[D])"}}
+
+	// review is the audience of the token that Perses shows at the door review.
+	review: audience: name
 
 	// image is from the capabilities' private repository of the cluster's Quay
 	// (Capabilities.registry), and pullSecret what reads it.
@@ -93,6 +107,10 @@ TelemetryReader: {
 		member: {name: "telemetry-member", signals: ["logs", "metrics", "traces"]}
 		viewer: {name: "telemetry-viewer", signals: ["metrics"]}
 	}
+
+	// dashboards are the kinds that each of the two roles may get, which is what
+	// Perses asks before it shows a project's dashboards or asks its data sources.
+	dashboards: [if Perses.enabled for _, R in Perses.kinds {R}]
 	roleOf: {
 		owner:  roles.member.name
 		editor: roles.member.name
@@ -115,6 +133,7 @@ TelemetryReader: {
 	capability: "telemetry"
 	spec: {
 		let Description = [
+			if Perses.enabled {"See the dashboards of a project's own apps and make your own, read the logs and the metrics with kubectl, and have an app's own metrics collected. The traces come later."},
 			if stores.metrics != _|_ {"Read the logs and the metrics of a project's own apps with kubectl, and have an app's own metrics collected. The traces come later."},
 			"Read the logs of a project's own apps with kubectl, also of one that no longer runs. The metrics and the traces come later.",
 		][0]
@@ -124,7 +143,10 @@ TelemetryReader: {
 		// What a project may write is admitted by the rules of
 		// components/prometheus-projects.
 		if stores.metrics != _|_ {
-			resources: [for R in Monitoring.projects.kinds {group: Monitoring.projects.group, resource: R}]
+			resources: [
+				for R in Monitoring.projects.kinds {group: Monitoring.projects.group, resource: R},
+				if Perses.enabled {group: Perses.group, resource: Perses.kinds.PersesDashboard},
+			]
 		}
 		instructions: *"""
 			---
@@ -135,7 +157,7 @@ TelemetryReader: {
 			# Telemetry
 
 			Read what the project's apps wrote with one `kubectl` command for each question. The project's owners and editors read its logs, metrics and traces, and its viewers read its metrics, in the platform's pages alone.
-
+			\([if Perses.enabled {Commands.dashboards}, ""][0])
 			\(strings.Join([for S in ["logs", "metrics", "traces"] {[if stores[S] != _|_ {strings.Replace(Commands[S], "KEPT", stores[S].kept, -1)}, "This cluster keeps no \(S) of projects yet."][0]}], "\n\n"))
 
 			## What each answer means
@@ -162,6 +184,48 @@ TelemetryReader: {
 
 	let Path = "/apis/\(group)/\(version)/namespaces/my-project"
 	let Commands = {
+		dashboards: """
+
+			## Dashboards
+
+			A person sees the project at \(Perses.url)/projects/my-project, with the account that they sign in to the platform with. The platform gives each project two dashboards: `app`, for one app, and `project`, for all of it. Explore, on the same page, runs a query.
+
+			A dashboard of the project's own is a `PersesDashboard`:
+
+			```yaml
+			apiVersion: \(Perses.group)/\(Perses.version)
+			kind: PersesDashboard
+			metadata: {name: web, namespace: my-project}
+			spec:
+			  config:
+			    display: {name: Web}
+			    duration: 6h
+			    panels:
+			      memory:
+			        kind: Panel
+			        spec:
+			          display: {name: Memory}
+			          plugin: {kind: TimeSeriesChart, spec: {}}
+			          queries:
+			            - kind: TimeSeriesQuery
+			              spec:
+			                plugin:
+			                  kind: PrometheusTimeSeriesQuery
+			                  spec: {query: "sum by (pod) (container_memory_working_set_bytes)"}
+			    layouts:
+			      - kind: Grid
+			        spec:
+			          items:
+			            - {x: 0, y: 0, width: 12, height: 8, content: {$ref: "#/spec/panels/memory"}}
+			```
+
+			- Copy from one that works: `kubectl get persesdashboard app -o yaml`. The platform writes `app` and `project` again when somebody changes them, so give a copy another name.
+			- A dashboard cannot be changed on the page. Write the object, with kubectl or in Git.
+			- Name no data source. The project has one for its metrics and one for its logs, and each panel finds it. A dashboard with a data source of its own is refused.
+			- A panel of logs has the plugin `LogsTable` and the query `VictoriaLogsLogQuery`. A viewer of the project sees an error in it, since only owners and editors read logs.
+			- It shows some seconds after it is written. `kubectl describe persesdashboard web` says why one does not.
+
+			"""
 		logs:    """
 			## Logs
 

@@ -1,0 +1,14 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    name: perses
+    namespace: perses
+spec:
+    clientId: perses
+    description: The dashboards
+    instanceRef:
+        name: default
+        namespace: keycloak
+    redirectUris:
+        - https://perses.marina.bank.internal/oauth2/callback
+    type: public

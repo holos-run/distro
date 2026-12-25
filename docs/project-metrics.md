@@ -16,13 +16,15 @@ with the limits below. How it is built is in `holos/README.md`, The metrics of t
 | Metrics | What they say |
 | --- | --- |
 | `container_*`, `kube_*`, `kubelet_volume_stats_*` | The pods of the project: CPU, memory, restarts, volumes, and the project's quota |
-| `atenet_router_route_duration_seconds_*` | The requests to each app on Agent Substrate, and how long they took |
+| `atenet_router_route_duration_seconds_*` | The requests to each app on Agent Substrate, and how long each waited for the app to be reached. An app that sleeps wakes in that time. The time of the app's own answer is not in it |
 | `ate_actor_crashes_total`, `ate_actor_stats_*` | The crashes, the CPU and the memory of each app on Agent Substrate, while it is awake |
 | `agentgateway_*` | What each app used of a model |
 
 `service_name` is the app, by the name that its logs have. The metrics are one minute apart.
 
 ## Read them
+
+To see them as charts, open the project's [dashboards](project-dashboards.md). To ask with a command:
 
 ```sh
 kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/metrics/default/query/api/v1/query?query=container_memory_working_set_bytes"
@@ -129,7 +131,7 @@ spec:
   `$value` or `$labels.<name>`, and pass it through `printf` with one verb, `title`,
   `toUpper`, `toLower`, `stripPort`, `stripDomain` or a function that starts with
   `humanize`. All else, such as `if`, `range` and `query`, is refused.
-- Nobody is told of an alert yet. The query `ALERTS` shows those that are pending or fire.
+- Nobody is told of an alert yet. The dashboard of the project and the query `ALERTS` show those that are pending or fire.
 
 ## Limits
 
