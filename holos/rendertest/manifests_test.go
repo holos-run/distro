@@ -364,9 +364,10 @@ func TestClaimManifests(t *testing.T) {
 			want: prefix + "job.yaml: CronJob nightly's pods carry the label istio.io/rev",
 		},
 		{
-			name:  "account of a tool server's proxy",
-			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      containers:", "      serviceAccountName: acme-proxy-runner\n      containers:", 1)},
-			want:  prefix + "deployment.yaml: Deployment web runs as the ServiceAccount acme-proxy-runner, and one whose name ends in -proxy-runner is for the proxy of a tool server",
+			name:       "account of a tool server's proxy",
+			files:      map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      containers:", "      serviceAccountName: acme-proxy-runner\n      containers:", 1)},
+			want:       prefix + "deployment.yaml: Deployment web runs as the ServiceAccount acme-proxy-runner, and one whose name ends in -proxy-runner is for the proxy of a tool server",
+			renderOnly: true,
 		},
 		{
 			name:  "not yaml",
