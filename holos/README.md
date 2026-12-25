@@ -9635,8 +9635,9 @@ keyed as the quota's `spec.hard` is:
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
+| `count/persesdashboards.perses.dev`, on a cluster that names `perses` | 20 | 40 | | |
 
-The last seven count objects, which no other limit does. An app on Agent
+The last eight count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's

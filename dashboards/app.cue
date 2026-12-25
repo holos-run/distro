@@ -4,9 +4,9 @@ import (
 	promQLVariable "github.com/perses/plugins/prometheus/sdk/cue/variable/promql"
 )
 
-// The pods of the app that the viewer picked. A pod's name is the app's name
-// and what its Deployment, its Cluster or its Job adds.
-_pods: #"pod=~"$app(-[a-z0-9]+)?-[a-z0-9]+""#
+// The pods of the app that the viewer picked, by what owns them, as _apps names
+// them. The names of pods do not tell: a pod of the database web-db starts with web.
+_ofApp: #"and on (pod) (kube_pod_owner{owner_kind="ReplicaSet",owner_name=~"$app-[^-]+"} or kube_pod_owner{owner_kind!="ReplicaSet",owner_name="$app"})"#
 
 // The names of the apps come from the metrics, not from the logs: a viewer of
 // the project may read the first and not the second.
@@ -59,13 +59,13 @@ app: #Dashboard & {
 			#Stat & {
 				#title:       "Restarts and crashes"
 				#description: "In the last 24 hours."
-				#query:       "(sum(increase(kube_pod_container_status_restarts_total{\(_pods)}[24h])) or vector(0)) + (sum(increase(ate_actor_crashes_total{service_name=\"$app\"}[24h])) or vector(0))"
+				#query:       "(sum(increase(kube_pod_container_status_restarts_total[24h]) \(_ofApp)) or vector(0)) + (sum(increase(ate_actor_crashes_total{service_name=\"$app\"}[24h])) or vector(0))"
 				#steps: [{value: 1, color: #warn}, {value: 5, color: #bad}]
 			},
 			#Stat & {
 				#title:       "Memory"
 				#description: "What the app uses now. An app that sleeps uses none."
-				#query:       "(sum(container_memory_working_set_bytes{container!=\"\",\(_pods)}) or vector(0)) + (sum(ate_actor_stats_memory_working_set_bytes{service_name=\"$app\"}) or vector(0))"
+				#query:       "(sum(container_memory_working_set_bytes{container!=\"\"} \(_ofApp)) or vector(0)) + (sum(ate_actor_stats_memory_working_set_bytes{service_name=\"$app\"}) or vector(0))"
 				#unit:        "bytes"
 				#decimals:    1
 			},
@@ -115,7 +115,7 @@ app: #Dashboard & {
 				#description: "In cores: 1 is one core used all the time."
 				#queries: [
 					#Metric & {
-						#query:  "sum by (pod) (rate(container_cpu_usage_seconds_total{container!=\"\",\(_pods)}[$__rate_interval]))"
+						#query:  "sum by (pod) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval]) \(_ofApp))"
 						#legend: "{{pod}}"
 					},
 					#Metric & {
@@ -130,7 +130,7 @@ app: #Dashboard & {
 				#description: "A gap is a time when the app slept."
 				#queries: [
 					#Metric & {
-						#query:  "sum by (pod) (container_memory_working_set_bytes{container!=\"\",\(_pods)})"
+						#query:  "sum by (pod) (container_memory_working_set_bytes{container!=\"\"} \(_ofApp))"
 						#legend: "{{pod}}"
 					},
 					#Metric & {

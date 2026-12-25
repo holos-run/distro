@@ -58,6 +58,11 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#ResourcesTasks & {
 				image:              P.image
 				replicas:           1
 				containerPort:      P.port
+				livenessProbe: {
+					httpGet: {path: "/api/v1/health", port: P.port}
+					failureThreshold: 6
+				}
+				readinessProbe: httpGet: {path: "/api/v1/health", port: P.port}
 				serviceAccountName: P.name
 				metadata: labels: P.labels
 				storage: emptyDir: sizeLimit: "256Mi"
@@ -373,7 +378,7 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#ResourcesTasks & {
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": TelemetryReader.namespace
 						podSelector: matchLabels: TelemetryReader.labels
 					}]
-					ports: [for D in ["query", "review"] {protocol: "TCP", port: D}]
+					ports: [for D in ["query", "review"] {protocol: "TCP", port: TelemetryReader.ports[D]}]
 				}]
 			}
 		}

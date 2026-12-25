@@ -92,6 +92,13 @@ func TestPersesRender(t *testing.T) {
 			if tdig(spec, "datasources") != nil {
 				t.Errorf("the dashboard %s has a data source of its own", meta(o)["name"])
 			}
+			variables, _ := tdig(spec, "variables").([]any)
+			for _, v := range variables {
+				source := tdig(v, "spec", "plugin", "spec", "datasource")
+				if source != nil && (!sources[tstr(tdig(source, "kind"))] || tdig(source, "name") != nil) {
+					t.Errorf("the dashboard %s: the variable %v asks %v, which is not the default data source of its kind in %s", meta(o)["name"], tdig(v, "spec", "name"), source, c.in)
+				}
+			}
 			panels, _ := tdig(spec, "panels").(map[string]any)
 			for key, p := range panels {
 				queries, _ := tdig(p, "spec", "queries").([]any)
@@ -106,6 +113,35 @@ func TestPersesRender(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestPersesDatasourceWriters checks that no role of marina's render but the
+// operator's and the kits' program's lets anybody write a data source.
+func TestPersesDatasourceWriters(t *testing.T) {
+	const clusters = "../deploy/clusters/marina/components/"
+	dirs, err := os.ReadDir(clusters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writers := map[string]bool{}
+	for _, d := range dirs {
+		for _, o := range decodeAll(t, clusters+d.Name()) {
+			if o["kind"] != "ClusterRole" && o["kind"] != "Role" {
+				continue
+			}
+			rules, _ := o["rules"].([]any)
+			for _, r := range rules {
+				groups, resources, verbs := strs(tdig(r, "apiGroups")), strs(tdig(r, "resources")), strs(tdig(r, "verbs"))
+				if slices.Contains(groups, "perses.dev") && (slices.Contains(resources, "persesdatasources") || slices.Contains(resources, "*")) &&
+					slices.ContainsFunc(verbs, func(v string) bool { return v != "get" && v != "list" && v != "watch" }) {
+					writers[tstr(meta(o)["name"])] = true
+				}
+			}
+		}
+	}
+	if got := slices.Sorted(maps.Keys(writers)); !slices.Equal(got, []string{"perses-operator"}) {
+		t.Errorf("these roles write data sources: %v, want the operator's alone", got)
 	}
 }
 
@@ -205,19 +241,45 @@ func TestPersesDashboardRules(t *testing.T) {
 			}
 		}
 	}
+	many := func(n int) []any {
+		var out []any
+		for i := range n {
+			out = append(out, map[string]any{"kind": "TextVariable", "spec": map[string]any{"name": fmt.Sprintf("v%d", i), "value": "a"}})
+		}
+		return out
+	}
 	for name, c := range map[string]struct {
 		config any
 		want   string
 	}{
-		"a small one":      {dashboard(1, 1, nil), ""},
-		"a large one":      {dashboard(60, 10, nil), ""},
-		"none":             {nil, "spec.config"},
-		"a data source":    {dashboard(1, 1, local), "spec.config.datasources"},
-		"too many panels":  {dashboard(61, 1, nil), "at most 60 panels"},
-		"too many queries": {dashboard(1, 11, nil), "at most 10 entries"},
+		"many variables":     {dashboard(1, 1, map[string]any{"variables": many(20)}), ""},
+		"too many variables": {dashboard(1, 1, map[string]any{"variables": many(21)}), "20 variables"},
+		"a small one":        {dashboard(1, 1, nil), ""},
+		"a large one":        {dashboard(60, 10, nil), ""},
+		"none":               {nil, "spec.config"},
+		"a data source":      {dashboard(1, 1, local), "spec.config.datasources"},
+		"too many panels":    {dashboard(61, 1, nil), "at most 60 panels"},
+		"too many queries":   {dashboard(1, 11, nil), "at most 10 entries"},
 	} {
 		if got := try(c.config); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
 			t.Errorf("%s: refused with %q, want %q", name, got, c.want)
+		}
+	}
+
+	// A change is held as a new one is, and nothing stands beside config.
+	kept := map[string]any{"apiVersion": "perses.dev/v1alpha2", "kind": "PersesDashboard", "metadata": map[string]any{"name": "kept", "namespace": "proj-a"}, "spec": map[string]any{"config": dashboard(1, 1, nil)}}
+	s.create(kept)
+	for name, c := range map[string]struct {
+		spec map[string]any
+		want string
+	}{
+		"a change that adds a data source": {map[string]any{"config": local}, "spec.config.datasources"},
+		"a change that adds a selector":    {map[string]any{"instanceSelector": map[string]any{"matchLabels": map[string]any{"a": "b"}}}, "spec.instanceSelector"},
+	} {
+		patch := map[string]any{"apiVersion": "perses.dev/v1alpha2", "kind": "PersesDashboard", "spec": c.spec}
+		code, msg := s.call("PATCH", objectPath(kept, true), patch, &ann, true)
+		if (code != 403 && code != 422) || !strings.Contains(msg, c.want) {
+			t.Errorf("%s: %d %q, want a refusal with %q", name, code, msg, c.want)
 		}
 	}
 }

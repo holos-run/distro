@@ -210,7 +210,7 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#FileTasks & {
 			}
 		}
 
-		// Nobody calls it, but for Prometheus, which is outside the mesh.
+		// Nobody calls the operator, but for Prometheus, which is outside the mesh.
 		NetworkPolicy: "default-deny-ingress": {
 			metadata: namespace: NS
 			spec: {
@@ -218,21 +218,48 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#FileTasks & {
 				policyTypes: ["Ingress"]
 			}
 		}
-		if Monitoring.enabled {
-			NetworkPolicy: (O.name): {
-				metadata: namespace: NS
-				spec: {
-					podSelector: matchLabels: O.labels
-					policyTypes: ["Ingress"]
-					ingress: [{
-						from: [{
-							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Monitoring.namespace
-							podSelector: matchLabels: "app.kubernetes.io/name":            "prometheus"
-						}]
-						ports: [{protocol: "TCP", port: "metrics"}]
+		// It connects to the DNS, to Perses and to the API server, and to nothing else,
+		// since it may list every Secret. HBONE is the mesh's port, by which it reaches
+		// Perses.
+		NetworkPolicy: (O.name): {
+			metadata: namespace: NS
+			spec: {
+				podSelector: matchLabels: O.labels
+				policyTypes: ["Ingress", "Egress"]
+				ingress: [if Monitoring.enabled {
+					from: [{
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Monitoring.namespace
+						podSelector: matchLabels: "app.kubernetes.io/name":            "prometheus"
 					}]
-				}
+					ports: [{protocol: "TCP", port: "metrics"}]
+				}]
+				egress: [{
+					to: [{
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "kube-system"
+						podSelector: matchLabels: "k8s-app":                           "kube-dns"
+					}]
+					ports: [for T in ["UDP", "TCP"] {protocol: T, port: 53}]
+				}, {
+					to: [{podSelector: matchLabels: P.labels}]
+					ports: [for N in [P.port, 15008] {protocol: "TCP", port: N}]
+				}]
 			}
+		}
+		// The API server, by Cilium's identity rather than its address, as Coder
+		// reaches it (components/coder). Cilium allows what either policy allows.
+		CiliumNetworkPolicy: "\(O.name)-apiserver": {
+			apiVersion: "cilium.io/v2"
+			kind:       "CiliumNetworkPolicy"
+			metadata: namespace: NS
+			spec: {
+				endpointSelector: matchLabels: O.labels
+				egress: [{
+					toEntities: ["kube-apiserver"]
+					toPorts: [{ports: [{port: "\(Cluster.apiServer.port)", protocol: "TCP"}]}]
+				}]
+			}
+		}
+		if Monitoring.enabled {
 			PodMonitor: (O.name): {
 				metadata: namespace: NS
 				spec: {

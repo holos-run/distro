@@ -546,11 +546,11 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 						refused: ["spec.config.datasources"]
 						required: ["spec.config"]
 						checks: [{
-							expression: "size(dyn(object).spec.?config.?panels.orValue({})) <= 60 && size(dyn(object).spec.?config.?variables.orValue([])) <= 20 && size(dyn(object).spec.?config.?layouts.orValue([])) <= 30"
-							message:    "spec.config may have at most 60 panels, 20 variables and 30 layouts"
+							expression: "size(dyn(object).spec.?config.?panels.orValue({})) <= 60 && size(dyn(object).spec.?config.?variables.orValue([])) <= 20 && size(dyn(object).spec.?config.?layouts.orValue([])) <= 30 && size(dyn(object).spec.?config.?annotations.orValue([])) <= 10"
+							message:    "spec.config may have at most 60 panels, 20 variables, 30 layouts and 10 annotations"
 						}, {
-							expression: "dyn(object).spec.?config.?panels.orValue({}).all(k, size(dyn(object).spec.config.panels[k].?spec.?queries.orValue([])) <= 10)"
-							message:    "spec.config.panels[].spec.queries may have at most 10 entries"
+							expression: "dyn(object).spec.?config.?panels.orValue({}).all(k, size(dyn(object).spec.config.panels[k].?spec.?queries.orValue([])) <= 10 && size(dyn(object).spec.config.panels[k].?spec.?annotations.orValue([])) <= 10)"
+							message:    "spec.config.panels[].spec.queries and annotations may have at most 10 entries each"
 						}]
 					}
 				}
