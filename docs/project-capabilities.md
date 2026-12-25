@@ -224,6 +224,27 @@ keeps the lines of one that does not, and the answer for a stopped workload name
 the command that reads them (`holos/README.md`, Reading a project's telemetry).
 Only a project that the Capability `telemetry` is for may run it.
 
+**Metrics and traces.** On a cluster with `opentelemetry-gateway`, each workload may send
+its own to that gateway, and needs no entry in `egress` for it. Agent Substrate puts the
+workload's own token on each request, whatever the app sends there, so an app cannot
+send as another project. Each container gets the address in the standard variables, so
+an app with an OpenTelemetry library sends with no setup:
+
+| Variable | Value |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://opentelemetry-gateway.opentelemetry-collector.svc.cluster.local:4318` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
+| `OTEL_SERVICE_NAME` | the workload's name |
+| `OTEL_LOGS_EXPORTER` | `none`, since the logs are collected without it |
+
+- A variable that the container sets itself stays. A container that names an endpoint of
+  its own gets none of these. One that asks for `grpc` gets port 4317.
+- A container that would have more than 32 variables with these gets none of them. It
+  can still send.
+- A workload that ran before the cluster had the gateway may send at once. It gets the
+  variables when its containers start anew, as after a change of its spec.
+- What becomes of the records is in `holos/README.md`, Sending metrics and traces.
+
 **When it does not work:**
 
 | What you see | Look at |

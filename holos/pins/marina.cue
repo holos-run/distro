@@ -344,9 +344,10 @@ pins: marina: {
 			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
+		// From 9232379 it opens the way to opentelemetry-gateway for each one.
 		controller: {
-			version: "f1617a4"
-			digest:  "sha256:1176669db61c7595014aba3483d0d3ae897055198459b1c346f2a4728b4bac0e"
+			version: "9232379"
+			digest:  "sha256:9726a31fe863ce8d3ad7e09a7b5505ada38cad5651237b765a609c18c6fd0756"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {

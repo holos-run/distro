@@ -245,6 +245,9 @@ address in `source`:
 kubectl -n istio-ingress logs -l gateway.networking.k8s.io/gateway-name=public --tail=-1 --prefix=false | grep '"host":"upload\.'
 ```
 
+The ingress Gateway has a log of the same form, with the requests that a policy
+refused and no other.
+
 `status` is the answer. `reason` starts with `rbac_access_denied` when `sources`
 refused the request. `requestID` is also on the Holos API's own line of the
 upload, which names the site and the person:
@@ -253,8 +256,10 @@ upload, which names the site and the person:
 kubectl -n holos-api logs deploy/holos-api | grep 'static site upload used'
 ```
 
-The log leaves out the path, because the path of an upload holds its secret.
-Keep it out of any log that you add in front of the cluster. The log is on the
+The answer to a refused request has the same ID in the header `X-Request-Id` and in
+its text, so a person can quote it. The log has the path of a request without its
+query. It leaves out the path of an upload, which holds the upload's secret. Keep
+that out of any log that you add in front of the cluster. The log is on the
 pod, so it goes when the pod does: collect it with your own log system to keep
 it.
 
