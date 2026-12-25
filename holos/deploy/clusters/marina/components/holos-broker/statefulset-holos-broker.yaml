@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:b81899c21db1f8109dc0ea1a93fbc54d92eeebc13b4ad343ca3fa7777968aef3
-        console.holos.run/broker-version: v0.32.1
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:5f7ee9a7c4af156e1a565799d88fcf914372d68462bf7a67562bb87b3de266f6
+        console.holos.run/broker-version: v0.33.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -58,6 +58,10 @@ spec:
                       value: /etc/holos-broker/stops/stops.json
                     - name: HOLOS_BROKER_STOP_KINDS
                       value: ""
+                    - name: HOLOS_BROKER_DELETES_FILE
+                      value: /etc/holos-broker/deletes/kinds.json
+                    - name: HOLOS_BROKER_ARGOCD_NAMESPACE
+                      value: argocd
                     - name: HOLOS_BROKER_SITES_NAMESPACE
                       value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
@@ -70,7 +74,9 @@ spec:
                       value: https://k8s-delegated-form-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_HOLOS_API_URL
                       value: https://holos-api.marina.aavis.dev
-                  image: ghcr.io/holos-run/holos-broker@sha256:b81899c21db1f8109dc0ea1a93fbc54d92eeebc13b4ad343ca3fa7777968aef3
+                    - name: HOLOS_BROKER_MODEL_SHARE_KINDS
+                      value: Agent,Workload
+                  image: ghcr.io/holos-run/holos-broker@sha256:5f7ee9a7c4af156e1a565799d88fcf914372d68462bf7a67562bb87b3de266f6
                   name: broker
                   resources:
                     limits:
@@ -108,6 +114,9 @@ spec:
                     - mountPath: /etc/holos-broker/stops
                       name: stops
                       readOnly: true
+                    - mountPath: /etc/holos-broker/deletes
+                      name: deletes
+                      readOnly: true
             securityContext:
                 fsGroup: 65532
                 fsGroupChangePolicy: OnRootMismatch
@@ -138,6 +147,9 @@ spec:
                 - configMap:
                     name: holos-stops
                   name: stops
+                - configMap:
+                    name: holos-broker-deletes
+                  name: deletes
     volumeClaimTemplates:
         - metadata:
             labels:

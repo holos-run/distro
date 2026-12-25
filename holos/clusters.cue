@@ -2676,12 +2676,7 @@ clusters: marina: {
 				tokensPerMinute:   200000
 			}
 			// In dollars for a day, for each project.
-			budgets: {
-				default: 10
-				// A few cents, for as long as the test of a spent budget runs
-				// (milestone-a-spent-budget-refuses).
-				projects: "capability-lab": 0.03
-			}
+			budgets: default: 10
 		}
 		// The small app that the previews are tried with
 		// (the-preview-workflow-for-a-small-app). A pull request to it gets a

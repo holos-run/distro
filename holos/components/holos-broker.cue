@@ -159,6 +159,10 @@ HolosBroker: {
 			HOLOS_BROKER_STOP_KINDS: strings.Join(list.SortStrings([for K, _ in Stops.kinds {K}]), ",")
 		}
 		ModelShares.env
+		if deletes.enabled {
+			HOLOS_BROKER_DELETES_FILE:     deletes.file
+			HOLOS_BROKER_ARGOCD_NAMESPACE: ArgoCD.namespace
+		}
 		if sites.enabled {
 			HOLOS_BROKER_SITES_NAMESPACE: sites.namespace
 		}
@@ -354,6 +358,29 @@ HolosBroker: {
 				}
 			}
 		}
+	}
+
+	// deletes are the kinds whose objects the broker, from 0.31.0, deletes for a
+	// person who asks for it in the console, one at a time, by name and as that
+	// person (PlatformAuthenticator.formChanges.deletes). The broker reports them
+	// to the console, which offers a delete for no other. The render writes them
+	// to the ConfigMap name, as it does hostLists, from the same list as the
+	// rights of the authenticator's Backend, so the two agree. The broker has no
+	// right to delete one itself.
+	//
+	// role lets it read Argo CD's Applications, a project's own among them, for
+	// one thing: to say which Git repository holds an object, since Argo CD makes
+	// such an object again. The report has the Application's name and the address
+	// of its repository, and no more of it.
+	deletes: {
+		let D = PlatformAuthenticator.formChanges.deletes
+		enabled: D.enabled
+		name:    "holos-broker-deletes"
+		key:     "kinds.json"
+		dir:     "/etc/holos-broker/deletes"
+		file:    "\(dir)/\(key)"
+		role:    "holos-broker-applications"
+		lists: kinds: D.all
 	}
 
 	// sites is the broker's delete of a deleted project's certificate Secret

@@ -91,15 +91,17 @@ let DWB = {
 	if FC.enabled {
 		// A form's record names one group, its project's owners or editors,
 		// which the console wrote. No list of projects is kept here: the
-		// impersonators' few rights and the policy below hold the write.
+		// impersonators' few rights and the policy below hold the write. Purpose
+		// lets the policy tell the record of a delete from the record of a form.
+		let Purpose = [if FC.deletes.enabled {{key: FC.deletes.extra, valueClaim: "holos_purpose"}}]
 		formWrites: FC.writes & {
 			groups: noneOf: list.SortStrings([Owners, DN.claimers])
-			extra: Record
-			from:  Broker
+			extra: list.Concat([Record, Purpose])
+			from: Broker
 		}
 		siteWrites: FC.sites & {
 			groups: noneOf: list.SortStrings([Owners, DN.claimers])
-			extra: list.Concat([Record, [{key: HAB.extra.key, valueClaim: "holos_purpose"}]])
+			extra: list.Concat([Record, Purpose, [{key: HAB.extra.key, valueClaim: "holos_purpose"}]])
 			from: {
 				namespace: HolosAPI.namespace
 				labels: "app.kubernetes.io/name": HolosAPI.server
@@ -858,20 +860,26 @@ holos: spec: tasks: (#FileTasks & {
 					verbs: ["impersonate:user-info"]
 				}]
 			}
+			let Extras = list.Concat([DN.extras, [if FC.deletes.enabled {FC.deletes.extra}]])
 			ClusterRole: (FC.writes.impersonator): rules: list.Concat([
-				(Identity & {extras: DN.extras}).out,
+				(Identity & {extras: Extras}).out,
 				[for G in list.SortStrings([for G, _ in FC.kinds {G}]) {
 					apiGroups: [G]
 					resources: list.SortStrings([for R, _ in FC.kinds[G] {R}])
 					verbs: [for V in ["create", "get", "patch"] {"impersonate-on:user-info:\(V)"}]
 				}],
+				[for G in list.SortStrings([for G, _ in FC.deletes.kinds {G}]) {
+					apiGroups: [G]
+					resources: list.SortStrings([for R, _ in FC.deletes.kinds[G] {R}])
+					verbs: ["impersonate-on:user-info:delete"]
+				}],
 			])
 			ClusterRole: (FC.sites.impersonator): rules: list.Concat([
-				(Identity & {extras: list.Concat([DN.extras, [HAB.extra.key]])}).out,
+				(Identity & {extras: list.Concat([Extras, [HAB.extra.key]])}).out,
 				[{
 					apiGroups: [FC.site.group]
 					resources: [FC.site.resource]
-					verbs: ["impersonate-on:user-info:update"]
+					verbs: ["impersonate-on:user-info:update", if FC.deletes.sites {"impersonate-on:user-info:delete"}]
 				}],
 			])
 			for A in [FC.writes.impersonator, FC.sites.impersonator] {
@@ -906,16 +914,30 @@ holos: spec: tasks: (#FileTasks & {
 					{group: G, resource: R}
 				},
 			]
-			let Matches = [for K in Kinds {
-				apiGroups: [K.group]
-				apiVersions: ["*"]
-				operations: ["CREATE", "UPDATE"]
-				resources: [K.resource]
-				scope: "Namespaced"
-			}]
+			let Matches = [
+				for K in Kinds {
+					apiGroups: [K.group]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE"]
+					resources: [K.resource]
+					scope: "Namespaced"
+				},
+				for K in FC.deletes.all {
+					apiGroups: [K.group]
+					apiVersions: ["*"]
+					operations: ["DELETE"]
+					resources: [K.resource]
+					scope: "Namespaced"
+				},
+			]
 			let Delegated = [{
 				name:       "delegated"
 				expression: "\(json.Marshal(DN.extras)).exists(k, k in request.userInfo.?extra.orValue({}))"
+			}, if FC.deletes.enabled {
+				// A record of delegatedWrites deletes a contract kind too, and has no
+				// purpose here. The binding policy of the project's root holds it.
+				name:       "not-a-contract-delete"
+				expression: "request.operation != 'DELETE' || '\(FC.deletes.extra)' in request.userInfo.?extra.orValue({})"
 			}]
 			ValidatingAdmissionPolicy: (FC.policy.object): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -923,7 +945,7 @@ holos: spec: tasks: (#FileTasks & {
 					failurePolicy: "Fail"
 					matchConstraints: resourceRules: Matches
 					matchConditions: Delegated
-					variables: [for V, X in {project: "project", kind: "kind", name: "name"} {
+					variables: [for V, X in {project: "project", kind: "kind", name: "name", if FC.deletes.enabled {purpose: "purpose"}} {
 						name:       V
 						expression: "request.userInfo.extra[?'delegated.holos.run/\(X)'].orValue([]).join(',')"
 					}]
@@ -936,6 +958,13 @@ holos: spec: tasks: (#FileTasks & {
 						expression:        "namespaceObject.metadata.?labels['holos.run/project'].orValue('') == request.namespace"
 						message:           "A form changes only what is in the namespace of a project."
 						messageExpression: "'form: the namespace ' + request.namespace + ' is not a project.'"
+						reason:            "Forbidden"
+					}, if FC.deletes.enabled {
+						// Without a purpose the record is one of delegatedWrites, whose
+						// Backend takes no form's, or a Backend is not up to date.
+						expression:        "request.operation == 'DELETE' ? variables.purpose == '\(FC.deletes.purpose)' : variables.purpose in ['', 'form-write']"
+						message:           "The record of a delete deletes, and the record of a form does not."
+						messageExpression: "'form: a record of the purpose ' + variables.purpose + ' may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + '.'"
 						reason:            "Forbidden"
 					}]
 				}
