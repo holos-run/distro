@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3a70382247ca847a27e3ff417293fb7ecee16a8cad8de30c53a8fe46e9064675",
+  "tree": "918f12842318f1e2e45fd56f014b45994b43d866c0cee70e8a5df4741a5b6171",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -15782,7 +15782,7 @@
     {
       "path": "clusters/marina/components/model-budgets/configmap-model-budgets.yaml",
       "digest": {
-        "sha256": "2c24551b75dd495bc6df3f6a1608eed0f40fd83c5a9fe18efb9ba71e7aeb20e2"
+        "sha256": "3204ef0b4174fd43547627f5b9070b3933ed3115407a58b6891143b88503e913"
       },
       "component": "marina:model-budgets",
       "task": "marina:model-budgets:slice"
