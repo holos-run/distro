@@ -6305,8 +6305,9 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `kagent`; a claim's are in its namespace, made by its owners and editors
   (`docs/item-agent.md` is an example), on the claim's own worker pool
   (`Kagent.pools`). Where any claim opts in, as tax-assistant does on
-  marina, only the platform's owners and those claims' owners and editors may
-  log in, the authorizer gives each claim's groups its namespace alone, and
+  marina, the authorizer gives each claim's groups its namespace alone, where its
+  viewers talk to the agents and change nothing
+  ([Agents in a project](../docs/project-agents.md)), and
   `kagent`'s own namespace is closed to them: it has no default ModelConfig,
   no Anthropic key and no tool server, so marina's kagent runs no agent of the
   platform's there (`Closed`, `components/kagent/kagent.cue`). The tool server's subchart is
