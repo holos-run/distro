@@ -50,9 +50,9 @@ You need:
   which may be newer. Check with `temporal --version`.
 - `jq`, to read tokens.
 
-A viewer needs only the root, kubelogin, the CLI and `jq`. A viewer has no
-access to Kubernetes (Roles, below), and reads workflows in the UI or with the
-CLI.
+A viewer needs only the root, kubelogin, the CLI and `jq`. What a viewer
+may read with `kubectl` depends on the cluster (Roles, below). They read
+workflows in the UI or with the CLI.
 
 ## Opt in
 
@@ -275,7 +275,7 @@ Editors and viewers):
 | --- | --- | --- |
 | Owner | `<claim>:admin` | `admin`, or `edit` or `view` as the claim's `ownerAccess` says |
 | Editor | `<claim>:write` | `edit`, or `view` where `ownerAccess` is `view` |
-| Viewer | `<claim>:read` | none: `kubectl` is refused with 403, with the messages below |
+| Viewer | `<claim>:read` | `view` on a cluster that pins `holosAuthenticator.viewers`. Elsewhere none: `kubectl` is refused with 403, with the messages below |
 | The workers' token | `<claim>:worker` and `<claim>:write` | none: it is not a person |
 
 Temporal's default authorizer compares role bits as a number: worker 1, read
@@ -309,8 +309,12 @@ and can change it, but Argo CD's self-heal puts the rendered Connection back
 within seconds. The controller dials and authenticates from the Connection,
 which is why the platform keeps it.
 
-A viewer's `kubectl` is refused before it reaches the namespace. A read's
-error holds:
+On a cluster that pins `holosAuthenticator.viewers`, a viewer reads the
+namespace with `kubectl`, the logs of its pods too, and is refused each Secret
+and each write (`holos/README.md`, Viewers in Kubernetes).
+
+On a cluster without the pin, a viewer's `kubectl` is refused before it
+reaches the namespace. A read's error holds:
 
 ```text
 users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator" cannot impersonate resource "users"
@@ -318,7 +322,7 @@ users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authentica
 
 and `kubectl apply` fails first on its schema download, with
 `failed to download openapi: unknown`, before it sends the object. Both mean
-the same: the viewer has no role in Kubernetes. Read workflows in the UI or
+the same: the viewer has no role in Kubernetes on that cluster. Read workflows in the UI or
 with the CLI.
 
 ## A worker
@@ -798,7 +802,7 @@ kubectl -n $claim get secret $claim-temporal-token -o jsonpath='{.data.token}' |
 | `Request unauthorized` for a start, a signal or a terminate | Your role is read: you are a viewer | Ask an owner to make you an editor. |
 | The namespace `<claim>` is not found, just after the sync | The namespace Job in `temporal` has not run yet | Wait a minute and run `temporal operator namespace describe -n $claim` again. A platform owner reads the Job: `kubectl -n temporal get jobs`. |
 | The namespace `<claim>` is not found, long after the sync | An owner deleted it | A platform owner runs the namespace Job again (What the platform keeps, below). |
-| `users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator" cannot impersonate resource "users"` | You are a viewer: a viewer has no role in Kubernetes | Read workflows in the UI or with the CLI, or ask an owner to make you an editor. |
+| `users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator" cannot impersonate resource "users"` | You are a viewer, on a cluster where a viewer has no role in Kubernetes (Roles, above). Or no claim names you | Read workflows in the UI or with the CLI, or ask an owner to make you an editor. |
 | `kubectl apply` says `failed to download openapi: unknown` | The same refusal, met first when `kubectl` fetches the schema | As above. |
 | `Missing parameter: code_challenge_method` | `--grant-type=device-code` in `tok`, which sends no PKCE to the `temporal` client | Leave it out, and use the browser flow. `kubectl`'s own context keeps its device code. |
 | The UI says you do not have permission, or shows nothing | The UI opened on `temporal-system`, or your session's token predates the sync | Choose your namespace, or open the `ui` link. Sign out and in again. If it still refuses, decode the token as above: it holds no role. |

@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/practice-manager/roles/editor
         - oidc:/projects/practice-manager/roles/owner
+        - oidc:/projects/practice-manager/roles/viewer

@@ -17,6 +17,7 @@ rules:
   resourceNames:
   - admin
   - edit
+  - view
   - delegated-writes-contracts
   - holos-broker-seed
   - holos-api-admin

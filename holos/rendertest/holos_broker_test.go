@@ -611,6 +611,7 @@ func TestHolosBrokerRights(t *testing.T) {
 	s.create(binding("acme", "acme-editors"))
 	s.create(binding("acme", "other-editors"))
 	s.create(binding("acme", "acme-viewers"))
+	s.create(binding("acme", "acme-guests"))
 	for _, n := range []string{"owners", "editors", "viewers"} {
 		s.create(binding("acme", "acme-"+n+"-holos-api"))
 		s.create(binding("acme", "acme-"+n+"-telemetry"))
@@ -636,7 +637,8 @@ func TestHolosBrokerRights(t *testing.T) {
 		expect("the broker deletes the Holos API's RoleBinding of the "+n+" of a root's namespace", 200, "DELETE", rbs("acme")+"acme-"+n+"-holos-api", nil, "", "")
 		expect("the broker deletes the telemetry's RoleBinding of the "+n+" of a root's namespace", 200, "DELETE", rbs("acme")+"acme-"+n+"-telemetry", nil, "", "")
 	}
-	expect("the broker deletes a RoleBinding no root renders", 403, "DELETE", rbs("acme")+"acme-viewers", nil, "", "give people access")
+	expect("the broker deletes the viewers' RoleBinding of a root's namespace", 200, "DELETE", rbs("acme")+"acme-viewers", nil, "", "")
+	expect("the broker deletes a RoleBinding no root renders", 403, "DELETE", rbs("acme")+"acme-guests", nil, "", "give people access")
 	expect("the broker deletes a RoleBinding named for another project's editors", 403, "DELETE", rbs("acme")+"other-editors", nil, "", "give people access")
 	expect("the broker lists the RoleBindings of a root's namespace", 200, "GET", strings.TrimSuffix(rbs("acme"), "/"), nil, "", "")
 	expect("the broker lists the RoleBindings of a namespace with no root", 403, "GET", strings.TrimSuffix(rbs("by-hand"), "/"), nil, "", "")
