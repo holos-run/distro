@@ -62,7 +62,8 @@ let Limits = {
 }
 
 // Pods are the platform's metrics that are copied, each from the namespaces that are
-// not the platform's: what a pod uses, how it does, and its volumes and quota.
+// not the platform's: what a pod uses, how it does, its volumes and quota, and how the
+// backups of its databases stand (Capabilities.backups.state).
 let Pods = list.Concat([[for N in [
 	"cpu_usage_seconds_total",
 	"memory_working_set_bytes",
@@ -99,7 +100,9 @@ let Pods = list.Concat([[for N in [
 	"persistentvolumeclaim_status_phase",
 	"persistentvolumeclaim_resource_requests_storage_bytes",
 	"resourcequota",
-] {"kube_\(N)"}], [for N in ["used", "capacity", "available"] {"kubelet_volume_stats_\(N)_bytes"}]])
+] {"kube_\(N)"}], [for N in ["used", "capacity", "available"] {"kubelet_volume_stats_\(N)_bytes"}], [
+	if Capabilities.backups.enabled for N in ["since", "copied", "archived"] {Capabilities.backups.state[N]},
+]])
 
 // Apps are those of the apps on Agent Substrate, which Substrate counts for each
 // template, under the project's atespace: requests and how long they took, crashes,

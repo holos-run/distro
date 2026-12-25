@@ -157,6 +157,7 @@ Monitoring: {
 		if Takes.capabilities {Capabilities.controller.namespace},
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
 		if Capabilities.projects.enabled {Capabilities.projects.namespace},
+		if Capabilities.backups.enabled {Capabilities.backups.namespace},
 		if Capabilities.temporal.enabled {Capabilities.temporal.namespace},
 		if Capabilities.temporal.enabled {Capabilities.temporal.workers.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},

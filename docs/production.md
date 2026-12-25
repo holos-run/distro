@@ -122,14 +122,33 @@ backups of one that is deleted stay for 30 days. The platform team can change th
 (`databaseBackups`, `holos/clusters.cue`). **The server behind a `Database` is not backed
 up.**
 
-An owner sees the state in the `ObjectStore` with the server's name:
+**See how each backup stands.** Everyone in the project can, also a viewer:
 
 ```bash
-kubectl -n demo get objectstores.barmancloud.cnpg.io main-backup -o jsonpath='{.status.serverRecoveryWindow}{"\n"}'
+kubectl -n demo get objectstores.barmancloud.cnpg.io -o custom-columns='STORE:.metadata.name,FIRST:.status.serverRecoveryWindow.*.firstRecoverabilityPoint,LATEST:.metadata.annotations.holos\.run/backup-latest,LAST COPY:.status.serverRecoveryWindow.*.lastSuccessfulBackupTime,UNTIL:.metadata.annotations.holos\.run/backup-until'
 ```
 
-It has the first moment that a restore can go back to, and the time of the last full copy.
-The first copy is there some minutes after the server is ready. One is taken each night.
+| Column | What it says |
+|---|---|
+| `STORE` | `main-backup` is that of the server `main`, and `main-gone-<…>` that of a deleted one with this name |
+| `FIRST` | The first moment that a restore can go back to |
+| `LATEST` | The last moment that a restore can name. It is up to 10 minutes behind, and stays where it is while nothing is written |
+| `LAST COPY` | When the last full copy was made. The first is there some minutes after the server is ready, and one is taken each night |
+| `UNTIL` | When the backups of a deleted server end |
+
+`LATEST` is `<none>` when nothing was written since the first copy. The newest state can be
+restored all the same (below).
+
+**You are told when a backup is missing.** The project has two [alerts](project-alerts.md), and
+the platform team gets its own:
+
+| Alert | When it fires |
+|---|---|
+| `PostgresHasNoNewBackup` | A server has no full copy of the last 26 hours, or none an hour after it was made |
+| `PostgresLogNotSaved` | The log of a server did not reach the backup for 15 minutes |
+
+They look at what is in the bucket, so they also fire when the copies were deleted there. A
+server that you stopped with `cnpg.io/hibernation` and that has a copy gives none.
 
 **To restore**, add a second `Cluster` to Git that names that store, and point the app at it.
 The project's quota keeps room for it. The instructions of the capability `postgres` have
@@ -140,7 +159,7 @@ the YAML (`holos/postgres/SKILL.md`). For a server that is deleted, name the sto
 at least every 5 minutes while something is written. What was written after the last file
 is lost with a server that is deleted. A restore to a moment that the log does not reach
 yet fails, and tries again until it does. A moment after the last write is never reached:
-leave out `recoveryTarget` for the newest state.
+name one up to `LATEST`, or leave out `recoveryTarget` for the newest state.
 
 **Nobody in the project can end the backups.** A change of `spec.plugins` is put back, and the
 Secret `postgres-backups`, the `ObjectStore` and the daily copy are not the project's to
