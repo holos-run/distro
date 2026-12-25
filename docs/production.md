@@ -47,7 +47,10 @@ You are an owner of the project.
    that Git does not have, since nobody could change it afterwards. What the platform writes
    in each project, such as the `ConfigMap` `kube-root-ca.crt`, need not be in Git.
 
-5. Ask the platform team for the mark. Tell them the repository, the branch and the
+5. Get the repository and the images ready, as
+   [Get an image into production](production-images.md) says.
+
+6. Ask the platform team for the mark. Tell them the repository, the branch and the
    path of the Application.
 
 ## Set the mark
@@ -105,6 +108,10 @@ To change the source, change it in Git, and then have the platform team change t
 Application to match. The mark stays all the while.
 
 ## Change production
+
+Open a pull request. The platform checks each image that the path names, and the status
+`holos/production` says if it may run
+([Get an image into production](production-images.md)).
 
 Merge the change to the source's branch. Argo CD applies it within 30 seconds. To take
 something away, delete its file. If it is a `Database`, its data goes too. A PostgreSQL server has a
@@ -220,7 +227,8 @@ the file again in a second commit.
 
 **A kind that the platform adds is closed from the start.** To let people write it by
 hand, add it to `ByHand` there. When you mark a kind for git, add it to
-`Production.kinds` (`holos/components/production.cue`) too. The render fails until you do.
+`Production.kinds` (`holos/components/production.cue`) and to `Capabilities.signer.fields`
+(`holos/components/image-signer.cue`) too. The render fails until you do.
 
 **What the rules do not hold.** An owner can still release a project in the console,
 which ends the sync, and can turn a capability on or raise a limit there. None of them
