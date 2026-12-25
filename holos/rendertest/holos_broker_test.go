@@ -543,10 +543,13 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker takes another annotation away", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/display-name": nil}), merge, "and nothing else")
 	const stopsKey, stopsRevisionKey, stop = "holos.run/stops", "console.holos.run/stops-revision", `[{"kind":"Agent","name":"a","authority":"owner","reason":"r","person":"user_1","time":"2026-12-25T18:00:00Z"}]`
 	expect("the broker writes what is stopped", 200, "PATCH", ns("in-git"), annotate(map[string]any{stopsKey: stop, stopsRevisionKey: "9"}), merge, "")
+	const sharesKey, share = "holos.run/model-shares", "Agent/helper/2.50,Workload/web/1.00"
+	expect("the broker writes the model shares", 200, "PATCH", ns("in-git"), annotate(map[string]any{sharesKey: share, revisionKey: "10"}), merge, "")
 	const notGit = "it is not the namespace of a project claimed in Git"
 	expect("the broker writes the choices of a root's namespace", 403, "PATCH", ns("acme"), choice("database"), merge, notGit)
 	expect("the broker writes the approved hosts of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{hostsKey: host}), merge, notGit)
 	expect("the broker writes the stops of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{stopsKey: stop}), merge, notGit)
+	expect("the broker writes the model shares of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{sharesKey: share}), merge, notGit)
 	expect("the broker writes the stops of a namespace made by hand", 403, "PATCH", ns("by-hand"), annotate(map[string]any{stopsKey: stop}), merge, notGit)
 	expect("the broker writes them on a namespace with another's label", 403, "PATCH", ns("borrowed"), choice("database"), merge, notGit)
 	expect("the broker writes them on a namespace made by hand", 403, "PATCH", ns("by-hand"), choice("database"), merge, notGit)
@@ -575,6 +578,9 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("an admin stops an app of a project", 403, nil, "by-hand", set(stopsKey, stop), onlyBrokerChooses)
 	as("an admin lifts a stop", 403, nil, "in-git", func(a map[string]any) { delete(a, stopsKey) }, onlyBrokerChooses)
 	as("an admin turns the counter of the stops back", 403, nil, "in-git", set(stopsRevisionKey, "1"), onlyBrokerChooses)
+	as("an admin gives an app a share", 403, nil, "by-hand", set(sharesKey, share), onlyBrokerChooses)
+	as("an admin raises a share", 403, nil, "in-git", set(sharesKey, "Agent/helper/9.00"), onlyBrokerChooses)
+	as("an admin takes the shares away", 403, nil, "in-git", func(a map[string]any) { delete(a, sharesKey) }, onlyBrokerChooses)
 	as("an admin changes another annotation", 200, nil, "in-git", set("example.com/x", "y"), "")
 	// KRO's account, with the rights it has on a Namespace.
 	s.create(map[string]any{
@@ -590,6 +596,8 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("KRO writes them on a project's claimed in Git", 403, &kro, "in-git", set(enabledKey, "cache"), onlyBrokerChooses)
 	as("KRO writes the stops on a root's namespace", 200, &kro, "acme", set(stopsKey, stop), "")
 	as("KRO lifts one on a project's claimed in Git", 403, &kro, "in-git", set(stopsKey, ""), onlyBrokerChooses)
+	as("KRO writes the model shares on a root's namespace", 200, &kro, "acme", set(sharesKey, share), "")
+	as("KRO writes them on a project's claimed in Git, too", 403, &kro, "in-git", set(sharesKey, ""), onlyBrokerChooses)
 	as("KRO writes the counter of the stops", 403, &kro, "acme", set(stopsRevisionKey, "1"), onlyBrokerChooses)
 	as("KRO writes the counter", 403, &kro, "acme", set(revisionKey, "1"), onlyBrokerChooses)
 
@@ -1166,6 +1174,7 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 	}{
 		{name: "an older broker", broker: "0.31.0", site: none, list: `{"projects":{}}`},
 		{name: "no stop", broker: "0.32.0", site: none, list: `{"projects":{}}`},
+		{name: "a broker that takes shares", broker: "0.33.0", site: none, list: `{"projects":{}}`},
 		{name: "stops", broker: "0.32.0", site: obeys + agent + all, kinds: "Agent,Workload", list: answer},
 		{name: "a stop that nothing obeys", broker: "0.32.0", site: agent, err: "nothing on it obeys that stop"},
 		{name: "a stop of everything that nothing obeys", broker: "0.32.0", site: all, err: "nothing on it obeys that stop"},
@@ -1206,8 +1215,15 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
 				}
 			}
+			// The gateway knows the names of both kinds, by caller-lookup.
+			if shares := strings.Contains(pod, "name:HOLOS_BROKER_MODEL_SHARE_KINDS value:Agent,Workload]"); shares != (tc.broker == "0.33.0") {
+				t.Errorf("the pod has the kinds of the model shares: %t", shares)
+			}
 			for _, p := range []string{"holos-broker-namespace-label", "holos-broker-enabled-capabilities"} {
-				// An older pin does not open the list to others.
+				// An older pin does not open the list, or the shares, to others.
+				if !strings.Contains(fmt.Sprint(objects["ValidatingAdmissionPolicy"][p]), "holos.run/model-shares") {
+					t.Errorf("the policy %s does not name the annotation of the shares", p)
+				}
 				if !strings.Contains(fmt.Sprint(objects["ValidatingAdmissionPolicy"][p]), "holos.run/stops") {
 					t.Errorf("the policy %s does not name the annotation", p)
 				}

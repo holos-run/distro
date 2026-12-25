@@ -9,9 +9,17 @@ package holos
 //   - A second pod would have counts of its own. While this one restarts, model calls go
 //     on uncounted.
 //   - The mesh admits the model gateway alone to the port of the questions.
-//   - A change of a budget needs no restart. Envoy's service reads the file again.
+//   - capabilities-controller writes the file of the budgets (ModelBudgets.written).
+//   - A change of a budget or of a share needs no restart. Envoy's service reads the file
+//     again.
 let B = ModelBudgets
 let NS = B.namespace
+let Namespaces = "\(Capabilities.controller.name)-model-shares"
+let Controller = {
+	kind:      "ServiceAccount"
+	name:      Capabilities.controller.name
+	namespace: Capabilities.controller.namespace
+}
 let Restricted = {
 	allowPrivilegeEscalation: false
 	readOnlyRootFilesystem:   true
@@ -28,9 +36,36 @@ holos: spec: tasks: {if Cluster.pins.modelBudgets != _|_ {(#ResourcesTasks & {
 		// The pull robot's Secret, which quay's Organization writes here.
 		ReferenceGrant: (B.pullSecret): (#RobotGrant & {secret: {namespace: NS, name: B.pullSecret}}).grant
 
-		ConfigMap: (B.name): {
-			metadata: namespace:  NS
-			data: "budgets.yaml": B.file
+		// What capabilities-controller needs to write the ConfigMap written, which is not
+		// here: the pod waits for it at the first start. The rights are to that one alone,
+		// except that RBAC cannot name an object that is not made yet, and to list and
+		// watch the namespaces, whose annotations have the shares.
+		Role: (B.written.name): {
+			metadata: namespace: NS
+			rules: [{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				resourceNames: [B.written.name]
+				verbs: ["get", "update"]
+			}, {
+				apiGroups: [""]
+				resources: ["configmaps"]
+				verbs: ["create"]
+			}]
+		}
+		RoleBinding: (B.written.name): {
+			metadata: namespace: NS
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: B.written.name}
+			subjects: [Controller]
+		}
+		ClusterRole: (Namespaces): rules: [{
+			apiGroups: [""]
+			resources: ["namespaces"]
+			verbs: ["get", "list", "watch"]
+		}]
+		ClusterRoleBinding: (Namespaces): {
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Namespaces}
+			subjects: [Controller]
 		}
 
 		StatefulSet: (B.name): {
@@ -145,7 +180,7 @@ holos: spec: tasks: {if Cluster.pins.modelBudgets != _|_ {(#ResourcesTasks & {
 							securityContext: Restricted
 							volumeMounts: [{name: "data", mountPath: "/data"}]
 						}]
-						volumes: [{name: "budgets", configMap: name: B.name}]
+						volumes: [{name: "budgets", configMap: name: B.written.name}]
 					}
 				}
 				volumeClaimTemplates: [{

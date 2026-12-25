@@ -72,7 +72,8 @@ import (
 	// spends on models (components/modelbudgets.cue): the program's own, in the
 	// capabilities' organization of the cluster's own Quay, whose tag is the commit of
 	// holos-run/capabilities, Envoy's rate limit service, which has no releases and whose tag is its
-	// commit, and Valkey. Optional, as only a cluster that names the component pins it
+	// commit, and Valkey. The cluster needs a capabilities.controller of a51858b or later,
+	// which writes the budgets. Optional, as only a cluster that names the component pins it
 	// (clusters.cue).
 	modelBudgets?: {
 		#Image

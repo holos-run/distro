@@ -21,8 +21,8 @@ pins: marina: {
 	}
 
 	modelBudgets: {
-		version: "f4b85be"
-		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		version: "a51858b"
+		digest:  "sha256:d2f2e25ebf0c14505ba5d84420ed20e62e306dc80172f50e1a115de49de1e58a"
 		ratelimit: {
 			version: "2dcfc283"
 			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
@@ -142,7 +142,7 @@ pins: marina: {
 	// the kinds whose controllers obey, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.32.1"
+		version: "0.33.0"
 		digest:  "sha256:b81899c21db1f8109dc0ea1a93fbc54d92eeebc13b4ad343ca3fa7777968aef3"
 	}
 
@@ -336,10 +336,12 @@ pins: marina: {
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
-		// older one does not start with a map that has it.
+		// older one does not start with a map that has it. From a51858b it writes the
+		// budgets of model-budgets with the shares of the apps (ModelShares), for which an
+		// older one has no flag.
 		controller: {
-			version: "3829c17"
-			digest:  "sha256:9ed3739a2bffe54cb6645266d666a04ec629492f09030003e877e34c0ba871c5"
+			version: "a51858b"
+			digest:  "sha256:b67cfe798daff9f47972d688517b38f8b40ca9d45b8cc23c4b950d50af24abc0"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
