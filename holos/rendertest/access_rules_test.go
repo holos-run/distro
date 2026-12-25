@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -148,7 +149,8 @@ func TestAccessRules(t *testing.T) {
 	argoCD, kro, program := user("argocd", "argocd-application-controller"), user("kro", "kro"), user("capabilities-access", "capabilities-access")
 
 	// write sends a dry run and holds the answer to want, a part of the refusal, empty
-	// when it is to be admitted.
+	// when it is to be admitted. The parts between " | " are of several policies that refuse
+	// it: the API server says one of them, and which one differs from start to start.
 	write := func(t *testing.T, method string, o map[string]any, id identity, want string) {
 		t.Helper()
 		var body any = o
@@ -159,7 +161,7 @@ func TestAccessRules(t *testing.T) {
 		switch {
 		case want == "" && code >= 300:
 			t.Errorf("%s as %s: %d %s, want it admitted", method, id.user, code, got)
-		case want != "" && (code != 403 || !strings.Contains(got, want)):
+		case want != "" && (code != 403 || !slices.ContainsFunc(strings.Split(want, " | "), func(w string) bool { return strings.Contains(got, w) })):
 			t.Errorf("%s as %s: %d %s, want it refused with %q", method, id.user, code, got, want)
 		}
 	}
@@ -344,8 +346,9 @@ func TestAccessRules(t *testing.T) {
 			delete(meta(bare), "labels")
 			delete(meta(bare), "annotations")
 			for _, id := range []identity{ann, user("my-project", "web")} {
-				write(t, "PUT", open, id, platforms)
-				write(t, "PUT", bare, id, platforms)
+				// The rules of an owner's policy refuse these too.
+				write(t, "PUT", open, id, platforms+" | spec.targetRefs is required")
+				write(t, "PUT", bare, id, platforms+" | spec.targetRefs is required")
 				write(t, "DELETE", live, id, platforms)
 			}
 			write(t, "PUT", tracked(live, "my-project_resources"), argoCD, platforms)
