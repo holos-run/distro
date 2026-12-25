@@ -28,7 +28,8 @@ import (
 //     (Harnesses). A project claimed in Git that opts in with kagent: true has all
 //     of these from Git already (Kagent.claims), so the kit leaves it out.
 //   - The entry in listConfigMap: the project, with the groups whose members may
-//     use its agents, its owners and its editors. The controller reads the list
+//     change its agents, its owners and its editors, and the group that may only
+//     talk to them, its viewers (pins.kagent.viewers). The controller reads the list
 //     again when it changes, without a restart, and adds the groups to its
 //     authorizer (pins.kagent.liveNamespaces). A released project stays on the
 //     list with no groups.
@@ -202,7 +203,7 @@ if Kagent.projects.enabled {
 			name:      P.listConfigMap
 			key:       "namespaces.yaml"
 			field:     "namespaces"
-			value: [for ROLE in K.claimRoles {(#ProjectRoleGroupPath & {project: Project, role: ROLE}).claim}]
+			value: (K.#Grants & {project: Project}).out
 			released: []
 		}
 	}

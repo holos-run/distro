@@ -24,7 +24,7 @@ The kit of the capability ([Set up a project](project-kits.md)) has these, in th
 | `WorkerPool` `<class>-<project>` | `ate-workers` | the project's own workers |
 | `EgressPolicy` `telemetry`, where the cluster runs `opentelemetry-gateway` | the project | the way for an agent's metrics and traces ([Agents of kagent](../holos/README.md#agents-of-kagent)) |
 | a `Harness` for each entry that it may use | the project | the programs that run an agent ([The list of harnesses](../holos/README.md#the-list-of-harnesses)) |
-| an entry in the `ConfigMap` `kagent-namespaces` | `kagent` | kagent watches the project, and its owners and editors may use its agents on kagent's page |
+| an entry in the `ConfigMap` `kagent-namespaces` | `kagent` | kagent watches the project. Its owners and editors may change its agents on kagent's page, and its viewers may talk to them |
 
 There is no key of a model in the project. An agent reaches the model gateway with a token
 of its own (`actorJwt`), so the capability `model-access` has to be on too.
@@ -32,6 +32,33 @@ of its own (`actorJwt`), so the capability `model-access` has to be on too.
 On kagent's page the project's people make and change `Agent` and `AgentTemplate` objects,
 and nothing else. They write a `Harness` with their own rights. kagent's rights in a project that turned agents on do not let it write
 a Secret or a ConfigMap there.
+
+## Who may do what
+
+On kagent's page, and through its API, its MCP server and A2A:
+
+| Role in the project | Talk to an agent, read one's own conversations | Change agents, and all else |
+| --- | --- | --- |
+| Owner, editor | Yes | Yes |
+| Viewer | Yes | No |
+| No role in the project | No | No |
+
+- **To talk** is to start, read, rename, stop and continue one's own conversations. It includes to
+  answer when a tool waits for a person. So a viewer can approve such a call in their own
+  conversation.
+- **All else** is refused to a viewer: to make, change or delete an agent, to delete or share a
+  conversation, to call a tool of a tool server directly, and to use schedules, checkpoints, sandboxes
+  and memories. kagent's page still shows these buttons, and they answer with a refusal.
+- **Each person sees their own conversations** alone, whatever their role. A share link opens one
+  conversation for a person who signs in.
+- **A schedule goes on** when the person who made it becomes a viewer or leaves the project. An owner
+  cannot see it, since it belongs to that person.
+
+kagent decides this from the groups in the person's token
+([group-namespace-authorization.md](https://github.com/holos-run/kagent/blob/holos-2026-12-16/docs/architecture/group-namespace-authorization.md)).
+A person whose role changes gets the new rights within a minute or two, when the sign-in renews the token.
+`pins.kagent.viewers` says that the cluster's kagent knows the difference. Without it a viewer has no
+access to agents.
 
 ## Offer it
 

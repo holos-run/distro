@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ddfdfda75257f0d8faeaac25b15bbcd212ce063fa949e33781060bad24c99012",
+  "tree": "d26ad6042c957a45c832f2f67cb3ed543dcbd1c59b47431a5119dba0145d5636",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10054,7 +10054,7 @@
     {
       "path": "clusters/marina/components/console-project-root/clusterrole-capabilities-projects-production.yaml",
       "digest": {
-        "sha256": "80f7ebfa718bee5b69dc52b8f3ee5d2df9116f82d0de17b668b83c4d3dc5b861"
+        "sha256": "9e777d52eab9a704a51d2a15601fd5fe436c71d4533bc316179e59bf2817dab0"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10174,7 +10174,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "c10d3e3b534d64421a7eba24c2d91c324d05c872ba677d9a9decf17c917d2cdc"
+        "sha256": "f125d7600b7750051ec5d26446f756c8e716b72c7ffd175e520fd13b83d158fc"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11118,7 +11118,7 @@
     {
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-limits.yaml",
       "digest": {
-        "sha256": "0183d65f3ec72a4569dffbf795e015dbb2e4727994496cdc60a9a6da88c1bf51"
+        "sha256": "66f82fae18156c2ea0b7f52c186f5ea2b128fb37a60669061f0a2b2ff3f88f45"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11356,14 +11356,6 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
-      "path": "clusters/marina/components/ingress-gateway/authorizationpolicy-waypoints-closed.yaml",
-      "digest": {
-        "sha256": "fe99241347b8416d03de4358cca0aabe8b0d0db01063d15aa8d6a653058d9979"
-      },
-      "component": "marina:ingress-gateway",
-      "task": "marina:ingress-gateway:slice"
-    },
-    {
       "path": "clusters/marina/components/ingress-gateway/certificate-public-wildcard.yaml",
       "digest": {
         "sha256": "ed1920f1dae2e3c616538649da7f8e239ca731bd1ee2831875f13bff64174d16"
@@ -11399,14 +11391,6 @@
       "path": "clusters/marina/components/ingress-gateway/certificaterequestpolicy-public-wildcard.yaml",
       "digest": {
         "sha256": "0f257f6647755d22a8285bb555ef16f1d234b95643bd92625fac1b47cf66d82c"
-      },
-      "component": "marina:ingress-gateway",
-      "task": "marina:ingress-gateway:slice"
-    },
-    {
-      "path": "clusters/marina/components/ingress-gateway/ciliumclusterwidenetworkpolicy-waypoints-take-the-mesh.yaml",
-      "digest": {
-        "sha256": "67326ea2d84e8435ffc1eee8cfdd4c7db829ab132f131fb005ab0800cc81634a"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11455,14 +11439,6 @@
       "path": "clusters/marina/components/ingress-gateway/envoyfilter-public-request-id.yaml",
       "digest": {
         "sha256": "6a5b4355aceff52ac4e55c9fb24dd7cc885d1a6f81caa0539b5ce2374e605cfd"
-      },
-      "component": "marina:ingress-gateway",
-      "task": "marina:ingress-gateway:slice"
-    },
-    {
-      "path": "clusters/marina/components/ingress-gateway/envoyfilter-waypoints-request-id.yaml",
-      "digest": {
-        "sha256": "dcd38d5e169947a22e92afe09fd0576b4bad3c9704d021d990786b858703e310"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11572,25 +11548,9 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
-      "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access-waypoints.yaml",
-      "digest": {
-        "sha256": "2c2fb8ccdbb751a4304ee6ebe5ff3686effb3e65bc26f567f1290d4d0d6d2e4c"
-      },
-      "component": "marina:ingress-gateway",
-      "task": "marina:ingress-gateway:slice"
-    },
-    {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
       "digest": {
-        "sha256": "b6ec21d2bb57be465613218fb5e30c3c673414d881389412a7b9eefbb60c1473"
-      },
-      "component": "marina:ingress-gateway",
-      "task": "marina:ingress-gateway:slice"
-    },
-    {
-      "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicybinding-capabilities-access-waypoints.yaml",
-      "digest": {
-        "sha256": "d913af3629e3ac3a2a8b53c0f34f8b01e434d4b1d2a87331a06907428b038f9a"
+        "sha256": "6d5a865b8a96bac796a82dca035abe5ff711b52cde9f0e4ef5000c08cbecbc22"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11822,15 +11782,7 @@
     {
       "path": "clusters/marina/components/istio-cni/validatingadmissionpolicy-project-pods-stay-in-the-mesh.yaml",
       "digest": {
-        "sha256": "a887809cacb63c5112130284e622eff871ac8f63475a2c8e739a82b686f3cb25"
-      },
-      "component": "marina:istio-cni",
-      "task": "marina:istio-cni:slice"
-    },
-    {
-      "path": "clusters/marina/components/istio-cni/validatingadmissionpolicy-project-waypoints.yaml",
-      "digest": {
-        "sha256": "5513889748c7810259d5a8680ad2174586f2104feb972d700c44d55a9ed23557"
+        "sha256": "b8cb3d4852dcc0d5b0d292e657eee733b877b430a6bd750a4bfe0b405e76d853"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11839,14 +11791,6 @@
       "path": "clusters/marina/components/istio-cni/validatingadmissionpolicybinding-project-pods-stay-in-the-mesh.yaml",
       "digest": {
         "sha256": "96a28fdcf6facfbfd581c0e3bd45256f579f7b0bbf6356897a28533dc5ed2a86"
-      },
-      "component": "marina:istio-cni",
-      "task": "marina:istio-cni:slice"
-    },
-    {
-      "path": "clusters/marina/components/istio-cni/validatingadmissionpolicybinding-project-waypoints.yaml",
-      "digest": {
-        "sha256": "8f032348e3f6f91668dc9d53f43043fe5424724c3f3e53b38721db2b07953e58"
       },
       "component": "marina:istio-cni",
       "task": "marina:istio-cni:slice"
@@ -11900,14 +11844,6 @@
       "task": "marina:istiod:slice"
     },
     {
-      "path": "clusters/marina/components/istiod/configmap-istio-default-gatewayclass-istio-waypoint.yaml",
-      "digest": {
-        "sha256": "65f7a2b79b7e32c76ed8aa6917d6b0c5a6ebcbbfc2cea4ce2c66853583daedce"
-      },
-      "component": "marina:istiod",
-      "task": "marina:istiod:slice"
-    },
-    {
       "path": "clusters/marina/components/istiod/configmap-istio-sidecar-injector.yaml",
       "digest": {
         "sha256": "536e57aecc15cfdb383f0786f13b28ab29260447cabc10ff790b996ec2e05f79"
@@ -11918,7 +11854,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-istio.yaml",
       "digest": {
-        "sha256": "4dba1212edb3ac9a3c70a34d8fb34f706f558467cf1646f8eb69646306726d9c"
+        "sha256": "73ed3053dc90ee58e309358ccea34b431bceec87dd5f94e715fc900a3efc984c"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -11926,7 +11862,7 @@
     {
       "path": "clusters/marina/components/istiod/configmap-values.yaml",
       "digest": {
-        "sha256": "13863736d0dec71ad0b7b8fd379d74449324044f2cb5c4cd57f04092e221508a"
+        "sha256": "8a7b0777de7aad8bbacce8ccc8a9a2a15e8dbe7edff785d75142f96c85e9db0e"
       },
       "component": "marina:istiod",
       "task": "marina:istiod:slice"
@@ -12102,7 +12038,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-authorization.yaml",
       "digest": {
-        "sha256": "933f119a8bb031ecf2bcf7c3a54345aa0e3a903876c37720da4442f5c0871e3d"
+        "sha256": "a92f9c986918f3edb36686ef3e5cf9e657863f980001bf29e0564a319a84c161"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12110,7 +12046,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-builtin-prompts.yaml",
       "digest": {
-        "sha256": "91ef070a5935af142d8a7b7f9ba043b28785650e296973c92899224b582d803d"
+        "sha256": "e11b8c5835fde914c7900ecc52aa9cc93e25627fe537473b4b9a2902994e3a57"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12118,7 +12054,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-controller.yaml",
       "digest": {
-        "sha256": "39743cc2f46f14a384bc3d18269f56934963660bde9cc06d1a0cfcdea8f8ef72"
+        "sha256": "702153c711982cfee1785a6fd09c6ce596e9bebe8f48affce7573dea5271372a"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12134,7 +12070,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-oauth2-proxy-templates.yaml",
       "digest": {
-        "sha256": "4b062bf3287337faf9104ad8b0023954c12a05d45de1c5fc355d6c06665d4f5d"
+        "sha256": "819801e75564622dc07f227bc826a1bd5f42fa5f208640f271ea2cba7ad34ffa"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12150,7 +12086,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-ui-config.yaml",
       "digest": {
-        "sha256": "c139609c1743e0526df22a8aaee0500c5dab152ac83e130d6317e6afafca6d4e"
+        "sha256": "cac4fe5add26ab59aecd3575d2d2a92922e562cfc3fc95f0ec2d13d438625600"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12158,7 +12094,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-ui.yaml",
       "digest": {
-        "sha256": "191054a00cd009412332cff3a69ba89aadaf033b79611a034afd9871fb815309"
+        "sha256": "c9f1669784fc2f195e6a585b7fd3a0f92acc0ab792179b913ab999c4b479bdf0"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12166,7 +12102,7 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-controller.yaml",
       "digest": {
-        "sha256": "2b1fb78f31e4fdd9acb62d40fdc918502505e186f2226196e8d78351495b1092"
+        "sha256": "4cbb2d0c06e359acb967a5f7154e3ea8410012b6ac1bac14e275687846f289d9"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12182,7 +12118,7 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-ui.yaml",
       "digest": {
-        "sha256": "7445fd9bb57c096e89441b439ed400b31b25063d4672a0d3be54b9b952381c58"
+        "sha256": "bdcdada992936b10889551d083787ec4d6ba4e30bc8af3d285c39139ea908669"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12358,7 +12294,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-leader-election-role.yaml",
       "digest": {
-        "sha256": "2732ea1bc0c3394bfd4963a702110a2f4a31e36de1bc8545ca8709c509ff9f4a"
+        "sha256": "e91b1ce63299d5b660a65e660f6186df9282b1e9b2c4cb7ffb97376ad2f2dcd6"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12366,7 +12302,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-management-role.yaml",
       "digest": {
-        "sha256": "7dd77c53572a1ab525f43586102207a8c5c6b0fa000b55f41ac8ddcd54fdca17"
+        "sha256": "68e43763a2f8240000e4c5579b7fe19a3174cd4fe1e6f078152b1947d3f75e98"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12374,7 +12310,7 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-reconciliation-role.yaml",
       "digest": {
-        "sha256": "1eff25250b63c6907f734fb02b0280b587b730b0fc1c8d16804fb2e761b8a074"
+        "sha256": "36a4b707cf999834ec09a749b1d800c72d8c8fd487ef59e55b79d87cd0438b27"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12406,7 +12342,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-leader-election-rolebinding.yaml",
       "digest": {
-        "sha256": "f28499732df3d2be4169cf259d2e4e54cf9ab16c550f17e2d76e36561c8ed303"
+        "sha256": "3500c9501c36f9114dff13d3d2771da861b5945b031053c9dee2768f8634668f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12414,7 +12350,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-management-rolebinding.yaml",
       "digest": {
-        "sha256": "e9e3b7d473671c876d4992e907aafa8d01283be91cb48217f1baa9d5354fe242"
+        "sha256": "4f36514d86627ab8fd4a1f09f5e4772a0c59cd6bff574d76ffc0dc53fbac4701"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12422,7 +12358,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-reconciliation-rolebinding.yaml",
       "digest": {
-        "sha256": "690b1d9a124db4f304041ff1c3854923acf4486b7012e77050f81177baca8834"
+        "sha256": "64bd3e5ce1b5d4e9655f58ef80505f6ce3027bcfced402a1d7f0da5a6ed3a330"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12446,7 +12382,7 @@
     {
       "path": "clusters/marina/components/kagent/service-kagent-controller.yaml",
       "digest": {
-        "sha256": "f218eb1d4fa5ddbf03ffceacc24a41a32973a785b3226b7553118ead4aa84830"
+        "sha256": "9f49ae62f947bdf3c24059b8c9e9a53a76659034d3f4b4ec9649d166700457f4"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12462,7 +12398,7 @@
     {
       "path": "clusters/marina/components/kagent/service-kagent-ui.yaml",
       "digest": {
-        "sha256": "2a6f9d6a6a19e472f24a8cb107bdec5b2fcfc3c851045169d9772d5d94fc3fc4"
+        "sha256": "1bc30cd5cd09ac248d6a5e23e72a97040734638820099cb4458ed754aaf98d8e"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12470,7 +12406,7 @@
     {
       "path": "clusters/marina/components/kagent/serviceaccount-kagent-controller.yaml",
       "digest": {
-        "sha256": "ec84beb851c2bb64e1cbc7b3c14854368126b983fbd27c09becf8106e8300418"
+        "sha256": "f90527cad29939a346c34efab2d6875ddb0c7e32a0d598d7d6e2515cce078596"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12502,7 +12438,7 @@
     {
       "path": "clusters/marina/components/kagent/serviceaccount-kagent-ui.yaml",
       "digest": {
-        "sha256": "570dc1851eecf48dcb2642d76f43c7e2d1ca38138d11d10fa178d1e8b52d2d84"
+        "sha256": "322b5f9eccfee1b0f3578c0f3f4a98c728a5bbdc340803c26e6de34db6c8573f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16270,7 +16206,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "e379463cd915e55dd333886fff4db7e2e91caaae9c388f8595a3df19b7f0bc12"
+        "sha256": "37ab25b3adf4d27a445fb85e0882aaa035a518a227176013c99e933873ec8302"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -16654,7 +16590,7 @@
     {
       "path": "clusters/marina/components/project-choria/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "a7dff3960732e33c1c2f6938413a8d1b96c3f7653fd9183071f2bd704b4bea43"
+        "sha256": "d66e32cc87409029087b8b4ce5c9b25c51536d0a9b29c86069e6c3544c88e73e"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -17078,7 +17014,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "3d4c3ad85dcc20493dfaccde1989ecbb791d7a9546cefa089fc8f5b03e671b49"
+        "sha256": "4c22e4e5879a2fc3519db3bd72c49e7dbca9b1caaeae75b75103df11df47e034"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17446,7 +17382,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "728a1d655f223f9d22ada2827418df47e78fd51672822b2e6a5d4db8d120a95e"
+        "sha256": "e57d1afe67f3e57461c75909598e5d7ac45423444a5fa25cbc4ed615883d68df"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17862,7 +17798,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "70956bf40f71ab439b4cad0e7af6d0eed1f8ea1d7bd94337670be83b21923098"
+        "sha256": "fd3b091d727482978c28a5664bedb7c2844e3838bc575259dfec322ca4bd8894"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -18910,7 +18846,7 @@
     {
       "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "defb6e8734145eddebe5f3389a716882738911361657ba2c245d0d6bababa7f6"
+        "sha256": "b3a41dc800a35f2128e624afa0e16535709cf43d5a4c9278ab685f599e446230"
       },
       "component": "marina:restore-room",
       "task": "marina:restore-room:slice"
@@ -18926,7 +18862,7 @@
     {
       "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
       "digest": {
-        "sha256": "70ded4f36e6bff76b902acc5c01f4b4d25597425b466e7fa50987a288bf16284"
+        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
       },
       "component": "marina:restore-room",
       "task": "marina:restore-room:slice"
@@ -18934,7 +18870,7 @@
     {
       "path": "clusters/marina/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
       "digest": {
-        "sha256": "17207808d07335563dd47faf18c7f6fa3404416cd3fc6670631c4f936999f698"
+        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
       },
       "component": "marina:restore-room",
       "task": "marina:restore-room:slice"
