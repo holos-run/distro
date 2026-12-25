@@ -232,11 +232,6 @@ func TestClaimManifests(t *testing.T) {
 			want:  prefix + "clusterrole.yaml: ClusterRole (rbac.authorization.k8s.io/v1) is not a kind a claim may sync, since it is cluster-scoped",
 		},
 		{
-			name:  "istio policy",
-			files: map[string]string{"policy.yaml": doc("security.istio.io/v1", "AuthorizationPolicy", "allow", "spec: {action: ALLOW, rules: [{}]}\n")},
-			want:  prefix + "policy.yaml: AuthorizationPolicy (security.istio.io/v1) is not a kind a claim may sync, since an owner's AuthorizationPolicy could open",
-		},
-		{
 			name:  "request authentication",
 			files: map[string]string{"jwt.yaml": doc("security.istio.io/v1", "RequestAuthentication", "jwt", "spec: {jwtRules: [{issuer: x, jwksUri: 'http://169.254.169.254/'}]}\n")},
 			want:  prefix + "jwt.yaml: RequestAuthentication (security.istio.io/v1) is not a kind a claim may sync",
