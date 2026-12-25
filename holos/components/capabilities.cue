@@ -61,6 +61,9 @@ Capabilities: {
 			// The program that opens the hosts that a project may use for its pods.
 			// Nothing runs it yet.
 			hosts: "capabilities-hosts"
+			// The program that stands before the count of the projects' daily budgets for
+			// models, and gives the words of a refusal. Nothing runs it yet.
+			budgets: "model-budgets"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
