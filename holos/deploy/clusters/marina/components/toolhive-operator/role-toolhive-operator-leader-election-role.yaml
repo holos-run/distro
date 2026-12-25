@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: toolhive-operator
     app.kubernetes.io/part-of: toolhive-operator
-    app.kubernetes.io/version: 0.63.0
-    helm.sh/chart: toolhive-operator-0.63.0
+    app.kubernetes.io/version: 0.82.0
+    helm.sh/chart: toolhive-operator-0.82.0
   name: toolhive-operator-leader-election-role
   namespace: toolhive-system
 rules:
@@ -35,6 +35,13 @@ rules:
   - update
   - patch
   - delete
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
 - apiGroups:
   - events.k8s.io
   resources:

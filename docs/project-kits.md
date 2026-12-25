@@ -71,8 +71,35 @@ Capabilities: projects: kits: widgets: {
 - `last` are the kinds that the controller cleans up after. The `RoleBinding` stays until
   they are gone from a project that is deleted.
 - `except` leaves out the projects whose objects Git has.
-- The controller has to follow the list without a restart. If it cannot, a new project
-  stops the work of all the others.
+- The controller has to follow the list without a restart, or `list.restart` names its
+  Deployment (below).
+
+### A controller that reads its projects at its start
+
+Some controllers read names with commas between them from an environment variable, and
+read it once. ToolHive's operator does. For such a controller, use `names` and `restart`
+in the list:
+
+```cue
+list: {
+	namespace: "widgets"
+	name:      "widget-namespaces"
+	key:       "WATCH_NAMESPACE"
+	names: always: ["widgets"]
+	restart: "widget-controller"
+}
+```
+
+- `always` are the names that stay on the list whatever the projects do. Many
+  controllers take an empty list for the whole cluster, so it needs one name.
+- A project is on the list only while each of its objects with `hold`, such as its
+  `RoleBinding`, is there. When somebody deletes the `RoleBinding`, the program makes it again.
+- `restart` is a Deployment in the namespace of the list. When the list changes, the
+  program sets the annotation `capabilities.holos.run/list` on its pods, and may change
+  nothing else of it. Make sure that a restart does not stop what the projects run.
+- The ConfigMap is not in Git, and the controller must start without it. Give it a
+  first `envFrom` with a ConfigMap in Git that has the names of `always`, and the
+  program's as the second, with `optional: true`. The last one wins.
 
 `#CapabilityKit` in `holos/components/capability-kits.cue` has every field.
 
@@ -85,8 +112,8 @@ only the objects that the kits name, only in the namespace of a project or where
 says, and with only the subject that the kit names. Both follow from the kits, so a new
 kit needs no change to them.
 
-Its component needs one more thing: a `Role` for the program on the list's `ConfigMap`, in
-the controller's namespace.
+The controller's component needs one more thing: `#KitListRights`, the program's `Role` for
+the list's `ConfigMap`, and for the Deployment of `restart`, in the controller's namespace.
 
 ## Turn it on
 
