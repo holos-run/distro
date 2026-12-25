@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d9a10eadcc10597cf32a8b6aa8f6f99f16941658b91fee69e3391acee15a97cf",
+  "tree": "131ecb6401bbf3a0ac897a1a061b68669bd2e88d88210f91330edc455ef6cc26",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -12686,7 +12686,7 @@
     {
       "path": "clusters/marina/components/kagent/validatingadmissionpolicy-kagent-harness-guard.yaml",
       "digest": {
-        "sha256": "288501f5a0f2d5fd444c23272f08bdc70655781255c96a1b2df11843285de111"
+        "sha256": "9a28631f155cbad8074e4b8a253e4b5adfbb4cc4ac977bbddf36bdc10147ceb0"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -42086,7 +42086,7 @@
     {
       "path": "clusters/treasury/components/kagent/validatingadmissionpolicy-kagent-harness-guard.yaml",
       "digest": {
-        "sha256": "1ec97b4ecce9255cb1945817ee15c40d044b055ef71728bd826bc98dfe09f28e"
+        "sha256": "f5f96a7adc7df9641828c1e8e2e90f3eed07359cdff1b377ca66183fa2f1f4f2"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"

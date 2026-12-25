@@ -40,11 +40,11 @@ spec:
       k).filter(k, k.startsWith(''harnesses.holos.run/'')).join('', '') + ''.'''
     reason: Forbidden
   - expression: request.operation != 'CREATE' || variables.platform || !(object.metadata.?name.orValue('')
-      in ["claude","codex","kagent"])
+      in ["claude","codex","kagent","langgraph"])
     message: The name is one of the platform's list of harnesses.
     messageExpression: '''The name '' + object.metadata.?name.orValue('''') + '' is
-      one of the platform\''s list of harnesses (claude, codex, kagent), and a Harness
-      of a project takes another.'''
+      one of the platform\''s list of harnesses (claude, codex, kagent, langgraph),
+      and a Harness of a project takes another.'''
     reason: Forbidden
   variables:
   - expression: request.userInfo.username
