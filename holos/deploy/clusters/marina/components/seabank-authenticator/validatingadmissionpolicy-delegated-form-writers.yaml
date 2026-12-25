@@ -10,6 +10,9 @@ spec:
   - expression: '["delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k,
       k in request.userInfo.?extra.orValue({}))'
     name: delegated
+  - expression: request.operation != 'DELETE' || 'delegated.holos.run/purpose' in
+      request.userInfo.?extra.orValue({})
+    name: not-a-contract-delete
   matchConstraints:
     resourceRules:
     - apiGroups:
@@ -101,6 +104,141 @@ spec:
       - UPDATE
       resources:
       - maintenancewindows
+      scope: Namespaced
+    - apiGroups:
+      - api.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - staticsites
+      scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - agents
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - buckets
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - caches
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - databases
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - modelaccesses
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - previewrepositories
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - previews
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - searchindexes
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - temporalnamespaces
+      scope: Namespaced
+    - apiGroups:
+      - capabilities.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - workloads
+      scope: Namespaced
+    - apiGroups:
+      - example.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - maintenancewindows
+      scope: Namespaced
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - clusters
+      scope: Namespaced
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - databaseroles
+      scope: Namespaced
+    - apiGroups:
+      - temporal.io
+      apiVersions:
+      - '*'
+      operations:
+      - DELETE
+      resources:
+      - workerdeployments
       scope: Namespaced
   paramKind:
     apiVersion: v1

@@ -1,0 +1,89 @@
+apiVersion: v1
+data:
+    kinds.json: |-
+        {
+          "kinds": [
+            {
+              "group": "api.holos.run",
+              "resource": "staticsites",
+              "ownerOnly": false
+            },
+            {
+              "group": "api.kagent.dev",
+              "resource": "agents",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "buckets",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "caches",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "databases",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "modelaccesses",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "previewrepositories",
+              "ownerOnly": true
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "previews",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "searchindexes",
+              "ownerOnly": false
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "temporalnamespaces",
+              "ownerOnly": true
+            },
+            {
+              "group": "capabilities.holos.run",
+              "resource": "workloads",
+              "ownerOnly": false
+            },
+            {
+              "group": "example.holos.run",
+              "resource": "maintenancewindows",
+              "ownerOnly": false
+            },
+            {
+              "group": "postgresql.cnpg.io",
+              "resource": "clusters",
+              "ownerOnly": true
+            },
+            {
+              "group": "postgresql.cnpg.io",
+              "resource": "databaseroles",
+              "ownerOnly": true
+            },
+            {
+              "group": "temporal.io",
+              "resource": "workerdeployments",
+              "ownerOnly": true
+            }
+          ]
+        }
+kind: ConfigMap
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-broker-deletes
+    namespace: holos-broker

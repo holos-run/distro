@@ -114,6 +114,35 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// The kinds whose objects the broker deletes for a person, which it reads as a
+	// file too, and its read of Argo CD's Applications.
+	if B.deletes.enabled {
+		ConfigMap: (B.deletes.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			data: (B.deletes.key): json.Indent(json.Marshal(B.deletes.lists), "", "  ")
+		}
+		ClusterRole: (B.deletes.role): {
+			metadata: labels: B.labels
+			rules: [{
+				apiGroups: ["argoproj.io"]
+				resources: ["applications"]
+				verbs: ["get"]
+			}]
+		}
+		ClusterRoleBinding: (B.deletes.role): {
+			metadata: labels: B.labels
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     B.deletes.role
+			}
+			subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
+		}
+	}
+
 	// The limits of a project and their maximums, which the broker reads as a
 	// file too, and its read of the quota that holds them in each project.
 	if B.limits.enabled {
@@ -1022,6 +1051,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							if Stops.enabled {
 								{name: "stops", mountPath: Stops.list.dir, readOnly: true}
 							},
+							if B.deletes.enabled {
+								{name: "deletes", mountPath: B.deletes.dir, readOnly: true}
+							},
 						]
 					}]
 					volumes: [
@@ -1041,6 +1073,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						},
 						if Stops.enabled {
 							{name: "stops", configMap: name: Stops.list.name}
+						},
+						if B.deletes.enabled {
+							{name: "deletes", configMap: name: B.deletes.name}
 						},
 					]
 				}

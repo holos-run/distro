@@ -58,6 +58,10 @@ spec:
                       value: /etc/holos-broker/stops/stops.json
                     - name: HOLOS_BROKER_STOP_KINDS
                       value: ""
+                    - name: HOLOS_BROKER_DELETES_FILE
+                      value: /etc/holos-broker/deletes/kinds.json
+                    - name: HOLOS_BROKER_ARGOCD_NAMESPACE
+                      value: argocd
                     - name: HOLOS_BROKER_SITES_NAMESPACE
                       value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
@@ -108,6 +112,9 @@ spec:
                     - mountPath: /etc/holos-broker/stops
                       name: stops
                       readOnly: true
+                    - mountPath: /etc/holos-broker/deletes
+                      name: deletes
+                      readOnly: true
             securityContext:
                 fsGroup: 65532
                 fsGroupChangePolicy: OnRootMismatch
@@ -138,6 +145,9 @@ spec:
                 - configMap:
                     name: holos-stops
                   name: stops
+                - configMap:
+                    name: holos-broker-deletes
+                  name: deletes
     volumeClaimTemplates:
         - metadata:
             labels:

@@ -93,11 +93,15 @@ make the project's Temporal namespace, and change its retention.
 - **A workload and a preview have no form.** A form cannot fill in the containers of a
   workload, and each pull request gets its preview by itself. The form of the previews
   connects a repository, which only an owner of the project may do.
+- **An owner or an editor deletes an object there too**, one at a time, also while the
+  capability is off. An owner alone deletes the Temporal namespace and the connection
+  of a repository. An object that Git or another object makes again has no delete
+  ([Objects that people delete in the console](delegated-writes.md#objects-that-people-delete-in-the-console)).
 
 The lists and the forms are part of each definition. The broker reads the kinds with
 the ClusterRole `holos-broker-project-objects-project-capabilities`. The kinds that a
-form may write are in `Capabilities.forms`
-(`holos/components/capabilities.cue`).
+form may write are in `Capabilities.forms`, and the kinds that a person may delete in
+`Capabilities.deletes` (`holos/components/capabilities.cue`).
 
 ## Offer one
 
