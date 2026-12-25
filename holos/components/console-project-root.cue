@@ -669,12 +669,18 @@ DelegatedWrites: {
 // person, so a package marks only a kind that lets its writer do nothing the
 // project's owners may not do themselves. A kind whose webhook asks what its
 // writer may do is not one.
+//
+// platforms says that the platform writes objects of the kind in a project too, as
+// KRO does with those that close a project's namespace from its start. The pairing
+// policy then passes a create while the namespace has no ConfigMap project, which
+// KRO writes in the same step (project-root-pairing).
 Contracts: [KIND=string]: {
 	kind:      KIND
 	group:     string
 	resource:  string
 	adminRole: string
 	git:       bool | *false
+	platforms: bool | *false
 }
 
 // GitKinds are the kinds that Argo CD may write in a project's namespace from

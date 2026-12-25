@@ -43,6 +43,15 @@ spec:
               resources:
                 - persesdashboards
             - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - authorizationpolicies
+            - apiGroups:
                 - capabilities.holos.run
               apiVersions:
                 - '*'

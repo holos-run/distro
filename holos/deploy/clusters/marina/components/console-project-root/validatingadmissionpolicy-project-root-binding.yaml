@@ -12,6 +12,16 @@ spec:
     matchConstraints:
         resourceRules:
             - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - authorizationpolicies
+            - apiGroups:
                 - capabilities.holos.run
               apiVersions:
                 - '*'

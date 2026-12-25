@@ -250,7 +250,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig"} {
+			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig", "security.istio.io/AuthorizationPolicy"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -1029,6 +1029,15 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO writes a root's Namespace labelled for another root", "POST", ofRoot(namespace("acme2", "other")), false, asKRO, children, false)
 	do("KRO labels another instance's Namespace as a root's", "POST", child(namespace("agent", "agent"), "Widget", "agent"), false, asKRO, "only the Namespace a ProjectRoot makes may carry the label", false)
 
+	// The API server reads its list of kinds again every 30 seconds. Until it
+	// finds the ProjectRoot kind, project-root-git-writes' paramKind, that
+	// policy refuses every write it matches, KRO's AuthorizationPolicies among
+	// them.
+	waitFor(t, "project-root-git-writes to find its paramKind", func() bool {
+		o := ofRoot(rendered("otherProjects"))
+		_, msg := s.call("POST", objectPath(o, false), o, &asKRO, true)
+		return !strings.Contains(msg, "failed to configure policy")
+	})
 	for _, c := range []struct {
 		name string
 		o    map[string]any
@@ -1449,14 +1458,6 @@ func TestProjectRootPolicies(t *testing.T) {
 		o := agent("acme", "holos-agent")
 		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
 		return code == 403 && strings.Contains(msg, "'project-root-pairing'")
-	})
-	// The API server reads its list of kinds again every 30 seconds. Until it
-	// finds the ProjectRoot kind, project-root-git-writes' paramKind, that
-	// policy refuses every write it matches.
-	waitFor(t, "project-root-git-writes to find its paramKind", func() bool {
-		o := agent("acme", "holos-agent")
-		_, msg := s.call("POST", objectPath(o, false), o, &annOwner, true)
-		return !strings.Contains(msg, "failed to configure policy")
 	})
 	twoProjects := identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/other/roles/owner", "oidc:/projects/acme/roles/owner", "system:authenticated"}}
 	annViewer := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}

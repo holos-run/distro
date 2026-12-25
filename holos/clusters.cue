@@ -358,9 +358,8 @@ import (
 //   - addresses are blocks of the addresses of clients at the ingress Gateway. A
 //     project with an allow list is closed to every other address, and one with no
 //     list is open to all that can reach the Gateway.
-//   - widest is the widest block that an owner may allow in the console, as the
-//     least length of its prefix. Nothing reads it yet
-//     (owners-set-callers-in-the-console-and-the-connectors).
+//   - widest is the widest block that an owner may allow in a policy of their own, as
+//     the least length of its prefix (components/ingress-gateway/access-rules.cue).
 #ProjectAccess: {
 	#AccessLists
 	widest: {
@@ -2582,6 +2581,12 @@ clusters: marina: {
 	// Kubernetes' own CronJob (README.md, The CronJobs of the projects), for every
 	// project: each may write one with no step before it.
 	providers: holosAPI: capabilities: "scheduled-jobs": _ScheduledJobs & {
+		contact: "the platform team"
+	}
+	// Istio's AuthorizationPolicy, for the owners of every project
+	// (docs/project-access.md, The policies of a project's owners). It costs nothing until
+	// one is written, which makes the project's waypoint.
+	providers: holosAPI: capabilities: "access-rules": _AccessRules & {
 		contact: "the platform team"
 	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they

@@ -4,6 +4,15 @@ metadata:
     name: delegated-writes-contracts
 rules:
     - apiGroups:
+        - security.istio.io
+      resources:
+        - authorizationpolicies
+      verbs:
+        - impersonate-on:user-info:create
+        - impersonate-on:user-info:get
+        - impersonate-on:user-info:patch
+        - impersonate-on:user-info:delete
+    - apiGroups:
         - capabilities.holos.run
       resources:
         - temporalnamespaces
