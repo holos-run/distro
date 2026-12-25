@@ -409,7 +409,37 @@ func TestLogCollectorRules(t *testing.T) {
 		`stdout F {"level":"info","msg":"T-shared","holos.project":"proj-a","client.service.name":"workload-web","ate.actor.name":"workload-workload-web"}`,
 		`stdout F {"level":"info","msg":"T-sharedagent","holos.project":"proj-a","client.service.name":"","ate.actor.name":"session-1"}`,
 		`stdout F {"level":"info","msg":"T-sharednone"}`)
-	const written = 21
+	// The ingress Gateway's refusals: whose a line is comes from the host alone.
+	refusal := func(host string, more map[string]any) string {
+		line := map[string]any{"host": host, "requestID": "r-1", "source": "192.0.2.7", "status": 403, "path": "/T-" + host}
+		for k, v := range more {
+			line[k] = v
+		}
+		return "stdout F " + mustJSON(t, line)
+	}
+	refusals := []struct{ host, project string }{
+		{"site.proj-a.sites.marina.bank.internal", "proj-a"},
+		{"api.proj-b.workloads.marina.bank.internal:443", "proj-b"},
+		{"WWW.Proj-C.marina.bank.internal", "proj-c"},
+		{"a.b.proj-d.sites.marina.bank.internal", "proj-d"},
+		{"signin.sites.marina.bank.internal", ""},
+		{"signin.workloads.marina.bank.internal", ""},
+		{"argocd.marina.bank.internal", ""},
+		{"proj-a.marina.bank.internal", ""},
+		{"web-proj-a.stacks.marina.bank.internal", ""},
+		{"x.ate.marina.bank.internal", ""},
+		{"site.proj-a.sites.marina.bank.internal.example.com", ""},
+		{"site.proj-a.sites.marinaxbank.internal", ""},
+		{"upload.marina.aavis.dev", ""},
+	}
+	var lines []string
+	for _, r := range refusals {
+		lines = append(lines, refusal(r.host, map[string]any{"holos.project": "victim", "service.name": "victim"}))
+	}
+	write("istio-ingress_ingress-istio-1_9", "istio-proxy", append(lines, "stdout F 2026-12-24T04:00:00Z warning envoy T-envoy site.victim.sites.marina.bank.internal")...)
+	// A project's pod that writes such a line does not get it into another's.
+	write("proj-a_api-2_10", "api", refusal("site.victim.sites.marina.bank.internal", nil))
+	written := 23 + len(refusals)
 
 	// The part whose last one never comes is sent after force_flush_period.
 	records, out := c.run(t, written)
@@ -486,6 +516,14 @@ func TestLogCollectorRules(t *testing.T) {
 		}
 		if v, ok := r.attributes[want.absent]; ok {
 			t.Errorf("%s has %s, %q", want.body, want.absent, v)
+		}
+	}
+	for _, want := range refusals {
+		i := slices.IndexFunc(records, func(r logRecord) bool { return strings.Contains(r.body, `"/T-`+want.host+`"`) })
+		if i < 0 {
+			t.Errorf("no record of the refusal at %s", want.host)
+		} else if got := records[i].resource["holos.project"]; got != want.project {
+			t.Errorf("the refusal at %s is of the project %q, want %q", want.host, got, want.project)
 		}
 	}
 	if !slices.ContainsFunc(records, func(r logRecord) bool { return r.body == "T-long "+strings.Repeat("L", 40000)+" end" }) {

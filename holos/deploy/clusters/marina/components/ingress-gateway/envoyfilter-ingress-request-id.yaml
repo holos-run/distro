@@ -1,0 +1,74 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+    name: ingress-request-id
+    namespace: istio-ingress
+spec:
+    configPatches:
+        - applyTo: NETWORK_FILTER
+          match:
+            listener:
+                filterChain:
+                    filter:
+                        name: envoy.filters.network.http_connection_manager
+          patch:
+            operation: MERGE
+            value:
+                typed_config:
+                    '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                    always_set_request_id_in_response: true
+                    local_reply_config:
+                        mappers:
+                            - body_format_override:
+                                content_type: text/html; charset=UTF-8
+                                text_format_source:
+                                    inline_string: |
+                                        <!doctype html>
+                                        <html lang="en">
+                                        <head>
+                                        <meta charset="utf-8">
+                                        <meta name="viewport" content="width=device-width, initial-scale=1">
+                                        <title>Access refused</title>
+                                        <style>
+                                        :root { color-scheme: light dark; }
+                                        body { font: 1rem/1.5 system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; }
+                                        code { font-size: 1.1em; overflow-wrap: anywhere; }
+                                        </style>
+                                        </head>
+                                        <body>
+                                        <h1>Access refused</h1>
+                                        <p>A rule of the platform refused this request before it reached the app.</p>
+                                        <p>If you need access, give this request ID to the owner of the app:</p>
+                                        <p><code>%REQ(X-REQUEST-ID)%</code></p>
+                                        </body>
+                                        </html>
+                              filter:
+                                and_filter:
+                                    filters:
+                                        - status_code_filter:
+                                            comparison:
+                                                op: EQ
+                                                value:
+                                                    default_value: 403
+                                                    runtime_key: holos_refused_status
+                                        - header_filter:
+                                            header:
+                                                name: accept
+                                                string_match:
+                                                    contains: text/html
+                            - body_format_override:
+                                text_format_source:
+                                    inline_string: |
+                                        %LOCAL_REPLY_BODY%
+                                        request ID: %REQ(X-REQUEST-ID)%
+                              filter:
+                                status_code_filter:
+                                    comparison:
+                                        op: EQ
+                                        value:
+                                            default_value: 403
+                                            runtime_key: holos_refused_status
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ingress
