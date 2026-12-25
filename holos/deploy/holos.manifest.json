@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "cbbb3f1ef2478600d876bec8d6dfc36f5a86c02784c40477ea485f00a16441d1",
+  "tree": "81438ad41766807ed0f54fcf48e90fc737a04552824cf1cf8ef9ef29776fd7f3",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18103,14 +18103,6 @@
       "path": "clusters/marina/components/quay/referencegrant-candidates-render.yaml",
       "digest": {
         "sha256": "5011236324af6128c1533e73326653b003f0d05e1bc601134d4eb095579b4a58"
-      },
-      "component": "marina:quay",
-      "task": "marina:quay:slice"
-    },
-    {
-      "path": "clusters/marina/components/quay/referencegrant-capabilities-pull.yaml",
-      "digest": {
-        "sha256": "67fc4ff51405fdf25369a862561d253438ee17f3abc250939b079412ab295641"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
