@@ -23,8 +23,10 @@ func TestCapabilitySpecHasNoEmptyList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each capability that marina limits to the same projects, off by default.
-	limited := regexp.MustCompile(`projects: \["capability-lab", .*\]\n\s*contact: "the platform team"`)
+	// The list of the capabilities that marina offers with an object of their own, off
+	// by default. It differs for some of them, so it has conditions, and the lists of
+	// the other capabilities have none.
+	limited := regexp.MustCompile(`projects: \["capability-lab", if .*\]\n\s*contact: "the platform team"`)
 	if n := len(limited.FindAllString(string(clusters), -1)); n != 1 {
 		t.Fatalf("clusters.cue limits marina's capabilities in %d places, want 1", n)
 	}

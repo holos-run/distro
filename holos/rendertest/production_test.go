@@ -260,6 +260,12 @@ func TestProductionRules(t *testing.T) {
 			call(t, "POST", objectPath(o, false), o, form, c.refuse, false)
 			// The platform team's way in.
 			call(t, "POST", objectPath(o, false), o, siteOwner, "", false)
+			// It is not the console or a connector.
+			for _, extra := range []string{"api.holos.run/client", "delegated.holos.run/project"} {
+				page := siteOwner
+				page.extra = map[string]string{extra: "prod"}
+				call(t, "POST", objectPath(o, false), o, page, strings.ReplaceAll(c.refuse, "ann@", "jeff@"), false)
+			}
 		})
 	}
 

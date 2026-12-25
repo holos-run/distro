@@ -296,12 +296,16 @@ ProjectRoot: {
 		figures: Cluster.claimQuota.default
 		// room is the room for one restore of a database, on top of each
 		// figure.
-		room: (#QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore}).room
+		room: Rooms.room
+		// waypointRoom is the room for the project's waypoint, on top of both.
+		waypointRoom: Rooms.waypointRoom
+		let Rooms = #QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore, waypoint: Capabilities.access.waypoint.room}
 		hard: (#RaisedHard & {
 			"limits": "schema.spec.?\(limits.field)"
 			default:  figures
 			max:      Cluster.claimQuota.max
 			restore:  Cluster.claimQuota.restore
+			waypoint: Capabilities.access.waypoint.room
 		}).hard
 		containerDefaults: Cluster.claimQuota.containerDefaults
 	}
@@ -669,6 +673,7 @@ Contracts: [KIND=string]: {
 //
 //   - A Deployment runs pods in the project's namespace, under the same Pod
 //     Security level, quota and admission as one the owners write with kubectl.
+//   - So does a CronJob, whose rules hold its pods and how often it starts.
 //   - The capabilities' kinds: the policies of their capability and its limits
 //     judge the object and the namespace it is in, whoever writes it, and their
 //     controller acts with its own account and in the project alone.
@@ -686,6 +691,10 @@ for C in Contracts if C.git {
 }
 if ProjectRoot.git.enabled {
 	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
+	// Only where its rules are (components/provides-labels/scheduled-jobs.cue).
+	if Cluster.providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+		GitKinds: "batch/cronjobs": {group: "batch", resource: "cronjobs", kind: "CronJob"}
+	}
 	if Capabilities.enabled for ID, K in {
 		workloads: {resource: "workloads", kind: "Workload"}
 		databases: {resource: "databases", kind: "Database"}

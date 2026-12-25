@@ -284,17 +284,18 @@ pins: marina: {
 	// that commit's config/ and a broker from 0.28.0. From d617bd0 the layers,
 	// stacks, kinds and data services are gone, with their flags, and the
 	// sign-in gate serves the static sites alone, on a port of its own
-	// (HolosAPI.gate).
+	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
+	// which needs that commit's config/.
 	holosAPI: {
-		config:  "d617bd00f3223ac695000a60d7c1ae72fccf4699"
+		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
 		// Writes a request's records as its caller through the
 		// authenticator's Backend of the Holos API (Delegated_Writes,
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "d617bd0"
-		digest:        "sha256:b34f61f06bcfddcef2293513c0a0104fe721abc10ea5f9ba4421ee7bad3b80ac"
+		version:       "d6e3d21"
+		digest:        "sha256:dd358bbbca90937c3dc9376ee7a702bd31d36b0668c7b765b09c7e2ffd98ca96"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -342,8 +343,8 @@ pins: marina: {
 		}
 		// Holds who may call the projects, and from which addresses.
 		access: {
-			version: "4d2be8e"
-			digest:  "sha256:7d5813e58d7b26de97e65ea659db3af8f16daef6a9c458cf395e8a39ce6a9869"
+			version: "33006f5"
+			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {

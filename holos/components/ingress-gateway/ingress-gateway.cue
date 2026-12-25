@@ -563,6 +563,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 	// the client here (project-access.cue).
 	resources: _ProjectAccess.resources
 
+	// What the waypoints of the projects share, and the admission rule for the same
+	// program when it makes one (waypoints.cue).
+	resources: _Waypoints.resources
+
 	if PN.enabled {
 		resources: (#ScopedSecretStore & {
 			name:      "platform"

@@ -25,6 +25,12 @@ import (
 // limit. Otherwise a pod of the project's app that restarts beside a restored
 // database could not come back.
 //
+// The room for the project's waypoint is held in the same way, where the cluster
+// gives the projects waypoints (Capabilities.access.waypoint): it is on top of both,
+// in an annotation of its own. The waypoint's pods may use it. Once the state on the
+// Namespace says that they run, they are in what is in use, so the room is no longer
+// kept, and the project has what it had. An owner cannot change that annotation.
+//
 // The quota is what bounds a project, and refuses what goes past the room,
 // whoever writes. These policies divide what is inside it, by the figures that
 // the quota had a moment before. So writes at the same moment can take some of the room,
@@ -38,6 +44,7 @@ import (
 	let QUOTA = "platform-quota-ask-site-owners"
 	let ROOM = "holos.run/restore-room"
 	let OPERATOR = "system:serviceaccount:\(ProjectCallers.operator.namespace):\(ProjectCallers.operator.serviceAccount)"
+	let WP = Capabilities.access.waypoint
 	let JOBS = "system:serviceaccount:kube-system:job-controller"
 
 	// JobRole is the label that CloudNativePG puts on the pods of its jobs, one
@@ -99,7 +106,7 @@ import (
 			group:   ""
 			version: "v1"
 			operations: ["CREATE"]
-			unless: "request.userInfo.username == '\(OPERATOR)' || request.userInfo.username == '\(JOBS)' && '\(JobRole)' in object.metadata.?labels.orValue({})"
+			unless: "request.userInfo.username == '\(OPERATOR)' || request.userInfo.username == '\(JOBS)' && '\(JobRole)' in object.metadata.?labels.orValue({})" + [if WP.enabled {" || request.userInfo.username == 'system:serviceaccount:kube-system:replicaset-controller' && 'gateway.networking.k8s.io/gateway-name' in object.metadata.?labels.orValue({})"}, ""][0]
 			// afterRestore lets a pod use the room once a restore has.
 			afterRestore: true
 			want: {
@@ -131,6 +138,8 @@ import (
 		}
 	}
 
+	// Also names the waypoint in what a person reads.
+	let Also = [if WP.enabled {" and for the waypoint of the project"}, ""][0]
 	let Projects = {matchExpressions: [{key: "holos.run/project", operator: "Exists"}]}
 
 	out: {
@@ -157,21 +166,24 @@ import (
 				}]
 				variables: list.Concat([
 					[{name: "rooms", expression: "params.metadata.?annotations[?'\(ROOM)'].orValue('').split(',')"}],
+					[if WP.enabled {name: "waypoint", expression: "namespaceObject.metadata.?annotations[?'\(WP.stateAnnotation)'].orValue('Starting').startsWith('Starting') ? params.metadata.?annotations[?'\(WP.roomAnnotation)'].orValue('').split(',') : []"}],
 					list.Concat([for I, X in Figures {
 						let Prefix = "\(X.figure)="
 						let N = "\(I)"
 						let Number = {of: string, out: "quantity(string(\(of))).asApproximateFloat()"}
-						let Limit = "\((Number & {of: "variables.hard\(N)"}).out) - \((Number & {of: "variables.room\(N)"}).out)"
+						let Of = {rooms: string, out: "(variables.\(rooms).filter(r, r.startsWith('\(Prefix)')).map(r, r.substring(\(len(Prefix)))) + ['0'])[0]"}
+						let Limit = strings.Join(["\((Number & {of: "variables.hard\(N)"}).out) - \((Number & {of: "variables.room\(N)"}).out)", if WP.enabled {(Number & {of: "variables.waypoint\(N)"}).out}], " - ")
 						let Used = (Number & {of: "variables.used\(N)"}).out
 						[
-							{name: "room\(N)", expression: "(variables.rooms.filter(r, r.startsWith('\(Prefix)')).map(r, r.substring(\(len(Prefix)))) + ['0'])[0]"},
+							{name: "room\(N)", expression: (Of & {rooms: "rooms"}).out},
+							if WP.enabled {name: "waypoint\(N)", expression: (Of & {rooms: "waypoint"}).out},
 							{name: "hard\(N)", expression: "string(params.spec.?hard[?'\(X.figure)'].orValue('0'))"},
 							{name: "used\(N)", expression: "string(params.?status.?used[?'\(X.figure)'].orValue('0'))"},
 							{name: "want\(N)", expression: X.want},
 							// A sum of thousandths of a CPU is a float, so the
 							// comparison allows for a tenth of one.
 							{name: "over\(N)", expression: strings.Join([
-								"variables.room\(N) != '0'",
+								[if WP.enabled {"(variables.room\(N) != '0' || variables.waypoint\(N) != '0')"}, "variables.room\(N) != '0'"][0],
 								"variables.want\(N) > 0.0",
 								"\(Used) + variables.want\(N) > \(Limit) + 0.0001",
 								if K.afterRestore {"\(Used) <= \(Limit) + 0.0001"},
@@ -180,14 +192,15 @@ import (
 						]
 					}]),
 					[{name: "over", expression: strings.Join([for I, X in Figures {
-						"(variables.over\(I) ? ['\(X.figure): ' + variables.used\(I) + ' in use of ' + variables.hard\(I) + ', of which ' + variables.room\(I) + ' is kept'] : [])"
+						let Too = [if WP.enabled {" + (variables.waypoint\(I) == '0' ? '' : ' and ' + variables.waypoint\(I))"}, ""][0]
+						"(variables.over\(I) ? ['\(X.figure): ' + variables.used\(I) + ' in use of ' + variables.hard\(I) + ', of which ' + variables.room\(I)\(Too) + ' is kept'] : [])"
 					}], " + ")
 					}],
 				])
 				validations: [{
 					expression:        "size(variables.over) == 0"
-					message:           "The project has no room for this in its limits. The rest is kept for one restore of a database. See the ResourceQuota \(QUOTA)."
-					messageExpression: "'The project ' + request.namespace + ' has no room in its limits for this ' + request.kind.kind + ' (' + variables.over.join('; ') + '). What is kept is for one restore of a database. Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota \(QUOTA) says how.'"
+					message:           "The project has no room for this in its limits. The rest is kept for one restore of a database\(Also). See the ResourceQuota \(QUOTA)."
+					messageExpression: "'The project ' + request.namespace + ' has no room in its limits for this ' + request.kind.kind + ' (' + variables.over.join('; ') + '). What is kept is for one restore of a database\(Also). Delete something that the project does not need, or ask for a higher limit: the annotation holos.run/ask of the ResourceQuota \(QUOTA) says how.'"
 					reason:            "Forbidden"
 				}]
 			}

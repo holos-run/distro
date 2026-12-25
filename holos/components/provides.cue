@@ -79,6 +79,11 @@ Provides: {
 			version:   "v1alpha1"
 			labels: "temporal-worker": {}
 		}
+		"cronjobs.batch": {
+			capability: "scheduled-jobs"
+			version:    "v1"
+			labels: schedule: {}
+		}
 		"agents.api.kagent.dev": {
 			component: "kagent-crds"
 			version:   "v1alpha3"
@@ -87,10 +92,11 @@ Provides: {
 	}
 
 	// taken are those of the kinds that this cluster has: of the components it
-	// takes (clusterRegistry).
+	// takes (clusterRegistry), and those of Kubernetes' own that it offers.
 	taken: {
 		let Components = [for C in clusterRegistry[Cluster.name] {C.name}]
-		for NAME, K in kinds if list.Contains(Components, K.component) {(NAME): K}
+		for NAME, K in kinds if K.component != _|_ if list.Contains(Components, K.component) {(NAME): K}
+		for NAME, K in kinds if K.capability != _|_ if Cluster.providers.holosAPI.capabilities[K.capability] != _|_ {(NAME): K}
 	}
 }
 
@@ -98,7 +104,11 @@ Provides: {
 #ProvidesKind: {
 	// component is the component that installs the kind's definition, by its
 	// name in the registry. The component adds #ProvidesPatches to its patches.
-	component: string
+	component?: string
+	// capability is for a kind of Kubernetes' own, which no component installs and
+	// which has no definition to label: the capability that hands it over
+	// (providers.holosAPI.capabilities, clusters.cue). Give one of the two.
+	capability?: string
 	// version is the version of the kind that the conditions are for. The API
 	// server converts a write through another version to it.
 	version: =~"^v[0-9]+((alpha|beta)[0-9]+)?$"
@@ -145,6 +155,7 @@ Provides: {
 	if tls == "none" {
 		token: string
 	}
+
 	// secret is the name of the Secret with the login. Without it there is none.
 	secret?: string
 	// values are what an app takes beside the host and the port, by the platform's
@@ -170,7 +181,7 @@ Provides: {
 #ProvidesPatches: {
 	component: string
 	let COMPONENT = component
-	out: [for NAME, K in Provides.kinds if K.component == COMPONENT {
+	out: [for NAME, K in Provides.kinds if K.component != _|_ if K.component == COMPONENT {
 		target: {
 			group:   "apiextensions.k8s.io"
 			version: "v1"

@@ -65,6 +65,16 @@ RequestLog: {
 		userAgent: "%REQ(USER-AGENT)%"
 	}
 
+	// direct is the provider of a waypoint's log for a caller that is not the ingress
+	// Gateway. The line is the same but for source, which is then the address that
+	// called, and not one that the caller wrote into X-Forwarded-For. Only the
+	// Gateway writes there what it saw.
+	direct: "\(name)-direct"
+	directFields: {
+		for K, V in fields if K != "source" {(K): V}
+		source: "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%"
+	}
+
 	// #Logging is a Telemetry's accessLogging. With refusals, it logs a request
 	// that a policy refused and no other: an AuthorizationPolicy's, a
 	// RequestAuthentication's or an external authorization server's. What the
@@ -74,9 +84,23 @@ RequestLog: {
 		out: [{
 			providers: [{"name": name}]
 			if refusals {
-				filter: expression: strings.Join([for R in ["rbac_access_denied", "jwt_authn", "ext_authz"] {"response.code_details.startsWith('\(R)')"}], " || ")
+				filter: expression: Refused
 			}
 		}]
+	}
+	let Refused = strings.Join([for R in ["rbac_access_denied", "jwt_authn", "ext_authz"] {"response.code_details.startsWith('\(R)')"}], " || ")
+
+	// #WaypointLogging is the accessLogging of a waypoint's Telemetry: its refusals,
+	// each once. gateway is the mesh identity of the ingress Gateway, the one caller
+	// whose word for the client's address counts.
+	#WaypointLogging: {
+		gateway: string
+		let Peer = "filter_state['io.istio.peer_principal']"
+		let ByGateway = "'io.istio.peer_principal' in filter_state && \(Peer) == b'spiffe://\(gateway)'"
+		out: [
+			{providers: [{"name": name}], filter: expression: "(\(Refused)) && \(ByGateway)"},
+			{providers: [{"name": direct}], filter: expression: "(\(Refused)) && !(\(ByGateway))"},
+		]
 	}
 
 	// #Answer is the spec of the EnvoyFilter that puts the request's ID in every

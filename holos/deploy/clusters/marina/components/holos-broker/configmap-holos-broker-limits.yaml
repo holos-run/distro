@@ -7,22 +7,22 @@ data:
             "requests.cpu": {
               "default": "2",
               "maximum": "4",
-              "restore": "500m"
+              "restore": "700m"
             },
             "requests.memory": {
               "default": "4Gi",
               "maximum": "16Gi",
-              "restore": "2Gi"
+              "restore": "2304Mi"
             },
             "limits.memory": {
               "default": "8Gi",
               "maximum": "24Gi",
-              "restore": "2Gi"
+              "restore": "4Gi"
             },
             "pods": {
               "default": "20",
               "maximum": "50",
-              "restore": "2"
+              "restore": "4"
             },
             "requests.storage": {
               "default": "60Gi",
@@ -57,6 +57,10 @@ data:
             "count/prometheusrules.monitoring.coreos.com": {
               "default": "5",
               "maximum": "10"
+            },
+            "count/cronjobs.batch": {
+              "default": "5",
+              "maximum": "20"
             }
           }
         }

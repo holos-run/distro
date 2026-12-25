@@ -24,7 +24,8 @@ import (
 //   - instructions are one SKILL.md, with its name and description in the
 //     header, that says how to use it with kubectl.
 //   - resources are the kinds it offers, which are what is limited and
-//     counted. They are custom resources in a project's namespace.
+//     counted. They are custom resources in a project's namespace, or
+//     Kubernetes' own CronJob, and no other kind of Kubernetes.
 //   - lists and forms say how the Holos console shows what a project made with
 //     it, and how a person makes or changes such an object. Each names one of
 //     resources. A path is the names of the fields to one field, with a dot
@@ -51,8 +52,11 @@ import (
 		instructions!: _
 	}
 	resources?: [...{
-		group:    =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
+		group:    "batch" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
 		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+		if group == "batch" {
+			resource: "cronjobs"
+		}
 	}]
 	lists?: [...{
 		group!:    string
@@ -656,6 +660,19 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		tools:        int & >=1 & <=50 | *20
 		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
 	}
+
+	// scheduledJobs.limits are what a project may ask for in a CronJob, on a
+	// cluster that offers scheduled-jobs (components/provides-labels/scheduled-jobs.cue): how many
+	// times in an hour one may start, the seconds that one run may take, and how
+	// many finished runs it keeps of each result. Each start makes a Job and a pod,
+	// which is work for the control plane, so the starts in an hour are the limit
+	// that protects the cluster. How many a project may have is in claimQuota.
+	scheduledJobs: limits: {
+		startsPerHour: int & >=1 & <=60 | *12
+		seconds:       int & >=60 | *21600
+		history:       int & >=1 | *3
+	}
+
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -1870,6 +1887,15 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			// (Substrate.workerPool).
 			gvisorWorkers: int & >=1 | *3
 		}
+		// waypoint is the size of a project's waypoint, the proxy in front of its
+		// Services where a rule needs one (Capabilities.access.waypoint): how many
+		// pods, each on its own node when there are two, and the memory at which one is
+		// stopped, Istio's own figure unless the cluster is small. Twice that memory is
+		// on top of each project's quota.
+		waypoint: {
+			replicas:    int & >=1 | *2
+			memoryLimit: proj.#MemoryQuantity | *"1Gi"
+		}
 		// gvisorWorkerCPU is the CPU limit of each worker of the platform's
 		// gVisor WorkerPool, and of every claim's copy of it
 		// (Substrate.workerPool). A worker reports its pod's limits as its
@@ -1972,6 +1998,11 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			"count/servicemonitors.monitoring.coreos.com": _ | *5
 			"count/podmonitors.monitoring.coreos.com":     _ | *5
 			"count/prometheusrules.monitoring.coreos.com": _ | *5
+			// Only where the cluster offers it, since only there is a CronJob
+			// held to a few starts in an hour (scheduledJobs.limits).
+			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+				"count/cronjobs.batch": _ | *5
+			}
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1990,6 +2021,9 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			"count/servicemonitors.monitoring.coreos.com": _ | *10
 			"count/podmonitors.monitoring.coreos.com":     _ | *10
 			"count/prometheusrules.monitoring.coreos.com": _ | *10
+			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
+				"count/cronjobs.batch": _ | *20
+			}
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2111,20 +2145,30 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 
 // #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota, and the
 // value of its annotation holos.run/restore-room: figures, with the room for
-// one restore on top (#Cluster.claimQuota.restore), each as the API server writes
-// it back.
+// one restore on top (#Cluster.claimQuota.restore), and for the project's waypoint
+// (Capabilities.access.waypoint.room), each as the API server writes it back.
+// waypointRoom is the value of the annotation for the latter.
 #QuotaHard: {
 	figures: {...}
 	restore: {...}
-	let R = restore
+	waypoint: {...}
+	let Rooms = [restore, waypoint]
 	hard: {
 		for K, V in figures {
-			let Own = (#QuotaQuantity & {figure: K, in: V}).out
-			if R[K] == _|_ {(K): (#QuotaCanonical & {figure: K, in: Own}).out}
-			if R[K] != _|_ {(K): (#QuotaCanonical & {figure: K, in: Own + (#QuotaQuantity & {figure: K, in: R[K]}).out}).out}
+			(K): (#QuotaCanonical & {figure: K, in: (#QuotaQuantity & {figure: K, in: V}).out + (#QuotaRoom & {figure: K, rooms: Rooms}).out}).out
 		}
 	}
-	room: strings.Join([for K, V in restore {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")
+	let Text = {of: {...}, out: strings.Join([for K, V in of {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")}
+	room: (Text & {of: restore}).out
+	waypointRoom: (Text & {of: waypoint}).out
+}
+
+// #QuotaRoom is how much of a figure rooms hold together, as #QuotaQuantity's out.
+#QuotaRoom: {
+	figure: string
+	rooms: [...{...}]
+	let F = figure
+	out: list.Sum([for R in rooms if R[F] != _|_ {(#QuotaQuantity & {figure: F, in: R[F]}).out}])
 }
 
 // #RaisedHard is the spec.hard of the ResourceQuota of a project claimed in the
@@ -2139,12 +2183,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	default: {...}
 	max: {...}
 	restore: {...}
-	let R = restore
+	waypoint: {...}
+	let Rooms = [restore, waypoint]
 	hard: {
 		for K, V in default {
 			let D = (#QuotaQuantity & {figure: K, in: V}).out
 			let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
-			let Room = [if R[K] != _|_ {(#QuotaQuantity & {figure: K, in: R[K]}).out}, 0][0]
+			let Room = (#QuotaRoom & {figure: K, rooms: Rooms}).out
 			let Text = [
 				if K == "requests.cpu" {"n % 1000 == 0 ? string(n / 1000) : string(n) + 'm'"},
 				if K == "pods" || strings.HasPrefix(K, "count/") {"string(n)"},
@@ -2466,6 +2511,11 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
+	// Kubernetes' own CronJob (README.md, The CronJobs of the projects), for every
+	// project: each may write one with no step before it.
+	providers: holosAPI: capabilities: "scheduled-jobs": _ScheduledJobs & {
+		contact: "the platform team"
+	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
 	// are tried in, and off by default, so an owner turns them on. agents-first-try is
 	// claimed anew for each try of the instructions, and released after it. tax-assistant has
@@ -2505,7 +2555,7 @@ clusters: marina: {
 					// of the console, so Temporal is tried there too, and so is Argo CD's
 					// sync of a connected repository. It can run no preview
 					// (Capabilities.repositories, projects).
-					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, if list.Contains(["workloads", "databases", "pull-request-previews"], ID) {"hello-two"}, "tax-assistant"]
+					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2550,18 +2600,6 @@ clusters: marina: {
 					sharedIdle: "10m"
 					imagePrefixes: ["ghcr.io/holos-run/"]
 				}
-			}
-		}
-		// For the check of a production project (docs/production.md), and gone after
-		// it. No pull request has the label.
-		previews: projects: "hello-two": check: {
-			repository: "https://github.com/holos-run/production-check"
-			baseBranch: "main"
-			eligible: label: "no-preview"
-			limits: {
-				previews:   1
-				sharedSets: 0
-				imagePrefixes: ["ghcr.io/holos-run/"]
 			}
 		}
 		// Onyx, the product of the AI-native lifecycle demo
@@ -2972,6 +3010,10 @@ clusters: tidepool: {
 			shimGateway:              1
 			gvisorWorkers:            1
 		}
+		waypoint: {
+			replicas:    1
+			memoryLimit: "256Mi"
+		}
 		memoryRequests: {
 			istiod:            "256Mi"
 			ztunnel:           "128Mi"
@@ -2993,14 +3035,8 @@ clusters: tidepool: {
 	// pod that states no requests gets 10m and 32 MiB, and is stopped at
 	// 256 MiB.
 	//
-	// A waypoint does not fit under the limit, nor under the cap: istiod
-	// gives one a 1 GiB memory limit, so a waypoint and a proxy come to
-	// 1152 MiB, and 2176 MiB while the waypoint rolls. A claim with a
-	// waypoint takes max limits.memory raised to 2304Mi or more here and
-	// the claim asking for it, which lets the claim's pods use more than the
-	// worker has spare, and rests the platform on the kubelet evicting the
-	// claim's pods first, which use more than they request; or a lower
-	// waypoint limit in istiod's values.
+	// Where the cluster gives the projects waypoints, what one asks for is on top
+	// of these figures (Capabilities.access.waypoint.room), and not a part of them.
 	claimQuota: {
 		default: {
 			"requests.cpu":                                "1"

@@ -32,6 +32,41 @@ const goodWorker = `{
 	}}
 }`
 
+// withFields is the JSON object base with the fields at the paths of change, whose
+// parts are joined with a slash, set to the JSON there, or taken out when it is empty.
+func withFields(t *testing.T, base string, change map[string]string) any {
+	t.Helper()
+	var spec any
+	if err := json.Unmarshal([]byte(base), &spec); err != nil {
+		t.Fatal(err)
+	}
+	for path, js := range change {
+		at, parts := spec, strings.Split(path, "/")
+		for _, p := range parts[:len(parts)-1] {
+			if l, ok := at.([]any); ok {
+				at = l[0]
+				continue
+			}
+			m := at.(map[string]any)
+			if m[p] == nil {
+				m[p] = map[string]any{}
+			}
+			at = m[p]
+		}
+		m, last := at.(map[string]any), parts[len(parts)-1]
+		if js == "" {
+			delete(m, last)
+			continue
+		}
+		var v any
+		if err := json.Unmarshal([]byte(js), &v); err != nil {
+			t.Fatalf("%s: %v", js, err)
+		}
+		m[last] = v
+	}
+	return spec
+}
+
 // TestWorkerRules loads the rules of what a project may write in a
 // WorkerDeployment (holos/components/temporal-worker-controller/projects.cue) from
 // marina's render into a real API server, beside the kind's definition, and
@@ -67,38 +102,10 @@ func TestWorkerRules(t *testing.T) {
 		s.create(findKind(t, ours, kind, workerPolicy))
 	}
 
-	// of is goodWorker with the fields at the paths of change, whose parts are
-	// joined with a slash, set to the JSON there, or taken out when it is empty.
+	// of is goodWorker with the fields of change (withFields).
 	of := func(change map[string]string) map[string]any {
 		t.Helper()
-		var spec any
-		if err := json.Unmarshal([]byte(goodWorker), &spec); err != nil {
-			t.Fatal(err)
-		}
-		for path, js := range change {
-			at, parts := spec, strings.Split(path, "/")
-			for _, p := range parts[:len(parts)-1] {
-				if l, ok := at.([]any); ok {
-					at = l[0]
-					continue
-				}
-				m := at.(map[string]any)
-				if m[p] == nil {
-					m[p] = map[string]any{}
-				}
-				at = m[p]
-			}
-			m, last := at.(map[string]any), parts[len(parts)-1]
-			if js == "" {
-				delete(m, last)
-				continue
-			}
-			var v any
-			if err := json.Unmarshal([]byte(js), &v); err != nil {
-				t.Fatalf("%s: %v", js, err)
-			}
-			m[last] = v
-		}
+		spec := withFields(t, goodWorker, change)
 		return map[string]any{"apiVersion": "temporal.io/v1alpha1", "kind": "WorkerDeployment",
 			"metadata": map[string]any{"name": "hello", "namespace": "acme"}, "spec": spec}
 	}

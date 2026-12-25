@@ -2549,9 +2549,14 @@ workload's mesh identity is
   read metrics as `Degraded`.
 - `ENABLE_INGRESS_WAYPOINT_ROUTING` is set, Istio 1.31's default stated: a
   gateway sends a request for a Service labeled
-  `istio.io/ingress-use-waypoint` through the Service's waypoint. It was
-  turned on for the platform authenticator, which in the end runs on a Gateway of
-  its own and needs no waypoint, so nothing relies on it yet.
+  `istio.io/ingress-use-waypoint` through the Service's waypoint. The waypoints of
+  the projects rely on it, so that a request from outside meets their rules too
+  ([docs/project-access.md](../docs/project-access.md#the-waypoint-of-a-project)).
+- On a cluster that pins `capabilities.access`, istiod makes each waypoint from
+  the defaults in the chart's `gatewayClasses` (`components/istiod`): two
+  replicas on different nodes, a `PodDisruptionBudget` and the resources of
+  `Capabilities.access.waypoint`. A cluster sets the replicas and the memory limit
+  in `sizing.waypoint`.
 - The mesh configuration lists two extension providers.
   `seabank-authenticator` is ext_authz over gRPC to
   `seabank-authenticator.seabank-authenticator.svc.cluster.local:9000`,
@@ -2754,9 +2759,12 @@ is `hostPort` (Variants, above).
   second Gateway logs every request ([Read the request
   log](../docs/public-names.md#5-read-the-request-log)).
 
-  A waypoint has the same log when a `Telemetry` in its namespace names the
-  provider, with `RequestLog.#Logging`. It has the caller's identity in
-  `caller`. A `Telemetry` for the GatewayClass `istio-waypoint` has no effect on
+  A waypoint has the same log, with the caller's identity in `caller`.
+  `capabilities-access` writes a `Telemetry` for each one, with
+  `RequestLog.#WaypointLogging`. It has two providers with the same fields but for
+  `source`: `request-log` for a call that the ingress Gateway sent, and
+  `request-log-direct` for any other, since a pod can write what it likes into
+  `X-Forwarded-For`. A `Telemetry` for the GatewayClass `istio-waypoint` has no effect on
   1.32.2, and an `EnvoyFilter` for it, with `RequestLog.#Answer`, has.
 - `istio-ingress` is not in ambient: the gateway is its own mesh proxy and
   reaches an ambient workload over HBONE through the workload's ztunnel.
@@ -7522,6 +7530,27 @@ cluster for the projects and for Substrate's egress gateway, and the program `ca
 of the lists and of the owners' approvals. The projects in `outsideHosts.watched` are not held yet: the program
 lists what their pods call. The program's component is the site's own (docs/sites.md).
 
+### The CronJobs of the projects
+
+A project runs a container at set times with Kubernetes' own `CronJob`, on a cluster that offers the
+capability `scheduled-jobs`. marina offers it to every project. The project writes it with `kubectl`, in
+the claim's manifests, or in its own repository. `holos/scheduled-jobs/SKILL.md` has the instructions.
+
+The rules are in `components/provides-labels/scheduled-jobs.cue`, since no component installs the kind:
+
+- The pod obeys the restricted Pod Security Standard. It has requests, a memory limit and a time limit.
+- `concurrencyPolicy` is `Forbid` or `Replace`.
+- One starts at most 12 times in an hour, runs for at most six hours and keeps at most three finished runs of
+  each result. `scheduledJobs.limits` of the cluster (`clusters.cue`) sets the three. The hours do not
+  count: one that runs each minute of one hour in the night is refused too.
+- `count/cronjobs.batch` of `claimQuota` is how many a project may have.
+
+A cluster that does not offer the capability has none of these. There a claim's manifests may hold any
+`CronJob` that the namespace's Pod Security level and quota admit.
+
+The Holos console does not list the `CronJob`s, and the platform broker does not count them. The right to
+list a kind of Kubernetes would also let it read the platform's own.
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -8798,7 +8827,9 @@ kinds.
   `project-pods-stay-in-the-mesh`, from the component `istio-cni`, refuses the
   labels and annotations of `#MeshOptOuts` (`manifests.cue`) on each pod and
   each pod template in a project's namespace, whoever writes it. KRO is exempt,
-  for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in. Read
+  for the pod of a Coder workspace, whose `NetworkPolicy` lets nobody in, and
+  so is the project's own waypoint, which istiod makes
+  ([docs/project-access.md](../docs/project-access.md#the-waypoint-of-a-project)). Read
   the list again when Istio is bumped: `cni/pkg/util/podutil.go` and
   `cni/pkg/nodeagent/net.go` of istio/istio say what a pod can ask for.
 - **A cluster can watch a project first.** Every project of every cluster is
@@ -9175,7 +9206,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | Kind | Group | Why |
 | --- | --- | --- |
 | `Deployment`, `StatefulSet` | `apps` | The workloads |
-| `Job`, `CronJob` | `batch` | Workloads that run to completion |
+| `Job`, `CronJob` | `batch` | Workloads that run to completion. The rules of the capability `scheduled-jobs` hold a `CronJob` on a cluster that offers it (The CronJobs of the projects) |
 | `Service` | core | The workload's address in the cluster: a `ClusterIP`, and nothing that reaches it from outside |
 | `ConfigMap` | core | Its configuration |
 | `ServiceAccount` | core | Its identity, in the mesh too |
@@ -9727,8 +9758,9 @@ keyed as the quota's `spec.hard` is:
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
+| `count/cronjobs.batch`, where the cluster offers `scheduled-jobs` | 5 | 20 | none | none |
 
-The last seven count objects, which no other limit does. An app on Agent
+The last eight count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's
@@ -9767,7 +9799,14 @@ read the figures that the quota had a moment before, so writes at the same momen
 can take some of the room. The quota itself is the bound that always holds. Keep the room as large
 as the largest database that a claim may have.
 
-A claim asks for other figures with `quota`, any of the eight, and gets the
+**Room for a waypoint.** On a cluster that gives the projects waypoints, the quota has
+room for two pods of one as well, on top of both, in the annotation
+`holos.run/waypoint-room`: 200m, 256Mi requested, 2Gi limited and 2 pods on marina. So
+the platform's proxy takes nothing of the project's figures. The same policies keep that
+room while the project has no waypoint or one that starts. Once it runs, its pods are in
+what is in use.
+
+A claim asks for other figures with `quota`, any of these, and gets the
 default for the rest:
 
 ```cue
@@ -9836,17 +9875,12 @@ limit, and one whose request is above it is refused, so state both. A
 resources until it is made again.
 
 tidepool's figures are the gVisor spike's budget for a newcomer's first claim:
-256 MiB requested, 128 MiB for a waypoint's request and 128 MiB for its other
-pods, which `TestTidepoolWorkerMemoryRequests` allows for beside the platform
+256 MiB requested, which `TestTidepoolWorkerMemoryRequests` allows for beside the platform
 on the one worker. Its limit lets the claim's pods use four times that, and
 its cap, 1536 MiB, is about what the 7 GiB worker has left once the platform
-runs, so a claim cannot take the platform's memory. A waypoint does not fit
-under either: istiod limits one to 1 GiB, so a waypoint and a proxy come to
-1152 MiB of limits, and 2176 MiB while the waypoint rolls. A claim that
-brings a waypoint takes tidepool's `max` `limits.memory` raised to `2304Mi` or
-more and the claim asking for it, which lets the claim use more than the
-worker has spare and leaves the platform to the kubelet's eviction of the
-claim's pods, or a lower waypoint limit in istiod's values.
+runs, so a claim cannot take the platform's memory. Its `sizing.waypoint` is one
+replica with a limit of 256 MiB, for the day that tidepool runs
+`capabilities-access`, which it does not yet.
 
 `holos/rendertest`'s `TestClaimPodsFitQuota` adds up, for every claim on every
 cluster, what the render runs in its namespace, at the `LimitRange`'s defaults
