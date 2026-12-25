@@ -19,6 +19,16 @@ spec:
               resources:
                 - clusters
               scope: Namespaced
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - agents
+              scope: Namespaced
         namespaceSelector:
             matchExpressions:
                 - key: holos.run/project

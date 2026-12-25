@@ -67,6 +67,11 @@ Provides: {
 			version:   "v1alpha1"
 			labels: "temporal-worker": {}
 		}
+		"agents.api.kagent.dev": {
+			component: "kagent-crds"
+			version:   "v1alpha3"
+			labels: agent: {}
+		}
 	}
 
 	// taken are those of the kinds that this cluster has: of the components it

@@ -15,7 +15,7 @@ _Agents: {
 	instructions: _ @embed(file=agents/SKILL.md, type=text)
 
 	let Group = "api.kagent.dev"
-	resources: [{group: Group, resource: "agents"}, {group: Group, resource: "agenttemplates"}]
+	resources: [{group: Group, resource: "agents"}, {group: Group, resource: "agenttemplates"}, {group: Group, resource: "harnesses"}]
 
 	lists: [{
 		group:    Group

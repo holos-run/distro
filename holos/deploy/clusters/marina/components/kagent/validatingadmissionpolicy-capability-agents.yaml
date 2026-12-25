@@ -34,13 +34,25 @@ spec:
       - agenttemplates
       - agenttemplates/scale
       scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - harnesses
+      - harnesses/scale
+      scope: Namespaced
   paramKind:
     apiVersion: api.holos.run/v1alpha1
     kind: Capability
   validations:
   - expression: (request.operation == 'UPDATE' && (variables.gone || variables.same
-      || variables.ending || request.userInfo.username in [])) || (variables.project
-      == request.namespace && variables.why == '')
+      || variables.ending || request.userInfo.username in ["system:serviceaccount:capabilities-projects:capabilities-projects"]))
+      || (request.operation == 'CREATE' && request.userInfo.username in ["system:serviceaccount:capabilities-projects:capabilities-projects"])
+      || (variables.project == request.namespace && variables.why == '')
     message: The project cannot use the capability agents on the cluster marina.
     messageExpression: 'variables.project == request.namespace ? ''The project ''
       + variables.project + '' cannot use the capability agents on the cluster marina:

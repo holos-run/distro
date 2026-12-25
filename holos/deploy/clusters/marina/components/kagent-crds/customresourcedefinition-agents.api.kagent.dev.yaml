@@ -4,6 +4,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     controller-gen.kubebuilder.io/version: v0.22.0
+  labels:
+    provides.holos.run/agent: "true"
   name: agents.api.kagent.dev
 spec:
   group: api.kagent.dev
