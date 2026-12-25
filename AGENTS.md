@@ -14,8 +14,8 @@ distro release, under the
 [docsite contract](https://github.com/holos-run/holos.run/blob/main/docs/contract.md). A page publishes when
 its front matter, or an `_index.md` above it, says `docsite: true`
 (`docs/_index.md`); this file and `README.md` never publish. The front matter
-of each page of the foundation in `docs/capabilities/` is generated from
-`holos/capabilities/` by `go generate ./...`. CI's Docs job runs
+of each page of the foundation in `docs/foundation/` is generated from
+`holos/foundation/` by `go generate ./...`. CI's Docs job runs
 `go tool docsite check docs` and fails when `go generate ./...` changes a
 page (`.github/workflows/ci.yaml`). The website itself is in
 holos-run/holos.run.

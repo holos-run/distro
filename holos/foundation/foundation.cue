@@ -1,12 +1,12 @@
-package capabilities
+package foundation
 
-// The launch set (Holos_Run_Website, capabilities-in-cue): six capabilities
-// under the verbs, a planned one under each verb nothing serves yet, and the
+// The launch set (Holos_Run_Website, capabilities-in-cue): six parts under
+// the verbs, a planned one under each verb nothing serves yet, and the
 // platform group for the two that fit no verb. The components are directories
 // under components/, as the registry knows them. A vendor is named only where
 // it publicly sells a commercial layer on one of the projects, with the page
 // of that offer. The outcome is one line; each page's prose is in
-// docs/capabilities/<slug>.md.
+// docs/foundation/<slug>.md.
 order: [
 	"identity",
 	"certificates-and-trust",
@@ -20,7 +20,7 @@ order: [
 	"durable-workflows",
 ]
 
-capability: identity: {
+part: identity: {
 	name:    "Identity for people and agents"
 	group:   "secure"
 	outcome: "People sign in through one identity provider that federates to your existing enterprise SSO provider, so no users are migrated. Product engineering and platform teams keep authorization and RBAC, with their groups in git and enforced at the Kubernetes API; security teams keep authentication and can revoke credentials quickly. Agents and workloads carry identities of their own."
@@ -49,7 +49,7 @@ capability: identity: {
 	}]
 }
 
-capability: "certificates-and-trust": {
+part: "certificates-and-trust": {
 	name:    "Certificates and trust"
 	group:   "secure"
 	outcome: "Every workload gets certificates from a private authority, issued under policy, with the trust bundle in every namespace. Holos builds on industry standards, such as X.509, TLS 1.3, SPIFFE, OIDC and JWT, and invents no encryption or signature algorithm of its own."
@@ -67,7 +67,7 @@ capability: "certificates-and-trust": {
 	]
 }
 
-capability: secrets: {
+part: secrets: {
 	name:    "Secrets"
 	group:   "secure"
 	outcome: "Platform secrets are made in one place and copied to the workloads that need them, never written to git."
@@ -82,7 +82,7 @@ capability: secrets: {
 	]
 }
 
-capability: "zero-trust-network": {
+part: "zero-trust-network": {
 	name:    "Zero-trust network"
 	group:   "contain"
 	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at waypoints and gateways, for a defense in depth security posture that can evolve rapidly to keep pace with the innovation across the industry today and in the coming years."
@@ -109,7 +109,7 @@ capability: "zero-trust-network": {
 	}]
 }
 
-capability: "agent-and-mcp-control": {
+part: "agent-and-mcp-control": {
 	name:    "Agent and MCP control"
 	group:   "control"
 	outcome: "Agents run in sandboxes, and the MCP tools they call sit behind a proxy that checks who is calling and what they may do. Holos incorporates the cross vendor Agent Substrate project for robust sandboxing."
@@ -149,7 +149,7 @@ capability: "agent-and-mcp-control": {
 	]
 }
 
-capability: "signed-and-governed-delivery": {
+part: "signed-and-governed-delivery": {
 	name:    "Signed and governed delivery"
 	group:   "control"
 	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are stored in a registry inside the platform."
@@ -182,7 +182,7 @@ capability: "signed-and-governed-delivery": {
 	]
 }
 
-capability: monitoring: {
+part: monitoring: {
 	name:    "Monitoring"
 	group:   "monitor"
 	outcome: "Holos offers a robust configuration layer that lets your existing SRE, platform and product teams add the dashboards and alerts they need most."
@@ -203,14 +203,14 @@ capability: monitoring: {
 	]
 }
 
-capability: "controls-and-evidence": {
+part: "controls-and-evidence": {
 	name:    "Controls contract and evidence"
 	group:   "evaluate"
 	outcome: "Planned: a contract stating each control the platform claims, and one schema for the evidence that it holds."
 	planned: true
 }
 
-capability: "developer-delivery": {
+part: "developer-delivery": {
 	name:    "Developer delivery"
 	group:   "platform"
 	outcome: "A developer publishes a site or runs a workload in their own project, with one call, inside the platform's guard rails."
@@ -223,7 +223,7 @@ capability: "developer-delivery": {
 	]
 }
 
-capability: "durable-workflows": {
+part: "durable-workflows": {
 	name:    "Durable workflows"
 	group:   "platform"
 	outcome: "Teams run long-lived workflows that survive restarts, with each team's namespace and workers kept apart."
