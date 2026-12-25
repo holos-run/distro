@@ -80,8 +80,8 @@ A second policy, `outside-hosts-networkpolicies`, refuses a project's `NetworkPo
 has no `to`, or whose `ipBlock` is not in the networks of the cluster's pods and Services. KRO and Substrate's controller may
 write one, since those are the platform's own.
 
-These rules are about what an object says. They do not stop the traffic of a pod that names no host in an
-object. These are not held either:
+These rules are about what an object says. [The pods themselves](#the-pods-themselves) are held by others, on a
+cluster that has them. These are not held:
 
 - the images that a pod runs, and a skill or a plugin that comes from an image registry
 - the kinds of External Secrets
@@ -134,12 +134,113 @@ name. An owner cannot approve:
 Tell the owners what an approval means: the app can then send any of its data to the host, and nothing here reads
 what it sends. The console says so before an owner approves.
 
-An approval of the kind `Pod` names the pods with that value of the label `app.kubernetes.io/name`. No rule here
-reads it, since a pod names no host.
+An approval of the kind `Pod` names the pods with that value of the label `app.kubernetes.io/name`. It counts on a
+cluster that holds [the pods themselves](#the-pods-themselves), and opens nothing on another.
 
-An approval that is taken back stops nothing that runs, as a shorter list does not. The next change of the object
-is refused. [The hosts that the project's owners approved](platform-broker.md#the-hosts-that-the-projects-owners-approved)
+An approval for an object that is taken back stops nothing that runs, as a shorter list does not. The next change of
+the object is refused. One of the kind `Pod` closes the host at once. [The hosts that the project's owners approved](platform-broker.md#the-hosts-that-the-projects-owners-approved)
 says how the broker writes and records them.
+
+## The pods themselves
+
+A pod can call a host that no object names. On a cluster that sets `pins.capabilities.hosts`, policies of Cilium
+hold the pods of each project to the same lists and approvals.
+
+| What | Written by | What it does |
+| --- | --- | --- |
+| `outside-hosts-hold`, a `CiliumClusterwideNetworkPolicy` | Git | Closes the way out of the cluster for the pods of the projects |
+| `outside-hosts-watch` | Git | Shows the names that the pods of the watched projects look up, and closes nothing |
+| `outside-hosts-gateway` | Git | The same as one of the two, for Substrate's egress gateway |
+| `outside-hosts`, a `CiliumNetworkPolicy` in each project and in `ate-system` | `capabilities-hosts` | Opens the hosts of the lists and of the approvals |
+
+Git closes and the program opens. So a new project is held from its first moment, and also while the program is
+down. A project that has to keep a host needs it in a list or in an approval.
+
+- **Everything in the cluster stays open**: its DNS, the model gateway, Temporal, the databases, the stores, the
+  collector and the API server.
+- **A host is open with TLS on port 443 alone.** The pod must look up the name, call the address that it got, and
+  say the same name in the handshake. Another host behind the same address stays closed.
+- **A name that is not open is not looked up.** The cluster's DNS refuses it, and the pod gets no address.
+- **An approval of the kind `Pod`** opens its host for the pods with that value of the label
+  `app.kubernetes.io/name`, and not for the pods beside them. It counts within seconds.
+- **An approval that is taken back, and a new deny, close the host.** The calls that are open stop too. A change of
+  the lists takes about two minutes after Argo CD wrote it.
+- **An entry with a `*` that a deny takes a part of** stays closed as a whole, for the pods. The log of the program
+  names it. Write the hosts one by one.
+- **The egress gateway** gets the hosts of all projects together, on each port. It holds each actor to the actor's own
+  policy itself.
+
+### Pods that only network policies open
+
+Policies add up: what one opens, no other can close. The hold opens everything in the cluster, so a project's
+`NetworkPolicy` that lets a pod call less than that does not work on a pod that is held.
+
+Put the label `holos.run/network-policies-only: "true"` on such a pod. Then the hold opens nothing for it, and the
+`NetworkPolicy` says all that it can call. The label opens nothing by itself, so nobody gets round the hold with it.
+The workers of Substrate and the workspaces of Coder are held in the same way, by their own labels
+(`OutsideHosts.network.ownPolicies`).
+
+A `NetworkPolicy` that opens a way out by address stays open for its pods. The policy above refuses a new one from a
+project, but not the ones that KRO and Substrate's controller write. A `NetworkPolicy` that opens port 53 lets
+its pods look up every name, and opens no way to it.
+
+### What the pods call
+
+The program reads the flow log of Cilium, and writes what it saw in the `ConfigMap` `outside-hosts` of each project:
+
+```sh
+kubectl -n <project> get configmap outside-hosts -o jsonpath='{.data.message}{"\n"}{.data.hosts\.json}'
+```
+
+- `open` has the hosts that are open, and `used` those that the pods called, with the app, the last pod and the last
+  day. An entry with `open: false` is closed, or will be when the project is held. It stays for 45 days.
+- An entry without a `port` is a name that the DNS refused.
+- `networkPoliciesThatOpenAWayOut` and `networkPoliciesThatHoldLess` are the two cases of the section above.
+- The program logs the first call of each host with `holos.project`, so the log store has the list of all projects.
+  A call at a time when the program was down for long is not in the list.
+
+### Hold a project
+
+A project in `outsideHosts.watched` of `holos/clusters.cue` is not held yet. A project that is not there is. List every
+project that exists when you first set the pin, and set `watchedGateway: true`. Then, for each project:
+
+1. Wait until the jobs that run once a week have run, and read the `ConfigMap`.
+2. For each entry with `open: false`, allow the host, or ask an owner of the project to approve it for the app. Send
+   them the `message` of the `ConfigMap`, which says how.
+3. Look for a `NetworkPolicy` in `networkPoliciesThatHoldLess`, and put the label on its pods.
+4. Take the project off the list, render, review and merge. Argo CD changes the policies, and no pod restarts.
+5. Read the `ConfigMap` again after a day. To undo it, put the project back on the list.
+
+Take the gateway off with the last project: it has the hosts of them all.
+
+### Take the policies away at once
+
+The lookups of these pods, the watched ones too, go through the DNS proxy of Cilium. If names fail or are slow for
+them, take the policies away. Argo CD puts back what you delete, so pause it first. **This opens every host for
+every project** until you put the policies back.
+
+```sh
+for a in argocd-apps outside-hosts capabilities; do
+  kubectl -n argocd patch applications.argoproj.io $a --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+done
+kubectl -n capabilities-hosts scale deployment capabilities-hosts --replicas=0
+kubectl -n capabilities-hosts wait --for=delete pod -l app=capabilities-hosts --timeout=60s
+kubectl delete ciliumclusterwidenetworkpolicies.cilium.io --ignore-not-found \
+  outside-hosts-hold outside-hosts-watch outside-hosts-gateway
+kubectl delete ciliumnetworkpolicies.cilium.io -A --field-selector metadata.name=outside-hosts
+```
+
+The program's own policies have rules for DNS too, so delete them with the others, and stop the program first, since
+it writes them again. No pod has to restart. A promotion or a sync of `argocd-apps` in this time puts it all back.
+
+To put the policies back, or to keep them away, change `pins.capabilities.hosts` or the lists in Git first. Then turn
+the automation on again on `argocd-apps`, which gives the other two theirs with its next sync:
+
+```sh
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+  "spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}},
+  "operation":{"sync":{"prune":true,"syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
+```
 
 ## Add a kind that names a host
 

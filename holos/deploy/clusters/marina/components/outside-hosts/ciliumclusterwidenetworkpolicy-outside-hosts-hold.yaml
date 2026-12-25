@@ -1,0 +1,101 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+    name: outside-hosts-hold
+specs:
+    - description: Closes the way out of the cluster for the pods of the projects
+      egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: ANY
+              rules:
+                dns:
+                    - matchPattern: '**.cluster.local'
+                    - matchPattern: '**.marina.bank.internal'
+                    - matchPattern: upload.marina.aavis.dev
+                    - matchPattern: keycloak.marina.aavis.dev
+                    - matchPattern: holos-api.marina.aavis.dev
+        - toEntities:
+            - cluster
+      endpointSelector:
+        matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.labels.holos.run/project
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - capability-lab
+                - choria
+                - hello-two
+                - m10-seed
+                - practice-manager
+                - static-site-testing
+                - tax-assistant
+            - key: ate.dev/worker-pool
+              operator: DoesNotExist
+            - key: holos.run/network-policies-only
+              operator: DoesNotExist
+            - key: workspaces.holos.run/workspace
+              operator: DoesNotExist
+    - description: Leaves the pods with the label ate.dev/worker-pool to the NetworkPolicies of their namespace
+      egress:
+        - {}
+      endpointSelector:
+        matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.labels.holos.run/project
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - capability-lab
+                - choria
+                - hello-two
+                - m10-seed
+                - practice-manager
+                - static-site-testing
+                - tax-assistant
+            - key: ate.dev/worker-pool
+              operator: Exists
+    - description: Leaves the pods with the label holos.run/network-policies-only to the NetworkPolicies of their namespace
+      egress:
+        - {}
+      endpointSelector:
+        matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.labels.holos.run/project
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - capability-lab
+                - choria
+                - hello-two
+                - m10-seed
+                - practice-manager
+                - static-site-testing
+                - tax-assistant
+            - key: holos.run/network-policies-only
+              operator: Exists
+    - description: Leaves the pods with the label workspaces.holos.run/workspace to the NetworkPolicies of their namespace
+      egress:
+        - {}
+      endpointSelector:
+        matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.labels.holos.run/project
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - capability-lab
+                - choria
+                - hello-two
+                - m10-seed
+                - practice-manager
+                - static-site-testing
+                - tax-assistant
+            - key: workspaces.holos.run/workspace
+              operator: Exists
