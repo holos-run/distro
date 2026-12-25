@@ -7,7 +7,7 @@ metadata:
 spec:
     failurePolicy: Fail
     matchConditions:
-        - expression: '!(object.metadata.?annotations[?''holos.run/enabled-capabilities''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/enabled-capabilities'']) && object.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision'']) && object.metadata.?annotations[?''holos.run/approved-hosts''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/approved-hosts'']))'
+        - expression: '!(object.metadata.?annotations[?''holos.run/enabled-capabilities''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/enabled-capabilities'']) && object.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''console.holos.run/enabled-capabilities-revision'']) && object.metadata.?annotations[?''holos.run/approved-hosts''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/approved-hosts'']) && object.metadata.?annotations[?''holos.run/approved-paths''] == (request.operation == ''CREATE'' ? optional.none() : oldObject.metadata.?annotations[?''holos.run/approved-paths'']))'
           name: changed
     matchConstraints:
         resourceRules:

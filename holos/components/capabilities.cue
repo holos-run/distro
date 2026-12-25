@@ -615,7 +615,18 @@ Capabilities: {
 		}
 		limits:         Cluster.capabilities.limits
 		models:         Cluster.capabilities.models
-		programIssuers: Cluster.capabilities.programIssuers
+
+		// programPaths is what the gate and the platform broker read of the paths that
+		// programs call (#ProgramPaths): the broker what no owner can approve, and the
+		// gate all of it. The two read the same text.
+		programPaths: {
+			let P = Cluster.capabilities.programPaths
+			kinds: ["Workload"]
+			issuers: [for URL in P.issuers {url: URL}]
+			allow:     P.allow
+			deny:      P.deny
+			addresses: P.addresses
+		}
 	}
 
 	// forms are the plural names of the kinds that a person can make or change

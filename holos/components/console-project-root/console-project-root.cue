@@ -135,6 +135,9 @@ _Resources: #Resources & {
 					// platform broker writes, and none on create. The
 					// Namespace carries them as an annotation.
 					(R.approvedHosts.field): #"[]string | maxItems=\#(R.approvedHosts.max) description="The hosts outside the cluster that the project's owners approved, each for one app or agent as kind/name/host, sorted, each once: set by the platform broker alone, from the console.""#
+					// The paths of its apps that the project's owners opened to
+					// programs (ProjectRoot.approvedPaths), as the hosts are.
+					if R.approvedPaths.enabled {(R.approvedPaths.field): #"[]string | maxItems=\#(R.approvedPaths.max) description="The paths of its apps that the project's owners opened to programs, each as kind/name/path, a space, the way that a caller proves who it is, and what the way needs, sorted, each once: set by the platform broker alone, from the console.""#}
 					// The limits that the project's owners raised
 					// (ProjectRoot.limits), which only the platform broker
 					// writes, and none on create.
@@ -199,6 +202,10 @@ _Resources: #Resources & {
 								// The hosts its owners approved, for the policy
 								// outside-hosts.
 								(R.approvedHosts.annotation): "${schema.spec.?\(R.approvedHosts.field).orValue([]).join(',')}"
+
+								// The paths its owners opened to programs, for
+								// the gate of the workloads.
+								if R.approvedPaths.enabled {(R.approvedPaths.annotation): "${schema.spec.?\(R.approvedPaths.field).orValue([]).join(',')}"}
 
 								// What makes it production (Production): what Git
 								// says, or else the root. Empty for one that is not.
@@ -1066,7 +1073,8 @@ _Resources: #Resources & {
 	//     viewers and ownersRevision, its name and description
 	//     (ProjectRoot.details), what its owners enabled
 	//     (ProjectRoot.enabledCapabilities), the hosts they approved
-	//     (ProjectRoot.approvedHosts), the limits they raised
+	//     (ProjectRoot.approvedHosts), the paths they opened
+	//     (ProjectRoot.approvedPaths), the limits they raised
 	//     (ProjectRoot.limits), what makes it production, once
 	//     (Production.field), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
@@ -1080,7 +1088,7 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     name or description, no enabled capability, no approved host, no
+	//     name or description, no enabled capability, no approved host or path, no
 	//     raised limit, no release field, no finalizer, no owner reference and none of KRO's
 	//     labels or
 	//     annotations.
@@ -1098,7 +1106,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, R.limits.field, if Production.enabled {Production.field}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, R.limits.field, if Production.enabled {Production.field}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1237,6 +1245,13 @@ _Resources: #Resources & {
 				expression:        "!variables.write || \(Approved).all(h, h.matches('\(R.approvedHosts.pattern)'))"
 				message:           "Each approved host of a \(R.kind) is a kind, a name and a host."
 				messageExpression: "'The approved host ' + \(Approved).filter(h, !h.matches('\(R.approvedHosts.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a host, with / between them.'"
+				reason:            "Invalid"
+			},
+			if R.approvedPaths.enabled {
+				let Opened = "object.spec.?\(R.approvedPaths.field).orValue([])"
+				expression:        "!variables.write || \(Opened).all(h, h.matches('\(R.approvedPaths.pattern)'))"
+				message:           "Each approved path of a \(R.kind) is an app, a path and a way."
+				messageExpression: "'The approved path ' + \(Opened).filter(h, !h.matches('\(R.approvedPaths.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a path, with a way after them.'"
 				reason:            "Invalid"
 			},
 			{
