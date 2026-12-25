@@ -7,7 +7,7 @@ metadata:
 spec:
     failurePolicy: Fail
     matchConditions:
-        - expression: '!request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])'
+        - expression: '!request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"]) || ["api.holos.run/client","delegated.holos.run/project","delegated.holos.run/kind","delegated.holos.run/name","delegated.holos.run/request-id"].exists(k, k in request.userInfo.?extra.orValue({}))'
           name: not-the-platform-team
         - expression: '!request.userInfo.username.startsWith(''system:node:'') && !(request.userInfo.username in [''system:apiserver'', ''system:kube-controller-manager'', ''system:kube-scheduler''])'
           name: not-the-cluster

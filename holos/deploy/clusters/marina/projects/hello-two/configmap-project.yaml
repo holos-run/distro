@@ -3,9 +3,7 @@ data:
     name: hello-two
     ownerAccess: admin
     ownerGroup: /projects/hello-two/roles/owner
-    owners: |-
-        jeff@bank.internal
-        joe-member@aavis.dev
+    owners: jeff@bank.internal
 kind: ConfigMap
 metadata:
     labels:

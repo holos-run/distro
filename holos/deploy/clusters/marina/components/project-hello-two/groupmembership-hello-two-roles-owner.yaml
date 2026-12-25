@@ -13,4 +13,3 @@ spec:
         namespace: keycloak
     members:
         - email: jeff@bank.internal
-        - email: joe-member@aavis.dev
