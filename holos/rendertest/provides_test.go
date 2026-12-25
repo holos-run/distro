@@ -325,8 +325,8 @@ func TestProvidesConnect(t *testing.T) {
 	}
 	var kinds map[string]struct {
 		Connect *struct {
-			Kind, Ready, Host, Port, Secret string
-			Values                          map[string]struct{ Expr, Key, Secret string }
+			Kind, Ready, Host, Port, Secret, Suffix, TLS, Token string
+			Values                                              map[string]struct{ Expr, Key, Secret string }
 		}
 	}
 	if err := json.Unmarshal(out, &kinds); err != nil {
@@ -359,7 +359,7 @@ func TestProvidesConnect(t *testing.T) {
 			t.Errorf("%s: a workload names the kind %s alone, and there is another", name, c.Kind)
 		}
 		taken[c.Kind] = true
-		exprs := []string{c.Ready, c.Host, c.Port, c.Secret}
+		exprs := []string{c.Ready, c.Host, c.Port, c.Secret, c.Token}
 		for _, v := range c.Values {
 			exprs = append(exprs, v.Expr, v.Secret)
 		}
@@ -406,6 +406,17 @@ func TestProvidesConnect(t *testing.T) {
 	} {
 		if got := read(r.spec, r.status); got != r.want {
 			t.Errorf("%s: %s; want %s", r.what, got, r.want)
+		}
+	}
+	// The server of a TemporalNamespace has no TLS and takes the app's token.
+	if k := kinds["temporalnamespaces.capabilities.holos.run"].Connect; k == nil || k.TLS != "none" || k.Suffix != ".svc.cluster.local" || k.Secret != "" {
+		t.Errorf("how to connect to a TemporalNamespace: %+v", k)
+	} else {
+		status := map[string]any{"state": "Ready", "audience": "temporal-test", "connection": map[string]any{"host": "a.b.svc.cluster.local", "port": 7233}}
+		for e, want := range map[string]string{k.Ready: "true", k.Host: "a.b.svc.cluster.local", k.Port: "7233", k.Token: "temporal-test"} {
+			if v, _, err := compile(e).Eval(map[string]any{"object": map[string]any{"status": status}}); err != nil || fmt.Sprint(v.Value()) != want {
+				t.Errorf("%s: %v, %v; want %s", e, v, err, want)
+			}
 		}
 	}
 	for key, want := range map[string]string{"username": "username", "password": "password", "ca.crt": "ca.crt"} {
