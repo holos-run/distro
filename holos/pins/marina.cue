@@ -138,11 +138,12 @@ pins: marina: {
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, and which limits
-	// they raised, up to claimQuota.max, and sends the console only what its
+	// they raised, up to claimQuota.max, deletes one object of a capability
+	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.30.0"
-		digest:  "sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7"
+		version: "0.31.0"
+		digest:  "sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -301,6 +302,7 @@ pins: marina: {
 	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
 	// which needs that commit's config/. From f8e49ef its connector takes the
 	// CronJob's name; config/ did not change.
+	// From 0adbf7f it takes the record of a delete for a static site.
 	holosAPI: {
 		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
@@ -309,8 +311,9 @@ pins: marina: {
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "f8e49ef"
-		digest:        "sha256:d4e16b54c8339f66f67cd8d565a9ab66f88c0b4ccca5f154defd94694b705cdd"
+		deletes:       true
+		version:       "0adbf7f"
+		digest:        "sha256:a52adcd243cdec239add9efdc421458506a63365811bff359ba80c17bb82393a"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
