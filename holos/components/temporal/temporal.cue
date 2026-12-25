@@ -206,6 +206,13 @@ let Values = {
 		dynamicConfig: {
 			"system.enableDeploymentVersions": [{value: true}]
 			"frontend.workerVersioningWorkflowAPIs": [{value: true}]
+			// On an instance for projects, who started, signalled or ended a workflow
+			// is in its history, as the frontend knew them by their token: an app by
+			// its actor, and a worker by its ServiceAccount. No caller can set it.
+			// The server's log has each such call too (images/temporal-server/audit.go).
+			if K.projects {
+				"frontend.enablePrincipalPropagation": [{value: true}]
+			}
 		}
 
 		// Each service with its own ServiceAccount, the mesh identity the
