@@ -111,7 +111,7 @@ kind: RemoteMCPServer
 metadata: {name: payments, namespace: my-project}
 spec:
   description: The payments of the shop
-  url: https://mcp.example.com/mcp
+  url: https://<the host>/mcp
   headersFrom:
     - name: X-API-Key
       valueFrom: {type: Secret, name: payments-key, key: key}

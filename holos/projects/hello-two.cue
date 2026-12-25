@@ -10,6 +10,8 @@ package projects
 projects: "hello-two": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "jeff@bank.internal": _
+	// For the check of the backups of a production project, and gone after it.
+	production: platform: true
 	route: {
 		host:    "web"
 		service: "web"

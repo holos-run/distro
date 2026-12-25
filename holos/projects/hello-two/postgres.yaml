@@ -1,0 +1,11 @@
+# For the check of the backups of a production project (docs/production.md), and gone
+# after it.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: backup-check
+spec:
+  instances: 1
+  enablePDB: false
+  storage:
+    size: 1Gi

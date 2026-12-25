@@ -108,7 +108,7 @@ platform. Write one that you guess, and the refusal says the right `resourceUrl`
     policies:
       - |
         permit(principal, action == Action::"call_tool", resource == Tool::"echo")
-        when { principal has claim_email && principal.claim_email == "ana@example.com" };
+        when { principal has claim_email && principal.claim_email == "<the person's email>" };
 ```
 
 The address works a minute after the server is ready. A person adds it to Claude Code, and

@@ -1,0 +1,59 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: project-backups
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: '!(''kro.run/owned'' in object.metadata.?labels.orValue({}))'
+    name: written-by-a-project
+  matchConstraints:
+    matchPolicy: Equivalent
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - clusters
+      scope: Namespaced
+  mutations:
+  - jsonPatch:
+      expression: '(variables.wanted && !variables.right ? [JSONPatch{op: ''add'',
+        path: ''/spec/plugins'', value: [{''name'': dyn(''barman-cloud.cloudnative-pg.io''),
+        ''enabled'': dyn(true), ''isWALArchiver'': dyn(true), ''parameters'': dyn({''barmanObjectName'':
+        variables.name + ''-backup'', ''serverName'': variables.name})}]}] : []) +
+        (!variables.production && variables.had && size(variables.plugins) > 0 &&
+        variables.plugins.all(p, p.name == ''barman-cloud.cloudnative-pg.io'') ? [JSONPatch{op:
+        ''remove'', path: ''/spec/plugins''}] : [])'
+    patchType: JSONPatch
+  reinvocationPolicy: IfNeeded
+  variables:
+  - expression: namespaceObject.metadata.?labels[?'holos.run/project'].orValue('')
+      == request.namespace && namespaceObject.metadata.?labels[?'holos.run/production'].orValue('')
+      == 'true'
+    name: production
+  - expression: string(object.metadata.?name.orValue(''))
+    name: name
+  - expression: object.spec.?plugins.orValue([])
+    name: plugins
+  - expression: request.operation == 'UPDATE' && oldObject.spec.?plugins.orValue([]).exists(p,
+      p.name == 'barman-cloud.cloudnative-pg.io')
+    name: had
+  - expression: variables.production && (request.operation == 'CREATE' || variables.had
+      || request.userInfo.username == 'system:serviceaccount:capabilities-backups:capabilities-backups')
+    name: wanted
+  - expression: 'size(variables.plugins) == 1 && variables.plugins.all(p, p.name ==
+      ''barman-cloud.cloudnative-pg.io'' && p.?enabled.orValue(true) && p.?isWALArchiver.orValue(false)
+      && p.?parameters.orValue({}) == {''barmanObjectName'': variables.name + ''-backup'',
+      ''serverName'': variables.name})'
+    name: right

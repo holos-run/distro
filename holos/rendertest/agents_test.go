@@ -236,7 +236,9 @@ func TestAgentRules(t *testing.T) {
 		{"no check of the certificate", `{"url":"https://mcp.example.com/mcp","tls":{"disableVerify":true}}`, []string{"spec.tls.disableVerify"}},
 		{"open to other projects", `{"url":"https://mcp.example.com/mcp","allowedNamespaces":{"from":"All"}}`, []string{"spec.allowedNamespaces.from"}},
 	} {
-		t.Run(c.name, func(t *testing.T) { refused(t, kagentObject(t, "RemoteMCPServer", "new", `{"description":"d",`+c.spec[1:]), c.want) })
+		t.Run(c.name, func(t *testing.T) {
+			refused(t, kagentObject(t, "RemoteMCPServer", "new", `{"description":"d",`+c.spec[1:]), c.want)
+		})
 	}
 
 	// The platform's own are the guard's to hold: Argo CD and the program that sets

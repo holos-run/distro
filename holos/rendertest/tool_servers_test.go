@@ -123,7 +123,7 @@ func TestToolServerRules(t *testing.T) {
 		"no sign-in":                 {map[string]string{"spec/oidcConfigRef": ""}, "spec.oidcConfigRef"},
 		"a sign-in of its own":       {map[string]string{"spec/oidcConfigRef/name": `"mine"`}, "spec.oidcConfigRef.name"},
 		"no policy":                  {map[string]string{"spec/authzConfigRef": ""}, "spec.authzConfigRef"},
-		"a policy in it":             {map[string]string{"spec/authzConfig": `{"type":"inline","inline":{"policies":["permit(principal,action,resource);"]}}`}, "take out spec.authzConfig"},
+		"a policy in it":             {map[string]string{"spec/authzConfigRef": "", "spec/authzConfig": `{"type":"inline","inline":{"policies":["permit(principal,action,resource);"]}}`}, "take out spec.authzConfig"},
 		"the audience of another":    {map[string]string{"spec/oidcConfigRef/audience": `"orders.other"`}, "<the name of the MCPServer>.<the project>"},
 		"people with another's":      {map[string]string{"spec/oidcConfigRef": strings.ReplaceAll(people, "tool-servers-acme", "tool-servers-other")}, "the audience tool-servers-<the project>"},
 		"people at another address":  {map[string]string{"spec/oidcConfigRef": strings.ReplaceAll(people, "projects/acme", "projects/other")}, "https://" + host + "/projects/<the project>/<the name of the MCPServer>/mcp"},
