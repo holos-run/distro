@@ -307,7 +307,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "8597f47f95dede74b3bb289bed6580324158a4c3"
+		config:  "3829c17caa739957a436f9180c04822cff5fc86b"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -318,9 +318,11 @@ pins: marina: {
 		// from 2b45b89 it reads how to connect to the kinds of others
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
+		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
+		// older one does not start with a map that has it.
 		controller: {
-			version: "8597f47"
-			digest:  "sha256:0ec4795a6e3dba6eb2e9433de9d2151947cbcf0d0d41247f9a1b23631d9a0671"
+			version: "3829c17"
+			digest:  "sha256:9ed3739a2bffe54cb6645266d666a04ec629492f09030003e877e34c0ba871c5"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
@@ -457,10 +459,10 @@ pins: marina: {
 	temporalTest: {
 		chart:   "1.8.0"
 		version: "1.33.0"
-		server:  "1.33.0-holos.1"
+		server:  "1.33.0-holos.2"
 		ui:      "2.58.1"
 		digests: {
-			server:     "sha256:d0c45e10c90aa6ca7d0e204678a9631ba3d2c0ccbbb26fafd23f9c6afea04b83"
+			server:     "sha256:5e2115ee1d6db9cb24185e8d87104eaa180347a0196c68da96052765ff45cc50"
 			adminTools: "sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f"
 			ui:         "sha256:ac3c13eddb4547d830991bb5eee93a5d97140134522b7297fdb2be1fe25ef925"
 		}
