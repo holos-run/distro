@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+    labels:
+        app.kubernetes.io/component: ages
+        app.kubernetes.io/name: clair
+    name: clair-db-metrics
+    namespace: clair
+spec:
+    ports:
+        - name: metrics
+          port: 9187
+          targetPort: metrics
+    selector:
+        cnpg.io/cluster: clair-db
+        cnpg.io/podRole: instance
