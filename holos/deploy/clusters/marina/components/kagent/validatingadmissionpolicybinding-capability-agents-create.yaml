@@ -38,6 +38,15 @@ spec:
       resources:
       - harnesses
       scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      resources:
+      - remotemcpservers
+      scope: Namespaced
   paramRef:
     name: agents
     namespace: holos-api

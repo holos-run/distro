@@ -37,6 +37,11 @@ _OwnerRules: {
 	let Offer = Cluster.providers.holosAPI.capabilities[R.capability]
 	let MANAGED = "app.kubernetes.io/managed-by"
 
+	// Makers are the programs that write the platform's own policies in a project:
+	// KRO, capabilities-access, and capabilities-projects for the tool servers
+	// (components/toolhive.cue).
+	let Makers = [KRO.username, A.user, if ToolHive.projects.enabled {Capabilities.projects.user}]
+
 	// Own is the CEL of whether the platform writes one of its own: Argo CD for the
 	// platform's Application of the claim, whose name it puts in the object itself, or a
 	// holder of the cluster's break-glass credential. KRO and the program are makers.
@@ -132,7 +137,7 @@ _OwnerRules: {
 				message:    "spec.rules[].when[].key may only be request.headers[<name>]: write a caller in from, and a path, a method or a port in to"
 			},
 		]
-		exempt: [KRO.username, A.user]
+		exempt: Makers
 		own: (Own & {in: "object"}).out
 	}
 
@@ -147,7 +152,7 @@ _OwnerRules: {
 			resources: [{group: R.group, resource: R.resource}]
 			"rules": "\(R.resource).\(R.group)": rules
 			editors: false
-			makers: [KRO.username, A.user]
+			makers: Makers
 			own: (Own & {in: "object"}).out
 		}).out
 
@@ -187,7 +192,7 @@ _OwnerRules: {
 						expression: "object != null || oldObject != null"
 					}, {
 						name:       "not-the-platforms-own"
-						expression: "!(request.userInfo.username in \(json.Marshal([KRO.username, A.user]))) && !(object == null ? (\((Own & {in: "oldObject"}).out)) : (\((Own & {in: "object"}).out)))"
+						expression: "!(request.userInfo.username in \(json.Marshal(Makers))) && !(object == null ? (\((Own & {in: "oldObject"}).out)) : (\((Own & {in: "object"}).out)))"
 					}, {
 						name:       "not-the-platform-team"
 						expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(DelegatedWrites.deleters)))"

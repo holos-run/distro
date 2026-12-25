@@ -50,6 +50,16 @@ spec:
                 - agents
               scope: Namespaced
             - apiGroups:
+                - toolhive.stacklok.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - mcpservers
+              scope: Namespaced
+            - apiGroups:
                 - batch
               apiVersions:
                 - '*'

@@ -79,6 +79,10 @@ import (
 //     model it uses. The rules of the capabilities agents
 //     (components/kagent/agents.cue) and model-access (ModelConfigs,
 //     components/modelconfigs.cue) hold them in the same way.
+//   - kagent's RemoteMCPServer, the address of a tool server, and ToolHive's MCPServer
+//     and MCPAuthzConfig, a tool server and who may call its tools. The rules of the
+//     capabilities agents and tool-servers (components/toolhive-operator/projects.cue)
+//     hold them.
 //   - Istio's AuthorizationPolicy, by which a claim lets an app of another project or
 //     a block of addresses in at one of its Services. The rules of the capability
 //     access-rules (components/ingress-gateway/access-rules.cue) hold it to the
@@ -125,7 +129,10 @@ import (
 	Agent: {group: "api.kagent.dev", capability: "agents"}
 	AgentTemplate: {group: "api.kagent.dev", capability: "agents"}
 	Harness: {group: "api.kagent.dev", capability: "agents"}
+	RemoteMCPServer: {group: "api.kagent.dev", capability: "agents"}
 	ModelConfig: {group: "api.kagent.dev", capability: "model-access"}
+	MCPServer: {group: "toolhive.stacklok.dev", capability: "tool-servers"}
+	MCPAuthzConfig: {group: "toolhive.stacklok.dev", capability: "tool-servers"}
 	AuthorizationPolicy: {group: "security.istio.io", capability: "access-rules"}
 }
 
@@ -155,7 +162,8 @@ import (
 		"istio-ca-crl":       "istiod writes it in every namespace"
 		(PrivateCA.bundle):   "trust-manager writes the private root under that name in every namespace"
 		// OutsideHosts.name, of components/outside-hosts.cue.
-		"outside-hosts": "the platform writes the hosts outside the cluster that the project may reach there"
+		"outside-hosts":  "the platform writes the hosts outside the cluster that the project may reach there"
+		(ToolServerRoot): "the platform writes the root certificate of the agents' tokens there"
 		// The metrics of a Postgres server.
 		"cnpg-default-monitoring": "CloudNativePG writes it in every namespace with a Cluster"
 	}

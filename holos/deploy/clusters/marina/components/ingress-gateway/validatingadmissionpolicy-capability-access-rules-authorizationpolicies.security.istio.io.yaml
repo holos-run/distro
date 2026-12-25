@@ -8,7 +8,7 @@ metadata:
 spec:
     failurePolicy: Fail
     matchConditions:
-        - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro","system:serviceaccount:capabilities-access:capabilities-access"])'
+        - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro","system:serviceaccount:capabilities-access:capabilities-access","system:serviceaccount:capabilities-projects:capabilities-projects"])'
           name: not-exempt
         - expression: '!((request.userInfo.username == ''system:serviceaccount:argocd:argocd-application-controller'' && object.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].orValue('''').startsWith(''project-'' + request.namespace + '':'')) || ''system:masters'' in request.userInfo.?groups.orValue([]))'
           name: not-the-platforms-own

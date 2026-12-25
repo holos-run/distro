@@ -322,7 +322,8 @@ const deletableOnMarina = `
 	example.holos.run/maintenancewindows false
 	postgresql.cnpg.io/clusters true
 	postgresql.cnpg.io/databaseroles true
-	temporal.io/workerdeployments true`
+	temporal.io/workerdeployments true
+	toolhive.stacklok.dev/mcpservers false`
 
 // TestDeletesRender: the broker's file, the rights of the two impersonators and
 // the rules of the policies name the same kinds, and an earlier broker gets none

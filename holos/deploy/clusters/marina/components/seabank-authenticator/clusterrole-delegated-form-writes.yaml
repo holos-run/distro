@@ -81,3 +81,9 @@ rules:
   - workerdeployments
   verbs:
   - impersonate-on:user-info:delete
+- apiGroups:
+  - toolhive.stacklok.dev
+  resources:
+  - mcpservers
+  verbs:
+  - impersonate-on:user-info:delete

@@ -1,0 +1,117 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"toolhive.stacklok.dev","resource":"mcpservers","version":"v1beta1","closed":true,"listed":["spec.args","spec.audit.enabled","spec.authzConfigRef.name","spec.env[].name","spec.env[].value","spec.image","spec.instructions","spec.maxRequestBodySize","spec.mcpPort","spec.oidcConfigRef.audience","spec.oidcConfigRef.name","spec.oidcConfigRef.resourceUrl","spec.oidcConfigRef.scopes","spec.proxyMode","spec.proxyPort","spec.proxyReadTimeout","spec.resources","spec.secrets[].key","spec.secrets[].name","spec.secrets[].targetEnvName","spec.sessionAffinity","spec.transport","spec.trustProxyHeaders"],"refused":[],"values":{"spec.oidcConfigRef.name":["agents","people"],"spec.proxyMode":["streamable-http","sse"],"spec.proxyPort":[8080],"spec.sessionAffinity":["ClientIP","None"],"spec.transport":["stdio","streamable-http","sse"],"spec.trustProxyHeaders":[false]}}'
+  name: capability-tool-servers-mcpservers.toolhive.stacklok.dev
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - toolhive.stacklok.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - mcpservers
+      - mcpservers/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability tool-servers on the cluster marina
+      in this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      tool-servers on the cluster marina in this way: '' + (size(variables.problems)
+      > 1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["args","env","instructions","maxRequestBodySize","mcpPort","oidcConfigRef","proxyReadTimeout","resources","secrets","image","authzConfigRef","audit","proxyMode","proxyPort","sessionAffinity","transport","trustProxyHeaders"])).map(k,
+      ''spec.'' + k).join('', '')), ([dyn(object)[?''spec''][?''env''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["name","value"])).map(k, ''spec.env[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      (dyn(object)[?''spec''][?''oidcConfigRef''].orValue({}).filter(k, !(k in ["resourceUrl","scopes","name","audience"])).map(k,
+      ''spec.oidcConfigRef.'' + k).join('', '')), ([dyn(object)[?''spec''][?''secrets''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["key","name","targetEnvName"])).map(k,
+      ''spec.secrets[].'' + k).join('', '')).filter(s, s != '''')].map(l, size(l)
+      == 0 ? '''' : l[0])[0]), (dyn(object)[?''spec''][?''authzConfigRef''].orValue({}).filter(k,
+      !(k in ["name"])).map(k, ''spec.authzConfigRef.'' + k).join('', '')), (dyn(object)[?''spec''][?''audit''].orValue({}).filter(k,
+      !(k in ["enabled"])).map(k, ''spec.audit.'' + k).join('', ''))].filter(s, s
+      != '''').join('', '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''image''].hasValue() ? '''' : ''spec.image
+      is required''), (dyn(object)[?''spec''][?''oidcConfigRef''][?''name''].hasValue()
+      ? '''' : ''spec.oidcConfigRef.name is required''), (dyn(object)[?''spec''][?''oidcConfigRef''][?''audience''].hasValue()
+      ? '''' : ''spec.oidcConfigRef.audience is required''), (dyn(object)[?''spec''][?''authzConfigRef''][?''name''].hasValue()
+      ? '''' : ''spec.authzConfigRef.name is required''), (dyn(object)[?''spec''][?''audit''][?''enabled''].hasValue()
+      ? '''' : ''spec.audit.enabled is required''), ((!dyn(object)[?''spec''][?''oidcConfigRef''][?''name''].hasValue()
+      || dyn(object)[?''spec''][?''oidcConfigRef''][?''name''].value() in ["agents","people"])
+      ? '''' : "spec.oidcConfigRef.name may only be one of: agents, people"), ((!dyn(object)[?''spec''][?''proxyMode''].hasValue()
+      || dyn(object)[?''spec''][?''proxyMode''].value() in ["streamable-http","sse"])
+      ? '''' : "spec.proxyMode may only be one of: streamable-http, sse"), ((!dyn(object)[?''spec''][?''proxyPort''].hasValue()
+      || dyn(object)[?''spec''][?''proxyPort''].value() in [8080]) ? '''' : "spec.proxyPort
+      may only be 8080"), ((!dyn(object)[?''spec''][?''sessionAffinity''].hasValue()
+      || dyn(object)[?''spec''][?''sessionAffinity''].value() in ["ClientIP","None"])
+      ? '''' : "spec.sessionAffinity may only be one of: ClientIP, None"), ((!dyn(object)[?''spec''][?''transport''].hasValue()
+      || dyn(object)[?''spec''][?''transport''].value() in ["stdio","streamable-http","sse"])
+      ? '''' : "spec.transport may only be one of: stdio, streamable-http, sse"),
+      ((!dyn(object)[?''spec''][?''trustProxyHeaders''].hasValue() || dyn(object)[?''spec''][?''trustProxyHeaders''].value()
+      in [false]) ? '''' : "spec.trustProxyHeaders may only be false"), ((dyn(object).metadata.?name.orValue('''').matches(''^[a-z]([-a-z0-9]{0,48}[a-z0-9])?$'')
+      && !dyn(object).metadata.?name.orValue('''').endsWith(''-proxy'') && dyn(object).metadata.?name.orValue('''')
+      != ''mcpserver'') ? '''' : "metadata.name has at most 50 lower-case letters,
+      digits and hyphens, begins with a letter, does not end in -proxy, and is not
+      mcpserver"), ((!dyn(object).?spec.?image.orValue('''').contains(''://'')) ?
+      '''' : "spec.image has to be an image, and not a package that ToolHive builds
+      one from"), ((dyn(object).?spec.?audit.?enabled.orValue(false)) ? '''' : "spec.audit.enabled
+      has to be true"), ((dyn(object).?spec.?oidcConfigRef.?name.orValue('''') !=
+      ''agents'' || dyn(object).?spec.?oidcConfigRef.?audience.orValue('''') == dyn(object).metadata.?name.orValue('''')
+      + ''.'' + request.namespace) ? '''' : "spec.oidcConfigRef.audience of a server
+      for agents has to be <the name of the MCPServer>.<the project>"), ((dyn(object).?spec.?oidcConfigRef.?name.orValue('''')
+      != ''people'' || (dyn(object).?spec.?oidcConfigRef.?audience.orValue('''') ==
+      ''tool-servers-'' + request.namespace + '''' && dyn(object).?spec.?oidcConfigRef.?resourceUrl.orValue('''')
+      == ''https://toolhive.marina.bank.internal/projects/'' + request.namespace +
+      ''/'' + dyn(object).metadata.?name.orValue('''') + ''/mcp'')) ? '''' : "spec.oidcConfigRef
+      of a server for people has the audience tool-servers-<the project> and the resourceUrl
+      https://toolhive.marina.bank.internal/projects/<the project>/<the name of the
+      MCPServer>/mcp"), ((!dyn(object).?spec.?podTemplateSpec.hasValue()) ? '''' :
+      "take out spec.podTemplateSpec: write env, secrets, args and resources in spec"),
+      ((!dyn(object).?spec.?serviceAccount.hasValue()) ? '''' : "take out spec.serviceAccount:
+      a tool server has no rights in the cluster"), ((!dyn(object).?spec.?resourceOverrides.hasValue())
+      ? '''' : "take out spec.resourceOverrides: the proxy is the platform''s"), ((!dyn(object).?spec.?volumes.hasValue())
+      ? '''' : "take out spec.volumes, which are directories of a node: put the files
+      in the image"), ((!dyn(object).?spec.?authzConfig.hasValue()) ? '''' : "take
+      out spec.authzConfig: write an MCPAuthzConfig and name it in spec.authzConfigRef")].filter(s,
+      s != '''').join(''; '')'
+    name: held
+  - expression: '[].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''toolhive.stacklok.dev/v1beta1'' ? ''it is written
+      as '' + dyn(object).apiVersion + '', and a project writes it as toolhive.stacklok.dev/v1beta1''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems

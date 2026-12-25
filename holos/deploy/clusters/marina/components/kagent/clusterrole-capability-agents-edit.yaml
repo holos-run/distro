@@ -36,3 +36,13 @@ rules:
   - deletecollection
   - patch
   - update
+- apiGroups:
+  - api.kagent.dev
+  resources:
+  - remotemcpservers
+  verbs:
+  - create
+  - delete
+  - deletecollection
+  - patch
+  - update

@@ -40,7 +40,8 @@ _ProjectWriters: {
 //
 //   - rules is for the project's people, whatever way they come, and for the
 //     project's own ServiceAccounts, since a person can hold a token of one. It
-//     refuses every write but the few of byHand. So a kind that the platform adds
+//     refuses every write but the few of byHand, and what the proxy of a tool server
+//     makes for the MCPServer that Git has. So a kind that the platform adds
 //     later is closed from the start.
 //   - rules lets the site's owners with kubectl, the cluster's own components and the platform's
 //     controllers through. Argo CD writes what Git has, and the others make what the
@@ -78,6 +79,8 @@ _ProductionRules: {
 		"postgresql.cnpg.io/backups",
 		"\(HolosAPI.group)/staticsites",
 	] if GitKinds[K] == _|_ {K}]
+
+	let Proxy = [if ToolHive.projects.enabled {" || variables.proxyWork"}, ""][0]
 
 	// How is what a refusal says at its end.
 	let How = "' A change gets there when it is merged in Git' + (variables.source.size() == 3 ? ': the branch ' + variables.source[1] + ' of ' + variables.source[0] + ', under ' + variables.source[2] + '.' : ', in the repository of the platform.')"
@@ -119,18 +122,28 @@ _ProductionRules: {
 				// finalizers, of the objects that it works on.
 				{name: "own", expression: "variables.user.startsWith('system:serviceaccount:' + request.namespace + ':')"},
 				{name: "ownWork", expression: "variables.own && request.operation == 'UPDATE' && (variables.sub == 'status' || (variables.sub == '' && has(object.spec) && object.spec == oldObject.?spec.orValue(null) && object.metadata.?labels == oldObject.metadata.?labels && object.metadata.?annotations == oldObject.metadata.?annotations))"},
+				// server is the tool server whose proxy asks. ToolHive's proxy makes its
+				// server's StatefulSet and Services itself, from the MCPServer that Git has,
+				// and attaches to one that speaks over stdio. Only ToolHive runs a pod as that account
+				// (ToolHive.projects.proxyGuard), so the token has to be a pod's.
+				if ToolHive.projects.enabled {
+					{name: "server", expression: "variables.own && variables.user.endsWith('\(ToolServerProxyAccount)') && request.userInfo.?extra[?'authentication.kubernetes.io/pod-name'].orValue([]).exists(p, p.startsWith(variables.user.substring(size('system:serviceaccount:' + request.namespace + ':'), size(variables.user) - \(len(ToolServerProxyAccount))) + '-')) ? variables.user.substring(size('system:serviceaccount:' + request.namespace + ':'), size(variables.user) - \(len(ToolServerProxyAccount))) : ''"}
+				},
+				if ToolHive.projects.enabled {
+					{name: "proxyWork", expression: "variables.server != '' && ((variables.kind == 'apps/statefulsets' && variables.sub == '' && request.name == variables.server) || (variables.kind == '/services' && variables.sub == '' && request.name in ['mcp-' + variables.server, 'mcp-' + variables.server + '-headless']) || (variables.kind == '/pods' && variables.sub == 'attach' && request.name == variables.server + '-0'))"}
+				},
 				{name: "byHand", expression: "variables.sub == '' && variables.kind in \(json.Marshal(ByHand)) && !(request.operation == 'DELETE' && variables.kind == '/persistentvolumeclaims')"},
 				{name: "application", expression: "variables.kind == '\(Applications)' && variables.sub == '' && request.operation == 'UPDATE'"},
 				{name: "forward", expression: "request.operation == 'CONNECT' && variables.sub in ['portforward', 'proxy']"},
 			]
 			validations: [
 				{
-					expression:        "!(variables.kind == '/pods' && variables.sub in ['exec', 'attach', 'ephemeralcontainers'])"
+					expression:        "!(variables.kind == '/pods' && variables.sub in ['exec', 'attach', 'ephemeralcontainers'])\(Proxy)"
 					messageExpression: "\(Refusal)open a shell in ' + variables.what + ' or add a container to it.' + \(How)"
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "(variables.kind == '/pods' && variables.sub in ['exec', 'attach', 'ephemeralcontainers']) || variables.byHand || variables.application || variables.ownWork || variables.forward || request.resource.group == 'authorization.k8s.io'"
+					expression:        "(variables.kind == '/pods' && variables.sub in ['exec', 'attach', 'ephemeralcontainers']) || variables.byHand || variables.application || variables.ownWork || variables.forward || request.resource.group == 'authorization.k8s.io'\(Proxy)"
 					messageExpression: "\(Refusal)' + request.operation.lowerAscii() + ' ' + variables.what + ' there by hand.' + \(How)"
 					reason:            "Forbidden"
 				},

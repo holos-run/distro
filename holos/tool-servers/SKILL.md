@@ -7,24 +7,175 @@ description: Run a tool server (MCP) in a project with ToolHive, behind a proxy 
 
 A tool server is an `MCPServer` of ToolHive in the project's namespace. ToolHive runs a
 proxy in front of it, which checks the token of each caller and the policy for each tool.
+These are ToolHive's own kinds, so its documentation holds, within the limits below. The
+platform puts what they need in the project within two minutes after an owner turns tool
+servers on.
 
-This capability is being tried. When an owner turns it on, ToolHive gets its rights in
-the project in about a minute. The people of a project cannot write a tool server
-yet: the platform team writes it. Do not try to make one with kubectl, since it is refused.
+## Ask the person first
 
-## Ask the platform team for one
+- The project, when more than one could be meant.
+- The image, how it speaks MCP (`stdio`, or HTTP and the port), and the keys that it needs.
+- Whether agents or people call it, and who may call which tool. Never permit a tool that
+  nobody asked for.
 
-Tell the person to ask the platform team, and to say:
+## A server for the project's agents
 
-- the project;
-- the image of the tool server, and the port on which it serves MCP over HTTP;
-- which agents or people may call which of its tools.
+Two objects of ToolHive: who may call what, and the server.
 
-## What the owners should know
+```yaml
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPAuthzConfig
+metadata:
+  name: orders
+  namespace: my-project
+spec:
+  type: cedarv1
+  config:
+    entities_json: "[]"
+    policies:
+      - |
+        permit(principal, action == Action::"call_tool", resource)
+        when {
+          principal has claim_sub && principal.claim_sub like "actor/my-project/*" &&
+          (resource == Tool::"echo" || resource == Tool::"get-sum")
+        };
+---
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: orders
+  namespace: my-project
+spec:
+  image: ghcr.io/stacklok/dockyard/npx/server-everything:2026.8.31@sha256:cb2e2287d4b6a7d25affee2cde10265bfbf91f9dc38d5cbc8165c6b23fd0cded
+  transport: streamable-http
+  args: [streamableHttp]
+  env:
+    - {name: PORT, value: "3001"}
+  mcpPort: 3001
+  oidcConfigRef:
+    name: agents
+    audience: orders.my-project
+  authzConfigRef:
+    name: orders
+  audit:
+    enabled: true
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+```
 
+- The policies are in Cedar. The proxy refuses a call that no `permit` allows, and hides the
+  tool from the caller. `forbid` wins over `permit`.
+- `actor/my-project/*` is every agent of the project. Agents of other projects have
+  another name there. Prompts and resources need a `permit` for the actions `get_prompt` and
+  `read_resource`.
+- `audience` is `<the name of the MCPServer>.<the project>`.
+
+With the capability `agents`, tell the agents where it is, with the same audience:
+
+```yaml
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: orders
+  namespace: my-project
+  labels:
+    kagent.dev/discovery: disabled
+spec:
+  description: The orders of the shop
+  url: http://mcp-orders-proxy.my-project.svc.cluster.local:8080/mcp
+  actorJwt:
+    audiences: [orders.my-project]
+```
+
+An `Agent` names it in `tools`, as the instructions of `agents` say. The label is there since
+kagent itself has no token to ask for the list of tools. The agent asks with its own.
+
+## A server for people
+
+It differs in `oidcConfigRef` and in the policy. People reach it at an address of the
+platform. Write one that you guess, and the refusal says the right `resourceUrl`:
+
+```yaml
+  oidcConfigRef:
+    name: people
+    audience: tool-servers-my-project
+    resourceUrl: https://toolhive.<the cluster's domain>/projects/my-project/orders/mcp
+    scopes: [openid, profile, email]
+```
+
+```yaml
+    policies:
+      - |
+        permit(principal, action == Action::"call_tool", resource == Tool::"echo")
+        when { principal has claim_email && principal.claim_email == "ana@example.com" };
+```
+
+The address works a minute after the server is ready. A person adds it to Claude Code, and
+signs in in the browser:
+
+```bash
+claude mcp add --transport http --client-id tool-servers-my-project orders https://toolhive.<the cluster's domain>/projects/my-project/orders/mcp
+```
+
+Their computer has to reach the cluster's network and trust its certificates. When agents and
+people both need the tools, write the server twice, under two names.
+
+## Look at it
+
+```bash
+kubectl -n my-project get mcpservers
+kubectl -n my-project get mcpserver orders -o yaml
+kubectl -n my-project logs deploy/orders
+kubectl -n my-project logs statefulset/orders
+```
+
+`Ready` says that the proxy runs. The log of the `Deployment` is the proxy's: it has one line
+for each call, with the caller and the outcome `success` or `denied`. The log of the `StatefulSet`
+is the tool server's own.
+
+## What a project may set
+
+A refusal names each field and what to write. Tell the person what it says, and do not try
+another project.
+
+- `image`, `args`, `env`, `transport`, `mcpPort`, `resources`, `secrets`, `instructions`,
+  `proxyMode`, `sessionAffinity`, `proxyReadTimeout` and `maxRequestBodySize`.
+- `oidcConfigRef.name` is `agents` or `people`. `authzConfigRef` and `audit.enabled: true` are
+  required.
+- Not the pod template, a ServiceAccount, `resourceOverrides` or `volumes`. Put files in the image.
+- The name has at most 50 characters and does not end in `-proxy`.
+
+**A key** goes in a Secret of the project, never in `env` or `args`, which every viewer reads:
+
+```yaml
+  secrets:
+    - {name: orders-api, key: token, targetEnvName: ORDERS_API_TOKEN}
+```
+
+**A host outside the cluster** has to be open for the server. Ask an owner to approve it for the
+`Pod` with the name of the `MCPServer`. An image that starts with `npx` or `uvx` downloads
+its package from such a host at each start: use one that has the package in it, such as
+Stacklok's dockyard images.
+
+**The image** has to be one that the cluster can pull without a password.
+
+## What to know
+
+- Only the proxy can call the server's own port. Other pods of the project are refused.
+- The proxy hands the caller's token on to the server. It is good for this project's servers alone.
+- Each server is two pods. `kubectl -n my-project describe resourcequota` shows what is left.
 - ToolHive's operator can read and change the Secrets, the roles and the workloads of a
   project that has tool servers turned on.
-- When an owner turns it off, the tool servers of the project go on, and nobody can make
-  or change one. ToolHive keeps its rights until the project is deleted.
-- No other workload may run as a ServiceAccount whose name ends in `-proxy-runner`. Those
-  are for the proxies.
+- No workload of yours may run as a ServiceAccount whose name ends in `-proxy-runner`.
+
+## Delete one
+
+Ask the person first. Its pods stop at once. Delete the `MCPAuthzConfig` after it.
+
+```bash
+kubectl -n my-project delete mcpserver orders
+```
+
+When an owner turns tool servers off, those that are there go on. Nobody can make or change
+one until it is on again.

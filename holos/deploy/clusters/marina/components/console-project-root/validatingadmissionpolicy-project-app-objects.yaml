@@ -56,7 +56,7 @@ spec:
           name: kind
         - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
           name: git
-        - expression: (variables.name in {"configmaps":["cnpg-default-monitoring","istio-ca-crl","istio-ca-root-cert","kube-root-ca.crt","outside-hosts","private-ca","project"],"serviceaccounts":["ate-client","ateworker","default"]}[?variables.kind].orValue([]) && (variables.git || variables.name != 'default')) || (variables.kind == 'serviceaccounts' && variables.name.endsWith('-proxy-runner'))
+        - expression: (variables.name in {"configmaps":["cnpg-default-monitoring","istio-ca-crl","istio-ca-root-cert","kube-root-ca.crt","outside-hosts","private-ca","project","tool-servers-agents-ca"],"serviceaccounts":["ate-client","ateworker","default"]}[?variables.kind].orValue([]) && (variables.git || variables.name != 'default')) || (variables.kind == 'serviceaccounts' && variables.name.endsWith('-proxy-runner'))
           name: named
         - expression: oldObject != null && (oldObject.metadata.?labels[?'kro.run/instance-kind'].hasValue() || oldObject.metadata.?annotations[?'argocd.argoproj.io/tracking-id'].orValue('').startsWith('project-' + request.namespace + ':') || oldObject.metadata.?ownerReferences.orValue([]).exists(r, r.apiVersion.split('/')[0].contains('.')))
           name: made

@@ -137,6 +137,9 @@ A `Service`, a `ConfigMap` and a `ServiceAccount` are marked for git, so nobody 
 by hand, and an app of the project may not write them with its own `ServiceAccount` either. An
 app that needs a lock uses a `Lease`.
 
+A tool server is an `MCPServer` in Git. ToolHive's proxy makes the `StatefulSet` and the `Service`s behind it, and
+it alone may, with the token of its own pod.
+
 A refusal says how the change gets there:
 
 ```text

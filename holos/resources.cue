@@ -217,7 +217,7 @@ import (
 	// (components/substrate); gvisor-default comes from upstream's tree.
 	SandboxConfig?: [_]: {apiVersion: "ate.dev/v1", metadata: {...}, ...}
 
-	// kagent's Harness, AgentTemplate, Agent, ModelConfig and EgressPolicy,
+	// kagent's Harness, AgentTemplate, Agent, ModelConfig, EgressPolicy and RemoteMCPServer,
 	// api.kagent.dev/v1alpha3, the one version the fork's CRDs serve
 	// (components/kagent-crds). Namespaced too.
 	Harness?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
@@ -225,6 +225,7 @@ import (
 	Agent?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 	ModelConfig?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 	EgressPolicy?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
+	RemoteMCPServer?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 
 	// ToolHive's MCPServer, MCPOIDCConfig and MCPAuthzConfig,
 	// toolhive.stacklok.dev/v1beta1, the storage version of its CRDs since 0.63.0

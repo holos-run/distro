@@ -89,6 +89,15 @@ Provides: {
 			version:   "v1alpha3"
 			labels: agent: {}
 		}
+		// Where a project may write one. A cluster can run ToolHive for the
+		// platform's own server alone.
+		if ToolHive.projects.enabled {
+			"mcpservers.toolhive.stacklok.dev": {
+				component: "toolhive-crds"
+				version:   "v1beta1"
+				labels: "mcp-server": {}
+			}
+		}
 	}
 
 	// taken are those of the kinds that this cluster has: of the components it
