@@ -605,8 +605,9 @@ Capabilities: {
 				}
 			}
 		}
-		limits: Cluster.capabilities.limits
-		models: Cluster.capabilities.models
+		limits:         Cluster.capabilities.limits
+		models:         Cluster.capabilities.models
+		programIssuers: Cluster.capabilities.programIssuers
 	}
 
 	// forms are the plural names of the kinds that a person can make or change
