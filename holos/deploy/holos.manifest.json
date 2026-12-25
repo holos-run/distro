@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "80bd1a09a9b4d73e20915cc4d6a0a05c3319ce15bf26c0715a45801822b1f1db",
+  "tree": "024d3874c7ee19a85bb63380cab5c655c715a733af1cf5e4609c38474d9b0c97",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10054,7 +10054,7 @@
     {
       "path": "clusters/marina/components/console-project-root/clusterrole-capabilities-projects-production.yaml",
       "digest": {
-        "sha256": "9e777d52eab9a704a51d2a15601fd5fe436c71d4533bc316179e59bf2817dab0"
+        "sha256": "375b8dd92052d93a95ce869a3bc52040a10736a25b27ee3fc58429a1efaebc98"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10174,7 +10174,23 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "f125d7600b7750051ec5d26446f756c8e716b72c7ffd175e520fd13b83d158fc"
+        "sha256": "1bf9b20a87382c5e2f3027d6d13c2a548eef851da8d6576ea5da8cce8b491010"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-app-objects.yaml",
+      "digest": {
+        "sha256": "c0beaf3fca93ef9baf7245d95d64c8b9ae66da852cdeeaf3e471385b0b993675"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-platform-accounts.yaml",
+      "digest": {
+        "sha256": "439539af56d9a5b94bf9ed31337bddfb889803c2ec38910ed221b5082d50c2d2"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10206,7 +10222,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-production.yaml",
       "digest": {
-        "sha256": "6f9deb0609124b89a1c4a8bca369601b8e35aa9be396f9c3137da1675dde4000"
+        "sha256": "744e6f12cdfe453fa6366db405d141086639b2eeef6b0b6692aed6996a339a40"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10271,6 +10287,22 @@
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
         "sha256": "bbd1b7d2731522374a90fe16a2b16f3bd26b5a6449baf6e9571c0b3ccdc78361"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-app-objects.yaml",
+      "digest": {
+        "sha256": "782c98faf7a577dcd4bf573786e52de3d713bd913f5105e1e325fa4e8f994962"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-platform-accounts.yaml",
+      "digest": {
+        "sha256": "65ff6401470488275e364e8b4ea73857c32aef9bcae823a626a36809a3d7290e"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -14070,7 +14102,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "c83239c416a1132bb358e4351f8e7f2ae18e8f5e3fab1a5b5f6bb69d2a663dbf"
+        "sha256": "0ac59e589056a5179648785bcf621c7f4f0bc5d5bedf4e5217c662cf274de473"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -14094,7 +14126,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "f32f7174f47aa6ae1c013ff0b2f2a051cf8a8ed3945155cee19695932f1e809a"
+        "sha256": "21e46947d3419d1a0f7ebc7668a45a74927e6f8f13c453ecde02f845a85f4c1e"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"

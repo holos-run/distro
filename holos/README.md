@@ -9141,8 +9141,10 @@ networking, host paths and privileged pods in any of them.
   (`#MeshOptOuts`). Admission refuses the same on the cluster;
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
-  `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
-  root, and the `ServiceAccount` `default` (`#ReservedManifestNames`);
+  `istio-ca-root-cert`, `istio-ca-crl` and `private-ca`, trust-manager's copy
+  of the private root, `outside-hosts`, the hosts that an owner approved, and
+  `cnpg-default-monitoring`, CloudNativePG's, and the `ServiceAccount`s
+  `default` and `ateworker`, Substrate's (`#ReservedManifestNames`);
 - a namespace other than the claim's, `""` included;
 - a document with no `apiVersion`, `kind` or `metadata.name`, or that is not
   an object, and two documents of one kind and name.

@@ -516,6 +516,12 @@ spec:
                 namespaceResourceWhitelist:
                     - group: apps
                       kind: Deployment
+                    - group: ""
+                      kind: Service
+                    - group: ""
+                      kind: ConfigMap
+                    - group: ""
+                      kind: ServiceAccount
                     - group: capabilities.holos.run
                       kind: TemporalNamespace
                     - group: temporal.io

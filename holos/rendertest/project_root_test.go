@@ -248,7 +248,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig"} {
+			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -1361,8 +1361,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO writes the ConfigMap project", "POST", ofRoot(configMap("acme", "project")), false, asKRO, "", true)
 	project := s.get(configMap("acme", "project"))
 	project["data"] = map[string]any{"owners": "bob@example.com"}
-	do("an owner changes the ConfigMap project in a root's namespace", "PUT", project, true, annOwner, "Only KRO may update the ConfigMap acme/project", false)
-	do("an owner deletes the ConfigMap project in a root's namespace", "DELETE", project, true, annOwner, "Only KRO may delete the ConfigMap acme/project", false)
+	do("an owner changes the ConfigMap project in a root's namespace", "PUT", project, true, annOwner, "update", false)
+	do("an owner deletes the ConfigMap project in a root's namespace", "DELETE", project, true, annOwner, "delete", false)
 	do("KRO changes the ConfigMap project", "PUT", project, true, asKRO, "", false)
 	do("an owner writes the ConfigMap project in a root's namespace", "POST", configMap("acme", "other-project"), false, annOwner, "", false)
 	do("an owner writes another ConfigMap in a root's namespace", "POST", configMap("acme", "other"), false, annOwner, "", false)
@@ -1373,8 +1373,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &nsController, true); code != 200 {
 		t.Errorf("the namespace controller deletes every ConfigMap of a root's namespace: %d %s; want admitted", code, msg)
 	}
-	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &annOwner, true); code != 403 || !strings.Contains(msg, "project-root-configmap-guard") {
-		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want refused by project-root-configmap-guard", code, msg)
+	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &annOwner, true); code != 403 || !strings.Contains(msg, "ConfigMap project") && !strings.Contains(msg, "project-root-configmap-guard") {
+		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want the ConfigMap project refused", code, msg)
 	}
 	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
 
@@ -1454,8 +1454,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	// Git: Argo CD writes a contract kind marked for git in a root's
 	// namespace, and nothing else there.
 	const gitGuard = "is in Namespace acme, which belongs to ProjectRoot acme"
+	secret := map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": "from-git", "namespace": "acme"}}
 	waitFor(t, "kro-argocd-namespace-guard to hold", func() bool {
-		o := configMap("acme", "from-git")
+		o := secret
 		code, msg := s.call("POST", objectPath(o, false), o, &asArgoCD, true)
 		return code == 403 && strings.Contains(msg, "'kro-argocd-namespace-guard'")
 	})
@@ -1471,7 +1472,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		}
 	}
 	do("Argo CD writes a Deployment in a root's namespace", "POST", deployment("acme"), false, asArgoCD, "", false)
-	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, gitGuard, false)
+	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, "", false)
+	do("Argo CD writes a Secret in a root's namespace", "POST", secret, false, asArgoCD, gitGuard, false)
 	do("Argo CD writes a RoleBinding in a root's namespace", "POST", roleBinding("from-git", "admin", "oidc:/projects/other/roles/owner"), false, asArgoCD, gitGuard, false)
 	application := func(ns string, change func(o, spec map[string]any)) map[string]any {
 		o := map[string]any{

@@ -125,7 +125,12 @@ func TestSharedGuards(t *testing.T) {
 	backend := findKind(t, authn, "Backend", "kubernetes")
 	refusedBy("kro-backend-impersonation", admin, delegating(backend))
 	refusedBy("kro-argocd-guard", asArgoCD, asRootChild(configMap("plain"), "acme"))
-	refusedBy("kro-argocd-namespace-guard", asArgoCD, configMap("acme"))
+	secret := func(ns string) map[string]any {
+		o := configMap(ns)
+		o["kind"] = "Secret"
+		return o
+	}
+	refusedBy("kro-argocd-namespace-guard", asArgoCD, secret("acme"))
 
 	type write struct {
 		name   string
@@ -289,9 +294,9 @@ func TestSharedGuards(t *testing.T) {
 	}()})
 
 	// kro-argocd-namespace-guard.
-	check(write{name: "Argo CD writes in a console project's Namespace", as: asArgoCD, method: "POST", obj: configMap("acme"), refuse: "is in Namespace acme, which belongs to ProjectRoot acme"})
+	check(write{name: "Argo CD writes in a console project's Namespace", as: asArgoCD, method: "POST", obj: secret("acme"), refuse: "is in Namespace acme, which belongs to ProjectRoot acme"})
 	check(write{name: "Argo CD writes in a Namespace of no project", as: asArgoCD, method: "POST", obj: configMap("plain")})
-	check(write{name: "the admin writes in a console project's Namespace", as: admin, method: "POST", obj: configMap("acme")})
+	check(write{name: "the admin writes in a console project's Namespace", as: admin, method: "POST", obj: secret("acme")})
 
 	// Everything of these kinds that marina's render has is admitted as Argo
 	// CD writes it.

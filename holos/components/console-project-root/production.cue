@@ -6,6 +6,33 @@ import (
 	"strings"
 )
 
+// _ProjectWriters says who asks, for the rules that hold what a project's people
+// write. Each is a match condition, or the CEL of one.
+_ProjectWriters: {
+	let D = DelegatedWrites
+
+	// ClientExtra is what the authenticator adds to a request that comes through the
+	// Holos API, which is how the console and the connectors ask. D.extras are those of
+	// a write that the console delegates.
+	let ClientExtra = PlatformAuthenticator.holosAPI.extra.key
+
+	// people leaves out the site's owners. Their way in is kubectl. A write through
+	// the console or a connector is held for them too, since an agent makes it as
+	// easily for production as for a test.
+	people: {
+		name:       "not-the-platform-team"
+		expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(D.deleters))) || \(json.Marshal(list.Concat([[ClientExtra], D.extras]))).exists(k, k in request.userInfo.?extra.orValue({}))"
+	}
+	cluster: {
+		name:       "not-the-cluster"
+		expression: "!request.userInfo.username.startsWith('system:node:') && !(request.userInfo.username in ['system:apiserver', 'system:kube-controller-manager', 'system:kube-scheduler'])"
+	}
+	// platform is the CEL of whether a ServiceAccount of the platform asks, Argo CD's
+	// too. Projects.reserved are the names that no project may take.
+	let Account = "(request.userInfo.username.startsWith('system:serviceaccount:') ? request.userInfo.username.split(':')[2] : '')"
+	platform: "\(Account).startsWith('kube-') || \(Account) in \(json.Marshal(list.SortStrings([for N, _ in Projects.reserved {N}])))"
+}
+
 // _ProductionRules are the rules of a production project (Production,
 // components/production.cue; docs/production.md), in the namespaces that carry the
 // mark, and the rules of who writes the mark. They are here, and not in
@@ -29,7 +56,6 @@ import (
 _ProductionRules: {
 	let P = Production
 	let R = ProjectRoot
-	let D = DelegatedWrites
 	let U = KRO.admission.users
 	let RULES = "project-production"
 	let GIT = "project-production-from-git"
@@ -41,11 +67,9 @@ _ProductionRules: {
 
 	// byHand are the kinds that a project's people may write in production, as
 	// group/resource, but for one that is marked for Git. None of them runs
-	// anything. Services, ConfigMaps and ServiceAccounts are here until Git can have
-	// them: Argo CD may not write them from a project's repository yet. A Secret never
-	// comes from Git.
+	// anything. A Secret never comes from Git.
 	let ByHand = [for K in [
-		"/secrets", "/services", "/configmaps", "/serviceaccounts", "/persistentvolumeclaims", "/events",
+		"/secrets", "/persistentvolumeclaims", "/events",
 		"events.k8s.io/events", "coordination.k8s.io/leases",
 		"policy/poddisruptionbudgets", "networking.k8s.io/networkpolicies", "networking.k8s.io/ingresses",
 		"rbac.authorization.k8s.io/roles", "rbac.authorization.k8s.io/rolebindings",
@@ -58,10 +82,6 @@ _ProductionRules: {
 	// How is what a refusal says at its end.
 	let How = "' A change gets there when it is merged in Git' + (variables.source.size() == 3 ? ': the branch ' + variables.source[1] + ' of ' + variables.source[0] + ', under ' + variables.source[2] + '.' : ', in the repository of the platform.')"
 	let Refusal = "'production: project ' + request.namespace + ' is production, so ' + variables.user + ' may not "
-	// ClientExtra is what the authenticator adds to a request that comes through the
-	// Holos API, which is how the console and the connectors ask. D.extras are those of
-	// a write that the console delegates.
-	let ClientExtra = PlatformAuthenticator.holosAPI.extra.key
 	let Source = {name: "source", expression: "\(NoProject).split(' ')"}
 
 	// Pages are the programs of the platform that make what a person tells them on a
@@ -84,19 +104,9 @@ _ProductionRules: {
 				}]
 				namespaceSelector: matchLabels: (P.label): "true"
 			}
-			let Account = "(request.userInfo.username.startsWith('system:serviceaccount:') ? request.userInfo.username.split(':')[2] : '')"
-			matchConditions: [{
-				// Their way in is kubectl. A write through the console or a connector is held
-				// for them too, since an agent makes it as easily for production as for a test.
-				name:       "not-the-platform-team"
-				expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(D.deleters))) || \(json.Marshal(list.Concat([[ClientExtra], D.extras]))).exists(k, k in request.userInfo.?extra.orValue({}))"
-			}, {
-				name:       "not-the-cluster"
-				expression: "!request.userInfo.username.startsWith('system:node:') && !(request.userInfo.username in ['system:apiserver', 'system:kube-controller-manager', 'system:kube-scheduler'])"
-			}, {
-				// Projects.reserved are the names that no project may take.
+			matchConditions: [_ProjectWriters.people, _ProjectWriters.cluster, {
 				name:       "not-the-platform"
-				expression: "!\(Account).startsWith('kube-') && !(\(Account) in \(json.Marshal(list.SortStrings([for N, _ in Projects.reserved {N}]))))"
+				expression: "!(\(_ProjectWriters.platform))"
 			}]
 			variables: [
 				{name: "user", expression: "request.userInfo.username"},
