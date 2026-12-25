@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "32cd7b1c37c2bd146e1873382b456021d26bceca14a71256d95c9504a129cf78",
+  "tree": "f3709561a9abc074bae65e233967703b501bf0881499fb6c2ef844269a9bb444",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -17742,7 +17742,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/namespace-hello-two.yaml",
       "digest": {
-        "sha256": "654274e89fbad87e20fbda762e84928fe75d38dcf3ff309c56d572c378fc9d11"
+        "sha256": "469dceef3dc81e6f3999555c11725e6c2dd2a406efc9b4a6827237144ede53fd"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -23554,22 +23554,6 @@
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:project-slice"
-    },
-    {
-      "path": "clusters/marina/projects/hello-two/cluster-backup-check-two.yaml",
-      "digest": {
-        "sha256": "c45f8c26153b0b2faeedc7365658e9bfcecaf322cda6c39f0307ad8e9fc5be54"
-      },
-      "component": "marina:project-hello-two",
-      "task": "marina:project-hello-two:project-slice"
-    },
-    {
-      "path": "clusters/marina/projects/hello-two/cluster-backup-check.yaml",
-      "digest": {
-        "sha256": "3ae5a414054879fc394a152d354f7f9efaefe29bd7bcbcd2ca046d72ada42f96"
-      },
-      "component": "marina:project-hello-two",
-      "task": "marina:project-hello-two:project-slice"
     },
     {
       "path": "clusters/marina/projects/hello-two/configmap-project.yaml",
