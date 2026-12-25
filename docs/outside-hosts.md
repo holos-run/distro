@@ -199,6 +199,38 @@ kubectl -n <project> get configmap outside-hosts -o jsonpath='{.data.message}{"\
 - The program logs the first call of each host with `holos.project`, so the log store has the list of all projects.
   A call at a time when the program was down for long is not in the list.
 
+### A tool server that downloads its package
+
+A tool server of ToolHive (`MCPServer`) whose image starts with `npx` or `uvx` can download its package each time that
+it starts, from `registry.npmjs.org` or `pypi.org`. **In a project that is held, the download is refused, and the tool
+server does not start.** A call that a tool makes to a host outside the cluster is refused in the same way.
+
+The best answer to the download is an image that has the package in it, such as those of Stacklok's
+[dockyard](https://github.com/stacklok/dockyard). It needs no host, and it runs the same version after each start.
+
+To open a host for a tool server:
+
+1. Give its pod a name. ToolHive puts no label `app.kubernetes.io/name` on the pod, and an approval of the kind `Pod`
+   goes by that label. Set it in the `MCPServer`. The pod restarts:
+
+   ```yaml
+   spec:
+     podTemplateSpec:
+       metadata:
+         labels:
+           app.kubernetes.io/name: orders-tools
+   ```
+
+   Use a name that no other app of the project has, since the approval opens the host for each pod with it. Do not
+   use `mcpserver`, which is the name on the proxies of all tool servers.
+2. Ask for the host for the `Pod` `orders-tools`, in the console or with `request_host`. An owner of the project
+   approves it, which adds `Pod/orders-tools/registry.npmjs.org`. Or allow the host for the project in
+   `holos/clusters.cue`, which opens it for each pod of the project.
+3. Read `used` in the `ConfigMap` for more hosts. A package manager can need a second one: `uvx` gets the files from
+   `files.pythonhosted.org`. Each is an approval of its own.
+
+The tool server starts by itself with its next try, once each host that it needs is open.
+
 ### Hold a project
 
 A project in `outsideHosts.watched` of `holos/clusters.cue` is not held yet. A project that is not there is. List every
