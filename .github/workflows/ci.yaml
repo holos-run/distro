@@ -695,8 +695,8 @@ jobs:
       # directory an adopter copies, and checks that its render fails the
       # example check on the site's own values alone, each of which reaches
       # the render, so the example stays in step with the public CUE.
-      # cue vet of the whole module takes over 3 GiB, and each test here runs
-      # it, so two run at a time, not four, on a runner of 16 GiB.
+      # A render takes up to about 2 GiB, and each test here runs several
+      # programs, so two run at a time, not four, on a runner of 16 GiB.
       - name: site render
         env:
           RENDERTEST_TOOLS: "1"
