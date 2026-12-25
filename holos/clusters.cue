@@ -1580,7 +1580,8 @@ import (
 			// announcements follow the setting: before, a node with no gateway
 			// pod can answer for the address, and drops what it gets. When the
 			// gateway pod of the answering node goes, connections are refused
-			// for about 4 seconds, until another node answers.
+			// until another node answers, about 4 seconds, and until a router
+			// in front learns of it, which took 27 seconds in the garage.
 			//
 			// There is no choice of the PROXY protocol here, as
 			// publicNames.proxyProtocol is for the second Gateway. A Gateway
