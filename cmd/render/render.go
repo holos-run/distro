@@ -155,13 +155,15 @@ func (r *renderer) runCommand(c *exec.Cmd) error {
 	return err
 }
 
-// vet is cue vet ./... in dir.
+// vet is dir's vet.sh: cue vet of every package, in several processes, so that
+// its memory does not grow with the module. dir is the module or a copy of it
+// with a site's files, and vet.sh vets the packages of the directory it is in.
 func (r *renderer) vet(ctx context.Context, dir string, paths *pathMap) error {
 	if r.vetted {
 		return nil
 	}
-	r.log("cue vet ./...")
-	if err := r.runCommand(r.command(ctx, dir, paths, "cue", "vet", "./...")); err != nil {
+	r.log("cue vet, in groups (vet.sh)")
+	if err := r.runCommand(r.command(ctx, dir, paths, "bash", "vet.sh")); err != nil {
 		return errors.New("cue vet failed; nothing was rendered")
 	}
 	return nil
@@ -222,7 +224,7 @@ func strayError(dir string, files []string) error {
 		dir, strings.Join(files, "\n"))
 }
 
-// renderCheckout is render.sh: cue vet ./... and holos render platform in
+// renderCheckout is render.sh: vet.sh and holos render platform in
 // holos/, into deploy/, and the stray-file check, with git's list of the
 // files in deploy/, tracked or not ignored.
 func (r *renderer) renderCheckout(ctx context.Context) error {

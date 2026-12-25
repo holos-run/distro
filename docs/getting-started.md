@@ -45,7 +45,7 @@ and can be run again at any time; it downloads only what is missing.
 
 `render.sh` checks those tools first, and stops there,
 having changed nothing, if one is missing or at another version. Then it
-runs `cue vet ./...` and `holos render platform`. The render itself removes
+runs `cue vet` of every package and `holos render platform`. The render itself removes
 a file the CUE no longer renders: `deploy/holos.manifest.json` lists what it
 wrote last. On a 16-core Linux machine, on 2026-12-05, the vet took 26
 seconds, the render 25, and `render.sh` 53 in all. On a fresh Debian 13 VM

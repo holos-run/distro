@@ -35,6 +35,7 @@ holos/
 ├── components/     one directory per component, each producing a TaskSet
 ├── vendor/         the Substrate fork's files a component renders from, at the pinned commit (go generate ./...)
 ├── tools.sh        installs the tools a render runs, at their pinned versions
+├── vet.sh          cue vet of every package, in groups
 ├── render.sh       checks the tools, then cue vet and the render
 └── deploy/         rendered manifests, committed; never edited by hand
 ```
@@ -2624,9 +2625,14 @@ is `hostPort` (Variants, above).
     the last entry of the first is the client's word.
   - Only a node with a gateway pod that is ready answers for the address. When
     that pod goes, such as at an Istio upgrade or a drain, new connections can be
-    refused for about 4 seconds, until another node answers. Without the setting
-    there is no such gap. A shorter `l2announcements.leaseRetryPeriod` of Cilium
-    makes it less, and costs calls to the API server from every node.
+    refused until another node answers and the network knows it. Without the
+    setting there is no such gap.
+    - Another node answers after about 2 to 4 seconds. A shorter
+      `l2announcements.leaseRetryPeriod` of Cilium makes this part less, and
+      costs calls to the API server from every node.
+    - A router can go on sending to the old node until its entry for the address
+      ends. On treasury, calls through the garage's EVPN gateway were refused for
+      27 seconds, although the new node had the lease after 2.
   - Pods and nodes of the cluster still reach the gateway from every node.
   - Two clients that reach the network from one address cannot be told apart,
     and only one of them may get an answer. On hosts of an EVPN fabric that all
@@ -10222,8 +10228,9 @@ Linux x86_64 and arm64 and macOS arm64. The versions and checksums are in the
 script and nowhere else. Tools installed another way do as well, when they
 are on `PATH` at the same versions.
 
-`render.sh` is `cue vet ./...` and `holos render platform`, after
-`tools.sh check`: a tool that is missing or at another version stops it
+`render.sh` is `vet.sh` and `holos render platform`, after
+`tools.sh check`. `vet.sh` is `cue vet ./...` in groups of 20 packages, one
+after another, since one process for all of them needs 6 GiB of memory: a tool that is missing or at another version stops it
 before anything is rendered, and so does
 a failed `cue vet`. On 2026-12-05, on a 16-core Linux machine, the vet took
 26 seconds, the render 25 and `render.sh` 53 in all.
