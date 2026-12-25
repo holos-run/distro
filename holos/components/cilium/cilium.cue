@@ -102,6 +102,23 @@ holos: spec: tasks: (#HelmTasks & {
 		// render.
 		hubble: tls: auto: method: "cronJob"
 
+		// Relay gives the flow log of every node in one place, to the program that
+		// lists which hosts the pods of the projects call, and to nobody else
+		// (OutsideHosts.network). It is a Deployment of its own, so to turn it on
+		// restarts no agent.
+		if OutsideHosts.network.enabled {
+			hubble: relay: {
+				enabled: true
+				affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{
+					matchExpressions: [offControlPlane]
+				}]
+				resources: {
+					requests: {cpu: "20m", memory: "64Mi"}
+					limits: memory: "256Mi"
+				}
+			}
+		}
+
 		// The agent and envoy DaemonSets tolerate every taint and run on
 		// every node, the control plane included. Envoy keeps the chart's
 		// cilium.io/no-schedule term, stated since the list replaces the

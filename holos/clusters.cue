@@ -287,6 +287,12 @@ import (
 //   - projects are the same for one project, added to those of the cluster.
 //     stillUses are hosts that the deny list names and that the project used
 //     before it did. They stay open for that project until it has moved.
+//   - watched are the projects whose pods can still call every host, on a cluster
+//     that holds the pods too (pins.capabilities.hosts), and watchedGateway is the
+//     same for Substrate's egress gateway. List the projects that exist when a
+//     cluster takes this rule, read what they call, allow what has to stay, and
+//     take each off the list. It ends empty (docs/outside-hosts.md, Hold a
+//     project).
 //
 // A * in deny stands for any characters of a name, dots too, and in allow for
 // characters of one label.
@@ -298,6 +304,8 @@ import (
 		deny: [...#DeniedHost]
 		stillUses: [...#HostName]
 	}
+	watched: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]
+	watchedGateway: bool | *false
 }
 
 // #HostName is a host's name in lower case, with a dot in it and with no
@@ -2394,6 +2402,11 @@ clusters: marina: {
 		projects: {
 			"tax-assistant": allow: ["github.com", "api.github.com"]
 		}
+		// The projects from before the cluster held the pods too. Each stays here
+		// until its people know what the hold closes for it, which the ConfigMap
+		// outside-hosts of its namespace says.
+		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
+		watchedGateway: true
 	}
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
