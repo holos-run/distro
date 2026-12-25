@@ -229,6 +229,9 @@ cluster: postgresql.cnpg.io/databaseroles get,list,watch
 cluster: postgresql.cnpg.io/databaseroles list
 cluster: rbac.authorization.k8s.io/clusterroles delete
 cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch
+cluster: toolhive.stacklok.dev/mcpauthzconfigs list
+cluster: toolhive.stacklok.dev/mcpservers get,list,watch
+cluster: toolhive.stacklok.dev/mcpservers list
 holos-api: api.holos.run/capabilities get,list,watch
 holos-broker: apps/statefulsets [holos-broker] get,patch
 holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch
