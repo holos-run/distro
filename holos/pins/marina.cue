@@ -285,7 +285,8 @@ pins: marina: {
 	// stacks, kinds and data services are gone, with their flags, and the
 	// sign-in gate serves the static sites alone, on a port of its own
 	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
-	// which needs that commit's config/.
+	// which needs that commit's config/. From f8e49ef its connector takes the
+	// CronJob's name; config/ did not change.
 	holosAPI: {
 		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
@@ -294,8 +295,8 @@ pins: marina: {
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "d6e3d21"
-		digest:        "sha256:dd358bbbca90937c3dc9376ee7a702bd31d36b0668c7b765b09c7e2ffd98ca96"
+		version:       "f8e49ef"
+		digest:        "sha256:d4e16b54c8339f66f67cd8d565a9ab66f88c0b4ccca5f154defd94694b705cdd"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {

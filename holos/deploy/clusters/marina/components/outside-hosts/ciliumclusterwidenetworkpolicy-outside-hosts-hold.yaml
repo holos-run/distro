@@ -34,7 +34,6 @@ specs:
                 - hello-two
                 - m10-seed
                 - practice-manager
-                - static-site-testing
                 - tax-assistant
             - key: ate.dev/worker-pool
               operator: DoesNotExist
@@ -57,7 +56,6 @@ specs:
                 - hello-two
                 - m10-seed
                 - practice-manager
-                - static-site-testing
                 - tax-assistant
             - key: ate.dev/worker-pool
               operator: Exists
@@ -76,7 +74,6 @@ specs:
                 - hello-two
                 - m10-seed
                 - practice-manager
-                - static-site-testing
                 - tax-assistant
             - key: holos.run/network-policies-only
               operator: Exists
@@ -95,7 +92,6 @@ specs:
                 - hello-two
                 - m10-seed
                 - practice-manager
-                - static-site-testing
                 - tax-assistant
             - key: workspaces.holos.run/workspace
               operator: Exists

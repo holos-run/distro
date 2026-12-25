@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "38de54704be0ab01a5e379ba3e7a6aaedfad6772a433b1595441b9c72bdbbaa3",
+  "tree": "04f5fe4296de77a6c30320564ec2ab8af9b8edfedc5c5141f7eae025288e85a8",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -15798,7 +15798,7 @@
     {
       "path": "clusters/marina/components/outside-hosts/ciliumclusterwidenetworkpolicy-outside-hosts-hold.yaml",
       "digest": {
-        "sha256": "951b8d242abddab26984a66c5bbd1627b980328b8bb289e7cbf2ba1364b136a7"
+        "sha256": "41518eaaf4353156bcb75ff294a590b9676dc19cafe8703c3bb9c4c825beb0a9"
       },
       "component": "marina:outside-hosts",
       "task": "marina:outside-hosts:slice"
@@ -15806,7 +15806,7 @@
     {
       "path": "clusters/marina/components/outside-hosts/ciliumclusterwidenetworkpolicy-outside-hosts-watch.yaml",
       "digest": {
-        "sha256": "41a9853c82ae7d4a28752ab92a382726878a6d320b2fcd10c4c746e28fd856e3"
+        "sha256": "b882d645c40966907feaa057d9855fd95ff0fc6a38b817b3be23b734154a5a08"
       },
       "component": "marina:outside-hosts",
       "task": "marina:outside-hosts:slice"
