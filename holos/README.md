@@ -1194,7 +1194,8 @@ entries have no hand step.
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
 | `metrics-server` | metrics-server 0.9.0 from its `metrics-server` chart 3.14.0, image by digest, on every cluster, in `kube-system`: the resource metrics API, the `APIService` `v1beta1.metrics.k8s.io` that `kubectl top` and the HorizontalPodAutoscaler read (metrics-server, below) |
-| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, `substrate`'s on a cluster that names it, and one for each backup of a database |
+| `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
+| `data-store` | A second RustFS, 1.1.0, from its `rustfs` chart 1.1.0, images by digest, on marina, in the ambient namespace `data-store`: the buckets of projects' data and the backups of databases, on a volume of their own, with alerts before it is full (The store of projects' data, below) |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
 | `seabank-controller` | The platform controller, holos-controller at the cluster's pin from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its CRDs and the private root in its trust; no resources of its kinds |
@@ -1353,8 +1354,8 @@ first component that renders a monitor, and sets the pin
   each component that renders a ServiceMonitor or a PodMonitor beside what it
   selects, under `if Monitoring.enabled`: CloudNativePG's operator and the
   platform's own databases, External Secrets, Keycloak, the Secrets Manager and
-  Agent Substrate, and the Temporal of projects (The alerts, under Temporal,
-  below). Prometheus reads the monitors and rules of the namespaces in
+  Agent Substrate, the Temporal of projects (The alerts, under Temporal,
+  below), and the volume of the store of projects' data (below). Prometheus reads the monitors and rules of the namespaces in
   `Monitoring.namespaces` alone, which are the platform's, so a project's
   people cannot change what it does. A component that adds a namespace adds it
   to that list; `TestMonitoringNamespaces` (`holos/rendertest`) fails until it
@@ -3178,10 +3179,10 @@ full copy. Only a new `Cluster` can be made from them: a restore changes nothing
 in the one that runs. The databases of Temporal's instances for projects are
 the ones that use it now (Restoring a Temporal, below).
 
-The buckets are in the platform's own RustFS, each with a key that opens it
-alone (`Backups.store`), until the platform has a store apart for backups. So a
-backup brings back what a person or a program broke. It does not bring back a
-cluster that is lost.
+The buckets are where the cluster's `objectStorage.backups` says, each with a key
+that opens it alone. Without it they are in `data-store`, in the cluster (The store
+of projects' data, below). Such a backup brings back what a person or a program
+broke. It does not bring back a cluster that is lost.
 
 The operator and the plugin prove themselves to each other with certificates
 from the private CA. An `AuthorizationPolicy` admits the operator alone, since
@@ -3200,7 +3201,8 @@ kubectl -n $namespace get objectstore -o json | jq '.items[].status.serverRecove
 
 ### RustFS
 
-`rustfs` is the base's one S3 store: RustFS 1.0.4 from the `rustfs` chart
+`rustfs` is the S3 store of the platform itself, for Quay's images and the saved
+apps of Agent Substrate: RustFS 1.0.4 from the `rustfs` chart
 1.0.4 (https://charts.rustfs.com), in standalone mode, a Deployment of one
 pod and one 50Gi claim on `ceph-rbd`, so the store follows its pod to any
 worker. The image is pinned by tag. The S3 API is the ClusterIP Service
@@ -3230,8 +3232,6 @@ letters and digits each:
   consumer of the bucket `substrate-assets`, whose key only the operator
   uses, to stage the class's files from outside the cluster. Nothing in the
   cluster copies it.
-- `rustfs-<bucket>`, the same two keys, for each bucket of backups
-  (`Backups.buckets`; Backups of a database, above).
 
 Job `rustfs-register` registers them with RustFS's own client, `rc`
 (`rustfs/rc`), whose `admin` commands speak RustFS's IAM API. For each
@@ -3309,6 +3309,99 @@ kubectl -n rustfs exec s3-test -- sh -c 'echo hi > /tmp/x &&
   rc ls s/quay/; rc anonymous set public s/substrate'   # hi, then AccessDenied twice
 kubectl -n rustfs delete pod s3-test     # it names rustfs-substrate, so it must not outlive the check
 ```
+
+### The store of projects' data
+
+`data-store` is a second RustFS, for the buckets of the projects and the backups of
+databases. It is apart from `rustfs` for three reasons:
+
+- Backups of 30 days would fill `rustfs`. Then Quay takes no push, and no app on
+  Agent Substrate can go to sleep.
+- What makes buckets for projects holds the store's root user, which must not open
+  Quay's images.
+- It needs a later release. On RustFS 1.0.4 a size limit on a bucket stops all
+  writes to it. 1.1.0 is the first one where it works.
+
+A cluster names `data-store` in `components` and sets the pin `dataStore`. The
+component is like `rustfs` (above): one pod, one volume on the default class, an
+endpoint for the cluster alone, and a Job that registers buckets. Its web console is
+off, and its images are pinned by digest. The Job registers only the backups of the
+platform's own databases, whose keys are in Secret `bucket-<bucket>`. Both Jobs are
+`#Register` of the package `holos/rustfs`.
+
+#### Where the buckets are
+
+The cluster's `objectStorage` names the endpoint for buckets and the one for backups,
+apart from each other. Each is `data-store` unless it says otherwise:
+
+```cue
+clusters: example: objectStorage: backups: {
+	endpoint: "https://s3.us-west-2.amazonaws.com"
+	region:   "us-west-2"
+}
+```
+
+- `endpoint` is an S3 or its like outside the cluster, by HTTPS. For one that takes
+  no bucket's name in its host, add `addressing: "path"`.
+- For each bucket there, the platform team makes the bucket and a user that opens it
+  alone, and puts the user's keys in Secret `bucket-<bucket>` of the platform's
+  management namespace, under `access-key` and `secret-key`. An S3 that is not
+  RustFS has not been tried yet.
+- **A production cluster keeps its backups somewhere else.** With `production: true`,
+  `cue vet` refuses a cluster whose backups are in its own `data-store`, since they
+  are lost with it. On any other cluster the render prints a warning.
+
+#### Its disk and its size
+
+The volume is on the default class. Where that is Ceph, a volume has three copies on
+three hosts. When a node or one host's disk is lost, no data is, and the pod starts
+again on another node. On `local-path` the buckets would be lost with the node's
+disk, and nothing holds a volume to its size. The price of Ceph is that a large write
+slows the control plane, whose etcd is on the same disks. So a backup sends one file
+at a time.
+
+`objectStorage.volumeSize` is 100Gi by default. It can grow and not shrink. Work it
+out from the databases that are backed up. These figures are from a database of 297 MB
+on marina, on 2026-12-24:
+
+| What is kept for 30 days | Space |
+| --- | --- |
+| The daily full copies | 30 times 0.46 of the database's size, since a copy is compressed |
+| Old versions of what expired, where a bucket keeps them for 7 days | 7 copies more |
+| The log | About what is written to the database, and 60 MB a day when it is idle |
+
+So a database of 1 GB takes about 17 GB, and 2 GB for the log of an idle one. The size
+limits of the buckets come on top.
+
+Two alerts come before the volume is full: `DataStoreFilling` at 70% and
+`DataStoreNearlyFull` at 85%. At 99% the store answers every write with 503, and takes
+deletes. A database that cannot send its log then keeps it on its own volume, and stops
+when that is full. `DataStoreDown` says that the store has no pod that is ready.
+
+See how full it is, and which bucket keeps the most:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n data-store exec deploy/data-store -c rustfs -- df -h /data
+kubectl -n data-store exec deploy/data-store -c rustfs -- sh -c 'du -sh /data/*'
+```
+
+#### Moving a database's backups to another store
+
+A database goes on sending its log while its store changes, with no restart. The log
+goes to the new store from the next file on, and the old store keeps what it has. A
+restore reads one store, so copy the old bucket too:
+
+1. Do not start while a full copy is taken: `kubectl get backup.postgresql.cnpg.io -A`.
+2. Merge the change of `objectStorage.backups`, and wait until the sync is over. The
+   `Cluster`'s condition `ContinuousArchiving` stays `True`.
+3. Copy the bucket with both keys: `rc mirror old/$bucket new/$bucket`. It writes only
+   what the new bucket lacks.
+4. Compare each object of the old bucket with the new one's by its checksum. The ETag
+   of a large object is not the same in two stores.
+5. Take a full copy into the new store with a `Backup`, and see in the
+   `ObjectStore`'s `status.serverRecoveryWindow` that the first moment is as before.
+6. Delete the old bucket only after that.
 
 ### Keycloak
 

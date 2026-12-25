@@ -13,15 +13,15 @@ spec:
       compression: gzip
       jobs: 1
     destinationPath: s3://temporal-test-backups/
-    endpointURL: http://rustfs-svc.rustfs.svc:9000
+    endpointURL: http://data-store-svc.data-store.svc.cluster.local:9000
     s3AddressingStyle: path
     s3Credentials:
       accessKeyId:
         key: access-key
-        name: rustfs-temporal-test-backups
+        name: bucket-temporal-test-backups
       secretAccessKey:
         key: secret-key
-        name: rustfs-temporal-test-backups
+        name: bucket-temporal-test-backups
     wal:
       compression: gzip
       maxParallel: 1

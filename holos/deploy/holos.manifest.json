@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "100bd6d2f231f1ec13a3609ad2c4b4f0f21d9d7fce2983f1a23ae019fd87ef63",
+  "tree": "3ec83b8cce78d12452d9e53d9b4632608690f55b3b5012ee01e828124e9c10d9",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -7556,6 +7556,14 @@
       "task": "marina:argocd-apps:slice"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-data-store.yaml",
+      "digest": {
+        "sha256": "9c67883f5d22d1e3893122fa96a1a9bcf692da1075d2f5d9c490473cbd3626b6"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:slice"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-external-secrets.yaml",
       "digest": {
         "sha256": "facaf826a8b041845a19e5d984c2c564d026eccd9648f20cc908401f6b065d10"
@@ -10206,7 +10214,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-production.yaml",
       "digest": {
-        "sha256": "9e2ed47f2e48f30a95efd935bd55a279578037ef00fc3a22cfd42dfd51a33860"
+        "sha256": "f70b15a4b47dbc05577c263c186b5ad3c4b96a95baf078519259f4f66baeb8cd"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10246,7 +10254,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "86fc44dd2457817ec88c1bb660b65c066e0e8367e5f9d9fcc0d190a001990a1d"
+        "sha256": "a59926e02fab55fbacfa5cfc04270b658e12503dac4886b7611e818beea48719"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10262,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "05b40489d78785d047fde07a01ede24d5fd7d6e706626e9185b87179a2ecae59"
+        "sha256": "26925f9530b2d0a6ecd2ea41e48414089ee4d5662a32109b5cae2e905f126f31"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10434,6 +10442,110 @@
       },
       "component": "marina:coredns",
       "task": "marina:coredns:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/configmap-data-store-config.yaml",
+      "digest": {
+        "sha256": "5d0ae9af02ce9998922d88af166056241daa604eb5b2d9e877517bd907f28707"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/configmap-data-store-register.yaml",
+      "digest": {
+        "sha256": "ba5847c133862de152628942738a76e05e92d109ae79bc7b3635095c68cdf624"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/deployment-data-store.yaml",
+      "digest": {
+        "sha256": "5f3dc272443fac29b2bb14951ab443eb865b4dfa2b0ce110134f1e1e641bd856"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/externalsecret-bucket-temporal-test-backups.yaml",
+      "digest": {
+        "sha256": "ad3497b22e2fabafa3530e7245fd758a1d362dab14504b0a0ec01845c127458e"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/externalsecret-data-store-root.yaml",
+      "digest": {
+        "sha256": "e04e1118450c4156a731e0412b31561aea4e6e1fb95688fe2409795e123891ad"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/job-data-store-register.yaml",
+      "digest": {
+        "sha256": "c15047dd6eb203ead97c72dc599df89e2e9280897916201eeba8c57690215d45"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/namespace-data-store.yaml",
+      "digest": {
+        "sha256": "085fdc6c551bbadfc4a7d83e28b33775d4034d04874d91a927b0889f351fc278"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/password-bucket-temporal-test-backups.yaml",
+      "digest": {
+        "sha256": "135b4deb82de13baa9afe11d21249077d5f6f39df580a5163e13749734a6d21f"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/password-data-store-root.yaml",
+      "digest": {
+        "sha256": "9232dab4800ed8ccd0f20f8e14008c6bcb7be943f87a5b0a3899d64b80709000"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/persistentvolumeclaim-data-store-data.yaml",
+      "digest": {
+        "sha256": "2e7346a322ec12895d1e14cb63b7aaa527fbde22f3f7a623df792c29e8889f74"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/prometheusrule-data-store.yaml",
+      "digest": {
+        "sha256": "a05908f5a194bd8def7809b9d618bed47c8f79cca5930020ab3dfd49309e29c1"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/service-data-store-svc.yaml",
+      "digest": {
+        "sha256": "41966b11e5d1aa3383bcd5fe767c5179d7b797e47045189065d91728670f2739"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
+    },
+    {
+      "path": "clusters/marina/components/data-store/serviceaccount-data-store.yaml",
+      "digest": {
+        "sha256": "7bb414b305d0d6205de1a5801b8a6e70f514fdd0e3e97406c443b7900683382e"
+      },
+      "component": "marina:data-store",
+      "task": "marina:data-store:slice"
     },
     {
       "path": "clusters/marina/components/external-secrets/certificate-external-secrets-webhook.yaml",
@@ -11278,7 +11390,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "6dfbeb0cd3d236b29d03531758f6970a7b62a4843235ec3ddf835eee66d0cc15"
+        "sha256": "03ce7e8b822185850479d844e260558564fdf969d2fcac326030bf4119f554bb"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11550,7 +11662,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
       "digest": {
-        "sha256": "6d5a865b8a96bac796a82dca035abe5ff711b52cde9f0e4ef5000c08cbecbc22"
+        "sha256": "173c481a441d372e118bdd73bc7cfbcc74d5533c5674bcb89e960f9b8f63f91b"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -14398,7 +14510,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "6126df7d4e90a84b6b35b3a3929662daec9ae8792b51b6138ab827e538b73c4b"
+        "sha256": "63222c7dbdb8621dbaf9027d6bcf324f05175f6a9b14fbe50edc4c8c2d946eda"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14550,7 +14662,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "68df09587c913510bfb68ee86f80d31e18d4c5096646373289c76177118186b6"
+        "sha256": "7e5f9a4591606210096c80680525e358d02210cac56b1cf398b113b8cae224a5"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14566,7 +14678,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "4950ad5e46205bbcaca29377a386b4dc47e041d86e9080e2bece6464c7dac21a"
+        "sha256": "b43efa3edb9ca138df746dddf3d894501e52756be64544c8786d6edcee261c46"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -18134,7 +18246,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/prometheus-projects.yaml",
       "digest": {
-        "sha256": "08763305a2d0d56e46f6ddb198bf5ccc0e96a9b610e6e4866778ffcce83eeeaa"
+        "sha256": "1e50058471d382c32175629858682f684102a206a36ddaa82c2024a25dcd15c6"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
@@ -18158,7 +18270,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/scrapeconfig-platform.yaml",
       "digest": {
-        "sha256": "460a29dfe9c90b17bbf39f6abba263a7a73bd89ec4aff354198d9827e3deec32"
+        "sha256": "86568bb6744208b4216e8244fb79e4c769a082070d725fa5528b7bf257b8379d"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
@@ -18990,7 +19102,7 @@
     {
       "path": "clusters/marina/components/rustfs/configmap-rustfs-register.yaml",
       "digest": {
-        "sha256": "23f7cf3fd9bb3fb729ba39c43efbb9ba5004d6d09574c88d38a3d823aa3dd3dd"
+        "sha256": "42c61b30e1b50bcd971ae1bc20ef7419044f828f0ebf775852e56c957f64bf02"
       },
       "component": "marina:rustfs",
       "task": "marina:rustfs:slice"
@@ -19036,17 +19148,9 @@
       "task": "marina:rustfs:slice"
     },
     {
-      "path": "clusters/marina/components/rustfs/externalsecret-rustfs-temporal-test-backups.yaml",
-      "digest": {
-        "sha256": "25dbd7c41a69ccedf42f91b0e1386e84ec9808fb399dc1e8a534f76021ba470d"
-      },
-      "component": "marina:rustfs",
-      "task": "marina:rustfs:slice"
-    },
-    {
       "path": "clusters/marina/components/rustfs/job-rustfs-register.yaml",
       "digest": {
-        "sha256": "290b09e8562a52f751393d9fbfc259d582ca78b2771e03f287a1a283d79339c7"
+        "sha256": "281dae6414b13608fcf1b0d794182977ea18fbca5f377fe4785ff6b865933fe1"
       },
       "component": "marina:rustfs",
       "task": "marina:rustfs:slice"
@@ -19087,14 +19191,6 @@
       "path": "clusters/marina/components/rustfs/password-rustfs-substrate.yaml",
       "digest": {
         "sha256": "ba8265d43519d5b9ae4219e55dece0f4dc74451dd3ddad684c94af0b5afa2f70"
-      },
-      "component": "marina:rustfs",
-      "task": "marina:rustfs:slice"
-    },
-    {
-      "path": "clusters/marina/components/rustfs/password-rustfs-temporal-test-backups.yaml",
-      "digest": {
-        "sha256": "296b1222efca00d137848486a9f0a46e02c25f95a01caaa9f4cd1e46228f18be"
       },
       "component": "marina:rustfs",
       "task": "marina:rustfs:slice"
@@ -21180,9 +21276,9 @@
       "task": "marina:temporal-test:slice"
     },
     {
-      "path": "clusters/marina/components/temporal-test/externalsecret-rustfs-temporal-test-backups.yaml",
+      "path": "clusters/marina/components/temporal-test/externalsecret-bucket-temporal-test-backups.yaml",
       "digest": {
-        "sha256": "235cf0f440a208cb7632ed800903e09880e2834f2f6f92690ff9e857ad2f025f"
+        "sha256": "258b069faebd1a34485b3cae328e26b92946795a3c0e1eda4d5bca824ba74940"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"
@@ -21238,7 +21334,7 @@
     {
       "path": "clusters/marina/components/temporal-test/objectstore-temporal-test-db.yaml",
       "digest": {
-        "sha256": "201fce3111c13ff604e946f2ad4cb48c714ca6965f847e0b38da391b48da5847"
+        "sha256": "9f6599025ab4054c4e337a8d89cb23725e277078fb46729f0b81ca4a8969207e"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"
@@ -21276,17 +21372,17 @@
       "task": "marina:temporal-test:slice"
     },
     {
-      "path": "clusters/marina/components/temporal-test/role-temporal-test-rustfs-reader.yaml",
+      "path": "clusters/marina/components/temporal-test/role-temporal-test-backup-store-reader.yaml",
       "digest": {
-        "sha256": "4d58323aadae71aba01bdd027a3b6600ce780a4821bf5ae6ce2db357eda6fb24"
+        "sha256": "8952795783f4bba9d980ed77f2055122a45249782df77fd1c7bd4f2c2a726572"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"
     },
     {
-      "path": "clusters/marina/components/temporal-test/rolebinding-temporal-test-rustfs-reader.yaml",
+      "path": "clusters/marina/components/temporal-test/rolebinding-temporal-test-backup-store-reader.yaml",
       "digest": {
-        "sha256": "3afa38249d1b2fd2ed763d9439c5ac5471bda889cbb54655e05bae8866600dfe"
+        "sha256": "dcd9c6fda9309a6245c1108c4f2da1e1143023807d7caee126ac79f30f972cc5"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"
@@ -21300,9 +21396,9 @@
       "task": "marina:temporal-test:slice"
     },
     {
-      "path": "clusters/marina/components/temporal-test/secretstore-rustfs.yaml",
+      "path": "clusters/marina/components/temporal-test/secretstore-backup-store.yaml",
       "digest": {
-        "sha256": "4b64f7c45991aad33426c3c65af9746e542b4f60429284036e0b1ccda24d1b32"
+        "sha256": "a2492965103281a4eff2c0d511fd2c6b2696b10d2d13bed27da303bda1d3d642"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"
@@ -21380,6 +21476,14 @@
       "task": "marina:temporal-test:slice"
     },
     {
+      "path": "clusters/marina/components/temporal-test/serviceaccount-temporal-test-backup-store-reader.yaml",
+      "digest": {
+        "sha256": "f2b585a16ce51ccb418eae5385683a77b6c43b4df52f135d617fe0b8b4061397"
+      },
+      "component": "marina:temporal-test",
+      "task": "marina:temporal-test:slice"
+    },
+    {
       "path": "clusters/marina/components/temporal-test/serviceaccount-temporal-test-frontend.yaml",
       "digest": {
         "sha256": "6721274690cf6f8018fc8f22b5a5667107586024dd06a707c83df8d7dd96e1d6"
@@ -21415,14 +21519,6 @@
       "path": "clusters/marina/components/temporal-test/serviceaccount-temporal-test-namespaces.yaml",
       "digest": {
         "sha256": "7f2d4a6d138e570e1f98988b27166b10413cd9a309478f96ca8b4833a064d161"
-      },
-      "component": "marina:temporal-test",
-      "task": "marina:temporal-test:slice"
-    },
-    {
-      "path": "clusters/marina/components/temporal-test/serviceaccount-temporal-test-rustfs-reader.yaml",
-      "digest": {
-        "sha256": "e0ccd6203a4f4a4141c7a2c1b04c2ef5d48bf08cb3047c422afe96f31efa4dfc"
       },
       "component": "marina:temporal-test",
       "task": "marina:temporal-test:slice"

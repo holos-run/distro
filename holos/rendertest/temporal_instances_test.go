@@ -87,9 +87,9 @@ func readTemporalIdentity(t *testing.T, id string, objects []map[string]any) tem
 	var got temporalIdentity
 	namespaces := map[string]bool{}
 	for _, o := range objects {
-		// The right to read the backup's keys is given where RustFS has them.
+		// The right to read the backup's keys is given where the store has them.
 		if ns := tstr(meta(o)["namespace"]); ns != "" && o["kind"] != "ReferenceGrant" &&
-			!(ns == "rustfs" && (o["kind"] == "Role" || o["kind"] == "RoleBinding")) {
+			!(ns == "data-store" && (o["kind"] == "Role" || o["kind"] == "RoleBinding")) {
 			namespaces[ns] = true
 		}
 		switch o["kind"] {

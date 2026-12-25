@@ -129,6 +129,7 @@ Monitoring: {
 		Istio.namespace,
 		IngressGateway.namespace,
 		"rustfs",
+		if ObjectStorage.own.enabled {ObjectStorage.own.namespace},
 		Keycloak.namespace,
 		PlatformController.namespace,
 		PlatformAuthenticator.namespace,
