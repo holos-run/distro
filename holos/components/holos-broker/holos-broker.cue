@@ -96,6 +96,18 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// The paths that no owner can open to programs, which the broker reads as a file
+	// too.
+	if B.pathLists.enabled {
+		ConfigMap: (B.pathLists.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			data: (B.pathLists.key): json.Indent(json.Marshal(B.pathLists.lists), "", "  ")
+		}
+	}
+
 	// The kinds whose objects the broker deletes for a person, which it reads as a
 	// file too, and its read of Argo CD's Applications.
 	if B.deletes.enabled {
@@ -601,8 +613,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// kro-child-guard then lets KRO take it over (components/kro).
 	//
 	// Beside the label it lets the broker write the annotations of what the
-	// project's owners enabled and which hosts they approved
-	// (ProjectRoot.enabledCapabilities and approvedHosts), on the namespace of
+	// project's owners enabled and which hosts and paths they approved
+	// (ProjectRoot.enabledCapabilities, approvedHosts and approvedPaths), on the namespace of
 	// a project claimed in Git alone: one whose
 	// holos.run/project label is its own name, and which no root made.
 	ValidatingAdmissionPolicy: (B.namespaceLabel): {
@@ -622,7 +634,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 
 			let AN = "object.metadata.?annotations.orValue({})"
 			let OAN = "oldObject.metadata.?annotations.orValue({})"
-			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation, PR.approvedHosts.annotation])
+			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}])
 
 			variables: [
 				// changed is whether the request sets, changes or takes away
@@ -740,12 +752,12 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	}
 
 	// choicesGuard holds who sets, changes or takes away what a project's
-	// owners enabled and which hosts they approved
-	// (ProjectRoot.enabledCapabilities and approvedHosts) on a Namespace: KRO,
+	// owners enabled and which hosts and paths they approved
+	// (ProjectRoot.enabledCapabilities, approvedHosts and approvedPaths) on a Namespace: KRO,
 	// from the root, on a root's own, and the broker, which namespaceLabel holds
 	// to the namespace of a project claimed in Git. The site's owners are
 	// refused too: they enable a capability for a project in its Capability,
-	// and allow a host in outsideHosts, in Git.
+	// and allow a host in outsideHosts and a path in programPaths, in Git.
 	ValidatingAdmissionPolicy: (B.choicesGuard): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -763,7 +775,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			}
 			matchConditions: [{
 				name: "changed"
-				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation, PR.approvedHosts.annotation] {(Same & {key: K}).out}], " && ") + ")"
+				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}] {(Same & {key: K}).out}], " && ") + ")"
 			}]
 			validations: [{
 				expression: strings.Join([
@@ -1022,6 +1034,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							if B.hostLists.enabled {
 								{name: "host-lists", mountPath: B.hostLists.dir, readOnly: true}
 							},
+							if B.pathLists.enabled {
+								{name: "path-lists", mountPath: B.pathLists.dir, readOnly: true}
+							},
 							if B.limits.enabled {
 								{name: "limits", mountPath: B.limits.dir, readOnly: true}
 							},
@@ -1041,6 +1056,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						},
 						if B.hostLists.enabled {
 							{name: "host-lists", configMap: name: B.hostLists.name}
+						},
+						if B.pathLists.enabled {
+							{name: "path-lists", configMap: name: B.pathLists.name}
 						},
 						if B.limits.enabled {
 							{name: "limits", configMap: name: B.limits.name}

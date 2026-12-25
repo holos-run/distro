@@ -215,12 +215,11 @@ import (
 		}
 	}
 
-	// programIssuers are the issuers whose tokens a path of a Workload may take from
-	// a program that is no person (docs/project-capabilities.md, Programs), such as
-	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
-	// cluster's own is not in the list: a token of it counts in the project of its
-	// pod alone.
-	programIssuers: [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"]
+	// programPaths are what the platform says of the paths of a Workload that
+	// programs may call (docs/project-capabilities.md, Programs). A path that is in none
+	// of these lists waits for an owner of its project. deny wins over allow, and both
+	// win over an owner.
+	programPaths: #ProgramPaths
 
 	// models are the model providers of model-access, by name, and the projects
 	// that may use each, with the models that each may use. The key of a provider is a
@@ -311,6 +310,66 @@ import (
 	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
 	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"]
 	#ModelProviders: ["anthropic"]
+}
+
+// #ProgramPaths are the lists of #Cluster.capabilities.programPaths.
+#ProgramPaths: {
+	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+
+	#Issuer: =~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"
+
+	// #Path is a whole path, and #Start that or the start of one and a *. Neither is
+	// the whole app, and neither has a segment that starts with a dot.
+	#Path:  strings.MaxRunes(200) & =~"^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+/?$" & !~"^/oauth2(/|$)"
+	#Start: strings.MaxRunes(200) & =~"^/[A-Za-z0-9._~/-]*[*]?$"
+
+	// issuers are those whose tokens a path may take, such as
+	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
+	// cluster's own is not in the list: a token of it counts in the project of its
+	// pod alone.
+	issuers: [...#Issuer]
+
+	// allow are open with no approval of an owner. Each is as whole as an approval: a
+	// change of the way or of what it needs in the Workload is another path, which waits.
+	allow: [...{
+		project!: #DNSLabel
+		kind:     "Workload"
+		name!:    #DNSLabel
+		path!:    #Path
+		{
+			way!:    "github" | "standard-webhooks"
+			secret!: strings.MinRunes(1)
+			key!:    strings.MinRunes(1)
+		} | {
+			way!:    "token"
+			issuer!: or(issuers)
+			subjects!: [=~"^[A-Za-z0-9][-A-Za-z0-9:/@._+=|~]*[*]?$", ...]
+		} | {
+			way!: "cluster-token"
+		}
+	}]
+
+	// deny stay closed, whoever approved them. A field that is not there stands for
+	// any, and an entry with none closes every path to programs. The people of the
+	// project read the reason.
+	deny: [...{
+		project?: #DNSLabel
+		name?:    #DNSLabel
+		path?:    #Start
+		way?:     "github" | "standard-webhooks" | "token" | "cluster-token"
+		reason!:  strings.MinRunes(1) & strings.MaxRunes(300)
+	}]
+
+	// addresses are the only blocks that may call a path from outside the cluster, such
+	// as those of the webhooks of GitHub (https://api.github.com/meta). A caller has to
+	// be in each entry that picks the path. A call from inside the cluster has no such
+	// address, and only a pod of the project itself can make one.
+	addresses: [...{
+		project?: #DNSLabel
+		name?:    #DNSLabel
+		path?:    #Start
+		from!: [net.IPCIDR, ...net.IPCIDR]
+	}]
 }
 
 // #OutsideHosts are the lists of the hosts outside the cluster that the objects
@@ -2678,8 +2737,10 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 			temporal: provider:                "temporal"
 		}
-		// The jobs of GitHub Actions. A path names the repositories that it takes.
-		programIssuers: ["https://token.actions.githubusercontent.com"]
+		programPaths: {
+			// The jobs of GitHub Actions. A path names the repositories that it takes.
+			issuers: ["https://token.actions.githubusercontent.com"]
+		}
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]

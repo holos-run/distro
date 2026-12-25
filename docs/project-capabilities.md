@@ -201,28 +201,67 @@ opens nothing: a platform engineer first takes a role in the project.
   asks a person for a password once for both.
 - A role that is taken away ends the access within five minutes, the life of an
   access token, also for a WebSocket that is open. A session ends after 12 hours.
-- A script or another service cannot sign in, so the URL is no address for a webhook
-  or an API's clients. The gate can check them (Programs, below), but no field of a
-  `Workload` opens a path to them yet.
+- A script or another service cannot sign in. For a webhook or a job, a `Workload`
+  names single paths that programs may call (Programs, below).
 - The page of a workload may run any script, and a script can set a cookie for the
   whole of `workloads.<ingress domain>`. It cannot read or replace a sign-in of the
   gate, whose cookies are bound to one host. An app must not trust a cookie that it
   did not set.
 - A project that was claimed through the console has no part of the zone yet.
 
-**Programs.** For a path that a workload opens, the gate takes a program that proves who it is.
-No field of a `Workload` opens one yet, so this says what the gate does and not what a project can ask for.
+**Programs.** A `Workload` can name paths that programs call, such as a webhook of GitHub or a job of
+the project. Every other path still takes only people who sign in.
+
+```yaml
+spec:
+  programPaths:
+    - path: /hooks/github
+      way: github
+      secretKeyRef: {name: github-webhook, key: secret}
+    - path: /deploys
+      way: token
+      issuer: https://token.actions.githubusercontent.com
+      subjects: ["repo:my-org/my-repo:ref:refs/heads/main"]
+    - path: /jobs/nightly
+      way: cluster-token
+```
+
+An editor can write this, and it opens nothing by itself. The first of these that fits decides:
+
+| | Says | The path is |
+| --- | --- | --- |
+| 1 | `capabilities.programPaths.deny` in `clusters.cue`, or an issuer that is not in `issuers` there | closed, whatever an owner approved |
+| 2 | `capabilities.programPaths.allow` | open, with no approval |
+| 3 | an owner of the project, in the console or with the tool `approve_path` | open |
+| 4 | nothing | waiting for an owner. Like a closed one it takes only people who sign in, so a program gets 401 |
+
+- An approval names the app, the path, the way, and the Secret or the issuer with its subjects. A change of
+  any of them in the `Workload` waits for a new one. The same is true of an entry of `allow`.
+- `.status.programPaths` says for each path whether it is open, and who decided. A change in Git or of an
+  approval counts within a minute, also for an app that runs.
+- In a production project the field comes with the merge, and the owner's approval is still needed.
+- An editor can change the value of the Secret, and the project's `Workload` too. An owner approves which app takes
+  programs, and not what the app does.
+- `programPaths.addresses` limits who may call a path from outside the cluster to blocks of addresses, such as
+  those of [GitHub's webhooks](https://api.github.com/meta). The rules of
+  [Who may call a project](project-access.md) hold as well.
+
+A pod or a job of the same project calls a path of the way `cluster-token` inside the cluster, at `http://` and
+`.status.connection.host`, with a projected token whose audience is `.status.url`
+([Scheduled jobs](../holos/scheduled-jobs/SKILL.md#call-an-app-of-the-project)). A token of another project is refused.
+
+What the gate checks:
 
 | Way | What is checked |
 | --- | --- |
-| GitHub's signature | `X-Hub-Signature-256`, over the body alone. The headers and the query are not proven |
-| [Standard Webhooks](https://www.standardwebhooks.com/) | `webhook-signature`, over the ID, the time and the body, and a time at most five minutes off |
-| A token of a listed issuer | signature, issuer, audience, expiry, and a subject that the path names |
-| A token of the cluster | the same, of a pod of the workload's own project, such as one of its `CronJob` |
+| `github`, GitHub's signature | `X-Hub-Signature-256`, over the body alone. The headers and the query are not proven |
+| `standard-webhooks`, [Standard Webhooks](https://www.standardwebhooks.com/) | `webhook-signature`, over the ID, the time and the body, and a time at most five minutes off |
+| `token`, a token of a listed issuer | signature, issuer, audience, expiry, and a subject that the path names |
+| `cluster-token`, a token of the cluster | the same, of a pod of the workload's own project, such as one of its `CronJob` |
 
-- `capabilities.programIssuers` in `clusters.cue` is the list of issuers. An issuer there opens nothing by
+- `capabilities.programPaths.issuers` in `clusters.cue` is the list of issuers. An issuer there opens nothing by
   itself. A path has to name the subjects that it takes, since an issuer such as GitHub Actions gives
-  anybody a token for any audience. The audience is the workload's URL, unless the path says another.
+  anybody a token for any audience. The audience is the workload's URL.
 - Every check comes before the wake, so a request that is refused wakes nothing.
 - A body is 1 MiB at most (413) and has 10 seconds to come. A path takes 600 requests in a minute, and one
   address may have 20 refused there. More gets 429.

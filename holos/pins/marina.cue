@@ -124,7 +124,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.24.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.34.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -136,14 +136,16 @@ pins: marina: {
 	// projects, with the lists and forms the console draws, and the
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
-	// project's owners enabled, and which hosts outside the cluster they
-	// approved, but for the ones that outsideHosts denies, and which limits
+	// project's owners enabled, which hosts outside the cluster they
+	// approved, but for the ones that outsideHosts denies, which paths of their
+	// apps they opened to programs, but for the ones that
+	// capabilities.programPaths denies, and which limits
 	// they raised, up to claimQuota.max, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.31.0"
-		digest:  "sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7"
+		version: "0.34.0"
+		digest:  "sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -326,7 +328,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "73d00c3f4145135cab9ad79469cfac0e436d56fd"
+		config:  "07eae59f9373473c6c78ae5877bb4443231488de"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -338,12 +340,12 @@ pins: marina: {
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
-		// older one does not start with a map that has it. From e5d2dc2 its gate takes
-		// programs, and it reads the list of issuers (capabilities.programIssuers),
-		// for which an older one has no flag.
+		// older one does not start with a map that has it. From 07eae59 it takes the
+		// paths that programs call (capabilities.programPaths) with a flag that an older
+		// one does not have, and it has no flag for a list of issuers alone.
 		controller: {
-			version: "e5d2dc2"
-			digest:  "sha256:13bf9f86f87d857e78a2bd7bf9584f7b2dfe17ee8d69ce39823a0c4e940de91d"
+			version: "07eae59"
+			digest:  "sha256:c9528f2ca48cb0852cc112a9c4fed72fb14cd7410d4ea57d2e0a0b481b1fce9d"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
