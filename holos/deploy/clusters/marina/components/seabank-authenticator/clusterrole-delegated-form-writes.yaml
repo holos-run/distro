@@ -17,6 +17,7 @@ rules:
   - userextras/delegated.holos.run/kind
   - userextras/delegated.holos.run/name
   - userextras/delegated.holos.run/request-id
+  - userextras/delegated.holos.run/purpose
   verbs:
   - impersonate:user-info
 - apiGroups:
@@ -41,3 +42,42 @@ rules:
   - impersonate-on:user-info:create
   - impersonate-on:user-info:get
   - impersonate-on:user-info:patch
+- apiGroups:
+  - api.kagent.dev
+  resources:
+  - agents
+  verbs:
+  - impersonate-on:user-info:delete
+- apiGroups:
+  - capabilities.holos.run
+  resources:
+  - buckets
+  - caches
+  - databases
+  - modelaccesses
+  - previewrepositories
+  - previews
+  - searchindexes
+  - temporalnamespaces
+  - workloads
+  verbs:
+  - impersonate-on:user-info:delete
+- apiGroups:
+  - example.holos.run
+  resources:
+  - maintenancewindows
+  verbs:
+  - impersonate-on:user-info:delete
+- apiGroups:
+  - postgresql.cnpg.io
+  resources:
+  - clusters
+  - databaseroles
+  verbs:
+  - impersonate-on:user-info:delete
+- apiGroups:
+  - temporal.io
+  resources:
+  - workerdeployments
+  verbs:
+  - impersonate-on:user-info:delete
