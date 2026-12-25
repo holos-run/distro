@@ -39,7 +39,8 @@ Capabilities: {
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
 	// (outside-hosts-network.cue), that of the one that holds the callers
-	// of projects (project-access.cue), that of the one that says why a budget
+	// of projects (project-access.cue), that of the one that signs the images
+	// of production (image-signer.cue), that of the one that says why a budget
 	// refuses (ModelBudgets), and that of the one that backs up the PostgreSQL
 	// servers of production projects (project-backups.cue).
 	let Connect = repositories
@@ -47,6 +48,7 @@ Capabilities: {
 	let Namespaces = Capabilities.temporal
 	let Hosts = Capabilities.hosts
 	let Access = Capabilities.access
+	let Signer = Capabilities.signer
 	let Saved = Capabilities.backups
 	registry: {
 		rendered: enabled && Quay.enabled
@@ -78,6 +80,9 @@ Capabilities: {
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
 			access: "capabilities-access"
+			// The program that checks the images of production and signs them
+			// (image-signer.cue).
+			signer: "capabilities-signer"
 			// The program that backs up the servers of production projects
 			// (project-backups.cue).
 			backups: "capabilities-backups"
@@ -118,6 +123,9 @@ Capabilities: {
 			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace
+			}
+			if rendered && Signer.enabled {
+				"signer": Signer.namespace
 			}
 		}
 	}
