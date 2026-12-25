@@ -1,0 +1,24 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+    name: backup-check-two
+    namespace: hello-two
+spec:
+    bootstrap:
+        recovery:
+            database: app
+            owner: app
+            recoveryTarget:
+                targetTime: "2026-12-25T21:21:30.059624Z"
+            source: old
+    enablePDB: false
+    externalClusters:
+        - name: old
+          plugin:
+            name: barman-cloud.cloudnative-pg.io
+            parameters:
+                barmanObjectName: backup-check-backup
+                serverName: backup-check
+    instances: 1
+    storage:
+        size: 1Gi
