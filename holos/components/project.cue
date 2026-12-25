@@ -216,6 +216,7 @@ Projects: {
 			Capabilities.repositories.namespace,
 			Capabilities.projects.namespace,
 			Capabilities.temporal.namespace,
+			Capabilities.access.namespace,
 			ToolHive.operator.namespace,
 			Kargo.systemNamespace,
 			Kargo.sharedNamespace,

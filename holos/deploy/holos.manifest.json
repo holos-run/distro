@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d44b6cb76983324e861c252b5c323cbe047b56137da6e182bed1a21d073b62f3",
+  "tree": "fa8eaa352beb99ff25707d6a943b8d52ccf2b5e5f568885ee22f6fc160a00845",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10158,7 +10158,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "d6c6d28dcb1755f8e5e9ff6f2118be645aa0fcabd1d33bfa3ad6058d7c1fbae3"
+        "sha256": "d33ca7468dbe86af8024cf6ccfa573624580a76da84fc38d077425df39553f2b"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10174,7 +10174,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "44d535cc125c79878e06eeb9845d6b735225a7cfc78a80fc75b5e827777b931b"
+        "sha256": "e1a149403185234b2aed04acdc1ba3580250cfbe4fd12b5624bb7df510ede96d"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11158,7 +11158,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "346f0aea46b282396677fff14bf2fc80f99deeb68b9ab0633c7fdfcfcecf5f08"
+        "sha256": "f1f77da93b16ce5880a363f1705e67f2504c8d640a8e9373bd3fb2d80bd93ec7"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11423,6 +11423,22 @@
       "path": "clusters/marina/components/ingress-gateway/telemetry-public.yaml",
       "digest": {
         "sha256": "f47306c64cb865aeff70b4d2b6920c3ac2bd853448e3175383c56c6717a6ebbd"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
+      "digest": {
+        "sha256": "127deb373c3042ad7195cb3db3521ef20ed667267d8fab5dbb8c442180cd6238"
+      },
+      "component": "marina:ingress-gateway",
+      "task": "marina:ingress-gateway:slice"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicybinding-capabilities-access.yaml",
+      "digest": {
+        "sha256": "78b227893ab115ef1d14a17dbfa150b08c9ceb32cec3ebe390f87ba58cfd64d1"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -17950,7 +17966,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "4a92bb5c0dfc524bdff3bd39f214752c48357223b71d5fe15ed9a3104225d675"
+        "sha256": "cc7b41743d7ca6cac256213a5949ec390ad58a7670ca4d4ca2a3803bef4497ea"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -18028,6 +18044,14 @@
       "task": "marina:quay:slice"
     },
     {
+      "path": "clusters/marina/components/quay/referencegrant-capabilities-pull.yaml",
+      "digest": {
+        "sha256": "49dd50c3ef4ad14873e12b9ba84ba2d6ef284b1e8c740afb1df55c2c1d50b082"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
       "path": "clusters/marina/components/quay/referencegrant-capabilities-push.yaml",
       "digest": {
         "sha256": "da182ec02f02a67b49789b459b52a7e4534529383cb3b5ed951910df2aaff497"
@@ -18095,6 +18119,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-caller-lookup.yaml",
       "digest": {
         "sha256": "499863e212c856849639dee7ac0477d2d87a454744d14bacba7c39efde142abe"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-capabilities-access.yaml",
+      "digest": {
+        "sha256": "2da873813debabb02b9a5fbfac4caa8c8dd355b3f4d645654545fdc584ef1fb4"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -24158,7 +24190,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "7e3336d2c5bed1b06b8c510d602459f206287632dfca72cf94373a7713bc5b56"
+        "sha256": "af6ccd8f4296fd7169249a9f674a1eee50b6fa3a5071793c13ead84e503c227a"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24174,7 +24206,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "ba0f98d2ffe680fe852d70d0f970bead1b29701c4ab632beba81f08a15795f7b"
+        "sha256": "eb7958a981f2bcd3298e0c5d8dbdd3e3f23e0534dbd477e120a6da39fee1574b"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"

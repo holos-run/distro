@@ -1,0 +1,57 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capabilities-access
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:capabilities-access:capabilities-access'
+          name: by-capabilities-access
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - authorizationpolicies
+    validations:
+        - expression: 'request.namespace == ''istio-ingress'' ? variables.project.matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'') : namespaceObject.metadata.?labels[?''holos.run/project''].orValue('''') == request.namespace && variables.name.matches(''^platform-(denied|allowed)-(pods|waypoint)(-.+)?$'')'
+          message: capabilities-access writes the policies project-addresses-<project> at the ingress Gateway, and platform-denied-* and platform-allowed-* in the project of that name, and no other.
+          reason: Forbidden
+        - expression: '[object, oldObject].all(o, o == null || dyn(o).metadata.?labels[?''app.kubernetes.io/managed-by''].orValue('''') == ''capabilities-access'')'
+          message: 'capabilities-access writes only policies that have the label app.kubernetes.io/managed-by: capabilities-access.'
+          reason: Forbidden
+        - expression: variables.deletes || !(request.namespace == 'istio-ingress') || variables.spec.all(k, k in ['targetRefs', 'action', 'rules']) && has(variables.spec.targetRefs) && variables.spec.action == 'DENY' && variables.spec.targetRefs.size() == 1 && variables.spec.targetRefs.all(t, t.kind == 'Gateway' && t.group == 'gateway.networking.k8s.io' && t.name == 'ingress') && variables.rules.size() > 0 && variables.rules.all(r, r.all(k, k in ['from', 'when']) && has(r.from) && has(r.when) && r.from.size() == 1 && r.from.all(f, f.all(k, k == 'source') && f.source.size() == 1 && f.source.all(k, k in ['remoteIpBlocks', 'notRemoteIpBlocks'] && f.source[k].size() > 0)) && r.when.size() == 1 && r.when.all(w, w.all(k, k in ['key', 'values']) && w.key == 'connection.sni' && w.values.size() > 0 && w.values.all(v, v in variables.names)))
+          message: capabilities-access writes only denies at the ingress Gateway, each by the address of the client and for the names of the one project that the policy is named after.
+          reason: Forbidden
+        - expression: variables.deletes || !(request.namespace == 'istio-ingress') || !["*.sites.marina.bank.internal","*.workloads.marina.bank.internal","*.ate.marina.bank.internal"].exists(z, z == '*.' + variables.project + '.marina.bank.internal')
+          message: The names of this policy are not one project's.
+          reason: Forbidden
+        - expression: variables.deletes || request.namespace == 'istio-ingress' || variables.spec.all(k, k in ['targetRefs', 'selector', 'action', 'rules']) && variables.rules.size() > 0 && variables.rules.all(r, r.all(k, k in ['from', 'to']) && r.?from.orValue([]).size() > 0 && r.from.all(f, f.all(k, k == 'source') && f.source.size() > 0 && f.source.all(k, k in ['principals', 'namespaces'] && f.source[k].size() > 0 && f.source[k].all(v, !v.contains('*') && (k == 'namespaces' || v.startsWith('cluster.local/ns/'))))) && r.?to.orValue([]).all(t, t.all(k, k == 'operation') && t.operation.all(k, k == 'ports')))
+          message: capabilities-access names each caller, and never everybody.
+          reason: Forbidden
+        - expression: 'variables.deletes || request.namespace == ''istio-ingress'' || (variables.name.startsWith(''platform-denied-'') ? variables.spec.action == ''DENY'' && variables.rules.all(r, r.from.all(f, !f.source.?namespaces.orValue([]).exists(n, n == request.namespace) && !f.source.?principals.orValue([]).exists(p, p.startsWith(''cluster.local/ns/'' + request.namespace + ''/'')))) : variables.spec.action == ''ALLOW'' && variables.rules.exists(r, !has(r.to) && r.from.exists(f, f.source == {''namespaces'': [request.namespace]})) && (variables.name.startsWith(''platform-allowed-pods-'') ? !has(variables.spec.targetRefs) && has(variables.spec.selector) && variables.spec.selector.matchLabels.size() > 0 : !has(variables.spec.selector) && has(variables.spec.targetRefs) && variables.spec.targetRefs.size() > 0 && variables.spec.targetRefs.all(t, t.kind == ''Service'')))'
+          message: capabilities-access never denies a project its own calls, and allows a caller at one service alone.
+          reason: Forbidden
+    variables:
+        - expression: request.operation == 'DELETE'
+          name: deletes
+        - expression: 'dyn(variables.deletes ? oldObject : object)'
+          name: it
+        - expression: string(variables.it.metadata.name)
+          name: name
+        - expression: variables.it.?spec.orValue({})
+          name: spec
+        - expression: variables.spec.?rules.orValue([])
+          name: rules
+        - expression: 'variables.name.startsWith(''project-addresses-'') ? variables.name.substring(18) : '''''
+          name: project
+        - expression: '["marina.bank.internal","sites.marina.bank.internal","workloads.marina.bank.internal","ate.marina.bank.internal"].map(z, ''*.'' + variables.project + ''.'' + z)'
+          name: names

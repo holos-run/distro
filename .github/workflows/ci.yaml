@@ -798,6 +798,9 @@ jobs:
       # the ways out of the mesh (holos/components/istio-cni);
       # TestOutsideHosts the policies that hold the hosts that a project's
       # objects name to the lists in Git (holos/components/outside-hosts.cue);
+      # TestProjectAccess the lists of a project's callers and addresses, and
+      # what the program that holds them may write
+      # (holos/components/ingress-gateway/project-access.cue);
       # and TestPostgres the fields of CloudNativePG's kinds that a project
       # may set (holos/components/cloudnative-pg/postgres.cue).
       # setup-envtest, at a
@@ -811,7 +814,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

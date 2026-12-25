@@ -22,6 +22,9 @@ import "list"
 // components/project.cue). The platform's Prometheus reads no project. A service
 // added later that calls into projects joins the mesh with its pod alone and gets
 // a rule here, or beside the server that expects it.
+//
+// The apps of other projects are not here: the cluster's lists name those
+// (projectAccess, clusters.cue; docs/project-access.md).
 ProjectCallers: {
 	operator: {
 		namespace: "cnpg-system"

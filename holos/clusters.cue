@@ -311,6 +311,68 @@ import (
 
 #DeniedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
+// #ProjectAccess is who may call the projects of a cluster, and from which
+// addresses their names can be reached (#Cluster.projectAccess, clusters.cue;
+// docs/project-access.md). The lists of the cluster hold for every project, and
+// projects adds those of one. capabilities-access writes them as policies of the
+// mesh, so a cluster with a list pins its image (pins.capabilities.access).
+//
+//   - callers are apps of other projects. A denied one is refused whatever an
+//     owner of the called project allows. An allowed one may call one service.
+//   - addresses are blocks of the addresses of clients at the ingress Gateway. A
+//     project with an allow list is closed to every other address, and one with no
+//     list is open to all that can reach the Gateway.
+//   - widest is the widest block that an owner may allow in the console, as the
+//     least length of its prefix. Nothing reads it yet
+//     (owners-set-callers-in-the-console-and-the-connectors).
+#ProjectAccess: {
+	#AccessLists
+	widest: {
+		ipv4: int & >=1 & <=32 | *20
+		ipv6: int & >=1 & <=128 | *48
+	}
+	projects: [_#ProjectName]: {
+		#AccessLists
+		widest?: {
+			ipv4?: int & >=1 & <=32
+			ipv6?: int & >=1 & <=128
+		}
+	}
+}
+
+#AccessLists: {
+	callers: {
+		allow: [...#AllowedCaller]
+		deny: [...#DeniedCaller]
+	}
+	addresses: {
+		allow: [...#AddressBlock]
+		deny: [...#AddressBlock]
+	}
+}
+
+_#ProjectName: =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+_#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.][a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"
+
+// #AllowedCaller is one app and one service. The pods that name no ServiceAccount
+// share default, so it stands for no app.
+#AllowedCaller: {
+	project!:        _#ProjectName
+	serviceAccount!: _#AccountName & !="default"
+	service!:        _#ProjectName
+}
+
+// #DeniedCaller is every app of the project without a ServiceAccount, and is
+// refused at the whole called project without a service.
+#DeniedCaller: {
+	project!:        _#ProjectName
+	serviceAccount?: _#AccountName
+	service?:        _#ProjectName
+}
+
+// #AddressBlock is a block of IPv4 or IPv6 addresses, such as 192.0.2.0/24.
+#AddressBlock: net.IPCIDR & string
+
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
 // adding a cluster starts with a new entry here (README.md, "Adding a
@@ -529,6 +591,11 @@ import (
 	// the hosts of the model providers too (ModelProviderHosts,
 	// components/outside-hosts.cue).
 	outsideHosts: #OutsideHosts
+
+	// projectAccess are the apps that may and may not call a project's services,
+	// and the addresses from which a project's names can be reached
+	// (docs/project-access.md).
+	projectAccess: #ProjectAccess
 
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of

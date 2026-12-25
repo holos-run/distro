@@ -330,6 +330,11 @@ pins: marina: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
+		// Holds who may call the projects, and from which addresses.
+		access: {
+			version: "0af7531"
+			digest:  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// earlier data services.
 		postgresql: "18.6-system-trixie"

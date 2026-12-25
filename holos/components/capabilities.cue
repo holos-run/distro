@@ -34,11 +34,13 @@ Capabilities: {
 	// the system instance, the controller's, that of the program that connects
 	// repositories, the telemetry reader's (TelemetryReader), that of the
 	// program that sets up a project (capability-kits.cue), that of the
-	// program that names an actor's app or agent (CallerLookup), and that of
-	// the program that makes Temporal namespaces (capabilities-temporal.cue).
+	// program that names an actor's app or agent (CallerLookup), that of the
+	// program that makes Temporal namespaces (capabilities-temporal.cue), and
+	// that of the one that holds the callers of projects (project-access.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
+	let Access = Capabilities.access
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -61,6 +63,9 @@ Capabilities: {
 			// The program that opens the hosts that a project may use for its pods.
 			// Nothing runs it yet.
 			hosts: "capabilities-hosts"
+			// The program that holds who may call a project, and from where
+			// (project-access.cue).
+			access: "capabilities-access"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -85,6 +90,9 @@ Capabilities: {
 			}
 			if rendered && Namespaces.enabled {
 				temporal: Namespaces.namespace
+			}
+			if rendered && Access.enabled {
+				"access": Access.namespace
 			}
 		}
 	}
