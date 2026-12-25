@@ -258,15 +258,19 @@ func TestToolServersKit(t *testing.T) {
 		t.Errorf("a new cluster's operator works in %q, want toolhive", got)
 	}
 
-	// Every kind that the operator has a finalizer on holds the binding, when the
-	// cluster has the kind.
+	// Every kind that the operator has a finalizer on holds the binding. The program
+	// does nothing for a project when the cluster does not serve one of them.
 	crds := map[string]bool{}
 	for _, o := range ofKind(committed(t, "toolhive-crds"), "CustomResourceDefinition") {
-		crds[fmt.Sprint(field(o, "spec", "names", "kind"))] = true
+		for _, v := range field(o, "spec", "versions").([]any) {
+			if field(v, "served") == true {
+				crds[fmt.Sprintf("%v/%v %v", field(o, "spec", "group"), field(v, "name"), field(o, "spec", "names", "kind"))] = true
+			}
+		}
 	}
 	for _, l := range kit.Last {
-		if !crds[fmt.Sprint(l["kind"])] {
-			t.Errorf("the kit waits for the last of %v, which the cluster has not", l["kind"])
+		if name := fmt.Sprintf("%v %v", l["apiVersion"], l["kind"]); !crds[name] {
+			t.Errorf("the kit waits for the last of %s, which the cluster does not serve", name)
 		}
 	}
 	if len(kit.Last) == 0 || kit.Last[0]["kind"] != "MCPServer" {

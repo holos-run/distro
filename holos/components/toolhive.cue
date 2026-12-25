@@ -142,9 +142,10 @@ if ToolHive.projects.enabled {
 				subjects: [{name: O.release, namespace: O.namespace}]
 			}
 		}]
-		// The kinds that the operator has a finalizer on.
+		// The kinds that the operator has a finalizer on, each at a version that the
+		// cluster serves. The program does nothing for a project while it cannot list one.
 		last: [for KIND in ["MCPServer", "MCPAuthzConfig", "MCPOIDCConfig", "MCPExternalAuthConfig", "MCPTelemetryConfig", "MCPToolConfig", "MCPWebhookConfig", "MCPGroup", "EmbeddingServer"] {
-			apiVersion: "toolhive.stacklok.dev/v1beta1"
+			apiVersion: "toolhive.stacklok.dev/\([if KIND == "MCPWebhookConfig" {"v1alpha1"}, "v1beta1"][0])"
 			kind:       KIND
 			resource:   "\(strings.ToLower(KIND))s"
 		}]
