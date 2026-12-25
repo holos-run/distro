@@ -6275,6 +6275,7 @@ Harnesses: entries: acme: {
 	command: ["/acme"]
 	modelFormats: ["openai"]
 	approval: false
+	toolList: false
 	memory:   false
 	projects: ["tax-assistant"]
 }
@@ -6286,6 +6287,7 @@ Harnesses: entries: acme: {
 | `image`, `command` | Its image, by digest, and its entrypoint. A `byo` entry needs both; the others take the release that the cluster pins (`Kagent.harnessImages`) |
 | `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
 | `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
+| `toolList` | Whether it gives an agent only the tools that a template lists, where the template lists some of a server's tools |
 | `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
 | `projects` | Who may use it: `"all"`, the default, or a list of projects |
 | `default` | Whether the instructions and the console offer it first. Exactly one entry does |
@@ -6295,7 +6297,7 @@ Harnesses: entries: acme: {
 the gateway has a model that it can use.
 
 - **What a harness can do is declared.** kagent's `Harness` has no field for the
-  formats, approval and memory, so the render writes them as annotations of
+  formats, approval, the tool list and memory, so the render writes them as annotations of
   `harnesses.holos.run`.
 - **Approval is given or the agent does not start.** Our build of kagent leaves
   an `Agent` with a `requireApproval` tool not ready, with the reason
@@ -6305,6 +6307,24 @@ the gateway has a model that it can use.
   commit with the check, as marina's does. kagent does not test the image, so set `approval: true`
   only for an image that somebody has seen wait. The harnesses that the demo's
   Claude kinds make declare nothing.
+- **A tool list holds or the agent does not start.** An `Agent` that lists tools of
+  a server is held in the same way, where its harness does not declare
+  `toolList`. `claude` does not, since it gives the agent the whole server. The
+  message names the server and says what to do: list no tools, or choose a harness
+  that declares it. Every list counts, also one that names all the tools of the
+  server, since the server can add one later. This holds on a cluster whose
+  `pins.kagent` names a commit with
+  [holos-run/kagent#7](https://github.com/holos-run/kagent/pull/7), as marina's does. A project's
+  own Harness cannot declare it, so an agent on it cannot list tools.
+- **Neither holds for the agent's shell.** An agent can run commands, and they
+  reach the tool server's address too. A list and an approval keep the model to its
+  tools, and do not stop code that it wrote. A tool that no agent may use has to be
+  refused by the server.
+- **A `byo` image must be ready within 30 seconds**, at each wake-up and not only at the
+  first one: a snapshot keeps `/data` and no memory, so the container starts again for
+  the first message after a pause. When it is late, the session's actor counts as
+  crashed and takes no message until the session is reverted. For Python, compile
+  the bytecode in the image and leave out packages that the agent does not use.
 - **A project cannot change the platform's entries.** The policy
   `kagent-harness-guard` (`components/kagent/harness_guard.cue`) refuses anyone
   but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who

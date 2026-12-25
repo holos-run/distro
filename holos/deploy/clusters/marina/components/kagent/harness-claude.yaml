@@ -6,6 +6,7 @@ metadata:
     harnesses.holos.run/default: "false"
     harnesses.holos.run/memory: "false"
     harnesses.holos.run/model-formats: anthropic
+    harnesses.holos.run/tool-list: "false"
   labels:
     holos.run/project: tax-assistant
   name: claude

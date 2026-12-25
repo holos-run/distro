@@ -4,4 +4,4 @@ apiVersion: v2
 description: CRDs for kagent
 name: kagent-crds
 type: application
-version: 0.0.0-holos.20261224.7eaadfd
+version: 0.0.0-holos.20261224.ffecd51
