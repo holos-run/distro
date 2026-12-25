@@ -154,10 +154,16 @@ clusters: marina: agents: workers: projects: "big-team": 3
 func TestTemporalKit(t *testing.T) {
 	needsCue(t)
 	kit := marinaKits(t, nil).Settings.Kits["temporal"]
-	if len(kit.Objects) != 2 || kit.Objects[0].Object["kind"] != "RoleBinding" || !kit.Objects[0].Hold {
-		t.Fatalf("the kit is not the program's RoleBinding, held, and a grant: %v", kit.Objects)
+	if len(kit.Objects) != 3 {
+		t.Fatalf("the kit is not the RoleBindings of the two programs, and a grant: %v", kit.Objects)
 	}
-	grant := kit.Objects[1].Object
+	for i, name := range []string{"capabilities-temporal", "capabilities-temporal-workers"} {
+		o := kit.Objects[i]
+		if o.Object["kind"] != "RoleBinding" || !o.Hold || field(o.Object, "roleRef", "name") != name+"-project" {
+			t.Errorf("object %d of the kit is not the RoleBinding of %s, held: %v", i, name, o)
+		}
+	}
+	grant := kit.Objects[2].Object
 	// It lets the project's GroupAttributes name the realm, and nothing else.
 	if got, want := mustJSON(t, grant["spec"]), `{"from":[{"group":"keycloak.holos.run","kind":"GroupAttribute","namespace":"$(project)"}],"to":[{"group":"keycloak.holos.run","kind":"Instance","name":"default"}]}`; grant["kind"] != "ReferenceGrant" || got != want {
 		t.Errorf("the grant is a %v with\n%s\nwant\n%s", grant["kind"], got, want)
@@ -167,7 +173,7 @@ func TestTemporalKit(t *testing.T) {
 	for _, l := range kit.Last {
 		last = append(last, fmt.Sprint(l["kind"]))
 	}
-	if !slices.Equal(last, []string{"TemporalNamespace", "GroupAttribute"}) {
+	if !slices.Equal(last, []string{"TemporalNamespace", "GroupAttribute", "WorkerDeployment", "Connection"}) {
 		t.Errorf("the kit stays until the last of %v is gone", last)
 	}
 

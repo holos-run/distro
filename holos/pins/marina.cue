@@ -304,7 +304,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "c3841fbb6f540a2764e63de387f1bd60bcbf4d82"
+		config:  "08a1a4da30437c952f359871b32d62491f2619af"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -330,6 +330,11 @@ pins: marina: {
 		temporal: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
+		}
+		// Runs the Temporal workers of the projects.
+		temporalWorkers: {
+			version: "08a1a4d"
+			digest:  "sha256:b33c029b4f7498f50e33a8d3d2b79e3d3d7cb93c9cfcbe25306f666603424fe4"
 		}
 		// Opens the hosts outside the cluster that a project may use for its pods.
 		hosts: {

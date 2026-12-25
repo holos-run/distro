@@ -12,15 +12,6 @@ spec:
                   operator: Exists
         resourceRules:
             - apiGroups:
-                - console.holos.run
-              apiVersions:
-                - '*'
-              operations:
-                - UPDATE
-                - DELETE
-              resources:
-                - holosagents
-            - apiGroups:
                 - temporal.io
               apiVersions:
                 - '*'
@@ -29,6 +20,15 @@ spec:
                 - DELETE
               resources:
                 - workerdeployments
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - holosagents
             - apiGroups:
                 - temporal.io
               apiVersions:

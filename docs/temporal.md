@@ -563,9 +563,9 @@ credential. Either:
 
 ### A WorkerDeployment
 
-Owners and editors write it with `kubectl`. A claim's own manifests cannot
-hold one: its pod template would pass by the checks the render makes of a
-`Deployment` there (`holos/README.md`, A claim opts in to Temporal).
+Owners and editors write it with `kubectl`. A claim's own manifests can hold
+one only on a cluster that offers the capability `temporal`, where workers are
+set up in another way ([Workers](project-capabilities.md#workers)).
 
 This section ran end to end on shipyard on 2026-12-02, in the claim
 `temporal-smoke`, applied by an editor who followed this guide alone. The

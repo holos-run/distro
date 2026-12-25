@@ -45,7 +45,9 @@ let EndUserRole = "\(K.release)-\(NS)-"
 // a label (TemporalWorkerController.platformKinds), so no claim's people can
 // change where a worker dials or with which token.
 //
-// The system instance has none of them: its kinds are the platform's alone.
+// The system instance has none of them. A project there may write a
+// WorkerDeployment with the capability temporal, by a role of its own
+// (projects.cue).
 let Aggregated = {if !Temporal.system {
 	for KIND in ["workerdeployment", "workerresourcetemplate"] {
 		"\(EndUserRole)\(KIND)-editor-role": {
@@ -99,7 +101,7 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 		// chart's defaults, stated), and its end-user roles, some of which
 		// the patches below aggregate.
 		rbac: {
-			create: true
+			create:                  true
 			restrictWatchNamespaces: K.watched
 			createEndUserRoles:      !Temporal.system
 		}
@@ -127,6 +129,10 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 	}
 
 	resources: {
+		// What a project may write in a WorkerDeployment, where it has the
+		// capability temporal (projects.cue).
+		if Capabilities.temporal.enabled {WorkerRules.objects}
+
 		Namespace: (NS): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
 
 		// The webhook's serving certificate, from the private CA, for the

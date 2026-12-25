@@ -800,8 +800,10 @@ jobs:
       # objects name to the lists in Git (holos/components/outside-hosts.cue),
       # and what the program that opens them for the pods may write
       # (holos/components/outside-hosts/network.cue);
-      # and TestPostgres the fields of CloudNativePG's kinds that a project
-      # may set (holos/components/cloudnative-pg/postgres.cue).
+      # TestPostgres the fields of CloudNativePG's kinds that a project
+      # may set (holos/components/cloudnative-pg/postgres.cue); and
+      # TestWorkerRules those of Temporal's WorkerDeployment
+      # (holos/components/temporal-worker-controller/projects.cue).
       # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
@@ -813,7 +815,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$|TestWorkerRules$' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

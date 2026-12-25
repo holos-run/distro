@@ -37,6 +37,12 @@ CloudNativePG's `Cluster` and `DatabaseRole` are handed over this way, as the ca
 `holos/components/cloudnative-pg/postgres.cue` has the rules, `holos/postgres.cue` the words, and marina offers it. Read them as a
 whole example.
 
+Temporal's `WorkerDeployment` is handed over too, as a second kind of the capability `temporal`.
+`holos/components/temporal-worker-controller/projects.cue` has its rules, which hold a whole pod template to the
+restricted Pod Security Standard. Copy them for another kind that takes one. The capability's own kind is the
+platform's, so its admission rule and its words are elsewhere (`Capabilities.handover`,
+`holos/components/capabilities-temporal.cue`).
+
 ## An example
 
 ```cue

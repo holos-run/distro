@@ -114,8 +114,18 @@ func checkSystemWorkerController(t *testing.T, cluster string, objects []tempora
 	for _, o := range objects {
 		switch o.kind() {
 		case "ClusterRole":
-			if to := aggregateTargets(o); len(to) > 0 {
-				t.Errorf("%s: ClusterRole %s aggregates into %v, want no role for the system instance's kinds", cluster, o.name(), to)
+			// A project's people have the WorkerDeployment alone, by the capability
+			// temporal, whose rules hold what they write (TestWorkerRules).
+			want := map[string][]string{"capability-temporal-edit": {"admin", "edit"}, "capability-temporal-view": {"admin", "edit", "view"}}[o.name()]
+			if to := aggregateTargets(o); !slices.Equal(to, want) {
+				t.Errorf("%s: ClusterRole %s aggregates into %v, want %v", cluster, o.name(), to, want)
+			}
+			if want != nil {
+				for _, res := range append([]string{"workerresourcetemplates"}, twcPlatformKinds...) {
+					if len(grants(o, twcGroup, res)) > 0 {
+						t.Errorf("%s: ClusterRole %s reaches %s", cluster, o.name(), res)
+					}
+				}
 			}
 			if len(grants(o, "", "secrets")) > 0 || len(grants(o, "apps", "deployments")) > 0 {
 				t.Errorf("%s: ClusterRole %s reaches Secrets or Deployments of every namespace", cluster, o.name())
