@@ -77,9 +77,9 @@ the size of each volume, the memory, and where the alerts go. The key of the
 Slack channel or of the mail server is a platform secret, and never in git.
 
 The rules watch the pods and the volumes of every component of the platform.
-Keycloak, the platform's databases, External Secrets, the Secrets Manager and
-Agent Substrate also give Prometheus metrics of their own; the other components
-do not yet. Prometheus reads the monitors and the rules of the platform's
+Keycloak, the platform's databases, External Secrets, Agent Substrate, and the
+Secrets Manager from its version 0.22.0, also give Prometheus metrics of their
+own; the other components do not yet. Prometheus reads the monitors and the rules of the platform's
 namespaces alone, so a project's people cannot change what the platform
 watches.
 
