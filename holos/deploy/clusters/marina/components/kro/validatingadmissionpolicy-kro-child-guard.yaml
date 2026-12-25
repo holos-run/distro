@@ -431,6 +431,14 @@ spec:
       ''/roles/editor''))) || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
       == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-viewers'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
+      == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
+      object.roleRef.name == ''view'' && size(object.?subjects.orValue([])) == 1 &&
+      object.subjects[0].kind == ''Group'' && object.subjects[0].name == ''oidc:/projects/''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      ''/roles/viewer''))) || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''-delegated-writes'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
       == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
       object.roleRef.name == ''delegated-writes-contracts'' && size(object.?subjects.orValue([]))
@@ -540,7 +548,8 @@ spec:
       == ''kubernetes'' && size(object.spec.?groups.orValue([])) > 0 && object.spec.groups.all(g,
       g in [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''/roles/editor'', ''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''/roles/owner''])))) || (!variables.namespaced && (request.resource.group
+      + ''/roles/owner'', ''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/viewer''])))) || (!variables.namespaced && (request.resource.group
       == ''rbac.authorization.k8s.io'' && request.resource.resource == ''clusterroles'')
       && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''-kubectl-identity'' && (!(request.operation != ''DELETE'') || (!has(object.aggregationRule)
@@ -551,7 +560,8 @@ spec:
       || (r.?resources.orValue([]) == [''groups''] && size(r.?resourceNames.orValue([]))
       > 0 && r.resourceNames.all(g, g in [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''/roles/editor'', ''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''/roles/owner'']))))))) || (!variables.namespaced && (request.resource.group
+      + ''/roles/owner'', ''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/viewer'']))))))) || (!variables.namespaced && (request.resource.group
       == ''rbac.authorization.k8s.io'' && request.resource.resource == ''clusterroles'')
       && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''-writes-identity'' && (!(request.operation != ''DELETE'') || (!has(object.aggregationRule)
@@ -572,7 +582,7 @@ spec:
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
-      k.group + ''/'' + k.kind) == ["apps/Deployment","/Service","/ConfigMap","/ServiceAccount","batch/CronJob","capabilities.holos.run/TemporalNamespace","temporal.io/WorkerDeployment","console.holos.run/HolosAgent","monitoring.coreos.com/ServiceMonitor","monitoring.coreos.com/PodMonitor","monitoring.coreos.com/PrometheusRule","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole","capabilities.holos.run/Workload","capabilities.holos.run/Database","capabilities.holos.run/Cache","capabilities.holos.run/Bucket","capabilities.holos.run/SearchIndex","capabilities.holos.run/ModelAccess","api.kagent.dev/Agent","api.kagent.dev/AgentTemplate","api.kagent.dev/Harness","api.kagent.dev/ModelConfig"]
+      k.group + ''/'' + k.kind) == ["apps/Deployment","/Service","/ConfigMap","/ServiceAccount","batch/CronJob","perses.dev/PersesDashboard","security.istio.io/AuthorizationPolicy","capabilities.holos.run/TemporalNamespace","temporal.io/WorkerDeployment","console.holos.run/HolosAgent","monitoring.coreos.com/ServiceMonitor","monitoring.coreos.com/PodMonitor","monitoring.coreos.com/PrometheusRule","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole","capabilities.holos.run/Workload","capabilities.holos.run/Database","capabilities.holos.run/Cache","capabilities.holos.run/Bucket","capabilities.holos.run/SearchIndex","capabilities.holos.run/ModelAccess","api.kagent.dev/Agent","api.kagent.dev/AgentTemplate","api.kagent.dev/Harness","api.kagent.dev/ModelConfig"]
       && [''roles'', ''destinationServiceAccounts''].all(f, !(f in object.spec)))))
       || (variables.ns == ''ate-system'' && (request.resource.group == ''substrate.holos.run''
       && request.resource.resource == ''atespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
@@ -619,17 +629,18 @@ spec:
       of its name, labelled console.holos.run/project-root; in that namespace the
       Group and the GroupMembership of its owner, editor and viewer groups, of the
       realm\''s Instance, its RoleBinding of admin to the owner group alone, its RoleBinding
-      of edit to the editor group alone, its RoleBinding of delegated-writes-contracts
-      to the writes impersonator alone, its RoleBinding of holos-broker-seed to the
-      platform broker alone, its RoleBindings of the roles of the Holos API to its
-      own groups, its RoleBindings of the roles of the telemetry of projects to its
-      own groups and its ConfigMap project; its GroupGrant in seabank-authenticator
-      of its owner group alone for the Backend delegated-writes; its ResourceQuota
-      platform-quota-ask-site-owners and LimitRange platform-default there; its AuthorizationPolicy
-      platform-callers-databases there, of the platform\''s callers alone, and refuse-other-projects
-      there, of its own namespace and the Prometheus of the projects alone; its GroupGrant
-      project-<name> in seabank-authenticator of its owner and editor groups alone
-      for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
+      of edit to the editor group alone, its RoleBinding of view to the viewer group
+      alone, its RoleBinding of delegated-writes-contracts to the writes impersonator
+      alone, its RoleBinding of holos-broker-seed to the platform broker alone, its
+      RoleBindings of the roles of the Holos API to its own groups, its RoleBindings
+      of the roles of the telemetry of projects to its own groups and its ConfigMap
+      project; its GroupGrant in seabank-authenticator of its owner group alone for
+      the Backend delegated-writes; its ResourceQuota platform-quota-ask-site-owners
+      and LimitRange platform-default there; its AuthorizationPolicy platform-callers-databases
+      there, of the platform\''s callers alone, and refuse-other-projects there, of
+      its own namespace and the Prometheus of the projects alone; its GroupGrant project-<name>
+      in seabank-authenticator of its owner and editor groups, and its viewer group,
+      alone for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
       alone on its owners and editors and their groups; its ReferenceGrant in keycloak
       from those two kinds there to the realm\''s Instance; and its identity ClusterRole
       of impersonate:user-info alone on its owners, its owner group and the delegated
@@ -712,12 +723,13 @@ spec:
       or be aggregated'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
-      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","edit","delegated-writes-contracts","holos-broker-seed","holos-api-admin","holos-api-editor","holos-api-viewer","telemetry-member","telemetry-viewer"])
+      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","edit","view","delegated-writes-contracts","holos-broker-seed","holos-api-admin","holos-api-editor","holos-api-viewer","telemetry-member","telemetry-viewer"])
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a RoleBinding KRO writes binds one of the
-      ClusterRoles admin, edit, delegated-writes-contracts, holos-broker-seed, holos-api-admin,
-      holos-api-editor, holos-api-viewer, telemetry-member, telemetry-viewer alone'''
+      ClusterRoles admin, edit, view, delegated-writes-contracts, holos-broker-seed,
+      holos-api-admin, holos-api-editor, holos-api-viewer, telemetry-member, telemetry-viewer
+      alone'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')

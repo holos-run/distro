@@ -76,6 +76,7 @@ pins: shipyard: {
 		version:         "0.26.0"
 		digest:          "sha256:6dae0c76c1a120e11c93bd9312da27d4bdafee575a4a274cd5cccd15806a4aca"
 		groupGrantsOnly: true
+		viewers:         true
 	}
 
 	holosController: {

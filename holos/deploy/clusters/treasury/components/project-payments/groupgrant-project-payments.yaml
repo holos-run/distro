@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/payments/roles/editor
         - oidc:/projects/payments/roles/owner
+        - oidc:/projects/payments/roles/viewer

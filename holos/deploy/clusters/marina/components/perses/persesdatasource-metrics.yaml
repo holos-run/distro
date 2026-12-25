@@ -1,0 +1,15 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDatasource
+metadata:
+    name: metrics
+    namespace: monitoring
+spec:
+    config:
+        default: true
+        plugin:
+            kind: PrometheusDatasource
+            spec:
+                proxy:
+                    kind: HTTPProxy
+                    spec:
+                        url: https://telemetry-reader.telemetry-reader.svc:8444/projects/monitoring/metrics

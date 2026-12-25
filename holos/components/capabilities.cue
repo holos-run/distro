@@ -39,8 +39,9 @@ Capabilities: {
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
 	// (outside-hosts-network.cue), that of the one that holds the callers
-	// of projects (project-access.cue), and that of the one that backs up the
-	// PostgreSQL servers of production projects (project-backups.cue).
+	// of projects (project-access.cue), that of the one that says why a budget
+	// refuses (ModelBudgets), and that of the one that backs up the PostgreSQL
+	// servers of production projects (project-backups.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
@@ -72,7 +73,7 @@ Capabilities: {
 			// Nothing runs it yet.
 			access: "capabilities-access"
 			// The program that stands before the count of the projects' daily budgets for
-			// models, and gives the words of a refusal. Nothing runs it yet.
+			// models, and gives the words of a refusal.
 			budgets: "model-budgets"
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
@@ -101,6 +102,9 @@ Capabilities: {
 			}
 			if rendered && CallerLookup.enabled {
 				callers: CallerLookup.namespace
+			}
+			if rendered && ModelBudgets.enabled {
+				budgets: ModelBudgets.namespace
 			}
 			if rendered && Namespaces.enabled {
 				temporal:        Namespaces.namespace
@@ -626,6 +630,34 @@ Capabilities: {
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}
+		}
+	}
+
+	// deletes are the kinds whose objects a person can delete in the console, by
+	// the ID of a capability that the cluster offers: every kind that its list
+	// shows there. The lists themselves are in the private definitions, and the
+	// component refuses kinds here that are not theirs. The authenticator gives
+	// the console's deletes these kinds
+	// (PlatformAuthenticator.formChanges.deletes). ownerOnly is a kind that an
+	// editor has no right to write.
+	deletes: {
+		if enabled {
+			let Kinds = {
+				workloads: workloads:            false
+				databases: databases:            false
+				caches: caches:                  false
+				buckets: buckets:                false
+				"search-indexes": searchindexes: false
+				"model-access": modelaccesses:   false
+				temporal: temporalnamespaces:    true
+				"pull-request-previews": {previews: false, previewrepositories: true}
+			}
+			for ID, KS in Kinds if Cluster.capabilities.offered[ID] != _|_ {
+				(ID): list.Concat([
+					[for R, O in KS {"group": group, resource: R, ownerOnly: O}],
+					[if Capabilities.handover[ID] != _|_ for H in Capabilities.handover[ID] {group: H.group, resource: H.resource, ownerOnly: false}],
+				])
+			}
 		}
 	}
 }

@@ -33,6 +33,9 @@ spec:
               namespace: caller-lookup
             - format: DockerConfigJSON
               name: capabilities-pull
+              namespace: model-budgets
+            - format: DockerConfigJSON
+              name: capabilities-pull
               namespace: capabilities-temporal
             - format: DockerConfigJSON
               name: capabilities-pull

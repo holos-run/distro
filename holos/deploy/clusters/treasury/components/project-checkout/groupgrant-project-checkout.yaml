@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/checkout/roles/editor
         - oidc:/projects/checkout/roles/owner
+        - oidc:/projects/checkout/roles/viewer

@@ -121,6 +121,10 @@ StartPage: {
 			description: "The Holos API's ConnectRPC and MCP endpoint, for holos api and MCP clients"
 			listed:      false
 		}
+		perses: {
+			title:       "Perses"
+			description: "Dashboards of what each project runs, for the project's people: its requests, CPU, memory, model cost and logs"
+		}
 		quay: {
 			title:       "Quay"
 			description: "The cluster's container registry"

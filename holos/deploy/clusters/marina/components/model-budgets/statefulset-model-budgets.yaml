@@ -1,0 +1,191 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    labels:
+        app.kubernetes.io/name: model-budgets
+    name: model-budgets
+    namespace: model-budgets
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: model-budgets
+    serviceName: model-budgets
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: model-budgets
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - --grpc-address=:8080
+                    - --health-address=:8082
+                    - --metrics-address=:9090
+                    - --counts-address=127.0.0.1:8081
+                    - --units-per-dollar=100000
+                    - --contact=the platform team
+                    - --check-timeout=250ms
+                  env:
+                    - name: GOMEMLIMIT
+                      value: 50MiB
+                  image: quay.marina.bank.internal/capabilities/model-budgets:f4b85be@sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1
+                  livenessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: health
+                  name: budgets
+                  ports:
+                    - containerPort: 8080
+                      name: grpc
+                    - containerPort: 8082
+                      name: health
+                    - containerPort: 9090
+                      name: metrics
+                  readinessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: health
+                  resources:
+                    limits:
+                        memory: 64Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                - command:
+                    - /bin/ratelimit
+                  env:
+                    - name: LOG_LEVEL
+                      value: warn
+                    - name: LOG_FORMAT
+                      value: json
+                    - name: USE_STATSD
+                      value: "false"
+                    - name: DISABLE_STATS
+                      value: "true"
+                    - name: GRPC_HOST
+                      value: 127.0.0.1
+                    - name: GRPC_PORT
+                      value: "8081"
+                    - name: PORT
+                      value: "8083"
+                    - name: DEBUG_HOST
+                      value: 127.0.0.1
+                    - name: RUNTIME_ROOT
+                      value: /data
+                    - name: RUNTIME_IGNOREDOTFILES
+                      value: "true"
+                    - name: RUNTIME_SUBDIRECTORY
+                      value: models
+                    - name: RUNTIME_WATCH_ROOT
+                      value: "false"
+                    - name: REDIS_SOCKET_TYPE
+                      value: tcp
+                    - name: REDIS_URL
+                      value: 127.0.0.1:6379
+                    - name: REDIS_TIMEOUT
+                      value: 200ms
+                    - name: HEALTHY_WITH_AT_LEAST_ONE_CONFIG_LOADED
+                      value: "true"
+                    - name: REDIS_HEALTH_CHECK_PING_INTERVAL
+                      value: 5s
+                    - name: GOMEMLIMIT
+                      value: 100MiB
+                  image: docker.io/envoyproxy/ratelimit:2dcfc283@sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7
+                  name: counts
+                  ports:
+                    - containerPort: 8083
+                      name: counts-health
+                  readinessProbe:
+                    httpGet:
+                        path: /healthcheck
+                        port: counts-health
+                  resources:
+                    limits:
+                        memory: 128Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /data/models/config
+                      name: budgets
+                      readOnly: true
+                - args:
+                    - --bind
+                    - 127.0.0.1
+                    - --port
+                    - "6379"
+                    - --dir
+                    - /data
+                    - --appendonly
+                    - "yes"
+                    - --appendfsync
+                    - everysec
+                    - --save
+                    - ""
+                  command:
+                    - valkey-server
+                  image: docker.io/valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+                  name: store
+                  readinessProbe:
+                    exec:
+                        command:
+                            - valkey-cli
+                            - -p
+                            - "6379"
+                            - ping
+                    timeoutSeconds: 5
+                  resources:
+                    limits:
+                        memory: 128Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /data
+                      name: data
+            imagePullSecrets:
+                - name: capabilities-pull
+            securityContext:
+                fsGroup: 65532
+                fsGroupChangePolicy: OnRootMismatch
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: model-budgets
+            volumes:
+                - configMap:
+                    name: model-budgets
+                  name: budgets
+    volumeClaimTemplates:
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: data
+          spec:
+            accessModes:
+                - ReadWriteOnce
+            resources:
+                requests:
+                    storage: 1Gi
+            storageClassName: ceph-rbd

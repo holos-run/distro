@@ -1,0 +1,24 @@
+apiVersion: v1
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: cluster
+        cluster:
+          server: https://kubernetes.default.svc
+          certificate-authority: /etc/perses-operator/ca.crt
+    users:
+      - name: perses-operator
+        user:
+          tokenFile: /etc/perses-operator/token
+    contexts:
+      - name: cluster
+        context:
+          cluster: cluster
+          user: perses-operator
+    current-context: cluster
+kind: ConfigMap
+metadata:
+  name: perses-operator-api
+  namespace: perses

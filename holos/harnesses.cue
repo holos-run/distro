@@ -57,18 +57,6 @@ Harnesses: {
 			toolList: false
 			memory:   false
 		}
-		// A LangGraph program that kagent does not ship. It shows that a harness
-		// comes with one entry. It runs every tool of a server without asking.
-		langgraph: {
-			type:  "byo"
-			image: "quay.marina.bank.internal/agent-trial/langgraph-harness@sha256:db16e1d6efed0f63ce3f9bff047a98c6926eddecc7214f60c8c4c5d961016809"
-			command: ["/app/.venv/bin/python", "/app/agent/main.py"]
-			modelFormats: ["anthropic"]
-			approval: false
-			toolList: false
-			memory:   false
-			projects: ["agents-first-try"]
-		}
 	}
 
 	// names are the names of every entry, sorted, those that are off too, so

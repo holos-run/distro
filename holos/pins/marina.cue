@@ -20,6 +20,19 @@ pins: marina: {
 		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
 	}
 
+	modelBudgets: {
+		version: "f4b85be"
+		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		ratelimit: {
+			version: "2dcfc283"
+			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
+		}
+		valkey: {
+			version: "8.1.13-alpine"
+			digest:  "sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f"
+		}
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"
@@ -125,11 +138,12 @@ pins: marina: {
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, and which limits
-	// they raised, up to claimQuota.max, and sends the console only what its
+	// they raised, up to claimQuota.max, deletes one object of a capability
+	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.30.0"
-		digest:  "sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7"
+		version: "0.31.0"
+		digest:  "sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -140,6 +154,7 @@ pins: marina: {
 		version:         "0.26.0"
 		digest:          "sha256:6dae0c76c1a120e11c93bd9312da27d4bdafee575a4a274cd5cccd15806a4aca"
 		groupGrantsOnly: true
+		viewers:         true
 	}
 
 	holosController: {
@@ -287,6 +302,7 @@ pins: marina: {
 	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
 	// which needs that commit's config/. From f8e49ef its connector takes the
 	// CronJob's name; config/ did not change.
+	// From 0adbf7f it takes the record of a delete for a static site.
 	holosAPI: {
 		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
@@ -295,8 +311,9 @@ pins: marina: {
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "f8e49ef"
-		digest:        "sha256:d4e16b54c8339f66f67cd8d565a9ab66f88c0b4ccca5f154defd94694b705cdd"
+		deletes:       true
+		version:       "0adbf7f"
+		digest:        "sha256:a52adcd243cdec239add9efdc421458506a63365811bff359ba80c17bb82393a"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -334,8 +351,8 @@ pins: marina: {
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
-			version: "2c1dc6e"
-			digest:  "sha256:2a2db9c7d3cbffa3987f066b1290f4d0ca1e63c571c014e700692ca102ffd32c"
+			version: "73efc4f"
+			digest:  "sha256:f4a9fe0fb7dcd9bd475791a89d62b55a3590865bb437d227f13db57cd3f8fd82"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
@@ -545,8 +562,17 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "5919f42"
-		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+		version: "dfb8659"
+		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+	}
+
+	perses: {
+		version: "0.55.2"
+		digest:  "sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d"
+		operator: {
+			version: "0.6.1"
+			digest:  "sha256:eacf3b8a2d0a03c93569aee3b711a11618e192ff7afacdcddf2c391ba49f8909"
+		}
 	}
 
 	temporalWorkerController: {
