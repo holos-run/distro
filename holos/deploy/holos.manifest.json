@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1bd53a5622c50b0cbafb133d0cf341b390b95202178751409bd263bec8be85b1",
+  "tree": "9d4430250c7d06e07f4f61d54e3ad9f8446932f5590a3ab1289a06cb25685e94",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18111,6 +18111,14 @@
       "path": "clusters/marina/components/quay/repository-capabilities-capabilities-worker.yaml",
       "digest": {
         "sha256": "fb83ea8ae35fbb9d5280c38876a3f45031856a6e0b8442cdc17e8019dbba30aa"
+      },
+      "component": "marina:quay",
+      "task": "marina:quay:slice"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-capabilities-model-budgets.yaml",
+      "digest": {
+        "sha256": "ec1274cb9cabc01648d6ab0512c14cc083cfe6839e43e2a16189645753c7cf06"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
