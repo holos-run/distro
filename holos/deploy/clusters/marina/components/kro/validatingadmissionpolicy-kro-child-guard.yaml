@@ -19,17 +19,6 @@ spec:
       || (request.resource.group == ''argoproj.io'' && request.resource.resource in
       ["appprojects"]) || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
       in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
-      && request.resource.resource in ["listenersets","httproutes"]))) || (((request.operation
-      == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
-      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''api.holos.run'') && !((request.resource.group == '''' && request.resource.resource
-      in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
-      && request.resource.resource in ["networkpolicies"]) || (request.resource.group
-      == ''keycloak.holos.run'' && request.resource.resource in ["groupmemberships"])
-      || (request.resource.group == ''argoproj.io'' && request.resource.resource in
-      ["appprojects"]) || (request.resource.group == ''substrate.holos.run'' && request.resource.resource
-      in ["atespaces"]) || (request.resource.group == ''gateway.networking.k8s.io''
       && request.resource.resource in ["listenersets","httproutes"]))))'
     name: not-an-app-child
   matchConstraints:

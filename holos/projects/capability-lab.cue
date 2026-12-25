@@ -5,7 +5,7 @@ package projects
 // docs/project-capabilities.md). A new one is limited to it until its
 // milestone is accepted. It is a claim of its own, so nothing tried here meets
 // the previews of tax-assistant. Its workloads run on Agent Substrate, in its
-// atespace, which holosAPI opts in to.
+// atespace.
 projects: "capability-lab": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	displayName: "Capability lab"
@@ -16,7 +16,6 @@ projects: "capability-lab": {
 		// git has an owner who can sign in there.
 		"joe-member@aavis.dev": _
 	}
-	holosAPI: true
 	// Its previews (clusters.cue, capabilities.previews): five of up to three
 	// workloads each, and three sets of shared data, with room for a second
 	// repository.

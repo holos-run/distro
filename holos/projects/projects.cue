@@ -271,32 +271,14 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 		sandboxClass: *"gvisor" | "microvm"
 	}
 
-	// holosAPI opts the claim in to the Holos API's stacks
-	// (components/holos-api.cue, the Holos_API planning project): holos-api's
-	// ServiceAccount becomes editor of the claim's atespace,
-	// so it can make the stacks' actors there. False by default. Each cluster the claim lands
-	// on must run Substrate, the shim and holos-api, with the claims'
-	// atespaces made by Atespace records alone (holosController.atespacesOnly);
-	// otherwise it fails cue vet and the render with a sentence naming the
-	// claim, the cluster and what is wrong (claimHolosAPI, collections.cue).
-	// Every claim's roles get the API's roles in its namespace where the
-	// cluster runs holos-api, opted in or not. The opt-in is the atespace, the
-	// bucket and layer Secrets in the namespace and the bucket endpoint. Where
-	// the cluster has static sites, holos-api edits every claim's atespace,
-	// opted in or not, since a site's actor runs there (HolosAPI.atespaces,
-	// components/holos-api.cue).
-	holosAPI: *false | true
-
 	// kagent opts the claim in to kagent's agents in its namespace
 	// (components/kagent.cue, Kagent.claims): kagent's controller watches the
 	// namespace, its authorizer lets the claim's owners and editors use the
 	// agents there, Substrate's credential provider may resolve the
 	// agents' Secrets there through a Role the agent names, and the platform
 	// renders the claim's worker pool, of its runtime's sandbox class, that
-	// the agents' actors run on. The platform's Claude kinds
-	// (docs/claude-agent-stack.md) make their agents only in such a claim.
-	// False by default. The claim must opt in to the Holos API too, through
-	// which its agents are made, and each cluster it lands on must take
+	// the agents' actors run on. False by default.
+	// docs/item-agent.md is an example of an agent. Each cluster the claim lands on must take
 	// kagent with its authorizer, since a claim's agents are kagent's
 	// tenants; otherwise it fails cue vet and the render with a sentence naming the
 	// claim, the cluster and what is wrong (claimKagent, collections.cue).

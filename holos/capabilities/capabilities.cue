@@ -213,7 +213,7 @@ capability: "controls-and-evidence": {
 capability: "developer-delivery": {
 	name:    "Developer delivery"
 	group:   "platform"
-	outcome: "A developer publishes a site or runs a stack in their own project, with one call, inside the platform's guard rails."
+	outcome: "A developer publishes a site or runs a workload in their own project, with one call, inside the platform's guard rails."
 	components: [
 		"console-project-root",
 		"kro",
