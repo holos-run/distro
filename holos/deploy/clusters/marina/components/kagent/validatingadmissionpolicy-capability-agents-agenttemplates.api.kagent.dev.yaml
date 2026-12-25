@@ -3,13 +3,10 @@ kind: ValidatingAdmissionPolicy
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
-    capabilities.holos.run/fields: '{"group":"api.kagent.dev","resource":"agenttemplates","version":"v1alpha3","closed":true,"listed":["spec.description","spec.modelConfig.name","spec.outputSchema","spec.outputSchemaFrom","spec.outputSchemaStrict","spec.promptTemplate","spec.systemPrompt","spec.systemPromptFrom","spec.tools[].mcp.requireApproval","spec.tools[].mcp.server.apiGroup","spec.tools[].mcp.server.kind","spec.tools[].mcp.server.name","spec.tools[].mcp.tools","spec.tools[].subAgent"],"refused":[],"values":{}}'
+    capabilities.holos.run/fields: '{"group":"api.kagent.dev","resource":"agenttemplates","version":"v1alpha3","closed":true,"listed":["spec.description","spec.modelConfig.name","spec.outputSchema","spec.outputSchemaStrict","spec.plugins[].skills","spec.plugins[].source.git.commit","spec.plugins[].source.git.url","spec.plugins[].source.oci","spec.plugins[].source.path","spec.skills[].name","spec.skills[].source.git.commit","spec.skills[].source.git.url","spec.skills[].source.oci","spec.skills[].source.path","spec.systemPrompt","spec.tools[].mcp.requireApproval","spec.tools[].mcp.server.apiGroup","spec.tools[].mcp.server.kind","spec.tools[].mcp.server.name","spec.tools[].mcp.tools","spec.tools[].subAgent.description","spec.tools[].subAgent.name","spec.tools[].subAgent.templateRef.name"],"refused":[],"values":{}}'
   name: capability-agents-agenttemplates.api.kagent.dev
 spec:
   failurePolicy: Fail
-  matchConditions:
-  - expression: '!(request.userInfo.username in ["system:serviceaccount:kro:kro"])'
-    name: not-exempt
   matchConstraints:
     namespaceSelector:
       matchExpressions:
@@ -48,7 +45,7 @@ spec:
     name: gone
   - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
       '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
-      ["description","modelConfig","systemPrompt","systemPromptFrom","promptTemplate","outputSchema","outputSchemaFrom","outputSchemaStrict","tools"])).map(k,
+      ["description","modelConfig","systemPrompt","outputSchema","outputSchemaStrict","tools","skills","plugins"])).map(k,
       ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''modelConfig''].orValue({}).filter(k,
       !(k in ["name"])).map(k, ''spec.modelConfig.'' + k).join('', '')), ([dyn(object)[?''spec''][?''tools''].orValue([]).map(e1,
       optional.of(e1).orValue({}).filter(k, !(k in ["mcp","subAgent"])).map(k, ''spec.tools[].''
@@ -58,10 +55,53 @@ spec:
       k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
       ([dyn(object)[?''spec''][?''tools''].orValue([]).map(e1, e1[?''mcp''][?''server''].orValue({}).filter(k,
       !(k in ["apiGroup","kind","name"])).map(k, ''spec.tools[].mcp.server.'' + k).join('',
-      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0])].filter(s,
-      s != '''').join('', '')'
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''tools''].orValue([]).map(e1,
+      e1[?''subAgent''].orValue({}).filter(k, !(k in ["name","description","templateRef"])).map(k,
+      ''spec.tools[].subAgent.'' + k).join('', '')).filter(s, s != '''')].map(l, size(l)
+      == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''tools''].orValue([]).map(e1,
+      e1[?''subAgent''][?''templateRef''].orValue({}).filter(k, !(k in ["name"])).map(k,
+      ''spec.tools[].subAgent.templateRef.'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''skills''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["name","source"])).map(k, ''spec.skills[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      ([dyn(object)[?''spec''][?''skills''].orValue([]).map(e1, e1[?''source''].orValue({}).filter(k,
+      !(k in ["oci","git","path"])).map(k, ''spec.skills[].source.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''skills''].orValue([]).map(e1,
+      e1[?''source''][?''git''].orValue({}).filter(k, !(k in ["url","commit"])).map(k,
+      ''spec.skills[].source.git.'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1,
+      optional.of(e1).orValue({}).filter(k, !(k in ["skills","source"])).map(k, ''spec.plugins[].''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1, e1[?''source''].orValue({}).filter(k,
+      !(k in ["oci","git","path"])).map(k, ''spec.plugins[].source.'' + k).join('',
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1,
+      e1[?''source''][?''git''].orValue({}).filter(k, !(k in ["url","commit"])).map(k,
+      ''spec.plugins[].source.git.'' + k).join('', '')).filter(s, s != '''')].map(l,
+      size(l) == 0 ? '''' : l[0])[0])].filter(s, s != '''').join('', '')'
     name: unset
-  - expression: '[].filter(s, s != '''').join(''; '')'
+  - expression: '[((size(dyn(object).?spec.?systemPrompt.orValue('''')) <= 32768)
+      ? '''' : "spec.systemPrompt may have at most 32768 characters: put what an agent
+      needs only at times in a skill, or in an agent of its own"), ((size(dyn(object).?spec.?description.orValue(''''))
+      <= 1024) ? '''' : "spec.description may have at most 1024 characters"), ((size(dyn(object).?spec.?tools.orValue([]))
+      <= 20) ? '''' : "spec.tools may have at most 20 entries"), ((dyn(object).?spec.?tools.orValue([]).all(t,
+      size(t.?subAgent.?description.orValue('''')) <= 1024)) ? '''' : "spec.tools[].subAgent.description
+      may have at most 1024 characters"), ((dyn(object).?spec.?skills.orValue([]).all(s,
+      s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      ? '''' : "spec.skills[].source has to be one that the platform approved: a git
+      url that begins with https://github.com/holos-run/, or an oci image that begins
+      with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"), ((dyn(object).?spec.?plugins.orValue([]).all(s,
+      s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      ? '''' : "spec.plugins[].source has to be one that the platform approved: a
+      git url that begins with https://github.com/holos-run/, or an oci image that
+      begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"),
+      ((!dyn(object).?spec.?systemPromptFrom.hasValue()) ? '''' : "write the instructions
+      in spec.systemPrompt, and not in a ConfigMap"), ((!dyn(object).?spec.?promptTemplate.hasValue())
+      ? '''' : "take out spec.promptTemplate, and write the whole text in spec.systemPrompt"),
+      ((!dyn(object).?spec.?outputSchemaFrom.hasValue()) ? '''' : "write the schema
+      in spec.outputSchema, and not in a ConfigMap")].filter(s, s != '''').join('';
+      '')'
     name: held
   - expression: '[].filter(s, s != '''').join('', '')'
     name: metadata

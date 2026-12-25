@@ -227,8 +227,12 @@ Kagent: {
 					workerPoolRef: name:      placeholderName
 					snapshotPolicy: location: "\(Substrate.snapshots.location)\(project)/"
 				}
-				if telemetry.enabled {
-					env: [for N, V in telemetry.env {name: N, value: V}]
+				let Env = {
+					if telemetry.enabled {telemetry.env}
+					if entry.env != _|_ {entry.env}
+				}
+				if len(Env) > 0 {
+					env: [for N, V in Env {name: N, value: V}]
 				}
 			}
 		}

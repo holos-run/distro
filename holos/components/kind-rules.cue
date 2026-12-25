@@ -89,6 +89,12 @@ import (
 	// project's namespace, such as KRO's. Never one that writes what a project
 	// tells it to: Argo CD, or a controller whose web page a project uses.
 	exempt: [...#ServiceAccountUser]
+
+	// platforms is the domain of the annotations by which the platform marks its own
+	// objects of the kind in a project's namespace. The rules do not hold an object
+	// that carries one. So use it only where another policy keeps everyone else
+	// from writing those annotations, as Kagent.harnessGuard does.
+	platforms?: #MetadataDomain
 }
 
 // #FieldPath is the path of a field, with [] after a list.
@@ -193,6 +199,7 @@ _sameButMetadata: strings.Join([
 			"\(V.open)\(V.value).orValue({}).filter(k, !(k in \(json.Marshal([for F, _ in FIELDS {F}])))).map(k, '\(PREFIX)' + k).join(', ')\(V.close)"
 		},
 	]
+
 	// Unkeyed is, for each map with a list of keys, the CEL of the others in it.
 	let Unkeyed = [for P, KEYS in R.keys {
 		let V = #FieldValue & {path: P, each: "map"}
@@ -290,11 +297,18 @@ _sameButMetadata: strings.Join([
 						scope: "Namespaced"
 					}]
 				}
-				if len(R.exempt) > 0 {
-					matchConditions: [{
+				let Conditions = [
+					if len(R.exempt) > 0 {
 						name:       "not-exempt"
 						expression: "!(request.userInfo.username in \(json.Marshal(R.exempt)))"
-					}]
+					},
+					if R.platforms != _|_ {
+						name:       "not-the-platforms"
+						expression: "!dyn(object).metadata.?annotations.orValue({}).exists(k, k.startsWith('\(R.platforms)/'))"
+					},
+				]
+				if len(Conditions) > 0 {
+					matchConditions: Conditions
 				}
 				variables: [
 					{name: "scales", expression: "request.?subResource.orValue('') == 'scale'"},

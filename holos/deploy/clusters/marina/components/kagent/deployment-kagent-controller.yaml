@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261224.ffecd51
-    helm.sh/chart: kagent-0.0.0-holos.20261224.ffecd51
+    app.kubernetes.io/version: 0.0.0-holos.20261225.43669c6
+    helm.sh/chart: kagent-0.0.0-holos.20261225.43669c6
   name: kagent-controller
   namespace: kagent
 spec:
@@ -26,7 +26,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: f9b2127a6b4ab8ceb729f81c0917f2e0ca019f0bc0b005cbd7f236390e0fcef7
+        checksum/configmap: 85f5af5342cfee509fc0f8dc9814da81c2851b07df4c47b1287576d4a495bac9
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent
@@ -53,7 +53,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261224.ffecd51@sha256:d9a05da359c4a049b97cdfdc28f446a0e3f6e5dc85281da1f2ab6acaf48021ad
+        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261225.43669c6@sha256:16221744b15f838054f9b294f77f78c17dce0727329a123644b8cd703a6dc9c3
         imagePullPolicy: IfNotPresent
         name: controller
         ports:

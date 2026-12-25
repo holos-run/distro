@@ -1,0 +1,41 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kagent-refused-kinds
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.operation == 'CREATE' || !(dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object)))
+    name: changes-it
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - modelproviderconfigs
+      - sandboxtemplates
+      scope: Namespaced
+  validations:
+  - expression: request.resource.resource != 'modelproviderconfigs'
+    message: 'A project may not write a ModelProviderConfig: it holds a provider''s
+      key, and the model gateway has the keys; write a ModelConfig that points at
+      the gateway instead, as the instructions of the capability agents say.'
+    reason: Forbidden
+  - expression: request.resource.resource != 'sandboxtemplates'
+    message: 'A project may not write a SandboxTemplate: it runs an image under no
+      limit of the project; write a Workload of the capability workloads for a program,
+      or a Harness for the program of an agent.'
+    reason: Forbidden

@@ -49,6 +49,14 @@ spec:
           kind: DatabaseRole
         - group: temporal.io
           kind: WorkerDeployment
+        - group: api.kagent.dev
+          kind: Agent
+        - group: api.kagent.dev
+          kind: AgentTemplate
+        - group: api.kagent.dev
+          kind: Harness
+        - group: api.kagent.dev
+          kind: ModelConfig
         - group: apps
           kind: ReplicaSet
         - group: ""
