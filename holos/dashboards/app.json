@@ -577,11 +577,6 @@
                 "plugin": {
                     "kind": "TimeSeriesChart",
                     "spec": {
-                        "legend": {
-                            "position": "right",
-                            "mode": "list",
-                            "size": "small"
-                        },
                         "yAxis": {
                             "format": {
                                 "unit": "decimal",
