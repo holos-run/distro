@@ -20,6 +20,19 @@ pins: marina: {
 		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
 	}
 
+	modelBudgets: {
+		version: "f4b85be"
+		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		ratelimit: {
+			version: "2dcfc283"
+			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
+		}
+		valkey: {
+			version: "8.1.13-alpine"
+			digest:  "sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f"
+		}
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"

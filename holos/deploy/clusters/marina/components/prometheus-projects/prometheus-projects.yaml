@@ -72,6 +72,7 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector
@@ -152,6 +153,7 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector
@@ -236,6 +238,7 @@ spec:
                 - kube-system
                 - kyverno
                 - local-path-storage
+                - model-budgets
                 - monitoring
                 - node-exporter
                 - opentelemetry-collector

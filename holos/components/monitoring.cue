@@ -166,6 +166,7 @@ Monitoring: {
 		if Takes["perses-operator"] {Perses.namespace},
 		if projects.enabled {projects.namespace},
 		if Takes["caller-lookup"] {CallerLookup.namespace},
+		if Takes["model-budgets"] {ModelBudgets.namespace},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular

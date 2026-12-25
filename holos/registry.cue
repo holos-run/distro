@@ -798,6 +798,11 @@ registryLevels: [
 		// which has its image, and capabilities, whose Workloads it lists. Only a
 		// cluster that names it, with its pin, takes it.
 		{name: "caller-lookup", priority: "optional"},
+		// model-budgets counts what each project spends on models
+		// (components/modelbudgets.cue). agentgateway works without it, so it comes later,
+		// after quay, which has an image of it. Only a cluster that names it, with its
+		// pin, takes it.
+		{name: "model-budgets", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per
