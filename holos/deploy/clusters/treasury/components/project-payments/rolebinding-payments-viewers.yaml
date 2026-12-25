@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    labels:
+        holos.run/project: payments
+    name: payments-viewers
+    namespace: payments
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: view
+subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: oidc:/projects/payments/roles/viewer

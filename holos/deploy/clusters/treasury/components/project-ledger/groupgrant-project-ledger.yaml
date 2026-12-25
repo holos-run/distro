@@ -11,3 +11,4 @@ spec:
     groups:
         - oidc:/projects/ledger/roles/editor
         - oidc:/projects/ledger/roles/owner
+        - oidc:/projects/ledger/roles/viewer
