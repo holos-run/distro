@@ -1044,6 +1044,25 @@ import (
 		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
 	}
 
+	// A cluster names perses, the dashboards of the projects, together with its
+	// operator, and sets their pin. It reads the metrics of the projects through
+	// telemetry-reader, and the data sources and dashboards of each project come from
+	// the program that sets up the projects (Perses, components/perses.cue).
+	_perses: "names perses with perses-operator, prometheus-projects and their pins"
+	let DASHBOARDS = list.Contains(components, "perses")
+	if DASHBOARDS != list.Contains(components, "perses-operator") {
+		_perses: "\(name) names one of perses and perses-operator but not both (clusters.cue)"
+	}
+	if DASHBOARDS && !list.Contains(components, "prometheus-projects") {
+		_perses: "\(name) names perses but not prometheus-projects, whose metrics it shows (clusters.cue)"
+	}
+	if DASHBOARDS && pins.perses == _|_ {
+		_perses: "\(name) names perses but sets no pins.perses (pins/\(name).cue)"
+	}
+	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
+		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -1847,6 +1866,7 @@ import (
 			"count/servicemonitors.monitoring.coreos.com": _ | *5
 			"count/podmonitors.monitoring.coreos.com":     _ | *5
 			"count/prometheusrules.monitoring.coreos.com": _ | *5
+			"count/persesdashboards.perses.dev": _ | *20
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
@@ -1865,6 +1885,7 @@ import (
 			"count/servicemonitors.monitoring.coreos.com": _ | *10
 			"count/podmonitors.monitoring.coreos.com":     _ | *10
 			"count/prometheusrules.monitoring.coreos.com": _ | *10
+			"count/persesdashboards.perses.dev": _ | *40
 		}
 		// restore is the room for one restore of a database, on top of each
 		// claim's figures: a restore makes a second Cluster beside the first, so
@@ -2249,6 +2270,10 @@ clusters: marina: {
 		"opentelemetry-gateway",
 		// The metrics of the projects (components/prometheus-projects).
 		"prometheus-projects",
+		// The dashboards of the projects, and of the platform
+		// (components/perses.cue).
+		"perses-operator",
+		"perses",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,
@@ -2866,6 +2891,7 @@ clusters: tidepool: {
 			"count/servicemonitors.monitoring.coreos.com": 2
 			"count/podmonitors.monitoring.coreos.com":     2
 			"count/prometheusrules.monitoring.coreos.com": 2
+			"count/persesdashboards.perses.dev": 5
 		}
 		max: {
 			"requests.cpu":                                "2"
@@ -2880,6 +2906,7 @@ clusters: tidepool: {
 			"count/servicemonitors.monitoring.coreos.com": 5
 			"count/podmonitors.monitoring.coreos.com":     5
 			"count/prometheusrules.monitoring.coreos.com": 5
+			"count/persesdashboards.perses.dev": 10
 		}
 		// A small database, since the worker has no room for more.
 		restore: {

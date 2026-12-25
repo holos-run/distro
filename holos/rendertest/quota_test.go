@@ -22,7 +22,7 @@ const claimQuotaName = "platform-quota-ask-site-owners"
 
 // quotaFigures are the figures of every claim's ResourceQuota.
 var quotaFigures = []string{
-	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/podmonitors.monitoring.coreos.com",
+	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/persesdashboards.perses.dev", "count/podmonitors.monitoring.coreos.com",
 	"count/prometheusrules.monitoring.coreos.com", "count/servicemonitors.monitoring.coreos.com", "count/workloads.capabilities.holos.run",
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
 }

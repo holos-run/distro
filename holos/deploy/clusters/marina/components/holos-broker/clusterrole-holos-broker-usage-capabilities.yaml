@@ -35,6 +35,12 @@ rules:
       verbs:
         - list
     - apiGroups:
+        - perses.dev
+      resources:
+        - persesdashboards
+      verbs:
+        - list
+    - apiGroups:
         - api.kagent.dev
       resources:
         - agents

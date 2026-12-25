@@ -422,6 +422,24 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 				}
 			}
 		}
+		// The dashboard of the platform reads it through the reader, which asks
+		// first who the person is (Perses.platform, components/perses.cue).
+		if Perses.enabled {
+			NetworkPolicy: (TelemetryReader.name): {
+				metadata: namespace: NS
+				spec: {
+					podSelector: matchLabels: "app.kubernetes.io/name": "prometheus"
+					policyTypes: ["Ingress"]
+					ingress: [{
+						from: [{
+							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": TelemetryReader.namespace
+							podSelector: matchLabels: TelemetryReader.labels
+						}]
+						ports: [{protocol: "TCP", port: 9090}]
+					}]
+				}
+			}
+		}
 
 		for INTO in list.Concat([M.operator.instances, ["kube-system"]]) {
 			Role: "\(M.operator.name)-\(INTO)": {

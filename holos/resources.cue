@@ -163,6 +163,11 @@ import (
 	// the projects (components/prometheus-projects). Namespaced too.
 	Prometheus?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
 	ScrapeConfig?: [_]: {apiVersion: "monitoring.coreos.com/v1alpha1", metadata: {...}, ...}
+	// The Perses operator's Perses, the server of the dashboards, and its
+	// PersesDashboard and PersesDatasource (components/perses). Namespaced too.
+	Perses?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
+	PersesDashboard?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
+	PersesDatasource?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
 	// The Prometheus Operator's ServiceMonitor, PodMonitor and PrometheusRule,
 	// monitoring.coreos.com/v1 (components/prometheus-operator-crds), which a
 	// component renders beside what it scrapes on a cluster that takes

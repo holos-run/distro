@@ -13,5 +13,11 @@ spec:
         - name: metrics
           port: 9090
           targetPort: metrics
+        - name: query
+          port: 8444
+          targetPort: query
+        - name: review
+          port: 8445
+          targetPort: review
     selector:
         app.kubernetes.io/name: telemetry-reader

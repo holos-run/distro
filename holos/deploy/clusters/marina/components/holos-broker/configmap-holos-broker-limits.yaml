@@ -57,6 +57,10 @@ data:
             "count/prometheusrules.monitoring.coreos.com": {
               "default": "5",
               "maximum": "10"
+            },
+            "count/persesdashboards.perses.dev": {
+              "default": "20",
+              "maximum": "40"
             }
           }
         }

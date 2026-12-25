@@ -73,6 +73,7 @@ var brokerRightsGolden = []string{
 	"cluster: monitoring.coreos.com/prometheusrules list",
 	"cluster: monitoring.coreos.com/servicemonitors list",
 	"cluster: namespaces get,patch",
+	"cluster: perses.dev/persesdashboards list",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
 	"cluster: postgresql.cnpg.io/clusters get,list,watch",
 	"cluster: postgresql.cnpg.io/clusters list",

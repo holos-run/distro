@@ -25,6 +25,15 @@ spec:
               resources:
                 - deployments
             - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - persesdashboards
+            - apiGroups:
                 - capabilities.holos.run
               apiVersions:
                 - '*'

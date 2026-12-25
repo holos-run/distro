@@ -36,3 +36,13 @@ rules:
         - deletecollection
         - patch
         - update
+    - apiGroups:
+        - perses.dev
+      resources:
+        - persesdashboards
+      verbs:
+        - create
+        - delete
+        - deletecollection
+        - patch
+        - update

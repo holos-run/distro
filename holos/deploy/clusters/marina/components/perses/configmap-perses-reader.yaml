@@ -1,0 +1,24 @@
+apiVersion: v1
+data:
+    kubeconfig: |
+        apiVersion: v1
+        kind: Config
+        clusters:
+          - name: reader
+            cluster:
+              server: https://telemetry-reader.telemetry-reader.svc:8445
+              certificate-authority: /etc/private-ca/ca.crt
+        users:
+          - name: perses
+            user:
+              tokenFile: /etc/perses-reader/token
+        contexts:
+          - name: reader
+            context:
+              cluster: reader
+              user: perses
+        current-context: reader
+kind: ConfigMap
+metadata:
+    name: perses-reader
+    namespace: perses

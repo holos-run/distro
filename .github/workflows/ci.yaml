@@ -806,7 +806,8 @@ jobs:
       # (holos/components/temporal-worker-controller/projects.cue); and
       # TestProjectMetrics what a project may write to have its metrics
       # read, and what the operator and Prometheus of marina's images make of
-      # it (holos/components/prometheus-projects).
+      # it (holos/components/prometheus-projects); and
+      # TestPersesDashboardRules which dashboards it may write (the same).
       # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
@@ -818,7 +819,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$|TestWorkerRules$|TestProjectMetrics$' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$|TestWorkerRules$|TestProjectMetrics$|TestPersesDashboardRules$' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

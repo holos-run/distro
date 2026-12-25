@@ -1,0 +1,48 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+        capabilities.holos.run/fields: '{"group":"perses.dev","resource":"persesdashboards","version":"v1alpha2","closed":true,"listed":["spec.config"],"refused":["spec.config.datasources"],"values":{}}'
+    name: capability-telemetry-persesdashboards.perses.dev
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - persesdashboards
+                - persesdashboards/scale
+              scope: Namespaced
+    validations:
+        - expression: variables.problems == ''
+          message: The project cannot use the capability telemetry on the cluster marina in this way. Ask the platform team.
+          messageExpression: '''The project '' + request.namespace + '' cannot use the capability telemetry on the cluster marina in this way: '' + (size(variables.problems) > 1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'', '' '') + ". Ask the platform team."'
+          reason: Forbidden
+    variables:
+        - expression: request.?subResource.orValue('') == 'scale'
+          name: scales
+        - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) && dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+          name: same
+        - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp) && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+          name: gone
+        - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k, '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in ["config"])).map(k, ''spec.'' + k).join('', '')), (!dyn(object)[?''spec''][?''config''][?''datasources''].hasValue() ? '''' : ''spec.config.datasources'')].filter(s, s != '''').join('', '')'
+          name: unset
+        - expression: '[(dyn(object)[?''spec''][?''config''].hasValue() ? '''' : ''spec.config is required''), ((size(dyn(object).spec.?config.?panels.orValue({})) <= 60 && size(dyn(object).spec.?config.?variables.orValue([])) <= 20 && size(dyn(object).spec.?config.?layouts.orValue([])) <= 30) ? '''' : "spec.config may have at most 60 panels, 20 variables and 30 layouts"), ((dyn(object).spec.?config.?panels.orValue({}).all(k, size(dyn(object).spec.config.panels[k].?spec.?queries.orValue([])) <= 10)) ? '''' : "spec.config.panels[].spec.queries may have at most 10 entries")].filter(s, s != '''').join(''; '')'
+          name: held
+        - expression: '[].filter(s, s != '''').join('', '')'
+          name: metadata
+        - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s != '''').join(''; '')'
+          name: scaled
+        - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same && dyn(object).apiVersion != ''perses.dev/v1alpha2'' ? ''it is written as '' + dyn(object).apiVersion + '', and a project writes it as perses.dev/v1alpha2'' : [variables.same || variables.unset == '''' ? '''' : ''a project may not set '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s, s != '''').join(''; '')'
+          name: problems

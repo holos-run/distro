@@ -1,0 +1,834 @@
+{
+    "display": {
+        "name": "App",
+        "description": "One app of this project: its requests, its CPU and memory, what it uses of a model, and its logs."
+    },
+    "variables": [
+        {
+            "kind": "ListVariable",
+            "spec": {
+                "display": {
+                    "name": "App",
+                    "description": "An app that this project runs"
+                },
+                "name": "app",
+                "allowAllValue": false,
+                "allowMultiple": false,
+                "sort": "alphabetical-asc",
+                "plugin": {
+                    "kind": "PrometheusPromQLVariable",
+                    "spec": {
+                        "datasource": {
+                            "kind": "PrometheusDatasource"
+                        },
+                        "expr": "group by (app) (\n  label_replace({__name__=~\"atenet_router_route_duration_seconds_count|ate_actor_stats_cpu_time_seconds_total|agentgateway_requests_total\",service_name!=\"\"}, \"app\", \"$1\", \"service_name\", \"(.+)\")\n  or label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\"}, \"app\", \"$1\", \"owner_name\", \"(.+)-[^-]+\")\n  or label_replace(kube_pod_owner{owner_kind!~\"ReplicaSet|Node|<none>\",owner_name!=\"\"}, \"app\", \"$1\", \"owner_name\", \"(.+)\")\n)",
+                        "labelName": "app"
+                    }
+                }
+            }
+        }
+    ],
+    "panels": {
+        "0_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Requests each second",
+                    "description": "Requests to the app each second, through the platform's router. An app that runs as plain pods has no number here."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 2
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum(rate(atenet_router_route_duration_seconds_count{service_name=\"$app\"}[5m]))"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Not reached",
+                    "description": "The part of the requests that the router could not bring to the app. An error that the app itself answers with is not in this number."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "percent-decimal",
+                            "decimalPlaces": 1
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 0.01,
+                                    "color": "#b26a00"
+                                },
+                                {
+                                    "value": 0.05,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "(sum(rate(atenet_router_route_duration_seconds_count{service_name=\"$app\",ate_router_outcome!=\"ok\"}[5m])) or vector(0)) / (sum(rate(atenet_router_route_duration_seconds_count{service_name=\"$app\"}[5m])) > 0)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_2": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Time to reach the app",
+                    "description": "The slowest 5% of requests waited longer than this before they reached the app. It includes the time to wake the app, and not the time the app takes to answer."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "seconds",
+                            "decimalPlaces": 3
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "histogram_quantile(0.95, sum by (le) (rate(atenet_router_route_duration_seconds_bucket{service_name=\"$app\"}[15m]))) >= 0"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_3": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Restarts and crashes",
+                    "description": "In the last 24 hours."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 1,
+                                    "color": "#b26a00"
+                                },
+                                {
+                                    "value": 5,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "(sum(increase(kube_pod_container_status_restarts_total{pod=~\"$app(-[a-z0-9]+)?-[a-z0-9]+\"}[24h])) or vector(0)) + (sum(increase(ate_actor_crashes_total{service_name=\"$app\"}[24h])) or vector(0))"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_4": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Memory",
+                    "description": "What the app uses now. An app that sleeps uses none."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "bytes",
+                            "decimalPlaces": 1
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "(sum(container_memory_working_set_bytes{container!=\"\",pod=~\"$app(-[a-z0-9]+)?-[a-z0-9]+\"}) or vector(0)) + (sum(ate_actor_stats_memory_working_set_bytes{service_name=\"$app\"}) or vector(0))"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_5": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Model cost",
+                    "description": "What the app's calls to models cost in the last 24 hours."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "usd",
+                            "decimalPlaces": 2
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum(increase(agentgateway_gen_ai_client_cost_usd_total{service_name=\"$app\"}[24h])) or vector(0)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "1_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Requests each second by outcome",
+                    "description": "\"ok\" means that the router brought the request to the app, whatever the app then answered."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 2
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (ate_router_outcome) (rate(atenet_router_route_duration_seconds_count{service_name=\"$app\"}[$__rate_interval]))",
+                                    "seriesNameFormat": "{{ate_router_outcome}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "1_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Time to reach the app",
+                    "description": "Half of the requests, and 95% of them, reached the app within this time. A high line is most often the app that wakes."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "seconds",
+                                "decimalPlaces": 3
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "histogram_quantile(0.5, sum by (le) (rate(atenet_router_route_duration_seconds_bucket{service_name=\"$app\"}[$__rate_interval]))) >= 0",
+                                    "seriesNameFormat": "half"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "histogram_quantile(0.95, sum by (le) (rate(atenet_router_route_duration_seconds_bucket{service_name=\"$app\"}[$__rate_interval]))) >= 0",
+                                    "seriesNameFormat": "95%"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "2_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "CPU",
+                    "description": "In cores: 1 is one core used all the time."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 3
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (pod) (rate(container_cpu_usage_seconds_total{container!=\"\",pod=~\"$app(-[a-z0-9]+)?-[a-z0-9]+\"}[$__rate_interval]))",
+                                    "seriesNameFormat": "{{pod}}"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (service_name) (rate(ate_actor_stats_cpu_time_seconds_total{service_name=\"$app\"}[$__rate_interval]))",
+                                    "seriesNameFormat": "{{service_name}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "2_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Memory",
+                    "description": "A gap is a time when the app slept."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "bytes",
+                                "decimalPlaces": 1
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (pod) (container_memory_working_set_bytes{container!=\"\",pod=~\"$app(-[a-z0-9]+)?-[a-z0-9]+\"})",
+                                    "seriesNameFormat": "{{pod}}"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (service_name) (ate_actor_stats_memory_working_set_bytes{service_name=\"$app\"})",
+                                    "seriesNameFormat": "{{service_name}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "3_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Tokens each minute",
+                    "description": "By model and by the kind of token."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "60 * sum by (gen_ai_request_model, gen_ai_token_type) (rate(agentgateway_gen_ai_client_token_usage_sum{service_name=\"$app\"}[$__rate_interval]))",
+                                    "seriesNameFormat": "{{gen_ai_request_model}} {{gen_ai_token_type}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "3_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Cost each hour",
+                    "description": "In US dollars, by model."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "usd",
+                                "decimalPlaces": 2
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "3600 * sum by (gen_ai_request_model) (rate(agentgateway_gen_ai_client_cost_usd_total{service_name=\"$app\"}[$__rate_interval]))",
+                                    "seriesNameFormat": "{{gen_ai_request_model}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "4_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Log lines",
+                    "description": "How many lines the app wrote. Only the owners and the editors of a project may read its logs. A viewer sees an error here."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "bar",
+                            "stack": "all"
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "VictoriaLogsTimeSeriesQuery",
+                                "spec": {
+                                    "query": "\"resource.attribute.service.name\":=\"$app\" | stats count() as lines"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "5_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "The newest lines",
+                    "description": "Select a line for its fields, such as the pod and the stream. Only the owners and the editors of a project may read its logs. A viewer sees an error here."
+                },
+                "plugin": {
+                    "kind": "LogsTable",
+                    "spec": {
+                        "allowWrap": true,
+                        "enableDetails": true,
+                        "showTime": true
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "LogQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "VictoriaLogsLogQuery",
+                                "spec": {
+                                    "query": "\"resource.attribute.service.name\":=\"$app\""
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "layouts": [
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Now"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_0"
+                        }
+                    },
+                    {
+                        "x": 4,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_1"
+                        }
+                    },
+                    {
+                        "x": 8,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_2"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_3"
+                        }
+                    },
+                    {
+                        "x": 16,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_4"
+                        }
+                    },
+                    {
+                        "x": 20,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_5"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Requests"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/1_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/1_1"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "CPU and memory"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/2_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/2_1"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Models"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/3_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/3_1"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Logs"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 6,
+                        "content": {
+                            "$ref": "#/spec/panels/4_0"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Log lines"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 14,
+                        "content": {
+                            "$ref": "#/spec/panels/5_0"
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "duration": "6h",
+    "refreshInterval": "1m"
+}

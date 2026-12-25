@@ -3,7 +3,7 @@ kind: ResourceQuota
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-1"
-        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/temporal-smoke.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10 on cluster shipyard (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
+        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/temporal-smoke.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10, count/persesdashboards.perses.dev 40 on cluster shipyard (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
         holos.run/description: The platform's default quota for claim temporal-smoke on cluster shipyard (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
         holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
     labels:
@@ -15,6 +15,7 @@ spec:
         count/agents.api.kagent.dev: "10"
         count/bucketclaims.objectstorage.k8s.io: "5"
         count/clusters.postgresql.cnpg.io: "4"
+        count/persesdashboards.perses.dev: "20"
         count/podmonitors.monitoring.coreos.com: "5"
         count/prometheusrules.monitoring.coreos.com: "5"
         count/servicemonitors.monitoring.coreos.com: "5"

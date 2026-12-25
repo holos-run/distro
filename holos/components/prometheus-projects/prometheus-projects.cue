@@ -528,9 +528,32 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 		// What a project may write in the three kinds.
 		(#CapabilityAdmission & {
 			capability: TelemetryReader.capability
-			resources: [for R in P.kinds {group: P.group, resource: R}]
+			resources: [
+				for R in P.kinds {group: P.group, resource: R},
+				if Perses.enabled {group: Perses.group, resource: Perses.kinds.PersesDashboard},
+			]
 			contact: Cluster.providers.holosAPI.capabilities[capability].contact
 			rules: {
+				// A dashboard asks the data sources that the platform makes in each
+				// project, which add the project to each query (Perses,
+				// components/perses.cue). One with a data source of its own could send a
+				// viewer's token elsewhere, and Perses refuses it too. All projects share
+				// one Perses, so a dashboard has a limit to its size.
+				if Perses.enabled {
+					"\(Perses.kinds.PersesDashboard).\(Perses.group)": {
+						version: Perses.version
+						allowed: ["spec.config"]
+						refused: ["spec.config.datasources"]
+						required: ["spec.config"]
+						checks: [{
+							expression: "size(dyn(object).spec.?config.?panels.orValue({})) <= 60 && size(dyn(object).spec.?config.?variables.orValue([])) <= 20 && size(dyn(object).spec.?config.?layouts.orValue([])) <= 30"
+							message:    "spec.config may have at most 60 panels, 20 variables and 30 layouts"
+						}, {
+							expression: "dyn(object).spec.?config.?panels.orValue({}).all(k, size(dyn(object).spec.config.panels[k].?spec.?queries.orValue([])) <= 10)"
+							message:    "spec.config.panels[].spec.queries may have at most 10 entries"
+						}]
+					}
+				}
 				"\(P.kinds.ServiceMonitor).\(P.group)": (MonitorRules & {endpoints: "endpoints", more: ["spec.targetLabels"]}).rules
 				"\(P.kinds.PodMonitor).\(P.group)": (MonitorRules & {endpoints: "podMetricsEndpoints", more: ["spec.podMetricsEndpoints[].portNumber"]}).rules
 				"\(P.kinds.PrometheusRule).\(P.group)": {

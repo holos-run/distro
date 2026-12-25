@@ -134,6 +134,11 @@ var syncChains = [][]string{
 	// The Prometheus of the projects after its operator and its certificate's issuer.
 	{"kube-prometheus-stack", "prometheus-projects"},
 	{"private-ca", "prometheus-projects"},
+	// The dashboards after the operator that runs them, their client's Instance, and
+	// the namespace of the platform's own.
+	{"perses-operator", "perses"},
+	{"keycloak-realm", "perses"},
+	{"kube-prometheus-stack", "perses"},
 	// The key of the alerts' receiver is made in the Secrets Manager.
 	{"secrets-manager", "kube-prometheus-stack"},
 }

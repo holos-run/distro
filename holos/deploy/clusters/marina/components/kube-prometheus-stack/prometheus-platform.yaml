@@ -95,6 +95,7 @@ spec:
       - monitoring
       - node-exporter
       - opentelemetry-collector
+      - perses
       - podcertificate-controller-system
       - prometheus-projects
       - quay
@@ -159,6 +160,7 @@ spec:
       - monitoring
       - node-exporter
       - opentelemetry-collector
+      - perses
       - podcertificate-controller-system
       - prometheus-projects
       - quay
@@ -232,6 +234,7 @@ spec:
       - monitoring
       - node-exporter
       - opentelemetry-collector
+      - perses
       - podcertificate-controller-system
       - prometheus-projects
       - quay
@@ -300,6 +303,7 @@ spec:
       - monitoring
       - node-exporter
       - opentelemetry-collector
+      - perses
       - podcertificate-controller-system
       - prometheus-projects
       - quay
@@ -377,6 +381,7 @@ spec:
       - monitoring
       - node-exporter
       - opentelemetry-collector
+      - perses
       - podcertificate-controller-system
       - prometheus-projects
       - quay

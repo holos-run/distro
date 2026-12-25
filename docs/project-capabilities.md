@@ -250,7 +250,8 @@ an app with an OpenTelemetry library sends with no setup:
 - A workload that ran before the cluster had the gateway may send at once. It gets the
   variables when its containers start anew, as after a change of its spec.
 - The metrics are kept for the project, with those that the platform measures of the
-  workload ([Metrics of a project](project-metrics.md)). The traces are not kept yet.
+  workload ([Metrics of a project](project-metrics.md)), and shown in its
+  [dashboards](project-dashboards.md). The traces are not kept yet.
 
 **When it does not work:**
 

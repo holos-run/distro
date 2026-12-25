@@ -186,8 +186,9 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // Postgres (CloudNativePG's Cluster), a bucket (BucketClaim), an app on
 // Agent Substrate (Workload) and an agent (kagent's Agent), whose pods are
 // outside the namespace, and what
-// asks for work of the Prometheus that the projects share (ServiceMonitor,
-// PodMonitor and PrometheusRule). A claim
+// asks for work of the Prometheus and of the Perses that the projects share
+// (ServiceMonitor, PodMonitor, PrometheusRule and PersesDashboard, two of which the
+// platform makes in each project). A claim
 // (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
 // them the same way, which is also the ResourceQuota's own shape.
 #QuotaFigures: {
@@ -203,6 +204,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com": int & >=0
 	"count/podmonitors.monitoring.coreos.com":     int & >=0
 	"count/prometheusrules.monitoring.coreos.com": int & >=0
+	"count/persesdashboards.perses.dev": int & >=0
 }
 
 // #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
@@ -219,6 +221,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
 	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
 	"count/prometheusrules.monitoring.coreos.com"?: int & >=0
+	"count/persesdashboards.perses.dev"?: int & >=0
 }
 
 // #Project is one claim.
