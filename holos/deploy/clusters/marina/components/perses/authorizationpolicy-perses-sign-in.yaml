@@ -1,0 +1,19 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: perses-sign-in
+    namespace: perses
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/istio-ingress/sa/ingress-gateway
+          to:
+            - operation:
+                ports:
+                    - "4180"
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: perses-sign-in

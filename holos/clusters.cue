@@ -1186,6 +1186,33 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
 	}
 
+	// A cluster names perses, the dashboards of the projects, together with its
+	// operator, and sets their pin. It reads the metrics of the projects through
+	// telemetry-reader, and the data sources and dashboards of each project come from
+	// the program that sets up the projects (Perses, components/perses.cue).
+	_perses: "names perses with perses-operator, prometheus-projects and their pins"
+	let DASHBOARDS = list.Contains(components, "perses")
+	if DASHBOARDS != list.Contains(components, "perses-operator") {
+		_perses: "\(name) names one of perses and perses-operator but not both (clusters.cue)"
+	}
+	if DASHBOARDS && !list.Contains(components, "prometheus-projects") {
+		_perses: "\(name) names perses but not prometheus-projects, whose metrics it shows (clusters.cue)"
+	}
+	if DASHBOARDS && pins.perses == _|_ {
+		_perses: "\(name) names perses but sets no pins.perses (pins/\(name).cue)"
+	}
+	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
+		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
+	}
+
+	// How many dashboards a project may have. Only this cluster has the kind.
+	if DASHBOARDS {
+		claimQuota: {
+			default: "count/persesdashboards.perses.dev": _ | *20
+			max: "count/persesdashboards.perses.dev":     _ | *40
+		}
+	}
+
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
 	// pin (Clair, components/clair.cue).
 	_clair: "names clair with its pin and runs Quay"
@@ -2422,6 +2449,10 @@ clusters: marina: {
 		"opentelemetry-gateway",
 		// The metrics of the projects (components/prometheus-projects).
 		"prometheus-projects",
+		// The dashboards of the projects, and of the platform
+		// (components/perses.cue).
+		"perses-operator",
+		"perses",
 	]
 	// Its system Temporal runs the workflows of the platform's capabilities, and
 	// serves no project (Capabilities_And_Controls,

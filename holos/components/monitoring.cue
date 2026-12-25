@@ -163,6 +163,7 @@ Monitoring: {
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
 		if Takes["telemetry-reader"] {TelemetryReader.namespace},
+		if Takes["perses-operator"] {Perses.namespace},
 		if projects.enabled {projects.namespace},
 		if Takes["caller-lookup"] {CallerLookup.namespace},
 	])

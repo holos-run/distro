@@ -1,0 +1,121 @@
+apiVersion: perses.dev/v1alpha2
+kind: Perses
+metadata:
+    name: perses
+    namespace: perses
+spec:
+    client:
+        kubernetesAuth:
+            enable: true
+    config:
+        database:
+            file:
+                extension: json
+                folder: /perses
+        datasource:
+            disable_local: true
+            global:
+                disable: true
+            project:
+                disable: false
+            proxy:
+                allowed_hosts:
+                    - telemetry-reader.telemetry-reader.svc
+                deny_private_networks: false
+        ephemeral_dashboard:
+            cleanup_interval: 1h
+            enable: false
+        frontend:
+            disable: false
+            explorer:
+                enable: true
+            information: |-
+                # Dashboards
+
+                Open a project to see its dashboards: **App** for one app, and **Project** for all of it. You see the projects that you are a member of.
+
+                To make a dashboard, write a `PersesDashboard` in the project, with kubectl or in Git. It cannot be changed on this page.
+
+                [Sign out](/oauth2/sign_out)
+        security:
+            authentication:
+                disable_sign_up: true
+                providers:
+                    enable_native: false
+                    kubernetes:
+                        enable: true
+            authorization:
+                provider:
+                    kubernetes:
+                        authenticator_ttl: 30s
+                        authorizer_allow_ttl: 30s
+                        authorizer_deny_ttl: 5s
+                        enable: true
+                        kubeconfig: /etc/perses-reader/kubeconfig
+            cookie:
+                secure: true
+            enable_auth: true
+            readonly: false
+    containerPort: 8080
+    containerSecurityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+            drop:
+                - ALL
+        readOnlyRootFilesystem: true
+    env:
+        - name: SSL_CERT_FILE
+          value: /etc/private-ca/ca.crt
+        - name: GOMEMLIMIT
+          value: 400MiB
+    image: docker.io/persesdev/perses:v0.55.2@sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d
+    livenessProbe:
+        failureThreshold: 6
+        httpGet:
+            path: /api/v1/health
+            port: 8080
+    metadata:
+        labels:
+            app.kubernetes.io/name: perses
+    podSecurityContext:
+        fsGroup: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+            type: RuntimeDefault
+    readinessProbe:
+        httpGet:
+            path: /api/v1/health
+            port: 8080
+    replicas: 1
+    resources:
+        limits:
+            memory: 512Mi
+        requests:
+            cpu: 20m
+            memory: 128Mi
+    serviceAccountName: perses
+    storage:
+        emptyDir:
+            sizeLimit: 256Mi
+    volumeMounts:
+        - mountPath: /etc/private-ca
+          name: private-ca
+          readOnly: true
+        - mountPath: /etc/perses-reader
+          name: reader
+          readOnly: true
+    volumes:
+        - configMap:
+            name: private-ca
+          name: private-ca
+        - name: reader
+          projected:
+            sources:
+                - serviceAccountToken:
+                    audience: telemetry-reader
+                    expirationSeconds: 3600
+                    path: token
+                - configMap:
+                    name: perses-reader

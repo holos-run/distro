@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+    name: perses-sign-in
+    namespace: perses
+spec:
+    ports:
+        - name: http
+          port: 4180
+          targetPort: http
+    selector:
+        app.kubernetes.io/name: perses-sign-in

@@ -585,6 +585,19 @@ import (
 	// Optional, as only a cluster that names the component pins it (clusters.cue).
 	telemetryReader?: #Image
 
+	// perses is persesdev/perses, the server of the dashboards, and operator
+	// persesdev/perses-operator (Perses, components/perses.cue), each a release
+	// without its v and the index digest of its image. The dashboards that the
+	// platform gives are checked against the schemas of one release
+	// (../dashboards/cue.mod/module.cue), so move that with it. Perses 0.56 reads
+	// traces through an API that VictoriaTraces does not have: before that release
+	// serves traces, their data source has to be Tempo's. Optional, as only a cluster
+	// that names the components pins it (clusters.cue).
+	perses?: {
+		#Image
+		operator: #Image
+	}
+
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds
 	// components run (components/temporal-worker-controller.cue): version is

@@ -1224,6 +1224,8 @@ entries have no hand step.
 | `telemetry-reader` | How a project reads its own logs and metrics, and later its traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
 | `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. The metrics go to `prometheus-projects`, and no store keeps the traces yet (Sending metrics and traces, below) |
 | `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor` and `PrometheusRule` (The metrics of the projects, below) |
+| `perses-operator` | The operator of Perses 0.6.1, image by digest, on marina, in `perses` (restricted, in the mesh): the four `perses.dev` CRDs with the version `v1alpha2` alone, which Argo CD neither prunes nor deletes, and the program that runs the server and writes each project's dashboards and data sources into it (The dashboards of the projects, below) |
+| `perses` | The dashboards of the projects and of the platform, Perses 0.55.2, image by digest, on marina, in `perses`, at `perses.marina.bank.internal` behind oauth2-proxy and Keycloak: one server with no volume, its sign-in, its Keycloak `Client` `perses`, and the platform's own dashboard in `monitoring` (The dashboards of the projects, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root, and its external webhooks server, which the cluster's Quay tells of each push; and its API server, which serves the web UI at `kargo.<cluster>.bank.internal`, with sign-in through Keycloak for the platform's owners alone (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
@@ -1675,9 +1677,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
   three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-  the dashboards to come. A viewer who has `kubectl` (Viewers in Kubernetes,
+  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
   below) reads the logs of what runs now with `kubectl logs` and
-  `workloads/log`, and not the history here. Neither role
+  `workloads/log`, and not the history here. Both may read the project's
+  dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
   right to the whole cluster.
@@ -1705,6 +1708,53 @@ To take a new version, push the image from a clone of holos-run/capabilities wit
 `telemetryReader` in the cluster's pins to its tag and digest. The controller names
 the command for a stopped workload with a flag, `--telemetry`, that its image must
 know, so a cluster that gets the reader takes a new controller with it.
+
+#### The dashboards of the projects
+
+`perses` shows each project's metrics and logs in the browser (`Perses`,
+`components/perses.cue`). marina takes it. A cluster that names it names `perses-operator`
+and `prometheus-projects` too, and sets the pin `perses`. How a project uses it is in
+[docs/project-dashboards.md](../docs/project-dashboards.md).
+
+A request goes through these, in this order:
+
+| Step | What it does |
+| --- | --- |
+| `perses-sign-in`, an oauth2-proxy | Signs the person in with Keycloak, and sends their ID token on |
+| `perses` | Asks the reader's door `review` whose token it is, which projects there are, and whether the person may `get` the dashboards of one. Then it sends the query, with the person's token, to the door `query` |
+| `telemetry-reader` | Checks the token itself, asks the API server what the groups in it may do in the project, and adds the project to the query, as it does for `kubectl` |
+
+- **Perses has no right of its own.** It stores no password, reads no store, and may connect
+  to the reader and the DNS alone. Its configuration names the reader as the one host for
+  a data source too.
+- **What it asks the reader for** is `TokenReview`, `SubjectAccessReview` and the list of the
+  namespaces, as it would ask Kubernetes. The reader answers for a person and for the
+  operator, and to nobody but Perses.
+- **Whose the objects are.** The capability `telemetry` gives each project the data sources
+  `metrics` and `logs` and the dashboards `app` and `project`, from the settings of
+  `capabilities-projects`. A project writes `PersesDashboard` alone. The rules in
+  `components/prometheus-projects` refuse one that brings a data source.
+- **The dashboards are in `../dashboards`**, a CUE module of its own with Perses' library.
+  Change them there, run `go generate ./...`, and render. The dashboard `platform` is for
+  the platform's owners, in the project `monitoring`, which the reader takes to the
+  platform's Prometheus.
+- **What the page does not do.** Nobody changes a dashboard on it, since the operator would
+  write the object's version over it again.
+- **Nothing is on a volume.** A new pod of Perses is empty, and the operator fills it again
+  within a minute or two.
+- **The operator lists the Secrets of the whole cluster.** It wants those with the label
+  `perses.dev/watch: "true"`, keeps no other, and Kubernetes cannot limit a right to a label.
+  Upstream has no setting to turn it off.
+- **To take a new version**, move the pin `perses`, the definitions in
+  `components/perses-operator/vendor` and the versions in `dashboards/cue.mod/module.cue`
+  together. Before 0.56, read the note at `perses` in `pins/pins.cue`.
+
+To see why a dashboard is not on the page:
+
+```sh
+kubectl get persesdashboards -A
+kubectl -n perses logs deploy/perses-operator
+```
 
 #### Sending metrics and traces
 
@@ -9788,9 +9838,10 @@ keyed as the quota's `spec.hard` is:
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
+| `count/persesdashboards.perses.dev`, on a cluster that names `perses` | 20 | 40 | none | none |
 | `count/cronjobs.batch`, where the cluster offers `scheduled-jobs` | 5 | 20 | none | none |
 
-The last eight count objects, which no other limit does. An app on Agent
+The last nine count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's

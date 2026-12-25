@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+    name: perses-sign-in
+    namespace: perses
+spec:
+    ingress:
+        - ports:
+            - port: 15008
+              protocol: TCP
+    podSelector:
+        matchLabels:
+            app.kubernetes.io/name: perses-sign-in
+    policyTypes:
+        - Ingress

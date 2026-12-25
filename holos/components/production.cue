@@ -72,6 +72,7 @@ Production: {
 		"api.kagent.dev": {agents: "Agent", agenttemplates: "AgentTemplate", harnesses: "Harness", modelconfigs: "ModelConfig"}
 		"toolhive.stacklok.dev": {mcpservers: "MCPServer", mcpremoteproxies: "MCPRemoteProxy", virtualmcpservers: "VirtualMCPServer", embeddingservers: "EmbeddingServer"}
 		"monitoring.coreos.com": {servicemonitors: "ServiceMonitor", podmonitors: "PodMonitor", prometheusrules: "PrometheusRule"}
+		"perses.dev": persesdashboards:         "PersesDashboard"
 		"console.holos.run": holosagents:       "HolosAgent"
 		"workspaces.holos.run": onyxworkspaces: "OnyxWorkspace"
 		"policies.kyverno.io": {namespacedmutatingpolicies: "NamespacedMutatingPolicy", namespacedgeneratingpolicies: "NamespacedGeneratingPolicy", namespaceddeletingpolicies: "NamespacedDeletingPolicy"}

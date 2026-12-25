@@ -541,8 +541,17 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "5919f42"
-		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+		version: "dfb8659"
+		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+	}
+
+	perses: {
+		version: "0.55.2"
+		digest:  "sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d"
+		operator: {
+			version: "0.6.1"
+			digest:  "sha256:eacf3b8a2d0a03c93569aee3b711a11618e192ff7afacdcddf2c391ba49f8909"
+		}
 	}
 
 	temporalWorkerController: {
