@@ -217,6 +217,9 @@ part of what a pod can have, so only these fields are allowed:
   service accounts, placement, access to the host, and Secrets and ConfigMaps as files. The policy
   `capabilities-fields-workloads` does this, from a list that `holos-run/capabilities` makes of the
   kind itself. A cluster sets nothing in it.
+- The `limits` of all containers together are the size of the workload, and Agent Substrate holds them
+  together. It does not hold a container to its own, so one may use what the others leave. A workload
+  that takes more memory than its size is stopped, and says so in `.status.message`.
 - At most one container has a port, and it speaks HTTP there. A template has 10 minutes to be ready.
 - The controller puts in each `$(NAME)`, and reads each `secretKeyRef`. Agent Substrate does neither.
 - An older form has `containers`, `port`, `readiness` and `secrets` in the spec itself. Previews still
