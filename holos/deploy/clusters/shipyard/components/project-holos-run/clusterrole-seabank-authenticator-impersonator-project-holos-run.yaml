@@ -18,6 +18,7 @@ rules:
       resourceNames:
         - oidc:/projects/holos-run/roles/editor
         - oidc:/projects/holos-run/roles/owner
+        - oidc:/projects/holos-run/roles/viewer
       resources:
         - groups
       verbs:

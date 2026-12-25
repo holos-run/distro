@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "66f78fa14c4876932ea6371520e376ac619401b1019b42b6a253ff08ea7be99b",
+  "tree": "918f12842318f1e2e45fd56f014b45994b43d866c0cee70e8a5df4741a5b6171",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -4974,7 +4974,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/clusterrole-seabank-authenticator-impersonator-project-ateone.yaml",
       "digest": {
-        "sha256": "8b5b30fe2be7e21a93cfc9718bbc09571f68f3524ca5b33440d40f099cc8a5bf"
+        "sha256": "8f9dcded5411a7e5dd68bec7ebbd6ac61d3914d9646ee5aeee35ad952b24b38b"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -5030,7 +5030,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/groupgrant-project-ateone.yaml",
       "digest": {
-        "sha256": "245a1a7f6c07ef87a3b749c000e90e2de0fd6cabc69d01bc1c0cb3dafb96f457"
+        "sha256": "79345e7384ba3a941c5be5b63fcfbd711b08f89b8d90aa09cb6d326e845e59eb"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -5119,6 +5119,14 @@
       "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-owners.yaml",
       "digest": {
         "sha256": "b8e0c8ec09832cea87ae486a5e67e9f73dde81de11e08056611a291f065156e8"
+      },
+      "component": "ate1:project-ateone",
+      "task": "ate1:project-ateone:slice"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-viewers.yaml",
+      "digest": {
+        "sha256": "a5f604ac55ecb0e97c8407b1f1fcecc8124ea118edd4255f17b25ed033d9c8e8"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -25526,7 +25534,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "8d6213179f8e11654525c267da5ff6b9819b1999d40b5d47a9037e6b127d56b6"
+        "sha256": "7ca7c1e6e1f4e2f2fb4cb92edc87fdb3a3d0a9f321ec931df2df5898981265ab"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -27990,7 +27998,7 @@
     {
       "path": "clusters/shipyard/components/kro/clusterrole-kro:children:rbac.yaml",
       "digest": {
-        "sha256": "8841921e9e57f7af901acb7380e7a6cb467e99e3924276872731d7b5f6ac74a6"
+        "sha256": "0a89df3ff50cff3a3be43930309348aeac74e825f38d39e8d8a4268ce3381121"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -28118,7 +28126,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "2724625d43c0614b3ec9e26222a9cb5995b74f86538f057f522d0202f5d65912"
+        "sha256": "9cb6c5b4879a7956187b26a6766d16460e868a8acfce6e3cc24532f121e1f57e"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -29086,7 +29094,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/clusterrole-seabank-authenticator-impersonator-project-holos-run.yaml",
       "digest": {
-        "sha256": "13f3175a080382c91b32873f44c046e2d43ebb6a3160debc2dc282de2a386f07"
+        "sha256": "0d321a900edec60b2e3b3c8616aa26caa63a1ec3dd6ed152d4c9731cb205507d"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -29142,7 +29150,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/groupgrant-project-holos-run.yaml",
       "digest": {
-        "sha256": "7fb37ac423a89e9e43821e21b9674018cb3c7b12888247988bf9cf36b33cca77"
+        "sha256": "b1ffd5d8fceb9ad09d1ea01a07bb32262a4b8fd711c5e15f9735288fc187b9c9"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -29231,6 +29239,14 @@
       "path": "clusters/shipyard/components/project-holos-run/rolebinding-holos-run-owners.yaml",
       "digest": {
         "sha256": "466c21517a20c7c4126522acfad1068422d7ba8af4a25423f7d4eb8402d3c204"
+      },
+      "component": "shipyard:project-holos-run",
+      "task": "shipyard:project-holos-run:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/project-holos-run/rolebinding-holos-run-viewers.yaml",
+      "digest": {
+        "sha256": "11286bfd0fb4832c42f906bf04e46397955f176925abcd5e9f2458ca36d5cdc3"
       },
       "component": "shipyard:project-holos-run",
       "task": "shipyard:project-holos-run:slice"
@@ -29350,7 +29366,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/clusterrole-seabank-authenticator-impersonator-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "61cb707f1d4e079558688a6b237b58601132f22d16656386396f29a08e5786e2"
+        "sha256": "f3d215fa456dfad52f1abde6f6424e59e132c413f198ce2b78b735ac65c82c6d"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -29486,7 +29502,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/groupgrant-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "aa2e9444853af3341e7aadb2ee79298f850b6b3ff382c1048785cf8b8f041d24"
+        "sha256": "d064beb91010e697d1e34770c6e7f5cd3610370ee3ca7bf08e65611d998e1f0a"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -29615,6 +29631,14 @@
       "path": "clusters/shipyard/components/project-temporal-smoke/rolebinding-temporal-smoke-temporal-worker-reader.yaml",
       "digest": {
         "sha256": "34d9a98655468b9ad817a157cf0813b8fbb238ff096c179a63658930e98f6ca7"
+      },
+      "component": "shipyard:project-temporal-smoke",
+      "task": "shipyard:project-temporal-smoke:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/project-temporal-smoke/rolebinding-temporal-smoke-viewers.yaml",
+      "digest": {
+        "sha256": "63091bf0b7cb8693f0af63a76d4db45833773c3d7c92067c4cf5cfddac1e861b"
       },
       "component": "shipyard:project-temporal-smoke",
       "task": "shipyard:project-temporal-smoke:slice"
@@ -45014,7 +45038,7 @@
     {
       "path": "clusters/treasury/components/project-checkout/clusterrole-seabank-authenticator-impersonator-project-checkout.yaml",
       "digest": {
-        "sha256": "272bd9d7e4907863b19086cdaa792325dab05727db7e0fd4086f992a68a0540e"
+        "sha256": "35ab916d4c3f661055f7d7d0bb004500b16ab422e404c166203fbc043c879079"
       },
       "component": "treasury:project-checkout",
       "task": "treasury:project-checkout:slice"
@@ -45070,7 +45094,7 @@
     {
       "path": "clusters/treasury/components/project-checkout/groupgrant-project-checkout.yaml",
       "digest": {
-        "sha256": "2bacc51d50a89f2147b1337b25d41e379881ba28568acb7806967446b518becd"
+        "sha256": "c284542cae754fa55daf96df415b8609414ce05ab207ae3140c016d457d4fd67"
       },
       "component": "treasury:project-checkout",
       "task": "treasury:project-checkout:slice"
@@ -45159,6 +45183,14 @@
       "path": "clusters/treasury/components/project-checkout/rolebinding-checkout-owners.yaml",
       "digest": {
         "sha256": "774cf98c21f99203a156b9df3c0beb18b8ffa1f0185b98d72c5ddc613e57f602"
+      },
+      "component": "treasury:project-checkout",
+      "task": "treasury:project-checkout:slice"
+    },
+    {
+      "path": "clusters/treasury/components/project-checkout/rolebinding-checkout-viewers.yaml",
+      "digest": {
+        "sha256": "549a25ca71c0bdb9da99d9299a8700e5ac625baeb28d03530d69553d9cd9847b"
       },
       "component": "treasury:project-checkout",
       "task": "treasury:project-checkout:slice"
@@ -45278,7 +45310,7 @@
     {
       "path": "clusters/treasury/components/project-ledger/clusterrole-seabank-authenticator-impersonator-project-ledger.yaml",
       "digest": {
-        "sha256": "38a72e4f6966985346971b941a615c5d5485d85447389000bbfeff1c830ddc80"
+        "sha256": "08d38dc454fc531f728d4acc318648a620b1e02fc9e7d8556ca79d99797d1a41"
       },
       "component": "treasury:project-ledger",
       "task": "treasury:project-ledger:slice"
@@ -45334,7 +45366,7 @@
     {
       "path": "clusters/treasury/components/project-ledger/groupgrant-project-ledger.yaml",
       "digest": {
-        "sha256": "9a9f983cee5bf3b62735e21ac41668b100a0be9a71fd5f692bb6679fb7fb37e1"
+        "sha256": "99b0c39ebe2d981996c6191db704f078d5d1dfbcc831406af6b5d12af9f85368"
       },
       "component": "treasury:project-ledger",
       "task": "treasury:project-ledger:slice"
@@ -45423,6 +45455,14 @@
       "path": "clusters/treasury/components/project-ledger/rolebinding-ledger-owners.yaml",
       "digest": {
         "sha256": "0154ec88b47596a3fe6f08ad2551508f730cfeadadc7ed91d64d670bedcf1d2f"
+      },
+      "component": "treasury:project-ledger",
+      "task": "treasury:project-ledger:slice"
+    },
+    {
+      "path": "clusters/treasury/components/project-ledger/rolebinding-ledger-viewers.yaml",
+      "digest": {
+        "sha256": "3d26347ba7bbfaaad645b22f34147234d9f26718807e94b1f0d32c72a236f6ff"
       },
       "component": "treasury:project-ledger",
       "task": "treasury:project-ledger:slice"
@@ -45542,7 +45582,7 @@
     {
       "path": "clusters/treasury/components/project-payments/clusterrole-seabank-authenticator-impersonator-project-payments.yaml",
       "digest": {
-        "sha256": "336c101a4be8b9ff4c33d3f4be0388962e91e0fe68ca0414d94decb460a51a5e"
+        "sha256": "e52e5570ace95e8191b9fac13b7bf43cbd097fb111f3853a387f920175824d08"
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"
@@ -45598,7 +45638,7 @@
     {
       "path": "clusters/treasury/components/project-payments/groupgrant-project-payments.yaml",
       "digest": {
-        "sha256": "21a5734693bbcdf65660810a040d23c9b16ecf57b8876126f605fc6aac62b540"
+        "sha256": "5144cb449f2dae3ef886b30e85d7840d41c0fb0fa61f00ff8148bbbc9afd329c"
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"
@@ -45687,6 +45727,14 @@
       "path": "clusters/treasury/components/project-payments/rolebinding-payments-owners.yaml",
       "digest": {
         "sha256": "e6a6dbd6d8c0f85707ce50ae1fc4a708a45e4911029e05e589948cfd2f13e6f4"
+      },
+      "component": "treasury:project-payments",
+      "task": "treasury:project-payments:slice"
+    },
+    {
+      "path": "clusters/treasury/components/project-payments/rolebinding-payments-viewers.yaml",
+      "digest": {
+        "sha256": "fef47813e668f4db1f141f5b19f8316bcdcca7e5ba70d6fa54c37a2d8c45e108"
       },
       "component": "treasury:project-payments",
       "task": "treasury:project-payments:slice"
