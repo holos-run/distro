@@ -1181,7 +1181,7 @@ entries have no hand step.
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled; and the admission policy `project-pods-stay-in-the-mesh` |
 | `ztunnel` | Ambient's node proxy on every worker |
-| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster` |
+| `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, its pod alone in the mesh, with its CRDs and its webhooks; no `Cluster`. On a cluster that marks projects as production, also the admission policies that put the backup into each server of one (The backups of production projects, below) |
 | `barman-cloud` | CloudNativePG's backup plugin, Barman Cloud 0.16.0, from its `plugin-barman-cloud` chart 0.9.0, images by digest, on marina, in `cnpg-system`, its pod in the mesh and open to the operator alone, with the `ObjectStore` CRD and its two certificates from the private CA (Backups of a database, below) |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
@@ -1585,6 +1585,10 @@ The project comes from what an app cannot write:
   in a project's own zone (`Monitoring.logs.gateway`). Only the platform gives
   out those names, and the line says who was refused at that project and at no
   other. A line about any other host is the platform's.
+- For a connection that ztunnel refused, from the namespace of the pod that was
+  called (`Monitoring.logs.ztunnel`), so the called project sees who was closed
+  out. Its other lines are the platform's, and so is a refusal at the
+  platform's own pods.
 - Anywhere else, from the namespace, when the namespace is a claimed project's.
 
 A record that matches none of them has no project, so a mistake hides a line
@@ -3446,6 +3450,68 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n data-store exec deploy/data-store -c rustfs -- df -h /data
 kubectl -n data-store exec deploy/data-store -c rustfs -- sh -c 'du -sh /data/*'
 ```
+
+#### The backups of production projects
+
+Each PostgreSQL server that a production project writes is backed up
+([docs/production.md](../docs/production.md)). An admission policy of `cloudnative-pg` puts
+the plugin into the `Cluster`, and the program `capabilities-backups`
+(`Capabilities.backups`, `components/project-backups.cue`) makes the rest: the bucket and its
+login, the `ObjectStore`, the first full copy and the daily one, and the end of the backups
+of a server that is gone. The program's own component is the site's (docs/sites.md). A
+cluster that marks projects as production and offers `postgres` names `barman-cloud` and
+pins `capabilities.backups`, or its render fails.
+
+`databaseBackups` of the cluster has the days: `retentionDays`, 30, `versionDays`, 7, and
+`night`, the hours in UTC in which the daily copies begin.
+
+See the state of each server, and what the program says:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl get objectstores.barmancloud.cnpg.io -A -l app.kubernetes.io/managed-by=capabilities-backups \
+  -o custom-columns='PROJECT:.metadata.namespace,STORE:.metadata.name,UNTIL:.metadata.annotations.holos\.run/backup-until,WINDOW:.status.serverRecoveryWindow'
+kubectl get events -A --field-selector reason=NotBackedUp
+kubectl -n capabilities-backups logs deploy/capabilities-backups | grep -E "WARN|ERROR"
+```
+
+`NotBackedUp` says that the project's quota has no room for the plugin's container. Raise the
+project's limit.
+
+**Bring back what a project deleted.** The bucket keeps each deleted file for `versionDays`.
+The bucket and the server's own folder in it are in the server's `ObjectStore`, as
+`s3://<bucket>/<uid>/`. Use the root user of the store, in a pod beside it, and never a
+project's login, which cannot see old versions. Undo each deleted file by its name: an
+undo of the whole folder would also take a file that was not deleted back to the version
+before.
+
+```sh
+bucket=<bucket> uid=<uid>
+image=$(grep -rhoE 'docker.io/rustfs/rc:[^" ]*' deploy/clusters/$cluster/components/data-store | head -1)
+kubectl -n data-store run undo --image="$image" --restart=Never \
+  --overrides='{"spec":{"containers":[{"name":"undo","image":"'"$image"'","command":["sleep","3600"],"env":[
+    {"name":"AK","valueFrom":{"secretKeyRef":{"name":"data-store-root","key":"RUSTFS_ACCESS_KEY"}}},
+    {"name":"SK","valueFrom":{"secretKeyRef":{"name":"data-store-root","key":"RUSTFS_SECRET_KEY"}}},
+    {"name":"RC_HOST_s","value":"http://$(AK):$(SK)@data-store-svc:9000"}]}]}}'
+kubectl -n data-store wait --for=condition=Ready pod/undo
+kubectl -n data-store exec -i undo -- sh -s "$bucket" "$uid" <<'EOF'
+rc ls --versions -r "s/$1/$2/" | awk '$1 == "*" && $NF == "[DELETE]" {print $2}' |
+  while read -r key; do rc undo "s/$1/$key" < /dev/null; done
+EOF
+kubectl -n data-store exec undo -- rc ls -r "s/$bucket/$uid/"   # the files are there again
+kubectl -n data-store delete pod undo
+```
+
+**A project that was deleted** leaves its bucket for `retentionDays`. The Secret
+`bucket-<bucket>` in the namespace `capabilities-backups` has the project's name and since
+when it is gone, in its annotations, and the login. To restore a server from it, make a
+Secret with that login and an `ObjectStore` with the path `s3://<bucket>/<uid>/` in the new
+project, as the platform team, and then a `Cluster` as any restore.
+
+**A store somewhere else** (`objectStorage.backups`) gets no bucket from the program. For
+each production project its log says which bucket to make and how, and which Secret of the
+namespace `capabilities-backups` takes the keys. The hosts of the store have to be open for
+the project's pods too (Hosts outside the cluster, below). This has not been tried yet.
 
 #### Moving a database's backups to another store
 
@@ -7604,6 +7670,21 @@ A cluster that does not offer the capability has none of these. There a claim's 
 The Holos console does not list the `CronJob`s, and the platform broker does not count them. The right to
 list a kind of Kubernetes would also let it read the platform's own.
 
+### The access rules of the projects
+
+An owner of a project says who may call its services with Istio's own `AuthorizationPolicy`, on a cluster that offers the
+capability `access-rules`. marina offers it to every project. An owner writes it with `kubectl`, in the claim's
+manifests, or in the project's repository. An editor does not. `holos/access-rules/SKILL.md` has the instructions, and
+[docs/project-access.md](../docs/project-access.md#the-policies-of-a-projects-owners) says what holds an owner.
+
+The rules are in `components/ingress-gateway/access-rules.cue`, beside those of the program that makes a project's
+waypoint. The same file has the admission policy `platform-access-rules`, which keeps the platform's own policies
+in a project the platform's.
+
+The capability `refused-calls` beside it is words alone (`refused-calls.cue`, `refused-calls/SKILL.md`): the commands that show a project
+which calls were refused, and by which rule
+([docs/project-access.md](../docs/project-access.md#what-an-owner-sees-of-a-refusal)).
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -9275,6 +9356,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `WorkerDeployment` | `temporal.io` | The claim's Temporal workers, on a cluster that offers the capability `temporal`, whose rules hold their pods ([Workers](../docs/project-capabilities.md#workers)) |
 | `Agent`, `AgentTemplate`, `Harness` | `api.kagent.dev` | An agent, what it is told, and a program of the project's own that runs it, on a cluster that offers the capability `agents`, whose rules hold them ([Agents in a project](../docs/project-agents.md#what-a-project-may-write)) |
 | `ModelConfig` | `api.kagent.dev` | The model that an agent uses, on a cluster that offers the capability `model-access`, whose rules hold it |
+| `AuthorizationPolicy` | `security.istio.io` | Who may call the claim's services, on a cluster that offers the capability `access-rules`, whose rules hold it (The access rules of the projects) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:

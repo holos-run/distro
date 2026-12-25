@@ -185,7 +185,7 @@ func TestPostgres(t *testing.T) {
 		{"queries of its own", "Cluster", cluster(`,"monitoring":{"customQueriesSecret":[{"name":"a","key":"b"}]}`), "a project may not set spec.monitoring.customQueriesSecret"},
 
 		{"a backup", "Cluster", cluster(`,"backup":{"retentionPolicy":"1d"}`), "a project may not set spec.backup"},
-		{"a plugin", "Cluster", cluster(`,"plugins":[{"name":"barman-cloud.cloudnative-pg.io"}]`), "a project may not set spec.plugins"},
+		{"a plugin", "Cluster", cluster(`,"plugins":[{"name":"barman-cloud.cloudnative-pg.io"}]`), "spec.plugins is the platform's"},
 		{"a replica of another server", "Cluster", cluster(`,"replica":{"source":"a"}`), "a project may not set spec.replica"},
 		{"a copy of a running server", "Cluster", cluster(`,"bootstrap":{"pg_basebackup":{"source":"a"}}`), "a project may not set spec.bootstrap.pg_basebackup"},
 		{"another server, beside a new one", "Cluster", cluster(`,"externalClusters":[{"name":"old",` + store + `}]`), "spec.externalClusters is for a restore alone"},

@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7
-        console.holos.run/broker-version: v0.30.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7
+        console.holos.run/broker-version: v0.31.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -54,6 +54,10 @@ spec:
                       value: /etc/holos-broker/host-lists/hosts.json
                     - name: HOLOS_BROKER_LIMITS_FILE
                       value: /etc/holos-broker/limits/limits.json
+                    - name: HOLOS_BROKER_DELETES_FILE
+                      value: /etc/holos-broker/deletes/kinds.json
+                    - name: HOLOS_BROKER_ARGOCD_NAMESPACE
+                      value: argocd
                     - name: HOLOS_BROKER_SITES_NAMESPACE
                       value: istio-ingress
                     - name: HOLOS_BROKER_HOLOS_API_NAMESPACE
@@ -66,7 +70,7 @@ spec:
                       value: https://k8s-delegated-form-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_HOLOS_API_URL
                       value: https://holos-api.marina.aavis.dev
-                  image: ghcr.io/holos-run/holos-broker@sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7
+                  image: ghcr.io/holos-run/holos-broker@sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7
                   name: broker
                   resources:
                     limits:
@@ -101,6 +105,9 @@ spec:
                     - mountPath: /etc/holos-broker/limits
                       name: limits
                       readOnly: true
+                    - mountPath: /etc/holos-broker/deletes
+                      name: deletes
+                      readOnly: true
             securityContext:
                 fsGroup: 65532
                 fsGroupChangePolicy: OnRootMismatch
@@ -128,6 +135,9 @@ spec:
                 - configMap:
                     name: holos-broker-limits
                   name: limits
+                - configMap:
+                    name: holos-broker-deletes
+                  name: deletes
     volumeClaimTemplates:
         - metadata:
             labels:

@@ -1,7 +1,12 @@
 package rendertest
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -10,6 +15,22 @@ const (
 	formWritesAccount = "delegated-form-writes"
 	siteWritesAccount = "delegated-site-writes"
 )
+
+// deletesPins returns marina's pins with the broker release version, and with
+// the Holos API's word that it takes the record of a delete.
+func deletesPins(t *testing.T, version string) map[string]string {
+	t.Helper()
+	b, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	broker, forms := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`), regexp.MustCompile(`(?m)^(\s+)forms:\s+true$`)
+	if !broker.Match(b) || !forms.Match(b) {
+		t.Fatal("marina has no pin of the broker, or its Holos API takes no form")
+	}
+	s := broker.ReplaceAllString(string(b), `${1}"`+version+`"`)
+	return map[string]string{"pins/marina.cue": forms.ReplaceAllString(s, "${1}forms: true\n${1}deletes: true")}
+}
 
 // formFixture is a root file the test adds to a copy of the module: it offers
 // a capability of the platform team's own on marina, with a form that makes its
@@ -26,6 +47,7 @@ clusters: marina: providers: holosAPI: capabilities: widgets: {
 		Use it.
 		"""
 	resources: [{group: "example.com", resource: "widgets"}]
+	lists: [{group: "example.com", resource: "widgets", columns: [{label: "Name", path: "metadata.name"}]}]
 	forms: [for K in [{g: "example.com", r: "widgets"}, {g: "console.holos.run", r: "holosagents"}, {g: "api.holos.run", r: "organizations"}] {
 		name:     K.r
 		title:    "Make one"
@@ -65,7 +87,9 @@ func TestFormWriteGrants(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", envtestVar)
 	}
 	requireTools(t)
-	dir, out := module(t, map[string]string{"form-changes-test.cue": formFixture}), t.TempDir()
+	files := deletesPins(t, "0.31.0")
+	files["form-changes-test.cue"] = formFixture
+	dir, out := module(t, files), t.TempDir()
 	if o, err := run(dir, "holos", "render", "component", "./components/holos-authenticator", "-t", "clusterName=marina", "--write-to", out); err != nil {
 		t.Fatalf("render: %v:\n%s", err, o)
 	}
@@ -130,6 +154,15 @@ func TestFormWriteGrants(t *testing.T) {
 		})
 	}
 
+	// contracts stands in for the impersonator of the delegated writes, whose
+	// rights are TestDelegatedWritesGrants'.
+	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": "contracts", "namespace": authnNamespace}})
+	s.create(map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding", "metadata": map[string]any{"name": "test-contracts"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"},
+		"subjects": []any{map[string]any{"kind": "ServiceAccount", "name": "contracts", "namespace": authnNamespace}},
+	})
+	contracts := token(t, s, "contracts")
 	forms, sites := token(t, s, formWritesAccount), token(t, s, siteWritesAccount)
 	// as is the impersonation of a record: the person, their role in acme, and
 	// the object it names.
@@ -137,8 +170,18 @@ func TestFormWriteGrants(t *testing.T) {
 		return &impersonation{user: "oidc:" + person + "@example.com", groups: []string{"oidc:/projects/acme/roles/" + role}, extras: map[string]string{
 			"delegated.holos.run/project": project, "delegated.holos.run/kind": resource,
 			"delegated.holos.run/name": name, "delegated.holos.run/request-id": "0f8e7d6c",
+			"delegated.holos.run/purpose": "form-write",
 		}}
 	}
+	// to is a record of another purpose, or of one that says none.
+	to := func(purpose string, i *impersonation) *impersonation {
+		delete(i.extras, "delegated.holos.run/purpose")
+		if purpose != "" {
+			i.extras["delegated.holos.run/purpose"] = purpose
+		}
+		return i
+	}
+	const del = "object-delete"
 	path := func(group, ns, plural string) string {
 		return "/apis/" + group + "/v1alpha1/namespaces/" + ns + "/" + plural
 	}
@@ -180,7 +223,25 @@ func TestFormWriteGrants(t *testing.T) {
 	if code, msg := s.call("POST", path("example.com", "other", "widgets"), object("example.com", "Widget", "other", "plain"), nil, false); code != 201 {
 		t.Errorf("a create that no record asked for, in a namespace with no project: %d %s", code, msg)
 	}
-	expect("a form deletes nothing", 403, "", forms, "DELETE", widgets+"/one", nil, as("ann", "owner", "acme", "widgets", "one"))
+	// The record of a delete deletes the one object that it names, and does
+	// nothing else. The record of a form deletes nothing.
+	expect("a form deletes nothing", 403, "a record of the purpose form-write may not delete widgets", forms, "DELETE", widgets+"/one", nil, as("ann", "owner", "acme", "widgets", "one"))
+	expect("a delete changes nothing", 403, "a record of the purpose object-delete may not update widgets", forms, "PATCH", widgets+"/one", size(4), to(del, as("ann", "owner", "acme", "widgets", "one")))
+	expect("a delete makes nothing", 403, "a record of the purpose object-delete may not create widgets", forms, "POST", widgets, widget("two"), to(del, as("ann", "owner", "acme", "widgets", "two")))
+	expect("the delete names another object", 403, "the record is for widgets acme/two", forms, "DELETE", widgets+"/one", nil, to(del, as("ann", "owner", "acme", "widgets", "two")))
+	expect("the delete names another kind", 403, "the record is for gadgets", forms, "DELETE", widgets+"/one", nil, to(del, as("ann", "owner", "acme", "gadgets", "one")))
+	expect("a viewer deletes it", 403, "not an owner or an editor of project acme", forms, "DELETE", widgets+"/one", nil, to(del, as("vic", "editor", "acme", "widgets", "one")))
+	expect("the delete of every one", 403, "", forms, "DELETE", widgets, nil, to(del, as("ann", "owner", "acme", "widgets", "one")))
+	s.create(widget("gone"))
+	uid, _ := meta(s.get(widget("gone")))["uid"].(string)
+	precondition := func(uid string) map[string]any {
+		return map[string]any{"apiVersion": "v1", "kind": "DeleteOptions", "preconditions": map[string]any{"uid": uid}}
+	}
+	gone := to(del, as("ed", "editor", "acme", "widgets", "gone"))
+	expect("an object made again since", 409, "", forms, "DELETE", widgets+"/gone", precondition("0f8e7d6c-0000-4000-8000-000000000000"), gone)
+	expect("an editor deletes the one they saw", 200, "", forms, "DELETE", widgets+"/gone", precondition(uid), gone)
+	expect("it is gone", 404, "", forms, "GET", widgets+"/gone", nil, as("ed", "editor", "acme", "widgets", "gone"))
+	expect("a namespace with no project, by a delete", 403, "the namespace other is not a project", forms, "DELETE", path("example.com", "other", "widgets")+"/plain", nil, to(del, as("ann", "owner", "other", "widgets", "plain")))
 	expect("a contract kind", 403, "", forms, "POST", path("console.holos.run", "acme", "holosagents"), object("console.holos.run", "HolosAgent", "acme", "a"), as("ann", "owner", "acme", "holosagents", "a"))
 	expect("a kind of the Holos API", 403, "", forms, "POST", path("api.holos.run", "acme", "organizations"), object("api.holos.run", "Organization", "acme", "a"), as("ann", "owner", "acme", "organizations", "a"))
 	// What a project asks for with an object of its own (Capabilities.forms).
@@ -188,6 +249,13 @@ func TestFormWriteGrants(t *testing.T) {
 	expect("an editor makes a database", 201, "", forms, "POST", path("capabilities.holos.run", "acme", "databases"), database, as("ed", "editor", "acme", "databases", "orders"))
 	expect("a viewer makes a database", 403, "not an owner or an editor of project acme", forms, "POST", path("capabilities.holos.run", "acme", "databases"), database, as("vic", "editor", "acme", "databases", "orders"))
 	expect("a kind with no form", 403, "", forms, "POST", path("capabilities.holos.run", "acme", "workloads"), object("capabilities.holos.run", "Workload", "acme", "web"), as("ann", "owner", "acme", "workloads", "web"))
+	// Such a kind can be deleted, since the console lists it (Capabilities.deletes).
+	s.create(object("capabilities.holos.run", "Workload", "acme", "web"))
+	expect("an editor deletes a workload", 200, "", forms, "DELETE", path("capabilities.holos.run", "acme", "workloads")+"/web", nil, to(del, as("ed", "editor", "acme", "workloads", "web")))
+	// A record of the delegated writes has no purpose here, and the policies of
+	// the forms leave its delete to the binding policy of the project's root.
+	s.create(widget("contract"))
+	expect("a delete by another Backend's record", 200, "", contracts, "DELETE", widgets+"/contract", nil, to("", as("ann", "owner", "acme", "widgets", "contract")))
 	expect("the account itself", 403, "", forms, "POST", widgets, widget("two"), nil)
 
 	// A static site, which the Holos API writes.
@@ -204,6 +272,10 @@ func TestFormWriteGrants(t *testing.T) {
 	expect("an editor shares a site", 200, "", sites, "PUT", siteAt+"/docs", site(), bySite("ed", "editor", "docs"))
 	expect("a viewer shares a site", 403, "not an owner or an editor of project acme", sites, "PUT", siteAt+"/docs", site(), bySite("vic", "editor", "docs"))
 	expect("the record names another site", 403, "the record is for staticsites acme/other", sites, "PUT", siteAt+"/docs", site(), bySite("ed", "editor", "other"))
+	s.create(object("api.holos.run", "StaticSite", "acme", "old"))
+	expect("a form deletes no site", 403, "a record of the purpose form-write may not delete staticsites", sites, "DELETE", siteAt+"/old", nil, bySite("ed", "editor", "old"))
+	expect("the forms' account deletes no site", 403, "", forms, "DELETE", siteAt+"/old", nil, to(del, as("ed", "editor", "acme", "staticsites", "old")))
+	expect("an editor deletes a site", 200, "", sites, "DELETE", siteAt+"/old", nil, to(del, bySite("ed", "editor", "old")))
 	expect("the sites' account makes a site", 403, "", sites, "POST", siteAt, object("api.holos.run", "StaticSite", "acme", "new"), bySite("ed", "editor", "new"))
 	expect("the sites' account patches a site", 403, "", sites, "PATCH", siteAt+"/docs", size(1), bySite("ed", "editor", "docs"))
 	expect("the sites' account makes a widget", 403, "", sites, "POST", widgets, widget("two"), as("ed", "editor", "acme", "widgets", "two"))
@@ -230,4 +302,119 @@ func TestFormWriteGrants(t *testing.T) {
 	if code, msg := s.call("PUT", siteAt+"/docs", site(), nil, false); code != 200 {
 		t.Errorf("an update that no record asked for, with no ConfigMap: %d %s", code, msg)
 	}
+}
+
+// deletableOnMarina are the kinds whose objects a person can delete in the
+// console on marina, and whether an owner alone can: each kind with a list there,
+// but the tool servers, which nobody in a project can write yet.
+const deletableOnMarina = `
+	api.holos.run/staticsites false
+	api.kagent.dev/agents false
+	capabilities.holos.run/buckets false
+	capabilities.holos.run/caches false
+	capabilities.holos.run/databases false
+	capabilities.holos.run/modelaccesses false
+	capabilities.holos.run/previewrepositories true
+	capabilities.holos.run/previews false
+	capabilities.holos.run/searchindexes false
+	capabilities.holos.run/temporalnamespaces true
+	capabilities.holos.run/workloads false
+	example.holos.run/maintenancewindows false
+	postgresql.cnpg.io/clusters true
+	postgresql.cnpg.io/databaseroles true
+	temporal.io/workerdeployments true`
+
+// TestDeletesRender: the broker's file, the rights of the two impersonators and
+// the rules of the policies name the same kinds, and an earlier broker gets none
+// of them.
+func TestDeletesRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		t.Skip("no cue on PATH")
+	}
+	for version, enabled := range map[string]bool{"0.30.0": false, "0.31.0": true} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, deletesPins(t, version))
+			export := func(component string) map[string]map[string]map[string]any {
+				out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks.resources.resources", "./components/"+component, "--out", "json")
+				if err != nil {
+					t.Fatalf("%v:\n%s", err, out)
+				}
+				var objects map[string]map[string]map[string]any
+				if err := json.Unmarshal([]byte(out), &objects); err != nil {
+					t.Fatal(err)
+				}
+				return objects
+			}
+			var want, granted, held []string
+			broker, authn := export("holos-broker"), export("holos-authenticator")
+
+			pod, err := json.Marshal(broker["StatefulSet"]["holos-broker"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range []string{`"HOLOS_BROKER_DELETES_FILE","value":"/etc/holos-broker/deletes/kinds.json"`, `"HOLOS_BROKER_ARGOCD_NAMESPACE","value":"argocd"`, `"mountPath":"/etc/holos-broker/deletes"`, `"configMap":{"name":"holos-broker-deletes"}`} {
+				if strings.Contains(string(pod), s) != enabled {
+					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
+				}
+			}
+			for _, name := range []string{formWritesAccount, siteWritesAccount} {
+				for _, r := range authn["ClusterRole"][name]["rules"].([]any) {
+					rule := r.(map[string]any)
+					if contains(rule["verbs"], "impersonate-on:user-info:delete") {
+						granted = append(granted, kindsOf(rule)...)
+					}
+				}
+			}
+			for _, r := range field(authn["ValidatingAdmissionPolicy"]["delegated-form-writes"], "spec", "matchConstraints", "resourceRules").([]any) {
+				if rule := r.(map[string]any); contains(rule["operations"], "DELETE") {
+					held = append(held, kindsOf(rule)...)
+				}
+			}
+			slices.Sort(granted)
+			slices.Sort(held)
+
+			data, _ := field(broker["ConfigMap"]["holos-broker-deletes"], "data", "kinds.json").(string)
+			if !enabled {
+				if data != "" || broker["ClusterRole"]["holos-broker-applications"] != nil || granted != nil || held != nil {
+					t.Errorf("rendered %q, the rights %q and the rules %q", data, granted, held)
+				}
+				return
+			}
+			var got struct {
+				Kinds []struct {
+					Group, Resource string
+					OwnerOnly       bool
+				}
+			}
+			if err := json.Unmarshal([]byte(data), &got); err != nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			var lines []string
+			for _, k := range got.Kinds {
+				want = append(want, k.Group+"/"+k.Resource)
+				lines = append(lines, fmt.Sprintf("%s/%s %t", k.Group, k.Resource, k.OwnerOnly))
+			}
+			if s := "\n\t" + strings.Join(lines, "\n\t"); s != deletableOnMarina {
+				t.Errorf("the broker's file has:%s\nwant:%s", s, deletableOnMarina)
+			}
+			if !slices.Equal(granted, want) || !slices.Equal(held, want) {
+				t.Errorf("the rights are of %q and the rules of %q, want %q", granted, held, want)
+			}
+			if got, want := fmt.Sprint(field(broker["ClusterRole"]["holos-broker-applications"], "rules")), "[map[apiGroups:[argoproj.io] resources:[applications] verbs:[get]]]"; got != want {
+				t.Errorf("the broker's read of Applications is %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// kindsOf returns the kinds of a rule, as group/resource.
+func kindsOf(rule map[string]any) []string {
+	var out []string
+	for _, g := range rule["apiGroups"].([]any) {
+		for _, r := range rule["resources"].([]any) {
+			out = append(out, g.(string)+"/"+r.(string))
+		}
+	}
+	return out
 }

@@ -215,6 +215,13 @@ import (
 		}
 	}
 
+	// programIssuers are the issuers whose tokens a path of a Workload may take from
+	// a program that is no person (docs/project-capabilities.md, Programs), such as
+	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
+	// cluster's own is not in the list: a token of it counts in the project of its
+	// pod alone.
+	programIssuers: [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"]
+
 	// models are the model providers of model-access, by name, and the projects
 	// that may use each, with the models that each may use. The key of a provider is a
 	// Secret of the platform's (AgentGateway.providers), and no project gets it.
@@ -358,9 +365,8 @@ import (
 //   - addresses are blocks of the addresses of clients at the ingress Gateway. A
 //     project with an allow list is closed to every other address, and one with no
 //     list is open to all that can reach the Gateway.
-//   - widest is the widest block that an owner may allow in the console, as the
-//     least length of its prefix. Nothing reads it yet
-//     (owners-set-callers-in-the-console-and-the-connectors).
+//   - widest is the widest block that an owner may allow in a policy of their own, as
+//     the least length of its prefix (components/ingress-gateway/access-rules.cue).
 #ProjectAccess: {
 	#AccessLists
 	widest: {
@@ -1148,6 +1154,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		backups:    *"data-store" | #BucketEndpoint
 	}
 
+	// databaseBackups is how the PostgreSQL servers of production projects are backed
+	// up (Capabilities.backups, components/project-backups.cue).
+	//
+	//   - retentionDays is how far back a server can be restored, and how long the
+	//     backups of one that is gone stay.
+	//   - versionDays is how long the store keeps what a project deleted, for the
+	//     platform team to bring back.
+	//   - night is when the daily full copies begin, in UTC: from an hour of the day,
+	//     spread over the hours.
+	databaseBackups: {
+		retentionDays: int & >=1 | *30
+		versionDays:   int & >=1 | *7
+		night: {
+			from:  int & >=0 & <=23 | *8
+			hours: int & >=1 & <=24 | *5
+		}
+	}
+
 	// #BucketEndpoint is an object store outside the cluster. The keys of each of
 	// its buckets are in the Secret bucket-<bucket> of the platform's management
 	// namespace, under access-key and secret-key.
@@ -1334,6 +1358,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 	if READS for C in ["victoria-logs", "holos-api", "capabilities"] if !list.Contains(components, C) {
 		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
+	}
+
+	// The capability refused-calls is a way to read the project's logs, and sends its
+	// reader to the capability access-rules (refused-calls.cue).
+	_refusedCalls: "offers refused-calls only beside telemetry and access-rules"
+	if providers.holosAPI.capabilities["refused-calls"] != _|_ for C in ["telemetry", "access-rules"] if providers.holosAPI.capabilities[C] == _|_ {
+		_refusedCalls: "\(name) offers refused-calls but not \(C), which it needs (providers.holosAPI.capabilities, clusters.cue)"
 	}
 
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
@@ -2614,6 +2645,17 @@ clusters: marina: {
 	providers: holosAPI: capabilities: "scheduled-jobs": _ScheduledJobs & {
 		contact: "the platform team"
 	}
+	// Istio's AuthorizationPolicy, for the owners of every project
+	// (docs/project-access.md, The policies of a project's owners). It costs nothing until
+	// one is written, which makes the project's waypoint.
+	providers: holosAPI: capabilities: "access-rules": _AccessRules & {
+		contact: "the platform team"
+	}
+	// How a project reads the calls that were refused to it, for every project that
+	// reads its logs.
+	providers: holosAPI: capabilities: "refused-calls": _RefusedCalls & {
+		contact: "the platform team"
+	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
 	// are tried in, and off by default, so an owner turns them on. agents-first-try is
 	// claimed anew for each try of the instructions, and released after it. tax-assistant has
@@ -2666,6 +2708,8 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 			temporal: provider:                "temporal"
 		}
+		// The jobs of GitHub Actions. A path names the repositories that it takes.
+		programIssuers: ["https://token.actions.githubusercontent.com"]
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]

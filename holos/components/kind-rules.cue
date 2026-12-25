@@ -95,6 +95,11 @@ import (
 	// that carries one. So use it only where another policy keeps everyone else
 	// from writing those annotations, as Kagent.harnessGuard does.
 	platforms?: #MetadataDomain
+
+	// own is CEL that is true for a write of the platform's own, where neither a
+	// user nor an annotation of the platform's says so. The rules do not hold it.
+	// It reads the request and the object, and nothing that a project can write.
+	own?: string & !=""
 }
 
 // #FieldPath is the path of a field, with [] after a list.
@@ -305,6 +310,10 @@ _sameButMetadata: strings.Join([
 					if R.platforms != _|_ {
 						name:       "not-the-platforms"
 						expression: "!dyn(object).metadata.?annotations.orValue({}).exists(k, k.startsWith('\(R.platforms)/'))"
+					},
+					if R.own != _|_ {
+						name:       "not-the-platforms-own"
+						expression: "!(\(R.own))"
 					},
 				]
 				if len(Conditions) > 0 {

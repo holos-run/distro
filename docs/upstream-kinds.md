@@ -50,6 +50,12 @@ Kubernetes' own `CronJob` is the capability `scheduled-jobs`. No component insta
 the labels, in `holos/components/provides-labels/scheduled-jobs.cue` ([A kind of Kubernetes
 itself](#a-kind-of-kubernetes-itself)).
 
+Istio's `AuthorizationPolicy` is the capability `access-rules`, for a project's owners alone (`editors: false`). Its rules are in
+`holos/components/ingress-gateway/access-rules.cue`. The platform writes the same kind in each project, through Argo CD too. So
+the rules take `own`, and a guard beside them keeps the platform's own objects from the project
+([Who may call a project](project-access.md#the-policies-of-a-projects-owners)). It is not in the quota, since a full one would
+keep the platform's policies out.
+
 ## An example
 
 ```cue
@@ -97,6 +103,7 @@ a project may not set spec.nodeName; spec.color is required; spec.size may be at
 | `checks` | What the rules above cannot say, in CEL, with a message. |
 | `exempt` | ServiceAccounts that the rules do not hold. |
 | `platforms` | The domain of annotations that mark the platform's own objects of the kind, which the rules do not hold. Only where another policy keeps everyone else from writing them. |
+| `own` | A condition in CEL that is true for a write of the platform's own, which the rules do not hold. It is for a kind that Argo CD writes for the platform and for projects. Read only what a project cannot write, such as the user and the tracking ID that Argo CD puts in. |
 
 A path starts at the top of the object. `[]` after a list stands for each element.
 `values` and `most` allow a field to be absent. Add it to `required` when its absence
@@ -174,7 +181,8 @@ restore, `claimQuota.restore`, to that size too.
 
 `#CapabilityAdmission` makes two ClusterRoles for the kinds with rules,
 `capability-<capability>-edit` and `capability-<capability>-view`. Kubernetes adds them
-to its own `admin`, `edit` and `view`, which a project's owners, editors and viewers have.
+to its own `admin`, `edit` and `view`, which a project's owners, editors and viewers have. With `editors: false` only the
+owners write the kinds. Declare them in `Contracts` too, or an editor of a project of the console who has a role of their own could write them.
 
 - Look for upstream's own roles with a label `rbac.authorization.k8s.io/aggregate-to-*`.
   They can give projects other kinds of the same operator, which have no rules. Remove the label from those.

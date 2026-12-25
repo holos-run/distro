@@ -138,11 +138,12 @@ pins: marina: {
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, and which limits
-	// they raised, up to claimQuota.max, and sends the console only what its
+	// they raised, up to claimQuota.max, deletes one object of a capability
+	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.30.0"
-		digest:  "sha256:222629f35ac14b0ee434caad34a548c39da7c55740f05761263b62aba5fde6f7"
+		version: "0.31.0"
+		digest:  "sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -301,6 +302,7 @@ pins: marina: {
 	// (HolosAPI.gate). From d6e3d21 a Capability may offer Kubernetes' own CronJob,
 	// which needs that commit's config/. From f8e49ef its connector takes the
 	// CronJob's name; config/ did not change.
+	// From 0adbf7f it takes the record of a delete for a static site.
 	holosAPI: {
 		config:  "d6e3d21a7a2bea4e9008a321799e3ff2ed90d112"
 		enabled: true
@@ -309,8 +311,9 @@ pins: marina: {
 		// moving the Holos API to impersonation).
 		impersonation: true
 		forms:         true
-		version:       "f8e49ef"
-		digest:        "sha256:d4e16b54c8339f66f67cd8d565a9ab66f88c0b4ccca5f154defd94694b705cdd"
+		deletes:       true
+		version:       "0adbf7f"
+		digest:        "sha256:a52adcd243cdec239add9efdc421458506a63365811bff359ba80c17bb82393a"
 		// The static site server, whose presence installs static sites
 		// (HolosAPI.staticSites). clusters.cue offers them.
 		staticSites: {
@@ -323,11 +326,11 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "066dd8d936945c0983866e90c61a236ce327d45b"
+		config:  "323a40639619309901ae03f498ebe7921d220d68"
 		enabled: true
 		worker: {
-			version: "f1617a4"
-			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
+			version: "323a406"
+			digest:  "sha256:287df35beed4e4dd23d1844e2924d5ca77668805be8e0b0216389d8093baac6b"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
@@ -335,26 +338,28 @@ pins: marina: {
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
-		// older one does not start with a map that has it.
+		// older one does not start with a map that has it. From e5d2dc2 its gate takes
+		// programs, and it reads the list of issuers (capabilities.programIssuers),
+		// for which an older one has no flag.
 		controller: {
-			version: "3829c17"
-			digest:  "sha256:9ed3739a2bffe54cb6645266d666a04ec629492f09030003e877e34c0ba871c5"
+			version: "e5d2dc2"
+			digest:  "sha256:13bf9f86f87d857e78a2bd7bf9584f7b2dfe17ee8d69ce39823a0c4e940de91d"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "c3841fb"
-			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
+			version: "323a406"
+			digest:  "sha256:1f03bd8fdd204867ee26f5a2d5103882562959877cdcce9950461c3a30cb8608"
 		}
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
-			version: "2c1dc6e"
-			digest:  "sha256:2a2db9c7d3cbffa3987f066b1290f4d0ca1e63c571c014e700692ca102ffd32c"
+			version: "73efc4f"
+			digest:  "sha256:f4a9fe0fb7dcd9bd475791a89d62b55a3590865bb437d227f13db57cd3f8fd82"
 		}
 		// Checks the images of a production project and signs them.
 		signer: {
-			version: "0000000"
-			digest:  "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+			version: "323a406"
+			digest:  "sha256:5a17cf92da82fa6babfa74000b2d72241e6b7e031365969f6c2dd17a14ac03bf"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
@@ -365,6 +370,11 @@ pins: marina: {
 		access: {
 			version: "33006f5"
 			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
+		}
+		// Backs up the PostgreSQL servers of the production projects.
+		backups: {
+			version: "f60ccf2"
+			digest:  "sha256:5ea24d2b6c2d4811e61ffb28ed5867cd51f0e0c49eb55e153cb9497263e4f148"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {

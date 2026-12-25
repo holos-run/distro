@@ -17,6 +17,7 @@ rules:
   - userextras/delegated.holos.run/kind
   - userextras/delegated.holos.run/name
   - userextras/delegated.holos.run/request-id
+  - userextras/delegated.holos.run/purpose
   - userextras/api.holos.run/client
   verbs:
   - impersonate:user-info
@@ -26,3 +27,4 @@ rules:
   - staticsites
   verbs:
   - impersonate-on:user-info:update
+  - impersonate-on:user-info:delete

@@ -27,6 +27,9 @@ import (
 //   - In the ingress Gateway's namespace it is the project whose name was
 //     called, by the host of the Gateway's JSON line (Monitoring.logs.gateway).
 //     The record says who was refused at that project's names and at no other's.
+//   - A connection that ztunnel refused is the called project's, by the namespace
+//     of the pod that was called (Monitoring.logs.ztunnel). ztunnel has it from
+//     istiod, and its other lines stay the platform's.
 //   - Anywhere else it is the namespace, when that is a claimed project's: its
 //     label holos.run/project is its own name. The text of the line is not read
 //     for it.
@@ -76,6 +79,16 @@ let #Zone = {
 	let P = "^.+[.](?P<project>[a-z0-9]([-a-z0-9]*[a-z0-9])?)[.]\(Z)$$"
 	out: "set(log.attributes[\"holos.project\"], ExtractPatterns(\(Host), \"\(P)\")[\"project\"]) where \(Host) != nil and log.attributes[\"holos.project\"] == nil and IsMatch(\(Host), \"\(P)\")"
 }
+
+// Refused are statements that give a line of ztunnel about a connection that a
+// policy refused the project that was called. ztunnel writes the names of pods and
+// Services in quotes, and none of them can hold a quote or a space.
+let Called = "log.cache[\"called\"]"
+let Refused = [
+	#"set(\#(Called), ExtractPatterns(log.body, "\#(RefusedLine)")["project"]) where resource.attributes["k8s.namespace.name"] == "\#(L.ztunnel.namespace)" and IsMatch(resource.attributes["k8s.pod.name"], "^\#(L.ztunnel.name)-") and IsMatch(log.body, "\#(RefusedLine)")"#,
+	#"set(log.attributes["holos.project"], \#(Called)) where \#(Called) != nil and not IsMatch(\#(Called), "^(\#(Monitoring.pattern))$$")"#,
+]
+let RefusedLine = #"^[^ ]+[[:space:]]error[[:space:]]access[[:space:]]connection complete[[:space:]].* dst[.]namespace=\"(?P<project>[a-z0-9]([-a-z0-9]*[a-z0-9])?)\" .*direction=\"inbound\" .*error=\"connection closed due to policy rejection: "#
 
 // Wrapped is a line of an app, or a record about one, that the worker wrote with
 // a group of labels.
@@ -131,6 +144,9 @@ let Identify = [
 
 	// The ingress Gateway's.
 	for S in Projects {S},
+
+	// ztunnel's.
+	for S in Refused {S},
 
 	// Any other pod's.
 	"set(log.attributes[\"holos.project\"], resource.attributes[\"k8s.namespace.name\"]) where not (\(InSubstrate)) and not (\(InShared)) and resource.attributes[\"namespace.project\"] == resource.attributes[\"k8s.namespace.name\"]",

@@ -1,0 +1,30 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: capability-access-rules-change
+spec:
+    matchResources:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - authorizationpolicies
+                - authorizationpolicies/scale
+              scope: Namespaced
+    paramRef:
+        name: access-rules
+        namespace: holos-api
+        parameterNotFoundAction: Allow
+    policyName: capability-access-rules
+    validationActions:
+        - Deny

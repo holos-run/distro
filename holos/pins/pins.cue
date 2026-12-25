@@ -675,6 +675,10 @@ import (
 		// (PlatformAuthenticator.formChanges), which then renders. It needs
 		// impersonation. False or unset, no form changes a static site.
 		forms?: bool
+		// deletes says the pinned image takes the record of a delete too
+		// (PlatformAuthenticator.formChanges.deletes). False or unset, nobody
+		// deletes a static site in the console.
+		deletes?: bool
 	}
 
 	// capabilities is the commit of the private holos-run/capabilities whose
@@ -729,6 +733,10 @@ import (
 		// of the same commit or later, and a key pair (docs/production-images.md).
 		// Unset, nothing checks them.
 		signer?: #Image
+		// backups is the image of capabilities-backups, which backs up the PostgreSQL
+		// servers of production projects (Capabilities.backups), in the same Quay. A
+		// cluster that marks projects as production and offers postgres sets it.
+		backups?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a
