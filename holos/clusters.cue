@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"struct"
 
 	pin "go.holos.run/distro/holos/pins"
@@ -914,6 +915,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	if len(productionProjects) > 0 && (len(projectRepositories) == 0 || [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0]) {
 		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
 	}
+
+	// stops.projects is what the platform team stopped on the cluster in Git, by the
+	// name of the project, whether Git or the console claimed it (Stops,
+	// components/stops.cue; docs/stops.md). Each entry stops one agent or app by its
+	// kind and name, or everything in the project with the kind Project and the
+	// project's own name. Nobody lifts it in the console: take the entry off this
+	// list. person is a name or a GitHub login, and no email, since this repository
+	// is read by many. The people of the project read all of it when they meet the
+	// stop.
+	stops: projects: [PROJECT=(=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]: [...{
+		kind!:   =~"^[A-Z][A-Za-z0-9]{0,62}$"
+		name!:   =~"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$"
+		person!: =~"^[^@[:cntrl:]]{1,100}$"
+		reason!: strings.MinRunes(1) & strings.MaxRunes(200) & !~"[[:cntrl:]]"
+		// time is when, in UTC, such as 2026-12-25T18:00:00Z.
+		time!: _UTC
+		if kind == "Project" {name: PROJECT}
+	}]
 
 	// imageCheck is what the cluster asks of the images that a pull request brings to a
 	// production project (Capabilities.signer, components/image-signer.cue;
@@ -3226,3 +3245,7 @@ clusters: tidepool: {
 		}
 	}
 }
+
+// _UTC is a time that exists, in UTC and to the second. A reader refuses a whole
+// list with a date such as 2026-02-30.
+_UTC: time.Time & =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
