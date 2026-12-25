@@ -30,7 +30,7 @@ There is no key of a model in the project. An agent reaches the model gateway wi
 of its own (`actorJwt`), so the capability `model-access` has to be on too.
 
 On kagent's page the project's people make and change `Agent` and `AgentTemplate` objects,
-and nothing else. kagent's rights in a project that turned agents on do not let it write
+and nothing else. They write a `Harness` with their own rights. kagent's rights in a project that turned agents on do not let it write
 a Secret or a ConfigMap there.
 
 ## Offer it
@@ -58,6 +58,53 @@ A project that is claimed in Git with `kagent: true` has its objects from Git, s
 program leaves it alone. The admission rule holds it as any other, so the cluster has to
 offer it the capability and enable it (`enabledProjects`). The render says so when it does
 not.
+
+## What a project may write
+
+The rules are in `holos/components/kagent/agents.cue`. They hold for `kubectl`, for Argo CD, and for kagent's page and
+API, which write as kagent's controller. A field that the rules do not name is refused.
+
+| Kind | Rule |
+| --- | --- |
+| `Agent`, `AgentTemplate` | Each reference is in the project. The instructions, a description and the list of tools have a limit. No text comes from a `ConfigMap`. Skills and plugins come from an approved source |
+| `Harness` | The type `byo`, with an image that a `Workload` may use, by digest. The worker pool is `agents`, and the snapshots are under the project's own prefix |
+| `ModelConfig` | It points at the model gateway (`holos/components/modelconfigs.cue`, the capability `model-access`) |
+| `ModelProviderConfig`, `SandboxTemplate` | Refused, and the refusal says what to write instead |
+
+A project claimed in Git may keep the first three rows in its manifests, and one claimed in the console may sync them from
+its repository.
+
+```cue
+agents: limits: {
+	systemPrompt: 32768 // characters
+	description:  1024
+	tools:        20
+	gitSources: ["https://github.com/my-org/"]
+}
+```
+
+These numbers are the defaults. `gitSources` is empty by default: then a skill comes from an image alone, whose
+registries are those of a `Workload` (`capabilities.limits.workload.imagePrefixes`). A skill tells an agent what to do, so
+name only owners whom you trust. The project also has to be able to name the host
+([Hosts outside the cluster](outside-hosts.md)).
+
+How many agents a project has is a figure of its quota, `count/agents.api.kagent.dev`: 10, and at most 40
+(`claimQuota`). An owner raises it as any other.
+
+Two rules are kagent's own, since admission cannot see the other objects that they need. An `Agent` does not become ready:
+
+- with an approval or a tool list that its harness does not declare (`UndeclaredByHarness`);
+- when a tool that waits for a person can also be reached without one, through a second `RemoteMCPServer` with the same
+  address (`ApprovalPassedBy`).
+
+**An agent from before a rule** goes on as it is. The next change to its spec has to obey the rule.
+
+### A team's own harness that asks a person
+
+A project's own `Harness` cannot say that it waits for an approval, or that it keeps to a tool list. When a team needs that,
+test its image: see it wait, and see it keep to the list. Then add an entry for it to
+[the list of harnesses](../holos/README.md#the-list-of-harnesses), with `projects` naming the team's project, and have the
+team name the new entry in its agents.
 
 ## Turn it off
 

@@ -29,6 +29,15 @@ spec:
       resources:
       - agenttemplates
       scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      resources:
+      - harnesses
+      scope: Namespaced
   paramRef:
     name: agents
     namespace: holos-api

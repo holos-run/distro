@@ -26,3 +26,13 @@ rules:
   - deletecollection
   - patch
   - update
+- apiGroups:
+  - api.kagent.dev
+  resources:
+  - harnesses
+  verbs:
+  - create
+  - delete
+  - deletecollection
+  - patch
+  - update

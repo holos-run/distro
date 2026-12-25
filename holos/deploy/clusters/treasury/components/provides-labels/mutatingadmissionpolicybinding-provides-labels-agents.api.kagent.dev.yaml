@@ -1,0 +1,6 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+    name: provides-labels-agents.api.kagent.dev
+spec:
+    policyName: provides-labels-agents.api.kagent.dev

@@ -44,13 +44,14 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	}
 	for _, path := range paths {
 		want := projectKinds
-		// The capabilities telemetry, postgres and temporal have the rules of
+		// The capabilities telemetry, postgres, temporal, agents and model-access have the rules of
 		// these kinds, and marina alone offers them.
 		if strings.Contains(path, "/marina/") {
 			i := slices.Index(want, "apps/ReplicaSet")
 			want = slices.Insert(slices.Clone(want), i,
 				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule",
-				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment")
+				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment",
+				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig")
 		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {

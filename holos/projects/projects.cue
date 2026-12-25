@@ -184,7 +184,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // may be running or pending at once, what the volumes may ask for of storage
 // in all, and how many objects there may be of the kinds that take room: a
 // Postgres (CloudNativePG's Cluster), a bucket (BucketClaim), an app on
-// Agent Substrate (Workload), whose pods are outside the namespace, and what
+// Agent Substrate (Workload) and an agent (kagent's Agent), whose pods are
+// outside the namespace, and what
 // asks for work of the Prometheus that the projects share (ServiceMonitor,
 // PodMonitor and PrometheusRule). A claim
 // (#Project.quota) and a cluster (#Cluster.claimQuota, clusters.cue) write
@@ -198,6 +199,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/clusters.postgresql.cnpg.io":           int & >=0
 	"count/bucketclaims.objectstorage.k8s.io":     int & >=0
 	"count/workloads.capabilities.holos.run":      int & >=0
+	"count/agents.api.kagent.dev":                 int & >=0
 	"count/servicemonitors.monitoring.coreos.com": int & >=0
 	"count/podmonitors.monitoring.coreos.com":     int & >=0
 	"count/prometheusrules.monitoring.coreos.com": int & >=0
@@ -213,6 +215,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	"count/clusters.postgresql.cnpg.io"?:           int & >=0
 	"count/bucketclaims.objectstorage.k8s.io"?:     int & >=0
 	"count/workloads.capabilities.holos.run"?:      int & >=0
+	"count/agents.api.kagent.dev"?:                 int & >=0
 	"count/servicemonitors.monitoring.coreos.com"?: int & >=0
 	"count/podmonitors.monitoring.coreos.com"?:     int & >=0
 	"count/prometheusrules.monitoring.coreos.com"?: int & >=0

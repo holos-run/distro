@@ -71,6 +71,11 @@ import (
 //   - Temporal's WorkerDeployment, whose pods are a claim's workers. The rules of
 //     the capability temporal hold its pod template
 //     (WorkerRules, components/temporal-worker-controller/projects.cue).
+//   - kagent's Agent, AgentTemplate and Harness, an agent, what it is told and a
+//     program of the project's own that runs it, and its ModelConfig, which says what
+//     model it uses. The rules of the capabilities agents
+//     (components/kagent/agents.cue) and model-access (ModelConfigs,
+//     components/modelconfigs.cue) hold them in the same way.
 //
 // capability is for a kind that is safe only with the rules of a capability. The
 // AppProject of a claim has it where the cluster offers that capability, and on
@@ -110,6 +115,10 @@ import (
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 	WorkerDeployment: {group: "temporal.io", capability: "temporal"}
+	Agent: {group: "api.kagent.dev", capability: "agents"}
+	AgentTemplate: {group: "api.kagent.dev", capability: "agents"}
+	Harness: {group: "api.kagent.dev", capability: "agents"}
+	ModelConfig: {group: "api.kagent.dev", capability: "model-access"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
@@ -216,6 +225,9 @@ import (
 		PodDisruptionBudget: "it could hold up a node's drain"
 		ResourceQuota:       "the claim's quota is the platform's; ask for other figures with quota in the claim"
 		LimitRange:          "the claim's container defaults are the platform's"
+		for K, R in Kagent.refused {
+			(K): R.why
+		}
 		for K in ["Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass", "RuntimeClass", "IngressClass", "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "MutatingAdmissionPolicy", "MutatingAdmissionPolicyBinding", "APIService", "CSIDriver", "ClusterIssuer", "CertificateRequestPolicy", "ClusterSecretStore", "CiliumClusterwideNetworkPolicy", "GatewayClass"] {
 			(K): "it is cluster-scoped, and a claim syncs into its own namespace alone"
 		}
