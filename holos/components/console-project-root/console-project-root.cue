@@ -1444,7 +1444,9 @@ _Resources: #Resources & {
 		// its record names (Delegated_Writes interview Q13): a request that
 		// carries the extras the writes Backend maps from a record's
 		// project, kind, name and request id is for that namespace, kind
-		// and name alone, or it is refused. A request without them, a
+		// and name alone, or it is refused. A contract record names the
+		// kind, such as TemporalNamespace, and a form's its resource, such as
+		// temporalnamespaces, so either is taken. A request without them, a
 		// person's own kubectl, is not its concern. The record's API group
 		// is not among the extras, and the content of the write is not
 		// bound. A first write, of a ProjectRoot, carries them too: it is
@@ -1478,7 +1480,7 @@ _Resources: #Resources & {
 				{name: "root", expression: "request.resource.group == '\(R.group)' && request.resource.resource == '\(R.plural)'"},
 			]
 			validations: [{
-				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind == request.kind.kind && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
+				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind in [request.kind.kind, request.resource.resource] && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
 				message:           "A delegated write is for the one object its record names."
 				messageExpression: "'binding: the record of request ' + variables.requestid + ' is for ' + variables.kind + ' ' + (variables.root ? '' : variables.project + '/') + variables.name + ', not ' + request.kind.kind + ' ' + (request.?namespace.orValue('') != '' ? request.namespace + '/' : '') + request.name + '.'"
 				reason:            "Forbidden"

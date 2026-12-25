@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2bb3a1f6d1cb38074cfe48c016bda000c37d661831faceda615e6e7345b52d6e",
+  "tree": "d9a10eadcc10597cf32a8b6aa8f6f99f16941658b91fee69e3391acee15a97cf",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10246,7 +10246,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
       "digest": {
-        "sha256": "68faa77d4b7b4f047d5cd37cc217d8b70307a91fcc197dc80b52efcd820eaf05"
+        "sha256": "a75abdc142e45d1282447311761e85263a14fc10de8f3970b71f314759685606"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -25030,7 +25030,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
       "digest": {
-        "sha256": "ad033768c4bd52bb716dcb9596665a049cc639ab1bd41c85bd994857e1e97ea4"
+        "sha256": "6a2c7f259849ec17a65b381b15e845bddb6cd754a150051f59c8cfeb2fa1e6b1"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
