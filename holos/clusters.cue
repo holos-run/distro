@@ -125,8 +125,8 @@ import (
 		//     agentgateway, pins.capabilities.controller, and models, below.
 		//   - temporal: temporal gives a project a namespace on the cluster's
 		//     Temporal for tests (Capabilities.temporal). It needs the components
-		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
-		//     and projects.
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal,
+		//     temporalWorkers and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -1220,6 +1220,9 @@ import (
 		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
 		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
 			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if (pins.capabilities.temporal != _|_) != (pins.capabilities.temporalWorkers != _|_) {
+			_capabilities: "\(name) pins capabilities.temporal, or capabilities.temporalWorkers, but not both (pins/\(name).cue)"
 		}
 		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
 			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"

@@ -34,6 +34,15 @@ spec:
               resources:
                 - temporalnamespaces
             - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workerdeployments
+            - apiGroups:
                 - console.holos.run
               apiVersions:
                 - '*'

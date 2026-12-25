@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6a39575e94d52887bea7b432942f19c3045afcc3d25ed8a31edb5598c42d6b66",
+  "tree": "cdd35c1450311ed665d56a285ef87ecc86b93dbce6265db528e89e8506a722b0",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10054,7 +10054,7 @@
     {
       "path": "clusters/marina/components/console-project-root/clusterrole-delegated-writes-contracts.yaml",
       "digest": {
-        "sha256": "8ed6c9b52ad4559cb1cc4ce68354f4fdaedda2217d72dac7867b57b68ed13b0e"
+        "sha256": "895cfdf1a0940ff70e16544f316ed548525d425359da9e0ebef8603187960aeb"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10150,7 +10150,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "1da22a197013384bc063e4030816700fa097af9a961fed0d49f00352efcf0c0a"
+        "sha256": "b66fcbc4ed65b71abfecb0548073a928135f697d2068f5ce3a906515eaa1b315"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10166,7 +10166,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
       "digest": {
-        "sha256": "3612fda1012f68add7308b21b7f9f69c861ea867596ca0a84ef420ad7ceff0b1"
+        "sha256": "741f06020ba8abf26520a5b374d87ccbfa2c9105991f07281daa4fe89c57aa46"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10182,7 +10182,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-git-writes.yaml",
       "digest": {
-        "sha256": "bd2486333ac86f552959d3b5da53a8853461a84992a697667d5ce865f7f9e632"
+        "sha256": "a80be26c92982862de22f1f5fdad0fca45be759e5dedf831aad936df4ed1d598"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10190,7 +10190,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "f729ffe93cd1bb7f09eb706a73d5ba1fa1438fc1bbc020f74347aeaa75598920"
+        "sha256": "5ac52291469ca2a34889d00097920dcc7992ef45d811f5a734f077929bc3f09c"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10198,7 +10198,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-pairing.yaml",
       "digest": {
-        "sha256": "0ac3448e226afcd90563919481c4d6deead41f74b16d0400e28def0bddd56189"
+        "sha256": "91aae7a1e76ce18175f505a8d6652c3faea84ad2e351b54f4ae62e8f31b0c314"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10206,7 +10206,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "b3d70364f1f4deb0c6556edf9c8bbab9de900f71f62f19cdd0585f698abe1da3"
+        "sha256": "acc5b8c0ba97c213beaf5f25c5a9635da70fc6fbcf61ebccdebb63fbcf357f70"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10262,7 +10262,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing-delete.yaml",
       "digest": {
-        "sha256": "6781bf7d74b5f0cb87fd9fdadfede714d36794757a20c25962bf1a1499724f0e"
+        "sha256": "308202481e6bc2f7e9a556e179e3173ab378a4680cb4463e7bac5b0df6dd52c2"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10270,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing.yaml",
       "digest": {
-        "sha256": "0093d079846088225f65751cdfca2492932c3e6ca36f028f3df68b535c01397b"
+        "sha256": "615b77d8a01b4fd04e3f5f5749b3f0dad20fb4e3ddf9be3e1147be8f68fb09ee"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11190,7 +11190,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "0e6ca8a2992ad369005c17474c51f2b48672f0fb1a932079e1ab1ad24db7ee89"
+        "sha256": "be1aa24e4684a7d807a2794dfdda08f601606e4b4fa52b85d68cc62ae7e306e3"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -13926,7 +13926,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "5a93a45054c0425b5f32a91fa03c57234dd632df89c29d50b5264b71e646fdc1"
+        "sha256": "1df4c9163f79c7ae0cab6d265c81052fd6c0066be15b715c2d66500f2c40d02c"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -13950,7 +13950,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "11e0ec05371d8f11eab848cb53ed3fded50b2cebd11ec036585e0008564c91e0"
+        "sha256": "e1c3e36950e7bcca4792e92f558c4f8eaef5a15d8dbbc5cd68d2ec22f8195fd7"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -14238,7 +14238,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "2d6794fc42c55439e80d1e000e90266caf12da72998f72fc83350e9e677bdebb"
+        "sha256": "7e245be89b63fe83ca949caef6fda0f82995a3ff68bb14e3131b6ff6a1dfcbc3"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14390,7 +14390,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "cd29d8ff205bd4ebafc36c348ea9c1c2f1579a818325c507c17276e213f19161"
+        "sha256": "1037c12c3a3aacf78bd739413c468bb8eb0251a4577dd6357f4afc9029221168"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14406,7 +14406,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "16456c267dde1577da9d842edd95a55aa6f52263e86e84ea210b3a4583d7e739"
+        "sha256": "aaa7c82eaaacdb48a3e60570ba79c5aa0321fee0cedf82ee24446c20f5fe86fd"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -15726,7 +15726,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/appproject-capability-lab.yaml",
       "digest": {
-        "sha256": "32ac0496db6298ad4f183ba4d8628d2026f619a624421d798159b2d839e9fce8"
+        "sha256": "a5175c6cb268f1863e26271a692726b348e6916059a366918ba788adac9a9d3e"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -16150,7 +16150,7 @@
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "b559495df21242a6e7535a8b07f3542e6f4dfe1094d2d595a7f9890dee14c62c"
+        "sha256": "4c7fba9f8edf692927c233f3d21fcac4af7a6fa13a76247ac628a5c5f0253431"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -16526,7 +16526,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "1d910e973cdbba43cfb4822338cc56809a054f5e857e8b55066d28659bb86645"
+        "sha256": "829ec01ace1d0e1c5b36522336337aad2d4f64d47a7ddef3f30ef7f3bf215987"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -16950,7 +16950,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/appproject-practice-manager.yaml",
       "digest": {
-        "sha256": "2190720c8631bd25505c963a9494ab7777946d27e6e0925b83cd447d46266756"
+        "sha256": "70971ef472ca2a67eafebce5ac303870f97873f3263bacfa3d1af608ddfa0ae6"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -17310,7 +17310,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/appproject-tax-assistant.yaml",
       "digest": {
-        "sha256": "95b76857f11c42fb44e69e6ab5abca506216b8d8650727ac64bc517a15e0763c"
+        "sha256": "01ad2d0a18d3668f415dd8ec8ba81aadc419d5122f8d542ad91324ad2bdb2084"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -17844,6 +17844,14 @@
       "task": "marina:provides-labels:slice"
     },
     {
+      "path": "clusters/marina/components/provides-labels/mutatingadmissionpolicy-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "a1fec83409bee7a032628e36f48b6ebc7b40816b6841ad8a2318ac7c83694d39"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
       "path": "clusters/marina/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
       "digest": {
         "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
@@ -17860,6 +17868,14 @@
       "task": "marina:provides-labels:slice"
     },
     {
+      "path": "clusters/marina/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "2f9a4759d80c2b73fb814f48f8e9968475c61d1c671a31ae3f2a6b5c0052c688"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
       "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
       "digest": {
         "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
@@ -17870,7 +17886,7 @@
     {
       "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
       "digest": {
-        "sha256": "bbec6ae178ad44457981cd737c2743d0dd1948368bf3fa2448dfba6f1f9f162b"
+        "sha256": "69c7c2c5c7d692357a6a1ee9ba2065539c8138208b8835c44b0f9c6136b0a4a8"
       },
       "component": "marina:provides-labels",
       "task": "marina:provides-labels:slice"
@@ -17879,6 +17895,14 @@
       "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-temporalnamespaces.capabilities.holos.run.yaml",
       "digest": {
         "sha256": "5289cadc7582168178ed4141cb8886e78d39e22ea6a8fc7388df0c7a3216aa27"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicy-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "83fa9545c708d721a8f0577590dd10a9f06eb929e9f8e58ce8212c681a38b85a"
       },
       "component": "marina:provides-labels",
       "task": "marina:provides-labels:slice"
@@ -17903,6 +17927,14 @@
       "path": "clusters/marina/components/provides-labels/validatingadmissionpolicybinding-provides-labels-temporalnamespaces.capabilities.holos.run.yaml",
       "digest": {
         "sha256": "99d3fbe9c4c944e95d7f16143f1e0916744015d3e39d78287843c700908877a2"
+      },
+      "component": "marina:provides-labels",
+      "task": "marina:provides-labels:slice"
+    },
+    {
+      "path": "clusters/marina/components/provides-labels/validatingadmissionpolicybinding-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "780390fe4d77c09419914aff453b5d24542b5ebe98426f56f2180568ee44a67d"
       },
       "component": "marina:provides-labels",
       "task": "marina:provides-labels:slice"
@@ -18030,7 +18062,7 @@
     {
       "path": "clusters/marina/components/quay/organization-capabilities.yaml",
       "digest": {
-        "sha256": "6f955f31e3cc465b514bdfe831c5e4fe76f9a990150fb31ee2870eb7a4445997"
+        "sha256": "2d7f608d3471da17584ca371c43856326486b0c288eb3fd09a596d3250a2eee1"
       },
       "component": "marina:quay",
       "task": "marina:quay:slice"
@@ -21030,7 +21062,7 @@
     {
       "path": "clusters/marina/components/temporal-worker-controller-crds/customresourcedefinition-workerdeployments.temporal.io.yaml",
       "digest": {
-        "sha256": "6d8976cf5ce9b5766dd4a8eeb23fc2ed9c01cb3f2ce638c63f3cebcb0c547a21"
+        "sha256": "92d97b7f493828a115dcbaebc224daffa75b9e97e34d14db862132ca38e3560f"
       },
       "component": "marina:temporal-worker-controller-crds",
       "task": "marina:temporal-worker-controller-crds:slice"
@@ -21055,6 +21087,22 @@
       "path": "clusters/marina/components/temporal-worker-controller/client-temporal-worker-seabank-previews.yaml",
       "digest": {
         "sha256": "14f7af7cb777116f8b0661e078aa77db6b8dd0ad2d5f4403fbbf4c0da35e87a2"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/clusterrole-capability-temporal-edit.yaml",
+      "digest": {
+        "sha256": "7844a230cb8fa305edd9d12ff43ac0fa6dec5cb9efddad28aeeb3bf4f5949299"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/clusterrole-capability-temporal-view.yaml",
+      "digest": {
+        "sha256": "76f9698ab71a240743e3bc7e3225fed5877dee7bb8c554bc281582f49bfcee7e"
       },
       "component": "marina:temporal-worker-controller",
       "task": "marina:temporal-worker-controller:slice"
@@ -21247,6 +21295,22 @@
       "path": "clusters/marina/components/temporal-worker-controller/serviceaccount-temporal-worker-controller-service-account.yaml",
       "digest": {
         "sha256": "39bd63aba8582bd6762157993fb50240b6ae3662245ffb2151283f7ccc1c8df3"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/validatingadmissionpolicy-capability-temporal-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "733f4d46b1d5acde40b0dac25f08f528708297500a49b29d9e71ef3de8ec9957"
+      },
+      "component": "marina:temporal-worker-controller",
+      "task": "marina:temporal-worker-controller:slice"
+    },
+    {
+      "path": "clusters/marina/components/temporal-worker-controller/validatingadmissionpolicybinding-capability-temporal-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "a76263941308e615ceded94b60428057d9bedd853bfd527347e9a7b2a92884e6"
       },
       "component": "marina:temporal-worker-controller",
       "task": "marina:temporal-worker-controller:slice"
@@ -24134,7 +24198,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/clusterrole-delegated-writes-contracts.yaml",
       "digest": {
-        "sha256": "607d45596cfcd989ed1aa3dd29a9bb2ec634511632a1189ebf0b06d2802a064d"
+        "sha256": "bbfd9be17889221d605cf1bcdda248500328307a13a0e3157bc7d76ffae3dd49"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24214,7 +24278,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "8cd6f80dec9addfbb74f568214d3c68e80eace4360895e82b6d3aff9b72091d3"
+        "sha256": "2a14511508b1c6cabc0bdbbe0e56c470cffbce5184f333edadf6eb1b8b6c8566"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24230,7 +24294,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
       "digest": {
-        "sha256": "18cf11341047f85e3dc893b54526a54cdd6adb51dafa43bf488296cffb5a27df"
+        "sha256": "ad033768c4bd52bb716dcb9596665a049cc639ab1bd41c85bd994857e1e97ea4"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24246,7 +24310,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-git-writes.yaml",
       "digest": {
-        "sha256": "d674ce2c1be0e608b6463316a6d792fd882d2b93f1ec3df942c6066933b773c1"
+        "sha256": "c568a2f2a995806c03698499c20370b810c902c1713df6e490c9d982d497ad60"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24254,7 +24318,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "3744bd1b0afe59ff4178e83208fc814bbf3760ea199da0d2f4505e8a8edd9146"
+        "sha256": "a630087aa6618d6bc865011baf76d4196833e44a2aa86f0877620028ca6b02ba"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24262,7 +24326,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-pairing.yaml",
       "digest": {
-        "sha256": "ed66a6bd6f7cb0e55edb67d974b5c652e4785786809a55b10a6ac28521847371"
+        "sha256": "ed686f5d7dabe057776a95069e35f664638d12aa088d983f0ab0b35f41b2160e"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24270,7 +24334,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicy-project-root-released.yaml",
       "digest": {
-        "sha256": "dab9dcd0589348bfb3b1e11c84147fa0eae29e7ef0d39c376c663be57e5436b0"
+        "sha256": "921e3d03a24410e0e07832abbe66825f5c761710725d9c647412cca867cd4bec"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24326,7 +24390,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing-delete.yaml",
       "digest": {
-        "sha256": "68058aab55c8472219662acd1378fc23d210f8ebd729397bd96625314bf1117d"
+        "sha256": "9ce9f502cfab2d396999fae8999b3febe03252471e15f7715e144bf8655a0091"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -24334,7 +24398,7 @@
     {
       "path": "clusters/shipyard/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing.yaml",
       "digest": {
-        "sha256": "1b514b91ac5d99410fd5cb61a4ea1daf0cf36e4e2f647c7a27965c8750143a07"
+        "sha256": "4bf2af6c38259ae1b4272667cbc305f2829a43aeca6163f6b08889825d8c2ab5"
       },
       "component": "shipyard:console-project-root",
       "task": "shipyard:console-project-root:slice"
@@ -26782,7 +26846,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "bb8fa208872101bc2ed55c7d2760941c40d232b6c4b5af532aa24e341017190f"
+        "sha256": "b165771c1577b63f8fbae245f5562fd57c495d264ac27b8477af8a6921eca55d"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -26806,7 +26870,7 @@
     {
       "path": "clusters/shipyard/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "8fa91d4e2e891a05801c45c0fa0374f86d4b46eb9d014e0e4fc7c78487072813"
+        "sha256": "ecb491a2dcf52e7a668e796dc187b50d0a7a0a54729acb70b970518650a35467"
       },
       "component": "shipyard:kro",
       "task": "shipyard:kro:slice"
@@ -28364,9 +28428,25 @@
       "task": "shipyard:provides-labels:slice"
     },
     {
+      "path": "clusters/shipyard/components/provides-labels/mutatingadmissionpolicy-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "a1fec83409bee7a032628e36f48b6ebc7b40816b6841ad8a2318ac7c83694d39"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
       "path": "clusters/shipyard/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
       "digest": {
         "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "2f9a4759d80c2b73fb814f48f8e9968475c61d1c671a31ae3f2a6b5c0052c688"
       },
       "component": "shipyard:provides-labels",
       "task": "shipyard:provides-labels:slice"
@@ -28382,7 +28462,15 @@
     {
       "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
       "digest": {
-        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
+        "sha256": "ccaabc5b2ae5de0542dc9434c51af98ddfb837ceb5805165bb7a33fb224419b8"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicy-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "83fa9545c708d721a8f0577590dd10a9f06eb929e9f8e58ce8212c681a38b85a"
       },
       "component": "shipyard:provides-labels",
       "task": "shipyard:provides-labels:slice"
@@ -28399,6 +28487,14 @@
       "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
       "digest": {
         "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
+      },
+      "component": "shipyard:provides-labels",
+      "task": "shipyard:provides-labels:slice"
+    },
+    {
+      "path": "clusters/shipyard/components/provides-labels/validatingadmissionpolicybinding-provides-labels-workerdeployments.temporal.io.yaml",
+      "digest": {
+        "sha256": "780390fe4d77c09419914aff453b5d24542b5ebe98426f56f2180568ee44a67d"
       },
       "component": "shipyard:provides-labels",
       "task": "shipyard:provides-labels:slice"
@@ -31262,7 +31358,7 @@
     {
       "path": "clusters/shipyard/components/temporal-worker-controller-crds/customresourcedefinition-workerdeployments.temporal.io.yaml",
       "digest": {
-        "sha256": "6d8976cf5ce9b5766dd4a8eeb23fc2ed9c01cb3f2ce638c63f3cebcb0c547a21"
+        "sha256": "92d97b7f493828a115dcbaebc224daffa75b9e97e34d14db862132ca38e3560f"
       },
       "component": "shipyard:temporal-worker-controller-crds",
       "task": "shipyard:temporal-worker-controller-crds:slice"

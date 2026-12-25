@@ -247,7 +247,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole"} {
+			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}

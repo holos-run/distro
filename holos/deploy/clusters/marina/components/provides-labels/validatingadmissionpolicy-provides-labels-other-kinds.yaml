@@ -29,6 +29,16 @@ spec:
               resources:
                 - temporalnamespaces
               scope: Namespaced
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workerdeployments
+              scope: Namespaced
         namespaceSelector:
             matchExpressions:
                 - key: holos.run/project

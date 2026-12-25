@@ -4,18 +4,18 @@ metadata:
     name: delegated-writes-contracts
 rules:
     - apiGroups:
-        - console.holos.run
+        - temporal.io
       resources:
-        - holosagents
+        - workerdeployments
       verbs:
         - impersonate-on:user-info:create
         - impersonate-on:user-info:get
         - impersonate-on:user-info:patch
         - impersonate-on:user-info:delete
     - apiGroups:
-        - temporal.io
+        - console.holos.run
       resources:
-        - workerdeployments
+        - holosagents
       verbs:
         - impersonate-on:user-info:create
         - impersonate-on:user-info:get

@@ -509,6 +509,8 @@ spec:
                       kind: Deployment
                     - group: capabilities.holos.run
                       kind: TemporalNamespace
+                    - group: temporal.io
+                      kind: WorkerDeployment
                     - group: console.holos.run
                       kind: HolosAgent
                     - group: postgresql.cnpg.io
