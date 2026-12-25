@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: joe-member
+    namespace: hello-two
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: joe-member@aavis.dev
+    firstName: Joe
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Member
+    passwordSecretRef:
+        name: seabank-user-joe-member
+        namespace: keycloak
+    username: joe-member

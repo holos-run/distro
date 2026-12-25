@@ -27,7 +27,8 @@ data:
             {
               "id": "hello-two",
               "owners": [
-                "jeff@bank.internal"
+                "jeff@bank.internal",
+                "joe-member@aavis.dev"
               ],
               "editors": [],
               "viewers": []

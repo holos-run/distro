@@ -380,9 +380,9 @@ func TestProductionRender(t *testing.T) {
 	}
 	dir := files(map[string]string{
 		"zz_production.cue":                            "package holos\n\nclusters: marina: productionProjects: {\n\tshop: {repository: \"https://github.com/acme/shop\", path: \"deploy/prod\"}\n\tblog: false\n}\n",
-		filepath.Join("projects", "zz_production.cue"): "package projects\n\nprojects: \"hello-two\": production: {platform: true}\n",
+		filepath.Join("projects", "zz_production.cue"): "package projects\n\nprojects: \"zz-production\": {\n\tclusterSelector: matchLabels: \"holos.run/cluster-name\": \"marina\"\n\towners: \"jeff@bank.internal\": _\n\tproduction: {platform: true}\n}\n",
 	})
-	out, err := export(t, dir, "marina", "clusterProjects.marina.\"hello-two\".production", "./components/console-project-root")
+	out, err := export(t, dir, "marina", "clusterProjects.marina.\"zz-production\".production", "./components/console-project-root")
 	if err != nil || !strings.Contains(out, `"platform": true`) {
 		t.Fatalf("the claim: %v %s", err, out)
 	}
