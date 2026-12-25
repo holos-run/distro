@@ -18,7 +18,7 @@ The start page of the cluster has the link. You see the projects that you are a 
 | Dashboard | What it shows |
 | --- | --- |
 | **App** | One app, which you pick at the top: its requests and errors, how long a request waited for the app, its CPU and memory, its restarts and crashes, what it used of a model, and its logs |
-| **Project** | All apps of the project: their requests, CPU and memory, their pods that do not run, the project's limits and volumes, and its alerts |
+| **Project** | All apps of the project: their requests, CPU and memory, their pods that do not run, the project's limits and volumes, and its [alerts](project-alerts.md) |
 
 **Explore**, in the menu, asks a question of your own in PromQL or LogsQL. Choose the project
 first. Do not name the project in the query: the platform adds it.

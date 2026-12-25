@@ -1,0 +1,58 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: alertmanager-projects-operator
+    namespace: prometheus-projects
+rules:
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - alertmanagers
+        - alertmanagers/finalizers
+        - alertmanagers/status
+      verbs:
+        - get
+        - list
+        - watch
+        - update
+        - patch
+    - apiGroups:
+        - apps
+      resources:
+        - statefulsets
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - ""
+      resources:
+        - secrets
+        - configmaps
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - delete
+    - apiGroups:
+        - ""
+      resources:
+        - services
+        - services/finalizers
+      verbs:
+        - get
+        - create
+        - update
+        - delete
+    - apiGroups:
+        - ""
+      resources:
+        - pods
+      verbs:
+        - list

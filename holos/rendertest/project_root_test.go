@@ -43,7 +43,7 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 		"requests.cpu": "2700m", "requests.memory": "6400Mi", "limits.memory": "12Gi", "pods": "24", "requests.storage": "80Gi",
 		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10",
 		"count/servicemonitors.monitoring.coreos.com": "5", "count/podmonitors.monitoring.coreos.com": "5", "count/prometheusrules.monitoring.coreos.com": "5", "count/cronjobs.batch": "5",
-		"count/persesdashboards.perses.dev": "20",
+		"count/persesdashboards.perses.dev": "20", "count/alertmanagerconfigs.monitoring.coreos.com": "2",
 	}
 	if len(hard) != len(defaults) {
 		t.Errorf("the ResourceQuota has %d figures, want %d", len(hard), len(defaults))
@@ -54,8 +54,8 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	}{
 		"no limits": {nil, nil},
 		"a raise of each": {
-			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9, "count/persesdashboards.perses.dev": 30},
-			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9", "count/persesdashboards.perses.dev": "30"},
+			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9, "count/persesdashboards.perses.dev": 30, "count/alertmanagerconfigs.monitoring.coreos.com": 4},
+			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9", "count/persesdashboards.perses.dev": "30", "count/alertmanagerconfigs.monitoring.coreos.com": "4"},
 		},
 		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4700m", "limits.memory": "28Gi", "pods": "54"}},
 		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
@@ -216,7 +216,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 		case "otherProjects":
 			tpl, _ := m["template"].(map[string]any)
-			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes; got != want || field(tpl, "metadata", "name") != otherProjects {
+			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes+alerts; got != want || field(tpl, "metadata", "name") != otherProjects {
 				t.Errorf("the AuthorizationPolicy %v closes the namespace to all but %q, want %s to close it to all but %q", field(tpl, "metadata", "name"), got, otherProjects, want)
 			}
 			// It is left out only for a project that the cluster still watches.
@@ -250,7 +250,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig", "security.istio.io/AuthorizationPolicy"} {
+			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "monitoring.coreos.com/AlertmanagerConfig", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig", "security.istio.io/AuthorizationPolicy"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -1082,6 +1082,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		// As the definition before this one renders it, until KRO has the new one.
 		{"AuthorizationPolicy that closes it to the others and the Prometheus", changed("otherProjects", func(_, spec map[string]any) {
 			spec["rules"] = spec["rules"].([]any)[:1]
+		})},
+		{"AuthorizationPolicy that closes it to the others and the Alertmanager", changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = spec["rules"].([]any)[:2]
 		})},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)

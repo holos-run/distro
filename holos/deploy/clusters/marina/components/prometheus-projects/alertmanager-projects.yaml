@@ -1,0 +1,133 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+    name: projects
+    namespace: prometheus-projects
+spec:
+    alertmanagerConfigMatcherStrategy:
+        type: OnNamespace
+    alertmanagerConfigNamespaceSelector:
+        matchExpressions:
+            - key: holos.run/project
+              operator: Exists
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values:
+                - agentgateway
+                - argocd
+                - ate-system
+                - ate-workers
+                - caller-lookup
+                - capabilities
+                - capabilities-projects
+                - capabilities-repositories
+                - capabilities-temporal
+                - capabilities-temporal-workers
+                - ceph-csi-rbd
+                - cert-manager
+                - cilium-secrets
+                - clair
+                - cnpg-system
+                - coder
+                - coder-agents
+                - data-store
+                - default
+                - external-secrets
+                - headlamp
+                - hello
+                - holos-api
+                - holos-broker
+                - istio-ingress
+                - istio-system
+                - kagent
+                - kargo
+                - kargo-shared-resources
+                - kargo-system-resources
+                - keycloak
+                - kro
+                - kube-system
+                - kyverno
+                - local-path-storage
+                - model-budgets
+                - monitoring
+                - node-exporter
+                - opentelemetry-collector
+                - perses
+                - podcertificate-controller-system
+                - prometheus-projects
+                - quay
+                - rustfs
+                - seabank-authenticator
+                - seabank-controller
+                - seabank-org-platform
+                - seabank-previews
+                - seabank-prj-platform
+                - seabank-promotion
+                - secrets-manager
+                - start
+                - substrate-shim
+                - telemetry
+                - telemetry-reader
+                - temporal-system
+                - temporal-test
+                - temporal-worker-controller
+                - toolhive
+                - toolhive-system
+    alertmanagerConfigSelector: {}
+    alertmanagerConfiguration:
+        global:
+            resolveTimeout: 5m
+        name: platform
+        templates:
+            - configMap:
+                key: projects.tmpl
+                name: alertmanager-projects-templates
+    automountServiceAccountToken: false
+    dnsConfig:
+        options:
+            - name: ndots
+              value: "1"
+    enableFeatures:
+        - receiver-name-in-metrics
+    externalUrl: https://perses.marina.bank.internal
+    image: quay.io/prometheus/alertmanager:v0.35.1-distroless@sha256:5d57a25a99ac084a36319709404298a93cfe6f04b676724828457059aeb82983
+    podMetadata:
+        labels:
+            istio.io/dataplane-mode: ambient
+    replicas: 1
+    resources:
+        limits:
+            memory: 512Mi
+        requests:
+            cpu: 10m
+            memory: 64Mi
+    retention: 120h
+    routePrefix: /
+    securityContext:
+        fsGroup: 2000
+        runAsGroup: 2000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+            type: RuntimeDefault
+    serviceAccountName: alertmanager-projects
+    storage:
+        volumeClaimTemplate:
+            spec:
+                accessModes:
+                    - ReadWriteOnce
+                resources:
+                    requests:
+                        storage: 1Gi
+                storageClassName: ceph-rbd
+    version: v0.35.1
+    web:
+        tlsConfig:
+            cert:
+                secret:
+                    key: tls.crt
+                    name: alertmanager-projects-tls
+            keySecret:
+                key: tls.key
+                name: alertmanager-projects-tls
+            minVersion: TLS13

@@ -1,0 +1,33 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+    labels:
+        prometheus: projects
+    name: alerts
+    namespace: prometheus-projects
+spec:
+    jobName: alertmanager-projects
+    metricRelabelings:
+        - action: keep
+          regex: alertmanager_notifications(_failed)?_total;[^/]+/.+
+          sourceLabels:
+            - __name__
+            - receiver_name
+        - regex: ([^/]+)/.+
+          sourceLabels:
+            - receiver_name
+          targetLabel: holos_project
+        - action: labeldrop
+          regex: instance
+    sampleLimit: 100000
+    scheme: HTTPS
+    scrapeInterval: 60s
+    staticConfigs:
+        - targets:
+            - alertmanager-projects.prometheus-projects.svc:9093
+    tlsConfig:
+        ca:
+            configMap:
+                key: ca.crt
+                name: private-ca
+        serverName: alertmanager-projects.prometheus-projects.svc

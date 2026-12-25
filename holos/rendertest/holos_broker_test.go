@@ -70,6 +70,7 @@ var brokerRightsGolden = []string{
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: example.holos.run/maintenancewindows get,list,watch",
 	"cluster: example.holos.run/maintenancewindows list",
+	"cluster: monitoring.coreos.com/alertmanagerconfigs list",
 	"cluster: monitoring.coreos.com/podmonitors list",
 	"cluster: monitoring.coreos.com/prometheusrules list",
 	"cluster: monitoring.coreos.com/servicemonitors list",

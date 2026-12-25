@@ -45,8 +45,7 @@ With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
 One cluster of the maintainer runs it today.
-What is planned and does not work yet: keeping traces, and telling a project of the
-alerts of its own applications.
+What is planned and does not work yet: keeping traces.
 
 The platform also keeps the log of every container and of every app for 30 days,
 unless the cluster says otherwise. An app that sleeps when nobody uses it, and
@@ -79,6 +78,12 @@ also a viewer, who has no other way to the metrics. The logs stay for owners and
 editors. A team adds dashboards of its own as objects in Kubernetes, from Git if it
 likes. The platform team has a dashboard of the cluster.
 
+Every project has alerts from the start, for an app that crashes or cannot start, and adds
+its own as rules. The team says who hears of them with an `AlertmanagerConfig` of the Prometheus
+Operator: a web address, a Slack channel, PagerDuty or email. The platform team decides which
+hosts an alert may go to. Until it lists one, no project's alert leaves the cluster, and
+the team sees its alerts on the dashboard.
+
 ## How Holos delivers it
 
 Holos renders the Prometheus Operator, one Prometheus, one Alertmanager, and
@@ -99,6 +104,12 @@ of the projects' namespaces. The operator writes the project's name on every met
 of a monitor and into every rule, after all that the monitor says. The API server
 refuses a monitor that would read another project's pods or send the reader through a
 proxy.
+
+The alerts of the projects go to an Alertmanager of their own, which an operator of its own
+runs. Prometheus writes the project's name over what a rule says, and an alert goes to the
+receivers of that project alone. The network lets this Alertmanager connect to the hosts of
+the platform team's list and to nothing else. The operator can read one Secret of a project,
+by its name, for the keys of its receivers.
 
 The OpenTelemetry Collector on every node reads the logs and sends them,
 encrypted, to VictoriaLogs, one server with one volume. The logs hold whatever an

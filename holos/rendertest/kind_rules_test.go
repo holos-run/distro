@@ -475,6 +475,11 @@ func refusedDefaults(at map[string]any, given any, path string, k kindFields) []
 		case path == "" && slices.Contains([]string{"apiVersion", "kind", "metadata", "status"}, name):
 		case slices.Contains(k.Listed, f):
 			allowed, held := k.Values[f]
+			if name == "name" && props["key"] != nil && asJSON(value) == `""` {
+				// The key of a Secret, whose name upstream writes as empty when it
+				// is not set. The rules refuse one without a name, as they should.
+				filled = false
+			}
 			if filled && held && !slices.ContainsFunc(allowed, func(v any) bool { return sameJSON(v, value) }) {
 				refused = append(refused, fmt.Sprintf("%s: the kind fills in %s, which values does not have", f, asJSON(value)))
 			}
