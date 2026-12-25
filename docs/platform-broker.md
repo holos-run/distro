@@ -218,6 +218,7 @@ cluster: api.kagent.dev/agents get,list,watch
 cluster: api.kagent.dev/agents list
 cluster: api.kagent.dev/agenttemplates list
 cluster: api.kagent.dev/harnesses list
+cluster: argoproj.io/applications get
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch
 cluster: example.holos.run/maintenancewindows get,list,watch
@@ -271,7 +272,10 @@ The broker makes a root as the person who claimed, through the
 authenticator, and not as itself. [Delegated writes](delegated-writes.md)
 says how. The same holds for a change that a person makes with a form in the
 console, such as sharing a static site (holos-broker 0.26.0 or later): the
-broker has no right of its own to make it, so no line above names one.
+broker has no right of its own to make it, so no line above names one. The same
+holds for the delete of an object in the console (0.31.0 or later). The
+`applications` line is there for it: the broker reads which Git repository holds an
+object, since Argo CD makes such an object again.
 
 ## What the broker sends to the console
 
