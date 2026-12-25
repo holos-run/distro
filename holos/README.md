@@ -2624,9 +2624,14 @@ is `hostPort` (Variants, above).
     the last entry of the first is the client's word.
   - Only a node with a gateway pod that is ready answers for the address. When
     that pod goes, such as at an Istio upgrade or a drain, new connections can be
-    refused for about 4 seconds, until another node answers. Without the setting
-    there is no such gap. A shorter `l2announcements.leaseRetryPeriod` of Cilium
-    makes it less, and costs calls to the API server from every node.
+    refused until another node answers and the network knows it. Without the
+    setting there is no such gap.
+    - Another node answers after about 2 to 4 seconds. A shorter
+      `l2announcements.leaseRetryPeriod` of Cilium makes this part less, and
+      costs calls to the API server from every node.
+    - A router can go on sending to the old node until its entry for the address
+      ends. On treasury, calls through the garage's EVPN gateway were refused for
+      27 seconds, although the new node had the lease after 2.
   - Pods and nodes of the cluster still reach the gateway from every node.
   - Two clients that reach the network from one address cannot be told apart,
     and only one of them may get an answer. On hosts of an EVPN fabric that all
@@ -8114,7 +8119,12 @@ appVersion it is. `TemporalWorkerController`
   `TemporalConnection` is labelled, so no claim's person can point a worker
   elsewhere or change its token. A `WorkerDeployment` may name any
   `temporalNamespace`, but its Connection's token holds roles on the claim's
-  own Temporal namespace alone, and the frontend refuses the rest.
+  own Temporal namespace alone, and the frontend refuses the rest. On a
+  cluster that offers the capability `temporal`, such as marina, none of these
+  roles is labelled. A project with the capability writes a `WorkerDeployment`
+  there by `capability-temporal-edit`, within the rules of the kind, and
+  another program makes its pods
+  ([Workers](../docs/project-capabilities.md#workers)).
 - **The controller.** Two replicas with leader election, in
   `temporal-worker-controller`, restricted and outside the mesh, as the other
   webhooks are; no metrics, so no kube-rbac-proxy sidecar. Its `ClusterRole`
@@ -8965,6 +8975,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
 | `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 | `Cluster`, `DatabaseRole` | `postgresql.cnpg.io` | A Postgres server and a login on it, on a cluster that offers the capability `postgres`, whose rules hold them (`docs/upstream-kinds.md`) |
+| `WorkerDeployment` | `temporal.io` | The claim's Temporal workers, on a cluster that offers the capability `temporal`, whose rules hold their pods ([Workers](../docs/project-capabilities.md#workers)) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -9030,7 +9041,7 @@ every cluster the claim lands on, with the file in the message
 claim's:
 
 ```
-claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent, Cluster, DatabaseRole (manifests.cue, #ProjectKinds)" and "my-app"
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent, TemporalNamespace, Cluster, DatabaseRole, WorkerDeployment (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
 The render alone, which sees the platform's objects in the namespace, also
@@ -9732,10 +9743,10 @@ kubectl -n <name> get workerdeployments.temporal.io,connections.temporal.io -o n
 ```
 
 A worker under the controller. The claim's owners and editors write a
-`WorkerDeployment` in the namespace with `kubectl`; the claim's own
-manifests cannot hold one (`#ProjectKinds`, A claim's own manifests), since
-its pod template would pass by the checks the platform makes of a
-`Deployment`'s there. Into each container of each version's pods the
+`WorkerDeployment` in the namespace with `kubectl`. The claim's own
+manifests can hold one only on a cluster that offers the capability `temporal`,
+whose rules hold its pod template (`#ProjectKinds`, A claim's own manifests).
+Elsewhere the claim's `AppProject` refuses it. Into each container of each version's pods the
 controller puts `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`,
 `TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_WORKER_BUILD_ID`, `TEMPORAL_TLS`
 `true` and `TEMPORAL_TLS_SERVER_CA_CERT_PATH`

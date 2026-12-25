@@ -424,7 +424,7 @@ spec:
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
-      k.group + ''/'' + k.kind) == ["console.holos.run/HolosAgent","temporal.io/WorkerDeployment"]
+      k.group + ''/'' + k.kind) == ["temporal.io/WorkerDeployment","console.holos.run/HolosAgent"]
       && [''roles'', ''destinationServiceAccounts''].all(f, !(f in object.spec)))))))'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +

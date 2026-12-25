@@ -16,15 +16,6 @@ spec:
                   operator: Exists
         resourceRules:
             - apiGroups:
-                - console.holos.run
-              apiVersions:
-                - '*'
-              operations:
-                - CREATE
-                - UPDATE
-              resources:
-                - holosagents
-            - apiGroups:
                 - temporal.io
               apiVersions:
                 - '*'
@@ -33,6 +24,15 @@ spec:
                 - UPDATE
               resources:
                 - workerdeployments
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - holosagents
     paramKind:
         apiVersion: console.holos.run/v1alpha1
         kind: ProjectRoot

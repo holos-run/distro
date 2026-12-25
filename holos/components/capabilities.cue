@@ -36,6 +36,7 @@ Capabilities: {
 	// program that sets up a project (capability-kits.cue), that of the
 	// program that names an actor's app or agent (CallerLookup), that of
 	// the program that makes Temporal namespaces (capabilities-temporal.cue),
+	// that of the program that runs the projects' workers (the same file),
 	// and that of the one that opens the hosts outside the cluster
 	// (outside-hosts-network.cue).
 	let Connect = repositories
@@ -58,8 +59,7 @@ Capabilities: {
 			// The program that makes the Temporal namespace of a project
 			// (capabilities-temporal.cue).
 			temporal: "capabilities-temporal"
-			// The program that runs the Temporal workers of the projects. Nothing
-			// runs it yet.
+			// The program that runs the Temporal workers of the projects.
 			temporalWorkers: "capabilities-temporal-workers"
 			// The program that opens the hosts that a project may use for its pods
 			// (outside-hosts-network.cue).
@@ -93,7 +93,8 @@ Capabilities: {
 				callers: CallerLookup.namespace
 			}
 			if rendered && Namespaces.enabled {
-				temporal: Namespaces.namespace
+				temporal:        Namespaces.namespace
+				temporalWorkers: Namespaces.workers.namespace
 			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace

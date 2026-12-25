@@ -802,6 +802,8 @@ jobs:
       # (holos/components/outside-hosts/network.cue);
       # TestPostgres the fields of CloudNativePG's kinds that a project
       # may set (holos/components/cloudnative-pg/postgres.cue);
+      # TestWorkerRules those of Temporal's WorkerDeployment
+      # (holos/components/temporal-worker-controller/projects.cue);
       # TestCapabilitiesProjectsGuard what the program that sets up projects
       # may write (holos/components/capability-kits.cue); and
       # TestToolServerProxyAccounts who may run as the proxy of a tool server
@@ -817,7 +819,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestPostgres$|TestWorkerRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

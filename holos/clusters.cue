@@ -125,8 +125,8 @@ import (
 		//     agentgateway, pins.capabilities.controller, and models, below.
 		//   - temporal: temporal gives a project a namespace on the cluster's
 		//     Temporal for tests (Capabilities.temporal). It needs the components
-		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
-		//     and projects.
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal,
+		//     temporalWorkers and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -1221,6 +1221,9 @@ import (
 		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
 			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
 		}
+		if (pins.capabilities.temporal != _|_) != (pins.capabilities.temporalWorkers != _|_) {
+			_capabilities: "\(name) pins capabilities.temporal, or capabilities.temporalWorkers, but not both (pins/\(name).cue)"
+		}
 		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
 			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
 		}
@@ -1577,7 +1580,8 @@ import (
 			// announcements follow the setting: before, a node with no gateway
 			// pod can answer for the address, and drops what it gets. When the
 			// gateway pod of the answering node goes, connections are refused
-			// for about 4 seconds, until another node answers.
+			// until another node answers, about 4 seconds, and until a router
+			// in front learns of it, which took 27 seconds in the garage.
 			//
 			// There is no choice of the PROXY protocol here, as
 			// publicNames.proxyProtocol is for the second Gateway. A Gateway
