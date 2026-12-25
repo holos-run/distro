@@ -1060,6 +1060,52 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_barmanCloud: "\(name) names barman-cloud but sets no pins.barmanCloud (pins/\(name).cue)"
 	}
 
+	// production is whether the cluster runs what must outlive it: its backups are
+	// then somewhere else (objectStorage, below). It is not the mark of a project
+	// (productionProjects). A development cluster may run a project that is marked.
+	production: bool | *false
+
+	// objectStorage is where the buckets of projects' data are, and where the
+	// backups of databases are (ObjectStorage, components/object-storage.cue). Each
+	// is data-store, the cluster's own store, on one that names that component, or
+	// an S3 or its like somewhere else.
+	//
+	//   - volumeSize is data-store's. It can grow and not shrink. A database that is
+	//     backed up each day for 30 days takes about 17 times its size in full
+	//     copies, and in the log about what is written to it and 60 MB a day when it
+	//     is idle (README.md, The store of projects' data). An alert goes out when
+	//     70% is used.
+	//   - memory is data-store's limit.
+	objectStorage: {
+		volumeSize: =~"^[1-9][0-9]*Gi$" | *"100Gi"
+		memory:     #MemoryQuantity | *"2Gi"
+		buckets:    *"data-store" | #BucketEndpoint
+		backups:    *"data-store" | #BucketEndpoint
+	}
+
+	// #BucketEndpoint is an object store outside the cluster. The keys of each of
+	// its buckets are in the Secret bucket-<bucket> of the platform's management
+	// namespace, under access-key and secret-key.
+	#BucketEndpoint: {
+		endpoint!:  =~"^https://[^/]+$" & !~"[.]svc([.:]|$)"
+		region!:    strings.MinRunes(1)
+		addressing: *"virtual" | "path"
+	}
+
+	_objectStorage: "names data-store with its pin, and somewhere for its backups"
+	if list.Contains(components, "data-store") && pins.dataStore == _|_ {
+		_objectStorage: "\(name) names data-store but sets no pins.dataStore (pins/\(name).cue)"
+	}
+	if !list.Contains(components, "data-store") && list.Contains(components, "barman-cloud") && (objectStorage.backups & string) != _|_ {
+		_objectStorage: "\(name) names barman-cloud, and has nowhere to keep a backup: name data-store or set objectStorage.backups (clusters.cue)"
+	}
+	if production && _ownBackups {
+		_objectStorage: "\(name) is a production cluster and keeps its backups in its own data-store, which is lost with it: set objectStorage.backups to a store somewhere else (clusters.cue)"
+	}
+
+	// _ownBackups is whether its backups are in the cluster itself.
+	_ownBackups: list.Contains(components, "data-store") && (objectStorage.backups & string) != _|_
+
 	// A cluster that names render-worker names temporal, whose namespace Job
 	// makes the worker's Temporal namespace, and sets pins.renderWorker
 	// (components/render-worker.cue).
@@ -2338,6 +2384,9 @@ clusters: marina: {
 		// the plugin that backs up its database.
 		"temporal-test",
 		"barman-cloud",
+		// The store of projects' buckets and of the backups, apart from the
+		// RustFS of Quay and Agent Substrate (components/data-store).
+		"data-store",
 		"kyverno",
 		"kargo",
 		// Coder, whose workspaces run on the workspace pool
@@ -2609,7 +2658,7 @@ clusters: marina: {
 		// The projects from before the cluster held the pods too. Each stays here
 		// until its people know what the hold closes for it, which the ConfigMap
 		// outside-hosts of its namespace says.
-		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
+		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "tax-assistant"]
 		watchedGateway: true
 	}
 	// The console project the page data is tried in (Static_Sites,
