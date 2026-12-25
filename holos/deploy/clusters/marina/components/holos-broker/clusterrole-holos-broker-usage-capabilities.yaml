@@ -20,6 +20,13 @@ rules:
       verbs:
         - list
     - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
+        - databaseroles
+      verbs:
+        - list
+    - apiGroups:
         - api.kagent.dev
       resources:
         - agents

@@ -509,6 +509,10 @@ spec:
                       kind: TemporalNamespace
                     - group: console.holos.run
                       kind: HolosAgent
+                    - group: postgresql.cnpg.io
+                      kind: Cluster
+                    - group: postgresql.cnpg.io
+                      kind: DatabaseRole
                 sourceNamespaces:
                     - ${projectNamespace.metadata.name}
                 sourceRepos:

@@ -569,7 +569,7 @@ spec:
       '' + d.?name.orValue('''') + '' '' + d.?namespace.orValue('''')) == [''https://kubernetes.default.svc  ''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')]
       && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k,
-      k.group + ''/'' + k.kind) == ["capabilities.holos.run/TemporalNamespace","console.holos.run/HolosAgent"]
+      k.group + ''/'' + k.kind) == ["capabilities.holos.run/TemporalNamespace","console.holos.run/HolosAgent","postgresql.cnpg.io/Cluster","postgresql.cnpg.io/DatabaseRole"]
       && [''roles'', ''destinationServiceAccounts''].all(f, !(f in object.spec)))))
       || (variables.ns == ''ate-system'' && (request.resource.group == ''substrate.holos.run''
       && request.resource.resource == ''atespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')

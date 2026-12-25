@@ -2256,6 +2256,13 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
+	// Postgres by CloudNativePG's own kinds (docs/upstream-kinds.md), limited to
+	// the project that capabilities are tried in until it is open to every one.
+	providers: holosAPI: capabilities: postgres: _Postgres & {
+		access: "Limited"
+		projects: ["capability-lab"]
+		contact: "the platform team"
+	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
 	// telemetry).
 	providers: holosAPI: capabilities: telemetry: {
