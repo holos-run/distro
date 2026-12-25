@@ -70,13 +70,16 @@ func harnessRender(t *testing.T, files map[string]string) (map[string]map[string
 
 // TestHarnessEntry plugs in a harness by one entry and checks that nothing
 // else has to change: the claim gets its Harness, and the guard knows its
-// name.
+// name. The tests here do not hold the whole list, so an entry of the
+// platform's own changes no test either.
 func TestHarnessEntry(t *testing.T) {
 	needsCue(t)
 	harnesses, guard := harnessRender(t, map[string]string{"zz_harness.cue": acmeHarness})
 	claim := harnesses["tax-assistant"]
-	if got, want := slices.Sorted(maps.Keys(claim)), []string{"acme", "claude", "kagent"}; !slices.Equal(got, want) {
-		t.Fatalf("tax-assistant gets the harnesses %v, want %v", got, want)
+	for _, name := range []string{"acme", "claude", "kagent"} {
+		if claim[name] == nil {
+			t.Fatalf("tax-assistant gets the harnesses %v, and not %s", slices.Sorted(maps.Keys(claim)), name)
+		}
 	}
 	acme := claim["acme"]
 	// Its agents send their metrics and traces, as those of every entry.
@@ -101,7 +104,7 @@ func TestHarnessEntry(t *testing.T) {
 			t.Errorf("the entry renders %s%s: %v, want %s", harnessDomain, key, got, want)
 		}
 	}
-	if !strings.Contains(mustJSON(t, guard), `[\"acme\",\"claude\",\"codex\",\"kagent\"]`) {
+	if !strings.Contains(mustJSON(t, guard), `\"acme\"`) {
 		t.Errorf("the guard does not hold the name acme: %s", mustJSON(t, guard))
 	}
 
@@ -109,8 +112,8 @@ func TestHarnessEntry(t *testing.T) {
 	// is off reaches none and keeps its name.
 	other := strings.Replace(acmeHarness, `["tax-assistant"]`, `["checkout"]`, 1)
 	harnesses, guard = harnessRender(t, map[string]string{"zz_harness.cue": other + "\nHarnesses: entries: claude: enabled: false\n"})
-	if got, want := slices.Sorted(maps.Keys(harnesses["tax-assistant"])), []string{"kagent"}; !slices.Equal(got, want) {
-		t.Errorf("tax-assistant gets the harnesses %v, want %v", got, want)
+	if claim = harnesses["tax-assistant"]; claim["kagent"] == nil || claim["acme"] != nil || claim["claude"] != nil {
+		t.Errorf("tax-assistant gets the harnesses %v, want kagent, and neither acme nor claude", slices.Sorted(maps.Keys(claim)))
 	}
 	if !strings.Contains(mustJSON(t, guard), `\"claude\"`) {
 		t.Error("the guard gives up the name of an entry that is off")
@@ -470,7 +473,8 @@ func TestHarnessGuard(t *testing.T) {
 	const (
 		platforms = "is the platform's, and"
 		declares  = "only the platform may write"
-		taken     = "is one of the platform's list of harnesses (claude, codex, kagent)"
+		// The names of the list follow, which a test does not hold.
+		taken = "is one of the platform's list of harnesses ("
 	)
 
 	// Every Harness of the render, as Argo CD writes it.
