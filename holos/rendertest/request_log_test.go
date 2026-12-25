@@ -1,6 +1,7 @@
 package rendertest
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,9 +17,9 @@ import (
 // waypoints (RequestLog, components/istio.cue).
 const requestLog = "request-log"
 
-// requestLogFields returns the fields of a line of the request log, from the
-// mesh configuration among objs.
-func requestLogFields(t *testing.T, objs []map[string]any) map[string]any {
+// requestLogFields returns the fields of a line of the log of a provider, from the
+// mesh configuration among objs, or nil when there is no such provider.
+func requestLogFields(t *testing.T, objs []map[string]any, provider string) map[string]any {
 	t.Helper()
 	var mesh map[string]any
 	if err := yaml.Unmarshal([]byte(tstr(tdig(findObject(objs, "ConfigMap", "istio"), "data", "mesh"))), &mesh); err != nil {
@@ -26,19 +27,18 @@ func requestLogFields(t *testing.T, objs []map[string]any) map[string]any {
 	}
 	providers, _ := mesh["extensionProviders"].([]any)
 	for _, p := range providers {
-		if tdig(p, "name") == requestLog {
+		if tdig(p, "name") == provider {
 			fields, _ := tdig(p, "envoyFileAccessLog", "logFormat", "labels").(map[string]any)
 			return fields
 		}
 	}
-	t.Fatalf("the mesh configuration has no provider %s", requestLog)
 	return nil
 }
 
-// evalCEL evaluates an expression of Envoy's attributes request and response.
+// evalCEL evaluates an expression of Envoy's attributes.
 func evalCEL(t *testing.T, expr string, vars map[string]any) any {
 	t.Helper()
-	env, err := cel.NewEnv(cel.Variable("request", cel.DynType), cel.Variable("response", cel.DynType))
+	env, err := cel.NewEnv(cel.Variable("request", cel.DynType), cel.Variable("response", cel.DynType), cel.Variable("filter_state", cel.DynType))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,21 @@ func TestRequestLogPath(t *testing.T) {
 	}
 	for _, dir := range dirs {
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(dir))), func(t *testing.T) {
-			fields := requestLogFields(t, decodeAll(t, dir))
+			objs := decodeAll(t, dir)
+			fields := requestLogFields(t, objs, requestLog)
+			if fields == nil {
+				t.Fatalf("the mesh configuration has no provider %s", requestLog)
+			}
+			// A waypoint has a second one, whose source is not what a caller wrote.
+			if direct := requestLogFields(t, objs, requestLog+"-direct"); direct != nil {
+				if got := direct["source"]; got != "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%" {
+					t.Errorf("the log of a waypoint has the source %v, which a caller can write", got)
+				}
+				direct["source"] = fields["source"]
+				if !maps.Equal(direct, fields) {
+					t.Errorf("the log of a waypoint has the fields %v, want %v", direct, fields)
+				}
+			}
 			// Only these say anything that the client wrote. A sign-in callback has
 			// a code in its query, and a request can have a token or a session in
 			// Authorization or Cookie, so a new field is added here on purpose.
@@ -126,7 +140,11 @@ func TestGatewayRefusals(t *testing.T) {
 				kind := tstr(o["kind"])
 				refs, _ := tdig(o, "spec", "targetRefs").([]any)
 				for _, r := range refs {
-					targets[kind] = append(targets[kind], tstr(tdig(r, "name")))
+					// The waypoints of the projects have theirs by their class
+					// (TestWaypointRefusals).
+					if tdig(r, "kind") == "Gateway" {
+						targets[kind] = append(targets[kind], tstr(tdig(r, "name")))
+					}
 				}
 				if kind == "Gateway" {
 					targets[kind] = append(targets[kind], tstr(meta(o)["name"]))

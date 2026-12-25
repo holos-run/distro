@@ -4,8 +4,9 @@ metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-1"
         holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/capability-lab.cue, up to requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
-        holos.run/description: The quota claim capability-lab asks for on cluster marina (quota, projects/capability-lab.cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).
+        holos.run/description: The quota claim capability-lab asks for on cluster marina (quota, projects/capability-lab.cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room). They also have room for the project's waypoint, a proxy that the platform makes where a rule about callers or addresses needs one (holos.run/waypoint-room).
         holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
+        holos.run/waypoint-room: requests.cpu=200m,requests.memory=256Mi,limits.memory=2Gi,pods=2
     labels:
         holos.run/project: capability-lab
     name: platform-quota-ask-site-owners
@@ -19,8 +20,8 @@ spec:
         count/prometheusrules.monitoring.coreos.com: "5"
         count/servicemonitors.monitoring.coreos.com: "5"
         count/workloads.capabilities.holos.run: "30"
-        limits.memory: 10Gi
-        pods: "22"
-        requests.cpu: 2500m
-        requests.memory: 6Gi
+        limits.memory: 12Gi
+        pods: "24"
+        requests.cpu: 2700m
+        requests.memory: 6400Mi
         requests.storage: 120Gi

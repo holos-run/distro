@@ -1,0 +1,11 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: waypoints-closed
+    namespace: istio-system
+spec:
+    action: ALLOW
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: GatewayClass
+          name: istio-waypoint

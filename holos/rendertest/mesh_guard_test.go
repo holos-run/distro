@@ -152,4 +152,61 @@ func TestProjectPodsStayInTheMesh(t *testing.T) {
 	upd := s.get(old)
 	meta(upd)["labels"].(map[string]any)["team"] = "web"
 	write("a person labels a pod that was out of the mesh before", "PUT", upd, asPerson, "")
+
+	// A waypoint: istiod and Kubernetes write each its own kind, and nobody else.
+	const (
+		label = "gateway.networking.k8s.io/gateway-name"
+		only  = "is for the waypoint, which the platform runs for the project"
+	)
+	waypoint := pod("labels", "istio.io/dataplane-mode", "none")
+	waypoint["metadata"].(map[string]any)["labels"].(map[string]any)[label] = "waypoint"
+	account := func(name string) identity {
+		return identity{user: "system:serviceaccount:" + name, groups: []string{"system:serviceaccounts", "system:authenticated"}}
+	}
+	writers := map[string]identity{
+		"Deployment": account("istio-system:istiod"),
+		"ReplicaSet": account("kube-system:deployment-controller"),
+		"Pod":        account("kube-system:replicaset-controller"),
+	}
+	for _, kind := range []string{"Pod", "Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "ReplicationController", "Job"} {
+		for of, id := range writers {
+			// Either policy can be the first to refuse.
+			o := object(kind, "shop", "waypoint", waypoint)
+			code, msg := s.call("POST", objectPath(o, false), o, &id, true)
+			if of == kind && code != 201 || of != kind && (code < 400 || !strings.Contains(msg, only) && !strings.Contains(msg, refuse)) {
+				t.Errorf("the writer of a waypoint's %s makes a %s: %d %s", of, kind, code, msg)
+			}
+		}
+		in := pod("labels", label, "waypoint")
+		code, msg := s.call("POST", objectPath(object(kind, "shop", "fake", in), false), object(kind, "shop", "fake", in), &asPerson, true)
+		if code < 400 || !strings.Contains(msg, only) {
+			t.Errorf("a person makes a %s of a Gateway: %d %s; want %q", kind, code, msg, only)
+		}
+	}
+	bad := copyObject(waypoint)
+	bad["metadata"].(map[string]any)["annotations"] = map[string]any{"ambient.istio.io/bypass-inbound-capture": "true"}
+	write("istiod makes a waypoint with another way out", "POST", object("Deployment", "shop", "waypoint", bad), writers["Deployment"], "the annotation ambient.istio.io/bypass-inbound-capture")
+
+	proxy := object("Deployment", "shop", "waypoint", waypoint)
+	if code, msg := s.call("POST", objectPath(proxy, false), proxy, func() *identity { id := writers["Deployment"]; return &id }(), false); code != 201 {
+		t.Fatal(code, msg)
+	}
+	change := func(what string, id identity, refused bool, f func(o map[string]any)) {
+		t.Helper()
+		o := s.get(proxy)
+		f(o)
+		code, msg := s.call("PUT", objectPath(proxy, true), o, &id, true)
+		if refused != strings.Contains(msg, only) || refused == (code == 200) {
+			t.Errorf("%s: %d %s; want a refusal: %v", what, code, msg, refused)
+		}
+	}
+	image := func(o map[string]any) {
+		o["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)["containers"].([]any)[0].(map[string]any)["image"] = "example.com/mine"
+	}
+	change("a person changes the image of a waypoint", asPerson, true, image)
+	change("a person takes the label from a waypoint", asPerson, true, func(o map[string]any) {
+		delete(meta(o["spec"].(map[string]any)["template"].(map[string]any))["labels"].(map[string]any), label)
+	})
+	change("a person notes something on a waypoint", asPerson, false, func(o map[string]any) { meta(o)["annotations"] = map[string]any{"note": "x"} })
+	change("istiod changes the image of a waypoint", writers["Deployment"], false, image)
 }

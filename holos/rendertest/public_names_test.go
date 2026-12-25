@@ -229,7 +229,7 @@ func TestPublicUploadName(t *testing.T) {
 			if len(logging) != 1 || !strings.Contains(fmt.Sprint(logging[0]), requestLog) || dig(logging[0], "filter") != nil {
 				t.Errorf("the second Gateway logs with %v, want each request", logging)
 			}
-			if tdig(requestLogFields(t, objs), "source") != "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%" {
+			if tdig(requestLogFields(t, objs, requestLog), "source") != "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%" {
 				t.Error("the request log has no client's address")
 			}
 

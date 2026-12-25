@@ -30,6 +30,14 @@ var quotaFigures = []string{
 // restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
 // part of its figures that is for one restore of a database.
 func restoreRoom(s string) (figures, error) {
+	if !strings.Contains(s, "count/clusters.postgresql.cnpg.io=1") || !strings.Contains(s, "requests.storage=") {
+		return figures{}, fmt.Errorf("%q has no room for a Cluster and its volume", s)
+	}
+	return quotaRoom(s)
+}
+
+// quotaRoom reads a part of a quota's figures, <figure>=<quantity>,...
+func quotaRoom(s string) (figures, error) {
 	var f figures
 	room := map[string]string{}
 	for _, part := range strings.Split(s, ",") {
@@ -38,9 +46,6 @@ func restoreRoom(s string) (figures, error) {
 			return f, fmt.Errorf("%q is no figure of the quota", part)
 		}
 		room[k] = v
-	}
-	if room["count/clusters.postgresql.cnpg.io"] != "1" || room["requests.storage"] == "" {
-		return f, fmt.Errorf("%q has no room for a Cluster and its volume", s)
 	}
 	var err error
 	if f.cpuMilli, err = millicores(room["requests.cpu"]); err != nil {
@@ -407,12 +412,21 @@ func checkClaimQuotas(t *testing.T, tree string) {
 			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
 				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
 			}
-			// What the render runs has to fit without the room for a restore.
+			// What the render runs has to fit without the rooms for a restore and for
+			// the project's waypoint.
 			room, err := restoreRoom(o.Metadata.Annotations["holos.run/restore-room"])
 			if err != nil {
 				t.Errorf("%s: holos.run/restore-room: %v", o.path, err)
 			}
-			hard[o.Metadata.Namespace] = f.add(room, -1)
+			f = f.add(room, -1)
+			if v := o.Metadata.Annotations["holos.run/waypoint-room"]; v != "" {
+				room, err := quotaRoom(v)
+				if err != nil || room.pods == 0 || room.limitMiB == 0 {
+					t.Errorf("%s: holos.run/waypoint-room %q has no room for a waypoint: %v", o.path, v, err)
+				}
+				f = f.add(room, -1)
+			}
+			hard[o.Metadata.Namespace] = f
 		case o.Kind == "LimitRange":
 			var spec struct {
 				Limits []struct {

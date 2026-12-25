@@ -27,6 +27,60 @@ data:
       "env": {
         "ENABLE_INGRESS_WAYPOINT_ROUTING": "true"
       },
+      "gatewayClasses": {
+        "istio-waypoint": {
+          "deployment": {
+            "spec": {
+              "replicas": 2,
+              "strategy": {
+                "rollingUpdate": {
+                  "maxSurge": 0,
+                  "maxUnavailable": 1
+                }
+              },
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "name": "istio-proxy",
+                      "resources": {
+                        "limits": {
+                          "cpu": "2",
+                          "memory": "1Gi"
+                        },
+                        "requests": {
+                          "cpu": "100m",
+                          "memory": "128Mi"
+                        }
+                      }
+                    }
+                  ],
+                  "topologySpreadConstraints": [
+                    {
+                      "labelSelector": {
+                        "matchLabels": {
+                          "gateway.networking.k8s.io/gateway-class-name": "istio-waypoint"
+                        }
+                      },
+                      "matchLabelKeys": [
+                        "pod-template-hash"
+                      ],
+                      "maxSkew": 1,
+                      "topologyKey": "kubernetes.io/hostname",
+                      "whenUnsatisfiable": "ScheduleAnyway"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "podDisruptionBudget": {
+            "spec": {
+              "maxUnavailable": 1
+            }
+          }
+        }
+      },
       "global": {
         "proxy": {
           "image": "docker.io/istio/proxyv2:1.32.2-distroless@sha256:20152bbfbfb0f07f1c7f97d9ad3ef3d8989ecf9dc25b6ce4ce0b1da7af391d65"
@@ -65,6 +119,29 @@ data:
               "path": "/dev/stdout"
             },
             "name": "request-log"
+          },
+          {
+            "envoyFileAccessLog": {
+              "logFormat": {
+                "labels": {
+                  "caller": "%FILTER_STATE(io.istio.peer_principal:PLAIN)%",
+                  "duration": "%DURATION%",
+                  "host": "%REQ(:AUTHORITY)%",
+                  "method": "%REQ(:METHOD)%",
+                  "path": "%CEL(request.host.matches('(?i)^upload[.]') || request.url_path.matches('(?i)^/+upload(/|$)') ? '' : request.url_path)%",
+                  "reason": "%RESPONSE_CODE_DETAILS%",
+                  "received": "%BYTES_RECEIVED%",
+                  "requestID": "%REQ(X-REQUEST-ID)%",
+                  "sent": "%BYTES_SENT%",
+                  "source": "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%",
+                  "status": "%RESPONSE_CODE%",
+                  "time": "%START_TIME%",
+                  "userAgent": "%REQ(USER-AGENT)%"
+                }
+              },
+              "path": "/dev/stdout"
+            },
+            "name": "request-log-direct"
           }
         ],
         "trustDomain": "cluster.local"
@@ -125,7 +202,60 @@ data:
         "stableValidationPolicy": false
       },
       "extraContainerArgs": [],
-      "gatewayClasses": {},
+      "gatewayClasses": {
+        "istio-waypoint": {
+          "deployment": {
+            "spec": {
+              "replicas": 2,
+              "strategy": {
+                "rollingUpdate": {
+                  "maxSurge": 0,
+                  "maxUnavailable": 1
+                }
+              },
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "name": "istio-proxy",
+                      "resources": {
+                        "limits": {
+                          "cpu": "2",
+                          "memory": "1Gi"
+                        },
+                        "requests": {
+                          "cpu": "100m",
+                          "memory": "128Mi"
+                        }
+                      }
+                    }
+                  ],
+                  "topologySpreadConstraints": [
+                    {
+                      "labelSelector": {
+                        "matchLabels": {
+                          "gateway.networking.k8s.io/gateway-class-name": "istio-waypoint"
+                        }
+                      },
+                      "matchLabelKeys": [
+                        "pod-template-hash"
+                      ],
+                      "maxSkew": 1,
+                      "topologyKey": "kubernetes.io/hostname",
+                      "whenUnsatisfiable": "ScheduleAnyway"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "podDisruptionBudget": {
+            "spec": {
+              "maxUnavailable": 1
+            }
+          }
+        }
+      },
       "gateways": {
         "seccompProfile": {},
         "securityContext": {}
@@ -293,6 +423,29 @@ data:
               "path": "/dev/stdout"
             },
             "name": "request-log"
+          },
+          {
+            "envoyFileAccessLog": {
+              "logFormat": {
+                "labels": {
+                  "caller": "%FILTER_STATE(io.istio.peer_principal:PLAIN)%",
+                  "duration": "%DURATION%",
+                  "host": "%REQ(:AUTHORITY)%",
+                  "method": "%REQ(:METHOD)%",
+                  "path": "%CEL(request.host.matches('(?i)^upload[.]') || request.url_path.matches('(?i)^/+upload(/|$)') ? '' : request.url_path)%",
+                  "reason": "%RESPONSE_CODE_DETAILS%",
+                  "received": "%BYTES_RECEIVED%",
+                  "requestID": "%REQ(X-REQUEST-ID)%",
+                  "sent": "%BYTES_SENT%",
+                  "source": "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%",
+                  "status": "%RESPONSE_CODE%",
+                  "time": "%START_TIME%",
+                  "userAgent": "%REQ(USER-AGENT)%"
+                }
+              },
+              "path": "/dev/stdout"
+            },
+            "name": "request-log-direct"
           }
         ],
         "serviceScopeConfigs": [

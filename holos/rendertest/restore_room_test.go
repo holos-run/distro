@@ -34,19 +34,28 @@ func TestRestoreRoom(t *testing.T) {
 	const ns = "hello-two"
 	project := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}}
 	setLabel(project, "holos.run/project", ns)
+	// state says how the project's waypoint is, as capabilities-access does.
+	state := func(v string) {
+		t.Helper()
+		o := s.get(project)
+		meta(o)["annotations"] = map[string]any{"holos.run/waypoint": v}
+		if code, body := s.call("PUT", objectPath(project, true), o, nil, false); code != 200 {
+			t.Fatal(code, body)
+		}
+	}
 	s.create(project)
 	s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "cnpg-system"}})
 	quota := findKind(t, committed(t, "project-hello-two"), "ResourceQuota", claimQuotaName)
 	s.create(quota)
 
 	// The project's limits are 2 CPUs, 4Gi requested, 8Gi limited, 20 pods, 60Gi
-	// and 3 Clusters, and the quota has room for one restore on top.
+	// and 3 Clusters, and the quota has room for one restore and for the waypoint on top.
 	hard := map[string]string{}
 	for k, v := range quota["spec"].(map[string]any)["hard"].(map[string]any) {
 		hard[k] = fmt.Sprint(v)
 	}
 	for k, want := range map[string]string{
-		"requests.cpu": "2500m", "requests.memory": "6Gi", "limits.memory": "10Gi", "pods": "22", "requests.storage": "80Gi",
+		"requests.cpu": "2700m", "requests.memory": "6400Mi", "limits.memory": "12Gi", "pods": "24", "requests.storage": "80Gi",
 		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10", "count/servicemonitors.monitoring.coreos.com": "5",
 	} {
 		if hard[k] != want {
@@ -110,6 +119,10 @@ func TestRestoreRoom(t *testing.T) {
 		setLabel(o, "cnpg.io/jobRole", "full-recovery")
 		return o
 	}
+	proxy := func(o map[string]any) map[string]any {
+		setLabel(o, "gateway.networking.k8s.io/gateway-name", "waypoint")
+		return o
+	}
 	masters := []string{"system:masters"}
 	var (
 		asOperator = identity{user: "system:serviceaccount:cnpg-system:cloudnative-pg", groups: masters}
@@ -124,7 +137,7 @@ func TestRestoreRoom(t *testing.T) {
 	use(map[string]string{"pods": "20"})
 	waitFor(t, "the policies", func() bool {
 		_, body := s.call("POST", objectPath(pod("1m", "1Mi", "1Mi"), false), pod("1m", "1Mi", "1Mi"), &asReplicas, true)
-		return strings.Contains(body, "pods: 20 in use of 22, of which 2 is kept")
+		return strings.Contains(body, "pods: 20 in use of 24, of which 2 and 2 is kept")
 	})
 
 	const byPolicy, byQuota = "is for one restore of a database", "exceeded quota: " + claimQuotaName
@@ -143,17 +156,20 @@ func TestRestoreRoom(t *testing.T) {
 	}{
 		{"a pod up to the limit", map[string]string{"limits.memory": "7Gi"}, pod("100m", "1Gi", "1Gi"), asReplicas, nil},
 		{"a pod into the room", map[string]string{"limits.memory": "7Gi"}, pod("100m", "1Gi", "2Gi"), asReplicas,
-			[]string{"The project hello-two has no room in its limits for this Pod (limits.memory: 7Gi in use of 10Gi, of which 2Gi is kept).", byPolicy, "ask for a higher limit"}},
+			[]string{"The project hello-two has no room in its limits for this Pod (limits.memory: 7Gi in use of 12Gi, of which 2Gi and 2Gi is kept).", byPolicy, "ask for a higher limit"}},
 		{"a pod with sidecars up to the limit", map[string]string{"requests.cpu": "1"}, sidecars, asReplicas, nil},
-		{"a pod with sidecars into the room", map[string]string{"requests.cpu": "1100m"}, sidecars, asReplicas, []string{"requests.cpu: 1100m in use of 2500m, of which 500m is kept"}},
+		{"a pod with sidecars into the room", map[string]string{"requests.cpu": "1100m"}, sidecars, asReplicas, []string{"requests.cpu: 1100m in use of 2700m, of which 500m and 200m is kept"}},
 		{"a pod into the room and past it", map[string]string{"limits.memory": "7Gi"}, pod("100m", "1Gi", "4Gi"), asReplicas, []string{byPolicy}},
 		{"a pod beside a restore", map[string]string{"limits.memory": "8500Mi"}, pod("100m", "1Gi", "1Gi"), asReplicas, nil},
-		{"a pod past the room, beside a restore", map[string]string{"limits.memory": "8500Mi"}, pod("100m", "1Gi", "2Gi"), asReplicas, []string{byQuota}},
+		{"a pod past the room, beside a restore", map[string]string{"limits.memory": "8500Mi"}, pod("100m", "1Gi", "4Gi"), asReplicas, []string{byQuota}},
 		{"a pod of CloudNativePG", map[string]string{"limits.memory": "8Gi"}, pod("100m", "1Gi", "2Gi"), asOperator, nil},
-		{"a pod of CloudNativePG past the room", map[string]string{"limits.memory": "8Gi"}, pod("100m", "1Gi", "3Gi"), asOperator, []string{byQuota}},
+		{"a pod of CloudNativePG past the room", map[string]string{"limits.memory": "8Gi"}, pod("100m", "1Gi", "5Gi"), asOperator, []string{byQuota}},
 		{"a pod of the job that brings the data back", map[string]string{"limits.memory": "8Gi"}, recovery(pod("100m", "1Gi", "2Gi")), asJobs, nil},
 		{"a pod of another job", map[string]string{"limits.memory": "8Gi"}, pod("100m", "1Gi", "2Gi"), asJobs, []string{byPolicy}},
 		{"a person's pod with the job's label", map[string]string{"limits.memory": "8Gi"}, recovery(pod("100m", "1Gi", "2Gi")), admin, []string{byPolicy}},
+
+		{"a pod of the waypoint", map[string]string{"limits.memory": "8Gi", "requests.cpu": "2", "pods": "20"}, proxy(pod("100m", "128Mi", "1Gi")), asReplicas, nil},
+		{"a person's pod with the waypoint's label", map[string]string{"limits.memory": "8Gi"}, proxy(pod("100m", "128Mi", "1Gi")), admin, []string{byPolicy, "and for the waypoint of the project"}},
 
 		{"a volume up to the limit", map[string]string{"requests.storage": "50Gi"}, volume("10Gi"), admin, nil},
 		{"a volume into the room", map[string]string{"requests.storage": "50Gi"}, volume("11Gi"), admin, []string{"requests.storage: 50Gi in use of 80Gi, of which 20Gi is kept", byPolicy}},
@@ -164,7 +180,7 @@ func TestRestoreRoom(t *testing.T) {
 			[]string{"for this Cluster (count/clusters.postgresql.cnpg.io: 3 in use of 4, of which 1 is kept)", byPolicy}},
 		{"a Cluster of KRO's too many", map[string]string{"count/clusters.postgresql.cnpg.io": "3"}, cluster("1Gi", false), identity{user: asKRO.user, groups: masters}, []string{byPolicy}},
 		{"a Cluster with no room for its volume", map[string]string{"requests.storage": "50Gi"}, cluster("20Gi", false), admin, []string{"requests.storage: 50Gi in use of 80Gi, of which 20Gi is kept"}},
-		{"a Cluster with no room for its pod", map[string]string{"limits.memory": "7500Mi"}, cluster("1Gi", false), admin, []string{"limits.memory: 7500Mi in use of 10Gi, of which 2Gi is kept"}},
+		{"a Cluster with no room for its pod", map[string]string{"limits.memory": "7500Mi"}, cluster("1Gi", false), admin, []string{"limits.memory: 7500Mi in use of 12Gi, of which 2Gi and 2Gi is kept"}},
 		{"a restore at every limit", map[string]string{"count/clusters.postgresql.cnpg.io": "3", "requests.storage": "60Gi", "limits.memory": "8Gi", "requests.memory": "4Gi", "requests.cpu": "2", "pods": "20"},
 			cluster("20Gi", true), admin, nil},
 		{"a second restore", map[string]string{"count/clusters.postgresql.cnpg.io": "4"}, cluster("20Gi", true), admin, []string{byQuota}},
@@ -191,6 +207,20 @@ func TestRestoreRoom(t *testing.T) {
 			t.Errorf("%d %s, want %q", code, body, tc.refused)
 		})
 	}
+
+	// A waypoint that runs is in what is in use, so no room is kept for it any more.
+	t.Run("a waypoint that runs", func(t *testing.T) {
+		state("Ready: web")
+		use(map[string]string{"limits.memory": "9Gi"})
+		for limit, refused := range map[string]string{"1Gi": "", "2Gi": "limits.memory: 9Gi in use of 12Gi, of which 2Gi is kept"} {
+			o := pod("100m", "1Gi", limit)
+			code, body := s.call("POST", objectPath(o, false), o, &asReplicas, true)
+			if refused == "" && code != 201 || refused != "" && (code != 403 || !strings.Contains(body, refused)) {
+				t.Errorf("a pod with %s: %d %s, want %q", limit, code, body, refused)
+			}
+		}
+		state("Starting: the platform makes it now")
+	})
 
 	t.Run("a change", func(t *testing.T) {
 		use(nil)
