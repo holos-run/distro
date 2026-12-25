@@ -41,8 +41,8 @@ var approvedHosts = strings.Join([]string{
 // marinaHosts finds what marina's entry in clusters.cue says of outside hosts.
 var marinaHosts = regexp.MustCompile(`(?ms)^\toutsideHosts: (\{$.*?^\t\})$`)
 
-// outsideHostsPolicies are the policies with lists in the place of marina's.
-func outsideHostsPolicies(t *testing.T, lists string) ([]map[string]any, error) {
+// withOutsideHosts evaluates expr for marina with lists in the place of its own.
+func withOutsideHosts(t *testing.T, lists, expr string) ([]byte, error) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "clusters.cue"))
 	if err != nil {
@@ -54,13 +54,23 @@ func outsideHostsPolicies(t *testing.T, lists string) ([]map[string]any, error) 
 	}
 	clusters := string(b[:at[0][2]]) + lists + string(b[at[0][3]:])
 	dir := module(t, map[string]string{"clusters.cue": clusters})
-	cmd := exec.Command("cue", "export", "-t", "clusterName=marina", "./components/outside-hosts", "-e", "OutsideHosts.policies", "--out", "json")
+	cmd := exec.Command("cue", "export", "-t", "clusterName=marina", "./components/outside-hosts", "-e", expr, "--out", "json")
 	cmd.Dir = dir
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", err, stderr.String())
+	}
+	return out, nil
+}
+
+// outsideHostsPolicies are the policies with lists in the place of marina's.
+func outsideHostsPolicies(t *testing.T, lists string) ([]map[string]any, error) {
+	t.Helper()
+	out, err := withOutsideHosts(t, lists, "OutsideHosts.policies")
+	if err != nil {
+		return nil, err
 	}
 	var kinds map[string]map[string]map[string]any
 	if err := json.Unmarshal(out, &kinds); err != nil {

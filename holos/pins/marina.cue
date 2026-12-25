@@ -304,7 +304,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "0bdcfb1658c3f0a087e0bd59cc85f0a07adfce59"
+		config:  "08a1a4da30437c952f359871b32d62491f2619af"
 		enabled: true
 		worker: {
 			version: "f1617a4"
@@ -320,8 +320,8 @@ pins: marina: {
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "2a14bc4"
-			digest:  "sha256:b0c0a0db9568a915463214f15181f80b3137009fa582eec33590f7baec4b220b"
+			version: "c3841fb"
+			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
 		}
 		// Sets up a project when its owners turn a capability on.
 		projects: {
@@ -332,6 +332,16 @@ pins: marina: {
 		temporal: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
+		}
+		// Runs the Temporal workers of the projects.
+		temporalWorkers: {
+			version: "08a1a4d"
+			digest:  "sha256:b33c029b4f7498f50e33a8d3d2b79e3d3d7cb93c9cfcbe25306f666603424fe4"
+		}
+		// Opens the hosts outside the cluster that a project may use for its pods.
+		hosts: {
+			version: "d47307c"
+			digest:  "sha256:10899ecf8fbd44fc076d3d6327d788e769acd6d8ba37d6ec26b60f1ecfa2cca9"
 		}
 		// The servers of the databases and the caches: the images of holos-api's
 		// earlier data services.

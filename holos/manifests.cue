@@ -63,6 +63,9 @@ import (
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
 //     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
+//   - Temporal's WorkerDeployment, whose pods are a claim's workers. The rules of
+//     the capability temporal hold its pod template
+//     (WorkerRules, components/temporal-worker-controller/projects.cue).
 //
 // capability is for a kind that is safe only with the rules of a capability. The
 // AppProject of a claim has it where the cluster offers that capability, and on
@@ -98,6 +101,7 @@ import (
 	TemporalNamespace: group:       "capabilities.holos.run"
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
+	WorkerDeployment: {group: "temporal.io", capability: "temporal"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
@@ -336,7 +340,7 @@ projectManifestDocuments: {
 						// jobTemplate.
 						let TEMPLATE = [
 							if LISTED if KIND == "CronJob" if D.spec.jobTemplate.spec.template != _|_ {D.spec.jobTemplate.spec.template},
-							if LISTED if list.Contains(["Deployment", "StatefulSet", "Job"], KIND) if D.spec.template != _|_ {D.spec.template},
+							if LISTED if list.Contains(["Deployment", "StatefulSet", "Job", "WorkerDeployment"], KIND) if D.spec.template != _|_ {D.spec.template},
 							{},
 						][0]
 						let SPEC = [if LISTED if KIND == "Service" if (D.spec & {...}) != _|_ {D.spec}, {}][0]

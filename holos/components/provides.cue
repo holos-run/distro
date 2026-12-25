@@ -62,6 +62,11 @@ Provides: {
 			version:   "v1alpha1"
 			labels: temporal: {}
 		}
+		"workerdeployments.temporal.io": {
+			component: "temporal-worker-controller-crds"
+			version:   "v1alpha1"
+			labels: "temporal-worker": {}
+		}
 	}
 
 	// taken are those of the kinds that this cluster has: of the components it

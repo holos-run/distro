@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: hubble-generate-certs-6e1c1f19ac
+  name: hubble-generate-certs-ef4be98870
   namespace: kube-system
   labels:
     k8s-app: hubble-generate-certs
@@ -52,6 +52,16 @@ spec:
                   - signing
                   - key encipherment
                   - server auth
+                  - client auth
+                  validity: 8760h
+                - name: hubble-relay-client-certs
+                  namespace: kube-system
+                  commonName: "*.hubble-relay.cilium.io"
+                  hosts:
+                  - "*.hubble-relay.cilium.io"
+                  usage:
+                  - signing
+                  - key encipherment
                   - client auth
                   validity: 8760h
             

@@ -116,8 +116,8 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		_, err = os.Stat(filepath.Join(dir, telemetryGateway))
 		gateway := err == nil
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
-			// The programs that connect repositories, that set up projects and that make Temporal namespaces are others, beside the gate.
-			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") || strings.HasPrefix(name, "capabilities-temporal") {
+			// The programs that connect repositories, that set up projects, that make Temporal namespaces and that open hosts are others, beside the gate.
+			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") || strings.HasPrefix(name, "capabilities-temporal") || strings.HasPrefix(name, "capabilities-hosts") {
 				continue
 			}
 			switch o["kind"] {

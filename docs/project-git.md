@@ -1,21 +1,22 @@
 # Keep a project's resources in git
 
-This guide is for two readers. An owner of a console project reads it to sync
-the project's resources from a git repository. A platform engineer reads
+This guide is for two readers. An owner of a project reads it to sync the
+project's resources from a git repository, which may be private. The project may
+be claimed in the console or in git. A platform engineer reads
 [Turn it on](#turn-it-on) and [What is held](#what-is-held) to decide if
 owners may do so.
 
-A product engineer can ask the console for a resource, and the platform
-broker writes it on the cluster as that person. Git is a second way to the
-same resource. Both ways write one object, so you can use them together.
+A product engineer can ask the console for a resource, or write it with
+`kubectl`. Git is one more way to the same resource. All ways write one object,
+so you can use them together.
 
 The words this guide uses:
 
 | Word | Meaning |
 |---|---|
-| Contract kind | A namespaced kind that a platform package ships for projects to use, such as `HolosAgent`. |
-| Marked for git | A contract kind that its package lets Argo CD write in a project's namespace. |
-| AppProject | The Argo CD object that says what an Application may sync, from where and to where. Each project has its own, `project-<project>`. |
+| Marked for git | A kind that Argo CD may write in a project's namespace from the project's own repository. |
+| Connected repository | A GitHub repository that an owner of the project asked for, and that somebody who administers it agreed to. |
+| AppProject | The Argo CD object that says what an Application may sync, from where and to where. The one for the owners of a project is `project-<project>`. |
 | Application | The Argo CD object that syncs one directory of a repository. An owner writes it. |
 
 ## Sync a repository
@@ -31,12 +32,40 @@ You must be an owner of the project, with `kubectl` access to the cluster.
    If the answer is `no`, the platform team did not turn this on, or you are
    not an owner. Ask the platform team which repositories it allows.
 
-2. Put the resources in a directory of a public repository, as plain YAML.
+2. Connect the repository. It must be on GitHub, and you or a colleague must
+   administer it there. A repository that is connected for
+   [previews](pull-request-previews.md#connect-your-repository) needs no more.
+   For one with no previews, ask for zero:
+
+   ```bash
+   kubectl apply -f - <<'YAML'
+   apiVersion: capabilities.holos.run/v1alpha1
+   kind: PreviewRepository
+   metadata:
+     name: config
+     namespace: demo
+   spec:
+     repository: https://github.com/holos-run/demo-config
+     previews: 0
+   YAML
+   kubectl -n demo get previewrepository config -o jsonpath='{.status.message}{"\n"}'
+   ```
+
+   Open the link in the message, and sign in to GitHub there. Install the GitHub
+   App for the repository if the page asks for it. Go on when the state is
+   `Ready`:
+
+   ```bash
+   kubectl -n demo wait previewrepository config --for=jsonpath='{.status.state}'=Ready
+   ```
+
+3. Put the resources in a directory of the repository, as plain YAML.
    Do not set a namespace. The directory
    [`examples/project-resources`](../examples/project-resources) is an
    example.
 
-3. Write one Application in the project's namespace:
+4. Write one Application in the project's namespace. `repoURL` is the address
+   that GitHub shows, with no `.git`:
 
    ```bash
    kubectl apply -f - <<'YAML'
@@ -51,9 +80,9 @@ You must be an owner of the project, with `kubectl` access to the cluster.
        server: https://kubernetes.default.svc
        namespace: demo
      source:
-       repoURL: https://github.com/holos-run/distro
+       repoURL: https://github.com/holos-run/demo-config
        targetRevision: main
-       path: examples/project-resources
+       path: deploy
        directory:
          recurse: true
      syncPolicy:
@@ -63,7 +92,7 @@ You must be an owner of the project, with `kubectl` access to the cluster.
    YAML
    ```
 
-4. Look for `Synced` and `Healthy`:
+5. Look for `Synced` and `Healthy`:
 
    ```bash
    kubectl -n demo get applications.argoproj.io resources
@@ -82,6 +111,19 @@ they are. Helm, Kustomize, plugins and Jsonnet parameters are refused.
 `automated: {prune: true}`. If you delete the Application, its resources
 stay.
 
+**The kinds that you can sync** are a list, `namespaceResourceWhitelist` in the
+AppProject: a `Deployment`, and the kinds of the capabilities that the cluster
+offers. A file of another kind stops the whole sync, and the Application says
+`resource :ConfigMap is not permitted in project project-demo`. Write that one with
+`kubectl`.
+
+**Two projects can sync from one repository**, such as a test project and its
+production project. Connect it in each of them, with `previews: 0` in one or both.
+
+**If the access is lost**, since you no longer administer the repository, the
+GitHub App is taken off it or the request is disconnected, the sync stops. What
+was synced stays and runs.
+
 **If the project is released**, the sync stops at once. It starts again when
 the project is claimed again before the hold ends. When the hold ends, the
 Application goes with the namespace.
@@ -98,22 +140,43 @@ asked ([Delegated writes](delegated-writes.md)).
 
 ## Turn it on
 
-A platform engineer names the repositories in `holos/clusters.cue`, or in the
-site directory:
+1. Set up the program that connects repositories
+   ([Let owners connect repositories](pull-request-preview-sources.md#let-owners-connect-repositories)).
+   Offer the capability `pull-request-previews` to each project that may connect
+   one, since its rules hold who writes a `PreviewRepository`. A project that was
+   claimed in the console can connect a repository for Argo CD, and can run no
+   preview.
 
-```cue
-clusters: "my-cluster": projectRepositories: ["https://github.com/my-org/*"]
-```
+2. Name the repositories in `holos/clusters.cue`, or in the site directory:
 
-`*` matches any characters but a slash. Argo CD reads the repositories with
-no credential, so each must be public. The default is an empty list, and then
-no owner can sync anything.
+   ```cue
+   clusters: "my-cluster": projectRepositories: ["https://github.com/my-org/*"]
+   ```
+
+   `*` matches any characters but a slash. This is the list of what a project
+   **may connect**. It gives no project a repository. The default is an empty
+   list, and then no owner can sync anything.
 
 The setting restarts Argo CD, which then reads Applications in every
 namespace.
 
+**What Argo CD gets.** `capabilities-repositories` writes the exact address of each
+connected repository in the AppProject of its project, and a Secret with a token.
+The token reads that one repository, does nothing else, and lives for an hour. Argo
+CD uses it for that AppProject alone.
+
+**The exact address is what keeps projects apart**, and not the token. Argo CD
+keeps the files of a private repository in its cache. It gives them to each
+project whose AppProject allows the address, as soon as an Application there names
+the commit. So never put a pattern in an AppProject of a project.
+
+**A repository that the platform team connects in Git**, with
+`capabilities: previews: projects`, counts as connected. The owners of that project can
+sync it.
+
 **To mark a kind**, set `git: true` where its package declares it in
-`Contracts` (`holos/components/console-project-root.cue`). Argo CD holds every
+`Contracts`, or add it to `GitKinds` when the console does not write it (both are in
+`holos/components/console-project-root.cue`). Argo CD holds every
 right on the cluster. So mark only a kind that lets its writer do nothing
 that the project's owners cannot do themselves. `WorkerResourceTemplate` is
 not marked, because its webhook asks what its writer may do.
@@ -122,8 +185,10 @@ not marked, because its webhook asks what its writer may do.
 
 | What | Held by |
 |---|---|
-| Argo CD writes only the marked kinds in a project's namespace | The policy `kro-argocd-namespace-guard` |
-| An Application syncs only the allowed repositories, into its own project's namespace, and only the marked kinds | The project's AppProject, which only KRO writes, and `kro-child-guard`, which pins its fields |
+| Argo CD writes only the marked kinds in the namespace of a project claimed in the console | The policy `kro-argocd-namespace-guard` |
+| An Application syncs only the project's connected repositories, into its own project's namespace, and only the marked kinds | The AppProject `project-<project>` |
+| The AppProject allows nothing else | `kro-child-guard`, for a project claimed in the console, where KRO writes all but the addresses. `capabilities-repositories-sync-appprojects`, for the program, which writes the addresses, and the whole object for a project claimed in git |
+| A token of Argo CD's is for one project and one repository | The policy `capabilities-repositories-sync-secrets`. The program can write its own Secrets in `argocd`, and read none |
 | An Application outside `argocd` is in a project's namespace, names that project's AppProject, reads plain manifests, makes no Namespace and has no finalizer | The policy `project-root-applications` |
 | Argo CD writes nothing in a released project | The policy `project-root-git-writes` |
 | Only an owner writes an Application | The ClusterRole `project-applications-admin`, which is part of `admin` |

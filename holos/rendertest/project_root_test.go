@@ -241,9 +241,20 @@ func TestProjectRootRender(t *testing.T) {
 			if got := fmt.Sprint(m["includeWhen"]); !strings.Contains(got, "releasedAt") {
 				t.Errorf("the AppProject is included when %s, want while the root is not released", got)
 			}
-			// The kinds whose packages mark them for git, and no other.
-			if got := fmt.Sprint(field(m, "template", "spec", "namespaceResourceWhitelist")); got != "[map[group:capabilities.holos.run kind:TemporalNamespace] map[group:console.holos.run kind:HolosAgent] map[group:postgresql.cnpg.io kind:Cluster] map[group:postgresql.cnpg.io kind:DatabaseRole]]" {
-				t.Errorf("marina's AppProject allows %s, want the TemporalNamespace, the HolosAgent and the two kinds of the capability postgres alone", got)
+			// The kinds marked for git, and no other: what an app is made of, and
+			// no kind that gives access, such as a RoleBinding or a Secret.
+			kinds := map[string]bool{}
+			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
+				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
+			}
+			for _, k := range []string{"apps/Deployment", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment"} {
+				if !kinds[k] {
+					t.Errorf("marina's AppProject does not allow %s", k)
+				}
+				delete(kinds, k)
+			}
+			if len(kinds) > 0 {
+				t.Errorf("marina's AppProject allows %v too: say in GitKinds why its writer gets nothing that an owner does not have, and add it here", kinds)
 			}
 		case "kubectlIdentity":
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
@@ -362,15 +373,16 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("shipyard has no static sites, but a root there makes the %s %v", k, r.(map[string]any)["id"])
 		}
 	}
-	// shipyard names no project repository: a root's AppProject allows no
-	// source, no owner may write an Application, and Argo CD reads none
-	// outside its own namespace. A WorkerResourceTemplate is a contract kind
+	// shipyard names no project repository: no owner may write an Application,
+	// and Argo CD reads none outside its own namespace. A root's AppProject
+	// names no source on any cluster: capabilities-repositories writes the
+	// addresses, where a cluster runs it. A WorkerResourceTemplate is a contract kind
 	// not marked for git, since its webhook goes by its writer's rights.
 	for _, r := range field(findKind(t, decodeAll(t, shipyard+"console-project-root"), "ResourceGraphDefinition", "project-root"), "spec", "resources").([]any) {
 		if r := r.(map[string]any); r["id"] == "appProject" {
 			spec := field(r, "template", "spec").(map[string]any)
-			if got := fmt.Sprint(spec["sourceRepos"]); got != "[]" {
-				t.Errorf("shipyard's AppProject allows the repositories %s, want none", got)
+			if got, ok := spec["sourceRepos"]; ok {
+				t.Errorf("shipyard's AppProject has the repositories %v, which would undo what a project connected", got)
 			}
 			if got := fmt.Sprint(spec["namespaceResourceWhitelist"]); !strings.Contains(got, "kind:WorkerDeployment]") || strings.Contains(got, "WorkerResourceTemplate") {
 				t.Errorf("shipyard's AppProject allows %s, want WorkerDeployment and no WorkerResourceTemplate", got)
@@ -434,9 +446,10 @@ func TestProjectRootRender(t *testing.T) {
 //   - kro-crd-guard: KRO generates the kind's CRD;
 //   - kro-argocd-namespace-guard, project-root-applications,
 //     project-root-git-writes and trusted-application-sources: from git, Argo
-//     CD writes the contract kinds marked for git alone in a root's
-//     namespace, for an Application its owners write there in its own
-//     AppProject, and none once the root is released.
+//     CD writes the kinds marked for git alone in a root's namespace, for an
+//     Application its owners write there in its own AppProject, and none once
+//     the root is released; the owners of a project claimed in git write one
+//     too.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
 func TestProjectRootPolicies(t *testing.T) {
@@ -808,6 +821,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name}}
 		if label != "" {
 			setLabel(o, projectRootLabel, label)
+			setLabel(o, "holos.run/project", label)
 		}
 		return o
 	}
@@ -1046,6 +1060,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	}{
 		{"Group of a name of no role", children, kc("Group", "acme-roles-admin")},
 		{"AppProject of another name", children, changed("appProject", func(o, _ map[string]any) { meta(o)["name"] = "platform" })},
+		{"AppProject of a repository", children, changed("appProject", func(_, spec map[string]any) { spec["sourceRepos"] = []any{"https://github.com/example/app"} })},
 		{"AppProject of any repository", children, changed("appProject", func(_, spec map[string]any) { spec["sourceRepos"] = []any{"*"} })},
 		{"AppProject for another namespace's Applications", children, changed("appProject", func(_, spec map[string]any) { spec["sourceNamespaces"] = []any{"acme", "other"} })},
 		{"AppProject of another destination", children, changed("appProject", func(_, spec map[string]any) { first(spec["destinations"])["namespace"] = "*" })},
@@ -1434,6 +1449,17 @@ func TestProjectRootPolicies(t *testing.T) {
 		return code == 403 && strings.Contains(msg, "'kro-argocd-namespace-guard'")
 	})
 	do("Argo CD writes a contract kind in a root's namespace", "POST", agent("acme", "holos-agent"), false, asArgoCD, "", false)
+	deployment := func(ns string) map[string]any {
+		labels := map[string]any{"app.kubernetes.io/name": "web"}
+		return map[string]any{
+			"apiVersion": "apps/v1", "kind": "Deployment", "metadata": map[string]any{"name": "web", "namespace": ns, "labels": labels},
+			"spec": map[string]any{"selector": map[string]any{"matchLabels": labels}, "template": map[string]any{
+				"metadata": map[string]any{"labels": labels},
+				"spec":     map[string]any{"containers": []any{map[string]any{"name": "web", "image": "ghcr.io/holos-run/web"}}},
+			}},
+		}
+	}
+	do("Argo CD writes a Deployment in a root's namespace", "POST", deployment("acme"), false, asArgoCD, "", false)
 	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, gitGuard, false)
 	do("Argo CD writes a RoleBinding in a root's namespace", "POST", roleBinding("from-git", "admin", "oidc:/projects/other/roles/owner"), false, asArgoCD, gitGuard, false)
 	application := func(ns string, change func(o, spec map[string]any)) map[string]any {
@@ -1481,7 +1507,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	})
 	do("an Application of a git repository in Argo CD's namespace", "POST", application("argocd", nil), false, annOwner, "every source must be oci://", false)
 	do("an Application of a root's AppProject in Argo CD's namespace", "POST", application("argocd", func(_, spec map[string]any) { spec["project"] = "project-acme" }), false, annOwner, "every source must be oci://", false)
-	do("an Application in a namespace with no root", "POST", application("plain", nil), false, annOwner, "is not in the namespace of a console project | every source must be oci://", false)
+	do("an Application in a namespace with no root", "POST", application("plain", nil), false, annOwner, "is not in the namespace of a project | every source must be oci://", false)
 	for _, c := range []struct {
 		name, refuse string
 		change       func(o, spec map[string]any)
@@ -1504,11 +1530,40 @@ func TestProjectRootPolicies(t *testing.T) {
 		do("an owner writes an Application "+c.name, "POST", application("acme", c.change), false, annOwner, c.refuse, false)
 	}
 	do("an owner writes an Application of their repository", "POST", application("acme", nil), false, annOwner, "", true)
+	// A project claimed in git has the label of its name, and no root.
+	inGit := namespace("in-git", "")
+	setLabel(inGit, "holos.run/project", "in-git")
+	s.create(inGit)
+	do("an owner of a project claimed in git writes an Application", "POST", application("in-git", nil), false, annOwner, "", false)
+	do("an owner of a project claimed in git writes one of the claim's own AppProject", "POST", application("in-git", func(_, spec map[string]any) { spec["project"] = "in-git" }), false, annOwner, "must be in the AppProject project-in-git | every source must be oci://", false)
+	other := namespace("labelled", "")
+	setLabel(other, "holos.run/project", "in-git")
+	s.create(other)
+	do("an Application in a namespace with another project's label", "POST", application("labelled", nil), false, annOwner, "is not in the namespace of a project | every source must be oci://", false)
 	syncing := s.get(application("acme", nil))
 	syncing["operation"] = map[string]any{"sync": map[string]any{"revision": "0123456789abcdef0123456789abcdef01234567"}}
 	do("Argo CD starts a sync of an owner's Application at a commit", "PUT", syncing, true, asArgoCD, "", false)
 	do("Argo CD deletes an owner's Application", "DELETE", application("acme", nil), true, asArgoCD, gitGuard, false)
 	do("Argo CD creates an Application in a root's namespace", "POST", application("acme", func(o, _ map[string]any) { meta(o)["name"] = "other" }), false, asArgoCD, gitGuard, false)
+
+	// KRO writes the AppProject again and leaves the addresses that
+	// capabilities-repositories wrote, or takes them out, and adds none.
+	appProject := func(repos ...any) map[string]any {
+		o := ofRoot(rendered("appProject"))
+		if repos != nil {
+			o["spec"].(map[string]any)["sourceRepos"] = repos
+		}
+		return o
+	}
+	s.create(appProject("https://github.com/example/app"))
+	again := func(repos ...any) map[string]any {
+		o := appProject(repos...)
+		meta(o)["resourceVersion"] = meta(s.get(o))["resourceVersion"]
+		return o
+	}
+	do("KRO updates a root's AppProject and leaves its repositories", "PUT", again("https://github.com/example/app"), true, asKRO, "", false)
+	do("KRO updates a root's AppProject and takes its repositories out", "PUT", again(), true, asKRO, "", false)
+	do("KRO updates a root's AppProject with one more repository", "PUT", again("https://github.com/example/app", "https://github.com/example/two"), true, asKRO, children, false)
 
 	// Once the root is released, Argo CD makes nothing in its namespace,
 	// and still may in another root's.
@@ -1518,6 +1573,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		code, msg := s.call("POST", objectPath(o, false), o, &asArgoCD, true)
 		return code == 403 && strings.Contains(msg, "the project acme is released")
 	})
+	do("Argo CD writes a Deployment in a released root's namespace", "POST", deployment("acme"), false, asArgoCD, "the project acme is released", false)
 	do("KRO writes a contract kind in a released root's namespace", "POST", agent("acme", "holos-agent"), false, asKRO, "", false)
 	restored := acme()
 	for _, k := range []string{"releasedAt", "releasedBy", "deleteAt"} {

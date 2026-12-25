@@ -154,12 +154,17 @@ import (
 
 	// AllowedKinds are what the claim's AppProject allows, by kind with its
 	// group (AppProject, below): the kinds of the claim's own manifests,
-	// #ProjectKinds, without one whose capability the cluster does not offer; and
+	// #ProjectKinds, without one whose capability the cluster does not offer, or offers with no provider; and
 	// ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
 	// CD shows a workload's pods.
 	let AllowedKinds = {
 		for K, V in #ProjectKinds
-		let Offered = [if V.capability != _|_ {Cluster.providers.holosAPI.capabilities[V.capability] != _|_}, true][0]
+		let Offered = [
+			if V.capability == _|_ {true},
+			if Cluster.providers.holosAPI.capabilities[V.capability] != _|_ {true},
+			if Capabilities.enabled if Cluster.capabilities.offered[V.capability] != _|_ {Cluster.capabilities.offered[V.capability].provider != "none"},
+			false,
+		][0]
 		if Offered {
 			(K): group: V.group
 		}

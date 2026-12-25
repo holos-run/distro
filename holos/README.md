@@ -1166,7 +1166,7 @@ entries have no hand step.
 
 | Component | What it renders |
 | --- | --- |
-| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements |
+| `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements. Hubble Relay too, on a cluster that runs `capabilities-hosts` |
 | `cilium-resources` | The cluster's two `CiliumLoadBalancerIPPool`s, one reserving the gateway's address and one for the rest of the block, a `CiliumL2AnnouncementPolicy` on `eth0`, and the `allow-ambient-hostprobes` `CiliumClusterwideNetworkPolicy` |
 | `coredns` | CoreDNS from the CoreDNS project's Helm chart, replacing the one Talos deploys, with the site's private zone forwarded to its resolvers, or the cluster's hostnames rewritten to the ingress Gateway's Service where the site's `dns` is `rewrite` |
 | `argocd` | Argo CD v3.5.7 from argo-helm's `argo-cd` chart 10.11.7, in `argocd`, syncing this repository's `main` |
@@ -1185,7 +1185,7 @@ entries have no hand step.
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `provides-labels` | The admission policies that label what a project makes with what it provides, such as `provides.holos.run/postgres`, and protect those labels (What a resource provides, below) |
-| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster (Hosts outside the cluster, below) |
+| `outside-hosts` | The admission policies that hold the hosts outside the cluster that a project's objects name to the lists in Git, and that refuse a `NetworkPolicy` that opens a way out of the cluster. On a cluster that runs `capabilities-hosts`, also the policies of Cilium that hold the projects' pods to the same hosts (Hosts outside the cluster, below) |
 | `restore-room` | The admission policies that keep the room for one restore of a database in each project's quota (A claim's quota, below) |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim` and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
@@ -7285,6 +7285,12 @@ policies of the `outside-hosts` component from them. They hold each kind that na
 and kagent's `EgressPolicy`, `RemoteMCPServer` and `ModelConfig`. A deny wins, and every cluster denies the hosts of the
 model providers. [docs/outside-hosts.md](../docs/outside-hosts.md) says how to change a list.
 
+Those hold what an object says. `OutsideHosts.network` (`components/outside-hosts-network.cue`) holds the pods
+themselves, on a cluster that sets `pins.capabilities.hosts`. Its policies of Cilium close the way out of the
+cluster for the projects and for Substrate's egress gateway, and the program `capabilities-hosts` opens the hosts
+of the lists and of the owners' approvals. The projects in `outsideHosts.watched` are not held yet: the program
+lists what their pods call. The program's component is the site's own (docs/sites.md).
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
@@ -7556,10 +7562,11 @@ the providers break a rule of `apps.#Check`.
   the `kro` component's, where KRO holds `bind` on those roles by name;
   `kro-argocd-namespace-guard` refuses Argo CD's write in a root's
   namespace, so a claim of the same name added later cannot
-  write there. It admits the contract kinds their packages mark for git
-  (`Contracts`, `git`), which a project's owners sync from a repository of
+  write there. It admits the kinds marked for git (`GitKinds`), which a
+  project's owners sync from a repository of
   theirs on a cluster that sets `projectRepositories`: each root has an
-  AppProject `project-<name>` in `argocd`, which KRO alone writes, and
+  AppProject `project-<name>` in `argocd`, which KRO writes, but for the
+  addresses of the repositories, which `capabilities-repositories` writes, and
   `project-root-applications` and `project-root-git-writes` hold the owners'
   Applications and a released root ([Keep a project's resources in
   git](../docs/project-git.md)). `TestProjectRootPolicies` runs them all in a real
@@ -8068,7 +8075,12 @@ appVersion it is. `TemporalWorkerController`
   `TemporalConnection` is labelled, so no claim's person can point a worker
   elsewhere or change its token. A `WorkerDeployment` may name any
   `temporalNamespace`, but its Connection's token holds roles on the claim's
-  own Temporal namespace alone, and the frontend refuses the rest.
+  own Temporal namespace alone, and the frontend refuses the rest. On a
+  cluster that offers the capability `temporal`, such as marina, none of these
+  roles is labelled. A project with the capability writes a `WorkerDeployment`
+  there by `capability-temporal-edit`, within the rules of the kind, and
+  another program makes its pods
+  ([Workers](../docs/project-capabilities.md#workers)).
 - **The controller.** Two replicas with leader election, in
   `temporal-worker-controller`, restricted and outside the mesh, as the other
   webhooks are; no metrics, so no kube-rbac-proxy sidecar. Its `ClusterRole`
@@ -8327,8 +8339,8 @@ cluster that promotes, one that runs Quay and names `kargo`, without it
   revision; and only Kargo's controller (the root), Argo CD's application
   controller (every other platform `Application`) and `system:masters` may
   change a platform `Application`'s spec. On a cluster that sets
-  `projectRepositories`, a console project's own `Application`, in the
-  project's namespace and AppProject, syncs a git repository instead
+  `projectRepositories`, a project's own `Application`, in the project's
+  namespace and its AppProject `project-<name>`, syncs a git repository instead
   ([docs/project-git.md](../docs/project-git.md)). The `ImageValidatingPolicy`
   `trusted-artifacts-attested`, at wave 1, in Kyverno's webhook, called
   only when an `Application` is created or its `spec` changes, and not in a
@@ -8919,6 +8931,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
 | `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 | `Cluster`, `DatabaseRole` | `postgresql.cnpg.io` | A Postgres server and a login on it, on a cluster that offers the capability `postgres`, whose rules hold them (`docs/upstream-kinds.md`) |
+| `WorkerDeployment` | `temporal.io` | The claim's Temporal workers, on a cluster that offers the capability `temporal`, whose rules hold their pods ([Workers](../docs/project-capabilities.md#workers)) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -8984,7 +8997,7 @@ every cluster the claim lands on, with the file in the message
 claim's:
 
 ```
-claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent, Cluster, DatabaseRole (manifests.cue, #ProjectKinds)" and "my-app"
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent, TemporalNamespace, Cluster, DatabaseRole, WorkerDeployment (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
 The render alone, which sees the platform's objects in the namespace, also
@@ -9686,10 +9699,10 @@ kubectl -n <name> get workerdeployments.temporal.io,connections.temporal.io -o n
 ```
 
 A worker under the controller. The claim's owners and editors write a
-`WorkerDeployment` in the namespace with `kubectl`; the claim's own
-manifests cannot hold one (`#ProjectKinds`, A claim's own manifests), since
-its pod template would pass by the checks the platform makes of a
-`Deployment`'s there. Into each container of each version's pods the
+`WorkerDeployment` in the namespace with `kubectl`. The claim's own
+manifests can hold one only on a cluster that offers the capability `temporal`,
+whose rules hold its pod template (`#ProjectKinds`, A claim's own manifests).
+Elsewhere the claim's `AppProject` refuses it. Into each container of each version's pods the
 controller puts `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`,
 `TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_WORKER_BUILD_ID`, `TEMPORAL_TLS`
 `true` and `TEMPORAL_TLS_SERVER_CA_CERT_PATH`

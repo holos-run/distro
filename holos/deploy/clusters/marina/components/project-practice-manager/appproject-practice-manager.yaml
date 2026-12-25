@@ -41,6 +41,8 @@ spec:
           kind: Cluster
         - group: postgresql.cnpg.io
           kind: DatabaseRole
+        - group: temporal.io
+          kind: WorkerDeployment
         - group: apps
           kind: ReplicaSet
         - group: ""

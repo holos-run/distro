@@ -4,6 +4,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     controller-gen.kubebuilder.io/version: v0.19.0
+  labels:
+    provides.holos.run/temporal-worker: "true"
   name: workerdeployments.temporal.io
 spec:
   group: temporal.io

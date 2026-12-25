@@ -103,6 +103,9 @@ ModelProviderHosts: [...#DeniedHost] & [
 //     deleted, when a list becomes shorter.
 //   - outside-hosts-networkpolicies refuses a NetworkPolicy that opens a way out
 //     of the cluster by address, since no list sees where that leads.
+//
+// They hold what an object says. network (components/outside-hosts-network.cue)
+// holds the pods themselves to the same lists.
 OutsideHosts: {
 	name:  "outside-hosts"
 	lists: Cluster.outsideHosts
@@ -226,7 +229,8 @@ OutsideHosts: {
 	// which can be any address. A deny and the hosts of the model providers win.
 	owners: {
 		kinds: list.SortStrings(["Pod", for K in OutsideHosts.kinds if K.approvable {K.kind}])
-		inCluster: (#HostPattern & {in: ["*.svc", Cluster.network.dnsDomain, "*.\(Cluster.network.dnsDomain)"], star: CLUSTER}).out
+		names: ["*.svc", Cluster.network.dnsDomain, "*.\(Cluster.network.dnsDomain)"]
+		inCluster: (#HostPattern & {in: names, star: CLUSTER}).out
 		modelProviders: (#HostPattern & {in: ModelProviderHosts, star: CLUSTER}).out
 		denied: (#HostPattern & {in: lists.deny, star: CLUSTER}).out
 		projects: {for P, L in lists.projects if len(L.deny) > 0 {(P): Of[P].deny}}
@@ -238,6 +242,7 @@ OutsideHosts: {
 	let Projects = {matchExpressions: [{key: LABEL, operator: "Exists"}]}
 	let CLUSTER = "[-*a-z0-9_.]*"
 	let ONE = "[-a-z0-9_]*"
+
 	// APPROVABLE is a name that an approval can have: what ValidHost of
 	// holos-run/api/delegation takes.
 	let APPROVABLE = "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"

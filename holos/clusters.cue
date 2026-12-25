@@ -125,8 +125,8 @@ import (
 		//     agentgateway, pins.capabilities.controller, and models, below.
 		//   - temporal: temporal gives a project a namespace on the cluster's
 		//     Temporal for tests (Capabilities.temporal). It needs the components
-		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal
-		//     and projects.
+		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal,
+		//     temporalWorkers and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
@@ -287,6 +287,12 @@ import (
 //   - projects are the same for one project, added to those of the cluster.
 //     stillUses are hosts that the deny list names and that the project used
 //     before it did. They stay open for that project until it has moved.
+//   - watched are the projects whose pods can still call every host, on a cluster
+//     that holds the pods too (pins.capabilities.hosts), and watchedGateway is the
+//     same for Substrate's egress gateway. List the projects that exist when a
+//     cluster takes this rule, read what they call, allow what has to stay, and
+//     take each off the list. It ends empty (docs/outside-hosts.md, Hold a
+//     project).
 //
 // A * in deny stands for any characters of a name, dots too, and in allow for
 // characters of one label.
@@ -298,6 +304,8 @@ import (
 		deny: [...#DeniedHost]
 		stillUses: [...#HostName]
 	}
+	watched: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]
+	watchedGateway: bool | *false
 }
 
 // #HostName is a host's name in lower case, with a dot in it and with no
@@ -754,20 +762,26 @@ import (
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
-	// projectRepositories are the git repositories the owners of a console
-	// project may sync its contract instances from (ProjectRoot.git,
-	// components/console-project-root.cue; docs/project-git.md), as Argo CD's
-	// AppProject matches them: * matches any characters but a slash, so
-	// https://github.com/acme/* is every repository of acme. Argo CD reads
-	// them with no credential, so each is public. The host is stated, never
-	// a pattern: Argo CD fetches from it. With none, the default, no owner
-	// may. What they hold is not the platform's: it is signed by nobody and
+	// projectRepositories are the GitHub repositories that the owners of a
+	// project may connect, so that Argo CD syncs the project's resources from
+	// them (ProjectRoot.git, components/console-project-root.cue;
+	// docs/project-git.md). * matches any characters but a slash, so
+	// https://github.com/acme/* is every repository of acme. A project gets none
+	// of them by this list: an owner connects each with a PreviewRepository, and
+	// somebody who administers it on GitHub agrees. Only its exact address
+	// reaches the project's AppProject, with a token that reads it alone, so it
+	// may be private. The program that does that has to be on the cluster
+	// (pins.capabilities.repositories). With none, the default, no owner may.
+	// What they hold is not the platform's: it is signed by nobody and
 	// attested by nobody, and the owners may write the same kinds with
 	// kubectl.
-	projectRepositories: [...=~"^https://[a-z0-9][-a-z0-9.]*[a-z0-9]/[^ ?#]+$"] | *[]
-	_projectRepositories: "names console-project-root where it names project repositories"
+	projectRepositories: [...=~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._*]+$"] | *[]
+	_projectRepositories: "names console-project-root, and connects repositories, where it names project repositories"
 	if len(projectRepositories) > 0 && !list.Contains(components, "console-project-root") {
 		_projectRepositories: "\(name) sets projectRepositories but does not name console-project-root, whose roots they are for (components/console-project-root.cue)"
+	}
+	if len(projectRepositories) > 0 && [if pins.capabilities != _|_ {pins.capabilities.repositories == _|_}, true][0] {
+		_projectRepositories: "\(name) sets projectRepositories but does not pin capabilities.repositories, the program that connects them to projects (pins/\(name).cue)"
 	}
 
 	// A cluster that names holos-broker, the platform broker
@@ -1206,6 +1220,9 @@ import (
 		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
 		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
 			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
+		}
+		if (pins.capabilities.temporal != _|_) != (pins.capabilities.temporalWorkers != _|_) {
+			_capabilities: "\(name) pins capabilities.temporal, or capabilities.temporalWorkers, but not both (pins/\(name).cue)"
 		}
 		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
 			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
@@ -2083,8 +2100,9 @@ clusters: treasury: {
 	// directory sets the real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which
 	// the router answers with treasury-cp-1's address. apiServer.address stays
@@ -2219,8 +2237,8 @@ clusters: marina: {
 		// cloud reach (publicNames, below).
 		connector: cloudReachable: true
 	}
-	// A project's owners may keep its contract instances in a public
-	// repository of holos-run (docs/project-git.md).
+	// A project's owners may keep its resources in a repository of holos-run
+	// that they connect (docs/project-git.md).
 	projectRepositories: ["https://github.com/holos-run/*"]
 	// Keycloak's and the Holos API's names in a public zone, so that Cowork's
 	// connector can reach them (Static_Sites, docs/public-names.md). Keycloak's
@@ -2294,8 +2312,10 @@ clusters: marina: {
 				(ID): {
 					access: "Limited"
 					// static-site-testing tries agents, which use a model. It is a project
-					// of the console, so Temporal is tried there too.
-					projects: ["capability-lab", if list.Contains(["model-access", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					// of the console, so Temporal is tried there too, and so is Argo CD's
+					// sync of a connected repository. It can run no preview
+					// (Capabilities.repositories, projects).
+					projects: ["capability-lab", if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2394,6 +2414,11 @@ clusters: marina: {
 		projects: {
 			"tax-assistant": allow: ["github.com", "api.github.com"]
 		}
+		// The projects from before the cluster held the pods too. Each stays here
+		// until its people know what the hold closes for it, which the ConfigMap
+		// outside-hosts of its namespace says.
+		watched: ["capability-lab", "choria", "hello-two", "m10-seed", "practice-manager", "static-site-testing", "tax-assistant"]
+		watchedGateway: true
 	}
 	// The console project the page data is tried in (Static_Sites,
 	// relax-page-isolation-by-policy).
@@ -2542,8 +2567,9 @@ clusters: shipyard: {
 	// real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with shipyard-cp-1's address. apiServer.address stays the
@@ -2601,8 +2627,9 @@ clusters: ate1: {
 	// docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
-		stop:  *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		start:              *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
+		stop:               *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
+		keepsClientAddress: true
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with ate1-cp-1's address. apiServer.address stays the

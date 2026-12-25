@@ -31,7 +31,7 @@ makes it real. That is the provider, which the platform owner picks here.
 | `buckets` | `Bucket` | `hbucket` |
 | `search-indexes` | `SearchIndex` | `hsearch` |
 | `model-access` | `ModelAccess` | `hmodel` |
-| `temporal` | `TemporalNamespace` | `htemporal` |
+| `temporal` | `TemporalNamespace`, and `WorkerDeployment` of Temporal's own | `htemporal` |
 | `pull-request-previews` | `Preview`, `PreviewRepository` | `hpreview`, `hpreviewrepo` |
 
 Say the group in full in a script, such as `databases.capabilities.holos.run`:
@@ -661,9 +661,9 @@ test instance, `temporal-test`. The object works the same in a project that is c
 Git and in one that is claimed in the console, and an owner may keep it in Git
 ([Keep a project's resources in git](project-git.md)).
 
-**To turn it on**, set `capabilities.temporal` in the cluster's pin to the image of
-`capabilities-temporal`, and `provider` of `temporal` to `temporal`. The render refuses one
-without the other. It also refuses a cluster without `temporal-test`, the system instance
+**To turn it on**, set `capabilities.temporal` and `capabilities.temporalWorkers` in the
+cluster's pin to the images of `capabilities-temporal` and `capabilities-temporal-workers`,
+and `provider` of `temporal` to `temporal`. The render refuses one without the others. It also refuses a cluster without `temporal-test`, the system instance
 of Temporal, Temporal's worker controller or `capabilities-projects`.
 
 **What the project gets:**
@@ -673,7 +673,7 @@ of Temporal, Temporal's worker controller or `capabilities-projects`.
 | The Temporal namespace | the project's | its workflows and their history |
 | Roles on it | | owners and editors `write`, viewers `read`. Nobody has `admin`, which could delete the namespace past the object |
 | `ServiceAccount` | `temporal-worker` | the workers. A pod with it mounts a projected token for the audience in the status |
-| `Connection` | `temporal` | Temporal's worker controller |
+| `Connection` | `temporal` | the project's [workers](#workers) |
 | `Secret` | `temporal-worker-token` | the `Connection`, which reads a token only from a Secret. The program renews the token |
 
 The status says where to connect, inside the cluster and from outside it.
@@ -703,6 +703,48 @@ Secret, which lives four hours, is not renewed. A worker's own token is not the 
 | `Failed`, `NameTaken` | somebody else made an object with a name of the table above. Delete it, and the program makes its own |
 | `Failed`, `SearchAttributeDiffers` | an attribute is there with another type. Temporal cannot change it: use another name |
 
+### Workers
+
+A project's owners and editors run its workers with `WorkerDeployment`
+(`temporal.io/v1alpha1`), a kind of Temporal's own. They write it with `kubectl` or keep it
+in Git. Each change of its pod template starts a new version beside the old one. New runs
+go to it, and the runs that are open finish on the old one, whose pods then go. The
+instructions of the capability have a whole worker in Go.
+
+**What a project may write** is in
+`holos/components/temporal-worker-controller/projects.cue`, and the refusal names the field:
+
+- `connectionRef.name` is `temporal`, `temporalNamespace` is the project's name, and
+  `serviceAccountName` is `temporal-worker`.
+- The pods meet the restricted Pod Security Standard: no root, no more rights, `drop: [ALL]`,
+  the seccomp profile `RuntimeDefault`, and nothing of the node.
+- Each container has requests for CPU and memory, and a memory limit.
+- At most 10 replicas. The project's quota counts the pods.
+
+A project may not write a `Connection`, which says where a worker dials and with which
+token, nor a `WorkerResourceTemplate`.
+
+**The program** is `capabilities-temporal-workers`. It is Temporal's own worker controller,
+which runs once for each project with the capability, and watches that project alone. Its
+rights come with the capability's [kit](project-kits.md), and the one Secret that it may read
+there is `temporal-worker-token`. The kit also writes the list of the projects, the
+ConfigMap `temporal-projects` in the program's namespace. The component
+`temporal-worker-controller`, with the same controller of Temporal, serves the platform's own
+workers alone.
+
+**A worker signs in with its pod's own token**, which its pod mounts for the audience in
+`.status.audience` of the `TemporalNamespace`. The controller also puts `TEMPORAL_API_KEY` in
+the pod, which is read once and expires, so a worker must not use it.
+
+**While the program does not run**, the workers go on, and a change waits.
+
+| What you see | Look at |
+| --- | --- |
+| No pods | `kubectl -n my-project describe workerdeployments.temporal.io`, then `kubectl -n capabilities-temporal-workers logs deploy/capabilities-temporal-workers` |
+| `ConnectionHealthy` is false | the `TemporalNamespace`: it has to be `Ready` |
+| Pods run, and the version does not become the current one | the log of a pod. A worker that cannot sign in polls nothing |
+| It stays `Terminating` | up to 5 minutes are normal: Temporal keeps a version until its last poll is that old. When the `TemporalNamespace` is gone, it goes at once |
+
 ## Previews of pull requests
 
 With `provider: "temporal"`, `capabilities-worker` makes a running copy of an app
@@ -714,9 +756,8 @@ people who work on the app.
 
 ## Update the version
 
-1. Where the controller, the worker, `capabilities-repositories` or `capabilities-temporal`
-   changes too, push its
-   image and set its pin.
+1. Where the controller, the worker, `capabilities-repositories`, `capabilities-temporal`
+   or `capabilities-temporal-workers` changes too, push its image and set its pin.
 2. Copy the new commit's `config/` into the site directory with
    `cue/components/capabilities/vendor.sh <capabilities clone> <commit>`.
 3. Set `capabilities.config` in the cluster's pin to the commit.

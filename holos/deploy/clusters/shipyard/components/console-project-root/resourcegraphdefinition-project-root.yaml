@@ -374,18 +374,17 @@ spec:
                 name: project-${schema.metadata.name}
                 namespace: argocd
             spec:
-                description: The contract instances of the console project ${schema.metadata.name}, from a repository of its owners
+                description: What the owners of the project ${schema.metadata.name} sync from its connected repositories
                 destinations:
                     - namespace: ${projectNamespace.metadata.name}
                       server: https://kubernetes.default.svc
                 namespaceResourceWhitelist:
-                    - group: console.holos.run
-                      kind: HolosAgent
                     - group: temporal.io
                       kind: WorkerDeployment
+                    - group: console.holos.run
+                      kind: HolosAgent
                 sourceNamespaces:
                     - ${projectNamespace.metadata.name}
-                sourceRepos: []
     schema:
         additionalPrinterColumns:
             - jsonPath: .spec.owners

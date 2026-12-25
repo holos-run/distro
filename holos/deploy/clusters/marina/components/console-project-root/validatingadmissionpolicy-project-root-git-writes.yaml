@@ -16,6 +16,15 @@ spec:
                   operator: Exists
         resourceRules:
             - apiGroups:
+                - apps
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - deployments
+            - apiGroups:
                 - capabilities.holos.run
               apiVersions:
                 - '*'
@@ -24,6 +33,15 @@ spec:
                 - UPDATE
               resources:
                 - temporalnamespaces
+            - apiGroups:
+                - temporal.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workerdeployments
             - apiGroups:
                 - console.holos.run
               apiVersions:
@@ -51,6 +69,60 @@ spec:
                 - UPDATE
               resources:
                 - databaseroles
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workloads
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - databases
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - caches
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - buckets
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - searchindexes
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - modelaccesses
     paramKind:
         apiVersion: console.holos.run/v1alpha1
         kind: ProjectRoot

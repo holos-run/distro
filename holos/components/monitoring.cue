@@ -156,6 +156,7 @@ Monitoring: {
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
 		if Capabilities.projects.enabled {Capabilities.projects.namespace},
 		if Capabilities.temporal.enabled {Capabilities.temporal.namespace},
+		if Capabilities.temporal.enabled {Capabilities.temporal.workers.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
