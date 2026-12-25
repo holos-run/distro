@@ -249,7 +249,7 @@ Admission policies hold five of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
-| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
+| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
 | Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |

@@ -35,7 +35,7 @@ holos/
 ├── components/     one directory per component, each producing a TaskSet
 ├── vendor/         the Substrate fork's files a component renders from, at the pinned commit (go generate ./...)
 ├── tools.sh        installs the tools a render runs, at their pinned versions
-├── vet.sh          cue vet of every package, in groups
+├── vet.sh          cue vet of every package, up to 8 at once
 ├── render.sh       checks the tools, then cue vet and the render
 └── deploy/         rendered manifests, committed; never edited by hand
 ```
@@ -9270,8 +9270,10 @@ networking, host paths and privileged pods in any of them.
   (`#MeshOptOuts`). Admission refuses the same on the cluster;
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
-  `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
-  root, and the `ServiceAccount` `default` (`#ReservedManifestNames`);
+  `istio-ca-root-cert`, `istio-ca-crl` and `private-ca`, trust-manager's copy
+  of the private root, `outside-hosts`, the hosts that an owner approved, and
+  `cnpg-default-monitoring`, CloudNativePG's, and the `ServiceAccount`s
+  `default` and `ateworker`, Substrate's (`#ReservedManifestNames`);
 - a namespace other than the claim's, `""` included;
 - a document with no `apiVersion`, `kind` or `metadata.name`, or that is not
   an object, and two documents of one kind and name.
@@ -10545,8 +10547,9 @@ script and nowhere else. Tools installed another way do as well, when they
 are on `PATH` at the same versions.
 
 `render.sh` is `vet.sh` and `holos render platform`, after
-`tools.sh check`. `vet.sh` is `cue vet ./...` in groups of 20 packages, one
-after another, since one process for all of them needs 6 GiB of memory: a tool that is missing or at another version stops it
+`tools.sh check`. `vet.sh` is `cue vet ./...` with a process for each
+package, up to 8 at once, since one process for all of them needs 6 GiB of
+memory: a tool that is missing or at another version stops it
 before anything is rendered, and so does
 a failed `cue vet`. On 2026-12-05, on a 16-core Linux machine, the vet took
 26 seconds, the render 25 and `render.sh` 53 in all.

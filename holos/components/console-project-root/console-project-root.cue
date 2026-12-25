@@ -92,7 +92,7 @@ let Problems = [if R.sites.enabled && !PlatformController.atespaces.enabled {"th
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
-	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules}).tasks}
+	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules & _AppObjectRules}).tasks}
 }
 
 _Resources: #Resources & {
@@ -1472,7 +1472,9 @@ _Resources: #Resources & {
 		// its record names (Delegated_Writes interview Q13): a request that
 		// carries the extras the writes Backend maps from a record's
 		// project, kind, name and request id is for that namespace, kind
-		// and name alone, or it is refused. A request without them, a
+		// and name alone, or it is refused. A contract record names the
+		// kind, such as TemporalNamespace, and a form's its resource, such as
+		// temporalnamespaces, so either is taken. A request without them, a
 		// person's own kubectl, is not its concern. The record's API group
 		// is not among the extras, and the content of the write is not
 		// bound. A first write, of a ProjectRoot, carries them too: it is
@@ -1506,7 +1508,7 @@ _Resources: #Resources & {
 				{name: "root", expression: "request.resource.group == '\(R.group)' && request.resource.resource == '\(R.plural)'"},
 			]
 			validations: [{
-				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind == request.kind.kind && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
+				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind in [request.kind.kind, request.resource.resource] && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
 				message:           "A delegated write is for the one object its record names."
 				messageExpression: "'binding: the record of request ' + variables.requestid + ' is for ' + variables.kind + ' ' + (variables.root ? '' : variables.project + '/') + variables.name + ', not ' + request.kind.kind + ' ' + (request.?namespace.orValue('') != '' ? request.namespace + '/' : '') + request.name + '.'"
 				reason:            "Forbidden"
@@ -1602,12 +1604,17 @@ _Resources: #Resources & {
 	// AppProject away. It reads the release from the root itself: the
 	// binding hands the policy every root, and all but the namespace's own
 	// pass. kro-argocd-namespace-guard says which kinds Argo CD may write.
+	//
+	// The API server looks for the roots before it reads the conditions, so whoever
+	// writes a matched kind waits for them, and is refused while the cluster has none.
+	// So it leaves out the core kinds, which Kubernetes, istiod and KRO write in
+	// each project too. project-app-objects holds those by the label of the namespace.
 	if len(R.git.kinds) > 0 {
 		ValidatingAdmissionPolicy: (R.policies.gitWrites): spec: {
 			failurePolicy: "Fail"
 			paramKind: {apiVersion: R.apiVersion, kind: R.kind}
 			matchConstraints: {
-				resourceRules: [for G in GitKinds {
+				resourceRules: [for G in GitKinds if G.group != "" {
 					apiGroups: [G.group]
 					apiVersions: ["*"]
 					operations: ["CREATE", "UPDATE"]

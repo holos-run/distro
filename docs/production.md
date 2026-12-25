@@ -42,8 +42,10 @@ You are an owner of the project.
 3. Give the pods of each `Deployment` the label `app.kubernetes.io/name`, in
    `spec.template.metadata.labels`.
 
-4. Put each object that runs something in Git, or delete it. The mark is refused while
-   there is one that Git does not have, since nobody could change it afterwards.
+4. Put each object that runs something in Git, or delete it. That includes each `Service`,
+   `ConfigMap` and `ServiceAccount` that your app has. The mark is refused while there is one
+   that Git does not have, since nobody could change it afterwards. What the platform writes
+   in each project, such as the `ConfigMap` `kube-root-ca.crt`, need not be in Git.
 
 5. Ask the platform team for the mark. Tell them the repository, the branch and the
    path of the Application.
@@ -128,12 +130,12 @@ ServiceAccounts of the project, since a person can hold a token of one.
 | Read objects and logs, and forward a port | Allowed |
 | Write a `Secret`, an `ExternalSecret`, a `SecretStore`, a certificate | Allowed |
 | Write a `Role`, a `RoleBinding`, a `NetworkPolicy`, an `Ingress`, a `PodDisruptionBudget` | Allowed |
-| Write a `Service`, a `ConfigMap`, a `ServiceAccount` | Allowed, until these kinds are marked for git |
 | Make a `PersistentVolumeClaim` | Allowed. To delete one is refused. |
 | Publish a static site | Allowed |
 
-**A `ConfigMap` can change what an app does**, and Git cannot have one yet. Until it can,
-put settings that matter in the `Deployment` or the `Workload`.
+A `Service`, a `ConfigMap` and a `ServiceAccount` are marked for git, so nobody writes them
+by hand, and an app of the project may not write them with its own `ServiceAccount` either. An
+app that needs a lock uses a `Lease`.
 
 A refusal says how the change gets there:
 
@@ -167,6 +169,12 @@ certificates that the project's objects ask for.
 They are in `holos/components/console-project-root/production.cue`. A cluster has them
 when it names `projectRepositories` and pins `capabilities.projects`. On another cluster a
 claim that says `production` fails the render.
+
+**When you mark a kind for git while a project is production**, its people can no longer
+write that kind by hand from the next render on. The program does not look at the project again, so
+find the objects of the kind that Git does not have, and tell the owners first. They add a file with
+the kind and the name of each one, and Argo CD takes it over. To get rid of one, they delete
+the file again in a second commit.
 
 **A kind that the platform adds is closed from the start.** To let people write it by
 hand, add it to `ByHand` there. When you mark a kind for git, add it to

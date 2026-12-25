@@ -8,9 +8,10 @@ import (
 	"testing"
 )
 
-// TestVetCoversEveryPackage checks that vet.sh, which vets the packages in
-// groups, vets each directory with a CUE file that git tracks, and nothing
-// else, and that it fails when any group fails and still vets the others.
+// TestVetCoversEveryPackage checks that vet.sh, which runs a process for
+// each package, vets each directory with a CUE file that git tracks, and nothing
+// else, and that it fails when any package fails and still vets
+// the others, and prints the same errors once.
 func TestVetCoversEveryPackage(t *testing.T) {
 	out, err := run("..", "bash", "vet.sh", "list")
 	if err != nil {
@@ -27,7 +28,7 @@ func TestVetCoversEveryPackage(t *testing.T) {
 		t.Errorf("vet.sh vets %v, want the directories with a CUE file, %v", got, want)
 	}
 
-	// A cue that fails on the first package alone, and logs what it is given.
+	// A cue that fails on the first three packages, and logs what it is given.
 	dir, bin := t.TempDir(), t.TempDir()
 	log := filepath.Join(bin, "log")
 	script, err := os.ReadFile(filepath.Join("..", "vet.sh"))
@@ -36,17 +37,17 @@ func TestVetCoversEveryPackage(t *testing.T) {
 	}
 	for name, data := range map[string]string{
 		filepath.Join(dir, "vet.sh"): string(script),
-		filepath.Join(bin, "cue"):    "#!/bin/sh\necho \"$@\" >>" + log + "\ncase \"$*\" in *./p00*) exit 1;; esac\n",
+		filepath.Join(bin, "cue"):    "#!/bin/sh\necho \"$@\" >>" + log + "\ncase \"$*\" in *./p0[0-2]*) echo conflict >&2; exit 1;; esac\n",
 	} {
 		if err := os.WriteFile(name, []byte(data), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	vet := func() ([]string, error) {
+	vet := func() ([]string, string, error) {
 		os.Remove(log)
-		_, err := run(dir, "env", "PATH="+bin+":"+os.Getenv("PATH"), "bash", "vet.sh")
+		out, err := run(dir, "env", "PATH="+bin+":"+os.Getenv("PATH"), "bash", "vet.sh")
 		data, _ := os.ReadFile(log)
-		return strings.Split(strings.TrimSpace(string(data)), "\n"), err
+		return strings.Split(strings.TrimSpace(string(data)), "\n"), out, err
 	}
 	for i := range 45 {
 		p := filepath.Join(dir, "p"+string(rune('0'+i/10))+string(rune('0'+i%10)))
@@ -57,13 +58,15 @@ func TestVetCoversEveryPackage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if groups, err := vet(); err == nil || len(groups) != 3 {
-		t.Errorf("with a failing first group: %v after %d groups, want an error after 3", err, len(groups))
+	if vetted, out, err := vet(); err == nil || len(vetted) != 45 || strings.Count(out, "conflict") != 1 {
+		t.Errorf("with three packages failing: %v after %d packages, want an error after 45, printed once:\n%s", err, len(vetted), out)
 	}
-	if err := os.RemoveAll(filepath.Join(dir, "p00")); err != nil {
-		t.Fatal(err)
+	for _, p := range []string{"p00", "p01", "p02"} {
+		if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if groups, err := vet(); err != nil || len(strings.Fields(strings.Join(groups, " "))) != 3+44 {
-		t.Errorf("with every group passing: %v, vetted %v", err, groups)
+	if vetted, out, err := vet(); err != nil || len(vetted) != 42 {
+		t.Errorf("with every package passing: %v, vetted %v:\n%s", err, vetted, out)
 	}
 }

@@ -248,12 +248,21 @@ ProjectRoot: {
 	//     project's.
 	//   - kinds are the marked kinds, as <group>/<resource>, and whitelist as
 	//     an AppProject names them.
+	//   - platformNames are the objects that the platform or Kubernetes writes in
+	//     each project, by kind, which no repository of a project may write or
+	//     prune: those that a claim's own manifests may not name, and the
+	//     ServiceAccount that acts for the project on Substrate.
 	git: {
 		enabled:      ProjectRoot.enabled && len(repositories) > 0
 		repositories: Cluster.projectRepositories
 		adminRole:    "project-applications-admin"
 		kinds: [for KEY, _ in GitKinds {KEY}]
 		whitelist: [for K in GitKinds {group: K.group, kind: K.kind}]
+		platformNames: {
+			for KIND, NAMES in #ReservedManifestNames {
+				(KIND): list.SortStrings(list.Concat([[for N, _ in NAMES {N}], if KIND == "ServiceAccount" {[Substrate.client.serviceAccount]}]))
+			}
+		}
 	}
 
 	// apiBindings are the RoleBindings of the project's groups to the Holos
@@ -681,6 +690,11 @@ Contracts: [KIND=string]: {
 //   - The capabilities' kinds: the policies of their capability and its limits
 //     judge the object and the namespace it is in, whoever writes it, and their
 //     controller acts with its own account and in the project alone.
+//   - A Service, a ConfigMap and a ServiceAccount: the editors write them with
+//     kubectl. The policies project-app-objects and project-platform-accounts
+//     (components/console-project-root/app_objects.cue) hold Argo CD and the
+//     people alike: none of them writes an object of the platform's, opens a
+//     Service to the outside or gives a ServiceAccount rights by a name.
 //
 // A kind here is not a contract kind for that: the console writes only
 // Contracts, and only an owner may write those, where an editor writes these.
@@ -695,6 +709,9 @@ for C in Contracts if C.git {
 }
 if ProjectRoot.git.enabled {
 	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
+	GitKinds: "/services": {group: "", resource: "services", kind: "Service"}
+	GitKinds: "/configmaps": {group: "", resource: "configmaps", kind: "ConfigMap"}
+	GitKinds: "/serviceaccounts": {group: "", resource: "serviceaccounts", kind: "ServiceAccount"}
 	// Only where its rules are (components/provides-labels/scheduled-jobs.cue).
 	if Cluster.providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
 		GitKinds: "batch/cronjobs": {group: "batch", resource: "cronjobs", kind: "CronJob"}
