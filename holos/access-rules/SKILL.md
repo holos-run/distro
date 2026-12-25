@@ -1,6 +1,6 @@
 ---
 name: access-rules
-description: Say who may call the services of a project with Istio's AuthorizationPolicy. Use it when a person wants an app of another project, or a block of addresses, to reach a service, wants to refuse a caller, or asks why a call answers 403 or "RBAC: access denied".
+description: Say who may call the services of a project with Istio's AuthorizationPolicy. Use it when a person wants an app of another project, or a block of addresses, to reach a service, or wants to refuse a caller. To find out why a call was refused, use refused-calls.
 ---
 
 # Access rules
@@ -143,7 +143,8 @@ The `status` of the policy says whether Istio found the Service. A Service with 
 
 Then make a call as the caller. A refused call answers `403` with `RBAC: access denied`, or closes the connection when the
 Service has no waypoint. Try a call that must be refused too. A **changed** policy can need 45 seconds on a connection
-that was open before, so make a new connection when you test.
+that was open before, so make a new connection when you test. The capability `refused-calls` shows each refusal, with who called and
+the rule that refused it.
 
 ## What an owner may write
 

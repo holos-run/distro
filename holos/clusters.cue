@@ -215,6 +215,13 @@ import (
 		}
 	}
 
+	// programIssuers are the issuers whose tokens a path of a Workload may take from
+	// a program that is no person (docs/project-capabilities.md, Programs), such as
+	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
+	// cluster's own is not in the list: a token of it counts in the project of its
+	// pod alone.
+	programIssuers: [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"]
+
 	// models are the model providers of model-access, by name, and the projects
 	// that may use each, with the models that each may use. The key of a provider is a
 	// Secret of the platform's (AgentGateway.providers), and no project gets it.
@@ -908,6 +915,36 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
 	}
 
+	// imageCheck is what the cluster asks of the images that a pull request brings to a
+	// production project (Capabilities.signer, components/image-signer.cue;
+	// docs/production-images.md). It has an effect only where the pin
+	// capabilities.signer is set.
+	//
+	//   - app is the ID of the GitHub App that writes the status, a number that its page
+	//     shows. The rules of a branch have to ask for the status from this App alone.
+	//   - unknown says what a flaw does that has a fix and no severity: report names it in
+	//     the comment, and refuse stops the change. Most flaws of a program in Go or in
+	//     Python have none.
+	//   - others are the images of somebody else that every production project may run, by
+	//     the start of their names where they came from, such as
+	//     "docker.io/library/nginx". One that ends with a slash names all below it.
+	//   - contact is where a team asks for help.
+	imageCheck?: {
+		app!:    int & >0
+		unknown: *"report" | "refuse"
+		others: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/[a-z0-9][-._/a-z0-9]*$"]
+		contact: string | *"the platform team"
+	}
+	_imageCheck: "pins the image signer with what it needs"
+	if [if pins.capabilities != _|_ {pins.capabilities.signer != _|_}, false][0] {
+		if imageCheck == _|_ {
+			_imageCheck: "\(name) pins capabilities.signer but sets no imageCheck (clusters.cue)"
+		}
+		if len(projectRepositories) == 0 || pins.capabilities.worker == _|_ || pins.capabilities.repositories == _|_ || pins.capabilities.projects == _|_ || !list.Contains(components, "clair") {
+			_imageCheck: "\(name) pins capabilities.signer, which needs clair, projectRepositories and the pins capabilities.worker, repositories and projects (clusters.cue, pins/\(name).cue)"
+		}
+	}
+
 	// projectRepositories are the GitHub repositories that the owners of a
 	// project may connect, so that Argo CD syncs the project's resources from
 	// them (ProjectRoot.git, components/console-project-root.cue;
@@ -1117,6 +1154,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		backups:    *"data-store" | #BucketEndpoint
 	}
 
+	// databaseBackups is how the PostgreSQL servers of production projects are backed
+	// up (Capabilities.backups, components/project-backups.cue).
+	//
+	//   - retentionDays is how far back a server can be restored, and how long the
+	//     backups of one that is gone stay.
+	//   - versionDays is how long the store keeps what a project deleted, for the
+	//     platform team to bring back.
+	//   - night is when the daily full copies begin, in UTC: from an hour of the day,
+	//     spread over the hours.
+	databaseBackups: {
+		retentionDays: int & >=1 | *30
+		versionDays:   int & >=1 | *7
+		night: {
+			from:  int & >=0 & <=23 | *8
+			hours: int & >=1 & <=24 | *5
+		}
+	}
+
 	// #BucketEndpoint is an object store outside the cluster. The keys of each of
 	// its buckets are in the Secret bucket-<bucket> of the platform's management
 	// namespace, under access-key and secret-key.
@@ -1303,6 +1358,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 	if READS for C in ["victoria-logs", "holos-api", "capabilities"] if !list.Contains(components, C) {
 		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
+	}
+
+	// The capability refused-calls is a way to read the project's logs, and sends its
+	// reader to the capability access-rules (refused-calls.cue).
+	_refusedCalls: "offers refused-calls only beside telemetry and access-rules"
+	if providers.holosAPI.capabilities["refused-calls"] != _|_ for C in ["telemetry", "access-rules"] if providers.holosAPI.capabilities[C] == _|_ {
+		_refusedCalls: "\(name) offers refused-calls but not \(C), which it needs (providers.holosAPI.capabilities, clusters.cue)"
 	}
 
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
@@ -2589,6 +2651,11 @@ clusters: marina: {
 	providers: holosAPI: capabilities: "access-rules": _AccessRules & {
 		contact: "the platform team"
 	}
+	// How a project reads the calls that were refused to it, for every project that
+	// reads its logs.
+	providers: holosAPI: capabilities: "refused-calls": _RefusedCalls & {
+		contact: "the platform team"
+	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
 	// are tried in, and off by default, so an owner turns them on. agents-first-try is
 	// claimed anew for each try of the instructions, and released after it. tax-assistant has
@@ -2641,6 +2708,8 @@ clusters: marina: {
 			"model-access": provider:          "agentgateway"
 			temporal: provider:                "temporal"
 		}
+		// The jobs of GitHub Actions. A path names the repositories that it takes.
+		programIssuers: ["https://token.actions.githubusercontent.com"]
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
@@ -2724,6 +2793,9 @@ clusters: marina: {
 			searchIndex: size: "10Gi"
 		}
 	}
+	// What a pull request to a production project must pass
+	// (docs/production-images.md). The App is the one that connects the repositories.
+	imageCheck: app: 6363061
 	// The agents and workspaces of tax-assistant work on GitHub.
 	outsideHosts: {
 		allow: ["holos.run"]

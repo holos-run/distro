@@ -367,12 +367,12 @@ PlatformAuthenticator: {
 		writes: #DelegatedBackend & {
 			backend: "delegated-form-writes"
 			port:    8447
-			purposes: ["form-write"]
+			purposes: ["form-write", if deletes.enabled {deletes.purpose}]
 		}
 		sites: #DelegatedBackend & {
 			backend: "delegated-site-writes"
 			port:    8448
-			purposes: ["form-write"]
+			purposes: ["form-write", if deletes.sites {deletes.purpose}]
 		}
 
 		policy: {
@@ -388,6 +388,55 @@ PlatformAuthenticator: {
 				}
 			}
 			for _, R in Capabilities.forms {(Capabilities.group): (R): true}
+		}
+
+		// deletes are the kinds whose objects a person deletes in the console,
+		// one at a time, by name (the Tools_And_Outside_Services planning
+		// project, turning-a-capability-off-lists-what-still-runs). The record
+		// has a purpose of its own, object-delete, and each of the two Backends
+		// takes it: writes, whose impersonator then has delete of kinds, and
+		// sites, whose impersonator then has delete of staticsites.
+		//
+		//   - enabled is where the broker takes such a record, from 0.31.0.
+		//   - extra is the user extra with the record's purpose, which these two
+		//     Backends alone stamp. The policies hold a delete to object-delete
+		//     and a change to form-write, so a record for one does not do the
+		//     other.
+		//   - kinds are the kinds that the lists of the cluster's capabilities
+		//     name, since the console shows no other object: those of
+		//     HolosAPI.capabilities and of Capabilities.deletes. A kind of
+		//     withheld is not here. ownerOnly is a kind that an owner alone
+		//     deletes: a contract kind (Contracts), which the pairing policy says,
+		//     and one whose rights an editor does not have. A static site is here
+		//     where the pinned Holos API takes the record (pins.holosAPI.deletes).
+		//   - withheld are the kinds with a list that nobody can delete with
+		//     their own rights: a project's people may not write a tool server
+		//     yet, until mcpserver-as-a-capability is live.
+		deletes: {
+			enabled: [if formChanges.enabled if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 31 {true}, false][0]
+			purpose: "object-delete"
+			extra:   "delegated.holos.run/purpose"
+			withheld: ["toolhive.stacklok.dev/mcpservers"]
+			sites: [if enabled if Cluster.pins.holosAPI.deletes != _|_ {Cluster.pins.holosAPI.deletes}, false][0]
+			let Owned = [for K in Contracts {"\(K.group)/\(K.resource)"}]
+			kinds: {
+				if enabled {
+					for _, C in HolosAPI.capabilities if C.lists != _|_ {
+						for L in C.lists if L.group != site.group && !list.Contains(withheld, "\(L.group)/\(L.resource)") {
+							(L.group): (L.resource): ownerOnly: list.Contains(Owned, "\(L.group)/\(L.resource)")
+						}
+					}
+					for _, KS in Capabilities.deletes for K in KS {
+						(K.group): (K.resource): ownerOnly: K.ownerOnly || list.Contains(Owned, "\(K.group)/\(K.resource)")
+					}
+				}
+			}
+			// all are kinds and the static site, as the broker's file has them
+			// (HolosBroker.deletes).
+			all: list.Sort([
+				for G, RS in kinds for R, K in RS {group: G, resource: R, ownerOnly: K.ownerOnly},
+				if sites {{group: site.group, resource: site.resource, ownerOnly: false}},
+			], {x: _, y: _, less: "\(x.group)/\(x.resource)" < "\(y.group)/\(y.resource)"})
 		}
 	}
 

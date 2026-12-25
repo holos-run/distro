@@ -39,13 +39,17 @@ Capabilities: {
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
 	// (outside-hosts-network.cue), that of the one that holds the callers
-	// of projects (project-access.cue), and that of the one that says why a
-	// budget refuses (ModelBudgets).
+	// of projects (project-access.cue), that of the one that signs the images
+	// of production (image-signer.cue), that of the one that says why a budget
+	// refuses (ModelBudgets), and that of the one that backs up the PostgreSQL
+	// servers of production projects (project-backups.cue).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
 	let Hosts = Capabilities.hosts
 	let Access = Capabilities.access
+	let Signer = Capabilities.signer
+	let Saved = Capabilities.backups
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -76,6 +80,12 @@ Capabilities: {
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
 			access: "capabilities-access"
+			// The program that checks the images of production and signs them
+			// (image-signer.cue).
+			signer: "capabilities-signer"
+			// The program that backs up the servers of production projects
+			// (project-backups.cue).
+			backups: "capabilities-backups"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -108,8 +118,14 @@ Capabilities: {
 			if rendered && Access.enabled {
 				"access": Access.namespace
 			}
+			if rendered && Saved.enabled {
+				backups: Saved.namespace
+			}
 			if rendered && Hosts.enabled {
 				"hosts": Hosts.namespace
+			}
+			if rendered && Signer.enabled {
+				"signer": Signer.namespace
 			}
 		}
 	}
@@ -597,8 +613,9 @@ Capabilities: {
 				}
 			}
 		}
-		limits: Cluster.capabilities.limits
-		models: Cluster.capabilities.models
+		limits:         Cluster.capabilities.limits
+		models:         Cluster.capabilities.models
+		programIssuers: Cluster.capabilities.programIssuers
 	}
 
 	// forms are the plural names of the kinds that a person can make or change
@@ -622,6 +639,34 @@ Capabilities: {
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}
+		}
+	}
+
+	// deletes are the kinds whose objects a person can delete in the console, by
+	// the ID of a capability that the cluster offers: every kind that its list
+	// shows there. The lists themselves are in the private definitions, and the
+	// component refuses kinds here that are not theirs. The authenticator gives
+	// the console's deletes these kinds
+	// (PlatformAuthenticator.formChanges.deletes). ownerOnly is a kind that an
+	// editor has no right to write.
+	deletes: {
+		if enabled {
+			let Kinds = {
+				workloads: workloads:            false
+				databases: databases:            false
+				caches: caches:                  false
+				buckets: buckets:                false
+				"search-indexes": searchindexes: false
+				"model-access": modelaccesses:   false
+				temporal: temporalnamespaces:    true
+				"pull-request-previews": {previews: false, previewrepositories: true}
+			}
+			for ID, KS in Kinds if Cluster.capabilities.offered[ID] != _|_ {
+				(ID): list.Concat([
+					[for R, O in KS {"group": group, resource: R, ownerOnly: O}],
+					[if Capabilities.handover[ID] != _|_ for H in Capabilities.handover[ID] {group: H.group, resource: H.resource, ownerOnly: false}],
+				])
+			}
 		}
 	}
 }

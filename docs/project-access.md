@@ -165,6 +165,25 @@ agent reads.
 
 To allow wider blocks in one project, set `projects: "shop": widest: ipv4: 16`.
 
+## What an owner sees of a refusal
+
+The capability `refused-calls` has the commands that read the refusals of a project, what each reason means, and how to look an
+address up before somebody allows it. Its instructions are `holos/refused-calls/SKILL.md`. marina offers it to every project.
+A cluster that offers it offers `telemetry` and `access-rules` too. Whoever may read the project's logs reads these lines.
+
+| Who refused | What the caller gets | Where the line is written | Whose the line is |
+| --- | --- | --- | --- |
+| The ingress Gateway | 403 with a request ID | `istio-ingress` | The project in whose zone the called name is |
+| A waypoint | 403 with the same request ID | the project's namespace | The project's |
+| ztunnel, at a pod without a waypoint | The connection closes, with no ID | `istio-system` | The project of the pod that was called |
+
+- **The collector says whose a line is** ([README](../holos/README.md), Logs). A line that it cannot match stays with the platform, and a platform engineer
+  reads it with the command there. Such a line is one about a platform's name, or about a name that passes through
+  (`*.<project>.ate.<domain>`), whose connection closes at the Gateway.
+- **The lines hold addresses of people.** They are kept as long as the other logs.
+- **The platform looks no address up by itself.** That would tell another company who calls a project. A person decides it, and runs the
+  command of [public-names.md](public-names.md).
+
 ## Change a list
 
 1. Change `projectAccess`, render, review and merge. Merge the site's own render with it

@@ -118,8 +118,8 @@ func TestHolosAPIWorkloads(t *testing.T) {
 		_, err = os.Stat(filepath.Join(dir, telemetryGateway))
 		gateway := err == nil
 		for _, o := range decodeAll(t, filepath.Join(dir, "capabilities")) {
-			// The programs that connect repositories, that set up projects, that make Temporal namespaces, that open hosts and that hold the callers are others, beside the gate.
-			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") || strings.HasPrefix(name, "capabilities-temporal") || strings.HasPrefix(name, "capabilities-hosts") || strings.HasPrefix(name, "capabilities-access") {
+			// The programs that connect repositories, that set up projects, that make Temporal namespaces, that open hosts, that hold the callers and that back up servers are others, beside the gate. So is all in the namespace of the one that signs images.
+			if name := fmt.Sprint(field(o, "metadata", "name")); strings.HasPrefix(name, "capabilities-repositories") || strings.HasPrefix(name, "capabilities-projects") || strings.HasPrefix(name, "capabilities-temporal") || strings.HasPrefix(name, "capabilities-hosts") || strings.HasPrefix(name, "capabilities-access") || strings.HasPrefix(name, "capabilities-backups") || field(o, "metadata", "namespace") == "seabank-image-signer" {
 				continue
 			}
 			switch o["kind"] {

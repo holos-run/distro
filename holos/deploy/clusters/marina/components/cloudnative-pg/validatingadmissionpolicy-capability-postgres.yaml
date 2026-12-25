@@ -39,7 +39,7 @@ spec:
     kind: Capability
   validations:
   - expression: (request.operation == 'UPDATE' && (variables.gone || variables.same
-      || variables.ending || request.userInfo.username in ["system:serviceaccount:cnpg-system:cloudnative-pg","system:serviceaccount:kro:kro"]))
+      || variables.ending || request.userInfo.username in ["system:serviceaccount:cnpg-system:cloudnative-pg","system:serviceaccount:capabilities-backups:capabilities-backups","system:serviceaccount:kro:kro"]))
       || (request.operation == 'CREATE' && request.userInfo.username in ["system:serviceaccount:kro:kro"])
       || (variables.project == request.namespace && variables.why == '')
     message: The project cannot use the capability postgres on the cluster marina.

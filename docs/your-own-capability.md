@@ -187,7 +187,8 @@ kubectl get maintenancewindows.example.holos.run -A
 **Take it away** in this order:
 
 1. Set `access: "Withdrawn"`. Nobody can make a new one or change one. What
-   exists keeps running, and can be read and deleted.
+   exists keeps running, and can be read and deleted. The page of a project in the
+   console lists what it has, with a delete for each one.
 2. Tell the projects that the command above names. Wait until they have deleted
    what they have, or agree with them that you delete it. The console's usage
    shows who is left.

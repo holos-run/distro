@@ -261,9 +261,12 @@ Promotion: {
 // any Secret there.
 //
 // wave is the grant's sync wave: before the rest of its component, unless the
-// component makes the namespace itself at a later one.
+// component makes the namespace itself at a later one. organizations is the
+// namespace of the Organization: Quay's own, where the platform's are, or a
+// project's.
 #RobotGrant: {
-	wave: int | *-1
+	wave:          int | *-1
+	organizations: string | *Quay.namespace
 	secret: {
 		namespace: string
 		name:      string
@@ -281,7 +284,7 @@ Promotion: {
 			from: [{
 				group:     "quay.holos.run"
 				kind:      "Organization"
-				namespace: Quay.namespace
+				namespace: organizations
 			}]
 			to: [{
 				group: ""
