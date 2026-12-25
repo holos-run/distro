@@ -1312,6 +1312,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
 	}
 
+	// The capability refused-calls is a way to read the project's logs, and sends its
+	// reader to the capability access-rules (refused-calls.cue).
+	_refusedCalls: "offers refused-calls only beside telemetry and access-rules"
+	if providers.holosAPI.capabilities["refused-calls"] != _|_ for C in ["telemetry", "access-rules"] if providers.holosAPI.capabilities[C] == _|_ {
+		_refusedCalls: "\(name) offers refused-calls but not \(C), which it needs (providers.holosAPI.capabilities, clusters.cue)"
+	}
+
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
 	// the platform's own alerts go (Monitoring, components/monitoring.cue).
 	// metrics and alerts have an effect only on a cluster that names
@@ -2594,6 +2601,11 @@ clusters: marina: {
 	// (docs/project-access.md, The policies of a project's owners). It costs nothing until
 	// one is written, which makes the project's waypoint.
 	providers: holosAPI: capabilities: "access-rules": _AccessRules & {
+		contact: "the platform team"
+	}
+	// How a project reads the calls that were refused to it, for every project that
+	// reads its logs.
+	providers: holosAPI: capabilities: "refused-calls": _RefusedCalls & {
 		contact: "the platform team"
 	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
