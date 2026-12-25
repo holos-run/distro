@@ -1,0 +1,29 @@
+apiVersion: v1
+data:
+    budgets.yaml: |
+        domain: models
+        descriptors:
+          - key: project
+            value: agents-first-try
+            rate_limit:
+              unit: day
+              requests_per_unit: 1000000
+          - key: project
+            value: capability-lab
+            rate_limit:
+              unit: day
+              requests_per_unit: 1000000
+          - key: project
+            value: static-site-testing
+            rate_limit:
+              unit: day
+              requests_per_unit: 1000000
+          - key: project
+            value: tax-assistant
+            rate_limit:
+              unit: day
+              requests_per_unit: 1000000
+kind: ConfigMap
+metadata:
+    name: model-budgets
+    namespace: model-budgets

@@ -45,6 +45,17 @@ spec:
                 - prometheusrules
                 - prometheusrules/scale
               scope: Namespaced
+            - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - persesdashboards
+                - persesdashboards/scale
+              scope: Namespaced
     paramKind:
         apiVersion: api.holos.run/v1alpha1
         kind: Capability

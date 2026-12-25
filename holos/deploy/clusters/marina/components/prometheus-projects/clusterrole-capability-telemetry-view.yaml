@@ -31,3 +31,11 @@ rules:
         - get
         - list
         - watch
+    - apiGroups:
+        - perses.dev
+      resources:
+        - persesdashboards
+      verbs:
+        - get
+        - list
+        - watch

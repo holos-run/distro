@@ -68,6 +68,18 @@ import (
 	// pins it (clusters.cue).
 	callerLookup?: #Image
 
+	// modelBudgets are the images of model-budgets, which counts what each project
+	// spends on models (components/modelbudgets.cue): the program's own, in the
+	// capabilities' organization of the cluster's own Quay, whose tag is the commit of
+	// holos-run/capabilities, Envoy's rate limit service, which has no releases and whose tag is its
+	// commit, and Valkey. Optional, as only a cluster that names the component pins it
+	// (clusters.cue).
+	modelBudgets?: {
+		#Image
+		ratelimit: #Image
+		valkey:    #Image
+	}
+
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 
@@ -584,6 +596,19 @@ import (
 	// (Capabilities.registry): its tag is the commit of holos-run/capabilities.
 	// Optional, as only a cluster that names the component pins it (clusters.cue).
 	telemetryReader?: #Image
+
+	// perses is persesdev/perses, the server of the dashboards, and operator
+	// persesdev/perses-operator (Perses, components/perses.cue), each a release
+	// without its v and the index digest of its image. The dashboards that the
+	// platform gives are checked against the schemas of one release
+	// (../dashboards/cue.mod/module.cue), so move that with it. Perses 0.56 reads
+	// traces through an API that VictoriaTraces does not have: before that release
+	// serves traces, their data source has to be Tempo's. Optional, as only a cluster
+	// that names the components pins it (clusters.cue).
+	perses?: {
+		#Image
+		operator: #Image
+	}
 
 	// temporalWorkerController is temporalio's temporal-worker-controller
 	// the temporal-worker-controller and temporal-worker-controller-crds

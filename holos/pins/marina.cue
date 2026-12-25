@@ -20,6 +20,19 @@ pins: marina: {
 		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
 	}
 
+	modelBudgets: {
+		version: "f4b85be"
+		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		ratelimit: {
+			version: "2dcfc283"
+			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
+		}
+		valkey: {
+			version: "8.1.13-alpine"
+			digest:  "sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f"
+		}
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"
@@ -546,8 +559,17 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "5919f42"
-		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+		version: "dfb8659"
+		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+	}
+
+	perses: {
+		version: "0.55.2"
+		digest:  "sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d"
+		operator: {
+			version: "0.6.1"
+			digest:  "sha256:eacf3b8a2d0a03c93569aee3b711a11618e192ff7afacdcddf2c391ba49f8909"
+		}
 	}
 
 	temporalWorkerController: {

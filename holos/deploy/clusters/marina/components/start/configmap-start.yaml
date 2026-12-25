@@ -39,6 +39,10 @@ data:
             url: https://keycloak.marina.aavis.dev/admin/master/console/
             description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
             group: Platform
+          - title: Perses
+            url: https://perses.marina.bank.internal/
+            description: 'Dashboards of what each project runs, for the project''s people: its requests, CPU, memory, model cost and logs'
+            group: Platform
           - title: Quay
             url: https://quay.marina.bank.internal/
             description: The cluster's container registry

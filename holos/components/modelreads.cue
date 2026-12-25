@@ -23,7 +23,10 @@ import (
 // An app that writes one of the words itself has its own call refused.
 ModelReads: {
 	let M = Cluster.capabilities.models
-	let Contact = [for ID, O in Cluster.capabilities.offered if ID == "model-access" {O.contact}, "the platform team"][0]
+
+	// contact is whom a project asks for more than it has.
+	contact: [for ID, O in Cluster.capabilities.offered if ID == "model-access" {O.contact}, "the platform team"][0]
+	let Contact = contact
 
 	// reasons are why a call is refused. The first is the reason when the call would be
 	// refused for any project (passes), and so on. The last one is left.

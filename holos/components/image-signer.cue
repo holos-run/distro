@@ -121,6 +121,8 @@ Capabilities: {
 			"console.holos.run/HolosAgent": {}
 			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule"] {"monitoring.coreos.com/\(K)": {}}
 
+			"perses.dev/PersesDashboard": {}
+			"security.istio.io/AuthorizationPolicy": {}
 			// The rules of the capability postgres let a Cluster name no image but the
 			// platform's (components/cloudnative-pg/postgres.cue).
 			for K in ["Cluster", "DatabaseRole"] {"postgresql.cnpg.io/\(K)": {}}

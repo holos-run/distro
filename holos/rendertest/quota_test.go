@@ -21,7 +21,8 @@ import (
 const claimQuotaName = "platform-quota-ask-site-owners"
 
 // quotaFigures are the figures of every claim's ResourceQuota. Where the cluster offers
-// scheduled-jobs, it has cronjobsFigure too (figuresOn).
+// scheduled-jobs, it has cronjobsFigure too, and dashboardsFigure where it has the
+// dashboards (figuresOn).
 var quotaFigures = []string{
 	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/podmonitors.monitoring.coreos.com",
 	"count/prometheusrules.monitoring.coreos.com", "count/servicemonitors.monitoring.coreos.com", "count/workloads.capabilities.holos.run",
@@ -31,12 +32,15 @@ var quotaFigures = []string{
 // cronjobsFigure is how many CronJobs a claim may have.
 const cronjobsFigure = "count/cronjobs.batch"
 
+// dashboardsFigure is how many dashboards a claim may have.
+const dashboardsFigure = "count/persesdashboards.perses.dev"
+
 // figuresOn are the figures of a claim's ResourceQuota on the cluster.
 func figuresOn(cluster string) []string {
 	if cluster != "marina" {
 		return quotaFigures
 	}
-	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), cronjobsFigure)))
+	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), cronjobsFigure, dashboardsFigure)))
 }
 
 // restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
