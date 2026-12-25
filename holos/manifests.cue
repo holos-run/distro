@@ -144,9 +144,17 @@ import (
 		project:              "it is the platform's, which describes the claim"
 		"kube-root-ca.crt":   "Kubernetes writes it in every namespace"
 		"istio-ca-root-cert": "istiod writes it in every namespace"
+		"istio-ca-crl":       "istiod writes it in every namespace"
 		(PrivateCA.bundle):   "trust-manager writes the private root under that name in every namespace"
+		// OutsideHosts.name, of components/outside-hosts.cue.
+		"outside-hosts": "the platform writes the hosts outside the cluster that the project may reach there"
+		// The metrics of a Postgres server.
+		"cnpg-default-monitoring": "CloudNativePG writes it in every namespace with a Cluster"
 	}
-	ServiceAccount: default: "Kubernetes makes it in every namespace"
+	ServiceAccount: {
+		default:   "Kubernetes makes it in every namespace"
+		ateworker: "Substrate makes it in every namespace with a WorkerPool"
+	}
 }
 
 // #MeshOptOuts are the labels and annotations a claim's pod template may not

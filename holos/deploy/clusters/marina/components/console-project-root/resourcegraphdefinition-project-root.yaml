@@ -518,6 +518,12 @@ spec:
                 namespaceResourceWhitelist:
                     - group: apps
                       kind: Deployment
+                    - group: ""
+                      kind: Service
+                    - group: ""
+                      kind: ConfigMap
+                    - group: ""
+                      kind: ServiceAccount
                     - group: batch
                       kind: CronJob
                     - group: capabilities.holos.run

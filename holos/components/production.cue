@@ -52,6 +52,9 @@ Production: {
 		// platform is a kind that only the platform writes.
 		platform: bool | *false
 		harmless?: {field: [...string], value: int}
+		// names are the objects of the kind that the platform or Kubernetes writes in
+		// every project, with nothing on them that says so.
+		names?: [...string]
 		_key: KEY & "\(group)/\(resource)"
 	}
 	for G, KINDS in {
@@ -75,6 +78,17 @@ Production: {
 		"kyverno.io": {policies: "Policy", cleanuppolicies: "CleanupPolicy"}
 	} for R, KIND in KINDS {
 		kinds: "\(G)/\(R)": {group: G, resource: R, kind: KIND}
+	}
+
+	// What an app is made of beside its pods. Git may not have the objects of these
+	// names (ProjectRoot.git.platformNames).
+	for KIND, R in {ConfigMap: "configmaps", Service: "services", ServiceAccount: "serviceaccounts"} {
+		kinds: "/\(R)": {
+			group:    ""
+			resource: R
+			kind:     KIND
+			if ProjectRoot.git.platformNames[KIND] != _|_ {names: ProjectRoot.git.platformNames[KIND]}
+		}
 	}
 
 	// The pool that a kit gives the project's agents.
@@ -104,6 +118,7 @@ Production: {
 			kind:  K.kind
 			if K.platform {platform: true}
 			if K.harmless != _|_ {harmless: K.harmless}
+			if K.names != _|_ {names: K.names}
 		}]
 	}
 }
