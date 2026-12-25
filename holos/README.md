@@ -2624,9 +2624,14 @@ is `hostPort` (Variants, above).
     the last entry of the first is the client's word.
   - Only a node with a gateway pod that is ready answers for the address. When
     that pod goes, such as at an Istio upgrade or a drain, new connections can be
-    refused for about 4 seconds, until another node answers. Without the setting
-    there is no such gap. A shorter `l2announcements.leaseRetryPeriod` of Cilium
-    makes it less, and costs calls to the API server from every node.
+    refused until another node answers and the network knows it. Without the
+    setting there is no such gap.
+    - Another node answers after about 2 to 4 seconds. A shorter
+      `l2announcements.leaseRetryPeriod` of Cilium makes this part less, and
+      costs calls to the API server from every node.
+    - A router can go on sending to the old node until its entry for the address
+      ends. On treasury, calls through the garage's EVPN gateway were refused for
+      27 seconds, although the new node had the lease after 2.
   - Pods and nodes of the cluster still reach the gateway from every node.
   - Two clients that reach the network from one address cannot be told apart,
     and only one of them may get an answer. On hosts of an EVPN fabric that all
