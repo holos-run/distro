@@ -154,11 +154,11 @@ another project.
 ```
 
 **A host outside the cluster** has to be open for the server. Ask an owner to approve it for the
-`Pod` with the name of the `MCPServer`. An image that starts with `npx` or `uvx` downloads
-its package from such a host at each start: use one that has the package in it, such as
-Stacklok's dockyard images.
+`Pod` with the name of the `MCPServer`.
 
-**The image** has to be one that the cluster can pull without a password.
+**The image** has to be one that the cluster can pull without a password. It runs as the user 1000
+and can write no file, not even in `/tmp`. So one that downloads its package at each start, with `npx`
+or `uvx`, does not work: use one with the package in it, such as Stacklok's dockyard images.
 
 ## What to know
 
