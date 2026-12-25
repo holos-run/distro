@@ -124,6 +124,10 @@ Harnesses: {
 	image?: =~"^[^[:space:]@]+@sha256:[a-f0-9]{64}$"
 	// command is the image's entrypoint.
 	command?: [string, ...string]
+	// env is the environment of its program, beside the platform's own
+	// (Kagent.telemetry). It is no place for a secret: whoever reads the project
+	// reads it.
+	env?: [=~"^[A-Za-z_][A-Za-z0-9_]*$"]: string
 	if type == "byo" {
 		image!:   _
 		command!: _

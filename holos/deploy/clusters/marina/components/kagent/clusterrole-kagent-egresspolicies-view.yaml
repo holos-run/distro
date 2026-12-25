@@ -5,12 +5,11 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
     rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: kagent-harnesses-view
+  name: kagent-egresspolicies-view
 rules:
 - apiGroups:
   - api.kagent.dev
   resources:
-  - harnesses
   - egresspolicies
   verbs:
   - get

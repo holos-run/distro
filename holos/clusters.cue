@@ -573,6 +573,22 @@ import (
 			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
 		}
 	}
+	// limits are how large an agent may be, in each project of the cluster
+	// (components/kagent/agents.cue): the characters of its instructions and of a
+	// description, and the entries of its list of tools. All of them go to the model
+	// at each step, and kagent's one controller holds them for every project. How many
+	// agents a project may have is in claimQuota. gitSources are the starts of the
+	// addresses of the Git repositories that skills and plugins may come from: what is
+	// there tells an agent what to do, so name only owners whom the platform team
+	// trusts. With none, a skill comes from an image alone, whose starts are a
+	// Workload's (capabilities.limits.workload). The host has to be open for the
+	// project too (outsideHosts).
+	agents?: limits: {
+		systemPrompt: int & >=1 | *32768
+		description:  int & >=1 | *1024
+		tools:        int & >=1 & <=50 | *20
+		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
+	}
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
@@ -1827,6 +1843,7 @@ import (
 			"count/clusters.postgresql.cnpg.io":           _ | *3
 			"count/bucketclaims.objectstorage.k8s.io":     _ | *5
 			"count/workloads.capabilities.holos.run":      _ | *10
+			"count/agents.api.kagent.dev":                 _ | *10
 			"count/servicemonitors.monitoring.coreos.com": _ | *5
 			"count/podmonitors.monitoring.coreos.com":     _ | *5
 			"count/prometheusrules.monitoring.coreos.com": _ | *5
@@ -1844,6 +1861,7 @@ import (
 			"count/clusters.postgresql.cnpg.io":           _ | *10
 			"count/bucketclaims.objectstorage.k8s.io":     _ | *20
 			"count/workloads.capabilities.holos.run":      _ | *40
+			"count/agents.api.kagent.dev":                 _ | *40
 			"count/servicemonitors.monitoring.coreos.com": _ | *10
 			"count/podmonitors.monitoring.coreos.com":     _ | *10
 			"count/prometheusrules.monitoring.coreos.com": _ | *10
@@ -2319,18 +2337,20 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
-	// Agents (docs/project-agents.md), limited to the project of the console that they
-	// are tried in, and off by default, so an owner turns them on. tax-assistant has
+	// Agents (docs/project-agents.md), limited to the projects of the console that they
+	// are tried in, and off by default, so an owner turns them on. agents-first-try is
+	// claimed anew for each try of the instructions, and released after it. tax-assistant has
 	// its agents from Git, and needs the capability to change one.
 	providers: holosAPI: capabilities: agents: _Agents & {
 		access: "Limited"
-		projects: ["static-site-testing", "tax-assistant"]
+		projects: ["agents-first-try", "static-site-testing", "tax-assistant"]
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
 	}
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
+	agents: limits: gitSources: ["https://github.com/holos-run/"]
 	// The capabilities that a project uses with an object of its own
 	// (docs/project-capabilities.md). Each is limited to the project that they
 	// are tried in, and to tax-assistant, whose previews of Onyx use them all
@@ -2348,7 +2368,7 @@ clusters: marina: {
 					// of the console, so Temporal is tried there too, and so is Argo CD's
 					// sync of a connected repository. It can run no preview
 					// (Capabilities.repositories, projects).
-					projects: ["capability-lab", if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
+					projects: ["capability-lab", if ID == "model-access" {"agents-first-try"}, if list.Contains(["model-access", "pull-request-previews", "temporal"], ID) {"static-site-testing"}, "tax-assistant"]
 					contact: "the platform team"
 				}
 			}
@@ -2364,7 +2384,8 @@ clusters: marina: {
 		models: {
 			providers: anthropic: projects: {
 				"capability-lab": ["claude-haiku-5-5"]
-				// The project of the staging console that tries agents.
+				// The projects of the staging console that try agents.
+				"agents-first-try": ["claude-haiku-5-5"]
 				"static-site-testing": ["claude-haiku-5-5"]
 				// The previews of Onyx, whose recipe names Haiku. And the Claude agents
 				// that work its developers' items (docs/item-agent.md): kagent's Claude
@@ -2841,6 +2862,7 @@ clusters: tidepool: {
 			"count/clusters.postgresql.cnpg.io":           1
 			"count/bucketclaims.objectstorage.k8s.io":     2
 			"count/workloads.capabilities.holos.run":      2
+			"count/agents.api.kagent.dev":                 2
 			"count/servicemonitors.monitoring.coreos.com": 2
 			"count/podmonitors.monitoring.coreos.com":     2
 			"count/prometheusrules.monitoring.coreos.com": 2
@@ -2854,6 +2876,7 @@ clusters: tidepool: {
 			"count/clusters.postgresql.cnpg.io":           2
 			"count/bucketclaims.objectstorage.k8s.io":     5
 			"count/workloads.capabilities.holos.run":      4
+			"count/agents.api.kagent.dev":                 4
 			"count/servicemonitors.monitoring.coreos.com": 5
 			"count/podmonitors.monitoring.coreos.com":     5
 			"count/prometheusrules.monitoring.coreos.com": 5

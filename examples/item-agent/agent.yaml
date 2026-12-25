@@ -25,7 +25,7 @@ metadata:
   name: priya-items
 spec:
   harnessRef:
-    name: priya-onyx
+    name: priya-raman-onyx
   egressPolicyRefs:
     - name: github
     - name: github-api

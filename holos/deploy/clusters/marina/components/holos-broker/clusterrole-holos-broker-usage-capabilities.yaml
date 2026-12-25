@@ -39,5 +39,6 @@ rules:
       resources:
         - agents
         - agenttemplates
+        - harnesses
       verbs:
         - list

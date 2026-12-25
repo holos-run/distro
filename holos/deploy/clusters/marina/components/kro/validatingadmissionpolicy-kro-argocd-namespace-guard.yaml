@@ -39,15 +39,16 @@ spec:
       console.holos.run/holosagents, monitoring.coreos.com/servicemonitors, monitoring.coreos.com/podmonitors,
       monitoring.coreos.com/prometheusrules, postgresql.cnpg.io/clusters, postgresql.cnpg.io/databaseroles,
       capabilities.holos.run/workloads, capabilities.holos.run/databases, capabilities.holos.run/caches,
-      capabilities.holos.run/buckets, capabilities.holos.run/searchindexes, capabilities.holos.run/modelaccesses
-      alone there (docs/project-git.md). Rename the claim, or have the project released
-      first.'''
+      capabilities.holos.run/buckets, capabilities.holos.run/searchindexes, capabilities.holos.run/modelaccesses,
+      api.kagent.dev/agents, api.kagent.dev/agenttemplates, api.kagent.dev/harnesses,
+      api.kagent.dev/modelconfigs alone there (docs/project-git.md). Rename the claim,
+      or have the project released first.'''
     reason: Forbidden
   variables:
   - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
     name: nsLabels
   - expression: request.?subResource.orValue('') == '' && (request.resource.group
-      + '/' + request.resource.resource in ["apps/deployments","capabilities.holos.run/temporalnamespaces","temporal.io/workerdeployments","console.holos.run/holosagents","monitoring.coreos.com/servicemonitors","monitoring.coreos.com/podmonitors","monitoring.coreos.com/prometheusrules","postgresql.cnpg.io/clusters","postgresql.cnpg.io/databaseroles","capabilities.holos.run/workloads","capabilities.holos.run/databases","capabilities.holos.run/caches","capabilities.holos.run/buckets","capabilities.holos.run/searchindexes","capabilities.holos.run/modelaccesses"]
+      + '/' + request.resource.resource in ["apps/deployments","capabilities.holos.run/temporalnamespaces","temporal.io/workerdeployments","console.holos.run/holosagents","monitoring.coreos.com/servicemonitors","monitoring.coreos.com/podmonitors","monitoring.coreos.com/prometheusrules","postgresql.cnpg.io/clusters","postgresql.cnpg.io/databaseroles","capabilities.holos.run/workloads","capabilities.holos.run/databases","capabilities.holos.run/caches","capabilities.holos.run/buckets","capabilities.holos.run/searchindexes","capabilities.holos.run/modelaccesses","api.kagent.dev/agents","api.kagent.dev/agenttemplates","api.kagent.dev/harnesses","api.kagent.dev/modelconfigs"]
       || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io'
       && request.resource.resource == 'applications'))
     name: fromGit

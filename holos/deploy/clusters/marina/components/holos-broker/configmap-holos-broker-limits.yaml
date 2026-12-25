@@ -42,6 +42,10 @@ data:
               "default": "10",
               "maximum": "40"
             },
+            "count/agents.api.kagent.dev": {
+              "default": "10",
+              "maximum": "40"
+            },
             "count/servicemonitors.monitoring.coreos.com": {
               "default": "5",
               "maximum": "10"

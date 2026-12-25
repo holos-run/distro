@@ -6381,6 +6381,7 @@ Harnesses: entries: acme: {
 | `modelFormats` | The API formats of the models it speaks: `anthropic`, `openai` (Chat Completions) and `openai-responses` |
 | `approval` | Whether it waits for a person before it runs a tool that is marked `requireApproval` |
 | `toolList` | Whether it gives an agent only the tools that a template lists, where the template lists some of a server's tools |
+| `env` | The environment of its program, beside the platform's own. No secret: whoever reads the project reads it |
 | `memory` | Whether an agent on it has kagent's memory. No entry has it yet, since the platform has no embedding model |
 | `projects` | Who may use it: `"all"`, the default, or a list of projects |
 | `default` | Whether the instructions and the console offer it first. Exactly one entry does |
@@ -6409,6 +6410,10 @@ the gateway has a model that it can use.
   `pins.kagent` names a commit with
   [holos-run/kagent#7](https://github.com/holos-run/kagent/pull/7), as marina's does. A project's
   own Harness cannot declare it, so an agent on it cannot list tools.
+- **One address, one rule.** Our build of kagent also holds an `Agent` that could reach a tool marked
+  `requireApproval` without a person, through a second `RemoteMCPServer` with the same address, or through a
+  binding of the same server with no mark. The reason is `ApprovalPassedBy`. This holds on a cluster whose
+  `pins.kagent` names a commit with [holos-run/kagent#9](https://github.com/holos-run/kagent/pull/9).
 - **Neither holds for the agent's shell.** An agent can run commands, and they
   reach the tool server's address too. A list and an approval keep the model to its
   tools, and do not stop code that it wrote. A tool that no agent may use has to be
@@ -6423,7 +6428,8 @@ the gateway has a model that it can use.
   but Argo CD, syncing the `kagent` Application, and `capabilities-projects`, who
   changes or deletes one, writes an annotation of `harnesses.holos.run`, or makes a
   Harness under a name of the list. kagent's page is refused as a person is. A project may make a
-  Harness of its own under another name.
+  Harness of its own under another name, of the type `byo` alone, with an image that a `Workload` may use
+  ([Agents in a project](../docs/project-agents.md#what-a-project-may-write)).
 - **The platform does not take over a project's Harness.** Where a project
   already has a Harness of a new entry's name, the sync of the `kagent`
   Application fails and names it. Give the entry another name, or have the
@@ -6433,9 +6439,8 @@ the gateway has a model that it can use.
   last good version too, for new sessions, but reports that its harness is not
   found, and no change to it takes effect. Where one of its tools needs approval,
   it starts no new session. A new Agent does not become ready. The render prints
-  a warning for each Agent in a claim's own manifests that still names it. A
-  claim's manifests may not hold an Agent yet (`#ProjectKinds`,
-  `manifests.cue`), and the render does not see one that is made in the cluster:
+  a warning for each Agent in a claim's own manifests that still names it. The
+  render does not see one that is made in the cluster:
   `kubectl get agents.api.kagent.dev -A` lists those.
 - **No name of a harness outside the list.** `TestNoHarnessByName` fails when a
   rule, a policy or a page here tells one harness from another by its name or
@@ -9026,6 +9031,8 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `TemporalNamespace` | `capabilities.holos.run` | The project's namespace on the cluster's Temporal ([Temporal namespaces](../docs/project-capabilities.md#temporal-namespaces)) |
 | `Cluster`, `DatabaseRole` | `postgresql.cnpg.io` | A Postgres server and a login on it, on a cluster that offers the capability `postgres`, whose rules hold them (`docs/upstream-kinds.md`) |
 | `WorkerDeployment` | `temporal.io` | The claim's Temporal workers, on a cluster that offers the capability `temporal`, whose rules hold their pods ([Workers](../docs/project-capabilities.md#workers)) |
+| `Agent`, `AgentTemplate`, `Harness` | `api.kagent.dev` | An agent, what it is told, and a program of the project's own that runs it, on a cluster that offers the capability `agents`, whose rules hold them ([Agents in a project](../docs/project-agents.md#what-a-project-may-write)) |
+| `ModelConfig` | `api.kagent.dev` | The model that an agent uses, on a cluster that offers the capability `model-access`, whose rules hold it |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -9561,11 +9568,12 @@ keyed as the quota's `spec.hard` is:
 | `count/clusters.postgresql.cnpg.io` | 3 | 10 | 1 | 2 |
 | `count/bucketclaims.objectstorage.k8s.io` | 5 | 20 | 2 | 5 |
 | `count/workloads.capabilities.holos.run` | 10 | 40 | 2 | 4 |
+| `count/agents.api.kagent.dev` | 10 | 40 | 2 | 4 |
 | `count/servicemonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/podmonitors.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 | `count/prometheusrules.monitoring.coreos.com` | 5 | 10 | 2 | 5 |
 
-The last six count objects, which no other limit does. An app on Agent
+The last seven count objects, which no other limit does. An app on Agent
 Substrate runs in `ate-workers`, so the number of `Workload` objects, times the
 most that one may ask for, is what bounds those. A `Cluster` that KRO makes behind a
 `Database` counts as one that a project makes. A preview's
