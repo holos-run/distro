@@ -11,6 +11,12 @@ spec:
     deletionPolicy: Orphan
     email: quay+hello-two@bank.internal
     name: hello-two
+    robots:
+        - name: image_signer
+          role: write
+          secrets:
+            - name: quay-hello-two
+              namespace: seabank-image-signer
     syncedTeams:
         - name: platformowners
           oidcGroup: /platform/owners
