@@ -15,6 +15,8 @@ components:
   - telemetry-reader
   - opentelemetry-gateway
   - prometheus-projects
+  - perses-operator
+  - perses
 projects:
   - name: Prometheus
     url: https://prometheus.io/
@@ -26,6 +28,8 @@ projects:
     url: https://opentelemetry.io/docs/collector/
   - name: VictoriaLogs
     url: https://docs.victoriametrics.com/victorialogs/
+  - name: Perses
+    url: https://perses.dev/
 vendors: []
 ---
 
@@ -41,8 +45,8 @@ With neither, it is listed in Alertmanager, and nobody is told.
 
 This part is for the platform team, and it is on where a cluster asks for it.
 One cluster of the maintainer runs it today.
-What is planned and does not work yet: dashboards and traces, and telling a project
-of the alerts of its own applications.
+What is planned and does not work yet: keeping traces, and telling a project of the
+alerts of its own applications.
 
 The platform also keeps the log of every container and of every app for 30 days,
 unless the cluster says otherwise. An app that sleeps when nobody uses it, and
@@ -67,6 +71,13 @@ Operator's `ServiceMonitor` and `PodMonitor`, and for rules with a
 memory and CPU, their restarts and crashes, their requests, and what they use of a
 model. Each project reads its own metrics alone, with the same `kubectl` command as
 its logs.
+
+Each project also has dashboards in the browser, with nothing to set up. One shows an
+app: its requests, its memory and CPU, its use of a model and its logs. Another shows the
+whole project, with its limits and its alerts. Everyone in the project may open them,
+also a viewer, who has no other way to the metrics. The logs stay for owners and
+editors. A team adds dashboards of its own as objects in Kubernetes, from Git if it
+likes. The platform team has a dashboard of the cluster.
 
 ## How Holos delivers it
 
@@ -105,6 +116,13 @@ traces of the projects' apps. It refuses a request without a token that was sign
 for it alone, deletes every field in which a sender names a project or an app, and
 then writes both from the token.
 It sends the metrics to the Prometheus of the projects, and no other program does.
+
+The dashboards are Perses, which people sign in to with the platform's own account. Perses
+holds no data and no right of its own. It passes each person's identity on to the program
+that answers `kubectl`, which asks Kubernetes and then adds the project's name to
+the query. So a person sees in the browser what they may read with a command, and
+nothing more. The platform makes the data sources, and a dashboard that brings one of its
+own is refused. The three dashboards are written in CUE with Perses' own library.
 
 ## Evidence
 

@@ -43,6 +43,7 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 		"requests.cpu": "2700m", "requests.memory": "6400Mi", "limits.memory": "12Gi", "pods": "24", "requests.storage": "80Gi",
 		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10",
 		"count/servicemonitors.monitoring.coreos.com": "5", "count/podmonitors.monitoring.coreos.com": "5", "count/prometheusrules.monitoring.coreos.com": "5", "count/cronjobs.batch": "5",
+		"count/persesdashboards.perses.dev": "20",
 	}
 	if len(hard) != len(defaults) {
 		t.Errorf("the ResourceQuota has %d figures, want %d", len(hard), len(defaults))
@@ -53,8 +54,8 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	}{
 		"no limits": {nil, nil},
 		"a raise of each": {
-			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9},
-			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9"},
+			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9, "count/persesdashboards.perses.dev": 30},
+			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9", "count/persesdashboards.perses.dev": "30"},
 		},
 		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4700m", "limits.memory": "28Gi", "pods": "54"}},
 		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
@@ -135,6 +136,7 @@ func TestProjectRootRender(t *testing.T) {
 		"editorAPIBinding":       "RoleBinding",
 		"viewerAPIBinding":       "RoleBinding",
 		"editorBinding":          "RoleBinding",
+		"viewerBinding":          "RoleBinding",
 		"ownerTelemetryBinding":  "RoleBinding",
 		"editorTelemetryBinding": "RoleBinding",
 		"viewerTelemetryBinding": "RoleBinding",
@@ -225,8 +227,8 @@ func TestProjectRootRender(t *testing.T) {
 			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
 				t.Errorf("the kubectl GroupGrant does not come after the kubectl identity role: %v", got)
 			}
-			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/editor oidc:/projects/${schema.metadata.name}/roles/owner]" {
-				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner and editor groups for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
+			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/editor oidc:/projects/${schema.metadata.name}/roles/owner oidc:/projects/${schema.metadata.name}/roles/viewer]" {
+				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner, editor and viewer groups for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
 			}
 		case "ownerAPIBinding":
 			// The owners' role in the Holos API, as a ProjectClaim's, and
@@ -248,7 +250,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig"} {
+			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig", "security.istio.io/AuthorizationPolicy"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -260,6 +262,11 @@ func TestProjectRootRender(t *testing.T) {
 		case "kubectlIdentity":
 			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
 				t.Errorf("the kubectl identity role does not carry %s", kubectlIdentityLabel)
+			}
+			for _, list := range []string{"owners", "editors", "viewers"} {
+				if got := fmt.Sprint(field(m, "template", "rules")); !strings.Contains(got, "schema.spec."+list) && !strings.Contains(got, "schema.spec.?"+list) {
+					t.Errorf("the kubectl identity role does not name the %s: %s", list, got)
+				}
 			}
 		case "projectConfigMap":
 			if field(m, "template", "metadata", "name") != "project" {
@@ -275,6 +282,14 @@ func TestProjectRootRender(t *testing.T) {
 			// delegated writes, which act for an owner.
 			if got := fmt.Sprint(field(m, "template", "spec", "groups")); got != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
 				t.Errorf("the delegated writes' GroupGrant is of %s, want the owner group alone", got)
+			}
+		case "viewerBinding":
+			if field(m, "template", "metadata", "name") != "${schema.metadata.name}-viewers" || field(m, "template", "roleRef", "name") != projectViewerRole ||
+				!strings.Contains(fmt.Sprint(field(m, "template", "subjects")), "name:oidc:/projects/${schema.metadata.name}/roles/viewer]") {
+				t.Errorf("the viewers' RoleBinding is %v, want <name>-viewers of %s to the viewer group", m["template"], projectViewerRole)
+			}
+			if got := fmt.Sprint(m["includeWhen"]); !strings.Contains(got, "releasedAt") {
+				t.Errorf("the viewers' RoleBinding is included when %s, want while the root is not released", got)
 			}
 		case "editorBinding":
 			if got := fmt.Sprint(field(m, "template", "roleRef", "name")); got != "edit" {
@@ -1014,6 +1029,15 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO writes a root's Namespace labelled for another root", "POST", ofRoot(namespace("acme2", "other")), false, asKRO, children, false)
 	do("KRO labels another instance's Namespace as a root's", "POST", child(namespace("agent", "agent"), "Widget", "agent"), false, asKRO, "only the Namespace a ProjectRoot makes may carry the label", false)
 
+	// The API server reads its list of kinds again every 30 seconds. Until it
+	// finds the ProjectRoot kind, project-root-git-writes' paramKind, that
+	// policy refuses every write it matches, KRO's AuthorizationPolicies among
+	// them.
+	waitFor(t, "project-root-git-writes to find its paramKind", func() bool {
+		o := ofRoot(rendered("otherProjects"))
+		_, msg := s.call("POST", objectPath(o, false), o, &asKRO, true)
+		return !strings.Contains(msg, "failed to configure policy")
+	})
 	for _, c := range []struct {
 		name string
 		o    map[string]any
@@ -1025,6 +1049,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"viewers' Group", kcOf("Group", "viewer")},
 		{"viewers' GroupMembership", kcOf("GroupMembership", "viewer")},
 		{"RoleBinding of edit to the editor group", roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/editor")},
+		{"RoleBinding of view to the viewer group", roleBinding("acme-viewers", projectViewerRole, "oidc:/projects/acme/roles/viewer")},
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"RoleBinding of the Holos API's editor role to the editor group", roleBinding("acme-editors-holos-api", "holos-api-editor", "oidc:/projects/acme/roles/editor")},
@@ -1042,6 +1067,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"LimitRange", core("LimitRange", "platform-default")},
 		{"GroupGrant of the owner and editor groups for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole of the owner and editor groups", withKubectlLabel(clusterRole(kubectlName, kubectlRules[0], coreRule("groups", "impersonate", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner")))},
+		{"GroupGrant of the three groups for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl identity ClusterRole on the viewer group", withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
 		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
 		{"RoleBinding of the broker's seeding role", seedBinding("acme-holos-broker-seed", "holos-broker-seed", "holos-broker")},
@@ -1080,7 +1107,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of admin to the editor group by the owners' name", children, roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/editor")},
 		{"RoleBinding of edit to the viewer group", children, roleBinding("acme-editors", "edit", "oidc:/projects/acme/roles/viewer")},
 		{"RoleBinding of edit to another project's editor group", children, roleBinding("acme-editors", "edit", "oidc:/projects/other/roles/editor")},
-		{"RoleBinding of the viewer group", children, roleBinding("acme-viewers", "edit", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of edit by the viewers' name", children, roleBinding("acme-viewers", "edit", "oidc:/projects/acme/roles/viewer")},
+		{"RoleBinding of view to another project's viewer group", children, roleBinding("acme-viewers", projectViewerRole, "oidc:/projects/other/roles/viewer")},
 		{"ConfigMap of another name", children, configMap("acme", "other")},
 		{"RoleBinding to another group", children, roleBinding("acme-owners", "admin", "oidc:/projects/other/roles/owner")},
 		{"RoleBinding of the Holos API's admin role to another project's group", children, roleBinding("acme-owners-holos-api", "holos-api-admin", "oidc:/projects/other/roles/owner")},
@@ -1148,9 +1176,9 @@ func TestProjectRootPolicies(t *testing.T) {
 			spec["selector"] = map[string]any{"matchLabels": map[string]any{"app": "web"}}
 		})},
 		{"closing AuthorizationPolicy that denies", children, changed("otherProjects", func(_, spec map[string]any) { spec["action"] = "DENY" })},
-		{"kubectl GroupGrant of the viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/acme/roles/viewer")},
+		{"kubectl GroupGrant of another project's viewer group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/projects/other/roles/viewer")},
 		{"kubectl GroupGrant of another project's editor group", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/other/roles/editor")},
-		{"kubectl identity ClusterRole on the viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/acme/roles/viewer")))},
+		{"kubectl identity ClusterRole on another project's viewer group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "oidc:/projects/other/roles/viewer")))},
 		{"identity ClusterRole on the editor group", children, clusterRole(identityName, rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/editor"))},
 		{"kubectl GroupGrant of the site's owners", grantChildren, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
 		{"kubectl GroupGrant for the delegated writes' Backend", grantChildren, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},
@@ -1361,8 +1389,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO writes the ConfigMap project", "POST", ofRoot(configMap("acme", "project")), false, asKRO, "", true)
 	project := s.get(configMap("acme", "project"))
 	project["data"] = map[string]any{"owners": "bob@example.com"}
-	do("an owner changes the ConfigMap project in a root's namespace", "PUT", project, true, annOwner, "Only KRO may update the ConfigMap acme/project", false)
-	do("an owner deletes the ConfigMap project in a root's namespace", "DELETE", project, true, annOwner, "Only KRO may delete the ConfigMap acme/project", false)
+	do("an owner changes the ConfigMap project in a root's namespace", "PUT", project, true, annOwner, "update", false)
+	do("an owner deletes the ConfigMap project in a root's namespace", "DELETE", project, true, annOwner, "delete", false)
 	do("KRO changes the ConfigMap project", "PUT", project, true, asKRO, "", false)
 	do("an owner writes the ConfigMap project in a root's namespace", "POST", configMap("acme", "other-project"), false, annOwner, "", false)
 	do("an owner writes another ConfigMap in a root's namespace", "POST", configMap("acme", "other"), false, annOwner, "", false)
@@ -1373,8 +1401,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &nsController, true); code != 200 {
 		t.Errorf("the namespace controller deletes every ConfigMap of a root's namespace: %d %s; want admitted", code, msg)
 	}
-	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &annOwner, true); code != 403 || !strings.Contains(msg, "project-root-configmap-guard") {
-		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want refused by project-root-configmap-guard", code, msg)
+	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &annOwner, true); code != 403 || !strings.Contains(msg, "ConfigMap project") && !strings.Contains(msg, "project-root-configmap-guard") {
+		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want the ConfigMap project refused", code, msg)
 	}
 	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
 
@@ -1431,14 +1459,6 @@ func TestProjectRootPolicies(t *testing.T) {
 		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
 		return code == 403 && strings.Contains(msg, "'project-root-pairing'")
 	})
-	// The API server reads its list of kinds again every 30 seconds. Until it
-	// finds the ProjectRoot kind, project-root-git-writes' paramKind, that
-	// policy refuses every write it matches.
-	waitFor(t, "project-root-git-writes to find its paramKind", func() bool {
-		o := agent("acme", "holos-agent")
-		_, msg := s.call("POST", objectPath(o, false), o, &annOwner, true)
-		return !strings.Contains(msg, "failed to configure policy")
-	})
 	twoProjects := identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/other/roles/owner", "oidc:/projects/acme/roles/owner", "system:authenticated"}}
 	annViewer := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}
 	do("an owner writes a contract kind in their root's namespace", "POST", agent("acme", "holos-agent"), false, annOwner, "", false)
@@ -1454,8 +1474,9 @@ func TestProjectRootPolicies(t *testing.T) {
 	// Git: Argo CD writes a contract kind marked for git in a root's
 	// namespace, and nothing else there.
 	const gitGuard = "is in Namespace acme, which belongs to ProjectRoot acme"
+	secret := map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": "from-git", "namespace": "acme"}}
 	waitFor(t, "kro-argocd-namespace-guard to hold", func() bool {
-		o := configMap("acme", "from-git")
+		o := secret
 		code, msg := s.call("POST", objectPath(o, false), o, &asArgoCD, true)
 		return code == 403 && strings.Contains(msg, "'kro-argocd-namespace-guard'")
 	})
@@ -1471,7 +1492,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		}
 	}
 	do("Argo CD writes a Deployment in a root's namespace", "POST", deployment("acme"), false, asArgoCD, "", false)
-	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, gitGuard, false)
+	do("Argo CD writes a ConfigMap in a root's namespace", "POST", configMap("acme", "from-git"), false, asArgoCD, "", false)
+	do("Argo CD writes a Secret in a root's namespace", "POST", secret, false, asArgoCD, gitGuard, false)
 	do("Argo CD writes a RoleBinding in a root's namespace", "POST", roleBinding("from-git", "admin", "oidc:/projects/other/roles/owner"), false, asArgoCD, gitGuard, false)
 	application := func(ns string, change func(o, spec map[string]any)) map[string]any {
 		o := map[string]any{

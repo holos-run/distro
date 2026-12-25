@@ -27,7 +27,8 @@ import (
 //     audience host, and that it is an actor's. A token that Substrate signs for a
 //     worker on an actor's behalf is refused. The project is the actor's atespace.
 //  4. It checks the project and the model against Git (Capabilities.models), refuses
-//     what it cannot read (ModelReads), masks the numbers in the prompt (ModelMasks),
+//     what it cannot read (ModelReads), asks whether the project has anything left of
+//     its budget for the day (ModelBudgets), masks the numbers in the prompt (ModelMasks),
 //     takes the token, the cookies and the placeholder off, puts the key on, and sends
 //     the request to the provider.
 //
@@ -161,6 +162,10 @@ AgentGateway: {
 					format: "json"
 					level:  "info,agent_llm=off"
 				}
+				// The prices in Git, for models that the gateway has no price for.
+				if ModelBudgets.enabled && len(ModelBudgets.catalog.providers) > 0 {
+					modelCatalog: [{inline: ModelBudgets.catalog}]
+				}
 				metrics: fields: add: {
 					for K, V in Fields {(strings.Replace(K, ".", "_", -1)): V}
 				}
@@ -176,6 +181,11 @@ AgentGateway: {
 						// Why a call was refused for what it holds, by the name of the
 						// reason. Empty when it was not.
 						"holos.refused": ModelReads.refused
+
+						// Whether the call was held to its project's budget for the day.
+						if ModelBudgets.enabled {
+							"holos.budget": ModelBudgets.counted
+						}
 					}
 					remove: ["error"]
 				}
@@ -233,6 +243,11 @@ AgentGateway: {
 						fillInterval:  "60s"
 						key:           Project
 					}]
+					// The budget for the day. It is asked after the limits for a minute.
+					if ModelBudgets.enabled {
+						remoteRateLimit: ModelBudgets.#Limit & {#project: Project}
+					}
+
 					// The refusals come after the masks, whose results the log finds by
 					// their place.
 					guardrails: request: list.Concat([ModelMasks.guards, ModelReads.guards])

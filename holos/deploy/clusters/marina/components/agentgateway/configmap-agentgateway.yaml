@@ -20,6 +20,7 @@ data:
               holos.project: coalesce(jwt["actor.ate.dev"].atespace, "")
               client.service.name: 'coalesce(extauthz.name, jwt["actor.ate.dev"].actorName.startsWith("workload-") ? (jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? jwt["actor.ate.dev"].actorName : jwt["actor.ate.dev"].actorName.stripPrefix("workload-")) : "", "")'
               holos.refused: 'default(guardrails[4].action == "reject", false) ? "unknown" : default(guardrails[5].action == "reject", false) ? "provider-tools" : default(guardrails[6].action == "reject", false) ? "files" : ""'
+              holos.budget: 'default(response.headers["x-holos-budget-left"], "") != "" ? (response.code == 429 ? "spent" : "counted") : (default(llm.requestModel, "") != "" && response.code == 200 ? "not counted" : "")'
             remove:
               - error
           http:
@@ -43,6 +44,19 @@ data:
                   policies:
                     http:
                       requestTimeout: 2000ms
+            remoteRateLimit:
+              host: model-budgets.model-budgets.svc.cluster.local:8080
+              domain: models
+              failureMode: failOpen
+              policies:
+                http:
+                  requestTimeout: 300ms
+              descriptors:
+                - type: tokens
+                  cost: uint(llm.cost.total * 100000.0 + 0.9999)
+                  entries:
+                    - key: project
+                      value: jwt["actor.ate.dev"].atespace
             jwtAuth:
               mode: strict
               location:

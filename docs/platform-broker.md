@@ -227,6 +227,7 @@ cluster: monitoring.coreos.com/podmonitors list
 cluster: monitoring.coreos.com/prometheusrules list
 cluster: monitoring.coreos.com/servicemonitors list
 cluster: namespaces get,patch
+cluster: perses.dev/persesdashboards list
 cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: postgresql.cnpg.io/clusters get,list,watch
 cluster: postgresql.cnpg.io/clusters list
@@ -250,7 +251,7 @@ Admission policies hold five of these to less than RBAC can say:
 
 | Right | Held to |
 |---|---|
-| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
+| Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
 | Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |
@@ -259,8 +260,8 @@ Admission policies hold five of these to less than RBAC can say:
 The `deny-all` line is a right of every account on the cluster, and approves
 nothing. The two `staticsites` lines come from the capability `static-sites`, the
 four of `postgresql.cnpg.io` from `postgres`, the three of
-`monitoring.coreos.com` from `telemetry`, and the two `maintenancewindows` lines
-from the [example](your-own-capability.md) of a capability of your own. A line
+`monitoring.coreos.com` and the one of `perses.dev` from `telemetry`, and the two
+`maintenancewindows` lines from the [example](your-own-capability.md) of a capability of your own. A line
 with `list` alone is there for each kind that a capability offers, so that the
 broker can [count its objects](#how-many-objects-each-project-made). The other
 is there for each kind that a capability [lists in the console](#what-a-project-made). The `holos-api`
@@ -525,7 +526,7 @@ email.
 |---|---|
 | Owner | `admin` in the project's namespace with `kubectl`, and the writes the console makes for them |
 | Editor | `edit` in the project's namespace with `kubectl` |
-| Viewer | Opens the project's sites. No access with `kubectl`. |
+| Viewer | Opens the project's sites. `view` in the project's namespace with `kubectl`, on a cluster that pins `holosAuthenticator.viewers`: it reads the logs too, and no Secret. No access with `kubectl` on any other cluster. |
 
 On a cluster that runs the Holos API, each role also has its rank in the API:
 admin, editor or viewer of the project's objects.

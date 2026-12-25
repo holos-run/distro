@@ -20,6 +20,19 @@ pins: marina: {
 		digest:  "sha256:add27207e433d4dbab008ed195335b1b972acbce20ac29070f80283a69a77856"
 	}
 
+	modelBudgets: {
+		version: "f4b85be"
+		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		ratelimit: {
+			version: "2dcfc283"
+			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
+		}
+		valkey: {
+			version: "8.1.13-alpine"
+			digest:  "sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f"
+		}
+	}
+
 	argocd: {
 		chart:   "10.11.7"
 		version: "v3.5.7"
@@ -141,6 +154,7 @@ pins: marina: {
 		version:         "0.26.0"
 		digest:          "sha256:6dae0c76c1a120e11c93bd9312da27d4bdafee575a4a274cd5cccd15806a4aca"
 		groupGrantsOnly: true
+		viewers:         true
 	}
 
 	holosController: {
@@ -337,8 +351,8 @@ pins: marina: {
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
-			version: "b0b2267"
-			digest:  "sha256:81c07614c450d126c045cb68e89012e9e5b93d9adb97e8609f37639ef00e30e8"
+			version: "73efc4f"
+			digest:  "sha256:f4a9fe0fb7dcd9bd475791a89d62b55a3590865bb437d227f13db57cd3f8fd82"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
@@ -543,8 +557,17 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "5919f42"
-		digest:  "sha256:72d678cb4128265792bf8da96f402b08397270e62894bda079537bd2eb817405"
+		version: "dfb8659"
+		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+	}
+
+	perses: {
+		version: "0.55.2"
+		digest:  "sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d"
+		operator: {
+			version: "0.6.1"
+			digest:  "sha256:eacf3b8a2d0a03c93569aee3b711a11618e192ff7afacdcddf2c391ba49f8909"
+		}
 	}
 
 	temporalWorkerController: {

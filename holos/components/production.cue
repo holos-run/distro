@@ -52,6 +52,10 @@ Production: {
 		// platform is a kind that only the platform writes.
 		platform: bool | *false
 		harmless?: {field: [...string], value: int}
+		// names are the objects of the kind that the platform or Kubernetes writes in
+		// every project, with nothing on them that says so. One that ends with a star
+		// stands for each name that begins with the rest of it.
+		names?: [...string]
 		_key: KEY & "\(group)/\(resource)"
 	}
 	for G, KINDS in {
@@ -69,12 +73,35 @@ Production: {
 		"api.kagent.dev": {agents: "Agent", agenttemplates: "AgentTemplate", harnesses: "Harness", modelconfigs: "ModelConfig"}
 		"toolhive.stacklok.dev": {mcpservers: "MCPServer", mcpremoteproxies: "MCPRemoteProxy", virtualmcpservers: "VirtualMCPServer", embeddingservers: "EmbeddingServer"}
 		"monitoring.coreos.com": {servicemonitors: "ServiceMonitor", podmonitors: "PodMonitor", prometheusrules: "PrometheusRule"}
+		"perses.dev": persesdashboards:         "PersesDashboard"
 		"console.holos.run": holosagents:       "HolosAgent"
 		"workspaces.holos.run": onyxworkspaces: "OnyxWorkspace"
 		"policies.kyverno.io": {namespacedmutatingpolicies: "NamespacedMutatingPolicy", namespacedgeneratingpolicies: "NamespacedGeneratingPolicy", namespaceddeletingpolicies: "NamespacedDeletingPolicy"}
 		"kyverno.io": {policies: "Policy", cleanuppolicies: "CleanupPolicy"}
 	} for R, KIND in KINDS {
 		kinds: "\(G)/\(R)": {group: G, resource: R, kind: KIND}
+	}
+
+	// What an app is made of beside its pods. Git may not have the objects of these
+	// names (ProjectRoot.git.platformNames).
+	for KIND, R in {ConfigMap: "configmaps", Service: "services", ServiceAccount: "serviceaccounts"} {
+		kinds: "/\(R)": {
+			group:    ""
+			resource: R
+			kind:     KIND
+			if ProjectRoot.git.platformNames[KIND] != _|_ {names: ProjectRoot.git.platformNames[KIND]}
+		}
+	}
+
+	// Who may call the project's services. KRO writes the platform's own for a project of
+	// the console, and capabilities-access for each, and Git has neither.
+	if AccessRules.enabled {
+		kinds: "\(AccessRules.group)/\(AccessRules.resource)": {
+			group:    AccessRules.group
+			resource: AccessRules.resource
+			kind:     "AuthorizationPolicy"
+			names:    AccessRules.names
+		}
 	}
 
 	// The pool that a kit gives the project's agents.
@@ -104,6 +131,7 @@ Production: {
 			kind:  K.kind
 			if K.platform {platform: true}
 			if K.harmless != _|_ {harmless: K.harmless}
+			if K.names != _|_ {names: K.names}
 		}]
 	}
 }

@@ -65,6 +65,9 @@ import (
 //     and runs its rules. None reaches past the project, and what may be in one is
 //     held by the rules of the capability telemetry (components/prometheus-projects),
 //     which hold Argo CD too.
+//   - PersesDashboard, a dashboard of the project's own telemetry (Perses,
+//     components/perses.cue), held by the rules of the same capability. It names no
+//     data source, so it shows a person what they may read anyway.
 //   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
 //     on it. The rules of the capability postgres say what a claim may write in
 //     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
@@ -76,6 +79,11 @@ import (
 //     model it uses. The rules of the capabilities agents
 //     (components/kagent/agents.cue) and model-access (ModelConfigs,
 //     components/modelconfigs.cue) hold them in the same way.
+//   - Istio's AuthorizationPolicy, by which a claim lets an app of another project or
+//     a block of addresses in at one of its Services. The rules of the capability
+//     access-rules (components/ingress-gateway/access-rules.cue) hold it to the
+//     project's waypoint, so it opens nothing around the proxy that the claim's
+//     route puts in front of its workloads.
 //
 // capability is for a kind that is safe only with the rules of a capability. The
 // AppProject of a claim has it where the cluster offers that capability, and on
@@ -84,10 +92,8 @@ import (
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds
 // a claim's secrets. Role and RoleBinding, since the claim's RBAC is the
-// platform's. Istio's AuthorizationPolicy and RequestAuthentication: an ALLOW
-// policy of the owner's would open the claim's workloads around the proxy the
-// claim's route puts in front of them, and a RequestAuthentication's jwksUri
-// makes istiod fetch any URL. Every kind of the Gateway API and of Istio's
+// platform's. Istio's RequestAuthentication, whose jwksUri makes istiod fetch
+// any URL, and its PeerAuthentication. Every kind of the Gateway API and of Istio's
 // networking, extensions and telemetry groups, and Ingress: the platform
 // renders a claim's route, and a route on the shared listener could take
 // another's hostname. Substrate's WorkerPool, whose workers run privileged.
@@ -112,6 +118,7 @@ import (
 	ServiceMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PodMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PrometheusRule: {group: "monitoring.coreos.com", capability: "telemetry"}
+	PersesDashboard: {group: "perses.dev", capability: "telemetry"}
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
 	WorkerDeployment: {group: "temporal.io", capability: "temporal"}
@@ -119,6 +126,7 @@ import (
 	AgentTemplate: {group: "api.kagent.dev", capability: "agents"}
 	Harness: {group: "api.kagent.dev", capability: "agents"}
 	ModelConfig: {group: "api.kagent.dev", capability: "model-access"}
+	AuthorizationPolicy: {group: "security.istio.io", capability: "access-rules"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
@@ -144,9 +152,17 @@ import (
 		project:              "it is the platform's, which describes the claim"
 		"kube-root-ca.crt":   "Kubernetes writes it in every namespace"
 		"istio-ca-root-cert": "istiod writes it in every namespace"
+		"istio-ca-crl":       "istiod writes it in every namespace"
 		(PrivateCA.bundle):   "trust-manager writes the private root under that name in every namespace"
+		// OutsideHosts.name, of components/outside-hosts.cue.
+		"outside-hosts": "the platform writes the hosts outside the cluster that the project may reach there"
+		// The metrics of a Postgres server.
+		"cnpg-default-monitoring": "CloudNativePG writes it in every namespace with a Cluster"
 	}
-	ServiceAccount: default: "Kubernetes makes it in every namespace"
+	ServiceAccount: {
+		default:   "Kubernetes makes it in every namespace"
+		ateworker: "Substrate makes it in every namespace with a WorkerPool"
+	}
 }
 
 // #MeshOptOuts are the labels and annotations a claim's pod template may not
@@ -233,7 +249,7 @@ import (
 		}
 	}
 	groups: {
-		"security.istio.io":         "an owner's AuthorizationPolicy could open the claim's workloads around the proxy in front of them, and a RequestAuthentication's jwksUri makes istiod fetch any URL"
+		"security.istio.io":         "a RequestAuthentication's jwksUri makes istiod fetch any URL, and a PeerAuthentication could let callers in with no identity"
 		"gateway.networking.k8s.io": "the platform renders a claim's route"
 		"networking.istio.io":       "the platform renders a claim's route, and Istio's networking kinds reach beyond the namespace"
 		"extensions.istio.io":       "it runs code in the mesh's proxies"

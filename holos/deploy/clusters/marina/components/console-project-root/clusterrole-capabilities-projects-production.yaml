@@ -39,8 +39,11 @@ rules:
     - apiGroups:
         - ""
       resources:
+        - configmaps
         - pods
         - replicationcontrollers
+        - serviceaccounts
+        - services
       verbs:
         - list
     - apiGroups:
@@ -115,6 +118,12 @@ rules:
       verbs:
         - list
     - apiGroups:
+        - perses.dev
+      resources:
+        - persesdashboards
+      verbs:
+        - list
+    - apiGroups:
         - console.holos.run
       resources:
         - holosagents
@@ -139,5 +148,11 @@ rules:
       resources:
         - cleanuppolicies
         - policies
+      verbs:
+        - list
+    - apiGroups:
+        - security.istio.io
+      resources:
+        - authorizationpolicies
       verbs:
         - list

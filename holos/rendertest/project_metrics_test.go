@@ -232,7 +232,7 @@ func TestProjectMetrics(t *testing.T) {
 	for _, o := range objects {
 		// The kinds' own rules, whose names have the group in them. The one of the
 		// capability needs the Capability (TestCapabilityAdmission).
-		if strings.HasPrefix(tstr(o["kind"]), "ValidatingAdmissionPolicy") && strings.Contains(tstr(meta(o)["name"]), ".") {
+		if strings.HasPrefix(tstr(o["kind"]), "ValidatingAdmissionPolicy") && strings.HasSuffix(tstr(meta(o)["name"]), ".monitoring.coreos.com") {
 			s.create(o)
 			rules++
 		}

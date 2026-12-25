@@ -379,8 +379,10 @@ func TestClusterVariants(t *testing.T) {
 }
 
 // vetEverything is cue vet over every instance of the module, as render.sh's
-// cue vet ./... is, to run in a copy of it (module). The copy's directories are
-// links, which ./... does not follow, so the instances are named one by one:
+// vet.sh is, to run in a copy of it (module). vet.sh runs it, since one cue vet
+// of them all uses over 6 GiB, and two tests at once took a runner of 16 GiB
+// down with them. The copy's directories are
+// links, which vet.sh does not follow, so the instances are named one by one:
 // each directory of the module with a CUE file git tracks, but cue.mod.
 func vetEverything(t *testing.T) []string {
 	t.Helper()
@@ -389,7 +391,7 @@ func vetEverything(t *testing.T) []string {
 		t.Fatalf("git ls-files: %v:\n%s", err, out)
 	}
 	seen := map[string]bool{}
-	args := []string{"cue", "vet"}
+	args := []string{"bash", "vet.sh"}
 	for _, file := range strings.Fields(out) {
 		d := filepath.Dir(file)
 		if d == "cue.mod" || strings.HasPrefix(d, "cue.mod/") || seen[d] {

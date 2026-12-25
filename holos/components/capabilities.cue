@@ -38,8 +38,9 @@ Capabilities: {
 	// the program that makes Temporal namespaces (capabilities-temporal.cue),
 	// that of the program that runs the projects' workers (the same file),
 	// that of the one that opens the hosts outside the cluster
-	// (outside-hosts-network.cue), and that of the one that holds the callers
-	// of projects (project-access.cue).
+	// (outside-hosts-network.cue), that of the one that holds the callers
+	// of projects (project-access.cue), and that of the one that says why a
+	// budget refuses (ModelBudgets).
 	let Connect = repositories
 	let Kits = Capabilities.projects
 	let Namespaces = Capabilities.temporal
@@ -70,7 +71,7 @@ Capabilities: {
 			// Nothing runs it yet.
 			access: "capabilities-access"
 			// The program that stands before the count of the projects' daily budgets for
-			// models, and gives the words of a refusal. Nothing runs it yet.
+			// models, and gives the words of a refusal.
 			budgets: "model-budgets"
 			// The program that holds who may call a project, and from where
 			// (project-access.cue).
@@ -96,6 +97,9 @@ Capabilities: {
 			}
 			if rendered && CallerLookup.enabled {
 				callers: CallerLookup.namespace
+			}
+			if rendered && ModelBudgets.enabled {
+				budgets: ModelBudgets.namespace
 			}
 			if rendered && Namespaces.enabled {
 				temporal:        Namespaces.namespace

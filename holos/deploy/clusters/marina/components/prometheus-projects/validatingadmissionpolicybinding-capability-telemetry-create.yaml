@@ -38,6 +38,15 @@ spec:
               resources:
                 - prometheusrules
               scope: Namespaced
+            - apiGroups:
+                - perses.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - persesdashboards
+              scope: Namespaced
     paramRef:
         name: telemetry
         namespace: holos-api

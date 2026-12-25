@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: perses
+    namespace: perses
+spec:
+    groups:
+        - name: perses
+          rules:
+            - alert: DashboardsDown
+              annotations:
+                description: Perses has not answered for 10 minutes. A project still reads its logs and metrics with kubectl.
+                summary: The dashboards of the projects do not answer.
+              expr: absent(up{job="perses/perses"} == 1)
+              for: 10m
+              labels:
+                severity: warning

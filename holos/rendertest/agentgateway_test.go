@@ -51,6 +51,8 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //   - the provider gets the key, and neither the token, the placeholder nor a
 //     cookie;
 //   - a project that is over its limit gets 429, and another does not;
+//   - it asks model-budgets before a call and tells it the cost after, passes its refusal
+//     on, and lets a call go on without it when that is slow or down (checkBudget);
 //   - its log, its metrics and its spans name the project and the Workload or the agent
 //     that called, never a session of an agent, and have no text of a prompt or an answer;
 //   - it asks caller-lookup for a name that the token does not have, and a call goes on
@@ -117,6 +119,9 @@ type gatewayConfig struct {
 					Host string `yaml:"host"`
 				} `yaml:"conditional"`
 			} `yaml:"extAuthz"`
+			RemoteRateLimit struct {
+				Host string `yaml:"host"`
+			} `yaml:"remoteRateLimit"`
 			LocalRateLimit []struct {
 				Type      string `yaml:"type"`
 				MaxTokens int    `yaml:"maxTokens"`
@@ -262,6 +267,7 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 	attributes := maps.Clone(c.FrontendPolicies.AccessLog.Add)
 	delete(attributes, "holos.masked") // the log's alone
 	delete(attributes, "holos.refused")
+	delete(attributes, "holos.budget")
 	tracing, err := json.Marshal(map[string]any{
 		"host": fmt.Sprintf("%s:%d", host, tl.Addr().(*net.TCPAddr).Port), "protocol": "http",
 		"randomSampling": "true", "attributes": attributes,
@@ -280,15 +286,22 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 	if len(asks) != 1 {
 		t.Fatalf("the gateway asks %d services for the names of its callers, want 1", len(asks))
 	}
-	ll, err := net.Listen("tcp", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
+	// The test's own model-budgets.
+	budget := &fakeBudget{}
+	if c.LLM.Policies.RemoteRateLimit.Host == "" {
+		t.Fatal("the gateway asks nobody for the budget of a project")
 	}
-	lookups := &http.Server{Handler: lookup, Protocols: new(http.Protocols)}
-	lookups.Protocols.SetUnencryptedHTTP2(true)
-	go lookups.Serve(ll)
-	defer lookups.Close()
-	config = strings.Replace(config, asks[0].Host, fmt.Sprintf("%s:%d", host, ll.Addr().(*net.TCPAddr).Port), 1)
+	for at, h := range map[string]http.Handler{asks[0].Host: lookup, c.LLM.Policies.RemoteRateLimit.Host: budget} {
+		l, err := net.Listen("tcp", "0.0.0.0:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &http.Server{Handler: h, Protocols: new(http.Protocols)}
+		s.Protocols.SetUnencryptedHTTP2(true)
+		go s.Serve(l)
+		defer s.Close()
+		config = strings.Replace(config, at, fmt.Sprintf("%s:%d", host, l.Addr().(*net.TCPAddr).Port), 1)
+	}
 
 	// The rendered configuration, with those in place.
 	config = strings.Replace(config, auth.JWKS.URL, base+"/jwks", 1)
@@ -602,6 +615,23 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 			t.Fatalf("a prompt with numbers: %d %s", res.StatusCode, text)
 		}
 		return string(<-bodies)
+	})
+
+	checkBudget(t, id, project, budget, func() (int, string, http.Header) {
+		body := fmt.Sprintf(`{"model":%q,"max_tokens":1,"messages":[{"role":"user","content":"canary-prompt"}]}`, model.Name)
+		req, err := http.NewRequest("POST", url+messages, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("content-type", "application/json")
+		req.Header.Set("x-holos-actor", good)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		text, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(text), res.Header
 	})
 
 	var codes []int
@@ -1127,6 +1157,135 @@ func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, 
 	if bytes.Contains(sent, []byte("\x0a\x05error")) {
 		t.Error("a span has the attribute error, which can quote a prompt")
 	}
+}
+
+// checkBudget calls the gateway, by ask, as an actor of the project, and checks what it
+// asks of model-budgets, and what it makes of the answers.
+func checkBudget(t *testing.T, id, project string, budget *fakeBudget, ask func() (int, string, http.Header)) {
+	t.Helper()
+	const header = "x-holos-budget-left" // ModelBudgets.header
+	questions := func(n int) []string {
+		t.Helper()
+		var asked []string
+		for start := time.Now(); time.Since(start) < 5*time.Second; time.Sleep(50 * time.Millisecond) {
+			if asked = budget.questions(); len(asked) >= n {
+				break
+			}
+		}
+		return asked
+	}
+	budget.answer(nil, false)
+	if code, text, h := ask(); code != 200 || h.Get(header) != "1.00" {
+		t.Errorf("a call with budget left: %d %s, %q", code, text, h.Get(header))
+	}
+	// The cost of two tokens is less than a unit, and counts as one.
+	if got, want := questions(2), []string{project + " +0", project + " +1"}; !slices.Equal(got, want) {
+		t.Errorf("the gateway asked %q, want %q", got, want)
+	}
+
+	budget.answer(nil, true)
+	if code, text, h := ask(); code != 429 || text != "spent" || h.Get(header) != "0.00" {
+		t.Errorf("a call with a spent budget: %d %s, %q", code, text, h.Get(header))
+	}
+	time.Sleep(200 * time.Millisecond)
+	if got, want := budget.questions(), []string{project + " +0"}; !slices.Equal(got, want) {
+		t.Errorf("a refused call: the gateway asked %q, want %q", got, want)
+	}
+
+	budget.answer(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, false)
+	start := time.Now()
+	if code, text, _ := ask(); code != 200 || time.Since(start) > time.Second {
+		t.Errorf("a call while model-budgets is slow: %d %s after %s", code, text, time.Since(start))
+	}
+	budget.answer(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, false)
+	if code, text, _ := ask(); code != 200 {
+		t.Errorf("a call while model-budgets is down: %d %s", code, text)
+	}
+	budget.answer(nil, false)
+
+	want := []string{"counted", "spent", "not counted", "not counted"}
+	var logged []string
+	for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(200 * time.Millisecond) {
+		out, err := exec.Command("docker", "logs", id).CombinedOutput()
+		if err != nil {
+			t.Fatal(err)
+		}
+		logged = nil
+		for line := range strings.Lines(string(out)) {
+			var r map[string]any
+			if json.Unmarshal([]byte(line), &r) == nil && r["holos.budget"] != nil {
+				logged = append(logged, fmt.Sprint(r["holos.budget"]))
+			}
+		}
+		if n := len(logged); n >= len(want) && slices.Equal(logged[n-len(want):], want) {
+			return
+		}
+	}
+	t.Errorf("the log says %q of the budget, want %q last", logged, want)
+}
+
+// fakeBudget takes the place of model-budgets (components/model-budgets): Envoy's rate
+// limit service, over gRPC, which lets every call through until spent is set. The program
+// itself is tested in holos-run/capabilities.
+type fakeBudget struct {
+	mu     sync.Mutex
+	asked  []string
+	spent  bool
+	broken http.HandlerFunc
+}
+
+// answer forgets the questions, and answers by h until it is nil.
+func (f *fakeBudget) answer(h http.HandlerFunc, spent bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked, f.broken, f.spent = nil, h, spent
+}
+
+// questions are the projects that were asked for, each with the units that were added.
+func (f *fakeBudget) questions() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.asked)
+}
+
+// budgetQuestion is a RateLimitRequest with one descriptor for a project, whose last
+// field is hits_addend, of less than 128 units. None at all is 0.
+var budgetQuestion = regexp.MustCompile(`(?s)\x0a\x07project\x12.([a-z0-9-]+)\x1a(?:\x00|\x02\x08(.))$`)
+
+func (f *fakeBudget) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	broken, spent := f.broken, f.spent
+	f.mu.Unlock()
+	if broken != nil {
+		broken(w, r)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	question := fmt.Sprintf("%q", body)
+	if m := budgetQuestion.FindSubmatch(body); m != nil {
+		units := byte(0)
+		if len(m[2]) == 1 {
+			units = m[2][0]
+		}
+		question = fmt.Sprintf("%s +%d", m[1], units)
+	}
+	f.mu.Lock()
+	f.asked = append(f.asked, question)
+	f.mu.Unlock()
+
+	field := func(n byte, v ...byte) []byte { return append([]byte{n<<3 | 2, byte(len(v))}, v...) }
+	left := func(dollars string) []byte {
+		return field(3, slices.Concat(field(1, []byte("x-holos-budget-left")...), field(2, []byte(dollars)...))...)
+	}
+	// RateLimitResponse: overall_code, response_headers_to_add and raw_body.
+	answer := append([]byte{1 << 3, 1}, left("1.00")...)
+	if spent {
+		answer = slices.Concat([]byte{1 << 3, 2}, left("0.00"), field(5, []byte("spent")...))
+	}
+	w.Header().Set("content-type", "application/grpc")
+	w.Header().Set("trailer", "grpc-status")
+	w.Write(append([]byte{0, 0, 0, 0, byte(len(answer))}, answer...))
+	w.Header().Set("grpc-status", "0")
 }
 
 // fakeLookup takes the place of caller-lookup (components/caller-lookup): Envoy's

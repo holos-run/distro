@@ -1,0 +1,1143 @@
+{
+    "display": {
+        "name": "Platform",
+        "description": "The cluster, for the platform's owners: its nodes, its API server, its volumes, Agent Substrate and what each project uses."
+    },
+    "variables": [],
+    "panels": {
+        "0_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Nodes not ready",
+                    "description": "Nodes whose Ready condition is not true."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 1,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "count(kube_node_info) - sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Alerts",
+                    "description": "Warnings and critical alerts that fire now."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 1,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "count(ALERTS{alertstate=\"firing\",severity=~\"warning|critical\"}) or vector(0)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_2": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Targets down",
+                    "description": "What Prometheus scrapes and cannot reach."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 1,
+                                    "color": "#b26a00"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "count(up == 0) or vector(0)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_3": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "CPU",
+                    "description": "Of all the nodes together."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "percent-decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 0.7,
+                                    "color": "#b26a00"
+                                },
+                                {
+                                    "value": 0.9,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_4": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Memory",
+                    "description": "Of all the nodes together."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "percent-decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 0.8,
+                                    "color": "#b26a00"
+                                },
+                                {
+                                    "value": 0.9,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "0_5": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Databases down",
+                    "description": "Instances of the platform's own Postgres databases that do not answer."
+                },
+                "plugin": {
+                    "kind": "StatChart",
+                    "spec": {
+                        "calculation": "last-number",
+                        "format": {
+                            "unit": "decimal",
+                            "decimalPlaces": 0
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "defaultColor": "#2e7d32",
+                            "steps": [
+                                {
+                                    "value": 1,
+                                    "color": "#c62828"
+                                }
+                            ]
+                        },
+                        "legendMode": "off"
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "count(cnpg_collector_up == 0) or vector(0)"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "1_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Alerts",
+                    "description": "Every warning and critical alert that waits or fires."
+                },
+                "plugin": {
+                    "kind": "Table",
+                    "spec": {
+                        "density": "compact",
+                        "defaultColumnHidden": true,
+                        "enableSorting": true,
+                        "pagination": true,
+                        "columnSettings": [
+                            {
+                                "name": "alertname",
+                                "header": "Alert"
+                            },
+                            {
+                                "name": "namespace",
+                                "header": "Namespace"
+                            },
+                            {
+                                "name": "severity",
+                                "header": "Severity",
+                                "width": 110
+                            },
+                            {
+                                "name": "alertstate",
+                                "header": "State",
+                                "width": 110
+                            }
+                        ]
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "max by (alertname, severity, alertstate, namespace) (ALERTS{severity=~\"warning|critical\"})",
+                                    "instant": true
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "1_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Restarts in the last 24 hours",
+                    "description": "The containers that restarted the most."
+                },
+                "plugin": {
+                    "kind": "Table",
+                    "spec": {
+                        "density": "compact",
+                        "defaultColumnHidden": true,
+                        "enableSorting": true,
+                        "pagination": true,
+                        "columnSettings": [
+                            {
+                                "name": "namespace",
+                                "header": "Namespace"
+                            },
+                            {
+                                "name": "pod",
+                                "header": "Pod"
+                            },
+                            {
+                                "name": "container",
+                                "header": "Container"
+                            },
+                            {
+                                "name": "value",
+                                "header": "Restarts",
+                                "format": {
+                                    "unit": "decimal",
+                                    "decimalPlaces": 0
+                                },
+                                "align": "right",
+                                "sort": "desc",
+                                "width": 110
+                            }
+                        ]
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "topk(15, sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5)",
+                                    "instant": true
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "2_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "CPU by node",
+                    "description": "How much of each node's CPU is used."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "bottom",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "percent-decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0,
+                            "max": 1
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "1 - avg by (nodename) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]) * on (namespace, pod) group_left (nodename) node_uname_info)",
+                                    "seriesNameFormat": "{{nodename}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "2_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Memory by node",
+                    "description": "How much of each node's memory is used."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "bottom",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "percent-decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0,
+                            "max": 1
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "max by (nodename) ((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on (namespace, pod) group_left (nodename) node_uname_info)",
+                                    "seriesNameFormat": "{{nodename}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "2_2": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Disk by node",
+                    "description": "How full the disk is that holds images, logs and local volumes."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "bottom",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "percent-decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0,
+                            "max": 1
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "max by (nodename) ((1 - node_filesystem_avail_bytes{mountpoint=\"/var\"} / node_filesystem_size_bytes{mountpoint=\"/var\"}) * on (namespace, pod) group_left (nodename) node_uname_info)",
+                                    "seriesNameFormat": "{{nodename}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "3_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Requests each second by answer",
+                    "description": "The answers of the API server, by the class of their code."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 2
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (class) (label_replace(rate(apiserver_request_total[$__rate_interval]), \"class\", \"${1}xx\", \"code\", \"([0-9]).*\"))",
+                                    "seriesNameFormat": "{{class}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "3_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Slowest 1% of requests",
+                    "description": "By verb, without the requests that stay open."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "seconds",
+                                "decimalPlaces": 3
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "histogram_quantile(0.99, sum by (le, verb) (rate(apiserver_request_sli_duration_seconds_bucket{verb!~\"CONNECT|WATCH\"}[$__rate_interval]))) >= 0",
+                                    "seriesNameFormat": "{{verb}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "4_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "CPU by namespace",
+                    "description": "In cores, of the ten namespaces that use the most."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 2
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "topk(10, sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval])))",
+                                    "seriesNameFormat": "{{namespace}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "4_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Memory by namespace",
+                    "description": "Of the ten namespaces that use the most."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "bytes",
+                                "decimalPlaces": 1
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "topk(10, sum by (namespace) (container_memory_working_set_bytes{container!=\"\"}))",
+                                    "seriesNameFormat": "{{namespace}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "4_2": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Projects close to a limit",
+                    "description": "The limits that are used the most."
+                },
+                "plugin": {
+                    "kind": "Table",
+                    "spec": {
+                        "density": "compact",
+                        "defaultColumnHidden": true,
+                        "enableSorting": true,
+                        "pagination": true,
+                        "columnSettings": [
+                            {
+                                "name": "namespace",
+                                "header": "Project"
+                            },
+                            {
+                                "name": "resource",
+                                "header": "Limit"
+                            },
+                            {
+                                "name": "value",
+                                "header": "Used",
+                                "format": {
+                                    "unit": "percent-decimal",
+                                    "decimalPlaces": 0
+                                },
+                                "align": "right",
+                                "sort": "desc",
+                                "width": 110
+                            }
+                        ]
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "topk(20, max by (namespace, resource) (kube_resourcequota{type=\"used\"}) / (max by (namespace, resource) (kube_resourcequota{type=\"hard\"}) > 0))",
+                                    "instant": true
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "4_3": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Fullest volumes",
+                    "description": "Of the volumes that a pod mounts."
+                },
+                "plugin": {
+                    "kind": "Table",
+                    "spec": {
+                        "density": "compact",
+                        "defaultColumnHidden": true,
+                        "enableSorting": true,
+                        "pagination": true,
+                        "columnSettings": [
+                            {
+                                "name": "namespace",
+                                "header": "Namespace"
+                            },
+                            {
+                                "name": "persistentvolumeclaim",
+                                "header": "Volume"
+                            },
+                            {
+                                "name": "value",
+                                "header": "Full",
+                                "format": {
+                                    "unit": "percent-decimal",
+                                    "decimalPlaces": 0
+                                },
+                                "align": "right",
+                                "sort": "desc",
+                                "width": 110
+                            }
+                        ]
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "topk(20, max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes))",
+                                    "instant": true
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "5_0": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Workers",
+                    "description": "The workers of each pool that are ready."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "max by (ate_workerpool_namespace, ate_workerpool_name) (ate_workerpool_ready_workers)",
+                                    "seriesNameFormat": "{{ate_workerpool_namespace}}/{{ate_workerpool_name}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "5_1": {
+            "kind": "Panel",
+            "spec": {
+                "display": {
+                    "name": "Room for apps",
+                    "description": "How much of each pool's room for awake apps is taken."
+                },
+                "plugin": {
+                    "kind": "TimeSeriesChart",
+                    "spec": {
+                        "legend": {
+                            "position": "right",
+                            "mode": "list",
+                            "size": "small"
+                        },
+                        "yAxis": {
+                            "format": {
+                                "unit": "percent-decimal",
+                                "decimalPlaces": 0
+                            },
+                            "min": 0,
+                            "max": 1
+                        },
+                        "visual": {
+                            "display": "line",
+                            "lineWidth": 1.5,
+                            "areaOpacity": 0,
+                            "connectNulls": false
+                        }
+                    }
+                },
+                "queries": [
+                    {
+                        "kind": "TimeSeriesQuery",
+                        "spec": {
+                            "plugin": {
+                                "kind": "PrometheusTimeSeriesQuery",
+                                "spec": {
+                                    "query": "sum by (ate_workerpool_namespace, ate_workerpool_name) (ate_worker_actor_allocated) / (sum by (ate_workerpool_namespace, ate_workerpool_name) (ate_worker_actor_capacity) > 0)",
+                                    "seriesNameFormat": "{{ate_workerpool_namespace}}/{{ate_workerpool_name}}"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "layouts": [
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Now"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_0"
+                        }
+                    },
+                    {
+                        "x": 4,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_1"
+                        }
+                    },
+                    {
+                        "x": 8,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_2"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_3"
+                        }
+                    },
+                    {
+                        "x": 16,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_4"
+                        }
+                    },
+                    {
+                        "x": 20,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4,
+                        "content": {
+                            "$ref": "#/spec/panels/0_5"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "What needs a look"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 9,
+                        "content": {
+                            "$ref": "#/spec/panels/1_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 9,
+                        "content": {
+                            "$ref": "#/spec/panels/1_1"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Nodes"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/2_0"
+                        }
+                    },
+                    {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/2_1"
+                        }
+                    },
+                    {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/2_2"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Kubernetes API"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/3_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/3_1"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Projects and namespaces"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/4_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/4_1"
+                        }
+                    },
+                    {
+                        "x": 0,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/4_2"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/4_3"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "Grid",
+            "spec": {
+                "display": {
+                    "title": "Agent Substrate"
+                },
+                "items": [
+                    {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/5_0"
+                        }
+                    },
+                    {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "content": {
+                            "$ref": "#/spec/panels/5_1"
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "duration": "6h",
+    "refreshInterval": "1m"
+}

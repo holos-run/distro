@@ -409,7 +409,9 @@ claimNames: {
 
 // #ProjectBoundRoles are the roles whose group a project binds in Kubernetes,
 // each to a ClusterRole in the project's namespace (#ProjectRoleAccess), in
-// the order of #ProjectRoles: owner and editor. viewer is bound to nothing.
+// the order of #ProjectRoles: owner and editor. The viewers' is bound where the
+// cluster turns it on (ProjectViewer, components/project-viewer.cue), by each
+// project's own objects, and never joins the shared lists below.
 // These are the roles whose group and members reach holos-authenticator's
 // allowlist (#ProjectBoundGroupClaims, #ProjectBoundMembers).
 #ProjectBoundRoles: ["owner", "editor"]
@@ -469,10 +471,8 @@ claimNames: {
 // #ProjectBoundGroupClaims are the claims of the bound groups
 // (#ProjectBoundRoles), owner and editor, of every project a cluster takes, by
 // cluster name, sorted, which holos-authenticator adds to the groups it
-// forwards and may impersonate. Not the viewer group: nothing in the cluster
-// binds it, and an allowlist entry for a group nothing binds would only widen
-// what the impersonator may assert. Add a role to #ProjectBoundRoles when
-// something binds it.
+// forwards and may impersonate. Not the viewer group, which only a project's
+// own GroupGrant adds (ProjectViewer).
 #ProjectBoundGroupClaims: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): list.SortStrings([
@@ -488,8 +488,8 @@ claimNames: {
 // projects or roles they are in, as their Keycloak username and their email,
 // from which holos-authenticator makes the users it may impersonate
 // (PlatformAuthenticator.#User). Without it a member's token would be
-// verified and the impersonation refused. Not the viewers: their group is
-// bound to nothing.
+// verified and the impersonation refused. Not the viewers, whom only their
+// project's own objects name (ProjectViewer).
 #ProjectBoundMembers: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): {
