@@ -45,21 +45,29 @@
 //
 // A directory cue/components/<name>/ whose components/<name> the module does
 // not have is a component of the site's own, taken whole, a README.md with it,
-// its typemeta.yaml and what it vendors. Such a component is a registry entry the module marks siteOnly,
-// and the site names each in a file of package holos, which promote reads:
+// its typemeta.yaml and what it vendors. The site names each in a file of
+// package holos, in one of two ways. One the module's registry marks siteOnly
+// it lists, and promote reads the list:
 //
 //	site: components: ["holos-api"]
 //
-// A directory site: components leaves out, or a name with no directory, is
-// refused. A cluster of the site that takes a siteOnly entry of the registry
-// the site does not list renders without it, with a warning, and promote
-// refuses that render, which drops the entry and its Application. The site commits the render of its own components, which
-// promote checks every file of them against (cmd/promote, A site's own
-// components). A file adds to the module and never replaces one of its files: a
-// site file whose path the module already has is refused, and so is anything
-// under deploy/ or cue.mod/. A site with no CUE file is refused. A site directory
-// in the git checkout, or whose cue/ is, links resolved, is refused: a site's
-// values are never in a checkout.
+// One the module says nothing of it adds to the registry itself, with its
+// priority and its place in the sync order (site: registry,
+// holos/registry.cue). promote refuses a render that holds one:
+//
+//	site: registry: reports: {priority: "optional", after: "kargo"}
+//
+// A directory that neither names, or a name with no directory, is refused. A
+// cluster of the site that takes a siteOnly entry of the registry the site
+// does not list renders without it, with a warning, and promote refuses that
+// render, which drops the entry and its Application. The site commits the
+// render of its own components, which promote checks every file of them
+// against (cmd/promote, A site's own components). A file adds to the module
+// and never replaces one of its files: a site file whose path the module
+// already has is refused, and so is anything under deploy/ or cue.mod/. A site
+// with no CUE file is refused. A site directory in the git checkout, or whose
+// cue/ is, links resolved, is refused: a site's values are never in a
+// checkout.
 //
 // A site lists the clusters whose values it sets, in a file of package
 // holos, as a list of names:

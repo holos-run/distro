@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -124,25 +125,37 @@ func readSite(dir, holos, top string) (*site, error) {
 	return s, nil
 }
 
-// checkSiteComponents checks that the components a site lists in site:
-// components are exactly its own components, the directories it adds under
-// cue/components/: promote reads the list from the site commit, and the
-// platform renders a site's component only where the list names it, so a
-// directory the list leaves out would never render, and a name with no
-// directory would render the module's nothing.
-func checkSiteComponents(listed, own []string) error {
-	l := slices.Sorted(slices.Values(listed))
-	if len(slices.Compact(slices.Clone(l))) != len(l) {
-		return fmt.Errorf("site: components names a component twice: %s", strings.Join(listed, ", "))
-	}
-	for _, c := range l {
+// checkSiteComponents checks that the site's own components, the directories
+// it adds under cue/components/, are exactly those it names: in listed, its
+// site: components, which promote reads from the site commit, or as the
+// component of an entry of registered, its site: registry, by the entry's name.
+// A directory that neither names would never render, and a name with no
+// directory would render the module's nothing. An entry may also name a
+// component of the module in holos, for one more instance of it.
+func checkSiteComponents(listed []string, registered map[string]string, own []string, holos string) error {
+	named := map[string]bool{}
+	for _, c := range listed {
+		if named[c] {
+			return fmt.Errorf("site: components names a component twice: %s", strings.Join(listed, ", "))
+		}
+		named[c] = true
 		if !slices.Contains(own, c) {
 			return fmt.Errorf("site: components names %s, but the site has no directory cue/components/%s/ of its own", c, c)
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(registered)) {
+		c := registered[name]
+		named[c] = true
+		if slices.Contains(own, c) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(holos, "components", filepath.FromSlash(c))); err != nil || !fi.IsDir() {
+			return fmt.Errorf("site: registry: %s is the component %s, but neither the site nor the module has a directory components/%s/", name, c, c)
+		}
+	}
 	for _, c := range own {
-		if !slices.Contains(l, c) {
-			return fmt.Errorf("the site's cue/components/%s/ is a component of its own, which site: components does not name", c)
+		if !named[c] {
+			return fmt.Errorf("the site's cue/components/%s/ is a component of its own, which neither site: components nor site: registry names", c)
 		}
 	}
 	return nil

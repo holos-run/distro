@@ -406,14 +406,14 @@ func (r *renderer) checkExamples(clusters []string, out string) error {
 
 // siteClusters is site.clusters of the module in dir: the clusters the site
 // sets the values of, each a cluster of the platform. It checks too that
-// site.components names exactly own, the site's own components
-// (checkSiteComponents), and warns where a cluster of the site takes a
-// siteOnly entry of the registry that site.components leaves out
+// site.components and site.registry name exactly own, the site's own
+// components (checkSiteComponents), and warns where a cluster of the site
+// takes a siteOnly entry of the registry that site.components leaves out
 // (checkSiteOnlyTaken).
 func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap, own []string) ([]string, error) {
 	var stdout bytes.Buffer
 	c := r.command(ctx, dir, paths, "cue", "export", ".", "--out", "json",
-		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}], components: *site.components | [], warnings: Warnings, siteOnly: {for k, v in clusterRegistry {(k): [for C in v if C.siteOnly {C.name}]}}}`)
+		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}], components: *site.components | [], registered: {for k, v in site.registry {(k): v.component}}, warnings: Warnings, siteOnly: {for k, v in clusterRegistry {(k): [for C in v if C.siteOnly {C.name}]}}}`)
 	c.Stdout = &stdout
 	if err := r.runCommand(c); err != nil {
 		return nil, fmt.Errorf("reading site.clusters: %w", err)
@@ -422,13 +422,14 @@ func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap,
 		Listed     []string            `json:"listed"`
 		Defined    []string            `json:"defined"`
 		Components []string            `json:"components"`
+		Registered map[string]string   `json:"registered"`
 		Warnings   []string            `json:"warnings"`
 		SiteOnly   map[string][]string `json:"siteOnly"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &v); err != nil {
 		return nil, fmt.Errorf("reading site.clusters: %w", err)
 	}
-	if err := checkSiteComponents(v.Components, own); err != nil {
+	if err := checkSiteComponents(v.Components, v.Registered, own, r.holos); err != nil {
 		return nil, err
 	}
 	clusters, err := checkSiteClusters(v.Listed, v.Defined)

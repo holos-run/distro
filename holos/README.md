@@ -985,7 +985,9 @@ cluster takes it, keyed by cluster, in the registry's order.
 `platform/platform.cue` renders each cluster's list and `argocd-apps` makes
 its `Application`s from it. The registry is a list of levels
 (`registryLevels`), and `clusterWaves`, beside it, is each entry's sync wave:
-its level's place among the levels the cluster takes an entry of. It is a map in
+its level's place among the levels the cluster takes an entry of. A site
+directory may add entries of its own (`site: registry`,
+[docs/sites.md](../docs/sites.md#a-component-the-fork-does-not-name)). `clusterRegistry` is a map in
 the root files, not a filter on `Cluster`, because the platform instance does
 not load `components/component.cue`, where `Cluster` is defined, and never
 gets the `clusterName` tag: a filter on that would quietly read its default,
