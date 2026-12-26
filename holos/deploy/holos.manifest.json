@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "13b82a6373508e0fd32c70de142557db1cdcc2067c089876cd1eaed2474cb601",
+  "tree": "d5320d9ca99cc30df735543d4fe21fb44d9a8aeb05c1d630ca574e4914ebbe74",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -18990,7 +18990,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/prometheusrule-every-project.yaml",
       "digest": {
-        "sha256": "d53806f25da700bea97ca07e2c6a341768991da0decafe2cbd608dd879b70ea6"
+        "sha256": "57189183f678afc8810014783f6b05ffeb72ef9ff99eeb4d75c5ad03cec7761c"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
