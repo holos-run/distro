@@ -651,7 +651,7 @@ func quotaClaim(cluster, quota string) string {
 
 projects: "quota-test": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
-	owners: "quota-owner@bank.internal": _
+	owners: "quota-owner@example.internal": _
 	` + quota + `
 }
 `
@@ -703,7 +703,7 @@ func TestClaimQuota(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "quota-test.cue"): quotaClaim(tc.cluster, tc.quota),
-				testPeopleFile: testPerson("quota-owner@bank.internal"),
+				testPeopleFile: testPerson("quota-owner@example.internal"),
 			})
 			fails := tc.message != ""
 			// holos joins --write-to to the directory it runs in, even when

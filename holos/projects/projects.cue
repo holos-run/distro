@@ -9,8 +9,8 @@
 //
 //	projects: "my-project": {
 //		clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
-//		owners: "alice@bank.internal": _
-//		viewers: "carol@bank.internal": _
+//		owners: "alice@example.internal": _
+//		viewers: "carol@example.internal": _
 //	}
 //
 // and renders, on each cluster its selector selects, through the project
@@ -121,7 +121,7 @@ import (
 	// oidc:<email> (PlatformAuthenticator.#User, components/holos-authenticator.cue).
 	// It defaults to the email's local part, lower-cased, with
 	// each run of anything outside [a-z0-9] turned to a dash and the dashes at
-	// either end trimmed: alice.smith@bank.internal is alice-smith. A member whose username is
+	// either end trimmed: alice.smith@example.internal is alice-smith. A member whose username is
 	// something else sets it here. A member who is already one of the realm's
 	// people (Keycloak.users) must have the username they have there, and no
 	// member may be one of the platform's service users, which Projects

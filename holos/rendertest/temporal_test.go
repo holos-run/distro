@@ -404,7 +404,7 @@ func temporalTestClaim(name, cluster string, optIn bool) string {
 
 projects: "` + name + `": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
-	owners: "temporal-owner@bank.internal": _
+	owners: "temporal-owner@example.internal": _
 	` + field + `
 }
 `
@@ -452,7 +452,7 @@ func TestClaimTemporal(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "temporal-claim.cue"): temporalTestClaim(tc.claim, tc.cluster, tc.optIn),
-				testPeopleFile: testPerson("temporal-owner@bank.internal"),
+				testPeopleFile: testPerson("temporal-owner@example.internal"),
 			})
 			fails := tc.message != ""
 			for _, args := range [][]string{

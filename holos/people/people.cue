@@ -7,7 +7,7 @@
 //	// holos/people/my-person.cue
 //	package people
 //
-//	people: "my.person@bank.internal": {
+//	people: "my.person@example.internal": {
 //		firstName: "My"
 //		lastName:  "Person"
 //	}

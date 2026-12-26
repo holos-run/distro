@@ -240,7 +240,7 @@ Ceph pool and user, which have no defaults:
 
 ```cue
 clusters: example: {
-	site: sites.garage
+	site: sites.garage // in the site directory
 	source: upstream
 	storage: ceph: {pool: "example-rbd", user: "example"}
 	registry: quay: {}
@@ -9244,7 +9244,7 @@ cluster differs in four places, listed after the steps.
    of anything outside `[a-z0-9]` turned to a dash and any dash at either
    end trimmed: `alice.smith@` is `alice-smith`, `-alice-@` is `alice`. Set
    it when it is something else:
-   `owners: "alice@bank.internal": username: "asmith"`; a username is runs
+   `owners: "alice@example.internal": username: "asmith"`; a username is runs
    of lower-case letters and digits joined by single dashes or dots. A
    member, whatever their role, who is one of the realm's people must have the
    username they have there, one username is one person on a cluster, and no
@@ -9773,7 +9773,7 @@ sign-in form, asking for the password again.
 ```cue
 projects: "my-project": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
-	owners: "alice@bank.internal": _
+	owners: "alice@example.internal": _
 	runtime: sandboxClass: "microvm"
 }
 ```
@@ -9824,9 +9824,9 @@ same refusals (Adding a project, above). Either may be left out, unlike
 ```cue
 projects: "my-project": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
-	owners: "alice@bank.internal": _
-	editors: "carol@bank.internal": _
-	viewers: "morgan@bank.internal": _
+	owners: "alice@example.internal": _
+	editors: "carol@example.internal": _
+	viewers: "morgan@example.internal": _
 }
 ```
 
@@ -10095,7 +10095,7 @@ default for the rest:
 ```cue
 projects: "my-project": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
-	owners: "alice@bank.internal": _
+	owners: "alice@example.internal": _
 	quota: {"limits.memory": "12Gi", pods: 30}
 }
 ```
@@ -10107,8 +10107,8 @@ render, with the claim, the figure, the cluster and whom to ask
 ```
 claimQuotas.estuary.my-project: conflicting values "claim my-project asks
 for limits.memory 64Gi, above the 16Gi cluster estuary allows a claim
-(claimQuota.max, clusters.cue): ask the owners of site garage,
-jeff@bank.internal, to raise it" and "my-project"
+(claimQuota.max, clusters.cue): ask the owners of site coast,
+pat@example.internal, to raise it" and "my-project"
 ```
 
 So does a claim whose figures, its own with the default for the rest, would
@@ -10683,7 +10683,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    ```cue
    package people
 
-   people: "morgan@bank.internal": {
+   people: "morgan@example.internal": {
    	firstName: "Morgan"
    	lastName:  "Reyes"
    }
@@ -10943,9 +10943,10 @@ tidepool to pass (A claim's runtime, under Projects, above).
 
 `TestSiteData` adds a second site to a copy of the module, with a zone of
 `localhost`, another email domain, two owners and the `rewrite` DNS variant,
-and a cluster and a claim on it, and renders that cluster whole. It reads the garage's owner, zone, resolver and Ceph cluster
-from `sites.garage`, and expects no file of the cluster's tree to hold any of
-them. It expects each owner to be a realm user, a member of the owner
+and a cluster and a claim on it, and renders that cluster whole. It reads the
+owner, zone, resolver and Ceph cluster of the example cluster's site from
+`sites.coast`, and expects no file of the cluster's tree to hold any of them. In
+a site directory that runs these tests, it does the same with that site's. It expects each owner to be a realm user, a member of the owner
 group, a `kubectl` user and a Quay superuser, the derived emails to be in the
 site's `emailDomain` and not in the claim's zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
 It then expects `cue vet` to refuse a site with no `emailDomain`, no owner, no
@@ -11428,7 +11429,7 @@ claim's `owner`, in the claim's `AppProject`, which its owner group logs in to
 the same way and which reaches the claim's own `Application` alone (Owners in
 Argo CD, above). Nobody else from Keycloak gets a role.
 
-That member is the garage's one owner (`sites.garage.owners`, `clusters.cue`),
+That member is the garage's one owner (`sites.garage.owners`, in its site directory),
 `jeff` (`jeff@bank.internal`), a `User` in `keycloak` that the platform
 controller makes and puts in `/platform/owners` (The realm,
 above). Log in as `jeff`, with the generated password from the `keycloak`
