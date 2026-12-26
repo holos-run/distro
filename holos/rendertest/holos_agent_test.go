@@ -28,7 +28,7 @@ const (
 // StatefulSets and NetworkPolicies. A claim's AppProject allowing the kind is
 // TestClaimAppProjectKinds's.
 func TestHolosAgentRender(t *testing.T) {
-	for _, cluster := range []string{"marina", "shipyard", "treasury"} {
+	for _, cluster := range []string{"marina", "shipyard"} {
 		t.Run(cluster, func(t *testing.T) {
 			objs := decodeAll(t, "../deploy/clusters/"+cluster+"/components/kro")
 
@@ -113,7 +113,6 @@ func TestHolosAgentWriters(t *testing.T) {
 	}{
 		{"marina", "hello-two"},
 		{"shipyard", "holos-run"},
-		{"treasury", "ledger"},
 	} {
 		t.Run(c.cluster, func(t *testing.T) { holosAgentWriters(t, assets, c.cluster, c.claim) })
 	}

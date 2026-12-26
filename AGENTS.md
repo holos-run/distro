@@ -36,7 +36,7 @@ Bank of the Salish Sea, set in one place, `holos/brand.cue`.
 | Releases are tags `v*`, the first `v0.1.0`, with notes in `docs/releases/`. If `git tag -l 'v*'` lists one, read and render the newest tag, and for rung 2 make a branch from it in your fork (a detached tag cannot run `tidepool.sh up`; `docs/releases/`, Using the tag); if it lists none, there is no release yet: use `main`. | `git tag -l 'v*'`; `gh release list -R holos-run/distro` |
 | Its contracts still change: the cluster schema, the collections' schemas and the provider contracts change between commits, with no deprecation period, and its decision records are amended in place. | `holos/clusters.cue`, `holos/projects/projects.cue`, `providers/infra/`; the amendment dates at the top of `docs/adr/0001-talos-cluster-profile.md` |
 | A render runs on Linux (x86_64 or arm64) or macOS (arm64). A cluster of your own runs on Linux only: the Docker provider refuses Docker Desktop. | `holos/tools.sh` (header); `providers/docker/README.md`, The host |
-| It runs on Talos: four clusters on Proxmox at the maintainer's site, the garage (`treasury`, `marina`, `shipyard`, `ate1`), and `tidepool`, Talos in Docker on one machine. A sixth, `estuary`, is an example that nobody runs, for the tests. ate1's definition, pins and render are in the garage's site directory, which is private. | `sites` and `clusters` in `holos/clusters.cue`; `docs/sites.md`, How the garage does it; `docs/glossary.md` |
+| It runs on Talos: four clusters on Proxmox at the maintainer's site, the garage (`treasury`, `marina`, `shipyard`, `ate1`), and `tidepool`, Talos in Docker on one machine. A sixth, `estuary`, is an example that nobody runs, for the tests. The definitions, pins and renders of treasury and ate1 are in the garage's site directory, which is private. | `sites` and `clusters` in `holos/clusters.cue`; `docs/sites.md`, How the garage does it; `docs/glossary.md` |
 | It has never run on a cloud. No site in `holos/clusters.cue` is a cloud, and ADR 0003 says nothing can test its EKS design until an EKS cluster exists. | `holos/clusters.cue`; `docs/adr/0003-control-plane-service-contract.md`, Providers |
 
 ### Use in production
@@ -313,7 +313,7 @@ clusters are built.
 | What a cluster installs | the stack, by priority | `holos/registry.cue`, `holos/README.md`, The stack |
 | Generated manifests | the render | `holos/deploy/` |
 | A local cluster, like kind | tidepool | `providers/talos/clusters/tidepool/` |
-| The maintainer's clusters | the garage: treasury, marina, shipyard, ate1 | `holos/clusters.cue`; ate1 in the garage's site directory |
+| The maintainer's clusters | the garage: treasury, marina, shipyard, ate1 | `holos/clusters.cue`; treasury and ate1 in the garage's site directory |
 | The cluster that the tests of the foundation read | the example cluster: estuary | `holos/clusters.cue` |
 | The white-label brand | Bank of the Salish Sea, `Brand` | `holos/brand.cue` |
 

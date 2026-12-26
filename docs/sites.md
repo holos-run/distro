@@ -500,10 +500,10 @@ the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
 for every garage cluster. Its clusters' CUE values move out of
 `holos/clusters.cue` to the site directory one cluster at a time, each with
-example defaults left in their place. marina's, shipyard's and treasury's
+example defaults left in their place. marina's and shipyard's
 have moved: their own addresses are example defaults in
 `holos/clusters.cue`, each marked `// example`, and in their committed
-trees, and the site's `cue/` sets them. ate1 has moved whole. Each committed tree, such as
+trees, and the site's `cue/` sets them. treasury and ate1 have moved whole. Each committed tree, such as
 `holos/deploy/clusters/marina/`, carries a `README.md` that says its
 values are examples and that the cluster deploys from an artifact rendered
 with its site directory: the
@@ -535,12 +535,13 @@ on shipyard renders marina, shipyard, treasury and ate1 with the site
 directory (`renderWorkers.shipyard`, `holos/render-targets.cue`), and
 a push to the site's `main` starts a render of each.
 
-The site owns ate1 ([A cluster the site owns](#a-cluster-the-site-owns)). Its
-definition, its pins, its projects, their people and its whole render are in
-the site directory and not here. What stays here for it is what the render
-worker, which runs on shipyard, and promote read of a cluster: its entries in
+The site owns treasury and ate1 ([A cluster the site
+owns](#a-cluster-the-site-owns)). Their definitions, pins, projects, the people
+of those projects and their whole renders are in the site directory and not
+here. What stays here for them is what the render worker, which runs on
+shipyard, and promote read of a cluster: its entries in
 `holos/render-targets.cue` and its CA in `holos/cluster-roots.cue`. The names
-of its claims stay too, in `siteClaims` of `holos/collections.cue`: every
+of their claims stay too, in `siteClaims` of `holos/collections.cue`: every
 cluster refuses a claim of a name that another cluster's claim has. For a
-command that reads ate1's files, such as `cmd/render`, give the site directory
+command that reads their files, such as `cmd/render`, give the site directory
 with `--site-dir`.

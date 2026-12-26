@@ -54,7 +54,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 : The garage's first Talos cluster, rebuilt on 2026-12-12 for the demos: one control plane node
   and three general workers of 32 GiB, whose disks are on SSD. It takes marina's demo stack,
   Substrate, kagent, ToolHive and KRO. Its API endpoint is a name,
-  `api.treasury.bank.internal`.
+  `api.treasury.bank.internal`. The garage's site directory holds its definition, its pins and its
+  render, as it does ate1's ([A cluster the site owns](sites.md#a-cluster-the-site-owns)).
 
 **ate1**
 : The garage's fifth Talos cluster, for work on Substrate: one control plane node and three
