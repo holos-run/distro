@@ -11,7 +11,14 @@ data:
             }
           ],
           "allow": [],
-          "deny": [],
+          "deny": [
+            {
+              "project": "capability-lab",
+              "name": "t11-app",
+              "path": "/hooks/github",
+              "reason": "A check of the deny list."
+            }
+          ],
           "addresses": []
         }
 kind: ConfigMap
