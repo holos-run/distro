@@ -2759,8 +2759,7 @@ clusters: marina: {
 	// is a project of the console, whose owner raises its limits there.
 	providers: holosAPI: capabilities: postgres: _Postgres & {
 		access: "Limited"
-		// hello-two has it for the check of how backups stand, and not after it.
-		projects: ["capability-lab", "hello-two", "static-site-testing"]
+		projects: ["capability-lab", "static-site-testing"]
 		contact: "the platform team"
 	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
@@ -2810,6 +2809,11 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
+	// A test of stops (docs/stops.md), which goes away after it.
+	stops: projects: "agents-first-try": [
+		{kind: "Agent", name: "stop-kagent", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+		{kind: "Agent", name: "stop-claude", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+	]
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
 	agents: limits: gitSources: ["https://github.com/holos-run/"]
@@ -2846,6 +2850,22 @@ clusters: marina: {
 		programPaths: {
 			// The jobs of GitHub Actions. A path names the repositories that it takes.
 			issuers: ["https://token.actions.githubusercontent.com"]
+
+			// A check of these lists, which goes away after it.
+			allow: [{project: "capability-lab", name: "hooks", path: "/hooks/allowed", way: "github", secret: "hooks-test", key: "secret"}]
+			deny: [{project: "capability-lab", name: "hooks", path: "/hooks/github", reason: "A check of the deny list."}]
+			addresses: [{
+				project: "capability-lab"
+				name:    "hooks"
+				path:    "/hooks/limited"
+				// The first block of GitHub's webhooks.
+				from: ["192.30.252.0/22"]
+			}, {
+				project: "capability-lab"
+				name:    "hooks"
+				path:    "/hooks/allowed"
+				from: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+			}]
 		}
 		models: {
 			providers: anthropic: projects: {
@@ -2922,7 +2942,7 @@ clusters: marina: {
 				containers: 8
 				cpu:        "4"
 				memory:     "10Gi"
-				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
+				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/", "quay.marina.bank.internal/agent-trial/"]
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"
