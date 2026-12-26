@@ -443,6 +443,12 @@ example value. The Applications and AppProjects are compared as data, and may
 differ only in where they sync from, which is always the cluster's own
 registry, at the digest promote checked.
 
+promote compares the candidate with the render that the site commits, so it
+does not see an object that is gone from both. Argo CD then deletes that
+object from the cluster. Compare the objects of the new render with those of
+the site's `main` in a check of each pull request of the site, before the
+merge.
+
 A cluster is never in both places. promote refuses a cluster that the site
 owns while the fork commit holds a render of it or its
 `holos/pins/<cluster>.cue`, and a cluster that neither commit holds. It never
