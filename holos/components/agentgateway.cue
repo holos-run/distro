@@ -28,7 +28,7 @@ import (
 //     worker on an actor's behalf is refused. The project is the actor's atespace.
 //  4. It checks the project and the model against Git (Capabilities.models), refuses
 //     what it cannot read (ModelReads), asks whether the project has anything left of
-//     its budget for the day (ModelBudgets), masks the numbers in the prompt (ModelMasks),
+//     its budget for the day, and the app of its share (ModelBudgets), masks the numbers in the prompt (ModelMasks),
 //     takes the token, the cookies and the placeholder off, puts the key on, and sends
 //     the request to the provider.
 //
@@ -138,6 +138,13 @@ AgentGateway: {
 			"client.service.name": "coalesce(" + [if CallerLookup.enabled {"extauthz.name, "}, ""][0] + "\(Name).startsWith(\"workload-\") ? (\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))) ? \(Name) : \(Name).stripPrefix(\"workload-\")) : \"\", \"\")"
 		}
 
+		// Whole is CEL for whether the actor's name has the whole name of a Workload.
+		// App is the kind and the name of the caller, as a share of the budget names it
+		// (ModelShares). It is an error, or "/", for a caller without a known name, and
+		// then only the project's budget holds.
+		let Whole = "\(Name).startsWith(\"workload-\") && !\(Name).matches(\(json.Marshal(Monitoring.logs.cutName)))"
+		let App = "\(Whole) ? \"Workload/\" + \(Name).stripPrefix(\"workload-\") : " + [if CallerLookup.enabled {"extauthz.kind + \"/\" + extauthz.name"}, "\"/\""][0]
+
 		// The log and the spans have the actor too, which is the only name that a
 		// session of an agent has here. It stays off the metrics, as user.id does,
 		// since each new value makes a new series.
@@ -182,7 +189,8 @@ AgentGateway: {
 						// reason. Empty when it was not.
 						"holos.refused": ModelReads.refused
 
-						// Whether the call was held to its project's budget for the day.
+						// Whether the call was held to its project's budget for the day and to
+						// its app's share.
 						if ModelBudgets.enabled {
 							"holos.budget": ModelBudgets.counted
 						}
@@ -225,7 +233,7 @@ AgentGateway: {
 					// go on. This runs after jwtAuth and before the limits.
 					if CallerLookup.enabled {
 						extAuthz: conditional: [{
-							condition: "!coalesce(\(Name).startsWith(\"workload-\") && !\(Name).matches(\(json.Marshal(Monitoring.logs.cutName))), true)"
+							condition: "!coalesce(\(Whole), true)"
 							host:      "\(CallerLookup.host):\(CallerLookup.ports.grpc)"
 							protocol: grpc: {}
 							failureMode:           "allow"
@@ -243,9 +251,10 @@ AgentGateway: {
 						fillInterval:  "60s"
 						key:           Project
 					}]
-					// The budget for the day. It is asked after the limits for a minute.
+					// The budget for the day, and the app's share of it. It is asked after the
+					// limits for a minute.
 					if ModelBudgets.enabled {
-						remoteRateLimit: ModelBudgets.#Limit & {#project: Project}
+						remoteRateLimit: ModelBudgets.#Limit & {#project: Project, #app: App}
 					}
 
 					// The refusals come after the masks, whose results the log finds by
