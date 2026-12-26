@@ -2759,8 +2759,7 @@ clusters: marina: {
 	// is a project of the console, whose owner raises its limits there.
 	providers: holosAPI: capabilities: postgres: _Postgres & {
 		access: "Limited"
-		// hello-two has it for the check of how backups stand, and not after it.
-		projects: ["capability-lab", "hello-two", "static-site-testing"]
+		projects: ["capability-lab", "static-site-testing"]
 		contact: "the platform team"
 	}
 	// Every claim here reads its own logs (holos/README.md, Reading a project's
@@ -2792,11 +2791,12 @@ clusters: marina: {
 	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
 	// are tried in, and off by default, so an owner turns them on. agents-first-try is
-	// claimed anew for each try of the instructions, and released after it. tax-assistant has
-	// its agents from Git, and needs the capability to change one.
+	// claimed anew for each try of the instructions, and released after it. capability-lab
+	// is the project from Git to try them in. tax-assistant has its agents from Git, and
+	// needs the capability to change one.
 	providers: holosAPI: capabilities: agents: _Agents & {
 		access: "Limited"
-		projects: ["agents-first-try", "static-site-testing", "tax-assistant"]
+		projects: ["agents-first-try", "capability-lab", "static-site-testing", "tax-assistant"]
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"
@@ -2809,6 +2809,11 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
+	// A test of stops (docs/stops.md), which goes away after it.
+	stops: projects: "agents-first-try": [
+		{kind: "Agent", name: "stop-kagent", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+		{kind: "Agent", name: "stop-claude", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+	]
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
 	agents: limits: gitSources: ["https://github.com/holos-run/"]
@@ -2921,7 +2926,7 @@ clusters: marina: {
 				containers: 8
 				cpu:        "4"
 				memory:     "10Gi"
-				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
+				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/", "quay.marina.bank.internal/agent-trial/"]
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"

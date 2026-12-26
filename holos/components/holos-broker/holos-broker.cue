@@ -124,6 +124,37 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			}
 			data: (Stops.list.key): Stops.list.value
 		}
+		// The right of the controllers that obey to read both lists (Stops.readers).
+		if len(Stops.readers) > 0 {
+			let Subjects = [for _, R in Stops.readers {kind: "ServiceAccount", name: R.serviceAccount, namespace: R.namespace}]
+			ClusterRole: (Stops.role): {
+				metadata: labels: B.labels
+				rules: [{
+					apiGroups: [""]
+					resources: ["namespaces"]
+					verbs: ["get", "list", "watch"]
+				}]
+			}
+			ClusterRoleBinding: (Stops.role): {
+				metadata: labels: B.labels
+				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Stops.role}
+				subjects: Subjects
+			}
+			Role: (Stops.role): {
+				metadata: {namespace: Stops.list.namespace, labels: B.labels}
+				rules: [{
+					apiGroups: [""]
+					resources: ["configmaps"]
+					resourceNames: [Stops.list.name]
+					verbs: ["get", "list", "watch"]
+				}]
+			}
+			RoleBinding: (Stops.role): {
+				metadata: {namespace: Stops.list.namespace, labels: B.labels}
+				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: Stops.role}
+				subjects: Subjects
+			}
+		}
 	}
 
 	// The kinds whose objects the broker deletes for a person, which it reads as a

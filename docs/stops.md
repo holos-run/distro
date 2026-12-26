@@ -13,11 +13,12 @@ What is stopped is paused. It keeps its data, its conversations and its settings
 on where it was when the stop is lifted. A stop names an app by its kind and name, and not
 one object: when somebody deletes the app and makes it again, it is still stopped.
 
-**Nothing obeys a stop yet.** The cluster holds the list. The controllers that run agents
-and apps get the pause in later items of the project, each with its kind in `Stops.kinds`
-([components/stops.cue](../holos/components/stops.cue)). Until then the console offers no
-stop, the broker takes none, and a stop in Git fails the render with a message that says
-so.
+**Agents obey a stop** where the cluster pins a kagent that does (`pins.kagent.stops`), as
+marina does. The controllers that run apps get the pause in later items of the project, each
+with its kind in `Stops.kinds` ([components/stops.cue](../holos/components/stops.cue)). A
+kind that nothing obeys yet cannot be stopped: the broker takes no such stop, and one in Git
+fails the render with a message that says so. A stop of everything in a project stops the
+kinds of `Stops.kinds` alone.
 
 ## The two lists
 
@@ -37,6 +38,28 @@ stop of everything in the project always fits.
 
 A cluster keeps both lists when the console, or Git, cannot be reached. A record of the
 console that leaves a stop out does not lift it.
+
+## What a stop does to an agent
+
+kagent obeys for every harness, and a harness does nothing for it.
+
+- **Its work ends.** kagent asks the harness to cancel the turn that runs and waits one
+  second at most. Then it suspends the agent's sandbox. A shell command that ignores the
+  cancel ends there. The turn is shown as stopped, and is not run again.
+- **New work is refused**, with who stopped the agent, when and why: a message, a new
+  conversation, a schedule that comes due, and a call from an app or another agent. To
+  approve a tool call is a message too, so it waits until the stop is lifted.
+- **Conversations stay** and go on with the next message after the stop is lifted.
+- **A subagent** that is an agent of its own has its own stop, and its caller gets the
+  refusal. One that runs in its parent's conversation stops with the parent.
+
+When kagent cannot read the list, the last one that it read holds. After a restart it takes
+no work for any agent until it has read both lists once. So kagent needs the list from the
+broker's package, and an agent that says "kagent does not know yet whether this agent is
+stopped" for more than a moment means that kagent cannot read it: see the controller's log.
+
+A change to a stopped agent still starts its sandbox once, to prepare the new version. No
+message reaches it.
 
 ## Stop something in Git
 
@@ -106,9 +129,10 @@ all of them agree. `Reader.Stopped` says if an app is stopped, by whom and why, 
 the people of the project. It keeps its last answer when the cluster cannot be read, and
 returns an error until it has read both lists once: start nothing then.
 
-Its ServiceAccount needs to list and watch the namespaces, and to get, list and watch the
-ConfigMap `holos-stops`. Its package adds each kind that it obeys to `Stops.kinds`, on a
-cluster that pins a version that does. The broker then tells the console that the cluster
+Its package adds each kind that it obeys to `Stops.kinds`, and its ServiceAccount to
+`Stops.readers`, on a cluster that pins a version that does. The broker's package then gives
+the ServiceAccount the right to list and watch the namespaces, and to get, list and watch the
+ConfigMap `holos-stops`. The broker then tells the console that the cluster
 takes stops of that kind.
 
 This needs holos-broker 0.32.0 or later. A cluster that goes back to an older broker
