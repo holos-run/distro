@@ -13,6 +13,7 @@ spec:
             metadata:
                 annotations:
                     console.holos.run/after-atespace: ${atespace.metadata.name}
+                    holos.run/approved-access: ${schema.spec.?approvedAccess.orValue([]).join(',')}
                     holos.run/approved-hosts: ${schema.spec.?approvedHosts.orValue([]).join(',')}
                     holos.run/approved-paths: ${schema.spec.?approvedPaths.orValue([]).join(',')}
                     holos.run/description: ${schema.spec.?description.orValue('')}
@@ -401,10 +402,6 @@ spec:
                         - source:
                             principals:
                                 - cluster.local/ns/prometheus-projects/sa/prometheus-projects
-                    - from:
-                        - source:
-                            principals:
-                                - cluster.local/ns/prometheus-projects/sa/alertmanager-projects
         - id: kubectlGroupGrant
           template:
             apiVersion: authenticator.holos.run/v1alpha1
@@ -714,6 +711,7 @@ spec:
         plural: projectroots
         scope: Cluster
         spec:
+            approvedAccess: '[]string | maxItems=100 description="The apps of other projects and the blocks of addresses that the project''s owners let in, each as App/project/ServiceAccount/service, when it was approved, the methods and the paths, or as Addresses/block, sorted, each once: set by the platform broker alone, from the console."'
             approvedHosts: '[]string | maxItems=100 description="The hosts outside the cluster that the project''s owners approved, each for one app or agent as kind/name/host, sorted, each once: set by the platform broker alone, from the console."'
             approvedPaths: '[]string | maxItems=100 description="The paths of its apps that the project''s owners opened to programs, each as kind/name/path, a space, the way that a caller proves who it is, and what the way needs, sorted, each once: set by the platform broker alone, from the console."'
             deleteAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets."'

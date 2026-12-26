@@ -140,6 +140,10 @@ func TestProjectAccessGuard(t *testing.T) {
 		if project != "" {
 			setLabel(o, "holos.run/project", project)
 		}
+		if name == "shop" {
+			// What its owners let in.
+			meta(o)["annotations"] = map[string]any{"holos.run/approved-access": "Addresses/192.0.2.0/24,App/acme/web/api 1767323045 *,App/acme/web/db 1767323045 GET+POST /orders /orders/*,App/kagent/web/db 1767323045 *"}
+		}
 		s.create(o)
 	}
 	for _, set := range []struct {
@@ -199,6 +203,12 @@ func TestProjectAccessGuard(t *testing.T) {
 	lets := func(target, from string) string {
 		return `{` + target + `,"action":"ALLOW","rules":[{"from":[` + from + `]}]}`
 	}
+	// opens is the policy of an app that an owner let in.
+	opens := func(target, from, to string) map[string]any {
+		return policy("shop", "platform-approved-acme-db-0123abcd", `{`+target+`,"action":"ALLOW","rules":[{"from":[`+from+`]`+to+`}]}`)
+	}
+	const orders = `,"to":[{"operation":{"methods":["GET","POST"],"paths":["/orders","/orders/*"]}}]`
+	api := strings.Replace(service, `"db"`, `"api"`, 1)
 	ofProject := `{` + waypoint + `,"action":"ALLOW","rules":[` + own + `]}`
 	unlabelled := policy("istio-ingress", "project-addresses-shop", gate)
 	delete(meta(unlabelled), "labels")
@@ -216,6 +226,7 @@ func TestProjectAccessGuard(t *testing.T) {
 		itself  = "never denies a project its own calls"
 		label   = "writes only policies that have the label"
 		carried = "lets the project itself in at its waypoint"
+		word    = "that an owner of this project approved"
 	)
 	for _, c := range []struct {
 		what  string
@@ -233,6 +244,24 @@ func TestProjectAccessGuard(t *testing.T) {
 		{"the project at its waypoint", atWaypoint("platform-waypoint", ofProject), ""},
 		{"the Gateway at a service", atWaypoint("platform-waypoint-callers-db", lets(service, gateway)), ""},
 		{"a namespace of the platform at a port of a service", atWaypoint("platform-waypoint-callers-db", `{`+service+`,"action":"ALLOW","rules":[{"from":[{"source":{"namespaces":["istio-ingress"]}}],"to":[{"operation":{"ports":["80"]}}]}]}`), ""},
+
+		{"an app that an owner let in", opens(service, other, orders), ""},
+		{"an app that an owner let in at every path", opens(api, other, ""), ""},
+
+		{"an app that no owner let in", opens(service, strings.Replace(other, "acme", "bad", 1), orders), word},
+		{"another app of the project", opens(service, strings.Replace(other, "sa/web", "sa/old", 1), orders), word},
+		{"an app at another service", opens(strings.Replace(service, `"db"`, `"web"`, 1), other, orders), word},
+		{"an app with every path", opens(service, other, ""), word},
+		{"an app with another method", opens(service, other, strings.Replace(orders, "POST", "PUT", 1)), word},
+		{"an app with one path more", opens(service, other, strings.Replace(orders, `"/orders",`, `"/admin","/orders",`, 1)), word},
+		{"an app with other hosts beside", opens(service, other, strings.Replace(orders, `"paths"`, `"hosts":["x"],"paths"`, 1)), callers},
+		{"an app with a port beside", opens(service, other, strings.Replace(orders, `"paths"`, `"ports":["80"],"paths"`, 1)), word},
+		{"an app with two operations", opens(service, other, strings.Replace(orders, `[{"operation"`, `[{"operation":{"paths":["/admin"]}},{"operation"`, 1)), word},
+		{"two apps in one", opens(service, other+`,`+strings.Replace(other, "acme", "bad", 1), orders), word},
+		{"a whole project", opens(service, `{"source":{"namespaces":["acme"]}}`, orders), word},
+		{"an app at the pods", opens(pods, other, orders), word},
+		{"an app at the whole waypoint", opens(waypoint, other, orders), word},
+		{"a namespace of the platform that an owner let in", opens(service, strings.Replace(other, "acme", "kagent", 1), ""), callers},
 
 		{"without the label", unlabelled, label},
 		{"the project at its waypoint, with the label of the lists", policy("shop", "platform-waypoint", ofProject), label},

@@ -42,6 +42,12 @@ rules:
       verbs:
         - list
     - apiGroups:
+        - security.istio.io
+      resources:
+        - authorizationpolicies
+      verbs:
+        - list
+    - apiGroups:
         - api.kagent.dev
       resources:
         - agents
