@@ -366,8 +366,21 @@ site's half, with its pin at that merge: each cluster then renders and
 promotes both commits once. Every promotion pays the wait, but for a start
 that names a commit, which does not wait.
 
+A push to a site rarely changes every cluster of it. So for a request for the
+heads the workflow first runs `Unchanged`: check-source, as `Render` runs it,
+and then `promote unchanged --cluster <cluster> --site-revision <site commit>`,
+which compares the cluster's committed render and its pins, `deploy/clusters/`
+and `cue/pins/` in the site, at the site's head and at the site commit that the
+last promotion's signed attestation names. If git holds the same objects for
+both, nothing is rendered or promoted, the attempt says `unchanged`, and the
+cluster keeps the artifact it runs, under its older tag. A site that doesn't own
+the cluster at both commits, or a last promotion that names no site commit, is a
+change. An answer that fails is no answer, and the cluster is rendered. A
+request that names a commit always renders, so a start by hand with both commits
+is the way to render an unchanged cluster again.
+
 It ends when no request is left. It completes if the last commit was
-promoted or already promoted, and fails if the last commit was refused,
+promoted, already promoted or unchanged, and fails if the last commit was refused,
 naming the gates (`Refused`), or failed before `promote` decided (`Failed`).
 Its result, or the failure's details, lists every commit it tried.
 
@@ -377,10 +390,11 @@ Its result, or the failure's details, lists every commit it tried.
 | --- | --- | --- | --- |
 | `ResolveMain`, `ResolveHeads` | 1 minute | 5 attempts, from 10 s, doubling | `BadCandidate` (a site commit with no pin, or not the pin asked for) |
 | `Newest`, `NewestHeads` | 20 minutes, heartbeat 2 minutes | 5 attempts, from 10 s, doubling | |
+| `Unchanged` | 20 minutes, heartbeat 2 minutes | 2 attempts, from 5 s; then the cluster is rendered | `SourceRefused`, `UnknownCluster`, `BadCandidate` |
 | `Render` | 45 minutes, heartbeat 2 minutes; the Job's own deadline is 40 minutes | 3 attempts, from 30 s, doubling | `SourceRefused` (check-source refused the commit), `UnknownCluster` (no token or registry for the cluster), `BadCandidate` (output that is not `cmd/render`'s, or of another commit) |
 | `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`), or when GitHub's rate limit is all that refused it (`RateLimited`), from when the limit resets | the same; and any other refusal, which is a result |
 
-`Newest`, check-source and `promote` use the worker's one clone, so they run
+`Newest`, `Unchanged`, check-source and `promote` use the worker's one clone, so they run
 one at a time, for all clusters. A step heartbeats while it waits for its
 turn, and its timeout covers the wait and the work. A step that is cancelled
 or timed out while it waits leaves the queue.
@@ -643,7 +657,8 @@ a merge of the CUE before the pin moves changes nothing on shipyard. The
 workflow marks its site code with a version (`site-heads`), so a run that
 started on an older worker replays on the code it ran. The wait before the
 heads are read has a version of its own (`settle-heads`), and so has the order
-of a site's requests by its commits (`site-pins-commit`), for the same reason.
+of a site's requests by its commits (`site-pins-commit`) and the question
+whether a cluster changed (`skip-unchanged`, since 0.6.0), for the same reason.
 
 An image before 0.5.0 knows no pin: it renders the site's head with the
 distro's `main`'s head, and its `promote` has no `site-pin` gate. So the change

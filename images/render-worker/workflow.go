@@ -27,6 +27,7 @@ const (
 	ResolveHeadsActivity = "ResolveHeads"
 	NewestActivity       = "Newest"
 	NewestHeadsActivity  = "NewestHeads"
+	UnchangedActivity    = "Unchanged"
 	RenderActivity       = "Render"
 	PromoteActivity      = "Promote"
 
@@ -186,15 +187,18 @@ func (r PromoteResult) Failed() []string {
 // it ended: promoted, already promoted, refused by the gates it names, or
 // failed with an error before promote decided.
 type Attempt struct {
-	Commit          string   `json:"commit"`
-	Site            string   `json:"site,omitempty"`
-	Tag             string   `json:"tag,omitempty"`
-	Components      string   `json:"components,omitempty"`
-	Apps            string   `json:"apps,omitempty"`
-	Promoted        bool     `json:"promoted"`
-	AlreadyPromoted bool     `json:"alreadyPromoted,omitempty"`
-	FailedGates     []string `json:"failedGates,omitempty"`
-	Error           string   `json:"error,omitempty"`
+	Commit          string `json:"commit"`
+	Site            string `json:"site,omitempty"`
+	Tag             string `json:"tag,omitempty"`
+	Components      string `json:"components,omitempty"`
+	Apps            string `json:"apps,omitempty"`
+	Promoted        bool   `json:"promoted"`
+	AlreadyPromoted bool   `json:"alreadyPromoted,omitempty"`
+	// Unchanged says that the site commit changes nothing the cluster runs,
+	// so nothing was rendered.
+	Unchanged   bool     `json:"unchanged,omitempty"`
+	FailedGates []string `json:"failedGates,omitempty"`
+	Error       string   `json:"error,omitempty"`
 }
 
 func (a Attempt) ok() bool { return a.Error == "" && len(a.FailedGates) == 0 }
@@ -227,6 +231,17 @@ var (
 		StartToCloseTimeout: 20 * time.Minute,
 		HeartbeatTimeout:    2 * time.Minute,
 		RetryPolicy:         resolveOptions.RetryPolicy,
+	}
+	// Unchanged waits for its turn too. It saves a render, so a failure is
+	// tried once more and then the cluster is rendered.
+	unchangedOptions = workflow.ActivityOptions{
+		TaskQueue:           PromoteQueue,
+		StartToCloseTimeout: 20 * time.Minute,
+		HeartbeatTimeout:    2 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval: 5 * time.Second, BackoffCoefficient: 2, MaximumAttempts: 2,
+			NonRetryableErrorTypes: nonRetryable,
+		},
 	}
 	renderOptions = workflow.ActivityOptions{
 		TaskQueue:           PromoteQueue,
@@ -264,6 +279,11 @@ const settleVersion = "settle-heads"
 // (NewestHeads), so a run that started before it replays with Newest.
 const pinVersion = "site-pins-commit"
 
+// unchangedVersion marks the workflow's code that asks whether the site's head
+// changes the cluster before it renders (the Unchanged activity), so a run that
+// started before it replays without.
+const unchangedVersion = "skip-unchanged"
+
 // PromoteCluster renders a cluster at a commit on main and promotes it, then
 // does the same for the newest commit requested while it ran, until no
 // request is left. A burst of requests coalesces to one: a request for
@@ -277,7 +297,9 @@ const pinVersion = "site-pins-commit"
 // dropped. So a push to the distro alone renders nothing for it. A request for the heads waits settleWait
 // before they are read, and takes in what is requested meanwhile, so two
 // pushes close together are one render; a request that names a commit does
-// not wait. It fails, after the last commit, if that
+// not wait. Where the site's head changes nothing the cluster runs since its
+// last promotion, a request for the heads renders nothing; a request that
+// names a commit always renders. It fails, after the last commit, if that
 // commit was refused or failed, naming the gates or the error.
 func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	summary := Summary{Cluster: req.Cluster}
@@ -289,6 +311,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	withSite := workflow.GetVersion(ctx, siteVersion, workflow.DefaultVersion, 1) == 1
 	settles := workflow.GetVersion(ctx, settleVersion, workflow.DefaultVersion, 1) == 1
 	pins := workflow.GetVersion(ctx, pinVersion, workflow.DefaultVersion, 1) == 1
+	skips := workflow.GetVersion(ctx, unchangedVersion, workflow.DefaultVersion, 1) == 1
 
 	wanted, pending := Heads{Commit: req.Commit, Site: req.Site}, true
 	var done Heads // the pair the last attempt rendered
@@ -391,6 +414,19 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 				continue
 			}
 			if heads == done {
+				continue
+			}
+		}
+		if skips && wanted == (Heads{}) && heads.Site != "" {
+			var same bool
+			r := Request{Cluster: req.Cluster, Commit: heads.Commit, Site: heads.Site}
+			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, unchangedOptions), UnchangedActivity, r).Get(ctx, &same); err != nil {
+				logger.Warn("whether the site's head changes the cluster is not known; rendering", "error", err)
+			}
+			if same {
+				done = heads
+				summary.Attempts = append(summary.Attempts, Attempt{Commit: heads.Commit, Site: heads.Site, Unchanged: true})
+				logger.Info("unchanged since the last promotion; not rendered", "commit", heads.Commit, "site", heads.Site)
 				continue
 			}
 		}

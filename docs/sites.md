@@ -529,8 +529,8 @@ domain, the owner, the resolver and the Ceph cluster. The distro holds none of
 it, and no example in its place. The site directory also holds what the render
 worker, which runs on shipyard, reads of the other clusters: its targets
 (`renderWorkers`) and their CAs (`ClusterRoots`). The worker renders all four
-with the site directory, and a push to the site's `main` starts a render of
-each.
+with the site directory. A push to the site's `main` starts a render of each
+cluster whose committed render or pins it changes.
 
 They did not move in one step. First the site's `cue/` set a cluster's own
 values, equal to the module's. Then the render worker rendered the cluster with

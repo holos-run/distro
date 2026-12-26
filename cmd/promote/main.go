@@ -17,6 +17,10 @@
 //	go run ./cmd/promote check-source --source <url> --revision <commit> [--holos holos] [--main origin/main]
 //	  [--site-source <url> --site <dir> --site-revision <commit> [--site-main origin/main]]
 //
+// promote unchanged says whether a site commit changes what a cluster that the
+// site owns runs, so that the render worker renders only those it does
+// (unchanged.go).
+//
 // # Inputs
 //
 // --candidate is cmd/render's output, the JSON it writes to stdout, or - for
@@ -276,6 +280,9 @@ const usage = `usage: promote --candidate <file|-> --key <cosign.key> --source <
                [--site-source <url> --site <dir> [--site-main <ref>]]
        promote check-source --source <url> --revision <commit> [--holos <dir>] [--main <ref>]
                [--site-source <url> --site <dir> --site-revision <commit> [--site-main <ref>]]
+       promote unchanged --cluster <name> --registry <host> --site-source <url> --site <dir>
+               --site-revision <commit> [--site-main <ref>] [--holos <dir>] [--main <ref>]
+               [--trusted-registry-config <file>]
 
 Checks the gates on the candidate cmd/render --cluster pushed, attests both
 artifacts with the key, and copies them with their attestations to the
@@ -383,6 +390,9 @@ func openSite(ctx context.Context, source, dir, mainRef string) (*siteRepo, erro
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string, d deps) error {
 	if len(args) > 0 && args[0] == "check-source" {
 		return checkSource(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "unchanged" {
+		return unchanged(ctx, args[1:], stdout, stderr, d)
 	}
 	o, err := parse(args, stderr)
 	if err != nil {
