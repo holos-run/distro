@@ -10,11 +10,8 @@ package projects
 projects: "hello-two": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "jeff@bank.internal": _
-	// For the check of the images of production, and gone after it.
-	production: {
-		repository: "https://github.com/holos-run/preview-test"
-		path:       "production/hello-two"
-	}
+	// For the check of how backups stand, and gone after it.
+	production: platform: true
 	route: {
 		host:    "web"
 		service: "web"
