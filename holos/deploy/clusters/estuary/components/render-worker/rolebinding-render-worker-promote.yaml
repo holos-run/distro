@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-worker-promote
+    namespace: seabank-render
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: render-worker-promote
+subjects:
+    - kind: ServiceAccount
+      name: render-worker-promote
+      namespace: seabank-render

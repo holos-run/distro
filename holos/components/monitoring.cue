@@ -151,7 +151,7 @@ Monitoring: {
 		for _, T in Temporals if T.taken {T.namespace},
 		if Takes["temporal-worker-controller"] {TemporalWorkerController.namespace},
 		if Takes["temporal-worker-controller"] if Temporal.system {Temporal.previews.name},
-		if Takes["render-worker"] {RenderWorker.namespace},
+		if Takes["render-worker"] for NS in [RenderWorker.namespace, RenderWorker.hook.namespace] {NS},
 		if Takes.agentgateway {"agentgateway"},
 		if Takes["holos-api"] {HolosAPI.namespace},
 		if Takes.capabilities {Capabilities.controller.namespace},

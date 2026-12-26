@@ -188,13 +188,6 @@ func TestMonitoringRender(t *testing.T) {
 		}
 		return string(data)
 	}
-	replace := func(t *testing.T, s, old, new string) string {
-		t.Helper()
-		if strings.Count(s, old) != 1 {
-			t.Fatalf("%q is there %d times, want once", old, strings.Count(s, old))
-		}
-		return strings.Replace(s, old, new, 1)
-	}
 	render := func(t *testing.T, dir, cluster, component string) []map[string]any {
 		t.Helper()
 		if out, err := run(dir, "holos", "render", "component", "./components/"+component,
@@ -203,32 +196,17 @@ func TestMonitoringRender(t *testing.T) {
 		}
 		return decodeAll(t, filepath.Join(dir, "rendered", "clusters", cluster, "components", component))
 	}
-	pin := func(t *testing.T) string {
-		t.Helper()
-		b := regexp.MustCompile(`(?s)\n\tkubePrometheusStack: \{\n.*?\n\t\}\n`).FindString(read(t, "pins", "marina.cue"))
-		if b == "" {
-			t.Fatal("pins/marina.cue has no kubePrometheusStack block")
-		}
-		return b
-	}
-
 	for _, tc := range []struct {
 		name, want string
-		files      func(t *testing.T) map[string]string
+		files      map[string]string
 	}{
-		{"the CRDs alone", "names one of kube-prometheus-stack and prometheus-operator-crds but not both", func(t *testing.T) map[string]string {
-			return map[string]string{"clusters.cue": replace(t, read(t, "clusters.cue"), "\t\t\"kube-prometheus-stack\",\n", "")}
-		}},
-		{"the stack alone", "names one of kube-prometheus-stack and prometheus-operator-crds but not both", func(t *testing.T) map[string]string {
-			return map[string]string{"clusters.cue": replace(t, read(t, "clusters.cue"), "\t\t\"prometheus-operator-crds\",\n", "")}
-		}},
-		{"no pin", "sets no pins.kubePrometheusStack", func(t *testing.T) map[string]string {
-			return map[string]string{filepath.Join("pins", "marina.cue"): replace(t, read(t, "pins", "marina.cue"), pin(t), "\n")}
-		}},
+		{"the CRDs alone", "names one of kube-prometheus-stack and prometheus-operator-crds but not both", withoutSetting(t, exampleCluster, `\n\t\t"kube-prometheus-stack",\n`)},
+		{"the stack alone", "names one of kube-prometheus-stack and prometheus-operator-crds but not both", withoutSetting(t, exampleCluster, `\n\t\t"prometheus-operator-crds",\n`)},
+		{"no pin", "sets no pins.kubePrometheusStack", withoutPin(t, exampleCluster, "kubePrometheusStack")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := module(t, tc.files(t))
+			dir := module(t, tc.files)
 			out, err := run(dir, "cue", "vet", ".")
 			if err == nil {
 				t.Fatal("cue vet passes; want a refusal")
@@ -248,10 +226,10 @@ func TestMonitoringRender(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{}
 			if tc.receiver != "" {
-				files["receiver.cue"] = "package holos\n\nclusters: marina: monitoring: alerts: receiver: " + tc.receiver + "\n"
+				files["receiver.cue"] = "package holos\n\nclusters: " + exampleCluster + ": monitoring: alerts: receiver: " + tc.receiver + "\n"
 			}
 			dir := module(t, files)
-			objects := render(t, dir, "marina", monComponent)
+			objects := render(t, dir, exampleCluster, monComponent)
 
 			config := alertmanagerConfig(t, objects)
 			var platform map[string]any
@@ -289,7 +267,11 @@ func TestMonitoringRender(t *testing.T) {
 
 	t.Run("the Secrets Manager's controller", func(t *testing.T) {
 		t.Parallel()
-		pins := strings.TrimSuffix(strings.TrimRight(rbacPins(t, rbacVersion, true, `authorizationMode: "shadow"`), "\n"), "}") + pin(t)[1:] + "}\n"
+		pin := regexp.MustCompile(`(?s)\n\tkubePrometheusStack: \{\n.*?\n\t\}\n`).FindString(read(t, "pins", exampleCluster+".cue"))
+		if pin == "" {
+			t.Fatalf("pins/%s.cue has no kubePrometheusStack block", exampleCluster)
+		}
+		pins := strings.TrimSuffix(strings.TrimRight(rbacPins(t, rbacVersion, true, `authorizationMode: "shadow"`), "\n"), "}") + pin[1:] + "}\n"
 		clusters := read(t, "clusters.cue")
 		at := strings.Index(clusters, "\nclusters: "+rbacCluster+": {")
 		if at < 0 {

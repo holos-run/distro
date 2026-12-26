@@ -98,7 +98,7 @@ directory outside the distro, and example values in the distro
 ([`sites.md`](sites.md)). The garage's site directory is the private
 repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
-each target in `RenderWorker.sites` (`holos/render-targets.cue`)
+each target in `renderWorkers.shipyard.sites` (`holos/render-targets.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
 name marina, shipyard, treasury and ate1, whose own values are example
 defaults in `holos/clusters.cue`. Every other garage cluster still renders

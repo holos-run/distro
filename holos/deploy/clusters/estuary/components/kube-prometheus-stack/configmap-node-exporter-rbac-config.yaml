@@ -1,0 +1,14 @@
+apiVersion: v1
+data:
+  config-file.yaml: |
+    authorization:
+      resourceAttributes:
+        namespace: node-exporter
+        apiVersion: v1
+        resource: services
+        subresource: node-exporter
+        name: node-exporter
+kind: ConfigMap
+metadata:
+  name: node-exporter-rbac-config
+  namespace: node-exporter

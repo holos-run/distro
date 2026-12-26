@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: tides
+    name: approver-policy:project-tides
+rules:
+    - apiGroups:
+        - policy.cert-manager.io
+      resourceNames:
+        - project-tides
+      resources:
+        - certificaterequestpolicies
+      verbs:
+        - use

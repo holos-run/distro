@@ -1,0 +1,214 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-argocd-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+    name: argocd
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - configmaps
+      - limitranges
+      - namespaces
+      - persistentvolumeclaims
+      - pods
+      - resourcequotas
+      - secrets
+      - serviceaccounts
+      - services
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - deployments
+      - statefulsets
+    - apiGroups:
+      - authenticator.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - groupgrants
+    - apiGroups:
+      - cert-manager.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - certificates
+      - issuers
+    - apiGroups:
+      - external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - externalsecrets
+      - secretstores
+    - apiGroups:
+      - gateway.networking.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - httproutes
+      - listenersets
+    - apiGroups:
+      - generators.external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - passwords
+    - apiGroups:
+      - keycloak.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clients
+      - groupmemberships
+      - groups
+    - apiGroups:
+      - networking.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - networkpolicies
+    - apiGroups:
+      - policy.cert-manager.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - certificaterequestpolicies
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clusters
+      - databases
+    - apiGroups:
+      - quay.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - organizations
+      - repositories
+    - apiGroups:
+      - rbac.authorization.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clusterrolebindings
+      - clusterroles
+      - rolebindings
+      - roles
+    - apiGroups:
+      - security.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - referencegrants
+    - apiGroups:
+      - security.istio.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - authorizationpolicies
+      - requestauthentications
+    - apiGroups:
+      - substrate.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - atespaces
+  validations:
+  - expression: size(variables.kro) == 0
+    message: The object belongs to an instance of KRO, and Argo CD may not write it.
+    messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace
+      != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' :
+      '''') + request.name + '' belongs to '' + variables.kro[?''kro.run/instance-kind''].orValue('''')
+      + '' '' + variables.kro[?''kro.run/instance-name''].orValue('''') + '', an instance
+      KRO manages (applyset.kubernetes.io/part-of='' + variables.kro[?''applyset.kubernetes.io/part-of''].orValue('''')
+      + ''), and Argo CD may not '' + request.operation.lowerAscii() + '' it.'''
+    reason: Forbidden
+  variables:
+  - expression: 'request.operation == ''CREATE'' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})'
+    name: oldLabels
+  - expression: 'request.operation == ''DELETE'' || object == null ? {} : object.metadata.?labels.orValue({})'
+    name: newLabels
+  - expression: '(variables.oldLabels[?''applyset.kubernetes.io/part-of''].orValue('''')
+      != '''' && variables.oldLabels[?''kro.run/instance-kind''].orValue('''') !=
+      '''') ? variables.oldLabels : (variables.newLabels[?''applyset.kubernetes.io/part-of''].orValue('''')
+      != '''' && variables.newLabels[?''kro.run/instance-kind''].orValue('''') !=
+      '''') ? variables.newLabels : {}'
+    name: kro

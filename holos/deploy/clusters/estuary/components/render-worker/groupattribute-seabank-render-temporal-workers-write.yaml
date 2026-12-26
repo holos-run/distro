@@ -1,0 +1,15 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupAttribute
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: seabank-render-temporal-workers-write
+    namespace: seabank-render
+spec:
+    groupRef:
+        name: seabank-render-temporal-workers
+    instanceRef:
+        name: default
+        namespace: keycloak
+    key: temporal-permissions
+    value: seabank-render:write

@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    name: victoria-logs
+    namespace: telemetry
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: victoria-logs
+    serviceName: victoria-logs
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: victoria-logs
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - -storageDataPath=/victoria-logs-data
+                    - -retentionPeriod=30d
+                    - -retention.maxDiskUsagePercent=80
+                    - -opentelemetry.consistentPrefix
+                    - -httpListenAddr=:9428
+                    - -tls
+                    - -tlsCertFile=/etc/victoria-logs/tls/tls.crt
+                    - -tlsKeyFile=/etc/victoria-logs/tls/tls.key
+                    - -tlsMinVersion=TLS13
+                    - -http.disableCORS
+                    - -loggerFormat=json
+                  image: docker.io/victoriametrics/victoria-logs:v1.56.0@sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673
+                  name: victoria-logs
+                  ports:
+                    - containerPort: 9428
+                      name: https
+                  readinessProbe:
+                    httpGet:
+                        path: /health
+                        port: https
+                        scheme: HTTPS
+                  resources:
+                    limits:
+                        memory: 2Gi
+                    requests:
+                        cpu: 50m
+                        memory: 512Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /victoria-logs-data
+                      name: data
+                    - mountPath: /etc/victoria-logs/tls
+                      name: tls
+                      readOnly: true
+            securityContext:
+                fsGroup: 65532
+                fsGroupChangePolicy: OnRootMismatch
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: victoria-logs
+            terminationGracePeriodSeconds: 60
+            volumes:
+                - name: tls
+                  secret:
+                    defaultMode: 288
+                    secretName: victoria-logs-tls
+    volumeClaimTemplates:
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: data
+          spec:
+            accessModes:
+                - ReadWriteOnce
+            resources:
+                requests:
+                    storage: 50Gi
+            storageClassName: ceph-rbd

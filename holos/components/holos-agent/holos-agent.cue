@@ -18,7 +18,7 @@ import (
 // This component renders the definition alone. KRO's access to the kind, the
 // role that lets a claim's owners write one, kro-crd-guard's admission of its
 // CRD and kro-child-guard's hold on its children are the kro component's,
-// wherever KRO runs (HolosAgent.enabled, components/kro).
+// where the cluster names it (HolosAgent.enabled, components/kro).
 //
 // The definition is vendored, unmodified, in vendor/<release>/ by vendor.sh,
 // for the release each cluster pins (pins.holosAgent), with the sha256 that

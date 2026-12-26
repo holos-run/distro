@@ -531,5 +531,5 @@ Corefile, which would hold the resolver in a form promote cannot check
 (`holos/components/coredns/coredns.cue`). The site's owner, its private
 domain and `credentialHost` are still the distro's. The render worker
 on shipyard renders marina, shipyard, treasury and ate1 with the site
-directory (`RenderWorker.sites`, `holos/render-targets.cue`), and
+directory (`renderWorkers.shipyard`, `holos/render-targets.cue`), and
 a push to the site's `main` starts a render of each.

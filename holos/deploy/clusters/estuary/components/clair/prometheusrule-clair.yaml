@@ -1,0 +1,62 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: clair
+    namespace: clair
+spec:
+    groups:
+        - name: clair
+          rules:
+            - alert: ClairDataOld
+              annotations:
+                description: The source {{ $labels.updater }} was last good more than 3 days ago, or never. A scan does not find what the source has learned since.
+                summary: Clair's data of one source is old.
+              expr: time() - cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair"} > 3 * 86400
+              for: 7h
+              labels:
+                severity: warning
+            - alert: ClairDataUnknown
+              annotations:
+                description: Clair has nothing from the source alpine, or its database does not say how old it is. Do not take a scan for clean.
+                summary: The age of Clair's data of a source is not known.
+              expr: absent(cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair",updater=~"alpine.*"})
+              for: 2h
+              labels:
+                severity: warning
+                source: alpine
+            - alert: ClairDataUnknown
+              annotations:
+                description: Clair has nothing from the source debian, or its database does not say how old it is. Do not take a scan for clean.
+                summary: The age of Clair's data of a source is not known.
+              expr: absent(cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair",updater=~"debian.*"})
+              for: 2h
+              labels:
+                severity: warning
+                source: debian
+            - alert: ClairDataUnknown
+              annotations:
+                description: Clair has nothing from the source ubuntu, or its database does not say how old it is. Do not take a scan for clean.
+                summary: The age of Clair's data of a source is not known.
+              expr: absent(cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair",updater=~"ubuntu.*"})
+              for: 2h
+              labels:
+                severity: warning
+                source: ubuntu
+            - alert: ClairDataUnknown
+              annotations:
+                description: Clair has nothing from the source osv, or its database does not say how old it is. Do not take a scan for clean.
+                summary: The age of Clair's data of a source is not known.
+              expr: absent(cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair",updater=~"osv.*"})
+              for: 2h
+              labels:
+                severity: warning
+                source: osv
+            - alert: ClairDataUnknown
+              annotations:
+                description: Clair has nothing from the source clair.cvss, or its database does not say how old it is. Do not take a scan for clean.
+                summary: The age of Clair's data of a source is not known.
+              expr: absent(cnpg_clair_updater_last_success_timestamp_seconds{namespace="clair",updater=~"clair.cvss.*"})
+              for: 2h
+              labels:
+                severity: warning
+                source: clair.cvss

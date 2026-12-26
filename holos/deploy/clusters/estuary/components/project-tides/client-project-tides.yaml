@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    labels:
+        holos.run/project: tides
+    name: project-tides
+    namespace: tides
+spec:
+    clientId: project-tides
+    description: The route of the project tides
+    instanceRef:
+        name: default
+        namespace: keycloak
+    redirectUris:
+        - https://web.tides.estuary.example.internal/oauth2/callback
+    type: public

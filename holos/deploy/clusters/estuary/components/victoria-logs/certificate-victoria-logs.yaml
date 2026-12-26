@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    name: victoria-logs
+    namespace: telemetry
+spec:
+    dnsNames:
+        - victoria-logs.telemetry.svc
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        rotationPolicy: Always
+        size: 256
+    secretName: victoria-logs-tls

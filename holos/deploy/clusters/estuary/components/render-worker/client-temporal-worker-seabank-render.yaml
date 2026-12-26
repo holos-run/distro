@@ -1,0 +1,28 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: temporal-worker-seabank-render
+    namespace: seabank-render
+spec:
+    accessTokenLifespan: 15m
+    audiences:
+        - temporal
+    clientId: temporal-worker-seabank-render
+    description: The render worker's Temporal workers
+    fullScopeAllowed: false
+    instanceRef:
+        name: default
+        namespace: keycloak
+    secretRef:
+        key: client-secret
+        name: temporal-worker-seabank-render-oidc
+    serviceAccounts: true
+    standardFlow: false
+    type: confidential
+    userAttributeClaims:
+        - aggregate: true
+          attribute: temporal-permissions
+          claim: permissions
+          multivalued: true

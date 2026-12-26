@@ -1,0 +1,29 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: tides
+    name: project-tides
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.estuary.example.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.tides.ate.estuary.example.internal'
+                    - '*.tides.ate.estuary.example.internal:443'
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/tides/roles/editor
+                - /projects/tides/roles/owner
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate

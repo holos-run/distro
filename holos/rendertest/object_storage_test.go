@@ -24,6 +24,7 @@ func TestDataStore(t *testing.T) {
 	if len(dirs) == 0 {
 		t.Fatal("no cluster renders data-store")
 	}
+	backedUp := false
 	for _, dir := range dirs {
 		components := filepath.Dir(dir)
 		t.Run(filepath.Base(filepath.Dir(components)), func(t *testing.T) {
@@ -60,15 +61,16 @@ func TestDataStore(t *testing.T) {
 				t.Errorf("the alerts are %q", got)
 			}
 
-			// Each database that is backed up.
+			// Each database that is backed up, on a cluster that has one.
 			service := tstr(meta(ofKind(objects, "Service")[0])["name"])
-			script := tstr(tdig(findKind(t, objects, "ConfigMap", dataStore+"-register"), "data", "register.sh"))
 			all, err := filepath.Glob(filepath.Join(components, "*", "objectstore-*.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(all) == 0 {
-				t.Error("no database is backed up")
+			script := ""
+			if len(all) > 0 {
+				backedUp = true
+				script = tstr(tdig(findKind(t, objects, "ConfigMap", dataStore+"-register"), "data", "register.sh"))
 			}
 			for _, file := range all {
 				beside := decodeAll(t, filepath.Dir(file))
@@ -95,6 +97,9 @@ func TestDataStore(t *testing.T) {
 				}
 			}
 		})
+	}
+	if !backedUp {
+		t.Error("no cluster backs up a database")
 	}
 }
 

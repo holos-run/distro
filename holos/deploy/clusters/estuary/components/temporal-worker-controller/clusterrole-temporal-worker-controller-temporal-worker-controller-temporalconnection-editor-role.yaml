@@ -1,0 +1,29 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/instance: temporal-worker-controller
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal-worker-controller
+    app.kubernetes.io/version: 1.15.0
+  name: temporal-worker-controller-temporal-worker-controller-temporalconnection-editor-role
+rules:
+- apiGroups:
+  - temporal.io
+  resources:
+  - temporalconnections
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - temporal.io
+  resources:
+  - temporalconnections/status
+  verbs:
+  - get

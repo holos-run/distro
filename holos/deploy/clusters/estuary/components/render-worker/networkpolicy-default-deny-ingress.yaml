@@ -1,0 +1,11 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: default-deny-ingress
+    namespace: seabank-render
+spec:
+    podSelector: {}
+    policyTypes:
+        - Ingress

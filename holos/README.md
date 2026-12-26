@@ -209,6 +209,22 @@ job: the Docker Compute provider publishes the ports the cluster's
 `talosvm.json` lists as the worker's `publishedPorts`, on the host's loopback
 ([Docker provider](../providers/docker/README.md)).
 
+### The example cluster
+
+`estuary`, on the site `coast`, has every part of the foundation
+([docs/foundation](../docs/foundation)), on a cluster that nobody runs. Its render
+is committed like every other. The tests of the foundation read it
+(`rendertest/`), so they do not depend on what a real cluster takes or when it
+moves to a new version.
+
+Its values are examples: the zone `example.internal`, addresses in RFC 5737's
+documentation networks, and people who do not exist. Its claim, `tides`, has an
+owner, an editor, a viewer, a route and manifests of its own. No cluster runs its
+pins, so in `pins/estuary.cue` each is a version that another cluster runs.
+
+A change that adds a component to the foundation names it in `clusters.estuary`
+too. tidepool is still the cluster to run on one machine (tidepool, below).
+
 ### Garage clusters
 
 The garage's ingress range is five blocks of four addresses, which the

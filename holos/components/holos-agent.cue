@@ -34,7 +34,7 @@ package holos
 // namespace: the children have fixed names, so a second instance's children
 // would be the first's, which kro-child-guard refuses as an adoption.
 HolosAgent: {
-	enabled: Takes.kro
+	enabled: Takes["holos-agent"]
 
 	group:      "console.holos.run"
 	version:    "v1alpha1"

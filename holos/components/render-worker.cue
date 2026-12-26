@@ -310,3 +310,8 @@ RenderWorker: {
 		]])
 	}
 }
+
+// The clusters that this cluster's worker renders, where it runs one.
+if renderWorkers[Cluster.name] != _|_ {
+	RenderWorker: renderWorkers[Cluster.name]
+}

@@ -1,0 +1,97 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kyverno-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: (request.resource.group == 'apps' && request.resource.resource ==
+      'deployments' && request.namespace == 'kyverno' && request.name == 'kyverno-admission-controller')
+      || (request.resource.group == '' && request.resource.resource == 'configmaps'
+      && request.namespace == 'kyverno' && request.name == 'kyverno') || (request.resource.group
+      == '' && request.resource.resource == 'secrets' && request.namespace == 'kyverno'
+      && request.name == 'trusted-sync') || (request.resource.group == '' && request.resource.resource
+      == 'namespaces' && request.name in ['kyverno', 'argocd']) || request.resource.group
+      == 'policies.kyverno.io' || (request.resource.group == 'apiextensions.k8s.io'
+      && request.name in ['imagevalidatingpolicies.policies.kyverno.io', 'applications.argoproj.io'])
+      || (request.resource.group == 'argoproj.io' && request.resource.resource ==
+      'applications' && request.namespace == 'argocd' && request.name in ['argocd-apps',
+      'kyverno'])
+    name: guarded
+  - expression: '!(has(request.userInfo.groups) && ''system:masters'' in request.userInfo.groups)'
+    name: not-break-glass
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - apps
+      apiVersions:
+      - v1
+      operations:
+      - UPDATE
+      - DELETE
+      resources:
+      - deployments
+      - deployments/scale
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - UPDATE
+      - DELETE
+      resources:
+      - configmaps
+      - secrets
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - DELETE
+      resources:
+      - namespaces
+    - apiGroups:
+      - policies.kyverno.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - '*'
+    - apiGroups:
+      - apiextensions.k8s.io
+      apiVersions:
+      - v1
+      operations:
+      - UPDATE
+      - DELETE
+      resources:
+      - customresourcedefinitions
+    - apiGroups:
+      - argoproj.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - DELETE
+      resources:
+      - applications
+  validations:
+  - expression: 'request.userInfo.username in (request.resource.resource == ''secrets''
+      ? ["system:serviceaccount:seabank-controller:seabank-controller-manager"] :
+      ["system:serviceaccount:argocd:argocd-application-controller","system:serviceaccount:kube-system:storage-version-migrator-controller"])'
+    messageExpression: 'request.resource.resource + '' '' + request.name + '' keeps
+      the check before the sync: only Argo CD\''s sync of the root, or a cluster admin
+      for break-glass, may change it, and '' + request.userInfo.username + '' is neither
+      (docs/bootstrap-and-break-glass.md, Lifting the webhook)'''
+    reason: Forbidden
+  - expression: request.resource.resource != 'deployments' || request.operation ==
+      'DELETE' || (has(dyn(object).spec.replicas) && dyn(object).spec.replicas >=
+      1)
+    message: Kyverno's admission controller keeps at least one replica, except by
+      a cluster admin for break-glass (docs/bootstrap-and-break-glass.md, Lifting
+      the webhook)
+    reason: Forbidden

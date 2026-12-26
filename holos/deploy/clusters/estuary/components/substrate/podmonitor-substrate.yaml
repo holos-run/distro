@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: substrate
+  namespace: ate-system
+spec:
+  jobLabel: app
+  podMetricsEndpoints:
+  - port: prometheus
+  - port: metrics
+  - path: /stats/prometheus
+    port: envoy-metrics
+  selector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - ate-api-server
+      - ate-controller
+      - atelet
+      - atenet-egress
+      - atenet-router

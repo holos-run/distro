@@ -1,0 +1,47 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+    name: clair-db
+    namespace: clair
+spec:
+    affinity:
+        additionalPodAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+                - podAffinityTerm:
+                    labelSelector:
+                        matchLabels:
+                            app.kubernetes.io/name: quay
+                    namespaces:
+                        - quay
+                    topologyKey: kubernetes.io/hostname
+                  weight: 100
+    bootstrap:
+        initdb:
+            database: clair
+            owner: clair
+            postInitApplicationSQL:
+                - CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
+                - ALTER DEFAULT PRIVILEGES FOR ROLE clair IN SCHEMA public GRANT SELECT ON TABLES TO pg_monitor
+            secret:
+                name: clair-db
+    enablePDB: false
+    imageName: ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie
+    instances: 1
+    monitoring:
+        customQueriesConfigMap:
+            - key: queries
+              name: clair-db-queries
+    postgresql:
+        parameters:
+            jit: "off"
+            random_page_cost: "1.1"
+            shared_buffers: 512MB
+    resources:
+        limits:
+            memory: 2Gi
+        requests:
+            cpu: 100m
+            memory: 1Gi
+    storage:
+        size: 20Gi
+        storageClass: local-path

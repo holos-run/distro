@@ -36,6 +36,15 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   owner, the sample admin `admin@example.com`, whose password the cluster generates
   ([tidepool](../holos/README.md#tidepool)).
 
+**coast**
+: The site of the example cluster, estuary, `sites.coast` in `holos/clusters.cue`. Its zone is
+  `example.internal`, and its resolver, Ceph and people are examples too.
+
+**estuary**
+: The example cluster, on the site `coast`, which nobody runs. It has every part of the
+  foundation, and the tests of the foundation read its committed render
+  ([The example cluster](../holos/README.md#the-example-cluster)).
+
 **garage**
 : The site the distro runs in: a few Proxmox hosts on a private network, with a router
   as its resolver. `sites.garage` in `holos/clusters.cue`

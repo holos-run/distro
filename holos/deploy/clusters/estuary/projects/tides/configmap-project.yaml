@@ -1,0 +1,14 @@
+apiVersion: v1
+data:
+    editors: omar@example.internal
+    name: tides
+    ownerAccess: admin
+    ownerGroup: /projects/tides/roles/owner
+    owners: lena@example.internal
+    viewers: ines@example.internal
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: tides
+    name: project
+    namespace: tides
