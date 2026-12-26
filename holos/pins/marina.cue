@@ -124,7 +124,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.34.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.35.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -139,14 +139,15 @@ pins: marina: {
 	// project's owners enabled, which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, which paths of
 	// their apps they opened to programs, but for the ones that
-	// capabilities.programPaths denies, and which limits
+	// capabilities.programPaths denies, whom of other projects and which
+	// addresses they let in, which limits
 	// they raised, up to claimQuota.max, and what people stopped (Stops), of
 	// the kinds whose controllers obey, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.34.0"
-		digest:  "sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b"
+		version: "0.35.0"
+		digest:  "sha256:3f3da519a2158293edac3270734e3751e7c9abbf6e9baa611e16bd076c5a5e58"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -185,18 +186,18 @@ pins: marina: {
 	// with the same address, the list of namespaces that changes while the
 	// controller runs, which liveNamespaces turns on, the second list of
 	// groups, which viewers turns on, and the stops of agents, which stops
-	// turns on (docs/forks.md). Published by run 51877302256. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
+	// turns on (docs/forks.md). Published by run 51895465993. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
 	// images.
 	kagent: {
-		commit:  "739cd3be0634e7763433ae2bc73b596848adcd90"
-		version: "0.0.0-holos.20261226.739cd3b"
+		commit:  "05d85879bbc03ac85dcc0fd9bf0a305f9fddc137"
+		version: "0.0.0-holos.20261226.05d8587"
 		charts: {
-			crds:   "sha256:b4e894c0ded9f08f19179fbf80e9638e88679638d16c4893c8e936503fc4a9d9"
-			kagent: "sha256:10cdb47cc02317426a4d7518976e65b4e51052ee2a2d047cfa7b6709672c0568"
+			crds:   "sha256:361a1628d08829b97b1563d1c1f97e50f3b697e83cee830a0ac25e340b77318f"
+			kagent: "sha256:9f8622a9c2779e408fce0fec9f0e63e387c5ce65b6f645c1f22d7fb6d032e9e0"
 		}
 		digests: {
-			controller: "sha256:3d1bd27c8f47c794320cea69b56d33ef8fc36282817af518eecfc5951673ee74"
-			ui:         "sha256:6c68bef3680a691f1a4639a82310d77338072c8dcf599a5ba8e475fc72565e23"
+			controller: "sha256:1767d54d4e2728a5c770fa459745ebae0040e86b537bfa17628389ebcf8735c7"
+			ui:         "sha256:617623f3749b64c43a0abb1e5957a1d255b9b31c9c968961d20b07194e095319"
 		}
 		authorizer:     true
 		liveNamespaces: true
@@ -372,10 +373,12 @@ pins: marina: {
 			version: "0bdcfb1"
 			digest:  "sha256:08139e3eb057064de03a1b203c2bca5a0bccdd30a045c7322807271cd7f39fae"
 		}
-		// Holds who may call the projects, and from which addresses.
+		// Holds who may call the projects, and from which addresses. From 3c02e62 it takes
+		// whom the owners let in (ProjectRoot.approvedAccess), and an older one does not
+		// start with the settings that have the limits of that.
 		access: {
-			version: "33006f5"
-			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
+			version: "3c02e62"
+			digest:  "sha256:c4558451e2a0f647d2242fe8d064fcb4fcee9435b9f5d1823d3cb3e85fdb3d69"
 		}
 		// Backs up the PostgreSQL servers of the production projects.
 		// From e50c8a6 it serves the metrics that the alerts of the backups read.

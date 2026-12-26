@@ -68,11 +68,12 @@ Git, so Git cannot have its policies. A new project has its policies some second
 
 | Policy | Where | What it does |
 | --- | --- | --- |
-| `project-addresses-<project>` | `istio-ingress`, on the ingress Gateway | Refuses the names `*.<project>.<zone>` to the addresses that the lists close, in each zone in which a project has names |
+| `project-addresses-<project>` | `istio-ingress`, on the ingress Gateway | Refuses the names `*.<project>.<zone>` to the addresses that the lists and the owners' blocks close, in each zone in which a project has names |
 | `platform-denied-pods`, `platform-denied-pods-<service>` | the project, on the pods | Refuses the denied callers |
 | `platform-denied-waypoint`, `platform-denied-waypoint-<service>` | the project, at its waypoint | The same, since pods behind a waypoint see the waypoint as their caller |
 | `platform-allowed-pods-<service>` | the project, on the pods | Lets the allowed callers in at the ports that do not speak HTTP, such as a database's |
 | `platform-allowed-waypoint-<service>` | the project, at its waypoint | Lets them in at a Service with an HTTP port |
+| `platform-approved-<caller project>-<service>-<hash>` | the project, at its waypoint | Lets in one app that [an owner approved](#what-an-owner-approves-in-the-console), at one Service |
 | `platform-waypoint` | the project, at its waypoint | Lets the project itself in |
 | `platform-waypoint-callers-<service>` | the project, at its waypoint | Lets in whom the platform lets in at the pods, such as the ingress Gateway at a sign-in proxy |
 
@@ -94,6 +95,7 @@ A waypoint is a proxy of the mesh in front of the Services of one project. It re
 which the pods' own guard, ztunnel, does not. The program makes one, the Gateway `waypoint` in the project's namespace, when a rule there needs it:
 
 - the lists allow a caller at a Service that has a port that speaks HTTP; or
+- an owner approved one there; or
 - a policy of the project's owner has a `targetRefs` to such a Service, or to the Gateway `waypoint`. The second is for every
   such Service.
 
@@ -127,7 +129,49 @@ kubectl get namespaces -l holos.run/project -o custom-columns='PROJECT:.metadata
 | `Stopping: no rule needs it` | It goes, after the Services have left it |
 
 **A changed rule can need 45 seconds** at a waypoint in use, on a connection that was open before the change. New
-connections follow the new rule at once.
+connections follow the new rule at once. That does not help a caller from outside: the ingress Gateway keeps its own connections to
+the waypoint, so for some seconds a call can get the old answer after another one got the new.
+
+## What an owner approves in the console
+
+A person who wants to call another project does not have to know Istio. They ask, and an owner of the called project
+answers where they already work: on the project's page, or in Claude, which asks them first.
+
+| | Who asks | Who answers | What it becomes |
+| --- | --- | --- | --- |
+| An app of another project, at one Service, with the methods and the paths | An owner or an editor of the calling project | An owner of the called project | The policy `platform-approved-...`, the same that an owner can write by hand |
+| A block of addresses for the project's names | An owner or an editor of the project | An owner of it | A block in `project-addresses-<project>`, beside those of `addresses: allow`. **The first one closes the names to every other address** |
+
+The approval comes to the cluster in the signed record of the console. The platform broker writes it to the project's
+root (`spec.approvedAccess`), and from there it is the annotation `holos.run/approved-access` of the namespace. In a project claimed in Git
+the broker writes the annotation itself. `capabilities-access` reads the annotation, and its admission policy refuses a policy
+`platform-approved-...` that the annotation does not have. So the cluster holds the approvals when the console does not answer.
+
+**Your lists win.** A `callers: deny` or an `addresses: deny` that covers an approval takes its policy away, and the owner sees
+that the platform team denies it. The approval stays, and opens again when the deny goes. `widest` holds for a
+block here too.
+
+See the approvals of a project and what came of each:
+
+```sh
+kubectl get namespace shop -o jsonpath='{.metadata.annotations.holos\.run/approved-access}{"\n"}{.metadata.annotations.holos\.run/access-state}{"\n"}'
+```
+
+`held` in the second line has those that let somebody in, and `refused` the others with the reason:
+
+| Reason | What it means |
+| --- | --- |
+| `DENIED` | Your lists deny it |
+| `CALLER_GONE` | The calling project is released or away, or its namespace is newer than the approval |
+| `SIGN_IN` | The Service is behind the platform's sign-in, which an app of another project does not pass |
+| `NO_SERVICE` | The project has no such Service with an HTTP port and pods |
+| `TOO_WIDE` | The block is wider than `widest` |
+| `NOT_TAKEN` | The approval is for the project itself |
+
+- **A released project's approvals end.** The number in an approval of an app is when the owner approved it. A namespace that is newer
+  belongs to somebody else, who claimed the name later, so the program lets nobody in. The console ends the approval too.
+- **An approval in a production project** needs no merge. The pods and the Services still come from Git alone.
+- **Asking tells nobody what a project has.** The answer to a wrong name is the same as that to one that nobody approves.
 
 ## The policies of a project's owners
 
@@ -158,8 +202,8 @@ agent reads.
   kubectl get authorizationpolicies -A -l '!kro.run/owned,app.kubernetes.io/managed-by notin (capabilities-access,capabilities-access-waypoint)'
   ```
 
-- **Release a project, and its name is free.** An `ALLOW` that names it then lets in whoever claims the name later. List the
-  policies that name it before you give the name away.
+- **Release a project, and its name is free.** An `ALLOW` that an owner wrote and that names it then lets in whoever claims the name later.
+  List the policies that name it before you give the name away. An approval in the console ends by itself.
 - **Keep the `Capability`** `access-rules` in `holos-api` while the rules are on the cluster. Without it every create of
   the kind is refused, the platform's own too, and a new project does not become ready. To stop owners, set `access: "Withdrawn"`.
 
@@ -174,7 +218,7 @@ A cluster that offers it offers `telemetry` and `access-rules` too. Whoever may 
 | Who refused | What the caller gets | Where the line is written | Whose the line is |
 | --- | --- | --- | --- |
 | The ingress Gateway | 403 with a request ID | `istio-ingress` | The project in whose zone the called name is |
-| A waypoint | 403 with the same request ID | the project's namespace | The project's |
+| A waypoint | 403 with a request ID. The Gateway writes no line for it | the project's namespace | The project's |
 | ztunnel, at a pod without a waypoint | The connection closes, with no ID | `istio-system` | The project of the pod that was called |
 
 - **The collector says whose a line is** ([README](../holos/README.md), Logs). A line that it cannot match stays with the platform, and a platform engineer
@@ -201,7 +245,8 @@ exist, or a caller that is not a project of the cluster. A line with `the rules 
 the program could not read the lists or the cluster. It looks again after 10 seconds.
 
 **Do not close yourself out.** Your own address has to be in `addresses: allow` for each project whose names you use. The
-names of the platform, Argo CD's, Keycloak's and the Kubernetes API's, are not in any of these rules.
+names of the platform, Argo CD's, Keycloak's and the Kubernetes API's, are not in any of these rules. An owner who
+closes a project to themselves takes the block back in the console, which is not in them either.
 
 ## Take the rules away
 

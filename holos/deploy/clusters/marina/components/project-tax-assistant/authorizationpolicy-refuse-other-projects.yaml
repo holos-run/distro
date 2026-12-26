@@ -16,7 +16,3 @@ spec:
             - source:
                 principals:
                     - cluster.local/ns/prometheus-projects/sa/prometheus-projects
-        - from:
-            - source:
-                principals:
-                    - cluster.local/ns/prometheus-projects/sa/alertmanager-projects
