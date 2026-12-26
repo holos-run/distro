@@ -518,15 +518,12 @@ The garage is the site the distro runs at, and it takes the same path, not a
 second one. Its site directory is a private repository with the layout above:
 the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
-for every garage cluster. Its clusters' CUE values move out of
-`holos/clusters.cue` to the site directory one cluster at a time, each with
-example defaults left in their place. shipyard's
-have moved: its own addresses are example defaults in
-`holos/clusters.cue`, each marked `// example`, and in its committed
-tree, and the site's `cue/` sets them. marina, treasury and ate1 have moved whole. Such a committed tree,
-`holos/deploy/clusters/shipyard/`, carries a `README.md` that says its
-values are examples and that the cluster deploys from an artifact rendered
-with its site directory: the
+for every garage cluster. The CUE values of its clusters moved out of
+`holos/clusters.cue` one cluster at a time, each with example defaults left in
+their place, and then the clusters moved whole. A committed tree with example
+values, such as `holos/deploy/clusters/estuary/`, carries a `README.md` that
+says its values are examples and that the cluster deploys from an artifact
+rendered with its site directory: the
 argocd-apps component renders it, from
 `holos/components/argocd-apps/cluster-readme.md`, into the tree of each
 cluster in `RenderWorker.sites` that the site does not own, so `render.sh` keeps it and promote's
@@ -552,16 +549,15 @@ Corefile, which would hold the resolver in a form promote cannot check
 (`holos/components/coredns/coredns.cue`). The site's owner, its private
 domain and `credentialHost` are still the distro's. The render worker
 on shipyard renders marina, shipyard, treasury and ate1 with the site
-directory (`renderWorkers.shipyard`, `holos/render-targets.cue`), and
-a push to the site's `main` starts a render of each.
+directory (`renderWorkers.shipyard`, in the site's `cue/render-worker.cue`),
+and a push to the site's `main` starts a render of each.
 
-The site owns marina, treasury and ate1 ([A cluster the site
+The site owns all four ([A cluster the site
 owns](#a-cluster-the-site-owns)). Their definitions, pins, projects, the people
 of those projects and their whole renders are in the site directory and not
-here. What stays here for them is what the render worker, which runs on
-shipyard, and promote read of a cluster: its entries in
-`holos/render-targets.cue` and its CA in `holos/cluster-roots.cue`. The names
-of their claims stay too, in `siteClaims` of `holos/collections.cue`: every
+here, and so is what the render worker, which runs on shipyard, reads of the
+other clusters: its targets (`renderWorkers`) and their CAs (`ClusterRoots`).
+The names of their claims stay here, in `siteClaims` of `holos/collections.cue`: every
 cluster refuses a claim of a name that another cluster's claim has. For a
 command that reads their files, such as `cmd/render`, give the site directory
 with `--site-dir`. The site's own tests of these clusters are there too ([Test a

@@ -498,7 +498,7 @@ func TestClaimTemporal(t *testing.T) {
 				t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, got)
 			}
 			// The Job makes the committed claims that opt in on the
-			// cluster, such as temporal-smoke on shipyard, and the test's
+			// cluster, such as a site's own, and the test's
 			// claim when it opts in.
 			claims := committedTemporalClaims(t, tc.cluster)
 			if tc.optIn && !slices.Contains(claims, tc.claim) {

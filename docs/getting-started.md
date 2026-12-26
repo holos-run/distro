@@ -58,8 +58,7 @@ manifests in git are exactly what the CUE renders, and CI holds every pull
 request to it.
 
 What was rendered is in `deploy/clusters/<cluster>/components/<component>/`.
-One cluster, `shipyard`, is one the project runs in its own
-garage. `tidepool` is a newcomer's laptop cluster, Talos in Docker,
+`tidepool` is a newcomer's laptop cluster, Talos in Docker,
 and `estuary` is an example that nobody runs; `clusters.cue` describes them. A good first
 read is one small component and the CUE it came from:
 
@@ -148,8 +147,6 @@ The claim selects `estuary`. New there:
   project's own Application syncs.
 
 Every claim's Application shares a sync wave, so no other Application moves.
-On `shipyard`, the admission policies that list the names in use
-gain `my-project`, since a name is one project's on every cluster.
 
 ```sh
 ls deploy/clusters/estuary/components/project-my-project/
@@ -563,7 +560,7 @@ field of a claim and what its render holds, A claim's own manifests for what a
 claim may sync, A claim's route for how sign-in works, Adding a person, and
 Logging in with kubectl for `kubectl` as yourself through Keycloak.
 
-**Temporal.** On shipyard, the one cluster that runs Temporal for claims, a
+**Temporal.** On a cluster that runs Temporal for claims, such as `estuary`, a
 claim opts in with `temporal: true`, and its owners and editors run workers for its
 workflows. tidepool does not take Temporal. [`temporal.md`](temporal.md) is
 the guide, from opting in to a worker and what to check when a call is

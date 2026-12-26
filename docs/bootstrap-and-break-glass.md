@@ -98,22 +98,19 @@ directory outside the distro, and example values in the distro
 ([`sites.md`](sites.md)). The garage's site directory is the private
 repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
-each target in `renderWorkers.shipyard.sites` (`holos/render-targets.cue`)
+each target in `renderWorkers.shipyard.sites` (`cue/render-worker.cue` there)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina, shipyard, treasury and ate1. shipyard's own values
-are example defaults in `holos/clusters.cue`. The site owns marina, treasury and
-ate1: the definition of each, its pins (`cue/pins/<cluster>.cue`) and its
-committed render (`deploy/clusters/<cluster>/`) are in the site directory, and
-none is here. Every other garage cluster still renders
-from the distro alone, until its values move to the site.
+name marina, shipyard, treasury and ate1. The site owns all four: the
+definition of each, its pins (`cue/pins/<cluster>.cue`) and its committed
+render (`deploy/clusters/<cluster>/`) are in the site directory, and none is
+here.
 
 For a cluster the site lists, every step below that renders, renders with
 the site directory, and every step that applies rendered manifests applies
-that render: its committed tree under `holos/deploy/clusters/<cluster>/`
-holds example addresses, and applying it would point the load balancer
-and the gateway at example addresses. A cluster the site does not list renders and applies as before,
-from the committed tree. The commands below choose by the site's list, so
-they are the same for both.
+that render. The site's own committed render, `deploy/clusters/<cluster>/`
+there, holds the same files for a cluster that it owns. A cluster the site
+does not list renders and applies as before, from the committed tree. The
+commands below choose by the site's list, so they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
 `<count>.<site count>-<time>-<hash>-<site hash>`, one without
 `<count>-<time>-<hash>`.
@@ -903,22 +900,16 @@ procedure, with that component in place of `quay`.
 Two rules hold for every row:
 
 - **The fix source is the committed render.** What to apply by hand is the
-  render of the component at the last good commit, the commit of the
-  `Freight` the `Stage` ran before the bad one, in
-  `holos/deploy/clusters/shipyard/components/<component>/`, from a clone
-  checked out at that commit. It is what the last good artifact holds: the
-  artifact is that directory's render, and its tree digest is checked
-  against it at promotion (`promotion-registry.md`, The promote step and
-  its keys). shipyard renders with the site directory, so when the last
-  good `Freight`'s tag names a site commit, the fix source is instead the
-  render of the last good pair, that commit and the site commit its tag
-  names, with the site directory, as Bootstrap renders it (Where the site
-  is, above): check out both, render with `--site-dir` into a directory
-  outside the checkout, and apply from
-  `<render directory>/clusters/shipyard/components/<component>/`. From the
-  commit that made shipyard's addresses example defaults on, its
-  committed tree holds example values for shipyard, so only the render
-  with the site will do.
+  render of the component at the last good commits, those that the tag of the
+  `Freight` the `Stage` ran before the bad one names. The site owns shipyard,
+  so that render is in the site directory, in
+  `deploy/clusters/shipyard/components/<component>/`, in a clone checked
+  out at the site commit of the tag. It is what the last good artifact holds:
+  promotion compares the two byte for byte. A `Freight` from before
+  2026-12-26 names a site commit without that render. For one of those,
+  render its pair as Bootstrap does (Where the site is, above): check out both
+  commits, render with `--site-dir` into a directory outside the checkout, and
+  apply from `<render directory>/clusters/shipyard/components/<component>/`.
 - **Back to git does not help.** The shape policy,
   `trusted-application-sources`, refuses any source but `trusted` for a
   platform `Application`, and it is
@@ -1032,16 +1023,14 @@ before self-heal comes back, in this order:
    rules above):
 
    ```bash
-   git -C "$work/distro" checkout --detach <last good commit>
+   git -C "$work/site" checkout --detach <last good site commit>
    cd "$work/distro/holos"
-   d=deploy/clusters/shipyard/components
+   d=$work/site/deploy/clusters/shipyard/components
    apply argocd
    ```
 
-   `apply` is Bootstrap, step 2's function. When the last good
-   `Freight`'s tag names a site commit, `d` is instead a render with the
-   site directory of the last good pair (the rules above), not the
-   committed tree.
+   `apply` is Bootstrap, step 2's function. For a `Freight` from before
+   2026-12-26, `d` is instead a render of its pair (the rules above).
 
 3. **Move the root to the last good digest:** freeze and promote the last
    good `Freight` (Rollback, steps 1 to 3) now that Argo CD syncs again, or
@@ -1108,7 +1097,7 @@ Rolling such a pin back after the new version has run does not restore the
 old state: fix forward instead, by a new commit, through Break-glass if
 the worker cannot promote it, or restore the database and then roll back.
 So before merging a change that bumps one of their pins in
-`holos/pins/shipyard.cue`, take a logical backup of each database it
+`cue/pins/shipyard.cue` of the site, take a logical backup of each database it
 migrates, from its primary, to a platform owner's machine. They hold
 credentials and every claim's data: keep them as the cluster's secrets are
 kept, and delete them once the promotion is good.

@@ -40,7 +40,7 @@ You need:
   `kubectl config use-context shipyard-oidc`.
 - The `temporal` CLI, from temporalio/cli's releases. This guide's commands
   were checked with 1.10.0, the CLI in the admin tools image shipyard pins
-  (`adminTools` in `holos/pins/shipyard.cue`). In that image,
+  (`adminTools`, the same as in `holos/pins/estuary.cue`). In that image,
   `temporal --version` prints `temporal version 1.10.0 (Server 1.32.2, UI
   2.56.1)`. Install it one of three ways: the archive for your platform from
   the v1.10.0 release on GitHub (temporalio/cli, Releases); Temporal's
@@ -208,7 +208,7 @@ that works (`holos/README.md`, Logging in with kubectl).
 
 **The token lasts five minutes.** The `temporal` client sets no lifespan of
 its own
-(`holos/deploy/clusters/shipyard/components/temporal/client-temporal.yaml`).
+(`holos/deploy/clusters/estuary/components/temporal/client-temporal.yaml`).
 So it has the realm's, five minutes, Keycloak's default, which the realm
 import keeps (`holos/README.md`, The realm). kubelogin caches the token and
 its refresh token. `get-token` hands back the cached token while it is good,
@@ -254,7 +254,7 @@ this profile.
 Open `https://temporal.$domain`, or the `ui` link from the ConfigMap, and sign
 in with the realm. The UI's default namespace is `temporal-system`
 (`TEMPORAL_DEFAULT_NAMESPACE` in
-`holos/deploy/clusters/shipyard/components/temporal/deployment-temporal-web.yaml`).
+`holos/deploy/clusters/estuary/components/temporal/deployment-temporal-web.yaml`).
 Only the platform's owners read it, so the UI may open on Select a Namespace,
 or on an empty list. Choose your claim's namespace, or open the `ui` link,
 which goes straight to it.
