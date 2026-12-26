@@ -33,8 +33,10 @@ let Source = Sync
 // ExampleTree is whether the cluster's committed render holds example values:
 // a render worker renders it with a site directory (renderWorkers,
 // render-targets.cue), whose values the public CUE holds only as
-// example defaults. Its tree then carries a README.md saying so.
-let ExampleTree = len([for W in renderWorkers if W.sites[Cluster.name] != _|_ {W}]) > 0
+// example defaults. Its tree then carries a README.md saying so. The render of a
+// cluster that a site owns (site: owns, registry.cue) is committed there, with
+// the site's own values, so it has no such note.
+let ExampleTree = len([for W in renderWorkers if W.sites[Cluster.name] != _|_ {W}]) > 0 && !list.Contains(site.owns, Cluster.name)
 
 // The note of a tree of example values, cluster-readme.md, written as it is
 // to README.md at the root of the cluster's tree, beside components/ and

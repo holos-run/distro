@@ -1105,8 +1105,8 @@ entries have no hand step.
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
-   Clusters can pin different versions: `marina`, `shipyard` and `ate1` are on v1.14.7
-   and `treasury` on v1.14.4, so a machine that runs all four keeps
+   Clusters can pin different versions: `marina` and `shipyard` are on v1.14.7
+   and `treasury` on v1.14.4, so a machine that runs all three keeps
    `talosctl-v1.14.7` beside `talosctl`. On a cluster
    whose binary has the version in its name, every `talosctl` run by hand below
    means that binary, and `talosvm restart` is passed it, such as
@@ -5965,7 +5965,8 @@ A new pin is a fork commit whose images `publish-images.yaml` has published to g
 own pin, `vendor/substrate/<commit>`, so a bump is one pull request per
 cluster, in rollout order: marina, treasury, shipyard, then ate1, and then
 any cluster still on the old commit, each healthy before the next pull
-request. The first copies the component's input to the new commit, and each
+request. ate1's pin is in the garage's site directory (`docs/sites.md`, A
+cluster the site owns), so its bump is a pull request there. The first copies the component's input to the new commit, and each
 changes one cluster's pins, runs `go generate ./...`, and renders. From
 `holos/`, with `$old` the old pin, `$new` the new one and `$cluster` the
 cluster to move:

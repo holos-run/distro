@@ -498,6 +498,17 @@ claimNames: {
 	}
 }
 
+// siteClaims are the names of the claims that a site holds in its own files,
+// for the clusters it owns (docs/sites.md). Every cluster of the module still
+// keeps these names from its own claims, as it does the name of each claim in
+// projects (Projects.reserved, ProjectRoot.reserved), so a claim that moves to
+// a site changes no other cluster's render. A name goes from here only
+// when no claim has it.
+siteClaims: [string]: true
+siteClaims: {
+	ateone: true
+}
+
 // #ProjectRegistrations are the registry's entries for the collection, one
 // per claim, which registry.cue puts at a level after the components they need. Each is
 // the component project-<name>, rendered from the one directory

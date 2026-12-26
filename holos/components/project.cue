@@ -194,6 +194,10 @@ Projects: {
 		// of them keeps the policies it has.
 		for C in registry if !list.Contains(["temporal-test", "temporal-production", "data-store"], C.name) || list.Contains(Cluster.components, C.name) {(C.name): true}
 
+		// The components of the claims that a site holds (siteClaims,
+		// collections.cue), which are not in this registry.
+		for N, _ in siteClaims {("project-\(N)"): true}
+
 		// The platform's namespaces that are not a component's name, from
 		// their definitions where one names them, and the rest, which a
 		// component names alone, by hand. A component that adds a namespace

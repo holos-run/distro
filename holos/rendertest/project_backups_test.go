@@ -279,7 +279,7 @@ func TestProjectBackupsNeeded(t *testing.T) {
 	needsCue(t)
 	for name, c := range map[string]struct{ cluster string }{
 		"marina":              {"marina"},
-		"a cluster with none": {"ate1"},
+		"a cluster with none": {"tidepool"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cmd := exec.Command("cue", "export", "-t", "clusterName="+c.cluster, "./components/cloudnative-pg", "-e", "Capabilities.backups.needed == Capabilities.backups.enabled", "--out", "json")
