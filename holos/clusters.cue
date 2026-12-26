@@ -2839,9 +2839,6 @@ clusters: marina: {
 		programPaths: {
 			// The jobs of GitHub Actions. A path names the repositories that it takes.
 			issuers: ["https://token.actions.githubusercontent.com"]
-
-			// A check of the deny list, which goes away after it.
-			deny: [{project: "capability-lab", name: "t11-app", path: "/hooks/github", reason: "A check of the deny list."}]
 		}
 		models: {
 			providers: anthropic: projects: {
