@@ -111,13 +111,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "stops", "stopsRevision", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "stops", "stopsRevision", "modelShares", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "stops": "maxItems=102 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "stops": "maxItems=102 ", "modelShares": "maxItems=50 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -190,7 +190,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}", "holos.run/model-shares": "${schema.spec.?modelShares.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -787,6 +787,26 @@ func TestProjectRootPolicies(t *testing.T) {
 	stopsRoot := root("other", "ann@example.com")
 	stopsRoot["spec"].(map[string]any)["stops"] = []any{stop("answers")}
 	do("a root created with a stop", "POST", stopsRoot, false, ann, "a root is created", false)
+	// And the shares of the model budget.
+	withShares := func(list ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["modelShares"] = list
+		return o
+	}
+	mostShares := []any{}
+	for i := range 50 {
+		mostShares = append(mostShares, fmt.Sprintf("Workload/%s%02d/40000.00", strings.Repeat("a", 250), i))
+	}
+	do("the broker sets the model shares at the same revision", "PUT", withShares("Agent/helper/2.50", "Workload/web.v1/0.01"), true, broker, "", false)
+	do("the broker sets the most model shares", "PUT", withShares(mostShares...), true, broker, "", false)
+	for _, bad := range []string{"Agent/helper/2.50,Agent/other/3.00", "Agent/helper", "Agent/helper/2.5", "Agent/helper/-1.00", "agent/helper/2.50", "Agent/helper/02.50"} {
+		do("the broker sets the model share "+bad, "PUT", withShares("Agent/a/1.00", bad), true, broker, "The model share "+bad+" of", false)
+	}
+	do("an owner sets a model share", "PUT", withShares("Agent/helper/2.50"), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a model share", "PUT", withShares("Agent/helper/2.50"), true, asKRO, "KRO may change only", false)
+	sharesRoot := root("other", "ann@example.com")
+	sharesRoot["spec"].(map[string]any)["modelShares"] = []any{"Agent/helper/2.50"}
+	do("a root created with a model share", "POST", sharesRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
