@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -46,6 +49,22 @@ spec:
 `
 )
 
+// siteRegistryCUE is the entry the test's site adds to the registry: site-note,
+// a component of its own, at a level of its own after the ingress gateway.
+const siteRegistryCUE = `package holos
+
+site: registry: "site-note": {priority: "optional", after: "ingress-gateway"}
+`
+
+// siteNoteCUE is the component site-note.
+const siteNoteCUE = `package holos
+
+holos: spec: tasks: (#ResourcesTasks & {resources: ConfigMap: "site-note": {
+	metadata: namespace: "default"
+	data: note: "the site's own"
+}}).tasks
+`
+
 // siteClusterCUE is the test's site and cluster, as clusters.cue will hold a
 // public example: each value a site sets is a default, an RFC 5737 address or
 // an RFC 2606 name, which the site overrides. The cluster takes Substrate and
@@ -65,7 +84,7 @@ sites: "` + siteCluster + `": {
 clusters: "` + siteCluster + `": {
 	site:   sites."` + siteCluster + `"
 	source: upstream
-	components: ["substrate", "substrate-shim"]
+	components: ["substrate", "substrate-shim", "site-note"]
 	storage: localPath: {}
 	registry: plain: {host: "localhost:5001", address: *"192.0.2.5" | string}
 	ingress: hostPort: {}
@@ -133,6 +152,15 @@ projects: "` + siteClaim + `": {
 }
 `,
 		"projects/" + siteClaim + "/service.yaml": siteClaimManifest,
+		"registry-site.cue":                       siteRegistryCUE,
+		"components/site-note/site-note.cue":      siteNoteCUE,
+		"components/site-note/typemeta.yaml":      "kind: TaskSet\napiVersion: v1beta1\n",
+		"components/site-note/typemeta.cue": `@extern(embed)
+package holos
+
+_TypeMeta:           _ @embed(file=typemeta.yaml)
+ComponentAPIVersion: _TypeMeta.apiVersion
+`,
 		"README.md":      "# The render-test site\n",
 		"pins/README.md": "The pins of the render-test cluster.\n",
 	})
@@ -209,6 +237,22 @@ func TestSiteRender(t *testing.T) {
 			t.Errorf("the claim's own manifest is not in the render: %v", err)
 		} else if !strings.Contains(string(claim), "name: site-service") {
 			t.Errorf("the claim's own manifest is not the site's:\n%s", claim)
+		}
+		components := filepath.Join(out, "clusters", siteCluster, "components")
+		if _, err := os.Stat(filepath.Join(components, "site-note", "configmap-site-note.yaml")); err != nil {
+			t.Errorf("the site's own component is not in the render: %v", err)
+		}
+		// Its wave is its own, straight after its place's.
+		waves := map[string]string{}
+		for _, c := range []string{"ingress-gateway", "site-note", "hello"} {
+			app, err := os.ReadFile(filepath.Join(components, "argocd-apps", "application-"+c+".yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			waves[c] = string(regexp.MustCompile(`argocd.argoproj.io/sync-wave: .*`).Find(app))
+		}
+		if waves["site-note"] == "" || waves["site-note"] == waves["ingress-gateway"] || waves["site-note"] == waves["hello"] {
+			t.Errorf("sync waves %q, want site-note alone between ingress-gateway and hello", waves)
 		}
 		if !strings.Contains(log, filepath.Join("cue", "pins", "README.md")+", a README") {
 			t.Errorf("the render does not name the README it left out:\n%s", log)
@@ -311,4 +355,99 @@ func TestSiteRender(t *testing.T) {
 			t.Errorf("git status changed:\nbefore:\n%s\nafter:\n%s", before, after)
 		}
 	})
+}
+
+// TestSiteRenderRegistry checks where the entries of site: registry land in the
+// registry's levels, and that a wrong one fails cue vet with a message that
+// names it. It runs cue on the root package of a copy of the module, and
+// renders nothing.
+func TestSiteRenderRegistry(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with the tools holos/tools.sh installs", toolsVar)
+	}
+	t.Parallel()
+	holos, err := filepath.Abs(filepath.Join("..", "..", "holos"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := newRenderer(holos, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const added = "added.cue"
+	s, err := readSite(testSite(t, map[string]string{added: "package holos\n"}), r.holos, r.top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod := filepath.Join(t.TempDir(), "holos")
+	if err := s.module(r.holos, mod); err != nil {
+		t.Fatal(err)
+	}
+	// cue runs cue with entries in site: registry.
+	cue := func(entries string, args ...string) (string, error) {
+		t.Helper()
+		writeFile(t, filepath.Join(mod, added), "package holos\n\nsite: registry: {\n"+entries+"\n}\n")
+		var out bytes.Buffer
+		c := r.command(context.Background(), mod, nil, "cue", args...)
+		c.Stdout, c.Stderr = &out, &out
+		err := c.Run()
+		return out.String(), err
+	}
+	levels := func(entries string) [][]string {
+		t.Helper()
+		out, err := cue(entries, "export", ".", "-e", "[for L in registryLevels {[for C in L {C.name}]}]")
+		if err != nil {
+			t.Fatalf("%s: %v:\n%s", entries, err, out)
+		}
+		var l [][]string
+		if err := json.Unmarshal([]byte(out), &l); err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+
+	module := levels("")
+	at := func(name string) int {
+		t.Helper()
+		i := slices.IndexFunc(module, func(l []string) bool { return slices.Contains(l, name) })
+		if i < 0 {
+			t.Fatalf("no entry %s in the registry", name)
+		}
+		return i
+	}
+	// two's place is another entry of kargo's level, so it shares one's level.
+	kargo, hello := at("kargo"), at("hello")
+	beside := module[kargo][0]
+	if beside == "kargo" {
+		t.Fatal("kargo is the first entry of its level; name another")
+	}
+	got := levels(`
+one:   {priority: "optional", after: "kargo"}
+two:   {priority: "optional", after: "` + beside + `"}
+three: {priority: "optional", after: "one"}
+four:  {priority: "optional", with: "three"}
+five:  {priority: "standard", with: "hello"}`)
+	want := slices.Clone(module)
+	want[hello] = append(slices.Clone(module[hello]), "five")
+	want = slices.Insert(want, kargo+1, []string{"one", "two"}, []string{"four", "three"})
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("levels\n%v, want\n%v", got, want)
+	}
+
+	for _, tc := range []struct{ entries, msg string }{
+		{`one: priority: "optional"`, "one says its place with one of after and with"},
+		{`one: {priority: "optional", after: "kargo", with: "hello"}`, "one says its place with one of after and with"},
+		{`one: {priority: "optional", after: "none"}`, "one is placed by none, which is no entry of the registry"},
+		{`one: after: "kargo"`, "one says its priority"},
+		{`hello: {priority: "optional", after: "kargo"}`, "names hello, which the module's registry has already"},
+		{`"project-one": {priority: "optional", after: "kargo"}`, "names project-one, which"},
+		{`one: {priority: "optional", after: "argocd-apps"}`, "one must come before argocd-apps"},
+		{`one: {priority: "optional", with: "argocd-apps"}`, "one must come before argocd-apps"},
+		{`one: {priority: "optional", after: "kargo", siteOnly: true}`, "site.registry.one.siteOnly: conflicting values"},
+		{`one: {priority: "optional", after: "two"}, two: {priority: "optional", after: "one"}`, ""},
+	} {
+		if out, err := cue(tc.entries, "vet", "."); err == nil || !strings.Contains(out, tc.msg) {
+			t.Errorf("%s: err = %v, want %q:\n%.2000s", tc.entries, err, tc.msg, out)
+		}
+	}
 }

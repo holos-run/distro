@@ -670,23 +670,32 @@ func TestCheckSiteOnlyTaken(t *testing.T) {
 }
 
 func TestCheckSiteComponents(t *testing.T) {
+	_, holos, _ := checkout(t)
+	writeFile(t, filepath.Join(holos, "components", "hello", "hello.cue"), "package x\n")
 	for _, tc := range []struct {
-		listed, own []string
-		err         string
+		listed     []string
+		registered map[string]string
+		own        []string
+		err        string
 	}{
-		{listed: nil, own: nil},
+		{},
 		{listed: []string{"api"}, own: []string{"api"}},
 		{listed: []string{"web", "api"}, own: []string{"api", "web"}},
-		{listed: []string{"api"}, own: nil, err: "no directory cue/components/api/"},
-		{listed: nil, own: []string{"api"}, err: "which site: components does not name"},
+		{listed: []string{"api"}, err: "no directory cue/components/api/"},
+		{own: []string{"api"}, err: "which neither site: components nor site: registry names"},
 		{listed: []string{"api", "api"}, own: []string{"api"}, err: "names a component twice"},
+		{listed: []string{"api"}, registered: map[string]string{"web": "web"}, own: []string{"api", "web"}},
+		{registered: map[string]string{"web-one": "web", "web-two": "web"}, own: []string{"web"}},
+		{registered: map[string]string{"hello-two": "hello"}},
+		{registered: map[string]string{"web": "web"}, err: "neither the site nor the module has a directory components/web/"},
+		{registered: map[string]string{"web": "web"}, own: []string{"api", "web"}, err: "cue/components/api/ is a component of its own"},
 	} {
-		err := checkSiteComponents(tc.listed, tc.own)
+		err := checkSiteComponents(tc.listed, tc.registered, tc.own, holos)
 		switch {
 		case tc.err == "" && err != nil:
-			t.Errorf("%v, %v: %v", tc.listed, tc.own, err)
+			t.Errorf("%+v: %v", tc, err)
 		case tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)):
-			t.Errorf("%v, %v: %v, want %q", tc.listed, tc.own, err, tc.err)
+			t.Errorf("%+v: %v, want %q", tc, err, tc.err)
 		}
 	}
 }

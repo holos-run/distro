@@ -1,6 +1,9 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 // registry lists the platform's components in sync order: the levels of
 // registryLevels, below, end to end. Each has a priority, its place in the
@@ -45,7 +48,19 @@ registry: list.Concat(registryLevels)
 // another component makes comes at a later wave than that component. What a
 // component needs that its manifests do not show, such as a running webhook,
 // only the comments say.
+//
+// They are moduleLevels, below, the module's own, with the entries a site adds
+// put in their places (site: registry). With no site they are moduleLevels.
 registryLevels: [...[...#Registration]]
+registryLevels: [
+	for I, L in moduleLevels
+	for D in list.Range(0, 1+list.Max([0, for _, P in _sitePlaces {P.depth}]), 1)
+	let Site = [for N in list.SortStrings([for N, P in _sitePlaces if P.level == I && P.depth == D {N}]) {
+		for K, V in site.registry[N] if K != "after" && K != "with" {(K): V}
+	}]
+	let In = list.Concat([[if D == 0 for C in L {C}], Site])
+	if len(In) > 0 {In},
+]
 
 // #Registration is one component in the registry.
 #Registration: {
@@ -125,6 +140,85 @@ registryLevels: [...[...#Registration]]
 //
 //	site: components: ["holos-api"]
 site: components: *[] | [...string]
+
+// site: registry are the entries a site directory adds to the registry, by
+// name: components whose names no file of the module holds. Each is an entry as
+// the module's are, with its priority, and says its place by another entry, one
+// of the module's or of the site's own. after puts it at a level of its own,
+// straight after the other's; with puts it at the other's level, beside it. Two
+// entries after entries of one level share the level after it. So an entry
+// moves no other to an earlier place, and a level that a cluster takes for a
+// site's entry alone moves the waves after it by one on that cluster
+// (clusterWaves, below).
+//
+// Its directory is the site's, cue/components/<component>/, or one of the
+// module's, for one more instance of a component that takes parameters. A
+// cluster takes the entry as it takes any: up to standard always, and an
+// optional one where its components name it (#Cluster.components).
+//
+//	site: registry: {
+//		reports: {priority: "optional", after: "kargo"}
+//		"reports-ui": {priority: "optional", with: "hello"}
+//	}
+//
+// Neither the name nor the place is in the distro commit, and promote compares a
+// render with that commit's, so it refuses a cluster that takes such an entry
+// (cmd/promote). A component a site brings to a cluster that promotes is a
+// siteOnly entry (site: components).
+site: registry: [NAME=string]: #SiteRegistration & {name: NAME}
+
+// #SiteRegistration is an entry a site adds: a #Registration and its place,
+// one of after and with (_siteRegistry). It is not siteOnly, which marks the
+// module's own entries.
+#SiteRegistration: {
+	#Registration
+	name:     =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	siteOnly: false
+	after?:   string
+	with?:    string
+}
+
+// _sitePlaces is the place of each entry of site: registry: level, the level of
+// moduleLevels it is at or after, and depth, how many levels after it, 0 for
+// that level itself. An entry with no place, or whose place is an entry that is
+// not there, has none, which _siteRegistry refuses.
+_sitePlaces: {
+	for N, E in site.registry
+	let Near = [if E.after != _|_ {E.after}, if E.with != _|_ {E.with}, ""][0]
+	let Step = [if E.after != _|_ {1}, 0][0] {
+		if _moduleLevelOf[Near] != _|_ {
+			(N): {level: _moduleLevelOf[Near], depth: Step}
+		}
+		if _moduleLevelOf[Near] == _|_ if site.registry[Near] != _|_ {
+			(N): {level: _sitePlaces[Near].level, depth: _sitePlaces[Near].depth + Step}
+		}
+	}
+}
+
+// _moduleLevelOf is the level of each entry of the module, by name.
+_moduleLevelOf: {
+	for I, L in moduleLevels for C in L {(C.name): I}
+}
+
+// _siteRegistry checks each entry of site: registry: its name is no entry of
+// the module's, nor a claim's (project-<name>, collections.cue), it says its
+// priority and one place, its place is an entry, and it comes before
+// argocd-apps, whose Application is the root's and is alone at the last wave.
+// Entries placed by each other in a loop fail cue vet too, with no message of
+// their own.
+_siteRegistry: {
+	for N, E in site.registry {
+		"site: registry names \(N), which the module's registry has already or keeps for a claim (registry.cue)": (_moduleLevelOf[N] == _|_ && !strings.HasPrefix(N, "project-")) & true
+		"site: registry: \(N) says its priority":                                                                 (E.priority != _|_) & true
+		"site: registry: \(N) says its place with one of after and with": len([if E.after != _|_ {1}, if E.with != _|_ {1}]) == 1 & true
+		for P in [if E.after != _|_ {E.after}, if E.with != _|_ {E.with}] {
+			"site: registry: \(N) is placed by \(P), which is no entry of the registry": (_moduleLevelOf[P] != _|_ || site.registry[P] != _|_) & true
+		}
+		if _sitePlaces[N] != _|_ {
+			"site: registry: \(N) must come before argocd-apps, which is alone at the last level": _sitePlaces[N].level < _moduleLevelOf["argocd-apps"] & true
+		}
+	}
+}
 
 // _siteComponents checks that each component a site lists is an entry of the
 // registry that is siteOnly.
@@ -215,7 +309,9 @@ clusterWaves: {
 	}
 }
 
-registryLevels: [
+// moduleLevels are the module's own entries, by level (registryLevels, above).
+moduleLevels: [...[...#Registration]]
+moduleLevels: [
 	[
 		// cilium is the CNI and kube-proxy replacement. Nothing else gets a pod
 		// address until it is up.

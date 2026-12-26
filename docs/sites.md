@@ -224,7 +224,8 @@ are in the site directory, and neither its source nor its render is in the
 fork. The garage's holos-api is one. The module keeps what its other
 components read of it and nothing more:
 
-- **Its registry entry**, marked `siteOnly: true`
+- **Its registry entry**, unless the site keeps that too ([A component the fork
+  does not name](#a-component-the-fork-does-not-name)), marked `siteOnly: true`
   ([`holos/registry.cue`](../holos/registry.cue)), so a cluster names it in
   its `components`, its pin turns it on, and its sync wave holds its place.
   It is alone at its level of the registry, which `cue vet` checks, so the
@@ -248,7 +249,7 @@ site: components: ["holos-api"]
 ```
 
 `cmd/render` refuses a directory the list leaves out and a name with no
-directory, and the module refuses a name that is no `siteOnly` entry. A site
+directory, and the module refuses a name that is no `siteOnly` entry of its registry. A site
 render warns of a cluster of the site that takes a `siteOnly` entry the site
 does not list: the platform renders such an entry only where the site lists
 it, so the render drops the component and its Application. promote refuses
@@ -317,6 +318,50 @@ RENDERTEST_SITE_RENDER=<render directory> go test -run TestHolosAPI ./holos/rend
 
 The garage's `render/render-site --distro <fork checkout> --check --rendertest`
 does both.
+
+### A component the fork does not name
+
+A `siteOnly` entry tells every reader of the fork the component's name and its
+place in the sync order. A site that keeps those to itself adds the entry to
+the registry from its own files instead, in a file of package holos, by name:
+
+```cue
+site: registry: {
+	reports: {priority: "optional", after: "kargo"}
+	"reports-ui": {priority: "optional", after: "reports"}
+	guide: {priority: "optional", with: "hello"}
+}
+```
+
+An entry has the fields of any registry entry (`#Registration`,
+[`holos/registry.cue`](../holos/registry.cue)), such as `requires`,
+`syncOptions` and `ignoreDifferences`, and says its place by another entry, one
+of the fork's or one of the site's own:
+
+- `after` puts it at a level of its own, straight after the level of the entry
+  it names. Two entries after entries of one level share that new level. On a
+  cluster that takes such an entry, the sync wave of each later level is one
+  more.
+- `with` puts it at the level of the entry it names, beside it, so no other
+  component's sync wave changes. The level of a `siteOnly` entry takes no
+  other.
+
+The component's directory is `cue/components/<name>/`, as above, or the
+entry's `component` names another directory: one of the site's, or one of the
+fork's, for one more instance of a component that takes parameters. A cluster
+takes an entry up to `standard` always, and an `optional` one where its
+`components` name it. That list is one value, so the file that defines the
+cluster names the component, in the fork or in the site.
+
+`cue vet` refuses an entry with the name of one of the fork's, with no
+priority, with no place or two, or with a place that is no entry, and
+`cmd/render` refuses an entry with no directory and a directory with no entry.
+The name is not in `site: components`, which is for `siteOnly` entries alone.
+
+promote compares a render with the fork's committed render, which knows
+nothing of such an entry, and refuses a cluster that takes one. So use it only
+on a cluster that does not deploy through promote, and a `siteOnly` entry on
+one that does.
 
 ## What the fork commits
 
