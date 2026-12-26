@@ -386,19 +386,19 @@ The site directory then holds, for the cluster:
   writes `clusters/alpha/`, with the site's real values.
 
 promote (`cmd/promote/siteowned.go`) reads the cluster's committed render and
-its pins from the site commit in place of the fork's, and refuses a candidate
-that differs from that render in one byte, or that adds or lacks a file.
-Nothing may stand in place of an example value. Only where the Applications
-sync from differs, which is always the cluster's own registry, at the digest
-promote checked.
+its pins from the site commit in place of the fork's. It refuses a candidate
+that changes, adds or lacks a file, and nothing may stand in place of an
+example value. The Applications and AppProjects are compared as data, and may
+differ only in where they sync from, which is always the cluster's own
+registry, at the digest promote checked.
 
 A cluster is never in both places. promote refuses a cluster that the site
-owns while the fork commit holds a render or pins of it, and a cluster that
-neither commit holds. It never falls back from one to the other. So the fork
-commit that drops a cluster comes first, and the cluster keeps what it runs
-until a site commit owns it. The rest of promote is the same: both commits are
-signed by a key the fork trusts, and each is on its `main` and descends from
-the last one promoted.
+owns while the fork commit holds a render of it or its
+`holos/pins/<cluster>.cue`, and a cluster that neither commit holds. It never
+falls back from one to the other. So the fork commit that drops a cluster
+comes first, and the cluster keeps what it runs until a site commit owns it.
+The rest of promote is the same: both commits are signed by a key the fork
+trusts, and each is on its `main` and descends from the last one promoted.
 
 **One signed commit decides.** For any other cluster, two signed commits must
 agree on what runs: the fork's, which holds the render, and the site's, which

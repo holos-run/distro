@@ -197,7 +197,7 @@ pass every gate and break the cluster.
   not list, so a fork that drops a component before the site adds it stops
   the cluster's renders rather than pruning it. A cluster that the site
   commit lists in `site: owns` is checked against that commit's own render
-  and pins instead, at every byte ([A cluster the site
+  and pins instead, with no value replaced ([A cluster the site
   owns](sites.md#a-cluster-the-site-owns)). The floor orders the pair: the
   distro commit descends from the floor's, and the site commit from the
   floor's site commit. A render with no site cannot follow one with it.

@@ -75,6 +75,12 @@ var packageHolos = regexp.MustCompile(`(?m)^package[ \t]+holos[ \t]*$`)
 // list, on a line of its own, with the comments and multi-line strings blanked.
 var siteListLine = regexp.MustCompile(`(?m)^site:[ \t]*(clusters|components|owns):[ \t]*\[([^\]\n]*)\][ \t]*$`)
 
+// siteLabel and ownsLabel are the labels site and owns, in any place of a file.
+var (
+	siteLabel = regexp.MustCompile(`(?m)(^|[ \t{,])"?site"?[?!]?[ \t]*:`)
+	ownsLabel = regexp.MustCompile(`\bowns"?[?!]?[ \t]*:`)
+)
+
 // siteNameItem is one name of such a list.
 var siteNameItem = regexp.MustCompile(`^"([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)"$`)
 
@@ -135,7 +141,9 @@ func siteComponents(files map[string][]byte, cluster string) (map[string]*siteCo
 
 // siteLists is the lists of names the site's files, by their paths from its
 // root at the site commit, declare, by kind: clusters, components and owns.
-// It is an error where a list is not one of plain names or is inside a block.
+// It is an error where a list is not one of plain names or is inside a block,
+// or where a file that sets site says what it owns in another form, which a
+// render would read and promote would not.
 func siteLists(files map[string][]byte) (map[string][]string, error) {
 	lists := map[string][]string{}
 	for _, p := range sortedKeys(files) {
@@ -151,8 +159,12 @@ func siteLists(files map[string][]byte) (map[string][]string, error) {
 		if !packageHolos.MatchString(code) {
 			continue
 		}
+		owns := 0
 		for _, idx := range siteListLine.FindAllStringSubmatchIndex(code, -1) {
 			kind, items := code[idx[2]:idx[3]], code[idx[4]:idx[5]]
+			if kind == "owns" {
+				owns++
+			}
 			if depth(code[:idx[0]]) != 0 {
 				return nil, fmt.Errorf("%s: site: %s is inside a block; write it at the top level of the file", p, kind)
 			}
@@ -167,6 +179,9 @@ func siteLists(files map[string][]byte) (map[string][]string, error) {
 				}
 				lists[kind] = append(lists[kind], n[1])
 			}
+		}
+		if siteLabel.MatchString(code) && len(ownsLabel.FindAllString(code, -1)) != owns {
+			return nil, fmt.Errorf(`%s: holds an owns: that is not a line site: owns: ["<cluster>"]; write it as one`, p)
 		}
 	}
 	return lists, nil

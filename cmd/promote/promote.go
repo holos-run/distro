@@ -182,6 +182,9 @@ func (r refusedError) Error() string {
 	return "refused, nothing copied: " + strings.Join(s, "; ")
 }
 
+// clusterName is a cluster's name, which is a directory of a committed render.
+var clusterName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
 var hexRevision = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // artifactState is what the gates learn of one of the two artifacts.
@@ -256,7 +259,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	var home renderHome
 	if candOK {
 		var detail string
-		if home, err = p.renderHome(ctx, c); err == nil {
+		if home, err = p.homeOf(ctx, c); err == nil {
 			detail, err = p.checkCommitted(ctx, c, home, arts, host)
 		}
 		candOK = gate(gateCommitted, err, detail)
@@ -500,6 +503,9 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 	}
 	if c.Cluster == "" {
 		return arts, "", errors.New("the candidate names no cluster")
+	}
+	if !clusterName.MatchString(c.Cluster) {
+		return arts, "", fmt.Errorf("the candidate's cluster %q is not a cluster's name", c.Cluster)
 	}
 	if c.Source != p.source {
 		return arts, "", fmt.Errorf("the candidate names the source %q, not the cluster's, %s", c.Source, p.source)
@@ -858,11 +864,16 @@ func (p *promoter) checkPins(ctx context.Context, c candidate, home renderHome, 
 		if len(fails) > 0 {
 			return nil, fmt.Errorf("verify-pins: %w: %s", err, strings.Join(fails, "; "))
 		}
+		if home.site {
+			// No check failed, so the pins were not read. The cause may quote
+			// a value of the site, which a gate's detail never names.
+			return nil, fmt.Errorf("verify-pins could not check the site's pins at %s joined with the distro's at %s: run it by hand for the cause", short(home.rev), short(c.Revision))
+		}
 		return nil, fmt.Errorf("verify-pins: %w", err)
 	}
-	// The site's file is named for the cluster, and must hold its pins.
+	// verify-pins checks the clusters the pins name, and this one must be one.
 	if home.site && !slices.ContainsFunc(images, func(im verifypins.Image) bool { return slices.Contains(im.Pinned, c.Cluster) }) {
-		return nil, fmt.Errorf("the site's %s at %s holds no pins of %s", home.pinsFile(c.Cluster), short(home.rev), c.Cluster)
+		return nil, fmt.Errorf("the site's pins at %s joined with the distro's at %s hold no pins of %s", short(home.rev), short(c.Revision), c.Cluster)
 	}
 	return images, nil
 }

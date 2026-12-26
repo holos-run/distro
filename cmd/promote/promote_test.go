@@ -438,6 +438,10 @@ func (f *fixture) pushArtifact(kind, rev, source, tag string, extra map[string]s
 	return md.Digest
 }
 
+// errPinsRead is verify-pins's error when it could not read the pins, so it
+// printed no failed check. It quotes a value, as cue's errors do.
+var errPinsRead = errors.New(`cue export ./pins: invalid value "api.alpha.test"`)
+
 // promote runs the command on c with the named key, and extra flags.
 func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...string) (*result, error) {
 	f.t.Helper()
@@ -465,6 +469,9 @@ func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...strin
 			}
 			return nil
 		})
+		if errors.Is(pinsErr, errPinsRead) {
+			return nil, pinsErr
+		}
 		if pinsErr != nil {
 			fmt.Fprintln(out, "holosController 0.1.0 sha256:0000: FAIL: no attestation")
 			return nil, pinsErr

@@ -154,7 +154,7 @@
 //     value. A cluster the site commit lists in site: owns is compared with
 //     that commit's deploy/clusters/<cluster>/ in place of the distro's, with
 //     no value replaced and no file added, and is refused while the distro
-//     commit holds a render or pins of it (siteowned.go).
+//     commit holds a render of it or its pins file (siteowned.go).
 //  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status

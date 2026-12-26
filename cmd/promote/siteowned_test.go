@@ -73,6 +73,12 @@ func TestPromoteOwned(t *testing.T) {
 		return files
 	}
 
+	// The distro still holds marina while the site owns another cluster:
+	// marina promotes as before.
+	f.siteCommitOf("owns-another-first", f.trusted, map[string]string{
+		"cue/site.cue": strings.Replace(ownedCUE, `owns: ["marina"]`, `owns: ["other"]`, 1),
+	})
+
 	const pins = "holos/pins/marina.cue"
 	f.moveCommit("render-left", pins)
 	f.git("checkout", "-q", f.commits["before"], "--", pins)
@@ -105,6 +111,11 @@ func TestPromoteOwned(t *testing.T) {
 	floor := f.pushWith("before", pushOpts{site: "s1", lieComponents: substituted(siteValuesFor)})
 	if res, err := f.promote(floor, "worker", nil, append(f.siteFlags(), "--allow-no-floor")...); err != nil || !res.Promoted {
 		t.Fatalf("the floor: %v", err)
+	}
+
+	other := f.pushWith("before", pushOpts{site: "owns-another-first", lieComponents: substituted(siteValuesFor)})
+	if res, err := f.promote(other, "worker", nil, f.siteFlags()...); err != nil || !res.Promoted || res.AlreadyPromoted {
+		t.Fatalf("marina, which the distro holds, with another cluster owned: %v", err)
 	}
 
 	full := func(m map[string]string) {
@@ -145,7 +156,8 @@ func TestPromoteOwned(t *testing.T) {
 		{"its pins in both places", "pins-left", "owned", pushOpts{}, gateCommitted, "never in both"},
 		{"in neither place", "moved", "not-owned", pushOpts{}, gateCommitted, "does not list it in site: owns"},
 		{"another cluster owned", "moved", "owns-another", pushOpts{}, gateCommitted, "does not list it in site: owns"},
-		{"owned in another form", "moved", "in-a-struct", pushOpts{}, gateCommitted, "does not list it in site: owns"},
+		{"owned in another form", "moved", "in-a-struct", pushOpts{}, gateCommitted, "holds an owns: that is not a line"},
+		{"owned in another form, and in the distro", "before", "in-a-struct", pushOpts{}, gateCommitted, "holds an owns: that is not a line"},
 		{"owned and not a cluster of the site", "moved", "not-listed", pushOpts{}, gateCommitted, "site: clusters does not"},
 		{"no render", "moved", "no-render", pushOpts{lieComponents: full}, gateCommitted, "holds no render of marina"},
 		{"a part of the render", "moved", "part-render", pushOpts{}, gateCommitted, "no root Application"},
@@ -168,7 +180,23 @@ func TestPromoteOwned(t *testing.T) {
 		f.pinned = []string{"other"}
 		defer func() { f.pinned = []string{"marina"} }()
 		res, err := f.promote(c, "worker", nil, f.siteFlags()...)
-		f.refused(res, err, c, gatePins, "holds no pins of marina")
+		f.refused(res, err, c, gatePins, "hold no pins of marina")
+	})
+
+	t.Run("pins that do not evaluate", func(t *testing.T) {
+		res, err := f.promote(c, "worker", errPinsRead, f.siteFlags()...)
+		f.refused(res, err, c, gatePins, "run it by hand for the cause")
+		if strings.Contains(err.Error(), "api.alpha.test") {
+			t.Errorf("the refusal names a value of the site: %v", err)
+		}
+	})
+	t.Run("another form of the cluster's name", func(t *testing.T) {
+		for _, name := range []string{"marina/", "./marina", "marina/components", "../clusters/marina", "MARINA", "marina*"} {
+			c := c
+			c.Cluster = name
+			res, err := f.promote(c, "worker", nil, f.siteFlags()...)
+			f.refused(res, err, c, gateCandidate, "is not a cluster's name")
+		}
 	})
 
 	// The honest render follows the floor the distro's render made.
@@ -202,4 +230,56 @@ func TestPromoteOwned(t *testing.T) {
 	c = f.pushWith("moved", pushOpts{site: "given-up", owned: true})
 	res, err = f.promote(c, "worker", nil, f.siteFlags()...)
 	f.refused(res, err, c, gateCommitted, "does not list it in site: owns")
+}
+
+func TestSiteOwns(t *testing.T) {
+	const clusters = "package holos\n\nsite: clusters: [\"marina\", \"other\"]\n"
+	for name, tc := range map[string]struct {
+		cue   string
+		owned bool
+		err   string
+	}{
+		"no list":          {cue: clusters},
+		"listed":           {cue: clusters + "site: owns: [\"marina\"] // ours\n", owned: true},
+		"listed second":    {cue: clusters + "site: owns: [\"other\", \"marina\"]\n", owned: true},
+		"another":          {cue: clusters + "site: owns: [\"other\"]\n"},
+		"empty":            {cue: clusters + "site: owns: []\n"},
+		"in a comment":     {cue: clusters + "// site: owns: [\"marina\"]\n"},
+		"in a string":      {cue: clusters + "x: \"\"\"\nsite: owns: [\"marina\"]\n\"\"\"\n"},
+		"not a cluster":    {cue: "package holos\nsite: owns: [\"marina\"]\n", err: "site: clusters does not"},
+		"in a block":       {cue: clusters + "x: {\nsite: owns: [\"marina\"]\n}\n", err: "inside a block"},
+		"in a struct":      {cue: clusters + "site: {owns: [\"marina\"]}\n", err: "not a line"},
+		"on many lines":    {cue: clusters + "site: owns: [\n\t\"marina\",\n]\n", err: "not a line"},
+		"a quoted label":   {cue: clusters + "site: \"owns\": [\"marina\"]\n", err: "not a line"},
+		"an expression":    {cue: clusters + "site: owns: [for k, _ in clusters {k}]\n", err: "not a name in quotes"},
+		"of another thing": {cue: "package holos\nteam: owns: [\"marina\"]\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			owned, err := siteOwns(map[string][]byte{"cue/site.cue": []byte(tc.cue)}, "marina")
+			if tc.err == "" && err != nil || tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)) {
+				t.Fatalf("error %v, want %q", err, tc.err)
+			}
+			if owned != tc.owned {
+				t.Errorf("owned %v, want %v", owned, tc.owned)
+			}
+		})
+	}
+}
+
+// TestArgoDocs: neither a list nor a malformed file hides an Application, and
+// no error quotes a value of the file.
+func TestArgoDocs(t *testing.T) {
+	const app = "{apiVersion: argoproj.io/v1alpha1, kind: Application}"
+	for name, data := range map[string]string{
+		"a list":           "apiVersion: v1\nkind: List\nitems: [" + app + "]\n",
+		"a list in a list": "apiVersion: v1\nkind: List\nitems: [{kind: List, items: [" + app + "]}]\n",
+		"a duplicate key":  "api.alpha.test: 1\napi.alpha.test: 2\n",
+	} {
+		if _, _, err := argoDocs([]byte(data)); err == nil || strings.Contains(err.Error(), "api.alpha.test") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, isArgo, err := argoDocs([]byte("apiVersion: v1\nkind: List\nitems: [{apiVersion: v1, kind: Service}]\n")); err != nil || isArgo {
+		t.Errorf("a list of other objects: argo %v, %v", isArgo, err)
+	}
 }

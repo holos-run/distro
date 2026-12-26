@@ -26,19 +26,20 @@ import (
 //
 //   - the committed render is the site commit's, deploy/clusters/<cluster>/
 //     from its root, laid out as the distro's holos/deploy/clusters/<cluster>/
-//     is. Both artifacts must hold exactly its files, byte for byte, but for
-//     where the Applications sync from (checkRender). No example value is
-//     replaced and no file is added;
+//     is. checkRender compares it with both artifacts as it compares a
+//     distro render of a cluster with no site: the components byte for byte,
+//     and the Applications and AppProjects, decoded, but for where they sync
+//     from. No example value is replaced and no file is added;
 //   - the pins are the site commit's cue/pins/, joined with the distro
 //     commit's holos/pins/, which holds their schema.
 //
 // One signed commit then decides what the cluster runs, the site's, where two
 // must agree on any other cluster. The distro commit still decides whether a
 // site may own a cluster: a cluster is never in both places. promote refuses
-// a cluster that the site owns while the distro commit holds a render or pins
-// of it, and one that neither commit holds, and never falls back from one
-// commit to the other. A list in another form, such as site: {...}, owns
-// nothing, so its cluster is in neither.
+// a cluster that the site owns while the distro commit holds a render of it
+// or its pins file, and one that neither commit holds, and never falls back
+// from one commit to the other. A list in another form, such as
+// site: {owns: [...]}, is an error (siteLists).
 //
 // Every other gate is as for any render with a site directory: both commits
 // are signed and on their mains, both descend from the floor's, and the tag
@@ -60,10 +61,10 @@ type renderHome struct {
 // pinsFile is the cluster's pins, by their path from the checkout's root.
 func (h renderHome) pinsFile(cluster string) string { return h.pinsDir + cluster + ".cue" }
 
-// renderHome is the home of the candidate's cluster. It is an error where
-// the site owns the cluster and holds no pins of it, or the distro commit
-// still holds its render or its pins.
-func (p *promoter) renderHome(ctx context.Context, c candidate) (renderHome, error) {
+// homeOf is the home of the candidate's cluster. It is an error where the
+// site owns the cluster and holds no pins file of it, or the distro commit
+// still holds its render or its pins file.
+func (p *promoter) homeOf(ctx context.Context, c candidate) (renderHome, error) {
 	distro := renderHome{co: p.co, source: p.source, rev: c.Revision, pinsDir: p.co.prefix + "pins/"}
 	if c.Site == nil {
 		return distro, nil
