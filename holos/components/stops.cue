@@ -2,6 +2,7 @@ package holos
 
 import (
 	"encoding/json"
+	"list"
 	"strconv"
 	"strings"
 )
@@ -25,8 +26,8 @@ import (
 // holos-run/api, so that all of them agree on what is stopped.
 Stops: {
 	// enabled is whether the cluster's broker takes stops, which it does from
-	// 0.32.0.
-	enabled: HolosBroker.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 32)
+	// 0.32.0. A cluster without the broker has no version of it.
+	enabled: len([if HolosBroker.enabled if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 32 {true}]) > 0
 	let V = strings.Split(HolosBroker.version, ".")
 
 	// kept is whether the roots and the namespaces hold the first list, and the
@@ -41,6 +42,12 @@ Stops: {
 	// these alone: a stop that nothing obeys would say that something is stopped
 	// while it runs.
 	kinds: [KIND=string]: true
+
+	// readers are the ServiceAccounts of those controllers, by the name of their
+	// package, which adds them with its kinds. The broker's package gives each the
+	// right to read both lists.
+	readers: [NAME=string]: {namespace: string, serviceAccount: string}
+	role: "holos-stops-reader"
 
 	// field is the field of a ProjectRoot, revisionField the one with the counter of
 	// the owner change that it came from, and annotation the one of the namespace.
@@ -58,8 +65,8 @@ Stops: {
 	// list is the list of this repository, in the broker's namespace, which the
 	// broker mounts, to write each change of it to its log. A controller that reads
 	// it needs the right to get, list and watch this one ConfigMap, and to list and
-	// watch the namespaces.
-	list: {
+	// watch the namespaces (readers).
+	"list": {
 		namespace: HolosBroker.namespace
 		name:      "holos-stops"
 		key:       "stops.json"
@@ -69,9 +76,10 @@ Stops: {
 	}
 
 	// problems are the stops of this repository that would stop nothing.
+	let Obeyed = [for K, _ in kinds {K}]
 	problems: [
 		for PROJECT, LIST in Cluster.stops.projects for S in LIST
-		if !kept || len(kinds) == 0 || (S.kind != "Project" && kinds[S.kind] == _|_) {
+		if !kept || len(Obeyed) == 0 || (S.kind != "Project" && !list.Contains(Obeyed, S.kind)) {
 			"cluster \(Cluster.name) stops \(S.kind) \(S.name) of project \(PROJECT), and nothing on it obeys that stop: take the entry off stops.projects (clusters.cue), or run a version of the controller that obeys one (docs/stops.md)"
 		},
 	]

@@ -59,7 +59,7 @@ spec:
                     - name: HOLOS_BROKER_STOPS_FILE
                       value: /etc/holos-broker/stops/stops.json
                     - name: HOLOS_BROKER_STOP_KINDS
-                      value: ""
+                      value: Agent
                     - name: HOLOS_BROKER_DELETES_FILE
                       value: /etc/holos-broker/deletes/kinds.json
                     - name: HOLOS_BROKER_ARGOCD_NAMESPACE

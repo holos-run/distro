@@ -292,6 +292,11 @@ import (
 		// project's viewers too (Kagent.viewerRoles). A commit before it refuses
 		// such a policy and does not start. It needs the authorizer.
 		viewers?: bool
+		// stops says that the commit obeys the stops of agents (docs/stops.md,
+		// docs/forks.md): it ends the work of a stopped agent and refuses more
+		// (Kagent.stops). A commit before it has no such flag, and lets a stopped
+		// agent run. A cluster without the broker has no list to obey.
+		stops?: bool
 	}
 
 	// keycloak is the operator's release and the server's, and postgresql the
