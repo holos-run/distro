@@ -16,7 +16,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Its route is on the ingress Gateway's shared listener, which
 		// admits the platform's namespaces alone (IngressGateway.routes).
-		Namespace: (Name): metadata: labels: Istio.ambient & IngressGateway.routes
+		Namespace: (Name): metadata: {
+			labels: Istio.ambient & IngressGateway.routes
+			annotations: "kubernetes.io/description": "A small echo service that shows the path from a laptop through the ingress gateway to a workload in the mesh."
+		}
 
 		// Its own ServiceAccount, so its mesh identity is its own.
 		ServiceAccount: (Name): metadata: namespace: Name

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "84e4f3a05760612876ac1e5af41a6c8b1f9cc07507a4e3af6de1b83548eb1742",
+  "tree": "5df7cdbe7ce619b32d40eeb2ba445dfeb9e7ea67a79f92698cda08e8c1f30017",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -2846,7 +2846,7 @@
     {
       "path": "clusters/estuary/components/hello/namespace-hello.yaml",
       "digest": {
-        "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
+        "sha256": "553c27eb60b8d5ca601152da1d1064c0399a55b8fc8af0596aeae77d876be40f"
       },
       "component": "estuary:hello",
       "task": "estuary:hello:slice"
@@ -13406,7 +13406,7 @@
     {
       "path": "clusters/tidepool/components/hello/namespace-hello.yaml",
       "digest": {
-        "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
+        "sha256": "553c27eb60b8d5ca601152da1d1064c0399a55b8fc8af0596aeae77d876be40f"
       },
       "component": "tidepool:hello",
       "task": "tidepool:hello:slice"
