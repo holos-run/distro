@@ -391,8 +391,17 @@ func TestProjectBackupsNeeded(t *testing.T) {
 		if without == string(pins) {
 			t.Fatal("marina pins no capabilities.backups")
 		}
+		// Without the backups the cluster may not offer postgres-restore either (clusters.cue).
+		clusters, err := os.ReadFile("../clusters.cue")
+		if err != nil {
+			t.Fatal(err)
+		}
+		unoffered := regexp.MustCompile(`(?s)\n\tproviders: holosAPI: capabilities: "postgres-restore": _PostgresRestore & \{\n.*?\n\t\}\n`).ReplaceAllString(string(clusters), "\n")
+		if unoffered == string(clusters) {
+			t.Fatal("marina offers no postgres-restore")
+		}
 		cmd := exec.Command("cue", "eval", "-t", "clusterName=marina", "./components/cloudnative-pg", "-e", "_ProjectBackups.resources")
-		cmd.Dir = module(t, map[string]string{"pins/marina.cue": without})
+		cmd.Dir = module(t, map[string]string{"pins/marina.cue": without, "clusters.cue": unoffered})
 		if out, _ := cmd.CombinedOutput(); !strings.Contains(string(out), "pin the image capabilities.backups") {
 			t.Errorf("the render takes it: %s", out)
 		}
