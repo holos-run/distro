@@ -21,7 +21,7 @@ const (
 )
 
 // siteFields are the fields of the test's site, in the order it states them.
-// It shares nothing with the garage or the example cluster's site: a zone
+// It shares nothing with the example cluster's site: a zone
 // of localhost, as a laptop's is, an email domain that is not the zone, two
 // owners, the second with a username that is not a valid environment variable's
 // name, the rewrite DNS variant,
@@ -46,7 +46,7 @@ var siteFields = []struct{ name, cue string }{
 // module's root. A field named in with is stated as it is there, and left out
 // where that is empty. The cluster takes four optional components, Substrate,
 // its shim and kagent, and a registry of quay, and its storage is ceph and its
-// ingress loadBalancer, the garage's arms. TestClusterVariants renders the others.
+// ingress loadBalancer, the arms of the example cluster. TestClusterVariants renders the others.
 func siteData(with map[string]string) string {
 	var b strings.Builder
 	b.WriteString("package holos\n\nsites: \"" + siteName + "\": {\n")
@@ -179,7 +179,8 @@ func siteValues(t *testing.T, dir, site string) []string {
 
 // TestSiteData checks that a site's people, its email domain and its DNS are
 // its own data (#Site, clusters.cue) and no component's: a cluster on a site
-// that shares nothing with the garage or with the example cluster's site renders,
+// that shares nothing with the example cluster's site, or with that of a site
+// directory that runs these tests, renders,
 // whole, with that site's values and none of theirs.
 //
 //   - No file of the cluster's tree names the owner of one of those sites, its
@@ -223,8 +224,12 @@ func TestSiteData(t *testing.T) {
 
 		// Each value as a word, since an owner's username may be a part of one.
 		others := map[string]*regexp.Regexp{}
-		for _, site := range []string{"garage", "coast"} {
-			for _, v := range siteValues(t, dir, site) {
+		otherSites := []string{"coast"}
+		if site.name != "" {
+			otherSites = append(otherSites, site.name)
+		}
+		for _, name := range otherSites {
+			for _, v := range siteValues(t, dir, name) {
 				others[v] = regexp.MustCompile(`(^|\W)` + regexp.QuoteMeta(v) + `(\W|$)`)
 			}
 		}

@@ -26,7 +26,7 @@ func claim(cluster, runtime string) string {
 
 projects: "sandbox-class-test": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
-	owners: "sandbox-owner@bank.internal": _
+	owners: "sandbox-owner@example.internal": _
 	` + runtime + `
 }
 `
@@ -166,7 +166,7 @@ func TestClaimSandboxClass(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{
 				filepath.Join("projects", claimFile): claim(tc.cluster, tc.runtime),
-				testPeopleFile:                       testPerson("sandbox-owner@bank.internal"),
+				testPeopleFile:                       testPerson("sandbox-owner@example.internal"),
 			}
 			dir := module(t, files)
 			for _, args := range [][]string{

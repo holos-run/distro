@@ -47,8 +47,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 
 **garage**
 : The site the distro runs in: a few Proxmox hosts on a private network, with a router
-  as its resolver. `sites.garage` in `holos/clusters.cue`
-  holds its data ([Clusters](../holos/README.md#clusters)).
+  as its resolver. Its data, `sites.garage`, is in its site directory, with its clusters
+  ([How the garage does it](sites.md#how-the-garage-does-it)).
 
 **treasury**
 : The garage's first Talos cluster, rebuilt on 2026-12-12 for the demos: one control plane node

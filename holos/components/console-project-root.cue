@@ -474,7 +474,6 @@ ProjectRoot: {
 	reserved: list.SortStrings([for N, _ in {
 		for N, _ in Projects.reserved {(N): true}
 		for N, _ in projects {(N): true}
-		for N, _ in siteClaims {(N): true}
 	} {N}])
 
 	// createMetadata are the only label and annotation keys a root may be

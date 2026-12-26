@@ -424,7 +424,8 @@ site: owns: ["alpha"]
 
 The site directory then holds, for the cluster:
 
-- its definition, `clusters: alpha: {...}`, in `cue/`;
+- its definition, `clusters: alpha: {...}`, in `cue/`, and that of the site it is
+  on, `sites: <name>: {...}`, unless the fork has it;
 - its pins, in `cue/pins/alpha.cue`. The fork's `holos/pins/pins.cue` still
   holds their schema;
 - its whole render, in `deploy/clusters/alpha/`, as `cmd/render --site-dir`
@@ -518,47 +519,38 @@ The garage is the site the distro runs at, and it takes the same path, not a
 second one. Its site directory is a private repository with the layout above:
 the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
-for every garage cluster. The CUE values of its clusters moved out of
-`holos/clusters.cue` one cluster at a time, each with example defaults left in
-their place, and then the clusters moved whole. A committed tree with example
-values, such as `holos/deploy/clusters/estuary/`, carries a `README.md` that
-says its values are examples and that the cluster deploys from an artifact
-rendered with its site directory: the
-argocd-apps component renders it, from
-`holos/components/argocd-apps/cluster-readme.md`, into the tree of each
-cluster in `RenderWorker.sites` that the site does not own, so `render.sh` keeps it and promote's
-committed-render gate finds it in both the committed tree and the
-components artifact, where Argo CD, which reads no markdown, leaves it.
+for every garage cluster.
 
-shipyard moved in steps, since the render worker runs on it and takes its
-list of site targets from its own configuration, which reaches it through
-shipyard's own promotion ([`render-worker.md`](render-worker.md), The
-site): first the site's `cue/` set shipyard's own addresses, equal to the
-module's, then the render worker rendered shipyard with the site directory,
-and only then did its addresses become example defaults.
+The site owns every cluster of the garage: marina, shipyard, treasury and ate1
+([A cluster the site owns](#a-cluster-the-site-owns)). Their definitions, pins,
+projects, the people of those projects and their whole renders are in the site
+directory, and so are the values that they share, `sites.garage`: the private
+domain, the owner, the resolver and the Ceph cluster. The distro holds none of
+it, and no example in its place. The site directory also holds what the render
+worker, which runs on shipyard, reads of the other clusters: its targets
+(`renderWorkers`) and their CAs (`ClusterRoots`). The worker renders all four
+with the site directory, and a push to the site's `main` starts a render of
+each.
 
-treasury and ate1 moved the same way: first the site's `cue/` set the
-cluster's own addresses, equal to the module's, then the render worker
-rendered the cluster with the site directory, and only then did its
-addresses become example defaults. The site's shared values, its resolver
-and its Ceph cluster's fsid and monitors, moved last, once no garage cluster
-synced the public `main` with the garage's values: they are example
-defaults of `sites.garage` in `holos/clusters.cue`, and the site's
-`cue/site.cue` sets them. The CoreDNS Deployment carries no hash of its
-Corefile, which would hold the resolver in a form promote cannot check
-(`holos/components/coredns/coredns.cue`). The site's owner, its private
-domain and `credentialHost` are still the distro's. The render worker
-on shipyard renders marina, shipyard, treasury and ate1 with the site
-directory (`renderWorkers.shipyard`, in the site's `cue/render-worker.cue`),
-and a push to the site's `main` starts a render of each.
+They did not move in one step. First the site's `cue/` set a cluster's own
+values, equal to the module's. Then the render worker rendered the cluster with
+the site directory, and only then did the values in the module become example
+defaults. The values that the clusters share moved after the clusters, in the
+same way. Last, each cluster moved whole, and `sites.garage` after the last of
+them. Take the same path for a cluster that runs already. A new cluster can
+start in the site directory whole.
 
-The site owns all four ([A cluster the site
-owns](#a-cluster-the-site-owns)). Their definitions, pins, projects, the people
-of those projects and their whole renders are in the site directory and not
-here, and so is what the render worker, which runs on shipyard, reads of the
-other clusters: its targets (`renderWorkers`) and their CAs (`ClusterRoots`).
-The names of their claims stay here, in `siteClaims` of `holos/collections.cue`: every
-cluster refuses a claim of a name that another cluster's claim has. For a
-command that reads their files, such as `cmd/render`, give the site directory
-with `--site-dir`. The site's own tests of these clusters are there too ([Test a
-cluster the site owns](#test-a-cluster-the-site-owns)).
+A committed tree with example values, such as `holos/deploy/clusters/estuary/`,
+carries a `README.md` that says its values are examples and that the cluster
+deploys from an artifact rendered with its site directory. The argocd-apps
+component renders it, from `holos/components/argocd-apps/cluster-readme.md`,
+into the tree of each cluster in `RenderWorker.sites` that the site does not
+own, so `render.sh` keeps it and promote's committed-render gate finds it in
+both the committed tree and the components artifact, where Argo CD, which reads
+no markdown, leaves it. The CoreDNS Deployment carries no hash of its Corefile,
+which would hold the resolver in a form promote cannot check
+(`holos/components/coredns/coredns.cue`).
+
+For a command that reads the files of these clusters, such as `cmd/render`, give
+the site directory with `--site-dir`. The site's own tests of them are there too
+([Test a cluster the site owns](#test-a-cluster-the-site-owns)).

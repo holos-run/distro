@@ -115,7 +115,7 @@ func parseOptions(args []string, stderr io.Writer) (*options, error) {
 	fs := flag.NewFlagSet("quay-bootstrap "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.context, "context", "", "kubectl context (default: the current one)")
-	fs.StringVar(&o.quayURL, "quay-url", "https://quay.treasury.bank.internal", "Quay's URL, treasury's unless set")
+	fs.StringVar(&o.quayURL, "quay-url", "", "Quay's URL, https://quay.<the cluster's domain>; required")
 	fs.StringVar(&o.caFile, "ca-file", "", "PEM file of the private root (default: ConfigMap private-ca from the cluster)")
 	fs.StringVar(&o.caNamespace, "ca-namespace", "default", "namespace of ConfigMap private-ca")
 	fs.StringVar(&o.namespace, "namespace", "seabank-prj-platform", "namespace of the platform secrets, the Secrets Manager's management project")
@@ -136,6 +136,9 @@ func parseOptions(args []string, stderr io.Writer) (*options, error) {
 	}
 	if fs.NArg() > 0 {
 		return nil, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if o.quayURL == "" {
+		return nil, errors.New("-quay-url is required: the URL of the cluster's Quay")
 	}
 	if o.emailDomain == "" {
 		return nil, errors.New("-email-domain is required: the emailDomain of the cluster's site in holos/clusters.cue")

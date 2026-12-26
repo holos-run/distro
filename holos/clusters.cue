@@ -2502,27 +2502,6 @@ pinFiles: {
 	for NAME, _ in pin.pins {(NAME): clusters[NAME] != _|_}
 }
 
-sites: garage: {
-	privateDomain: "bank.internal"
-	emailDomain:   "bank.internal"
-	owners: "jeff@bank.internal": {
-		firstName: "Jeff"
-		lastName:  "McCune"
-	}
-	credentialHost: "claude"
-	// The router, an OpenWRT dnsmasq, serves the zone
-	// (providers/proxmox/README.md, "DNS"), and the Proxmox hosts run Ceph,
-	// its monitors on the hosts' Ceph mesh network, which the k8s vnet routes
-	// to through the hosts. Their values here are RFC 5737 example defaults,
-	// and the fsid a UUID of the module's examples (docs/sites.md): the
-	// garage's site directory sets the real ones (cmd/render --site-dir).
-	dns: forward: resolvers: *["192.0.2.53"] | [...string] // example; the garage sets it in holos-run/garage-site
-	ceph: {
-		fsid:                                                                              *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
-		monitors: *["192.0.2.61:6789", "192.0.2.62:6789", "192.0.2.63:6789"] | [...string] // example; the garage sets it in holos-run/garage-site
-	}
-}
-
 // laptop is the site of a newcomer's laptop cluster, tidepool: Talos in Docker
 // on one machine, with no resolver, no Ceph and no mail. Its zone is
 // localhost, which browsers and curl resolve to loopback themselves, and its

@@ -295,7 +295,7 @@ items:
 // committed render holds example values by design. For such a cluster an
 // example value passes only where it is one of the cluster's example
 // defaults in holos/clusters.cue, or one of its site's, such as the
-// garage's resolver and Ceph cluster, or an address in its example
+// resolver and the Ceph cluster of coast, or an address in its example
 // ingress.loadBalancer block, from start to stop: anything else, an upstream
 // match among them, still fails. A cluster the worker does not render with
 // a site syncs its committed render, so an example default in its block
@@ -406,8 +406,7 @@ func TestExampleTreeNote(t *testing.T) {
 
 // workerSites reads the clusters the render worker renders with a site
 // directory, the keys of RenderWorker.sites, each written as
-// sites: <cluster>: "ssh://...", from the file of the garage's render
-// targets. It fails when it finds none, so a change of that form cannot
+// sites: <cluster>: "ssh://...", from the file of the render targets. It fails when it finds none, so a change of that form cannot
 // leave every cluster unexempted without notice, nor exempt one silently.
 func workerSites(t *testing.T, path string) map[string]bool {
 	t.Helper()

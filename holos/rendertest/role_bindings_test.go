@@ -219,9 +219,9 @@ func TestClaimShimAdmitsEditors(t *testing.T) {
 // so each is a person on the claim's cluster.
 const editorFixturePeople = `package people
 
-people: "eb-owner@bank.internal": {firstName: "Test", lastName: "Owner"}
-people: "eb-editor@bank.internal": {firstName: "Test", lastName: "Editor"}
-people: "eb-viewer@bank.internal": {firstName: "Test", lastName: "Viewer"}
+people: "eb-owner@example.internal": {firstName: "Test", lastName: "Owner"}
+people: "eb-editor@example.internal": {firstName: "Test", lastName: "Editor"}
+people: "eb-viewer@example.internal": {firstName: "Test", lastName: "Viewer"}
 `
 
 // editorFixtureClaim is a claim on tidepool, which keeps the shared allowlist
@@ -236,9 +236,9 @@ func editorFixtureClaim(ownerAccess string) string {
 
 projects: "editor-binding-test": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
-	owners: "eb-owner@bank.internal": _
-	editors: "eb-editor@bank.internal": _
-	viewers: "eb-viewer@bank.internal": _
+	owners: "eb-owner@example.internal": _
+	editors: "eb-editor@example.internal": _
+	viewers: "eb-viewer@example.internal": _
 	` + field + `
 }
 `
@@ -249,7 +249,7 @@ projects: "editor-binding-test": {
 // <claim>-editors binds the editor group to edit, or to view where the claim's
 // ownerAccess is view, and the shared seabank-authenticator's impersonator
 // ClusterRole and Backend, which tidepool keeps without groupGrantsOnly, name
-// the editor's user (oidc:eb-editor, or oidc:eb-editor@bank.internal from
+// the editor's user (oidc:eb-editor, or oidc:eb-editor@example.internal from
 // 0.25.0, oidcNames) and the editor group, and neither the
 // viewer's user nor the viewer group.
 //
@@ -310,11 +310,11 @@ func TestClaimEditorFixture(t *testing.T) {
 			}
 			anyOf := strs(field(find(auth, "Backend", "kubernetes"), "spec", "groupMapping", "anyOf"))
 			for _, who := range []string{"eb-owner", "eb-editor"} {
-				if u := names.user(who, who+"@bank.internal"); !slices.Contains(users, u) {
+				if u := names.user(who, who+"@example.internal"); !slices.Contains(users, u) {
 					t.Errorf("the shared impersonator's users %v lack %s", users, u)
 				}
 			}
-			if u := names.user("eb-viewer", "eb-viewer@bank.internal"); slices.Contains(users, u) {
+			if u := names.user("eb-viewer", "eb-viewer@example.internal"); slices.Contains(users, u) {
 				t.Errorf("the shared impersonator's users %v name the viewer", users)
 			}
 			for _, role := range []string{"owner", "editor"} {

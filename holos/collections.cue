@@ -146,8 +146,8 @@ claimSandboxClasses: {
 //
 //	claimQuotas.estuary.checkout: conflicting values "claim checkout asks
 //	for limits.memory 64Gi, above the 16Gi cluster estuary allows a claim
-//	(claimQuota.max, clusters.cue): ask the owners of site garage,
-//	jeff@bank.internal, to raise it" and "checkout"
+//	(claimQuota.max, clusters.cue): ask the owners of site coast,
+//	pat@example.internal, to raise it" and "checkout"
 claimQuotas: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): {
@@ -333,9 +333,9 @@ personClusters: {
 // naming the claim, the role and the email, which conflicts with it and fails
 // cue vet, as claimSandboxClasses does and for the same reason:
 //
-//	claimMembers.estuary.checkout."eve@bank.internal": conflicting values
-//	"claim checkout names eve@bank.internal as owner, who is not in the people
-//	collection (people/) nor an owner of site garage" and "eve@bank.internal"
+//	claimMembers.estuary.checkout."eve@example.internal": conflicting values
+//	"claim checkout names eve@example.internal as owner, who is not in the people
+//	collection (people/) nor an owner of site coast" and "eve@example.internal"
 //
 // The project component folds the entry into each member's email
 // (components/project), so holos render platform fails on it too.
@@ -496,25 +496,6 @@ claimNames: {
 			for P in PROJECTS for ROLE in #ProjectBoundRoles for O in P[ROLE+"s"] {(O.username): O.email}
 		}
 	}
-}
-
-// siteClaims are the names of the claims that a site holds in its own files,
-// for the clusters it owns (docs/sites.md). Every cluster of the module still
-// keeps these names from its own claims, as it does the name of each claim in
-// projects (Projects.reserved, ProjectRoot.reserved), so a claim that moves to
-// a site changes no other cluster's render. A name goes from here only
-// when no claim has it.
-siteClaims: [string]: true
-siteClaims: {
-	ateone:             true
-	"capability-lab":   true
-	checkout:           true
-	choria:             true
-	"hello-two":        true
-	ledger:             true
-	payments:           true
-	"practice-manager": true
-	"tax-assistant":    true
 }
 
 // #ProjectRegistrations are the registry's entries for the collection, one

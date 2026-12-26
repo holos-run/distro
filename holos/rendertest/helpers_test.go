@@ -25,13 +25,13 @@ const (
 	exampleDomain = "estuary.example.internal"
 )
 
-// clusterDomain is the domain of the names of cluster, a garage cluster or the
-// example cluster.
+// clusterDomain is the domain of the names of cluster, the example cluster or
+// one of the site's.
 func clusterDomain(cluster string) string {
 	if cluster == exampleCluster {
 		return exampleDomain
 	}
-	return cluster + ".bank.internal"
+	return cluster + "." + site.domain
 }
 
 // clusterFile is the file of the module that has cluster's entry, by its name in

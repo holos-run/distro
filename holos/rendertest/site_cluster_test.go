@@ -15,6 +15,9 @@ import "testing"
 var site siteTests
 
 type siteTests struct {
+	// name is the site that its clusters are on, in sites, and domain the zone
+	// that the names of each cluster are in, as <cluster>.<domain>.
+	name, domain string
 	// cluster is the site's cluster that the tests read, and claim a claim on it.
 	cluster, claim string
 	// identities are a platform owner and the owner of claim, as the cluster's

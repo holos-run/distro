@@ -15,7 +15,7 @@ func reservedClaim(name, cluster string) string {
 
 projects: "` + name + `": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
-	owners: "reserved-owner@bank.internal": _
+	owners: "reserved-owner@example.internal": _
 }
 `
 }
@@ -61,7 +61,7 @@ func TestClaimReservedNames(t *testing.T) {
 		t.Run(tc.name+"@"+cluster, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(tc.name, cluster),
-				testPeopleFile: testPerson("reserved-owner@bank.internal"),
+				testPeopleFile: testPerson("reserved-owner@example.internal"),
 			})
 			args := []string{"holos", "render", "component", "./components/project",
 				"-t", "project=" + tc.name, "-t", "clusterName=" + cluster,
