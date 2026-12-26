@@ -149,6 +149,13 @@ In the pod of the job, a projected volume has a token for `.status.url`, and the
                   curl -sS --fail-with-body --max-time 300 -X POST
                   -H "Authorization: Bearer $(cat /var/run/app/token)"
                   http://<.status.connection.host>/jobs/nightly
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 64Mi}
               volumeMounts:
                 - {name: app-token, mountPath: /var/run/app, readOnly: true}
           volumes:
