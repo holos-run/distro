@@ -186,6 +186,18 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		}
 	}
 
+	// What each project may spend on models in a day, which the broker reads as a file
+	// too, and reports to the console.
+	if B.modelBudgets.enabled {
+		ConfigMap: (B.modelBudgets.name): {
+			metadata: {
+				namespace: NS
+				labels:    B.labels
+			}
+			data: (B.modelBudgets.key): json.Indent(json.Marshal(B.modelBudgets.lists), "", "  ")
+		}
+	}
+
 	// The limits of a project and their maximums, which the broker reads as a
 	// file too, and its read of the quota that holds them in each project.
 	if B.limits.enabled {
@@ -1094,6 +1106,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							if B.limits.enabled {
 								{name: "limits", mountPath: B.limits.dir, readOnly: true}
 							},
+							if B.modelBudgets.enabled {
+								{name: "model-budgets", mountPath: B.modelBudgets.dir, readOnly: true}
+							},
 							if Stops.enabled {
 								{name: "stops", mountPath: Stops.list.dir, readOnly: true}
 							},
@@ -1119,6 +1134,9 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						},
 						if B.limits.enabled {
 							{name: "limits", configMap: name: B.limits.name}
+						},
+						if B.modelBudgets.enabled {
+							{name: "model-budgets", configMap: name: B.modelBudgets.name}
 						},
 						if Stops.enabled {
 							{name: "stops", configMap: name: Stops.list.name}

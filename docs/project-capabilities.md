@@ -687,12 +687,14 @@ not held back. An answer has what was left before the call, in dollars, in the h
 `x-holos-budget-left`.
 
 **A share of the budget** holds one app or agent of a project to a part of it. An owner of
-the project sets it in the console, and nobody else can. You set the budget, and they split
-it:
+the project sets it in the console, in the part **Model budget** of the project's page, or
+asks their assistant to, with the tool `change_model_shares` of the organization's
+connector. Nobody else can. The project's editors and viewers see it. You set the budget,
+and they split it:
 
 - The budget always wins. A share above it does nothing.
 - A share is a limit, and keeps nothing for the app. The shares of a project may add up to
-  more than its budget.
+  more than its budget, and the console says so when they do.
 - An app without a share is held by the budget alone. The same is true of a call whose app
   the gateway does not know, which `caller-lookup` says below.
 - A share of an app that does not exist waits for it. It is by the name, so an app that is

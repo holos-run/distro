@@ -141,13 +141,14 @@ pins: marina: {
 	// their apps they opened to programs, but for the ones that
 	// capabilities.programPaths denies, whom of other projects and which
 	// addresses they let in, which limits
-	// they raised, up to claimQuota.max, and what people stopped (Stops), of
+	// they raised, up to claimQuota.max, reports what each may spend on
+	// models in a day, and what people stopped (Stops), of
 	// the kinds whose controllers obey, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.35.0"
-		digest:  "sha256:3f3da519a2158293edac3270734e3751e7c9abbf6e9baa611e16bd076c5a5e58"
+		version: "0.36.0"
+		digest:  "sha256:19fbcce952f9a16d419c93b64b8620690e8c76786bd05ff9a428eb7261e440ed"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator

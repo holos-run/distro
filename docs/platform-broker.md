@@ -748,6 +748,13 @@ kubectl -n holos-broker logs statefulset/holos-broker | grep model_share
 This needs holos-broker 0.33.0 or later, a cluster that names the component `model-budgets`,
 and a console that sends the shares.
 
+The console shows an owner the budget beside the shares, so that they see when the shares
+add up to more. The broker reports it with what each project made: the dollars for a day,
+and the address of the project's dashboard, where the cluster has
+[dashboards](project-dashboards.md). It sends no number of what was spent. It reads both from
+the ConfigMap `holos-broker-model-budgets`, which the render makes from
+`capabilities.models`. This needs holos-broker 0.36.0 or later.
+
 ## What a release does
 
 | When | What happens |
