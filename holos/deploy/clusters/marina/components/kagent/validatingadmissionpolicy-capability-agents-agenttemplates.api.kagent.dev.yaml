@@ -87,17 +87,17 @@ spec:
       size(t.?subAgent.?description.orValue('''')) <= 1024)) ? '''' : "spec.tools[].subAgent.description
       may have at most 1024 characters"), ((dyn(object).?spec.?skills.orValue([]).all(s,
       s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
-      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/|quay\\.marina\\.bank\\.internal/agent-trial/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
       ? '''' : "spec.skills[].source has to be one that the platform approved: a git
       url that begins with https://github.com/holos-run/, or an oci image that begins
-      with ghcr.io/holos-run/ or docker.io/onyxdotapp/ or quay.marina.bank.internal/agent-trial/,
-      with its digest"), ((dyn(object).?spec.?plugins.orValue([]).all(s, s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
-      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/|quay\\.marina\\.bank\\.internal/agent-trial/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"), ((dyn(object).?spec.?plugins.orValue([]).all(s,
+      s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
       ? '''' : "spec.plugins[].source has to be one that the platform approved: a
       git url that begins with https://github.com/holos-run/, or an oci image that
-      begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/ or quay.marina.bank.internal/agent-trial/,
-      with its digest"), ((!dyn(object).?spec.?systemPromptFrom.hasValue()) ? ''''
-      : "write the instructions in spec.systemPrompt, and not in a ConfigMap"), ((!dyn(object).?spec.?promptTemplate.hasValue())
+      begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"),
+      ((!dyn(object).?spec.?systemPromptFrom.hasValue()) ? '''' : "write the instructions
+      in spec.systemPrompt, and not in a ConfigMap"), ((!dyn(object).?spec.?promptTemplate.hasValue())
       ? '''' : "take out spec.promptTemplate, and write the whole text in spec.systemPrompt"),
       ((!dyn(object).?spec.?outputSchemaFrom.hasValue()) ? '''' : "write the schema
       in spec.outputSchema, and not in a ConfigMap")].filter(s, s != '''').join('';
