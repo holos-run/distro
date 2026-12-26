@@ -2850,22 +2850,6 @@ clusters: marina: {
 		programPaths: {
 			// The jobs of GitHub Actions. A path names the repositories that it takes.
 			issuers: ["https://token.actions.githubusercontent.com"]
-
-			// A check of these lists, which goes away after it.
-			allow: [{project: "capability-lab", name: "hooks", path: "/hooks/allowed", way: "github", secret: "hooks-test", key: "secret"}]
-			deny: [{project: "capability-lab", name: "hooks", path: "/hooks/github", reason: "A check of the deny list."}]
-			addresses: [{
-				project: "capability-lab"
-				name:    "hooks"
-				path:    "/hooks/limited"
-				// The first block of GitHub's webhooks.
-				from: ["192.30.252.0/22"]
-			}, {
-				project: "capability-lab"
-				name:    "hooks"
-				path:    "/hooks/allowed"
-				from: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
-			}]
 		}
 		models: {
 			providers: anthropic: projects: {
