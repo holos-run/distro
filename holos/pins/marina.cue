@@ -572,8 +572,8 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "dfb8659"
-		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+		version: "af8f55d"
+		digest:  "sha256:2557634165f5eadc1a6268bd5683345340e5b9a0673850ab2a54131c94044d5b"
 	}
 
 	perses: {

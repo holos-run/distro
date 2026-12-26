@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "de3169fd4f4a8eaf747c1801b1c7ae6dd82ff282cb2aaded167d7c31551c52c7",
+  "tree": "f09edcfcc03c1588edba27a10666a22ba56bb4418e8bf931095680bb37df88f0",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -17766,7 +17766,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/namespace-hello-two.yaml",
       "digest": {
-        "sha256": "469dceef3dc81e6f3999555c11725e6c2dd2a406efc9b4a6827237144ede53fd"
+        "sha256": "e9fa6d1aa4f42249f0b03bdce7cc445e4b16e4bdd68ec395bfc288907b73865d"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17774,7 +17774,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/organization-hello-two.yaml",
       "digest": {
-        "sha256": "4011a59283b8bdab8281f29f79b0150901538a6a517d134e234dfc0c476ffddb"
+        "sha256": "b141922d7742fc9e55130983beec1ddfdb8d7a17a815a14ea907ff1be636e282"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -21742,7 +21742,7 @@
     {
       "path": "clusters/marina/components/telemetry-reader/clusterrole-telemetry-viewer.yaml",
       "digest": {
-        "sha256": "b58b20b396567b89ef2345fa28e6f6a92a3e67d5f81a09d9986c51c51d44405c"
+        "sha256": "e6fcb2fe54011212f67b1e38f3f15612ce0ba4d9d17eb28d92cd0e5b672ab0fb"
       },
       "component": "marina:telemetry-reader",
       "task": "marina:telemetry-reader:slice"
@@ -21766,7 +21766,7 @@
     {
       "path": "clusters/marina/components/telemetry-reader/deployment-telemetry-reader.yaml",
       "digest": {
-        "sha256": "8a62257987bf64f4c54a4198ba90f5b04815f6769c659809d53c33a79a1e057c"
+        "sha256": "206dfc72ea82659b9eb32540afe61192282a7c81813370470171b2e7c773a368"
       },
       "component": "marina:telemetry-reader",
       "task": "marina:telemetry-reader:slice"

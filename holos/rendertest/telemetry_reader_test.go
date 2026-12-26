@@ -13,9 +13,10 @@ import (
 // whoever Kubernetes lets read it:
 //
 //   - that the two roles of people read the reader's API and nothing else, and
-//     aggregate into no role of Kubernetes, which would give a viewer the logs;
+//     aggregate into no role of Kubernetes, whose holders are not the project's
+//     people alone;
 //   - that each claim binds its three groups to them, a viewer to the metrics
-//     alone, by a subject of its own project;
+//     and the logs, by a subject of its own project;
 //   - that nothing else binds either role, and no binding of the whole cluster does;
 //   - that the reader may write one ConfigMap and read no Secret.
 func TestTelemetryReader(t *testing.T) {
@@ -47,7 +48,7 @@ func TestTelemetryReader(t *testing.T) {
 			}
 			for name, want := range map[string][]string{
 				"telemetry-member":              {"logs/query get", "metrics/query get", "persesdashboards get", "persesdatasources get", "traces/query get"},
-				"telemetry-viewer":              {"metrics/query get", "persesdashboards get", "persesdatasources get"},
+				"telemetry-viewer":              {"logs/query get", "metrics/query get", "persesdashboards get", "persesdatasources get"},
 				telemetryReader:                 {"namespaces get,list,watch", "subjectaccessreviews create", "tokenreviews create"},
 				telemetryReader + "-keys":       {"configmaps get,patch token-keys"},
 				telemetryReader + "-capability": {"capabilities get telemetry"},
