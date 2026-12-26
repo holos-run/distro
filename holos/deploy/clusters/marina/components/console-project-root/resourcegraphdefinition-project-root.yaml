@@ -18,6 +18,7 @@ spec:
                     holos.run/display-name: ${schema.spec.?displayName.orValue('')}
                     holos.run/enabled-capabilities: ${schema.spec.?enabledCapabilities.orValue([]).join(',')}
                     holos.run/production-source: ${schema.spec.?production.orValue('')}
+                    holos.run/stops: '${size(schema.spec.?stops.orValue([])) == 0 ? '''' : ''['' + schema.spec.?stops.orValue([]).join('','') + '']''}'
                 labels:
                     console.holos.run/project-root: ${schema.metadata.name}
                     console.holos.run/released: '${schema.spec.?releasedAt.orValue('''') == '''' ? ''false'' : ''true''}'
@@ -710,6 +711,8 @@ spec:
             production: 'string | pattern="^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._]+ [-A-Za-z0-9._/]+ [-A-Za-z0-9._/]+$" description="Makes the project production: the repository, the branch and the path that it syncs from, with a space between them. Set once by the platform broker alone. Only the platform''s Git repository ends it."'
             releasedAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt."'
             releasedBy: 'string | pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="Who released the project, by email: set by the platform broker alone, with releasedAt."'
+            stops: '[]string | maxItems=102 description="What an owner of the project or the platform team stopped in the console, each as a JSON object with the kind and the name of what is stopped, by whom, when and why, sorted, each once: set by the platform broker alone, from the console."'
+            stopsRevision: 'integer | description="The console''s counter of the change that the stops came from, which is ahead of ownersRevision when the cluster refused the rest of that change: set by the platform broker alone."'
             viewers: '[]string | maxItems=200 description="The project''s viewers, by email in lower case, each once, and none of them an owner or an editor: set by the platform broker alone."'
         status:
             namespace: ${projectNamespace.metadata.name}

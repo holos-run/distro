@@ -43,7 +43,8 @@ import (
 //     adoptLabel, and refuses on the namespaces the platform keeps, and to
 //     the annotations of what the owners of a project claimed in Git
 //     enabled and approved (ProjectRoot.enabledCapabilities and
-//     approvedHosts), on that project's namespace;
+//     approvedHosts) and of what is stopped in it (Stops), on that project's
+//     namespace;
 //   - on the ResourceQuotas of the platform's name, which each project has,
 //     read (limits);
 //   - the one Secret holos-agent-provisioning in each root's namespace,
@@ -152,6 +153,10 @@ HolosBroker: {
 		}
 		if limits.enabled {
 			HOLOS_BROKER_LIMITS_FILE: limits.file
+		}
+		if Stops.enabled {
+			HOLOS_BROKER_STOPS_FILE: Stops.list.file
+			HOLOS_BROKER_STOP_KINDS: strings.Join(list.SortStrings([for K, _ in Stops.kinds {K}]), ",")
 		}
 		if deletes.enabled {
 			HOLOS_BROKER_DELETES_FILE:     deletes.file
@@ -496,8 +501,8 @@ HolosBroker: {
 	//
 	// choicesGuard is the admission policy that holds who sets, changes or
 	// takes away what a project's owners enabled on its namespace
-	// (ProjectRoot.enabledCapabilities): KRO on a root's, and the broker on one
-	// of a project claimed in Git. Whoever else could would enable a
+	// (ProjectRoot.enabledCapabilities), and what is stopped in it (Stops): KRO on
+	// a root's, and the broker on one of a project claimed in Git. Whoever else could would enable a
 	// capability for a project, without its owners and without the platform
 	// owner's Capability in Git.
 	choicesGuard:   "holos-broker-enabled-capabilities"
