@@ -185,18 +185,18 @@ pins: marina: {
 	// with the same address, the list of namespaces that changes while the
 	// controller runs, which liveNamespaces turns on, the second list of
 	// groups, which viewers turns on, and the stops of agents, which stops
-	// turns on (docs/forks.md). Published by run 51877302256. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
+	// turns on (docs/forks.md). Published by run 51895465993. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
 	// images.
 	kagent: {
-		commit:  "739cd3be0634e7763433ae2bc73b596848adcd90"
-		version: "0.0.0-holos.20261226.739cd3b"
+		commit:  "05d85879bbc03ac85dcc0fd9bf0a305f9fddc137"
+		version: "0.0.0-holos.20261226.05d8587"
 		charts: {
-			crds:   "sha256:b4e894c0ded9f08f19179fbf80e9638e88679638d16c4893c8e936503fc4a9d9"
-			kagent: "sha256:10cdb47cc02317426a4d7518976e65b4e51052ee2a2d047cfa7b6709672c0568"
+			crds:   "sha256:361a1628d08829b97b1563d1c1f97e50f3b697e83cee830a0ac25e340b77318f"
+			kagent: "sha256:9f8622a9c2779e408fce0fec9f0e63e387c5ce65b6f645c1f22d7fb6d032e9e0"
 		}
 		digests: {
-			controller: "sha256:3d1bd27c8f47c794320cea69b56d33ef8fc36282817af518eecfc5951673ee74"
-			ui:         "sha256:6c68bef3680a691f1a4639a82310d77338072c8dcf599a5ba8e475fc72565e23"
+			controller: "sha256:1767d54d4e2728a5c770fa459745ebae0040e86b537bfa17628389ebcf8735c7"
+			ui:         "sha256:617623f3749b64c43a0abb1e5957a1d255b9b31c9c968961d20b07194e095319"
 		}
 		authorizer:     true
 		liveNamespaces: true
