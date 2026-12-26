@@ -1,15 +1,17 @@
 package rendertest
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // holosAgentComponent is the holos-agent component's directory.
@@ -89,7 +91,7 @@ func TestHolosAgentVendorChecksums(t *testing.T) {
 // TestHolosAgentDefinitionRender checks the committed render of the
 // holos-agent component: it renders on the clusters that run KRO and on no
 // other, and on each it is the vendored definition of the release the
-// cluster pins, byte for byte after the file's header, one
+// cluster pins, with the annotation that keeps Argo CD from pruning it, one
 // ResourceGraphDefinition holos-agent of the namespaced kind HolosAgent.
 func TestHolosAgentDefinitionRender(t *testing.T) {
 	rendered, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "holos-agent"))
@@ -119,10 +121,11 @@ func TestHolosAgentDefinitionRender(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, doc, ok := bytes.Cut(vendored, []byte("\n---\n"))
-			if !ok {
-				t.Fatalf("the vendored definition of %s has no document after its header", m[1])
+			var want map[string]any
+			if err := yaml.Unmarshal(vendored, &want); err != nil {
+				t.Fatal(err)
 			}
+			want["metadata"].(map[string]any)["annotations"] = map[string]any{syncOptions: keep}
 
 			dir := filepath.Join("..", "deploy", "clusters", cluster, "components", "holos-agent")
 			files, err := os.ReadDir(dir)
@@ -132,15 +135,11 @@ func TestHolosAgentDefinitionRender(t *testing.T) {
 			if len(files) != 1 || files[0].Name() != "resourcegraphdefinition-holos-agent.yaml" {
 				t.Fatalf("holos-agent renders %d files, want resourcegraphdefinition-holos-agent.yaml alone", len(files))
 			}
-			out, err := os.ReadFile(filepath.Join(dir, files[0].Name()))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(out, doc) {
-				t.Errorf("the rendered definition is not the vendored one of %s", m[1])
+			rgd := findKind(t, decodeAll(t, dir), "ResourceGraphDefinition", "holos-agent")
+			if !reflect.DeepEqual(rgd, want) {
+				t.Errorf("the rendered definition is not the vendored one of %s with the annotation %s: %s", m[1], syncOptions, keep)
 			}
 
-			rgd := findKind(t, decodeAll(t, dir), "ResourceGraphDefinition", "holos-agent")
 			schema := field(rgd, "spec", "schema").(map[string]any)
 			if schema["group"] != holosAgentGroup || schema["kind"] != holosAgentKind || schema["scope"] != "Namespaced" {
 				t.Errorf("the definition is of %v %v, %v; want %s %s, Namespaced", schema["group"], schema["kind"], schema["scope"], holosAgentGroup, holosAgentKind)

@@ -327,6 +327,10 @@ import (
 			labels: Istio.ambient & Labels
 			annotations: {
 				"argocd.argoproj.io/sync-wave": "-3"
+				// Everything the project has goes with its namespace, so Argo
+				// CD neither prunes nor deletes it: it goes by hand alone
+				// (README.md, Removing a project).
+				"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 				if P.displayName != _|_ {"holos.run/display-name": P.displayName}
 				if P.description != _|_ {"holos.run/description": P.description}
 				if P.production != _|_ {(Production.annotation): (Production.#Request & {in: P.production}).out}

@@ -2,6 +2,7 @@ apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
     annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
         argocd.argoproj.io/sync-wave: "1"
     name: onyx-workspace
 spec:
