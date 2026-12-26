@@ -23,7 +23,9 @@ let NS = G.namespace
 let Labels = {"app.kubernetes.io/name": G.name}
 let Keys = "\(G.name)-keys"
 
-holos: spec: tasks: (#ResourcesTasks & {
+// Only a cluster that names it renders it, so that cue vet, which evaluates it
+// for the example cluster, passes there (tags.cue).
+holos: spec: tasks: {if AgentGateway.enabled {(#ResourcesTasks & {
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient
 
@@ -147,3 +149,4 @@ holos: spec: tasks: (#ResourcesTasks & {
 		}
 	}
 }).tasks
+}}

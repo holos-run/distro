@@ -37,7 +37,7 @@ The `coder` component (`holos/components/coder.cue`, `Coder`, and
 
 | What | Name |
 | --- | --- |
-| Release | Coder v2.39.7, `ghcr.io/coder/coder` by index digest (`pins.coder` in `holos/pins/marina.cue`) |
+| Release | Coder v2.39.7, `ghcr.io/coder/coder` by index digest (`pins.coder` of marina, in the garage's site directory) |
 | Namespace | `coder`, outside the mesh, its route on the ingress Gateway's shared listener; coderd's NetworkPolicy `coder` is its boundary |
 | Agent tokens | the namespace `coder-agents`, which holds one token Secret a workspace and nothing else |
 | Server | the Deployment `coder`, one replica, replaced rather than rolled; its Service `coder` on 8080 |
@@ -133,7 +133,7 @@ and no privilege escalation:
 In all about 2.35 CPUs and 13.25 GiB requested and 18.5 GiB limited, which is
 why `tax-assistant` asks for a quota of 4 CPUs, 16 GiB requested, 24 GiB
 limited and 100Gi of storage, and why marina's cap on a claim's memory is raised to that
-(`holos/projects/tax-assistant.cue`, `claimQuota` of marina in
+(`projects/tax-assistant.cue` of the garage's site directory, `claimQuota` of marina in
 `holos/clusters.cue`). One workspace fits the claim's quota at a time.
 
 `setup` runs first, as the dev user, with the volume mounted beside the

@@ -44,16 +44,10 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	}
 	for _, path := range paths {
 		want := projectKinds
-		// The capabilities telemetry, postgres, temporal, agents, model-access and access-rules have the rules of
-		// these kinds, and marina alone offers them.
-		if strings.Contains(path, "/marina/") {
+		// The site's cluster offers projects more kinds than the foundation does.
+		if isSite(filepath.Base(filepath.Join(path, "..", "..", ".."))) {
 			i := slices.Index(want, "apps/ReplicaSet")
-			want = slices.Insert(slices.Clone(want), i,
-				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "monitoring.coreos.com/AlertmanagerConfig", "perses.dev/PersesDashboard",
-				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment",
-				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/RemoteMCPServer", "api.kagent.dev/ModelConfig",
-				"toolhive.stacklok.dev/MCPServer", "toolhive.stacklok.dev/MCPAuthzConfig",
-				"security.istio.io/AuthorizationPolicy")
+			want = slices.Insert(slices.Clone(want), i, site.projectKinds...)
 		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {

@@ -132,10 +132,10 @@ Those that went out and those that failed together are in `alertmanager_notifica
 
 ## For the platform team
 
-A new cluster lists no receiver, so no alert of a project leaves it. The list is in `holos/clusters.cue`:
+A new cluster lists no receiver, so no alert of a project leaves it. The list is in the cluster's entry, in `holos/clusters.cue` or in your site directory:
 
 ```cue
-clusters: marina: monitoring: projects: alerts: receivers: {
+clusters: <cluster>: monitoring: projects: alerts: receivers: {
 	webhook: "hooks.example.com": {}
 	slack: "hooks.slack.com": {}
 	pagerduty: "events.pagerduty.com": {}

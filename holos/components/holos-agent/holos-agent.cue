@@ -128,7 +128,9 @@ let Problems = list.Concat([
 	[for F, CS in {containers: Containers, initContainers: InitContainers} for C in CS if (*(C.image & string) | "") !~ Image {"\(What) runs \(*(C.image & string) | "no image") in \(F), not ghcr.io/holos-run/agent pinned by digest"}],
 ])
 
-holos: spec: tasks: {
+// Only a cluster that names it renders it, so that cue vet, which evaluates it
+// for the example cluster, passes there (tags.cue).
+holos: spec: tasks: {if HolosAgent.enabled {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ") + " (components/holos-agent)"}
 
 	// As data, not with #FileTasks and a Kustomize patch: Kustomize adds a line
@@ -138,4 +140,4 @@ holos: spec: tasks: {
 		resources: ResourceGraphDefinition: (HolosAgent.definition): Vendored
 	}).tasks
 	}
-}
+}}

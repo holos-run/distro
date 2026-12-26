@@ -281,7 +281,7 @@ Rendered: {
 // It is a map in the root, not a filter on Cluster, because the platform reads
 // it too: Cluster is defined in components/component.cue, which the platform
 // instance does not load, and the platform never gets the clusterName tag
-// (tags.cue), so a filter on that would quietly read its default, marina,
+// (tags.cue), so a filter on that would quietly read its default, estuary,
 // for every cluster.
 clusterRegistry: {
 	for NAME, CLUSTER in clusters {

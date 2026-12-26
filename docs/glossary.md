@@ -67,7 +67,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **marina**
 : The garage's third Talos cluster, independent of the others: one control plane node, three general
   workers and a `microvm` pool of two. Its API
-  endpoint is a name, `api.marina.bank.internal`.
+  endpoint is a name, `api.marina.bank.internal`. The garage's site directory holds its definition,
+  its pins and its render ([A cluster the site owns](sites.md#a-cluster-the-site-owns)).
 
 **shipyard**
 : The garage's fourth Talos cluster, where the Holos software is built and deployed apart from the

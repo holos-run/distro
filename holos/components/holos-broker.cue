@@ -88,9 +88,15 @@ HolosBroker: {
 	labels: DelegatedWrites.broker.labels & {"app.kubernetes.io/part-of": "holos"}
 
 	// version is the holos-run/agent release, and image the broker's image
-	// that release built, by digest (pins.holosBroker).
-	version: Cluster.pins.holosBroker.version
-	image:   "ghcr.io/holos-run/holos-broker@\(Cluster.pins.holosBroker.digest)"
+	// that release built, by digest (pins.holosBroker). A cluster without the
+	// broker has no pin, and version 0.0.0 here, which is older than every
+	// release, so nothing that waits for one is on.
+	let Pin = [if Cluster.pins.holosBroker != _|_ {Cluster.pins.holosBroker}, {
+		version: "0.0.0"
+		digest:  "sha256:\(strings.Repeat("0", 64))"
+	}][0]
+	version: Pin.version
+	image:   "ghcr.io/holos-run/holos-broker@\(Pin.digest)"
 
 	// secret is the Secret the broker enrolls from, which a Cluster Admin
 	// applies with the one kubectl command the console's Cluster page

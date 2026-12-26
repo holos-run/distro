@@ -361,15 +361,9 @@ Every other file is checked against the committed render as before. The
 strings of `cue/components/` are code, not the site's values, and give no
 value in place of an example.
 
-A site's own component keeps the fork's tests of it, which read a site's
-render when `RENDERTEST_SITE_RENDER` names it and skip otherwise:
-
-```bash
-go run ./cmd/render --site-dir <site directory> --out <render directory>
-RENDERTEST_SITE_RENDER=<render directory> go test -run TestHolosAPI ./holos/rendertest
-```
-
-The garage's `render/render-site --check --rendertest` does both.
+The tests of a site's own component are the site's too, in a tree of both
+([Test a cluster the site owns](#test-a-cluster-the-site-owns)). The garage's
+`render/test-site` runs them.
 
 ### A component the fork does not name
 
@@ -466,6 +460,26 @@ controls every cluster the site owns. Before a site owns its first cluster,
 list the people, the apps, the tokens and the deploy keys that can write to
 its repository, and keep only those that must.
 
+### Test a cluster the site owns
+
+The tests of the platform, `holos/rendertest`, read the committed renders in
+the tree they are in: here, those of the example cluster and of every cluster the
+fork holds. A site runs the same tests for its own cluster in a check of its own
+repository. The check makes a temporary tree from the fork at the pinned commit,
+and copies onto it:
+
+- the site's `cue/`, over `holos/`;
+- the site's `deploy/clusters/<cluster>/`, over
+  `holos/deploy/clusters/<cluster>/`, for each cluster that it owns;
+- the site's own test files, into `holos/rendertest/`.
+
+It then runs `go test ./holos/rendertest` there. One of the site's test files
+sets the variable `site` in an `init` function
+(`holos/rendertest/site_cluster_test.go`): the name of the site's cluster, and what
+the cluster has beside the foundation. The tests that read one cluster at a time
+then read that one too. Set `RENDERTEST_TOOLS`, `ADMISSION_ENVTEST` and
+`KRO_CONTROLLER_ENVTEST` to `1`, or the tests that need a tool are skipped.
+
 ## What the fork commits
 
 A fork commits its render: `holos/deploy/`, which `holos/render.sh` writes and
@@ -506,11 +520,11 @@ the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
 for every garage cluster. Its clusters' CUE values move out of
 `holos/clusters.cue` to the site directory one cluster at a time, each with
-example defaults left in their place. marina's and shipyard's
-have moved: their own addresses are example defaults in
-`holos/clusters.cue`, each marked `// example`, and in their committed
-trees, and the site's `cue/` sets them. treasury and ate1 have moved whole. Each committed tree, such as
-`holos/deploy/clusters/marina/`, carries a `README.md` that says its
+example defaults left in their place. shipyard's
+have moved: its own addresses are example defaults in
+`holos/clusters.cue`, each marked `// example`, and in its committed
+tree, and the site's `cue/` sets them. marina, treasury and ate1 have moved whole. Such a committed tree,
+`holos/deploy/clusters/shipyard/`, carries a `README.md` that says its
 values are examples and that the cluster deploys from an artifact rendered
 with its site directory: the
 argocd-apps component renders it, from
@@ -541,7 +555,7 @@ on shipyard renders marina, shipyard, treasury and ate1 with the site
 directory (`renderWorkers.shipyard`, `holos/render-targets.cue`), and
 a push to the site's `main` starts a render of each.
 
-The site owns treasury and ate1 ([A cluster the site
+The site owns marina, treasury and ate1 ([A cluster the site
 owns](#a-cluster-the-site-owns)). Their definitions, pins, projects, the people
 of those projects and their whole renders are in the site directory and not
 here. What stays here for them is what the render worker, which runs on
@@ -550,4 +564,5 @@ shipyard, and promote read of a cluster: its entries in
 of their claims stay too, in `siteClaims` of `holos/collections.cue`: every
 cluster refuses a claim of a name that another cluster's claim has. For a
 command that reads their files, such as `cmd/render`, give the site directory
-with `--site-dir`.
+with `--site-dir`. The site's own tests of these clusters are there too ([Test a
+cluster the site owns](#test-a-cluster-the-site-owns)).

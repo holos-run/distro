@@ -433,7 +433,7 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 		}
 		promoting++
 		t.Run(name, func(t *testing.T) {
-			checkPromotionPolicies(t, name, comps, true)
+			checkPromotionPolicies(t, name, comps, !slices.Contains(site.byHand, name))
 		})
 	}
 	if promoting == 0 {
@@ -458,8 +458,8 @@ func checkPromotionPolicies(t *testing.T, name, comps string, enforced bool) {
 	ivpol := one("imagevalidatingpolicy-trusted-artifacts-attested.yaml")
 	vapb := one("validatingadmissionpolicybinding-trusted-application-sources.yaml")
 	guardb := one("validatingadmissionpolicybinding-kyverno-guard.yaml")
-	// marina's projects sync their own repositories.
-	checkAttestationConditions(t, ivpol, name == "marina")
+	// The projects of the site's cluster sync their own repositories.
+	checkAttestationConditions(t, ivpol, isSite(name))
 	if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != attestationKeyCount(t) {
 		t.Errorf("the attestation policy has %d attestors, want %d", len(a), attestationKeyCount(t))
 	}

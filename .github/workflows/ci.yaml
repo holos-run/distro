@@ -544,12 +544,6 @@ jobs:
       # render of its component (README.md, A claim opts in to Temporal). Its
       # claim is in a copy of the module too.
       #
-      # TestTemporalInstances runs here too. It renders marina with the test
-      # and the production Temporal beside its system one, and checks that no
-      # two share an audience, a client, a host, a namespace or a database,
-      # and that cue vet refuses one with no pin or with a server that knows
-      # one issuer of tokens.
-      #
       # TestClaimManifests runs here too. It checks a claim's own manifests,
       # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
       # render into the claim's directory, in its namespace, while a kind off
@@ -592,26 +586,6 @@ jobs:
       # the pinned releases do not have and console rights a move between
       # modes does not take (README.md, Secrets Manager RBAC).
       #
-      # TestHolosAgentDefinitionCheck renders the holos-agent component in a
-      # copy of the module with the vendored HolosAgent definition changed,
-      # one change at a time, a second document and a changed sha256 among
-      # them, and checks that the component refuses each, with its sentence
-      # (components/holos-agent).
-      #
-      # TestCapabilityAdmissionRefuses checks what the admission rule of a
-      # platform team's own capability does not take: a cluster with no
-      # holos-api, a kind of holos-api or of Kubernetes, and an exemption for
-      # a person (holos/components/capability-admission.cue).
-      #
-      # TestKindRulesFields checks each field that the rules of an upstream kind
-      # name against the kind's definition in the committed render, and that
-      # the rules accept its defaults. TestKindRulesRender checks the rules
-      # that the render refuses (holos/components/kind-rules.cue).
-      #
-      # TestDelegatedWritesBackends checks the Backends that take the
-      # console's records: the groups that each forwards, and the one workload
-      # that each admits (holos/components/holos-authenticator).
-      #
       # TestMonitoringRender checks that cue vet refuses a cluster that names
       # half of the monitoring, or names it with no pin, that a Slack channel
       # and an email address each render as Alertmanager's receiver, and that
@@ -619,19 +593,15 @@ jobs:
       # no committed render does yet (holos/components/monitoring.cue).
       #
       # TestLogsRefused checks that cue vet refuses a cluster that names half
-      # of the logs, names them with no pin, or offers projects their telemetry
-      # without the reader. TestLogCollectorRules runs the
+      # of the logs, or names them with no pin. TestLogCollectorRules runs the
       # collector of the committed render, the program in the image estuary
       # pins, on sample logs of pods, and checks which project and app each
       # record gets, and that no line an app writes gives a record another
       # project (holos/components/opentelemetry-collector).
       # TestLogCollectorRotation checks that it reads what was written while it
       # was down, in the files the kubelet renamed too.
-      # TestTelemetryGateway checks the door for the projects' metrics and
-      # traces: its render, and with the same program and tokens that it signs,
-      # which tokens it takes, and that no field that a sender writes gives a
-      # record another project (holos/components/opentelemetry-gateway). The
-      # program is cached by the image's digest, as the KRO controller job caches KRO's.
+      # The program is cached by the image's digest, as the KRO controller job
+      # caches KRO's.
       #
       # TestExampleClusterTakesTheFoundation checks that estuary, the example
       # cluster whose render the tests of the foundation read, renders each
@@ -642,12 +612,6 @@ jobs:
       # TestClairSettings, TestObjectStorageSettings, TestIngressClientAddress
       # and TestTemporalWorkerControllerGate what cue vet or the render refuses
       # of a cluster's settings; and TestStartPage the start page.
-      #
-      # TestHarnessEntry checks that one entry in the list of harnesses is all
-      # that a new harness takes, and that cue vet refuses an entry with a part
-      # missing. TestHarnessWarnings checks what the render says of an Agent
-      # whose entry is gone, and TestNoHarnessByName that no rule, policy or
-      # page compares a harness by name or type (holos/harnesses.cue).
       - name: the collector's image digest
         id: otelcol
         run: |
@@ -663,7 +627,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterByHand|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestPublicUploadName|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestProjectAlertsNetwork$|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessNoTelemetry|TestHarnessWarnings$|TestNoHarnessByName$|TestProductionRender$|TestExampleCluster|TestClaimQuota|TestClaimNamedAfterPerson|TestClaimEditorFixture|TestPeople$|TestClairSettings|TestObjectStorageSettings|TestIngressClientAddress|TestTemporalWorkerControllerGate|TestStartPage' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterByHand|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPublicNames|TestPublicUploadName|TestSyncLevelHoles|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestExampleCluster|TestClaimQuota|TestClaimNamedAfterPerson|TestClaimEditorFixture|TestPeople$|TestClairSettings|TestObjectStorageSettings|TestIngressClientAddress|TestTemporalWorkerControllerGate|TestStartPage' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -771,71 +735,19 @@ jobs:
       - uses: ./.github/actions/render-tools
 
       # holos/rendertest's TestAdmissionPolicies and TestSharedGuards run the
-      # admission policies of the kro component, from the renders of estuary
-      # and marina, in a real kube-apiserver and etcd, and send each policy a
+      # admission policies of the kro component, from the render of estuary, in a
+      # real kube-apiserver and etcd, and send each policy a
       # write it admits and one it refuses, as the identities that write there,
       # and every Atespace, GroupGrant, Backend, ClusterRoleBinding,
       # ResourceGraphDefinition and Namespace of the render as Argo CD
-      # writes it (holos/components/kro); TestCoderWorkspaceWriters the coder
-      # component's onyx-workspace-writers policy; TestStacksView checks the
-      # claims' read of Stacks (holos/components/console-project-root)
-      # there too, and TestHolosAgentWriters KRO's writes of a HolosAgent's
-      # children and an owner's of a HolosAgent
-      # (holos/components/holos-agent.cue); TestProjectRootPolicies the
-      # ProjectRoot's policies and kro-child-guard's hold on its children,
-      # and TestDelegatedWritesGrants the two delegated-writes
-      # impersonators' constrained grants, with RBAC alone, as each account
-      # presents its own token and the impersonation its Backend sends
-      # (holos/components/console-project-root); TestFormWriteGrants the same
-      # for the two impersonators of the console's forms, and the policy that
-      # holds them to a project's owners and editors
-      # (holos/components/holos-authenticator); and TestHolosBrokerRights
-      # the platform broker's seeding Secret and the policy that holds its
-      # patch of a Namespace to one label (holos/components/holos-broker).
-      # TestCapabilityAdmission evaluates #CapabilityAdmission, the admission
-      # rule of a platform team's own capability, with cue, and checks who may
-      # make and change one in each state of the Capability
-      # (holos/components/capability-admission.cue); TestKindRules the same for
-      # what a project may write in a kind of another project's
-      # (holos/components/kind-rules.cue); TestProvidesLabels the policies
-      # that label what a project makes with what it provides
-      # (holos/components/provides.cue); TestRestoreRoom the ones that keep
-      # the room for one restore in a project's quota
-      # (holos/components/restore-room.cue); TestHarnessGuard who may write
-      # one of the platform's harnesses in a project
-      # (holos/components/kagent/harness_guard.cue);
-      # TestProjectPodsStayInTheMesh the policy that refuses a project's pod
-      # the ways out of the mesh (holos/components/istio-cni);
-      # TestOutsideHosts the policies that hold the hosts that a project's
-      # objects name to the lists in Git (holos/components/outside-hosts.cue),
-      # and what the program that opens them for the pods may write
-      # (holos/components/outside-hosts/network.cue);
-      # TestProjectAccess the lists of a project's callers and addresses, and
-      # what the program that holds them may write
-      # (holos/components/ingress-gateway/project-access.cue);
-      # TestPostgres the fields of CloudNativePG's kinds that a project
-      # may set (holos/components/cloudnative-pg/postgres.cue);
-      # TestWorkerRules those of Temporal's WorkerDeployment
-      # (holos/components/temporal-worker-controller/projects.cue);
-      # TestScheduledJobsRules those of Kubernetes' CronJob, and how often one
-      # may start (holos/components/provides-labels/scheduled-jobs.cue);
-      # TestAccessRules what an owner may write in Istio's
-      # AuthorizationPolicy, and that nobody but the platform writes its own
-      # (holos/components/ingress-gateway/access-rules.cue);
-      # TestCapabilitiesProjectsGuard what the program that sets up projects
-      # may write (holos/components/capability-kits.cue);
-      # TestToolServerProxyAccounts who may run as the proxy of a tool server
-      # (holos/components/toolhive-operator/projects.cue); and
-      # TestProjectMetrics what a project may write to have its metrics
-      # read, and what the operator and Prometheus of marina's images make of
-      # it (holos/components/prometheus-projects); TestProjectAlerts who may be
-      # told of a project's alerts, and what the operator and Alertmanager of
-      # marina's images make of it, with TestProjectDefaultAlerts, which runs
-      # the alerts that every project has; and
-      # TestPersesDashboardRules which dashboards it may write (the same).
+      # writes it (holos/components/kro).
+      # TestProjectPodsStayInTheMesh does so for the policy that refuses a
+      # project's pod the ways out of the mesh (holos/components/istio-cni).
+      # A site that owns a cluster runs them for it too, with its own tests
+      # (docs/sites.md).
       # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
-      # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
+      # estuary runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
       # the test, having no binaries.
       - name: admission policies
@@ -844,7 +756,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestAccessRules$|TestProjectMetrics$|TestProjectAlerts$|TestProjectDefaultAlerts$|TestPersesDashboardRules$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestProjectPodsStayInTheMesh' ./holos/rendertest
 
   kro-controller:
     name: KRO controller
@@ -869,16 +781,13 @@ jobs:
       # The tools holos/tools.sh installs, first on PATH, and Go.
       - uses: ./.github/actions/render-tools
 
-      # TestHolosBrokerUninstall takes the platform broker off marina's
-      # render under a real KRO, the controller of the image marina's kro
-      # component runs, read from registry.k8s.io by its digest, against
-      # setup-envtest's kube-apiserver, and sees a project's root stay ACTIVE
-      # and still be deleted whole (docs/platform-broker.md, Uninstall). It
-      # runs on every change: a CRD of a child's kind, KRO's pin or a policy
-      # can break a root too. TestMaintenanceWindows makes, changes and
-      # deletes an object of the example capability there
-      # (docs/your-own-capability.md). KRO_CONTROLLER_ENVTEST=1 makes anything
-      # missing a failure rather than a skip.
+      # TestKROController runs KRO's controller, of the image estuary's kro
+      # component pins, read from registry.k8s.io by its digest, against
+      # setup-envtest's kube-apiserver with the component's roles and policies.
+      # It checks that KRO serves no kind that the cluster's policy does not
+      # name, and that it makes and deletes the objects of one it serves.
+      # KRO_CONTROLLER_ENVTEST=1 makes anything missing a failure rather than a
+      # skip.
       #
       # The controller binary the test extracts is cached by the digest of
       # the image this commit pins, the key, and restored from any earlier
@@ -887,7 +796,7 @@ jobs:
       - name: KRO's image digest
         id: kro
         run: |
-          digest="$(grep -o 'image: registry.k8s.io/kro/kro:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/marina/components/kro/deployment-kro.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
+          digest="$(grep -o 'image: registry.k8s.io/kro/kro:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/estuary/components/kro/deployment-kro.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
           test -n "${digest}"
           echo "digest=${digest#sha256:}" >> "${GITHUB_OUTPUT}"
 
@@ -903,7 +812,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestHolosBrokerUninstall|TestMaintenanceWindows' ./holos/rendertest
+          go test -count=1 -v -run 'TestKROController' ./holos/rendertest
 
   docs:
     name: Docs

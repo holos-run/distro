@@ -2,6 +2,20 @@ package holos
 
 import "list"
 
+// ModelsOffered is what the cluster offers of models, #Cluster.capabilities.models. A
+// cluster that offers no capability has none, so ModelBudgets, ModelMasks and
+// ModelReads hold there too, and allow nothing.
+ModelsOffered: {
+	if Cluster.capabilities != _|_ {Cluster.capabilities.models}
+	if Cluster.capabilities == _|_ {
+		providers: {}
+		budgets: projects: {}
+		prices: {}
+		masks: {}
+		unread: {}
+	}
+}
+
 // ModelBudgets is what each project may spend on models in a day, on a cluster that
 // names model-budgets (a-daily-budget-for-each-project, Model_Use_Within_Bounds). The
 // amounts are in Git, beside the projects' models (#Cluster.capabilities.models.budgets).
@@ -45,7 +59,7 @@ ModelBudgets: {
 	// it lets it go on. The program gives up a little earlier, and says so.
 	wait: 300
 
-	let M = Cluster.capabilities.models
+	let M = ModelsOffered
 	contact: ModelReads.contact
 
 	// projects are the budgets, in dollars, of the projects that may use a model.

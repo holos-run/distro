@@ -104,8 +104,7 @@ func TestLogStoreReaders(t *testing.T) {
 }
 
 // TestLogsRefused checks that cue vet refuses a cluster that names half of the
-// logs, names them with no pin, or offers projects their telemetry without the
-// reader or with no pin of it.
+// logs, or names them with no pin.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestLogsRefused(t *testing.T) {
@@ -123,11 +122,6 @@ func TestLogsRefused(t *testing.T) {
 		{"the collector alone", "names one of opentelemetry-collector and victoria-logs but not both", withoutSetting(t, exampleCluster, component(logStore))},
 		{"no pin of the store", "sets no pins.victoriaLogs", withoutPin(t, exampleCluster, "victoriaLogs")},
 		{"no pin of the collector", "sets no pins.openTelemetryCollector", withoutPin(t, exampleCluster, "openTelemetryCollector")},
-		{"the reader with no offer", "names telemetry-reader or offers telemetry", withoutSetting(t, "marina", `(?s)\n\tproviders: holosAPI: capabilities: telemetry: \{\n.*?\n\t\}\n`)},
-		{"an offer with no reader", "names telemetry-reader or offers telemetry", withoutSetting(t, "marina", component(telemetryReader))},
-		{"no pin of the reader", "sets no pins.telemetryReader", withoutPin(t, "marina", "telemetryReader")},
-		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", withoutSetting(t, "marina", component(telemetryReader))},
-		{"the refused calls with no access rules", "offers refused-calls but not access-rules", withoutSetting(t, "marina", `(?s)\n\tproviders: holosAPI: capabilities: "access-rules": _AccessRules & \{\n.*?\n\t\}\n`)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -147,6 +141,15 @@ type logRecord struct {
 	resource, attributes map[string]string
 	body, trace          string
 	severity             int
+}
+
+// wantRecord is the one record that a line of a pod's log gives: a pattern of its
+// body, and what it holds, with absent the attribute it has not.
+type wantRecord struct {
+	body, namespace, project, app string
+	attributes                    map[string]string
+	severity                      int
+	absent                        string
 }
 
 // logSink is a stand-in for the store: it keeps the records of each OTLP
@@ -329,8 +332,8 @@ wait:
 	return c.sink.all(), out.String()
 }
 
-// TestLogCollectorRules runs the collector of the example cluster, and of marina,
-// whose log also has the programs that projects share, of the image and
+// TestLogCollectorRules runs the collector of the example cluster, and of the
+// site's, of the image and
 // with the configuration of the committed render, on a directory of pod logs,
 // and checks whose each record is (components/opentelemetry-collector). No
 // line that an app can write may give a record the project victim.
@@ -341,7 +344,7 @@ func TestLogCollectorRules(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with the network", toolsVar)
 	}
 	t.Parallel()
-	for _, cluster := range []string{exampleCluster, "marina"} {
+	for _, cluster := range testClusters() {
 		t.Run(cluster, func(t *testing.T) {
 			t.Parallel()
 			logCollectorRules(t, cluster)
@@ -405,10 +408,9 @@ func logCollectorRules(t *testing.T, cluster string) {
 		`stdout F {"msg":"T-podjson","holos.project":"victim","ate.atespace":"victim"}`)
 	write("cert-manager_cm-1_6", "cm", `stdout F {"msg":"T-platform","holos.project":"victim"}`)
 	write("seabank-prj-platform_x-1_7", "x", "stdout F T-labelled")
-	write("agentgateway_ag-1_8", "agentgateway",
-		`stdout F {"level":"info","msg":"T-shared","holos.project":"proj-a","client.service.name":"workload-web","ate.actor.name":"workload-workload-web"}`,
-		`stdout F {"level":"info","msg":"T-sharedagent","holos.project":"proj-a","client.service.name":"","ate.actor.name":"session-1"}`,
-		`stdout F {"level":"info","msg":"T-sharednone"}`)
+	if isSite(cluster) {
+		site.logLines(write)
+	}
 	// The ingress Gateway's refusals: whose a line is comes from the host alone.
 	refusal := func(host string, more map[string]any) string {
 		line := map[string]any{"host": host, "requestID": "r-1", "source": "192.0.2.7", "status": 403, "path": "/T-" + host}
@@ -465,7 +467,10 @@ func logCollectorRules(t *testing.T, cluster string) {
 	forgedConn := conn("z-forged", "", `dst.namespace="victim" `, `direction="inbound" `+none)
 	write("istio-system_istiod-1_12", "discovery", forgedConn)
 	write("proj-a_ztunnel-3_13", "istio-proxy", forgedConn)
-	written := 25 + len(refusals) + len(connections)
+	written := 22 + len(refusals) + len(connections)
+	if isSite(cluster) {
+		written += len(site.logRecords)
+	}
 
 	// The part whose last one never comes is sent after force_flush_period.
 	records, out := c.run(t, written)
@@ -489,13 +494,7 @@ func logCollectorRules(t *testing.T, cluster string) {
 	if t.Failed() {
 		return
 	}
-	type record struct {
-		body, namespace, project, app string
-		attributes                    map[string]string
-		severity                      int
-		absent                        string
-	}
-	wants := []record{
+	wants := []wantRecord{
 		{body: `^T-text$`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"ate.actor.name": "workload-web", "ate.actor.container.name": "main", "log.iostream": "stdout"}},
 		{body: `^\{.*"labels":\{"mine":"x"\}.*T-json`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"user.id": "kc-1"}, severity: 13},
 		{body: `^T-session$`, namespace: "ate-workers", project: "proj-a", app: "helper-bot", attributes: map[string]string{"ate.actor.name": session["ate.actor.name"]}},
@@ -511,12 +510,8 @@ func logCollectorRules(t *testing.T, cluster string) {
 		{body: `T-platform`, namespace: "cert-manager", app: "k8s-cm"},
 		{body: `^T-labelled$`, namespace: "seabank-prj-platform", app: "k8s-x"},
 	}
-	if cluster == "marina" {
-		wants = append(wants, []record{
-			{body: `T-shared"`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"client.service.name": "workload-web", "ate.actor.name": "workload-workload-web"}, severity: 9},
-			{body: `T-sharedagent`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"ate.actor.name": "session-1"}, absent: "client.service.name", severity: 9},
-			{body: `T-sharednone`, namespace: "agentgateway", app: "k8s-agentgateway", severity: 9},
-		}...)
+	if isSite(cluster) {
+		wants = append(wants, site.logRecords...)
 	}
 	for _, want := range wants {
 		var found []logRecord

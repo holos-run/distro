@@ -29,6 +29,14 @@ import (
 // API server's binaries are missing, as CI's Admission policies job sets it.
 const envtestVar = "ADMISSION_ENVTEST"
 
+// The kind of a project's root, an instance of KRO that the policies name. The
+// platform's definition of it is not in this repository.
+const (
+	projectRootGroup  = "console.holos.run"
+	projectRootKind   = "ProjectRoot"
+	projectRootPlural = "projectroots"
+)
+
 // envtestAssets is the directory holding etcd and kube-apiserver:
 // KUBEBUILDER_ASSETS, as setup-envtest prints it, or else the newest version
 // setup-envtest installed in its default store. Empty if there is none.
@@ -326,16 +334,6 @@ func setLabel(o map[string]any, k, v string) {
 	l[k] = v
 }
 
-func setAnnotation(o map[string]any, k, v string) {
-	md := meta(o)
-	a, _ := md["annotations"].(map[string]any)
-	if a == nil {
-		a = map[string]any{}
-		md["annotations"] = a
-	}
-	a[k] = v
-}
-
 // delegating is a copy of backend that opts into delegated impersonation,
 // which kro-backend-impersonation refuses. The CRD refuses impersonation with
 // requirePrefix, so the copy drops requirePrefix: the refusal is the policy's.
@@ -345,12 +343,6 @@ func delegating(backend map[string]any) map[string]any {
 	delete(spec, "requirePrefix")
 	spec["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
 	return b
-}
-
-// committed are the committed render's objects of marina's components.
-func committed(t *testing.T, components ...string) []map[string]any {
-	t.Helper()
-	return committedOn(t, "marina", components...)
 }
 
 func ofKind(objects []map[string]any, kind string) []map[string]any {
@@ -397,7 +389,7 @@ func kindCRD(kind, plural string) map[string]any {
 // TestAdmissionPolicies runs the guards of what KRO itself is and generates,
 // kro-definition-guard, kro-cluster-binding-guard and kro-crd-guard, from
 // the committed render of the kro component of the example cluster, which has no
-// definition, and of marina, which has some, in a real kube-apiserver,
+// definition, and of the site's, in a real kube-apiserver,
 // and sends each at least one write it admits and one it refuses, as the
 // identities that write there: KRO, Argo CD, the garbage collector, a
 // platform owner and the admin. Every ClusterRoleBinding,
@@ -417,7 +409,7 @@ func TestAdmissionPolicies(t *testing.T) {
 		}
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
-	for _, cluster := range []string{exampleCluster, "marina"} {
+	for _, cluster := range testClusters() {
 		t.Run(cluster, func(t *testing.T) { admissionPolicies(t, assets, cluster) })
 	}
 }
@@ -458,16 +450,10 @@ func admissionPolicies(t *testing.T, assets, cluster string) {
 		},
 	}
 	s.create(rgd)
-	graphCRD := func(kind, plural, group, scope string) map[string]any {
-		c := kindCRD(kind, plural)
-		meta(c)["name"] = plural + "." + group
-		spec := c["spec"].(map[string]any)
-		spec["group"], spec["scope"] = group, scope
-		return c
-	}
-	rootCRD := graphCRD(projectRootKind, projectRootPlural, projectRootGroup, "Cluster")
-	if cluster == "marina" {
-		s.create(rootCRD)
+	if isSite(cluster) {
+		for _, o := range site.kroCRDs() {
+			s.create(o)
+		}
 	}
 
 	guards := []string{"kro-definition-guard", "kro-cluster-binding-guard", "kro-crd-guard"}
@@ -507,13 +493,7 @@ func admissionPolicies(t *testing.T, assets, cluster string) {
 	// which refuses one that does not compile. Its type check, which warns,
 	// is kube-controller-manager's, which this test does not run.
 
-	type write struct {
-		name   string
-		as     identity
-		method string
-		obj    map[string]any
-		refuse string // "" admits; otherwise a part of the refusal's message
-	}
+	type write = policyWrite
 	check := func(w write) {
 		t.Helper()
 		as := w.as
@@ -573,17 +553,8 @@ func admissionPolicies(t *testing.T, assets, cluster string) {
 	check(write{name: "KRO creates a CRD without its own label", as: asKRO, method: "POST", obj: unlabelled, refuse: "KRO writes only the CRDs it generates, labelled kro.run/owned"})
 	check(write{name: "Argo CD creates a CRD", as: asArgoCD, method: "POST", obj: unlabelled})
 	others := "on this cluster no definition has KRO generate a CRD"
-	if cluster == "marina" {
-		others = "KRO generates the CRDs of the data services, and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run, valkeycaches.data.capabilities.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run, projectroots.console.holos.run, maintenancewindows.example.holos.run, and no other"
-		upd = current(rootCRD)
-		setAnnotation(upd, "kro.run/touched", "yes")
-		check(write{name: "KRO updates the ProjectRoot's CRD", as: asKRO, method: "PUT", obj: upd})
-		for _, c := range []map[string]any{
-			graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced"),
-			graphCRD("OnyxWorkspace", "onyxworkspaces", "workspaces.holos.run", "Namespaced"),
-		} {
-			check(write{name: "KRO creates the CRD " + fmt.Sprint(meta(c)["name"]), as: asKRO, method: "POST", obj: c})
-		}
+	if isSite(cluster) {
+		others = site.kroCRDGuard(s, check)
 	}
 	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: others})
 

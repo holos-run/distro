@@ -62,22 +62,11 @@ func exampleIdentities(t *testing.T) (owner, person identity) {
 }
 
 // identitiesOn are the identities of the admission tests on cluster, the example
-// cluster or marina.
+// cluster or the site's.
 func identitiesOn(t *testing.T, cluster string) (owner, person identity) {
 	t.Helper()
-	if cluster == "marina" {
-		return marinaIdentities(t)
+	if isSite(cluster) {
+		return site.identities(t)
 	}
 	return exampleIdentities(t)
-}
-
-// marinaIdentities are a platform owner and a person who owns the choria
-// claim, as marina's committed authenticator names them: the identities the
-// admission tests impersonate.
-func marinaIdentities(t *testing.T) (owner, person identity) {
-	t.Helper()
-	n := clusterOIDCNames(t, "marina")
-	owner = identity{user: n.user("jeff", "jeff@bank.internal"), groups: []string{n.group("/platform/owners")}}
-	person = identity{user: n.user("bob", "bob@bank.internal"), groups: []string{n.group("/projects/choria/roles/owner")}}
-	return owner, person
 }

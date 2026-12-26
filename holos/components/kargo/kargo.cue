@@ -49,7 +49,7 @@ let Restricted = {
 
 // A cluster that names the component sets its pin (clusters.cue); the
 // component renders only where it is set, so cue vet, which evaluates it for
-// marina, passes on a cluster that does not take it.
+// estuary, passes on a cluster that does not take it.
 holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 	namespace: NS
 	chart:     K.chart

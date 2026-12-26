@@ -333,7 +333,7 @@ personClusters: {
 // naming the claim, the role and the email, which conflicts with it and fails
 // cue vet, as claimSandboxClasses does and for the same reason:
 //
-//	claimMembers.marina.checkout."eve@bank.internal": conflicting values
+//	claimMembers.shipyard.checkout."eve@bank.internal": conflicting values
 //	"claim checkout names eve@bank.internal as owner, who is not in the people
 //	collection (people/) nor an owner of site garage" and "eve@bank.internal"
 //
@@ -506,10 +506,15 @@ claimNames: {
 // when no claim has it.
 siteClaims: [string]: true
 siteClaims: {
-	ateone:   true
-	checkout: true
-	ledger:   true
-	payments: true
+	ateone:             true
+	"capability-lab":   true
+	checkout:           true
+	choria:             true
+	"hello-two":        true
+	ledger:             true
+	payments:           true
+	"practice-manager": true
+	"tax-assistant":    true
 }
 
 // #ProjectRegistrations are the registry's entries for the collection, one
