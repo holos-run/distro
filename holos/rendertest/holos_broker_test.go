@@ -1160,6 +1160,68 @@ func TestHolosBrokerLimitsRender(t *testing.T) {
 	}
 }
 
+// TestHolosBrokerModelBudgetsRender: the broker gets what each project may spend on
+// models in a day, and the address of a project's dashboard. A broker from before it
+// reported a budget gets nothing.
+func TestHolosBrokerModelBudgetsRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		t.Skip("no cue on PATH")
+	}
+	pins, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	if !pin.Match(pins) {
+		t.Fatal("marina has no pin of the broker")
+	}
+	for version, enabled := range map[string]bool{"0.35.0": false, "0.36.0": true} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, map[string]string{"pins/marina.cue": pin.ReplaceAllString(string(pins), `${1}"`+version+`"`)})
+			out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks.resources.resources", "./components/holos-broker", "--out", "json")
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			var objects map[string]map[string]any
+			if err := json.Unmarshal([]byte(out), &objects); err != nil {
+				t.Fatal(err)
+			}
+			pod := fmt.Sprint(objects["StatefulSet"]["holos-broker"])
+			for _, s := range []string{"HOLOS_BROKER_MODEL_BUDGETS_FILE value:/etc/holos-broker/model-budgets/budgets.json", "configMap:map[name:holos-broker-model-budgets]", "mountPath:/etc/holos-broker/model-budgets "} {
+				if strings.Contains(pod, s) != enabled {
+					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
+				}
+			}
+			data, _ := field(objects["ConfigMap"]["holos-broker-model-budgets"], "data", "budgets.json").(string)
+			if !enabled {
+				if data != "" {
+					t.Errorf("rendered %s", data)
+				}
+				return
+			}
+			var got struct {
+				Projects  map[string]float64
+				Dashboard string
+			}
+			if err := json.Unmarshal([]byte(data), &got); err != nil {
+				t.Fatalf("%v: %s", err, data)
+			}
+			if len(got.Projects) == 0 {
+				t.Error("the file has no project")
+			}
+			for p, dollars := range got.Projects {
+				if dollars <= 0 {
+					t.Errorf("the budget of %s is %v", p, dollars)
+				}
+			}
+			if !strings.HasPrefix(got.Dashboard, "https://") || !strings.HasSuffix(got.Dashboard, "/projects/{project}/dashboards/project") {
+				t.Errorf("the dashboard is %q", got.Dashboard)
+			}
+		})
+	}
+}
+
 // TestHolosBrokerStopsRender: the broker gets the kinds that something on the
 // cluster obeys a stop of, and the platform team's list of stops in Git, which is
 // there also when it is empty. A stop in Git that nothing obeys fails the render,

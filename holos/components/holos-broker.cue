@@ -165,6 +165,9 @@ HolosBroker: {
 			HOLOS_BROKER_STOP_KINDS: strings.Join(list.SortStrings([for K, _ in Stops.kinds {K}]), ",")
 		}
 		ModelShares.env
+		if modelBudgets.enabled {
+			HOLOS_BROKER_MODEL_BUDGETS_FILE: modelBudgets.file
+		}
 		if deletes.enabled {
 			HOLOS_BROKER_DELETES_FILE:     deletes.file
 			HOLOS_BROKER_ARGOCD_NAMESPACE: ArgoCD.namespace
@@ -389,6 +392,28 @@ HolosBroker: {
 					}
 				}
 			}
+		}
+	}
+
+	// modelBudgets are what each project may spend on models in a day (ModelBudgets),
+	// which the broker, from 0.36.0, reports to the console with what each project
+	// made, so that an owner who splits the budget sees how much it is (the
+	// Model_Use_Within_Bounds planning project,
+	// split-a-budget-in-the-console-and-over-mcp). A project that is not among them
+	// may use no model. dashboard is the address of a project's dashboard, which
+	// shows what was spent: the broker puts the project in the place of the word
+	// {project}, and sends no number of use. The render writes them to the ConfigMap
+	// name, as it does hostLists.
+	modelBudgets: {
+		let V = strings.Split(version, ".")
+		enabled: ModelBudgets.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 36)
+		name:    "holos-broker-model-budgets"
+		key:     "budgets.json"
+		dir:     "/etc/holos-broker/model-budgets"
+		file:    "\(dir)/\(key)"
+		lists: {
+			projects: ModelBudgets.projects
+			if Perses.enabled {dashboard: "\(Perses.url)/projects/{project}/dashboards/project"}
 		}
 	}
 
