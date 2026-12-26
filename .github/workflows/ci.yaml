@@ -714,7 +714,7 @@ jobs:
 
   artifact-render:
     name: Artifact render
-    # cmd/render's test of the artifacts Kargo promotes. It renders marina four
+    # cmd/render's test of the artifacts Kargo promotes. It renders estuary four
     # times, two passes for each of two renders, so it has a runner of its own.
     # See the Go job's comments on RUNNER_LABELS, which apply here unchanged.
     runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
@@ -736,7 +736,7 @@ jobs:
       # The tools holos/tools.sh installs, first on PATH, and Go.
       - uses: ./.github/actions/render-tools
 
-      # TestArtifactRender renders marina into its two artifacts twice, with
+      # TestArtifactRender renders estuary into its two artifacts twice, with
       # go run ./cmd/render --cluster, pushing into memory stores in place
       # of its Quay, and checks that both renders give the same digests, that
       # the apps artifact holds the Applications and no root, each syncing a

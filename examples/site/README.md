@@ -14,23 +14,23 @@ is anyone's network.
 site/
   README.md                    this file, which cmd/render leaves out
   cue/                         CUE files, and what they embed, which cmd/render adds to holos/
-    site.cue                   site: clusters: ["marina"], the clusters this site sets,
-                               and the site's shared values (sites.garage)
-    marina.cue                 marina's own values
+    site.cue                   site: clusters: ["estuary"], the clusters this site sets,
+                               and the site's shared values (sites.coast)
+    estuary.cue                estuary's own values
   network.json                 the site's node network, which talosvm reads
-  clusters/marina/
-    talosvm.json               marina's talosvm config
+  clusters/estuary/
+    talosvm.json               estuary's talosvm config
 ```
 
-It sets `marina`, the distro's cluster whose values moved out of
-`holos/clusters.cue` into the garage's site directory: its ingress
-LoadBalancer block and its API server's address are example defaults there,
-each marked `// example`, and `cue/marina.cue` sets them. The garage
-site's shared values, its resolver and its Ceph cluster's fsid and monitors,
-are example defaults there too, and `cue/site.cue` sets them. So it renders
-against the public CUE as it is, with no cluster of its own. A site of your
-own adds its site and clusters to `holos/clusters.cue` with example defaults,
-names them in `site: clusters` and sets their values in its `cue/`, as
+It sets `estuary`, the distro's example cluster, which nobody runs. Its
+ingress LoadBalancer block and its API server's address are example defaults
+in `holos/clusters.cue`, each marked `// example`, and `cue/estuary.cue` sets
+them. The shared values of its site, `coast`, are example defaults there too:
+its resolver, and its Ceph cluster's fsid and monitors. `cue/site.cue` sets
+them. So it renders against the public CUE as it is, with no cluster of its
+own. A site of your own adds its site and clusters to `holos/clusters.cue`
+with example defaults, names them in `site: clusters` and sets their values
+in its `cue/`, as
 [Adding a site and its clusters](../../docs/sites.md#adding-a-site-and-its-clusters)
 says.
 
@@ -68,7 +68,7 @@ example stays in step with the public CUE.
 site directory:
 
 ```sh
-HOLOS_SITE_DIR=../my-site go run ./providers/talos/cmd/talosvm create -cluster marina -dry-run
+HOLOS_SITE_DIR=../my-site go run ./providers/talos/cmd/talosvm create -cluster estuary -dry-run
 ```
 
 Their keys are in [Config](../../providers/talos/README.md#config) and [The

@@ -106,20 +106,13 @@ var siteValues = []struct{ name, cue string }{
 
 // siteDir is a site directory: cue/cluster.cue, cue/values.cue with each of
 // siteValues but those named in without, and extra, and the cluster's pins,
-// marina's under its name, in cue/pins/. It holds a cue/README.md, a path the
+// estuary's under its name, in cue/pins/. It holds a cue/README.md, a path the
 // module has, and a cue/pins/README.md too, which the render leaves out, and a
 // claim, siteClaim, with a manifest of its own, a file that is not CUE.
 func siteDir(t *testing.T, without, extra string) string {
 	t.Helper()
 	return siteDirPins(t, without, extra, func(pins string) string { return pins })
 }
-
-// reComponentPin is a cluster file's holosAPI, capabilities or agentgateway
-// pin, the block and its end. The test's cluster takes marina's pins but not
-// marina's components, and a cluster names holos-api and
-// capabilities exactly where it pins them (holos/clusters.cue), so the copy
-// leaves these pins out, as holos/rendertest's clusterPins does.
-var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|capabilities|agentgateway): \{\n.*?\n\t\}\n`)
 
 // siteDirPins is siteDir with the cluster's pins as edit makes them.
 func siteDirPins(t *testing.T, without, extra string, edit func(string) string) string {
@@ -132,18 +125,18 @@ func siteDirPins(t *testing.T, without, extra string, edit func(string) string) 
 		}
 	}
 	values.WriteString(extra)
-	pins, err := os.ReadFile(filepath.Join("..", "..", "holos", "pins", "marina.cue"))
+	pins, err := os.ReadFile(filepath.Join("..", "..", "holos", "pins", "estuary.cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const entry = "pins: marina: {"
+	const entry = "pins: estuary: {"
 	if strings.Count(string(pins), entry) != 1 {
-		t.Fatalf("holos/pins/marina.cue: want one %q", entry)
+		t.Fatalf("holos/pins/estuary.cue: want one %q", entry)
 	}
 	return testSite(t, map[string]string{
 		"cluster.cue":                  siteClusterCUE,
 		"values.cue":                   values.String(),
-		"pins/" + siteCluster + ".cue": edit(reComponentPin.ReplaceAllString(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1), "\n")),
+		"pins/" + siteCluster + ".cue": edit(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1)),
 		"projects/" + siteClaim + ".cue": `package projects
 
 projects: "` + siteClaim + `": {

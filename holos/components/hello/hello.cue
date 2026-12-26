@@ -64,18 +64,6 @@ holos: spec: tasks: (#ResourcesTasks & {
 
 		Service: (Name): {
 			metadata: namespace: Name
-			// A harmless, visible change that the Attested_Promotion
-			// hand-test promoted to marina by a push to main: the worker
-			// rendered, attested and promoted it, and Kargo synced it.
-			metadata: labels: "promotion.holos.run/hand-test": "push"
-			// The same, for a change promoted to marina by break-glass, with
-			// the worker stopped.
-			metadata: annotations: "promotion.holos.run/hand-test": "break-glass"
-			// The same, for one change promoted to the two clusters that
-			// promote at once, each by its own render, gates and Stage.
-			if Cluster.name == "marina" || Cluster.name == "shipyard" {
-				metadata: labels: "promotion.holos.run/hand-test-clusters": "each-its-own"
-			}
 			spec: {
 				selector: Labels
 				ports: [{name: "http", port: 80, targetPort: "http"}]

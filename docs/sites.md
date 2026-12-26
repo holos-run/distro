@@ -77,10 +77,11 @@ The site directory must be outside the fork's checkout: `cmd/render` refuses
 a site directory in the git checkout, or one whose `cue/` is, links resolved.
 
 [`examples/site/`](../examples/site/) is a complete site directory with
-example values, which sets marina's: copy it out of the clone and put your
-site's values in place of its examples. Its README says how to render and
-build with it, and the rendertest `TestExampleSite` renders it on every pull
-request, so it stays in step with the public CUE.
+example values, which sets those of `estuary`, the example cluster: copy it
+out of the clone and put your site's values in place of its examples. Its
+README says how to render and build with it, and the rendertest
+`TestExampleSite` renders it on every pull request, so it stays in step with
+the public CUE.
 
 ## Adding a site and its clusters
 

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	testCluster  = "treasury"
+	testCluster  = "estuary"
 	testKeyValue = "sk-ant-not-a-real-key"
 )
 
@@ -234,7 +234,7 @@ func newApp(t *testing.T, k kube, g crypter, opts ...func(*options)) (*app, *byt
 	t.Helper()
 	o := options{
 		cluster:           testCluster,
-		file:              filepath.Join(t.TempDir(), "treasury-state.json.gpg"),
+		file:              filepath.Join(t.TempDir(), "estuary-state.json.gpg"),
 		recipient:         "ABCD",
 		platformNamespace: defaultPlatformNamespace,
 	}
@@ -300,14 +300,14 @@ func TestSaveWritesAFileThatReadsBack(t *testing.T) {
 	if g.recipient != "ABCD" {
 		t.Errorf("recipient %q", g.recipient)
 	}
-	if names := dirEntries(t, a.opts.file); len(names) != 1 || names[0] != "treasury-state.json.gpg" {
+	if names := dirEntries(t, a.opts.file); len(names) != 1 || names[0] != "estuary-state.json.gpg" {
 		t.Errorf("directory holds %v, want only the file", names)
 	}
 	if strings.Contains(out.String(), testKeyValue) {
 		t.Error("the output carries the key")
 	}
 	for _, want := range []string{"last step before talosvm destroy -yes", "before the root Application", "root SHA-256",
-		"holos/ directory", "go run ../cmd/state restore -cluster treasury\n"} {
+		"holos/ directory", "go run ../cmd/state restore -cluster estuary\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output does not say %q:\n%s", want, out)
 		}
@@ -455,9 +455,9 @@ func TestForceKeepsEveryGeneration(t *testing.T) {
 		t.Fatalf("directory holds %v, want the file and three generations", names)
 	}
 	found := map[string]bool{}
-	stamp := "treasury-state.json.gpg." + testNow.Format("20060102T150405Z")
+	stamp := "estuary-state.json.gpg." + testNow.Format("20060102T150405Z")
 	for _, name := range names {
-		if name != "treasury-state.json.gpg" && !strings.HasPrefix(name, stamp) {
+		if name != "estuary-state.json.gpg" && !strings.HasPrefix(name, stamp) {
 			t.Errorf("unexpected name %s", name)
 		}
 		found[read(filepath.Join(filepath.Dir(file), name))] = true
@@ -518,7 +518,7 @@ func TestForceRefusesAFileItCannotDecrypt(t *testing.T) {
 	file := savedFile(t, live)
 	before := snapshot(t, file)
 	// Only the existing file fails: the temporary one has a dot in front.
-	a, _ := newApp(t, live, &fakeGPG{decryptFails: "/treasury-state"}, onFile(file), force)
+	a, _ := newApp(t, live, &fakeGPG{decryptFails: "/estuary-state"}, onFile(file), force)
 	wantError(t, a.save(context.Background()), "cannot be decrypted", "move it aside yourself", "attach-gpg")
 	if !reflect.DeepEqual(snapshot(t, file), before) {
 		t.Error("the refusal changed the directory")
@@ -599,19 +599,19 @@ func TestBothVerbsRefuseAKubeconfigForAnotherCluster(t *testing.T) {
 	file := savedFile(t, live)
 
 	wrong := liveCluster(t)
-	wrong.cluster = "cartography"
+	wrong.cluster = "tidepool"
 	a, _ := newApp(t, wrong, &fakeGPG{})
-	wantError(t, a.save(context.Background()), `selects cluster "cartography", not "treasury"`)
+	wantError(t, a.save(context.Background()), `selects cluster "tidepool", not "estuary"`)
 	if wrong.reads != 0 {
 		t.Errorf("save read the cluster %d times", wrong.reads)
 	}
 
 	// The restore refuses before it decrypts, and writes nothing.
 	wrong = emptyCluster()
-	wrong.cluster = "cartography"
+	wrong.cluster = "tidepool"
 	g := &fakeGPG{decryptErr: errors.New("decrypted anyway")}
 	a, _ = newApp(t, wrong, g, onFile(file))
-	wantError(t, a.restore(context.Background()), `selects cluster "cartography", not "treasury"`)
+	wantError(t, a.restore(context.Background()), `selects cluster "tidepool", not "estuary"`)
 	if wrong.reads != 0 || len(wrong.writes) != 0 {
 		t.Errorf("restore touched the cluster: %d reads, %v", wrong.reads, wrong.writes)
 	}
@@ -619,7 +619,7 @@ func TestBothVerbsRefuseAKubeconfigForAnotherCluster(t *testing.T) {
 
 func TestSaveRefusesAnotherClustersRoot(t *testing.T) {
 	live := liveCluster(t)
-	live.secrets[rootID] = rootSecret(t, "cartography")
+	live.secrets[rootID] = rootSecret(t, "tidepool")
 	a, _ := newApp(t, live, &fakeGPG{})
 	wantError(t, a.save(context.Background()), "another cluster's root")
 	if _, err := os.Stat(a.opts.file); err == nil {
@@ -924,7 +924,7 @@ func TestSaveCarriesItsFlagsToTheRestoreCommand(t *testing.T) {
 	if err := a.save(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	want := "go run ../cmd/state restore -cluster treasury -file '" + filepath.Join(dir, "a b.gpg") + "' -kubeconfig " +
+	want := "go run ../cmd/state restore -cluster estuary -file '" + filepath.Join(dir, "a b.gpg") + "' -kubeconfig " +
 		filepath.Join(dir, "kc") + " -platform-namespace other-ns -skip " + rootID.String() + "\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("output does not hold %q:\n%s", want, out)
@@ -950,16 +950,16 @@ func TestRestoreSkipKeepsAResourceOut(t *testing.T) {
 func TestRestoreRefusesAnotherClustersFile(t *testing.T) {
 	file := savedFile(t, liveCluster(t))
 	k := emptyCluster()
-	k.cluster = "cartography"
-	a, _ := newApp(t, k, &fakeGPG{}, onFile(file), func(o *options) { o.cluster = "cartography" })
-	wantError(t, a.restore(context.Background()), `saved from cluster "treasury"`)
+	k.cluster = "tidepool"
+	a, _ := newApp(t, k, &fakeGPG{}, onFile(file), func(o *options) { o.cluster = "tidepool" })
+	wantError(t, a.restore(context.Background()), `saved from cluster "estuary"`)
 	if len(k.writes) != 0 {
 		t.Errorf("wrote %v", k.writes)
 	}
 }
 
 func TestRestoreRefusesAnotherClustersRootInTheRightEnvelope(t *testing.T) {
-	plaintext, err := encodeState(testCluster, testNow, []*secret{rootSecret(t, "cartography"), anthropicSecret(testKeyValue)})
+	plaintext, err := encodeState(testCluster, testNow, []*secret{rootSecret(t, "tidepool"), anthropicSecret(testKeyValue)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -976,11 +976,11 @@ func TestRestoreRefusesAnotherClustersRootInTheRightEnvelope(t *testing.T) {
 }
 
 func TestRestoreRefusesAnUnknownKindAndVersion(t *testing.T) {
-	cluster := []byte(`{"version":1,"cluster":"treasury","resources":[{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"a","namespace":"b"}}]}`)
+	cluster := []byte(`{"version":1,"cluster":"estuary","resources":[{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"a","namespace":"b"}}]}`)
 	if _, _, err := decodeState(cluster, testCluster); err == nil || !strings.Contains(err.Error(), "ConfigMap") {
 		t.Errorf("got %v", err)
 	}
-	if _, _, err := decodeState([]byte(`{"version":2,"cluster":"treasury"}`), testCluster); err == nil || !strings.Contains(err.Error(), "version 2") {
+	if _, _, err := decodeState([]byte(`{"version":2,"cluster":"estuary"}`), testCluster); err == nil || !strings.Contains(err.Error(), "version 2") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -1092,10 +1092,10 @@ func fakeKubectl(t *testing.T, body string) (args, stdin string) {
 }
 
 func TestKubectlReadsTheClusterName(t *testing.T) {
-	args, _ := fakeKubectl(t, "printf treasury")
+	args, _ := fakeKubectl(t, "printf estuary")
 	k := &kubectl{kubeconfig: "/the/clusters/kubeconfig"}
 	name, err := k.clusterName(context.Background())
-	if err != nil || name != "treasury" {
+	if err != nil || name != "estuary" {
 		t.Fatalf("got %q, %v", name, err)
 	}
 	got, err := os.ReadFile(args)
@@ -1281,7 +1281,7 @@ func TestKubectlKeepsValuesOutOfArgumentsAndUsesItsOwnKubeconfig(t *testing.T) {
 
 func TestErrorsCarryNoValues(t *testing.T) {
 	live := liveCluster(t)
-	live.secrets[rootID] = rootSecret(t, "cartography")
+	live.secrets[rootID] = rootSecret(t, "tidepool")
 	a, _ := newApp(t, live, &fakeGPG{})
 	err := a.save(context.Background())
 	if err == nil {

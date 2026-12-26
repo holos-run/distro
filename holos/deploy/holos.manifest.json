@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1cbca6073993ecc04bf905e793b49ab833e273700b341aff1e9b1eafa0607a30",
+  "tree": "89d05ef59f7333894d2189668b4f5c6f77b9e8509bd2dd63ee142b4266d7f5ff",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -2438,7 +2438,7 @@
     {
       "path": "clusters/ate1/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "ate1:hello",
       "task": "ate1:hello:slice"
@@ -10110,7 +10110,7 @@
     {
       "path": "clusters/estuary/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "estuary:hello",
       "task": "estuary:hello:slice"
@@ -22430,7 +22430,7 @@
     {
       "path": "clusters/marina/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "marina:hello",
       "task": "marina:hello:slice"
@@ -37942,7 +37942,7 @@
     {
       "path": "clusters/shipyard/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "shipyard:hello",
       "task": "shipyard:hello:slice"
@@ -47206,7 +47206,7 @@
     {
       "path": "clusters/tidepool/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "tidepool:hello",
       "task": "tidepool:hello:slice"
@@ -53302,7 +53302,7 @@
     {
       "path": "clusters/treasury/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
       },
       "component": "treasury:hello",
       "task": "treasury:hello:slice"

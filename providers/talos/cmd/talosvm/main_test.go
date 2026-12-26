@@ -250,7 +250,7 @@ func TestCommittedClusters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sites = append(sites, site{"the example site", filepath.Join(example, siteClustersDir), exampleNetwork, []string{"marina"}})
+	sites = append(sites, site{"the example site", filepath.Join(example, siteClustersDir), exampleNetwork, []string{"estuary"}})
 	if d := os.Getenv("HOLOS_SITE_DIR"); d != "" {
 		n, err := proxmox.LoadNetwork(filepath.Join(d, proxmox.NetworkFile))
 		if err != nil {

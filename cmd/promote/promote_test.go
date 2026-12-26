@@ -83,7 +83,7 @@ func newFixture(t *testing.T) *fixture {
 			t.Skipf("%s is not on PATH", tool)
 		}
 	}
-	f := &fixture{t: t, dir: t.TempDir(), keys: map[string]string{}, commits: map[string]string{}, pinned: []string{"marina"}}
+	f := &fixture{t: t, dir: t.TempDir(), keys: map[string]string{}, commits: map[string]string{}, pinned: []string{"estuary"}}
 	home, err := os.MkdirTemp("", "gpg-")
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func newFixture(t *testing.T) *fixture {
 	f.git("config", "user.email", "test@example.com")
 	f.git("config", "commit.gpgsign", "false")
 	f.write("holos/cue.mod/module.cue", "module: \"example.com/holos\"\n")
-	f.write("holos/pins/marina.cue", "package pins\n\npins: marina: {}\n")
+	f.write("holos/pins/estuary.cue", "package pins\n\npins: estuary: {}\n")
 	f.write("holos/signing-keys/"+f.trusted+".asc", f.exportGPG(f.trusted))
 	f.write("holos/attestation-keys/worker.pub", string(pubs["worker"]))
 	f.write("holos/attestation-keys/breakglass.pub", string(pubs["breakglass"]))
@@ -205,8 +205,8 @@ func (f *fixture) write(file, data string) {
 	}
 }
 
-// deployDir is the committed render of marina in the fixture.
-const deployDir = "holos/deploy/clusters/marina/"
+// deployDir is the committed render of estuary in the fixture.
+const deployDir = "holos/deploy/clusters/estuary/"
 
 // writeArgo writes the committed render's Applications and AppProject, as
 // a render with no componentsDigest writes them: syncing the committed
@@ -223,7 +223,7 @@ spec:
         server: https://kubernetes.default.svc
     project: platform
     source:
-        path: holos/deploy/clusters/marina/components/%s
+        path: holos/deploy/clusters/estuary/components/%s
         repoURL: %s
         targetRevision: main
     syncPolicy:
@@ -284,7 +284,7 @@ spec:
 	}
 }
 
-// committedComponents is the committed render of marina at rev but its
+// committedComponents is the committed render of estuary at rev but its
 // Applications and AppProjects: what an honest render's first pass pushes.
 func (f *fixture) committedComponents(rev string) map[string]string {
 	files := map[string]string{}
@@ -324,7 +324,7 @@ type pushOpts struct {
 	// site is the site commit of a render with a site directory, by its
 	// name in the fixture's site repository.
 	site string
-	// owned renders the site commit's own render of marina, which it owns.
+	// owned renders the site commit's own render of estuary, which it owns.
 	owned bool
 }
 
@@ -349,7 +349,7 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 		f.t.Fatal(err)
 	}
 	// The source is the fixture's checkout, where git ls-remote reads main.
-	c := candidate{Cluster: "marina", Revision: rev, Source: f.dir, Tag: tag}
+	c := candidate{Cluster: "estuary", Revision: rev, Source: f.dir, Tag: tag}
 	if o.site != "" {
 		c.Site = &struct {
 			Revision string `json:"revision"`
@@ -385,7 +385,7 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 	for _, files := range []map[string]string{compsFiles, appsFiles} {
 		for p, data := range files {
 			sum := sha256.Sum256([]byte(data))
-			entries = append(entries, treeEntry{path: "clusters/marina/" + p, sha256: hex.EncodeToString(sum[:])})
+			entries = append(entries, treeEntry{path: "clusters/estuary/" + p, sha256: hex.EncodeToString(sum[:])})
 		}
 	}
 	c.Manifest = manifestDigest{SHA256: strings.Repeat("a", 64), Tree: treeDigest(entries)}
@@ -417,7 +417,7 @@ func (f *fixture) pushArtifact(kind, rev, source, tag string, extra map[string]s
 	layer := buf.Bytes()
 	cfg := ocispec.Descriptor{MediaType: ocispec.MediaTypeEmptyJSON, Digest: digest.FromBytes(emptyConfig), Size: 2}
 	ld := ocispec.Descriptor{MediaType: ocispec.MediaTypeImageLayerGzip, Digest: digest.FromBytes(layer), Size: int64(len(layer))}
-	ann := map[string]string{revisionAnnotation: rev, sourceAnnotation: source, clusterAnnotation: "marina", artifactAnnotation: kind}
+	ann := map[string]string{revisionAnnotation: rev, sourceAnnotation: source, clusterAnnotation: "estuary", artifactAnnotation: kind}
 	for k, v := range extra {
 		ann[k] = v
 	}
@@ -452,7 +452,7 @@ func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...strin
 	var stdout, stderr bytes.Buffer
 	f.pinsSeen, f.pinFiles = nil, map[string]string{}
 	pins := func(ctx context.Context, holosDir, deployDir string, out io.Writer) ([]verifypins.Image, error) {
-		for _, p := range []string{filepath.Join(holosDir, "pins", "marina.cue"), filepath.Join(holosDir, "cue.mod", "module.cue")} {
+		for _, p := range []string{filepath.Join(holosDir, "pins", "estuary.cue"), filepath.Join(holosDir, "cue.mod", "module.cue")} {
 			if _, err := os.Stat(p); err != nil {
 				return nil, fmt.Errorf("the pins are not there: %w", err)
 			}
@@ -566,7 +566,7 @@ func TestPromote(t *testing.T) {
 	if got := f.inTrusted("apps", c2.Tag); got != c2.Apps.Digest {
 		t.Errorf("trusted apps:%s is %q", c2.Tag, got)
 	}
-	if len(f.pinsSeen) != 1 || f.pinsSeen[0] != "marina/components/hello/deployment.yaml" {
+	if len(f.pinsSeen) != 1 || f.pinsSeen[0] != "estuary/components/hello/deployment.yaml" {
 		t.Errorf("verify-pins saw %v", f.pinsSeen)
 	}
 	// No index tag of the referrers tag schema.
@@ -584,7 +584,7 @@ func TestPromote(t *testing.T) {
 		deps[d.Name] = d
 	}
 	if deps["source"].Digest["gitCommit"] != c2.Revision || deps["components"].Digest["sha256"] != strings.TrimPrefix(c2.Components.Digest, "sha256:") ||
-		deps["pins.marina.holosController"].URI != "oci://ghcr.io/holos-run/holos-controller:v0.1.0" || deps["pins"].Digest["gitBlob"] == "" {
+		deps["pins.estuary.holosController"].URI != "oci://ghcr.io/holos-run/holos-controller:v0.1.0" || deps["pins"].Digest["gitBlob"] == "" {
 		t.Errorf("resolved dependencies: %+v", deps)
 	}
 
