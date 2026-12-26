@@ -472,8 +472,9 @@ func (a *Activities) newestIn(ctx context.Context, dir string, commits []string)
 // requests of one commit the last. A target with no site is ordered by the
 // distro commits, as Newest orders them. A target with a site is ordered by
 // the site commits, on the site's main's first-parent line, since a site
-// commit pins its distro commit; a request that names no site commit is for
-// the site's head, which is the newest there is.
+// commit pins its distro commit; a request that names a distro commit alone
+// says only which pin it expects, so it counts only where no other request
+// names a site commit.
 func (a *Activities) NewestHeads(ctx context.Context, cluster string, asked []Heads) (Heads, error) {
 	if len(asked) == 0 {
 		return Heads{}, temporal.NewNonRetryableApplicationError("no commits", ErrBadCandidate, nil)
@@ -489,10 +490,13 @@ func (a *Activities) NewestHeads(ctx context.Context, cluster string, asked []He
 	last := map[string]Heads{}
 	for _, h := range asked {
 		if key(h) == "" {
-			return h, nil
+			continue
 		}
 		commits = append(commits, key(h))
 		last[key(h)] = h
+	}
+	if len(commits) == 0 {
+		return asked[len(asked)-1], nil
 	}
 	stop := a.heartbeat(ctx)
 	defer stop()

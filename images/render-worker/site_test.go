@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -212,6 +213,25 @@ func TestSitePair(t *testing.T) {
 	}
 }
 
+// TestSiteRefused: a site commit that ResolveHeads refuses is named in the
+// result, where the runbook looks for it.
+func TestSiteRefused(t *testing.T) {
+	e := newEnv(t, passed)
+	e.OnActivity(ResolveHeadsActivity, mock.Anything, mock.Anything).Return(Heads{}, temporal.NewNonRetryableApplicationError("holds no pin", ErrBadCandidate, nil))
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Site: siteS1})
+	var app *temporal.ApplicationError
+	if err := e.GetWorkflowError(); !errors.As(err, &app) {
+		t.Fatalf("err = %v", err)
+	}
+	var s Summary
+	if err := app.Details(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Attempts) != 1 || s.Attempts[0].Site != siteS1 || !strings.Contains(s.Attempts[0].Error, "holds no pin") || len(e.rendered) != 0 {
+		t.Errorf("attempts %+v, rendered %v", s.Attempts, e.rendered)
+	}
+}
+
 // TestSiteOrder: requests that arrive while a render runs collapse to the
 // newest site commit, whatever distro commits they name. A run that started
 // before the pin keeps the order it began with, of the distro commits.
@@ -377,7 +397,8 @@ func TestNewestHeads(t *testing.T) {
 	}{
 		{"marina", []Heads{{Commit: commitA, Site: siteS2}, {Commit: commitB, Site: siteS1}}, Heads{Commit: commitA, Site: siteS2}},
 		{"marina", []Heads{{Site: siteS2}, {Commit: commitB, Site: siteS2}, {Site: siteS1}}, Heads{Commit: commitB, Site: siteS2}},
-		{"marina", []Heads{{Site: siteS2}, {Commit: commitA}, {Site: siteS1}}, Heads{Commit: commitA}},
+		{"marina", []Heads{{Site: siteS2}, {Commit: commitA}, {Site: siteS1}}, Heads{Site: siteS2}},
+		{"marina", []Heads{{Commit: commitB}, {Commit: commitA}}, Heads{Commit: commitA}},
 		{"marina", []Heads{{Site: siteS1}, {Site: off}}, Heads{Site: siteS1}},
 		{"shipyard", []Heads{{Commit: commitB}, {Commit: commitA}}, Heads{Commit: commitB}},
 	} {

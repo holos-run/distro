@@ -379,7 +379,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 			// commit asked for, and the site stays empty.
 			r := Request{Cluster: req.Cluster, Commit: heads.Commit, Site: heads.Site}
 			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), ResolveHeadsActivity, r).Get(ctx, &heads); err != nil {
-				summary.Attempts = append(summary.Attempts, Attempt{Commit: wanted.Commit, Error: "resolving the heads: " + err.Error()})
+				summary.Attempts = append(summary.Attempts, Attempt{Commit: wanted.Commit, Site: wanted.Site, Error: "resolving the heads: " + err.Error()})
 				continue
 			}
 			if heads == done {
