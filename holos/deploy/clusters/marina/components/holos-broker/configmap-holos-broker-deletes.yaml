@@ -77,6 +77,11 @@ data:
               "group": "temporal.io",
               "resource": "workerdeployments",
               "ownerOnly": true
+            },
+            {
+              "group": "toolhive.stacklok.dev",
+              "resource": "mcpservers",
+              "ownerOnly": false
             }
           ]
         }

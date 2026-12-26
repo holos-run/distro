@@ -95,10 +95,11 @@ API, which write as kagent's controller. A field that the rules do not name is r
 | --- | --- |
 | `Agent`, `AgentTemplate` | Each reference is in the project. The instructions, a description and the list of tools have a limit. No text comes from a `ConfigMap`. Skills and plugins come from an approved source |
 | `Harness` | The type `byo`, with an image that a `Workload` may use, by digest. The worker pool is `agents`, and the snapshots are under the project's own prefix |
+| `RemoteMCPServer` | The address is a Service of the project, or a host outside the cluster that is approved. The agent's token is for a server of the project alone |
 | `ModelConfig` | It points at the model gateway (`holos/components/modelconfigs.cue`, the capability `model-access`) |
 | `ModelProviderConfig`, `SandboxTemplate` | Refused, and the refusal says what to write instead |
 
-A project claimed in Git may keep the first three rows in its manifests, and one claimed in the console may sync them from
+A project claimed in Git may keep the first four rows in its manifests, and one claimed in the console may sync them from
 its repository.
 
 ```cue

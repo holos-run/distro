@@ -71,6 +71,11 @@ Capabilities: projects: kits: widgets: {
 - `last` are the kinds that the controller cleans up after. The `RoleBinding` stays until
   they are gone from a project that is deleted.
 - `except` leaves out the projects whose objects Git has.
+- `each` makes an object once for each object of a kind that the project has, such as a route for each server. Name the
+  kind, a `field` and its `value`, and write `$(name)` for the name. Such an object is outside the project. It comes
+  and goes within a minute of the other one.
+- `trustBundle` puts the certificates of a `ClusterTrustBundle` in one key of a `ConfigMap` in the project, and keeps
+  them current. The `ConfigMap` stays when Git no longer has it.
 - The controller has to follow the list without a restart, or `list.restart` names its
   Deployment (below).
 

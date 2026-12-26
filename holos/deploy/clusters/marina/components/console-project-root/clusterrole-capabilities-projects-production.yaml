@@ -98,12 +98,14 @@ rules:
         - agenttemplates
         - harnesses
         - modelconfigs
+        - remotemcpservers
       verbs:
         - list
     - apiGroups:
         - toolhive.stacklok.dev
       resources:
         - embeddingservers
+        - mcpauthzconfigs
         - mcpremoteproxies
         - mcpservers
         - virtualmcpservers

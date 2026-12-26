@@ -6,6 +6,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.17.3
     helm.sh/resource-policy: keep
   labels:
+    provides.holos.run/mcp-server: "true"
     toolhive.stacklok.dev/auto-migrate-storage-version: "true"
   name: mcpservers.toolhive.stacklok.dev
 spec:

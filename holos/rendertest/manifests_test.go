@@ -51,7 +51,8 @@ func TestClaimAppProjectKinds(t *testing.T) {
 			want = slices.Insert(slices.Clone(want), i,
 				"monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "monitoring.coreos.com/AlertmanagerConfig", "perses.dev/PersesDashboard",
 				"postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment",
-				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/ModelConfig",
+				"api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/RemoteMCPServer", "api.kagent.dev/ModelConfig",
+				"toolhive.stacklok.dev/MCPServer", "toolhive.stacklok.dev/MCPAuthzConfig",
 				"security.istio.io/AuthorizationPolicy")
 		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
