@@ -263,6 +263,11 @@ let Values = {
 		if K.projects.enabled {
 			namespacesConfigMap: K.projects.listConfigMap
 		}
+
+		// The stops of agents (Kagent.stops), which the controller obeys.
+		if K.stops.enabled {
+			stopsConfigMap: "\(Stops.list.namespace)/\(Stops.list.name)"
+		}
 	}
 
 	ui: {

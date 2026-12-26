@@ -1168,6 +1168,11 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 	if !pin.Match(pins) {
 		t.Fatal("marina has no pin of the broker")
 	}
+	// kagent obeys stops of agents by its own pin.
+	kagent := regexp.MustCompile(`(?m)^\t\tstops: +true\n`)
+	if len(kagent.FindAll(pins, -1)) != 1 {
+		t.Fatal("marina does not pin a kagent that obeys stops")
+	}
 	const (
 		who    = `person: "ann", reason: "It costs \"too\" much.", time: "2026-12-25T18:00:00Z"`
 		agent  = `clusters: marina: stops: projects: shop: [{kind: "Agent", name: "answers", ` + who + `}]` + "\n"
@@ -1180,11 +1185,13 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 	)
 	for _, tc := range []struct {
 		name, broker, site, kinds, list, err string
+		kagent                               bool
 	}{
 		{name: "an older broker", broker: "0.31.0", site: none, list: `{"projects":{}}`},
 		{name: "no stop", broker: "0.32.0", site: none, list: `{"projects":{}}`},
 		{name: "a broker that takes shares", broker: "0.33.0", site: none, list: `{"projects":{}}`},
 		{name: "stops", broker: "0.32.0", site: obeys + agent + all, kinds: "Agent,Workload", list: answer},
+		{name: "a kagent that obeys", broker: "0.32.0", site: agent + all, kinds: "Agent", list: answer, kagent: true},
 		{name: "a stop that nothing obeys", broker: "0.32.0", site: agent, err: "nothing on it obeys that stop"},
 		{name: "a stop of everything that nothing obeys", broker: "0.32.0", site: all, err: "nothing on it obeys that stop"},
 		{name: "stops with an older broker", broker: "0.31.0", site: obeys + agent + all, list: answer},
@@ -1194,8 +1201,12 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			marina := pin.ReplaceAllString(string(pins), `${1}"`+tc.broker+`"`)
+			if !tc.kagent {
+				marina = kagent.ReplaceAllString(marina, "")
+			}
 			dir := module(t, map[string]string{
-				"pins/marina.cue": pin.ReplaceAllString(string(pins), `${1}"`+tc.broker+`"`),
+				"pins/marina.cue": marina,
 				"stops_case.cue":  "package holos\n\n" + tc.site,
 			})
 			out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks", "./components/holos-broker", "--out", "json")
@@ -1235,6 +1246,12 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 				}
 				if !strings.Contains(fmt.Sprint(objects["ValidatingAdmissionPolicy"][p]), "holos.run/stops") {
 					t.Errorf("the policy %s does not name the annotation", p)
+				}
+			}
+			// The controller that obeys reads both lists, and nobody else gets the right.
+			for _, kind := range []string{"ClusterRoleBinding", "RoleBinding"} {
+				if got := strings.Contains(fmt.Sprint(field(objects[kind]["holos-stops-reader"], "subjects")), "name:kagent-controller namespace:kagent"); got != tc.kagent {
+					t.Errorf("a %s lets kagent read the stops: %t, want %t", kind, got, tc.kagent)
 				}
 			}
 			data, _ := field(objects["ConfigMap"]["holos-stops"], "data", "stops.json").(string)
