@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "767b8e38459a8adf37ff94f831ef0d3e3111d1a7f03c07f5ca143f1e75b0461b",
+  "tree": "f966f5560450977a83764cf9494f2774c2b07e25a01ff5e04a45706b3959083e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -14806,7 +14806,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheus-platform.yaml",
       "digest": {
-        "sha256": "a20262f2f38d63b0dcfc49c592e31fe47514d95711b66bfc931e9cbbba21afa3"
+        "sha256": "adff2540cca5ca1d8f37398a849414db0860bea36cdbda8f50818d54648972ca"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14958,7 +14958,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-apps.yaml",
       "digest": {
-        "sha256": "40d1c7eb0e80b0b6137d2bc03cf9d7ffe953d6d7a5e0551186e3833b8925309d"
+        "sha256": "335e6f4af99b8cc13925d7df1d7fd455397467625f99e0b1fef9ec31fcd28a30"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -14974,7 +14974,7 @@
     {
       "path": "clusters/marina/components/kube-prometheus-stack/prometheusrule-platform-kubernetes-storage.yaml",
       "digest": {
-        "sha256": "05cc2a534b6de4e67f276f5e114acfea3beb621d45a66e7f29bb58b9092c8f45"
+        "sha256": "eb03417cb6ae1ad13186fdf92e26a817c7f0d635183c3a1d6c81e6ba132bc18a"
       },
       "component": "marina:kube-prometheus-stack",
       "task": "marina:kube-prometheus-stack:slice"
@@ -15958,7 +15958,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/configmap-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "e5975d9f76c44591062832af6c51e31a92509c7276b36e3337a5f6eaa4d2cdb9"
+        "sha256": "124a88c9a9ccfb4307c02ef40e5483beab48a5b4acd59756070ce6fb9f1604b7"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -15966,7 +15966,7 @@
     {
       "path": "clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml",
       "digest": {
-        "sha256": "846d437405a6034b139900985b846adf6dc811c3d0c6bbd078d6d2e759ab1635"
+        "sha256": "e711fe309f873e4f4ad8a5c973ac2299f34a072e238cdd8308845ed6bbc8f0f5"
       },
       "component": "marina:opentelemetry-collector",
       "task": "marina:opentelemetry-collector:slice"
@@ -18806,7 +18806,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/alertmanager-projects.yaml",
       "digest": {
-        "sha256": "5f3f7a7649be27aa5b8545ac89a6f173d38402486f855b9a590979a9e2dd23e1"
+        "sha256": "3adb64b2bea825cd5fb01da979adb3aad9cf946111c9fea606600fae98abe548"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
@@ -18958,7 +18958,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/prometheus-projects.yaml",
       "digest": {
-        "sha256": "bcea1186c8dd94383256359f365ec8d8c5202183614642c22f514cecaffb857b"
+        "sha256": "206e5d33663d6b0228b31bf1e0db07534a65ada4516ccbab3669dcee44a33f3a"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
@@ -18974,7 +18974,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/prometheusrule-every-project.yaml",
       "digest": {
-        "sha256": "0044e08172d81637dd2838c9d62a7d13ae22ba9e36350d3e0a356a5107c76134"
+        "sha256": "d53806f25da700bea97ca07e2c6a341768991da0decafe2cbd608dd879b70ea6"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"
@@ -19022,7 +19022,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/scrapeconfig-platform.yaml",
       "digest": {
-        "sha256": "eb0384763eda0e596e98e29e31cb1c226879d07d052bd1904319abaf0cd8197d"
+        "sha256": "d725e849061e1e66d73a41d2566fc1cddae40ff5c4f1e070bda1deb212d445f7"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"

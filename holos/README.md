@@ -3525,13 +3525,27 @@ See the state of each server, and what the program says:
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl get objectstores.barmancloud.cnpg.io -A -l app.kubernetes.io/managed-by=capabilities-backups \
-  -o custom-columns='PROJECT:.metadata.namespace,STORE:.metadata.name,UNTIL:.metadata.annotations.holos\.run/backup-until,WINDOW:.status.serverRecoveryWindow'
+  -o custom-columns='PROJECT:.metadata.namespace,STORE:.metadata.name,FIRST:.status.serverRecoveryWindow.*.firstRecoverabilityPoint,LATEST:.metadata.annotations.holos\.run/backup-latest,COPY:.status.serverRecoveryWindow.*.lastSuccessfulBackupTime,UNTIL:.metadata.annotations.holos\.run/backup-until'
 kubectl get events -A --field-selector reason=NotBackedUp
 kubectl -n capabilities-backups logs deploy/capabilities-backups | grep -E "WARN|ERROR"
 ```
 
 `NotBackedUp` says that the project's quota has no room for the plugin's container. Raise the
 project's limit.
+
+`LATEST` is the last moment that a restore can name. A restore to a moment ends at the first
+transaction after it, so the program reads the time of the last transaction from the newest
+files of the log in the bucket, and writes the second before it. It looks every five minutes.
+
+On a cluster with `kube-prometheus-stack` four alerts watch the backups. The program looks
+at what is in the bucket, and not at what the server says, for all but the log's own state:
+
+| Alert | What it means |
+| --- | --- |
+| `ProjectBackupMissing` | A server has no full copy of the last 26 hours, or none an hour after its start. The project has the same as `PostgresHasNoNewBackup` |
+| `ProjectBackupLogNotArchived` | The condition `ContinuousArchiving` of a server is not true for 15 minutes. The project has the same as `PostgresLogNotSaved` |
+| `ProjectBackupLookFailed` | The program failed for 30 minutes to look after a project, such as when it cannot read the bucket. Its log says why |
+| `ProjectBackupsDown` | The program is down, and then none of the others can fire |
 
 **Bring back what a project deleted.** The bucket keeps each deleted file for `versionDays`.
 The bucket and the server's own folder in it are in the server's `ObjectStore`, as

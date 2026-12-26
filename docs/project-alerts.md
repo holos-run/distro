@@ -19,6 +19,7 @@ below. How it is built is in `holos/README.md`, The alerts of the projects.
 | `PodCannotStart` | A pod waited for five minutes, for its image, its configuration, a volume or room on a node |
 | `DeploymentHasTooFewPods`, `StatefulSetHasTooFewPods` | For five minutes the cluster refused pods, such as for a limit of the project |
 | `AppCrashed` | An app on Agent Substrate crashed in the last ten minutes, most often since it needed more memory than it may have |
+| `PostgresHasNoNewBackup`, `PostgresLogNotSaved` | In a production project, a PostgreSQL server is not [backed up](production.md#the-postgresql-servers-are-backed-up) |
 
 The project's [dashboard](project-dashboards.md) shows them, and those of the project's own
 [rules](project-metrics.md#rules). The first of a group reaches the receivers within ten minutes, and one more of the same

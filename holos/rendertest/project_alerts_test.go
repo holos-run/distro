@@ -676,7 +676,9 @@ func TestProjectDefaultAlerts(t *testing.T) {
 	const waiting = `kube_pod_container_status_waiting_reason{` + pod + `,reason="`
 	const restarts = `kube_pod_container_status_restarts_total{` + pod + `}`
 	const crashes = `ate_actor_crashes_total{holos_project="a",service_name="web",instance="r1",ate_actor_operation_name="unknown"}`
-	all := []string{"ContainerCrashes", "PodCannotStart", "DeploymentHasTooFewPods", "StatefulSetHasTooFewPods", "AppCrashed"}
+	all := []string{"ContainerCrashes", "PodCannotStart", "DeploymentHasTooFewPods", "StatefulSetHasTooFewPods", "AppCrashed", "PostgresHasNoNewBackup", "PostgresLogNotSaved"}
+	const server = `{holos_project="a",server="db",pod="backups-1"}`
+	const since, copied, archived = "postgres_backup_due_since_timestamp_seconds" + server, "postgres_backup_last_full_copy_timestamp_seconds" + server, "postgres_backup_log_archived" + server
 	var tests []any
 	for _, tc := range []struct {
 		name   string
@@ -704,6 +706,14 @@ func TestProjectDefaultAlerts(t *testing.T) {
 		{"one more crash", map[string]string{up: "1x40", crashes: "1x20 2x20"}, "22m", "AppCrashed"},
 		{"old crashes, after the metrics were gone", map[string]string{up: "_x20 1x20", crashes: "_x20 4x20"}, "22m", ""},
 		{"old crashes, after the metrics failed", map[string]string{up: "0x20 1x20", crashes: "_x20 4x20"}, "22m", ""},
+		// The clock starts at 0, which is when each server is made.
+		{"a server that is backed up", map[string]string{since: "1x3000", copied: "0x5 300x1400 86700x1600", archived: "0x3 1x3000"}, "49h", ""},
+		{"a copy that is an hour late", map[string]string{since: "1x3000", copied: "300x3000", archived: "1x3000"}, "25h", ""},
+		{"a copy that did not come", map[string]string{since: "1x3000", copied: "300x3000", archived: "1x3000"}, "26h30m", "PostgresHasNoNewBackup"},
+		{"a backup that never started", map[string]string{since: "1x3000", copied: "0x3000"}, "75m", "PostgresHasNoNewBackup"},
+		{"a new server", map[string]string{since: "1x3000", copied: "0x3000", archived: "0x10 1x3000"}, "55m", ""},
+		{"copies that somebody deleted", map[string]string{since: "1x3000", copied: "300x200 0x3000", archived: "1x3000"}, "4h", "PostgresHasNoNewBackup"},
+		{"a log that does not arrive", map[string]string{since: "1x3000", copied: "300x3000", archived: "1x60 0x3000"}, "80m", "PostgresLogNotSaved"},
 	} {
 		var series, alerts []any
 		for s, v := range tc.series {
@@ -740,7 +750,42 @@ func TestProjectDefaultAlerts(t *testing.T) {
 		"expr": `count by (receiver_name) (ALERTS{alertname="ProjectAlertsNotSent",alertstate="firing"})`, "eval_time": "150m",
 		"exp_samples": []any{map[string]any{"labels": `{receiver_name="a/team/hook"}`, "value": 1}},
 	}}})
-	out, err := exec.Command(bin, "test", "rules", write("tests.yaml", map[string]any{"rule_files": []string{"rules.yaml", "platform.yaml"}, "evaluation_interval": "1m", "tests": tests})).CombinedOutput()
+	// So does the platform of the backups, with the same expressions, and of the program
+	// that says how they stand.
+	files := []string{"rules.yaml", "platform.yaml"}
+	if os.Getenv(toolsVar) == "1" {
+		cmd := exec.Command("cue", "export", "-t", "clusterName=marina", "./components/cloudnative-pg", "-e", `Capabilities.backups.resources.PrometheusRule["capabilities-backups"].spec`, "--out", "yaml")
+		cmd.Dir = module(t, nil)
+		b, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "backups.yaml"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, "backups.yaml")
+		const theirs = `{namespace="a",server="db"}`
+		firing := func(series map[string]string, at string, want ...string) any {
+			var in, out []any
+			for s, v := range series {
+				in = append(in, map[string]any{"series": s, "values": v})
+			}
+			for _, a := range want {
+				out = append(out, map[string]any{"labels": a, "value": 1})
+			}
+			return map[string]any{"name": "backups", "interval": "1m", "input_series": in, "promql_expr_test": []any{map[string]any{
+				"expr": `count by (alertname, namespace, server) (ALERTS{alertname=~"ProjectBackup.*",alertstate="firing"})`, "eval_time": at, "exp_samples": out,
+			}}}
+		}
+		const program = `up{job="capabilities-backups/capabilities-backups"}`
+		tests = append(tests,
+			firing(map[string]string{program: "1x3000", "postgres_backup_due_since_timestamp_seconds" + theirs: "1x3000", "postgres_backup_last_full_copy_timestamp_seconds" + theirs: "300x3000", "postgres_backup_log_archived" + theirs: "1x3000"}, "20h"),
+			firing(map[string]string{program: "1x3000", "postgres_backup_due_since_timestamp_seconds" + theirs: "1x3000", "postgres_backup_last_full_copy_timestamp_seconds" + theirs: "0x3000", "postgres_backup_log_archived" + theirs: "0x3000", `postgres_backup_look_failed{namespace="b"}`: "1x3000"}, "2h",
+				`{alertname="ProjectBackupMissing",namespace="a",server="db"}`, `{alertname="ProjectBackupLogNotArchived",namespace="a",server="db"}`, `{alertname="ProjectBackupLookFailed",namespace="b"}`),
+			firing(map[string]string{program: "1x10 0x3000"}, "1h", `{alertname="ProjectBackupsDown"}`),
+		)
+	}
+	out, err := exec.Command(bin, "test", "rules", write("tests.yaml", map[string]any{"rule_files": files, "evaluation_interval": "1m", "tests": tests})).CombinedOutput()
 	if err != nil {
 		t.Errorf("%v:\n%s", err, out)
 	}

@@ -6,9 +6,12 @@ package holos
 // bucket and a login for each project, an ObjectStore and a daily copy for each
 // Cluster, and the end of the backups of a server that is gone.
 //
-//   - namespace is its own, which no project may take (Projects.reserved). Nobody
-//     reaches the program there: it serves its health and its metrics. Its Secrets
-//     are the keys of the projects' buckets.
+//   - namespace is its own, which no project may take (Projects.reserved). The
+//     platform's Prometheus alone reaches the program there, for its metrics. Its
+//     Secrets are the keys of the projects' buckets.
+//   - state is what the metrics say of each server, and wrong are the two things that
+//     an alert is for. The platform team has them (resources, below) and so has the
+//     project (components/prometheus-projects/alerts.cue).
 //   - settings is the file that it reads on each look, so a change needs no restart.
 //   - resources are its rights. The site's own component capabilities renders them
 //     beside the program (docs/sites.md). What RBAC cannot say, and the plugin in each
@@ -30,6 +33,7 @@ Capabilities: {
 		user:      "system:serviceaccount:\(namespace):\(name)"
 		// labels are its pods'.
 		labels: app: name
+		metricsPort: 9090
 
 		if enabled {
 			let B = Cluster.pins.capabilities.backups
@@ -42,6 +46,31 @@ Capabilities: {
 		login:       "postgres-backups"
 		annotation:  "holos.run/backup"
 		storeSuffix: "-backup"
+
+		// state are the program's metrics, by what they say: since when a server should
+		// be backed up, when the last full copy ended well that is in the bucket, or 0,
+		// whether its log gets there, and whether the last look at a project failed. All
+		// but the last have a series for each server of a production project, also for
+		// one whose backup never started.
+		state: {
+			since:    "postgres_backup_due_since_timestamp_seconds"
+			copied:   "postgres_backup_last_full_copy_timestamp_seconds"
+			archived: "postgres_backup_log_archived"
+			failed:   "postgres_backup_look_failed"
+		}
+
+		// wrong are the expressions of the alerts, by the label that has the project. A
+		// copy is made each day, at a minute of its own, so the next one may be an hour
+		// or two late. A new server has its first one within minutes.
+		wrong: {
+			by: string | *"namespace"
+			let Of = {in: string, is: string, out: "\(is) by (\(by), server) (\(in))"}
+			let Last = (Of & {in: state.copied, is: "max"}).out
+			let Since = (Of & {in: state.since, is: "max"}).out
+			noCopy: "time() - (\(Last) > 0) > \(copyHours) * 3600 or time() - \(Since) > 3600 and \(Last) == 0"
+			noLog:  "\((Of & {in: state.archived, is: "min"}).out) == 0"
+		}
+		copyHours: 26
 
 		// root is the Secret with the root user of the cluster's own store.
 		root: {
@@ -64,7 +93,91 @@ Capabilities: {
 		let NAMESPACE = namespace
 		let LOGIN = login
 		let ROOT = root
+		let STATE = state
+		let WRONG = wrong & {by: "namespace"}
+		let HOURS = copyHours
 		resources: {
+			if Monitoring.enabled {
+				// Prometheus is outside the mesh and has no name there, so the
+				// NetworkPolicy says which pods it is.
+				AuthorizationPolicy: (NAME): {
+					metadata: "namespace": NAMESPACE
+					spec: {
+						action: "ALLOW"
+						rules: [{
+							from: [{source: notPrincipals: ["*"]}]
+							to: [{operation: ports: ["\(metricsPort)"]}]
+						}]
+					}
+				}
+				NetworkPolicy: (NAME): {
+					metadata: "namespace": NAMESPACE
+					spec: {
+						podSelector: matchLabels: labels
+						policyTypes: ["Ingress"]
+						ingress: [{
+							from: [{
+								namespaceSelector: matchLabels: "kubernetes.io/metadata.name": Monitoring.namespace
+								podSelector: matchLabels: "app.kubernetes.io/name":            "prometheus"
+							}]
+							ports: [{protocol: "TCP", port: metricsPort}]
+						}]
+					}
+				}
+				PodMonitor: (NAME): {
+					metadata: "namespace": NAMESPACE
+					spec: {
+						selector: matchLabels: labels
+						// The namespace in the program's own series is the project.
+						podMetricsEndpoints: [{port: "metrics", interval: "60s", honorLabels: true}]
+					}
+				}
+				PrometheusRule: (NAME): {
+					metadata: "namespace": NAMESPACE
+					spec: groups: [{
+						"name": NAME
+						rules: [{
+							alert: "ProjectBackupMissing"
+							expr:  WRONG.noCopy
+							for:   "10m"
+							"labels": severity: "warning"
+							annotations: {
+								summary:     "A production database has no new full copy."
+								description: "The server {{ $labels.server }} of the project {{ $labels.namespace }} has no full copy of the last \(HOURS) hours in its bucket, or never had one. Read the events and the Backup objects of the project, and the log of \(NAME)."
+							}
+						}, {
+							alert: "ProjectBackupLogNotArchived"
+							expr:  WRONG.noLog
+							for:   "15m"
+							"labels": severity: "critical"
+							annotations: {
+								summary:     "The log of a production database does not reach its bucket."
+								description: "The server {{ $labels.server }} of the project {{ $labels.namespace }} keeps its log on its own volume until the bucket takes it. What changes now cannot be restored, and the server stops when the volume is full. Read the condition ContinuousArchiving of the Cluster."
+							}
+						}, {
+							alert: "ProjectBackupLookFailed"
+							expr:  "max by (namespace) (\(STATE.failed)) == 1"
+							for:   "30m"
+							"labels": severity: "warning"
+							annotations: {
+								summary:     "The backups of a project are not in order."
+								description: "\(NAME) could not look after the backups of the project {{ $labels.namespace }} for 30 minutes. Its log says why."
+							}
+						}, {
+							// Without it no other alert here can fire.
+							alert: "ProjectBackupsDown"
+							expr:  "absent(up{job=\"\(NAMESPACE)/\(NAME)\"} == 1)"
+							for:   "15m"
+							"labels": severity: "warning"
+							annotations: {
+								summary:     "Nobody looks after the backups of the projects."
+								description: "\(NAME) has not answered for 15 minutes. Databases that are backed up go on, but a new one is not, and no alert on a backup can fire."
+							}
+						}]
+					}]
+				}
+			}
+
 			let RBAC = "rbac.authorization.k8s.io"
 			let Subjects = [{kind: "ServiceAccount", "name": NAME, "namespace": NAMESPACE}]
 

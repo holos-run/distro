@@ -17,6 +17,7 @@ with the limits below. How it is built is in `holos/README.md`, The metrics of t
 | --- | --- |
 | `container_*`, `kube_*`, `kubelet_volume_stats_*` | The pods of the project: CPU, memory, restarts, volumes, and the project's quota |
 | `atenet_router_route_duration_seconds_*` | The requests to each app on Agent Substrate, and how long each waited for the app to be reached. An app that sleeps wakes in that time. The time of the app's own answer is not in it |
+| `postgres_backup_*` | How the backup of each PostgreSQL server of a production project stands: `last_full_copy_timestamp_seconds`, `log_archived` and `due_since_timestamp_seconds` |
 | `ate_actor_crashes_total`, `ate_actor_stats_*` | The crashes, the CPU and the memory of each app on Agent Substrate, while it is awake |
 | `agentgateway_*` | What each app used of a model |
 | `alertmanager_notifications_total`, `alertmanager_notifications_failed_total` | The messages to each receiver of the [alerts](project-alerts.md), and those that failed |
