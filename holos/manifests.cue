@@ -65,6 +65,10 @@ import (
 //     and runs its rules. None reaches past the project, and what may be in one is
 //     held by the rules of the capability telemetry (components/prometheus-projects),
 //     which hold Argo CD too.
+//   - AlertmanagerConfig, which says who hears of the claim's alerts
+//     (Monitoring.projects.alerts). It gets the alerts of the claim alone, and names
+//     only hosts that the platform team lists, by the rules of the same capability. The
+//     keys of its receivers are in a Secret, which Git does not have.
 //   - PersesDashboard, a dashboard of the project's own telemetry (Perses,
 //     components/perses.cue), held by the rules of the same capability. It names no
 //     data source, so it shows a person what they may read anyway.
@@ -118,6 +122,7 @@ import (
 	ServiceMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PodMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PrometheusRule: {group: "monitoring.coreos.com", capability: "telemetry"}
+	AlertmanagerConfig: {group: "monitoring.coreos.com", capability: "telemetry"}
 	PersesDashboard: {group: "perses.dev", capability: "telemetry"}
 	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
 	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}

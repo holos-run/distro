@@ -72,7 +72,7 @@ Production: {
 		"temporal.io": {workerdeployments: "WorkerDeployment", temporalworkerdeployments: "TemporalWorkerDeployment"}
 		"api.kagent.dev": {agents: "Agent", agenttemplates: "AgentTemplate", harnesses: "Harness", modelconfigs: "ModelConfig"}
 		"toolhive.stacklok.dev": {mcpservers: "MCPServer", mcpremoteproxies: "MCPRemoteProxy", virtualmcpservers: "VirtualMCPServer", embeddingservers: "EmbeddingServer"}
-		"monitoring.coreos.com": {servicemonitors: "ServiceMonitor", podmonitors: "PodMonitor", prometheusrules: "PrometheusRule"}
+		"monitoring.coreos.com": {servicemonitors: "ServiceMonitor", podmonitors: "PodMonitor", prometheusrules: "PrometheusRule", alertmanagerconfigs: "AlertmanagerConfig"}
 		"perses.dev": persesdashboards:         "PersesDashboard"
 		"console.holos.run": holosagents:       "HolosAgent"
 		"workspaces.holos.run": onyxworkspaces: "OnyxWorkspace"

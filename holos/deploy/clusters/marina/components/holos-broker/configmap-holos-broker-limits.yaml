@@ -4,6 +4,10 @@ data:
         {
           "quota": "platform-quota-ask-site-owners",
           "figures": {
+            "count/alertmanagerconfigs.monitoring.coreos.com": {
+              "default": "2",
+              "maximum": "5"
+            },
             "count/persesdashboards.perses.dev": {
               "default": "20",
               "maximum": "40"

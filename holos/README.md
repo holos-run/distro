@@ -1224,7 +1224,7 @@ entries have no hand step.
 | `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
 | `telemetry-reader` | How a project reads its own logs and metrics, and later its traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
 | `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. The metrics go to `prometheus-projects`, and no store keeps the traces yet (Sending metrics and traces, below) |
-| `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor` and `PrometheusRule` (The metrics of the projects, below) |
+| `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor`, `PrometheusRule` and `AlertmanagerConfig` (The metrics of the projects, below). Beside it the Alertmanager of the projects, with a volume, and the operator that runs it, a second one of the same image (The alerts of the projects, below) |
 | `perses-operator` | The operator of Perses 0.6.1, image by digest, on marina, in `perses` (restricted, in the mesh): the four `perses.dev` CRDs with the version `v1alpha2` alone, which Argo CD neither prunes nor deletes, and the program that runs the server and writes each project's dashboards and data sources into it (The dashboards of the projects, below) |
 | `perses` | The dashboards of the projects and of the platform, Perses 0.55.2, image by digest, on marina, in `perses`, at `perses.marina.bank.internal` behind oauth2-proxy and Keycloak: one server with no volume, its sign-in, its Keycloak `Client` `perses`, and the platform's own dashboard in `monitoring` (The dashboards of the projects, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
@@ -1547,6 +1547,61 @@ the new operator and the new Prometheus on monitors that claim another project:
 
 ```sh
 ADMISSION_ENVTEST=1 KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@latest use -p path)" go test -count=1 -run 'TestProjectMetrics' ./holos/rendertest
+```
+
+### The alerts of the projects
+
+`prometheus-projects` has an Alertmanager too, apart from the platform's
+(`Monitoring.projects.alerts`, `components/prometheus-projects/alerts.cue`). A project
+says with an `AlertmanagerConfig` who hears of its alerts. How a project uses it, and how to list the
+hosts that an alert may go to, is in [docs/project-alerts.md](../docs/project-alerts.md).
+
+- **An alert goes by its project.** The operator sorts the alerts by the label `namespace`, which
+  a project can write in its own rule. So the Prometheus of the projects writes `holos_project` over
+  `namespace` on each alert that it sends. A rule cannot change `holos_project`: the
+  operator of `kube-prometheus-stack` writes it into every rule.
+- **What a project may write** is held by the rules in the component. All projects have one
+  configuration, and Alertmanager or the operator refuses all of it for one bad value. Teams is
+  left out for this reason: a wrong address in its Secret stops everyone's, and no rule can see it.
+- **No project may use up what all share.** A template can make a text of any size, a regular expression can take seconds for
+  one alert, and `continue` puts one alert in many groups. So the rules refuse these, in the Secret too, and limit the alerts of a group.
+- **The operator is a second one**, `alertmanager-projects-operator`, of the same image. It reads the
+  `AlertmanagerConfig`s, and in each project the one Secret `alert-receivers`, by its name. The operator
+  of `kube-prometheus-stack` has no right to a project's Secrets, and still has none.
+- **What it can connect to** is in the `CiliumNetworkPolicy` `alertmanager-projects-receivers`: the hosts
+  of `receivers` by name, and no other. With an empty list there is no such policy, and it connects to nothing.
+- **Who reaches it.** It has no sign-in and no route. It admits the Prometheus of the projects and the platform's.
+- **The default rules** are the `PrometheusRule` `every-project`. The operator writes no project into it, so each
+  rule keeps `holos_project` in its result, and `topk` gives a project at most 20 alerts of one. A project can send series of the same names.
+- **What tells the platform team:** `ProjectAlertsDown`, `ProjectAlertsConfigRefused`, `ProjectAlertsNotSent` and
+  `ProjectAlertsTooMany`.
+
+```cue
+clusters: marina: monitoring: projects: alerts: {
+	volumeSize: "1Gi"
+	memory: {request: "64Mi", limit: "512Mi"}
+	receivers: {}
+}
+```
+
+To see it, and the alerts of all projects:
+
+```sh
+kubectl -n prometheus-projects port-forward svc/alertmanager-projects 9093
+```
+
+In a second terminal:
+
+```sh
+curl -sk https://localhost:9093/api/v2/alerts | jq -r '.[].labels | [.holos_project, .alertname] | @tsv'
+```
+
+After a bump of the monitoring, run `TestProjectAlerts` (`holos/rendertest`). It runs the new operator, with the rights of the
+render, and the new Alertmanager on what projects wrote. A new release can refuse a value that it took before, or have
+a field that needs a rule.
+
+```sh
+ADMISSION_ENVTEST=1 KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@latest use -p path)" go test -count=1 -run 'TestProjectAlerts' ./holos/rendertest
 ```
 
 ### Logs

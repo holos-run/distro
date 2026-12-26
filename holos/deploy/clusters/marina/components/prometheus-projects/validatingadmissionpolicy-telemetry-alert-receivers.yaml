@@ -1,0 +1,34 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: telemetry-alert-receivers
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: object.metadata.name == 'alert-receivers'
+          name: of-the-receivers
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - secrets
+              scope: Namespaced
+    validations:
+        - expression: size(object.?data.orValue({})) <= 10 && object.?data.orValue({}).all(k, size(object.data[k]) <= 1336)
+          message: The Secret alert-receivers holds the keys of the project's alert receivers. It may have at most 10 keys with 1000 characters in each.
+          reason: Forbidden
+        - expression: object.?data.orValue({}).all(k, !object.data[k].matches('^([A-Za-z0-9+/]{4})*(e3[s-v]|.[HXn3]t7|..[BFJNRVZdhlptx159]7e[w-z0-9+/])'))
+          message: 'The Secret alert-receivers may not have {{ in a value: a receiver takes no template.'
+          reason: Forbidden

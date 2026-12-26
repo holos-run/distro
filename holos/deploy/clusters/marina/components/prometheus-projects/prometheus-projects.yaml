@@ -4,6 +4,24 @@ metadata:
     name: projects
     namespace: prometheus-projects
 spec:
+    alerting:
+        alertmanagers:
+            - alertRelabelings:
+                - action: labeldrop
+                  regex: prometheus
+                - sourceLabels:
+                    - holos_project
+                  targetLabel: namespace
+              name: alertmanager-projects
+              namespace: prometheus-projects
+              port: web
+              scheme: https
+              tlsConfig:
+                ca:
+                    configMap:
+                        key: ca.crt
+                        name: private-ca
+                serverName: alertmanager-projects.prometheus-projects.svc
     arbitraryFSAccessThroughSMs:
         deny: true
     bodySizeLimit: 10MB
@@ -14,9 +32,15 @@ spec:
         - name: platform
           namespace: prometheus-projects
           resource: scrapeconfigs
+        - name: alerts
+          namespace: prometheus-projects
+          resource: scrapeconfigs
         - name: model-gateway
           namespace: prometheus-projects
           resource: scrapeconfigs
+        - name: every-project
+          namespace: prometheus-projects
+          resource: prometheusrules
     externalLabels:
         cluster: marina
     externalUrl: https://prometheus-projects.prometheus-projects.svc:9090
@@ -113,8 +137,6 @@ spec:
     retentionSize: 8GB
     ruleNamespaceSelector:
         matchExpressions:
-            - key: holos.run/project
-              operator: Exists
             - key: kubernetes.io/metadata.name
               operator: NotIn
               values:
@@ -159,7 +181,6 @@ spec:
                 - opentelemetry-collector
                 - perses
                 - podcertificate-controller-system
-                - prometheus-projects
                 - quay
                 - rustfs
                 - seabank-authenticator
@@ -178,7 +199,12 @@ spec:
                 - temporal-worker-controller
                 - toolhive
                 - toolhive-system
-    ruleSelector: {}
+    ruleSelector:
+        matchExpressions:
+            - key: prometheus
+              operator: NotIn
+              values:
+                - platform
     sampleLimit: 2000
     scrapeConfigNamespaceSelector:
         matchLabels:

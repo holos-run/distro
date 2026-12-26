@@ -1,0 +1,43 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    labels:
+        prometheus: platform
+    name: alertmanager-projects
+    namespace: prometheus-projects
+spec:
+    groups:
+        - name: alertmanager-projects
+          rules:
+            - alert: ProjectAlertsDown
+              annotations:
+                description: The Alertmanager of the projects has not answered for 10 minutes. The alerts still show on the dashboards of the projects.
+                summary: No project is told of its alerts.
+              expr: absent(up{job="alertmanager-projects"} == 1)
+              for: 10m
+              labels:
+                severity: warning
+            - alert: ProjectAlertsConfigRefused
+              annotations:
+                description: It runs with the last one that worked, so no new AlertmanagerConfig of any project has an effect. The logs of alertmanager-projects-operator and of alertmanager-projects-0 name the fault. If one project's object is the cause, add the project to monitoring.projects.stopped (clusters.cue), and tell its owners.
+                summary: The Alertmanager of the projects does not get its configuration.
+              expr: alertmanager_config_last_reload_successful{job="alertmanager-projects"} == 0 or max_over_time(prometheus_operator_syncs{job="alertmanager-projects-operator",status="failed"}[5m]) > 0 or absent(up{job="alertmanager-projects-operator"} == 1)
+              for: 10m
+              labels:
+                severity: warning
+            - alert: ProjectAlertsNotSent
+              annotations:
+                description: No message to the receiver {{ $labels.receiver_name }}, whose name starts with the project's, went out for an hour. Its host may not be on the list (monitoring.projects.alerts.receivers, clusters.cue).
+                summary: The alerts of a project do not reach a receiver.
+              expr: sum by (receiver_name) (increase(alertmanager_notifications_failed_total{job="alertmanager-projects"}[1h])) > 0 and sum by (receiver_name) (increase(alertmanager_notifications_total{job="alertmanager-projects"}[1h])) - sum by (receiver_name) (increase(alertmanager_notifications_failed_total{job="alertmanager-projects"}[1h])) <= 0
+              for: 1h
+              labels:
+                severity: info
+            - alert: ProjectAlertsTooMany
+              annotations:
+                description: The Alertmanager of the projects holds {{ $value }} alerts or groups of them, and can run out of memory. Find the project that has the most with count by (holos_project) (ALERTS) in the Prometheus of the projects, and ask its owners, or stop it (monitoring.projects.stopped, clusters.cue).
+                summary: The projects have very many alerts.
+              expr: alertmanager_alerts{job="alertmanager-projects",state="active"} > 10000 or alertmanager_dispatcher_aggregation_groups{job="alertmanager-projects"} > 20000
+              for: 10m
+              labels:
+                severity: warning

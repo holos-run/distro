@@ -271,7 +271,8 @@ TelemetryReader: {
 			```
 
 			- `port` is the name of the container's port. `followRedirects: false` is required. A refusal names a field that a project may not set. Ask for `up` after two minutes: 1 says that the pod answers.
-			- A `PrometheusRule` records what is often asked, over the project's own metrics. Each group needs a `limit`, such as 100. Nobody is told of its alerts yet: ask for `ALERTS`.
+			- A `PrometheusRule` records what is often asked, over the project's own metrics. Each group needs a `limit`, such as 100. It raises alerts too: ask for `ALERTS`, or look at the dashboard `project`.
+			- An `AlertmanagerConfig` (`monitoring.coreos.com/v1alpha1`) says who is told of the project's alerts. Its messages go only to hosts that the platform team lists, and a refusal names those. A key belongs in the Secret `alert-receivers`, and no other Secret can be named.
 			- `kubectl describe resourcequota` shows how many of each the project may have.
 			- The metrics are kept for KEPT. Those from before the project was claimed can still show.
 			"""

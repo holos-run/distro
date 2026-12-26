@@ -76,6 +76,15 @@ spec:
               resources:
                 - prometheusrules
             - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+                - DELETE
+              resources:
+                - alertmanagerconfigs
+            - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:
                 - '*'
