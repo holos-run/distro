@@ -10,9 +10,45 @@ data:
               "url": "https://token.actions.githubusercontent.com"
             }
           ],
-          "allow": [],
-          "deny": [],
-          "addresses": []
+          "allow": [
+            {
+              "project": "capability-lab",
+              "kind": "Workload",
+              "name": "hooks",
+              "path": "/hooks/allowed",
+              "way": "github",
+              "secret": "hooks-test",
+              "key": "secret"
+            }
+          ],
+          "deny": [
+            {
+              "project": "capability-lab",
+              "name": "hooks",
+              "path": "/hooks/github",
+              "reason": "A check of the deny list."
+            }
+          ],
+          "addresses": [
+            {
+              "project": "capability-lab",
+              "name": "hooks",
+              "path": "/hooks/limited",
+              "from": [
+                "192.30.252.0/22"
+              ]
+            },
+            {
+              "project": "capability-lab",
+              "name": "hooks",
+              "path": "/hooks/allowed",
+              "from": [
+                "10.0.0.0/8",
+                "172.16.0.0/12",
+                "192.168.0.0/16"
+              ]
+            }
+          ]
         }
 kind: ConfigMap
 metadata:
