@@ -92,7 +92,7 @@ let Problems = [if R.sites.enabled && !PlatformController.atespaces.enabled {"th
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
-	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules & _AppObjectRules}).tasks}
+	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules & _AppObjectRules & _SignedImageRules}).tasks}
 }
 
 _Resources: #Resources & {

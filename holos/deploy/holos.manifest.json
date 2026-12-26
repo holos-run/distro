@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "767b8e38459a8adf37ff94f831ef0d3e3111d1a7f03c07f5ca143f1e75b0461b",
+  "tree": "87885b67f0751728bbf005117f60234e5c983fc59bebfd3e646ab16d1b3f463f",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10300,6 +10300,14 @@
       "task": "marina:console-project-root:slice"
     },
     {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-production-images.yaml",
+      "digest": {
+        "sha256": "417a08d0d65b94b8f7316973ed32dfc521c16aa15a1cc84eaea04ecb78df8589"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-production-mark.yaml",
       "digest": {
         "sha256": "0039a686b9d2054b7f0c643f58ca14f3d95f270036773cfdbe8f2c387271437e"
@@ -10407,6 +10415,14 @@
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-production-from-git.yaml",
       "digest": {
         "sha256": "d9586bd6d7edab5b7c24308a5599048b64dea110e238a4233511dad4d8c6d734"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-production-images.yaml",
+      "digest": {
+        "sha256": "f6d152a3ba5b4ed09cc7d0f201e8a176c6722ee41d4cf20d5362abeab199b559"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"

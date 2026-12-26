@@ -8824,6 +8824,15 @@ cluster that promotes, one that runs Quay and names `kargo`, without it
   to trusted, says what they close;
   [docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md)
   says how a platform owner lifts the webhook.
+- **The images of production.** On a cluster that signs them (the pin
+  `capabilities.signer`), the console-project-root component renders one
+  `ImageValidatingPolicy` for each claim that is production from a repository,
+  `project-production-images-<name>`. It is called when something in that
+  namespace names an image that is not the platform's, a dry run too, and pulls
+  with `images-<name>`, which the claim's `Organization` writes into `kyverno`.
+  `kyverno-guard` keeps that `Secret` too
+  ([docs/production-images.md](../docs/production-images.md), What the cluster
+  refuses).
 
 #### Checking Kyverno
 

@@ -22,6 +22,7 @@ import "strings"
 //     Organization makes the robot in robot for it, whose login goes to the signer's
 //     namespace as the Secret login.prefix and the project's name (components/project).
 //     A project of the console has no organization in Quay yet.
+//     A second robot, in reader, only reads. Its login is for Kyverno.
 //   - tokens are two Secrets with a token of the GitHub App for each repository, which
 //     capabilities-repositories writes. Git makes both empty. status is the worker's and
 //     may write a status and a comment. check is the signer's and only reads.
@@ -51,6 +52,19 @@ Capabilities: {
 		login: #Of: {
 			project: string
 			name:    "\(login.prefix)\(project)"
+		}
+
+		// reader is the login that only reads, which each project's Organization puts in
+		// Kyverno's namespace for the policy that asks for the signature
+		// (components/console-project-root/signed_images.cue).
+		reader: {
+			robot:     "image_reader"
+			namespace: Kyverno.namespace
+			prefix:    "images-"
+			#Of: {
+				project: string
+				name:    "\(reader.prefix)\(project)"
+			}
 		}
 		projects: {
 			if enabled for NAME, P in clusterProjects[Cluster.name] if P.production != _|_ if P.production.repository != _|_ {(NAME): true}

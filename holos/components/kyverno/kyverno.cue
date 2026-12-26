@@ -102,6 +102,13 @@ holos: spec: tasks: {if Cluster.pins.kyverno != _|_ {(#HelmTasks & {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 
+		// The same for the login of each production project's images
+		// (Capabilities.signer.reader), from the Organization in the project's namespace.
+		for P, _ in Capabilities.signer.projects {
+			let Login = (Capabilities.signer.reader.#Of & {project: P}).name
+			ReferenceGrant: (Login): (#RobotGrant & {organizations: P, secret: {namespace: NS, name: Login}}).grant
+		}
+
 		if Promotion.enabled {
 			PromotionPolicy
 		}

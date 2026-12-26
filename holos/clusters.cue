@@ -948,19 +948,22 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	//     the start of their names where they came from, such as
 	//     "docker.io/library/nginx". One that ends with a slash names all below it.
 	//   - contact is where a team asks for help.
+	//   - enforce is whether the cluster refuses an image in a production project that the
+	//     platform did not sign for it, or only warns and records it.
 	imageCheck?: {
 		app!:    int & >0
 		unknown: *"report" | "refuse"
 		others: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/[a-z0-9][-._/a-z0-9]*$"]
 		contact: string | *"the platform team"
+		enforce: bool | *false
 	}
 	_imageCheck: "pins the image signer with what it needs"
 	if [if pins.capabilities != _|_ {pins.capabilities.signer != _|_}, false][0] {
 		if imageCheck == _|_ {
 			_imageCheck: "\(name) pins capabilities.signer but sets no imageCheck (clusters.cue)"
 		}
-		if len(projectRepositories) == 0 || pins.capabilities.worker == _|_ || pins.capabilities.repositories == _|_ || pins.capabilities.projects == _|_ || !list.Contains(components, "clair") {
-			_imageCheck: "\(name) pins capabilities.signer, which needs clair, projectRepositories and the pins capabilities.worker, repositories and projects (clusters.cue, pins/\(name).cue)"
+		if len(projectRepositories) == 0 || pins.capabilities.worker == _|_ || pins.capabilities.repositories == _|_ || pins.capabilities.projects == _|_ || !list.Contains(components, "clair") || !list.Contains(components, "kyverno") {
+			_imageCheck: "\(name) pins capabilities.signer, which needs clair, kyverno, projectRepositories and the pins capabilities.worker, repositories and projects (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -2859,7 +2862,10 @@ clusters: marina: {
 				containers: 8
 				cpu:        "4"
 				memory:     "10Gi"
-				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
+				// The last is the cluster's own Quay, where the images of a production
+				// project are. A Workload pulls with no login, so its repository there has
+				// to be public.
+				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/", "quay.marina.bank.internal/"]
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"

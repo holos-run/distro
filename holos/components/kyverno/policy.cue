@@ -195,8 +195,9 @@ PromotionPolicy: {
 	//     webhook fails closed with no pod to answer. Replicas stay at one
 	//     or more for everyone but system:masters.
 	//   - Kyverno's ConfigMap, whose webhooks namespaceSelector Kyverno
-	//     merges into every policy's webhook, and trusted+sync's Secret,
-	//     which the holos-controller writes.
+	//     merges into every policy's webhook, and the Secrets of trusted+sync
+	//     and of the production projects' images, which the holos-controller
+	//     writes.
 	//   - Every policies.kyverno.io object, the CRDs of the
 	//     ImageValidatingPolicy and the Application, the kyverno and argocd
 	//     namespaces, and the Applications argocd-apps and kyverno, whose
@@ -206,10 +207,12 @@ PromotionPolicy: {
 	// artifact; system:masters is break-glass (docs/bootstrap-and-break-
 	// glass.md, Lifting the webhook).
 	let KNS = Kyverno.namespace
+	let SyncLogin = "request.name == '\(Trusted)-sync'"
+	let Logins = [if Capabilities.signer.enabled {"(\(SyncLogin) || request.name.startsWith('\(Capabilities.signer.reader.prefix)'))"}, SyncLogin][0]
 	let Guarded = strings.Join([
 		"(request.resource.group == 'apps' && request.resource.resource == 'deployments' && request.namespace == '\(KNS)' && request.name == '\(Kyverno.admission)')",
 		"(request.resource.group == '' && request.resource.resource == 'configmaps' && request.namespace == '\(KNS)' && request.name == '\(Kyverno.release)')",
-		"(request.resource.group == '' && request.resource.resource == 'secrets' && request.namespace == '\(KNS)' && request.name == '\(Trusted)-sync')",
+		"(request.resource.group == '' && request.resource.resource == 'secrets' && request.namespace == '\(KNS)' && \(Logins))",
 		"(request.resource.group == '' && request.resource.resource == 'namespaces' && request.name in ['\(KNS)', '\(ArgoCD.namespace)'])",
 		"request.resource.group == 'policies.kyverno.io'",
 		"(request.resource.group == 'apiextensions.k8s.io' && request.name in ['imagevalidatingpolicies.policies.kyverno.io', 'applications.argoproj.io'])",

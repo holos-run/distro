@@ -203,12 +203,17 @@ of its user.
 The platform's own controllers go on: they make the pods, the databases and the
 certificates that the project's objects ask for.
 
+**An image without the platform's signature is refused for this way in too**, also for
+`kubectl debug` ([What the cluster refuses](production-images.md#what-the-cluster-refuses)).
+
 ## What is held
 
 | What | Held by |
 |---|---|
 | What people and the project's ServiceAccounts write | The policy `project-production` |
 | Argo CD makes no `Deployment` whose pods have no name. kagent and Coder make nothing that a person asks for on their own page | The policy `project-production-from-git` |
+| Each image is the project's own, by its digest | The policy `project-production-images` |
+| Each image has the platform's signature for the project | Kyverno's policy `project-production-images-<project>` |
 | Only Git asks for the mark and ends it, and only `capabilities-projects` sets it | The policy `project-production-mark` |
 | `capabilities-projects` changes nothing else of a namespace | The policy `project-production-marker` |
 | Each PostgreSQL server has its backup, and nobody in the project writes the login | The policies `project-backups` and `project-backups-login` |

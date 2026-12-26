@@ -777,6 +777,11 @@ webhook instead.
    kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
    ```
 
+   This lifts the check of the signatures of production's images too
+   (`production-images.md`, What the cluster refuses). While it is lifted, a
+   production project runs only images of its own registry by digest, signed
+   or not.
+
    The shape policy and the guard still hold: only trusted digests, only
    Kargo, Argo CD's sync of the root and `system:masters` change a platform
    `Application`, and only `system:masters` keeps Kyverno at zero.

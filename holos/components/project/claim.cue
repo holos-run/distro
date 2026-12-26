@@ -589,6 +589,14 @@ import (
 								namespace: Signer.namespace
 								name: (Signer.login.#Of & {project: NAME}).name
 							}]
+						}, {
+							// Kyverno reads the signature with this one.
+							name: Signer.reader.robot
+							role: "read"
+							secrets: [{
+								namespace: Signer.reader.namespace
+								name: (Signer.reader.#Of & {project: NAME}).name
+							}]
 						}]
 					}
 				}

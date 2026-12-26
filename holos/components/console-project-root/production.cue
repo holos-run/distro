@@ -23,9 +23,10 @@ _ProjectWriters: {
 		name:       "not-the-platform-team"
 		expression: "!request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(D.deleters))) || \(json.Marshal(list.Concat([[ClientExtra], D.extras]))).exists(k, k in request.userInfo.?extra.orValue({}))"
 	}
+	controllers: ["system:apiserver", "system:kube-controller-manager", "system:kube-scheduler"]
 	cluster: {
 		name:       "not-the-cluster"
-		expression: "!request.userInfo.username.startsWith('system:node:') && !(request.userInfo.username in ['system:apiserver', 'system:kube-controller-manager', 'system:kube-scheduler'])"
+		expression: "!request.userInfo.username.startsWith('system:node:') && !(request.userInfo.username in ['\(strings.Join(controllers, "', '"))'])"
 	}
 	// platform is the CEL of whether a ServiceAccount of the platform asks, Argo CD's
 	// too. Projects.reserved are the names that no project may take.

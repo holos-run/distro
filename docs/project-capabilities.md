@@ -134,7 +134,7 @@ everyone who writes one, a controller and Argo CD too.
 | Limit | What it holds |
 | --- | --- |
 | `workload.containers`, `cpu`, `memory` | the containers of one Workload, and their CPU and memory together, in its template too |
-| `workload.imagePrefixes` | the starts of the images that a Workload may run, or mount as a volume. With none, it runs none |
+| `workload.imagePrefixes` | the starts of the images that a Workload may run, or mount as a volume. With none, it runs none. The cluster's own Quay has to be here for a [production project](production-images.md). The image is pulled with no login, so its repository has to be public |
 | `database.size`, `searchIndex.size`, `cache.memory` | one object's storage or memory. A search index holds its storage in memory, and takes 4Gi more |
 | `bucketStore.size` | all the buckets of one project together. A write to a full store fails |
 | `temporalNamespace.retentionDays` | how long a `TemporalNamespace` may keep the history of a closed workflow, 30 days unless set |
