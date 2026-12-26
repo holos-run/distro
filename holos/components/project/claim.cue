@@ -577,6 +577,20 @@ import (
 							Projects.teams[ROLE] & {oidcGroup: Groups[ROLE].claim}
 						},
 					]
+					// The image signer reads the images of a production project and puts
+					// its signature beside each (Capabilities.signer). The login goes to
+					// the signer's namespace, whose grant takes it.
+					let Signer = Capabilities.signer
+					if Signer.projects[NAME] != _|_ {
+						robots: [{
+							name: Signer.robot
+							role: "write"
+							secrets: [{
+								namespace: Signer.namespace
+								name: (Signer.login.#Of & {project: NAME}).name
+							}]
+						}]
+					}
 				}
 			}
 		}

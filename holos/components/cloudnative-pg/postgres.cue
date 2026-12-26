@@ -9,7 +9,8 @@ package holos
 // No other kind of the group is handed over: not Pooler, whose pods take a
 // template and are not in the network rule of databases (ProjectCallers); nor
 // ImageCatalog, Backup, ScheduledBackup, or the backup plugin's ObjectStore,
-// which are the platform's. A project may read the last one, to name the one that it
+// which are the platform's: it backs up the servers of production projects
+// (project-backups.cue). A project may read the last one, to name the one that it
 // restores from. CloudNativePG's own role for editors has them all, and is bound
 // to nobody.
 //
@@ -91,7 +92,7 @@ Postgres: {
 			wal_sender_timeout:         "5s"
 		}
 
-		rules: "clusters.\(Postgres.group)":      Server
+		rules: "clusters.\(Postgres.group)": Server
 		rules: "databaseroles.\(Postgres.group)": Login
 
 		let SPEC = "dyn(object).spec"
@@ -100,6 +101,8 @@ Postgres: {
 		// A name that is the superuser's, PostgreSQL's or the operator's.
 		let Reserved = {of: string, out: "(\(of) in ['postgres', 'streaming_replica'] || \(of).startsWith('pg_') || \(of).startsWith('cnpg_'))"}
 
+		// Saves is whether the servers of production projects are backed up.
+		let Saves = Capabilities.backups.enabled
 		let Server = #KindRules & {
 			version: "v1"
 			required: ["spec.storage.size", "spec.externalClusters[].plugin.name", "spec.externalClusters[].plugin.parameters.barmanObjectName"]
@@ -118,6 +121,7 @@ Postgres: {
 				for F in ["database", "owner", "secret.name", "source", "recoveryTarget"] {"spec.bootstrap.recovery.\(F)"},
 				"spec.externalClusters[].name",
 				"spec.externalClusters[].plugin.parameters.serverName",
+				if Saves for F in ["barmanObjectName", "serverName"] {"spec.plugins[].parameters.\(F)"},
 				for F in ["dataDurability", "failoverQuorum", "maxStandbyNamesFromCluster", "method", "number"] {"spec.postgresql.synchronous.\(F)"},
 			]
 			keys: "spec.postgresql.parameters": parameters
@@ -126,6 +130,13 @@ Postgres: {
 				"spec.externalClusters[].plugin.name": [Backups.plugin]
 				"spec.externalClusters[].plugin.enabled": [true]
 				"spec.externalClusters[].plugin.isWALArchiver": [false]
+				// The platform adds it in production (project-backups.cue).
+				if Saves {
+					"spec.plugins[].name": [Backups.plugin]
+					"spec.plugins[].enabled": [true]
+					// The definition fills in false, which the check below refuses.
+					"spec.plugins[].isWALArchiver": [true, false]
+				}
 				// Without it a client may connect with no TLS. Each other line could
 				// let one in with no password, as the superuser too.
 				"spec.postgresql.pg_hba[]": ["hostnossl all all all reject"]
@@ -171,7 +182,10 @@ Postgres: {
 			// profile off a container (pkg/specs/pods.go).
 			annotations: "container.apparmor.security.beta.kubernetes.io": []
 			labels: "cnpg.io": []
+			// By this one the platform knows the server behind a Database.
+			labels: "kro.run": []
 			checks: [
+				if Saves {_ProjectBackups.check},
 				{
 					let New = "\(SPEC).?imageName.orValue('')"
 					expression: "\(New) == '\(image)' || (request.operation == 'UPDATE' && \(New) == \(OLD).?imageName.orValue(''))"
@@ -208,9 +222,10 @@ Postgres: {
 					message:    "take out the SQL that runs after the start: your app makes its schema as the owner of the database"
 				},
 			]
-			// The operator writes only the defaults of a new release, and the
-			// platform's kinds make their servers through KRO.
-			exempt: [KRO.username, operator]
+			// The operator writes only the defaults of a new release, the platform's
+			// kinds make their servers through KRO, and the program of the backups
+			// has a policy of its own.
+			exempt: [KRO.username, operator, if Saves {Capabilities.backups.user}]
 		}
 
 		let Login = #KindRules & {
@@ -264,7 +279,7 @@ Postgres: {
 			contact:      Offer.contact
 			resources:    Offer.resources
 			"rules":      RULES
-			exempt: [operator]
+			exempt: [operator, if Capabilities.backups.enabled {Capabilities.backups.user}]
 			makers: [KRO.username]
 		}
 
