@@ -105,7 +105,7 @@ Postgres: {
 		let Saves = Capabilities.backups.enabled
 		let Server = #KindRules & {
 			version: "v1"
-			required: ["spec.storage.size", "spec.externalClusters[].plugin.name", "spec.externalClusters[].plugin.parameters.barmanObjectName"]
+			required: ["spec.storage.size", "spec.externalClusters[].plugin.name", "spec.externalClusters[].plugin.parameters.barmanObjectName", "spec.externalClusters[].plugin.parameters.serverName"]
 			allowed: [
 				"spec.description",
 				"spec.enablePDB",
@@ -120,7 +120,6 @@ Postgres: {
 				// One from a backup.
 				for F in ["database", "owner", "secret.name", "source", "recoveryTarget"] {"spec.bootstrap.recovery.\(F)"},
 				"spec.externalClusters[].name",
-				"spec.externalClusters[].plugin.parameters.serverName",
 				if Saves for F in ["barmanObjectName", "serverName"] {"spec.plugins[].parameters.\(F)"},
 				for F in ["dataDurability", "failoverQuorum", "maxStandbyNamesFromCluster", "method", "number"] {"spec.postgresql.synchronous.\(F)"},
 			]
@@ -212,6 +211,13 @@ Postgres: {
 					let Source = "\(SPEC).?bootstrap.?recovery.?source.orValue('')"
 					expression: "\(SPEC).?bootstrap.?recovery.hasValue() ? (size(\(From)) == 1 && \(Source) != '' && \(From)[0].name == \(Source)) : size(\(From)) == 0"
 					message:    "spec.externalClusters is for a restore alone: one entry, which spec.bootstrap.recovery.source names"
+				},
+				if Saves {_ProjectBackups.known},
+				if Saves {_ProjectBackups.reached},
+				{
+					let Moment = "string(\(SPEC).?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue(''))"
+					expression: "\(Moment) == '' || \(Moment).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$')"
+					message:    "write spec.bootstrap.recovery.recoveryTarget.targetTime with its zone, such as 2026-12-24T09:30:00Z or 2026-12-24T01:30:00-08:00: without one it counts as UTC"
 				},
 				{
 					expression: "!\(SPEC).?managed.hasValue()"

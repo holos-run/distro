@@ -1453,6 +1453,18 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_refusedCalls: "\(name) offers refused-calls but not \(C), which it needs (providers.holosAPI.capabilities, clusters.cue)"
 	}
 
+	// The capability postgres-restore says how to use the backups of the projects that have
+	// postgres, so the same projects have it (postgres.cue).
+	_postgresRestore: "offers postgres-restore exactly beside postgres with backups, to the same projects"
+	let RESTORE = providers.holosAPI.capabilities["postgres-restore"]
+	let POSTGRES = providers.holosAPI.capabilities["postgres"]
+	if (RESTORE != _|_) != ([if POSTGRES != _|_ {pins.capabilities.backups != _|_}, false][0]) {
+		_postgresRestore: "\(name) offers postgres-restore, or postgres with pins.capabilities.backups, but not both (providers.holosAPI.capabilities, clusters.cue)"
+	}
+	if RESTORE != _|_ if POSTGRES != _|_ if RESTORE.access != POSTGRES.access || [if RESTORE.access == "Limited" {strings.Join(RESTORE.projects, " ")}, ""][0] != [if POSTGRES.access == "Limited" {strings.Join(POSTGRES.projects, " ")}, ""][0] {
+		_postgresRestore: "\(name) offers postgres and postgres-restore to different projects (providers.holosAPI.capabilities, clusters.cue)"
+	}
+
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
 	// the platform's own alerts go (Monitoring, components/monitoring.cue).
 	// metrics and alerts have an effect only on a cluster that names
@@ -2758,6 +2770,12 @@ clusters: marina: {
 	// the projects that it is tried in until it is open to every one. static-site-testing
 	// is a project of the console, whose owner raises its limits there.
 	providers: holosAPI: capabilities: postgres: _Postgres & {
+		access: "Limited"
+		projects: ["capability-lab", "static-site-testing"]
+		contact: "the platform team"
+	}
+	// How a project restores one from its backups, for the same projects.
+	providers: holosAPI: capabilities: "postgres-restore": _PostgresRestore & {
 		access: "Limited"
 		projects: ["capability-lab", "static-site-testing"]
 		contact: "the platform team"

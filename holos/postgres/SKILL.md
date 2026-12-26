@@ -151,30 +151,18 @@ Wait until `status.applied` is `true`: before that an app gets `password authent
 ## Backups and restore
 
 In a project whose namespace has the label `holos.run/production: "true"`, the platform backs up each
-`Cluster`. Do not write `spec.plugins`. It can go back to any moment of the last 30 days, except the last 5 minutes. How it
-stands is in the `ObjectStore` `my-db-backup`, or `my-db-gone-…` for 30 days after the server is deleted:
+`Cluster`. Do not write `spec.plugins`. It can go back to any moment of the last 30 days, except the last 5 minutes, also for 30 days after
+the server is deleted.
 
-- `.status.serverRecoveryWindow`: the first moment, and the last full copy.
-- The annotation `holos.run/backup-latest`: the last moment for `targetTime`. With none, leave out `recoveryTarget`.
-- `holos.run/backup-until`: when those of a deleted server end.
+**To bring data back, read the instructions of the capability `postgres-restore`.** They have the steps for a dropped table, deleted rows
+and a server that is gone. Do not delete the server first. How the backups stand:
 
-A restore makes a new server beside the old one, through Git. Then point the app at it:
-
-```yaml
-spec:
-  # instances, enablePDB, storage
-  bootstrap:
-    recovery:
-      source: old
-      database: app
-      owner: app
-      recoveryTarget: {targetTime: "2026-12-24T09:30:00Z"}
-  externalClusters:
-    - name: old
-      plugin:
-        name: barman-cloud.cloudnative-pg.io
-        parameters: {barmanObjectName: my-db-backup, serverName: my-db}
+```bash
+kubectl -n my-project get objectstores.barmancloud.cnpg.io -o yaml
 ```
+
+- `.status.serverRecoveryWindow`: the first moment that a restore can name, and the last full copy.
+- The annotation `holos.run/backup-latest`: the last moment. `holos.run/backup-until`: when those of a deleted server end.
 
 Never write or delete the Secret `postgres-backups`. A `Database` has no backups.
 

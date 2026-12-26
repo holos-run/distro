@@ -157,10 +157,17 @@ the platform team gets its own:
 They look at what is in the bucket, so they also fire when the copies were deleted there. A
 server that you stopped with `cnpg.io/hibernation` and that has a copy gives none.
 
-**To restore**, add a second `Cluster` to Git that names that store, and point the app at it.
-The project's quota keeps room for it. The instructions of the capability `postgres` have
-the YAML (`holos/postgres/SKILL.md`). For a server that is deleted, name the store
-`<name>-gone-<…>`. Its annotation `holos.run/backup-until` says when it ends.
+**To restore**, add a second `Cluster` to Git that names that store and a moment, look at the
+data, and then copy back what is missing or point the app at the new server. The project's
+quota keeps room for one restore. The steps are the instructions of the capability
+`postgres-restore` (`holos/postgres-restore/SKILL.md`), for a person and for an agent. For a
+server that is deleted, name the store `<name>-gone-<…>`. Its annotation
+`holos.run/backup-until` says when it ends. A restore is refused when the project has no such
+store, when the store has the backups of another server, and when the moment is before `FIRST`.
+
+**To look at the data of a server**, forward its port with `kubectl` and sign in with the login
+in its Secret. Owners and editors can, and viewers cannot. This is the one way in production,
+where `exec` is refused.
 
 **The last 5 minutes can be missing.** A server sends its log when a file of it is full, and
 at least every 5 minutes while something is written. What was written after the last file
@@ -252,7 +259,9 @@ hand, add it to `ByHand` there. When you mark a kind for git, add it to
 `Production.kinds` (`holos/components/production.cue`) and to `Capabilities.signer.fields`
 (`holos/components/image-signer.cue`) too. The render fails until you do.
 
-**What the rules do not hold.** An owner can still release a project in the console,
+**What the rules do not hold.** They hold objects, and not what is in a database. Who can read
+the login of one, an owner or an editor, can also write its data over a forwarded port, and no
+pull request shows it. An owner can still release a project in the console,
 which ends the sync, and can turn a capability on or raise a limit there. None of them
 changes an object that Git has. When the hold of a released project ends, the platform
 deletes it, with everything in it.

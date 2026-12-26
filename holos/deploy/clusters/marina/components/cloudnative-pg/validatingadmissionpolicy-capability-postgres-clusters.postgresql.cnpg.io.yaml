@@ -67,13 +67,7 @@ spec:
       !(k in ["name"])).map(k, ''spec.bootstrap.recovery.secret.'' + k).join('', '')),
       ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1, optional.of(e1).orValue({}).filter(k,
       !(k in ["name","plugin"])).map(k, ''spec.externalClusters[].'' + k).join('',
-      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1,
-      e1[?''plugin''].orValue({}).filter(k, !(k in ["parameters","name","enabled","isWALArchiver"])).map(k,
-      ''spec.externalClusters[].plugin.'' + k).join('', '')).filter(s, s != '''')].map(l,
-      size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1,
-      e1[?''plugin''][?''parameters''].orValue({}).filter(k, !(k in ["serverName","barmanObjectName"])).map(k,
-      ''spec.externalClusters[].plugin.parameters.'' + k).join('', '')).filter(s,
-      s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1,
+      '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1,
       optional.of(e1).orValue({}).filter(k, !(k in ["parameters","name","enabled","isWALArchiver"])).map(k,
       ''spec.plugins[].'' + k).join('', '')).filter(s, s != '''')].map(l, size(l)
       == 0 ? '''' : l[0])[0]), ([dyn(object)[?''spec''][?''plugins''].orValue([]).map(e1,
@@ -85,7 +79,13 @@ spec:
       !(k in ["dataDurability","failoverQuorum","maxStandbyNamesFromCluster","method","number"])).map(k,
       ''spec.postgresql.synchronous.'' + k).join('', '')), (dyn(object)[?''spec''][?''storage''].orValue({}).filter(k,
       !(k in ["size","resizeInUseVolumes"])).map(k, ''spec.storage.'' + k).join('',
-      '')), (dyn(object)[?''spec''][?''affinity''].orValue({}).filter(k, !(k in ["podAntiAffinityType"])).map(k,
+      '')), ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1, e1[?''plugin''].orValue({}).filter(k,
+      !(k in ["name","parameters","enabled","isWALArchiver"])).map(k, ''spec.externalClusters[].plugin.''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      ([dyn(object)[?''spec''][?''externalClusters''].orValue([]).map(e1, e1[?''plugin''][?''parameters''].orValue({}).filter(k,
+      !(k in ["barmanObjectName","serverName"])).map(k, ''spec.externalClusters[].plugin.parameters.''
+      + k).join('', '')).filter(s, s != '''')].map(l, size(l) == 0 ? '''' : l[0])[0]),
+      (dyn(object)[?''spec''][?''affinity''].orValue({}).filter(k, !(k in ["podAntiAffinityType"])).map(k,
       ''spec.affinity.'' + k).join('', '')), (dyn(object)[?''spec''][?''monitoring''].orValue({}).filter(k,
       !(k in ["customQueriesConfigMap","disableDefaultQueries","enablePodMonitor"])).map(k,
       ''spec.monitoring.'' + k).join('', '')), ([dyn(object)[?''spec''][?''monitoring''][?''customQueriesConfigMap''].orValue([]).map(e1,
@@ -116,6 +116,8 @@ spec:
       is required''), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
       e1[?''plugin''][?''parameters''][?''barmanObjectName''].hasValue()) ? '''' :
       ''spec.externalClusters[].plugin.parameters.barmanObjectName is required''),
+      (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1, e1[?''plugin''][?''parameters''][?''serverName''].hasValue())
+      ? '''' : ''spec.externalClusters[].plugin.parameters.serverName is required''),
       ((!dyn(object)[?''spec''][?''logLevel''].hasValue() || dyn(object)[?''spec''][?''logLevel''].value()
       in ["error","warning","info","debug"]) ? '''' : "spec.logLevel may only be one
       of: error, warning, info, debug"), (dyn(object)[?''spec''][?''externalClusters''].orValue([]).all(e1,
@@ -295,8 +297,34 @@ spec:
       && dyn(object).spec.?externalClusters.orValue([])[0].name == dyn(object).spec.?bootstrap.?recovery.?source.orValue(''''))
       : size(dyn(object).spec.?externalClusters.orValue([])) == 0) ? '''' : "spec.externalClusters
       is for a restore alone: one entry, which spec.bootstrap.recovery.source names"),
-      ((!dyn(object).spec.?managed.hasValue()) ? '''' : "take out spec.managed: write
-      a DatabaseRole for each login"), ((!dyn(object).spec.?bootstrap.?initdb.orValue({}).exists(k,
+      ((request.operation != ''CREATE'' || !dyn(object).spec.?bootstrap.?recovery.hasValue()
+      || (dyn(object).spec.?externalClusters.orValue([]).map(e, string(e.?plugin.?parameters[?''barmanObjectName''].orValue('''')))
+      + [''''])[0] == '''' || string(dyn(object).metadata.?annotations[?''holos.run/restore-from''].orValue('''')).startsWith((dyn(object).spec.?externalClusters.orValue([]).map(e,
+      string(e.?plugin.?parameters[?''barmanObjectName''].orValue(''''))) + [''''])[0]
+      + '' '')) ? '''' : (''the project '' + request.namespace + '' has no store ''
+      + (dyn(object).spec.?externalClusters.orValue([]).map(e, string(e.?plugin.?parameters[?''barmanObjectName''].orValue('''')))
+      + [''''])[0] + '' with the backups of the server '' + (dyn(object).spec.?externalClusters.orValue([]).map(e,
+      string(e.?plugin.?parameters[?''serverName''].orValue(''''))) + [''''])[0] +
+      ''. For a server main, the entry of spec.externalClusters is {name: old, plugin:
+      {name: barman-cloud.cloudnative-pg.io, parameters: {barmanObjectName: main-backup,
+      serverName: main}}}. Once the server is deleted, its store is main-gone-<8 characters>.
+      List the stores with: kubectl -n '' + request.namespace + '' get objectstores.barmancloud.cnpg.io'')),
+      ((request.operation != ''CREATE'' || !dyn(object).spec.?bootstrap.?recovery.hasValue()
+      || !string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue('''')).matches(''^[0-9-]{10}T[0-9:]{8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'')
+      || size(string(dyn(object).metadata.?annotations[?''holos.run/restore-from''].orValue('''')).split(''
+      '')) != 2 || string(dyn(object).metadata.?annotations[?''holos.run/restore-from''].orValue('''')).split(''
+      '')[1] == '''' || timestamp(string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue('''')))
+      >= timestamp(string(dyn(object).metadata.?annotations[?''holos.run/restore-from''].orValue('''')).split(''
+      '')[1])) ? '''' : (''the store '' + (dyn(object).spec.?externalClusters.orValue([]).map(e,
+      string(e.?plugin.?parameters[?''barmanObjectName''].orValue(''''))) + [''''])[0]
+      + '' goes back to '' + string(dyn(object).metadata.?annotations[?''holos.run/restore-from''].orValue('''')).split(''
+      '')[1] + '' and not to '' + string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue(''''))
+      + '', which is spec.bootstrap.recovery.recoveryTarget.targetTime'')), ((string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue(''''))
+      == '''' || string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue('''')).matches(''^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$''))
+      ? '''' : "write spec.bootstrap.recovery.recoveryTarget.targetTime with its zone,
+      such as 2026-12-24T09:30:00Z or 2026-12-24T01:30:00-08:00: without one it counts
+      as UTC"), ((!dyn(object).spec.?managed.hasValue()) ? '''' : "take out spec.managed:
+      write a DatabaseRole for each login"), ((!dyn(object).spec.?bootstrap.?initdb.orValue({}).exists(k,
       k.startsWith(''postInit''))) ? '''' : "take out the SQL that runs after the
       start: your app makes its schema as the owner of the database")].filter(s, s
       != '''').join(''; '')'

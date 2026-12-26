@@ -90,8 +90,14 @@ func TestPostgres(t *testing.T) {
 				sp["bootstrap"] = decode(`{"initdb":{"database":"app","encoding":"UTF8","localeCType":"C","localeCollate":"C","owner":"app"}}`)
 			}
 		}
-		return map[string]any{"apiVersion": "postgresql.cnpg.io/v1", "kind": kind,
+		o := map[string]any{"apiVersion": "postgresql.cnpg.io/v1", "kind": kind,
 			"metadata": map[string]any{"name": name, "namespace": "acme"}, "spec": sp}
+		if strings.Contains(spec, `"recovery"`) {
+			// What the policy project-backups-restore writes for a store of the project
+			// (TestProjectBackups).
+			setAnnotation(o, "holos.run/restore-from", "my-store ")
+		}
+		return o
 	}
 	as := func(user string) identity { return identity{user: user, groups: []string{"system:authenticated"}} }
 	ann, argoCD, kro := as("oidc:ann@example.com"), as(asArgoCD.user), as(asKRO.user)
@@ -199,6 +205,8 @@ func TestPostgres(t *testing.T) {
 		{"a restore from a store of its own words", "Cluster", restore(`"barmanObjectStore":{"destinationPath":"s3://a"}`), "a project may not set spec.externalClusters[].barmanObjectStore"},
 		{"a restore with another plugin", "Cluster", restore(strings.Replace(store, "barman-cloud.", "a.", 1)), "spec.externalClusters[].plugin.name may only be barman-cloud.cloudnative-pg.io"},
 		{"a restore with an image", "Cluster", restore(strings.Replace(store, `"serverName"`, `"sidecarImage":"example.com/a","serverName"`, 1)), "a project may not set spec.externalClusters[].plugin.parameters.sidecarImage"},
+		{"a restore from no server", "Cluster", restore(strings.Replace(store, `,"serverName":"my-db"`, "", 1)), "spec.externalClusters[].plugin.parameters.serverName is required"},
+		{"a restore from a store that the project has not", "Cluster", restore(strings.Replace(store, "my-store", "a-store", 1)), "the project acme has no store a-store with the backups of the server my-db"},
 		{"a restore that writes to the store", "Cluster", restore(strings.Replace(store, `"parameters"`, `"isWALArchiver":true,"parameters"`, 1)), "spec.externalClusters[].plugin.isWALArchiver may only be false"},
 
 		{"a login that writes data", "DatabaseRole", role(`,"inRoles":["pg_read_all_data","pg_write_all_data"],"passwordSecret":{"name":"a"},"connectionLimit":5,"validUntil":"2030-01-01T00:00:00Z","databaseRoleReclaimPolicy":"delete"`), ""},

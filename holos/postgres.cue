@@ -45,3 +45,18 @@ _Postgres: {
 		]
 	}]
 }
+
+// _PostgresRestore is what the capability postgres-restore is: how a project brings
+// its data back from the backups of _Postgres. It is words alone, and an entry of its own since
+// the instructions of one capability have a limit, and since a program reads both the
+// same way, over the connector too. A cluster offers it to the projects that have postgres, and
+// only where it backs up the servers of production projects (#Cluster._postgresRestore). What
+// admission refuses of a restore is in components/cloudnative-pg/project-backups.cue: change
+// the instructions with it.
+_PostgresRestore: {
+	displayName: "Restore a Postgres"
+	description: "Bring back a dropped table, deleted rows or a deleted server of a production project, from the backups of its PostgreSQL servers."
+	category:    "data"
+
+	instructions: _ @embed(file=postgres-restore/SKILL.md, type=text)
+}

@@ -139,6 +139,7 @@ func TestLogsRefused(t *testing.T) {
 		{"no pin of the reader", "sets no pins.telemetryReader", `(?s)\n\ttelemetryReader: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
 		{"the refused calls with no access rules", "offers refused-calls but not access-rules", `(?s)\n\tproviders: holosAPI: capabilities: "access-rules": _AccessRules & \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
+		{"the restore with no offer", "offers postgres-restore, or postgres with pins.capabilities.backups, but not both", `(?s)\n\tproviders: holosAPI: capabilities: "postgres-restore": _PostgresRestore & \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
 		{"no pin of the collector", "sets no pins.openTelemetryCollector", `(?s)\n\topenTelemetryCollector: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

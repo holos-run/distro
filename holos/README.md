@@ -3547,6 +3547,14 @@ at what is in the bucket, and not at what the server says, for all but the log's
 | `ProjectBackupLookFailed` | The program failed for 30 minutes to look after a project, such as when it cannot read the bucket. Its log says why |
 | `ProjectBackupsDown` | The program is down, and then none of the others can fire |
 
+**A project restores by itself**, with the instructions of the capability `postgres-restore`
+(`postgres.cue`, `postgres-restore/SKILL.md`), which a cluster offers to the projects that have
+`postgres`. The policy `project-backups-restore` notes in a new `Cluster` which store of the
+project it reads, in the annotation `holos.run/restore-from`, and the rules of the kind refuse
+one without that note. So a store that the project does not have, the wrong server and a moment
+before the first one are refused at once. CloudNativePG alone says nothing of a store that is
+not there.
+
 **Bring back what a project deleted.** The bucket keeps each deleted file for `versionDays`.
 The bucket and the server's own folder in it are in the server's `ObjectStore`, as
 `s3://<bucket>/<uid>/`. Use the root user of the store, in a pod beside it, and never a

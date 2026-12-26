@@ -11,6 +11,10 @@ import (
 //   - project-backups puts the plugin into each Cluster of a production project, and
 //     takes it away once the project is not production. The rules of what a project
 //     may write (Postgres.rules) hold the result, so nobody takes it away.
+//   - project-backups-restore writes in a new Cluster that restores which store of the
+//     project it reads, with the first moment that the store has. A rule of admission
+//     reads one other object at a time and cannot look for one, so this policy goes over the
+//     stores, and the rules refuse a Cluster in which it wrote nothing.
 //   - project-backups-login keeps everyone but the program from the login.
 //   - capabilities-backups holds the program to projects, and to the plugin and its own
 //     annotations in a Cluster.
@@ -32,6 +36,29 @@ _ProjectBackups: {
 	check: {
 		expression: "size(\(Now)) == 0 ? !(\(PRODUCTION)) || (request.operation == 'UPDATE' && size(\(Before)) == 0) : \(PRODUCTION) && size(\(Now)) == 1 && \(Now)[0].?isWALArchiver.orValue(false) && \(Now)[0].?parameters.orValue({}) == {'barmanObjectName': string(dyn(object).metadata.name) + '\(B.storeSuffix)', 'serverName': string(dyn(object).metadata.name)}"
 		message:    "spec.plugins is the platform's: it adds the backup in a production project, where a Cluster needs metadata.name and not generateName. Take spec.plugins out"
+	}
+
+	// known and reached are for a new Cluster that restores: the project has the store
+	// that it names, with the backups of the server that it names, and the store goes back
+	// to the moment. Without them CloudNativePG says nothing of a store that is not there,
+	// and tries for ever with the others. Who writes the annotation by hand only misses
+	// the refusal, since the plugin looks for the store in the project alone.
+	let FROM = "holos.run/restore-from"
+	let New = "request.operation != 'CREATE' || !dyn(object).spec.?bootstrap.?recovery.hasValue()"
+	let Found = "string(dyn(object).metadata.?annotations[?'\(FROM)'].orValue(''))"
+	let Of = {key: string, out: "dyn(object).spec.?externalClusters.orValue([]).map(e, string(e.?plugin.?parameters[?'\(key)'].orValue('')))"}
+	let Store = "(\((Of & {key: "barmanObjectName"}).out) + [''])[0]"
+	let Moment = "string(dyn(object).spec.?bootstrap.?recovery.?recoveryTarget.?targetTime.orValue(''))"
+	known: {
+		expression: "\(New) || \(Store) == '' || \(Found).startsWith(\(Store) + ' ')"
+		message:    "the project has no such backups: barmanObjectName is one of the project's own stores, and serverName the server whose backups it has"
+		says:       "'the project ' + request.namespace + ' has no store ' + \(Store) + ' with the backups of the server ' + (\((Of & {key: "serverName"}).out) + [''])[0] + '. For a server main, the entry of spec.externalClusters is {name: old, plugin: {name: \(Backups.plugin), parameters: {barmanObjectName: main\(B.storeSuffix), serverName: main}}}. Once the server is deleted, its store is main-gone-<8 characters>. List the stores with: kubectl -n ' + request.namespace + ' get objectstores.barmancloud.cnpg.io'"
+	}
+	reached: {
+		let First = "\(Found).split(' ')"
+		expression: "\(New) || !\(Moment).matches('^[0-9-]{10}T[0-9:]{8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$') || size(\(First)) != 2 || \(First)[1] == '' || timestamp(\(Moment)) >= timestamp(\(First)[1])"
+		message:    "the store does not go back to targetTime"
+		says:       "'the store ' + \(Store) + ' goes back to ' + \(First)[1] + ' and not to ' + \(Moment) + ', which is spec.bootstrap.recovery.recoveryTarget.targetTime'"
 	}
 
 	resources: {...}
@@ -84,6 +111,48 @@ _ProjectBackups: {
 			MutatingAdmissionPolicyBinding: "project-backups": {
 				metadata: annotations: WAVE
 				spec: policyName: "project-backups"
+			}
+
+			MutatingAdmissionPolicy: "project-backups-restore": {
+				metadata: annotations: WAVE
+				spec: {
+					failurePolicy:      "Fail"
+					reinvocationPolicy: "Never"
+					paramKind: {apiVersion: "barmancloud.cnpg.io/v1", kind: "ObjectStore"}
+					matchConstraints: {
+						namespaceSelector: Projects
+						matchPolicy:       "Equivalent"
+						resourceRules: [{
+							apiGroups: [Postgres.group]
+							apiVersions: ["v1"]
+							operations: ["CREATE"]
+							"resources": ["clusters"]
+							scope: "Namespaced"
+						}]
+					}
+					matchConditions: [{
+						name:       "restores"
+						expression: "object.spec.?bootstrap.?recovery.hasValue() && object.spec.?externalClusters.orValue([]).size() == 1"
+					}]
+					variables: [
+						{name: "entry", expression: "object.spec.externalClusters[0].?plugin.?parameters.orValue({})"},
+						{name: "server", expression: "variables.entry[?'serverName'].orValue('')"},
+						{name: "named", expression: "variables.entry[?'barmanObjectName'].orValue('') == params.metadata.name && variables.server != '' && params.metadata.?annotations[?'\(B.annotation)-server'].orValue('') == variables.server"},
+						{name: "first", expression: "params.?status.?serverRecoveryWindow[?variables.server].?firstRecoverabilityPoint.orValue('')"},
+					]
+					mutations: [{
+						patchType: "ApplyConfiguration"
+						applyConfiguration: expression: "variables.named ? Object{metadata: Object.metadata{annotations: {'\(FROM)': params.metadata.name + ' ' + string(variables.first)}}} : Object{}"
+					}]
+				}
+			}
+			// Without a namespace, the stores are those of the Cluster's own.
+			MutatingAdmissionPolicyBinding: "project-backups-restore": {
+				metadata: annotations: WAVE
+				spec: {
+					policyName: "project-backups-restore"
+					paramRef: {selector: {}, parameterNotFoundAction: "Allow"}
+				}
 			}
 
 			let Policies = {

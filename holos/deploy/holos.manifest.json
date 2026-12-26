@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5034961ec607ed3f1317bd1c6ec883eaaae95ab9239c48e3eb14d75b1825529c",
+  "tree": "df54bbf24243dcc368e4a3270ec62d097f3b0fb2917acc48a31f9c6e95ce1442",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9780,9 +9780,25 @@
       "task": "marina:cloudnative-pg:slice"
     },
     {
+      "path": "clusters/marina/components/cloudnative-pg/mutatingadmissionpolicy-project-backups-restore.yaml",
+      "digest": {
+        "sha256": "bb6347ce94271cbd5e6d27287125af03db64e53c447ce441a80a57489dfa32f0"
+      },
+      "component": "marina:cloudnative-pg",
+      "task": "marina:cloudnative-pg:slice"
+    },
+    {
       "path": "clusters/marina/components/cloudnative-pg/mutatingadmissionpolicy-project-backups.yaml",
       "digest": {
         "sha256": "36451143807c2c45496a68d51ac1afefd0986460e30ab5d111f45da65c3a045e"
+      },
+      "component": "marina:cloudnative-pg",
+      "task": "marina:cloudnative-pg:slice"
+    },
+    {
+      "path": "clusters/marina/components/cloudnative-pg/mutatingadmissionpolicybinding-project-backups-restore.yaml",
+      "digest": {
+        "sha256": "05d5de3eceda31cee741b390bea0ef5452bd51c03bbcc0d2cbbbb74ea4c6a245"
       },
       "component": "marina:cloudnative-pg",
       "task": "marina:cloudnative-pg:slice"
@@ -9854,7 +9870,7 @@
     {
       "path": "clusters/marina/components/cloudnative-pg/validatingadmissionpolicy-capability-postgres-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "9cbab9d7352be3f7838a872718733c4e14c73dd8e67a28644266e692a5ae2ddf"
+        "sha256": "e9026d3b2c545c9c6659c4002bbfe6518a2819716ffe927312150be730ee83ab"
       },
       "component": "marina:cloudnative-pg",
       "task": "marina:cloudnative-pg:slice"
