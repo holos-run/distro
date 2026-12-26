@@ -255,7 +255,7 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete RoleBindings | `<project>-owners`, `<project>-editors`, `<project>-viewers` on a cluster that pins `holosAuthenticator.viewers`, `<project>-owners-holos-api`, `<project>-editors-holos-api` and `<project>-viewers-holos-api` in the project's namespace; and, once that namespace is labelled as released, each one there with a subject that is not a ServiceAccount of the namespace itself |
 | Delete ClusterRoles | `project-root-<project>-writes-identity` |
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
-| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts` and `console.holos.run/enabled-capabilities-revision` |
+| Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities`, `holos.run/approved-hosts`, `holos.run/stops`, `holos.run/model-shares`, `console.holos.run/enabled-capabilities-revision` and `console.holos.run/stops-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
@@ -684,6 +684,53 @@ kubectl -n holos-broker logs statefulset/holos-broker | grep project_limit
 | `reason` | why a refused one is refused |
 
 This needs holos-broker 0.30.0 or later, and a console that sends the limits.
+
+## What is stopped
+
+An owner of a project, or your platform team, stops one agent, one app or everything in
+a project in the console. The broker writes the stops to the root as `spec.stops`, and
+KRO writes them to the project's namespace as the annotation `holos.run/stops`. For a
+project claimed in Git the broker writes the annotation itself. The policy
+`holos-broker-enabled-capabilities` lets nobody else change it. The ConfigMap
+`holos-stops` in the broker's namespace has what your team stopped in Git.
+[Stops](stops.md) says how to stop something, what a stop does and what the logs have.
+
+This needs holos-broker 0.32.0 or later, and a console that sends stops.
+
+## The shares of a model budget
+
+Your platform team sets what a project may spend on models in a day. An owner of the
+project holds an app or an agent to a share of it. The broker writes the shares to the
+root as `spec.modelShares`, and KRO writes them to the project's namespace as the
+annotation `holos.run/model-shares`, each as a kind, a name and dollars for a day, such as
+`Agent/helper/2.50`. For a project claimed in Git the broker writes the annotation itself.
+The policy `holos-broker-enabled-capabilities` lets nobody else change it.
+
+```bash
+kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/model-shares}'
+```
+
+A share does not change the budget, which is in Git, and it cannot give a project more than
+that. [Models through a gateway](project-capabilities.md#models-through-a-gateway) says how
+the two hold a call.
+
+The broker's log has a line for each share that is set, removed or refused:
+
+```bash
+kubectl -n holos-broker logs statefulset/holos-broker | grep model_share
+```
+
+| Field | What it has |
+|---|---|
+| `event.name` | `model_share.set`, `model_share.removed` or `model_share.refused` |
+| `holos.project` | the project |
+| `client.service.kind`, `client.service.name` | the app or the agent |
+| `holos.model_share.from`, `holos.model_share.to` | the share before, and the one asked for, in dollars |
+| `holos.approver` | the ID in the console of the owner who set it, never their email |
+| `reason` | why a refused one is refused |
+
+This needs holos-broker 0.33.0 or later, a cluster that names the component `model-budgets`,
+and a console that sends the shares.
 
 ## What a release does
 

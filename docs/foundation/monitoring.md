@@ -53,7 +53,7 @@ moves to another machine when it wakes, leaves its log behind in one place. Each
 line is marked with the project and the app that wrote it, and an app cannot
 mark a line as another project's.
 
-A project's owners and editors read the logs of their own project with one
+The people of a project read the logs of their own project with one
 `kubectl` command, also those of an app that no longer runs. Kubernetes decides
 who may, by their role in the project, and nobody sees another project's lines.
 
@@ -74,8 +74,7 @@ its logs.
 Each project also has dashboards in the browser, with nothing to set up. One shows an
 app: its requests, its memory and CPU, its use of a model and its logs. Another shows the
 whole project, with its limits and its alerts. Everyone in the project may open them,
-also a viewer, who has no other way to the metrics. The logs stay for owners and
-editors. A team adds dashboards of its own as objects in Kubernetes, from Git if it
+also a viewer, who sees the logs too. A team adds dashboards of its own as objects in Kubernetes, from Git if it
 likes. The platform team has a dashboard of the cluster.
 
 Every project has alerts from the start, for an app that crashes or cannot start, and adds

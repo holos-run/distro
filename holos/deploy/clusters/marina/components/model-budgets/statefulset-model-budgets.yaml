@@ -29,7 +29,7 @@ spec:
                   env:
                     - name: GOMEMLIMIT
                       value: 50MiB
-                  image: quay.marina.bank.internal/capabilities/model-budgets:f4b85be@sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1
+                  image: quay.marina.bank.internal/capabilities/model-budgets:a51858b@sha256:d2f2e25ebf0c14505ba5d84420ed20e62e306dc80172f50e1a115de49de1e58a
                   livenessProbe:
                     httpGet:
                         path: /healthz
@@ -175,7 +175,7 @@ spec:
             serviceAccountName: model-budgets
             volumes:
                 - configMap:
-                    name: model-budgets
+                    name: model-budgets-written
                   name: budgets
     volumeClaimTemplates:
         - apiVersion: v1
