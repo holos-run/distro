@@ -42,8 +42,8 @@ import (
 //   - on Namespaces, patch, which namespaceLabel holds to the one label key
 //     adoptLabel, and refuses on the namespaces the platform keeps, and to
 //     the annotations of what the owners of a project claimed in Git
-//     enabled and approved (ProjectRoot.enabledCapabilities and
-//     approvedHosts) of what is stopped in it (Stops) and of the shares of
+//     enabled and approved (ProjectRoot.enabledCapabilities,
+//     approvedHosts and approvedPaths), of what is stopped in it (Stops) and of the shares of
 //     its model budget (ModelShares), on that project's namespace;
 //   - on the ResourceQuotas of the platform's name, which each project has,
 //     read (limits);
@@ -150,6 +150,9 @@ HolosBroker: {
 		}
 		if hostLists.enabled {
 			HOLOS_BROKER_HOST_LISTS_FILE: hostLists.file
+		}
+		if pathLists.enabled {
+			HOLOS_BROKER_PATH_LISTS_FILE: pathLists.file
 		}
 		if limits.enabled {
 			HOLOS_BROKER_LIMITS_FILE: limits.file
@@ -325,6 +328,24 @@ HolosBroker: {
 		dir:     "/etc/holos-broker/host-lists"
 		file:    "\(dir)/\(key)"
 		lists:   OutsideHosts.owners
+	}
+
+	// pathLists are the paths of the apps that no owner of a project can open to
+	// programs, and the issuers whose tokens a path may take
+	// (Capabilities.programPaths), which the broker, from 0.34.0, reads before it
+	// takes an owner's approval of a path (the Temporal_And_Events planning project,
+	// an-owner-opens-an-app-to-programs). The gate of the workloads reads the same
+	// lists. The render writes them to the ConfigMap name, as it does hostLists.
+	pathLists: {
+		let V = strings.Split(version, ".")
+		enabled: Capabilities.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 34)
+		name:    "holos-broker-path-lists"
+		key:     "paths.json"
+		dir:     "/etc/holos-broker/path-lists"
+		file:    "\(dir)/\(key)"
+		if enabled {
+			lists: Capabilities.programPaths
+		}
 	}
 
 	// limits are the default of each limit of a project and the maximum that its

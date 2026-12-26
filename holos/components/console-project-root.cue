@@ -389,6 +389,24 @@ ProjectRoot: {
 		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$"
 	}
 
+	// approvedPaths are the paths of its apps that the project's owners opened to
+	// programs (the Temporal_And_Events planning project,
+	// an-owner-opens-an-app-to-programs), on a cluster that runs the capabilities
+	// (Capabilities.enabled). The platform broker writes them as it writes
+	// approvedHosts, and the annotation goes the same way. Each is
+	// <kind>/<name><path> <way>, and then <secret>/<key>, or <issuer> <subject>...,
+	// with a space between each two (PathApproval.String of holos-run/api's
+	// delegation package). The broker leaves out what the platform team denies
+	// (Capabilities.programPaths), and the gate of the workloads reads the annotation
+	// after its own lists. HolosBroker.choicesGuard holds who writes it.
+	approvedPaths: {
+		enabled:    Capabilities.enabled
+		field:      "approvedPaths"
+		annotation: "holos.run/approved-paths"
+		max:        100
+		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9.]{1,253}/[-A-Za-z0-9._~/]{1,200} [a-z-]{1,32}( [-A-Za-z0-9._~:/@+=|*]+){0,11}$"
+	}
+
 	// limits are the limits that the project's owners raised (the
 	// Open_The_First_Set planning project, an-owner-raises-a-limit), a map from
 	// the figure, as the ResourceQuota names it, to a whole number:

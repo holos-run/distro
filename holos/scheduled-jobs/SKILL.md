@@ -113,8 +113,58 @@ project. In a production project the image has to pass the checks of production 
 
 - A Postgres, a cache or a Service of the project, as a Deployment does. Take a password from a Secret
   with `env`, and never write it in the `CronJob`.
-- Not yet a `Workload`: a run cannot call an app on Agent Substrate.
+- A `Workload` of the project, at a path that it opens to jobs (below). A call wakes an app that sleeps.
 - A run is an ordinary pod. It is not in the sandbox that a `Workload` has.
+
+## Call an app of the project
+
+A run can call a `Workload` of the same project at a path that the `Workload` names with the way
+`cluster-token`:
+
+```yaml
+spec:
+  programPaths:
+    - path: /jobs/nightly
+      way: cluster-token
+```
+
+An owner of the project approves the path once, in the console or with the tool `approve_path`. Then read
+the two values that the job needs:
+
+```bash
+kubectl -n my-project get workload web -o jsonpath='{.status.programPaths}{"\n"}{.status.url}{"\n"}{.status.connection.host}{"\n"}'
+```
+
+In the pod of the job, a projected volume has a token for `.status.url`, and the call goes to `http://` and
+`.status.connection.host`:
+
+```yaml
+          containers:
+            - name: call
+              image: mirror.gcr.io/curlimages/curl:8.17.0
+              command:
+                - sh
+                - -c
+                - >-
+                  curl -sS --fail-with-body --max-time 300 -X POST
+                  -H "Authorization: Bearer $(cat /var/run/app/token)"
+                  http://<.status.connection.host>/jobs/nightly
+              volumeMounts:
+                - {name: app-token, mountPath: /var/run/app, readOnly: true}
+          volumes:
+            - name: app-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      audience: <.status.url>
+                      expirationSeconds: 600
+```
+
+- The app reads who called in `X-Holos-Program-Subject` and `X-Holos-Program-Pod`, and never gets the token.
+- 401 says that the path is not open yet, or that the token is wrong, often its audience. 403 says that the
+  token is of another project. `.status.programPaths` tells the first two apart.
+- A job can run twice, so the app has to take a call twice.
 
 ## Keep it in Git
 

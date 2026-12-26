@@ -7927,14 +7927,17 @@ the providers break a rule of `apps.#Check`.
   up, and `displayName` and `description`, the project's name of at most 63
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
-  the hosts outside the cluster that they approved, and `limits`, the limits
+  the hosts outside the cluster that they approved, `approvedPaths`, on a cluster
+  that runs the capabilities, the paths of their apps that they opened to
+  programs, and `limits`, the limits
   that they raised, `stops`, what is stopped in the project, and `modelShares`,
   the shares of its model budget, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
   `holos.run/description` with the two, and `holos.run/enabled-capabilities`
-  and `holos.run/approved-hosts`
+  and `holos.run/approved-hosts`, and `holos.run/approved-paths` where the root
+  has the field,
   with what the owners enabled and approved, joined with commas, and `holos.run/stops`
   with what is stopped ([Stops](../docs/stops.md)), and `holos.run/model-shares` with
   the shares, each empty where the
