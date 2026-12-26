@@ -1,14 +1,11 @@
 package holos
 
-import (
-	"encoding/yaml"
-	"list"
-	"math"
-)
+import "list"
 
 // ModelBudgets is what each project may spend on models in a day, on a cluster that
 // names model-budgets (a-daily-budget-for-each-project, Model_Use_Within_Bounds). The
 // amounts are in Git, beside the projects' models (#Cluster.capabilities.models.budgets).
+// The owners of a project can hold one app or agent to a share of it (ModelShares).
 //
 // Envoy's rate limit service keeps the counts, in a Valkey that writes them to a
 // volume, so that they last through a restart. The model gateway (AgentGateway) asks
@@ -63,15 +60,16 @@ ModelBudgets: {
 		for P, _ in M.budgets.projects {(P): or([for N, _ in projects {N}]) & P}
 	}
 
-	// file is the configuration of Envoy's service, which reads it again when it changes.
-	file: yaml.Marshal({
-		"domain": domain
-		descriptors: [for P in list.SortStrings([for N, _ in projects {N}]) {
-			key:   "project"
-			value: P
-			rate_limit: {unit: "day", requests_per_unit: math.Floor(projects[P]*unitsPerDollar + 0.5)}
-		}]
-	})
+	// written is the ConfigMap that has the configuration of Envoy's service, which reads
+	// it again when it changes. capabilities-controller writes it, from projects and from
+	// the shares that the owners of the projects set (ModelShares), and it is not in Git.
+	// It names the project's count with the entry project, and the count of an app that has
+	// a share with the entry app after it, such as Agent/helper.
+	written: {
+		"namespace": namespace
+		"name":      "\(name)-written"
+		key:         "budgets.yaml"
+	}
 
 	// priced are the models that the gateway has a price for, by the version of
 	// agentgateway and the provider: the names in catalog/model-catalog.json of its
@@ -119,21 +117,26 @@ ModelBudgets: {
 		pullSecret: Capabilities.registry.pullSecret
 
 		// #Limit is the part of the gateway's configuration that asks. project is CEL for
-		// the project of the caller.
+		// the project of the caller, and app for its kind and name. The gateway leaves out
+		// the question about the app where app has no value, and still asks about the
+		// project.
 		#Limit: {
 			#project:    string
+			#app:        string
 			"host":      "\(host):\(ports.grpc)"
 			"domain":    domain
 			failureMode: "failOpen"
 			policies: http: requestTimeout: "\(wait)ms"
-			descriptors: [{
-				type: "tokens"
-				cost: "uint(llm.cost.total * \(unitsPerDollar).0 + 0.9999)"
-				entries: [{key: "project", value: #project}]
+			let Project = {key: "project", value: #project}
+			descriptors: [for E in [[Project], [Project, {key: "app", value: #app}]] {
+				type:    "tokens"
+				cost:    "uint(llm.cost.total * \(unitsPerDollar).0 + 0.9999)"
+				entries: E
 			}]
 		}
 
-		// counted is CEL for the gateway's log: whether the budget held for the call.
+		// counted is CEL for the gateway's log: whether the budget held for the call. "spent"
+		// is of the budget or of the app's share, as the error of the call says.
 		// "not counted" is an answered call that the counts did not see. It is empty for
 		// a call that has no cost, such as one that was refused for another reason.
 		counted: "default(response.headers[\"\(header)\"], \"\") != \"\" ? (response.code == 429 ? \"spent\" : \"counted\") : (default(llm.requestModel, \"\") != \"\" && response.code == 200 ? \"not counted\" : \"\")"

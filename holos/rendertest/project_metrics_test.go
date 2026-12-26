@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -122,14 +123,48 @@ func TestProjectMetricsRender(t *testing.T) {
 			spec, _ := findObject(objects, "Prometheus", "projects")["spec"].(map[string]any)
 			for field, want := range map[string]any{
 				"enforcedNamespaceLabel": "holos_project", "ignoreNamespaceSelectors": true, "overrideHonorTimestamps": true,
-				"arbitraryFSAccessThroughSMs": map[string]any{"deny": true}, "enableAdminAPI": nil, "probeSelector": nil, "alerting": nil,
+				"arbitraryFSAccessThroughSMs": map[string]any{"deny": true}, "enableAdminAPI": nil, "probeSelector": nil,
 				"scrapeConfigNamespaceSelector": map[string]any{"matchLabels": map[string]any{"kubernetes.io/metadata.name": projectMetrics}},
 			} {
 				if got := mustJSON(t, spec[field]); got != mustJSON(t, want) {
 					t.Errorf("%s is %s, want %s", field, got, mustJSON(t, want))
 				}
 			}
-			for _, kind := range []string{"serviceMonitor", "podMonitor", "rule"} {
+			// The project is written over the label by which Alertmanager sorts, last.
+			relabel, _ := tdig(spec, "alerting", "alertmanagers").([]any)
+			if len(relabel) != 1 || !strings.HasSuffix(mustJSON(t, tdig(relabel[0], "alertRelabelings")), `{"sourceLabels":["holos_project"],"targetLabel":"namespace"}]`) {
+				t.Errorf("its alerts go to %s", mustJSON(t, relabel))
+			}
+			// Its rules are those of the projects, and of its own namespace the
+			// platform's for every project alone, which the platform's Prometheus
+			// leaves out.
+			r, _ := tdig(spec, "ruleNamespaceSelector", "matchExpressions").([]any)
+			if len(r) != 1 || tstr(tdig(r[0], "operator")) != "NotIn" {
+				t.Fatalf("its rules are in %s", mustJSON(t, r))
+			}
+			for _, ns := range strs(tdig(tdig(platform, "spec", "ruleNamespaceSelector", "matchExpressions").([]any)[0], "values")) {
+				if slices.Contains(strs(tdig(r[0], "values")), ns) != (ns != projectMetrics) {
+					t.Errorf("its rules are in %s, and the platform's namespace %s is one", mustJSON(t, r), ns)
+				}
+			}
+			for _, o := range objects {
+				if o["kind"] != "PrometheusRule" {
+					continue
+				}
+				want := "platform"
+				if meta(o)["name"] == "every-project" {
+					want = "projects"
+				}
+				if got := tdig(meta(o), "labels", "prometheus"); got != want {
+					t.Errorf("%s is for the Prometheus %v, want %s", objectKey(o), got, want)
+				}
+			}
+			for p, not := range map[string]map[string]any{"platform": spec, "projects": platform["spec"].(map[string]any)} {
+				if got := mustJSON(t, not["ruleSelector"]); got != `{"matchExpressions":[{"key":"prometheus","operator":"NotIn","values":["`+p+`"]}]}` {
+					t.Errorf("a Prometheus takes the rules %s, want all but those of %s", got, p)
+				}
+			}
+			for _, kind := range []string{"serviceMonitor", "podMonitor"} {
 				e, _ := tdig(spec, kind+"NamespaceSelector", "matchExpressions").([]any)
 				if len(e) != 2 || mustJSON(t, e[0]) != `{"key":"holos.run/project","operator":"Exists"}` || tstr(tdig(e[1], "operator")) != "NotIn" {
 					t.Fatalf("%s looks in %s", kind, mustJSON(t, e))
@@ -156,10 +191,11 @@ func TestProjectMetricsRender(t *testing.T) {
 					t.Errorf("%s leads to it", objectKey(o))
 				}
 			}
+			copies = append(copies, "prometheusrules/"+projectMetrics+"/every-project")
 			slices.Sort(excluded)
 			slices.Sort(copies)
 			if !slices.Equal(excluded, copies) {
-				t.Errorf("the exceptions are %v, want the ScrapeConfigs %v", excluded, copies)
+				t.Errorf("the exceptions are %v, want the ScrapeConfigs and the rules for every project, %v", excluded, copies)
 			}
 			for _, c := range []struct{ kind, field, want string }{
 				{"AuthorizationPolicy", "rules", `[{"from":[{"source":{"principals":["cluster.local/ns/opentelemetry-collector/sa/opentelemetry-gateway"]}}],"to":[{"operation":{"ports":["9090"]}}]},{"from":[{"source":{"notPrincipals":["*"]}}],"to":[{"operation":{"ports":["9090"]}}]}]`},
@@ -237,8 +273,8 @@ func TestProjectMetrics(t *testing.T) {
 			rules++
 		}
 	}
-	if rules != 6 {
-		t.Fatalf("the render has %d policies and bindings of the three kinds, want 6", rules)
+	if rules != 8 {
+		t.Fatalf("the render has %d policies and bindings of the four kinds, want 8", rules)
 	}
 
 	ann := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}
@@ -286,7 +322,7 @@ func TestProjectMetrics(t *testing.T) {
 			{"record":"good:all","expr":"count by (holos_project) ({__name__=~\"app_.*\"})","labels":{"holos_project":"victim"}},
 			{"record":"good:other","expr":"count({__name__=~\"ate_.*|agentgateway_.*\"})"},
 			{"record":"good:named","expr":"count(ate_actor_crashes_total{holos_project=\"proj-b\"})"},
-			{"alert":"Good","expr":"app_metric > 0","for":"1m","annotations":{"summary":"{{ $labels.app }} has {{ $value | humanize }} of {{ printf \"%q\" .Labels.query }}"}}]}]}`),
+			{"alert":"Good","expr":"app_metric > 0","for":"1s","labels":{"namespace":"victim","holos_project":"victim"},"annotations":{"summary":"{{ $labels.app }} has {{ $value | humanize }} of {{ printf \"%q\" .Labels.query }}"}}]}]}`),
 	}
 	// All that a monitor and a rule may set, each as long as it may be. Prometheus has to
 	// read the configuration that the operator makes of it.
@@ -305,7 +341,7 @@ func TestProjectMetrics(t *testing.T) {
 	good = append(good,
 		of(monitor, "full", `{`+top+`,"targetLabels":["0a","app.example.com/b"],"endpoints":[{"port":"0-a",`+full+`},{"targetPort":"a",`+full+`},{"targetPort":65535,`+full+`}]}`),
 		of(pods, "full", `{`+top+`,"podMetricsEndpoints":[{"port":"0-a",`+full+`},{"portNumber":65535,`+full+`},{"portNumber":1,`+full+`}]}`),
-		of(rule, "full", `{"groups":[`+many(5, `{"name":"g#","interval":"1h","limit":1000,"rules":[`+strings.Repeat(`{"alert":"A","expr":"vector(0) > 1","labels":{"a":"{{ $value }}"},"annotations":{"summary":"The app {{ $labels.app }} has {{ $value | humanize }} of them.","description":"The app {{ $labels.app }} has {{ $value | humanize }} of them."}},`, 19)+`{"alert":"A","expr":"vector(0) > 1","annotations":{"a":`+mustJSON(t, text)+`}}]}`)+`]}`),
+		of(rule, "full", `{"groups":[`+many(5, `{"name":"g#","interval":"1h","limit":10,"rules":[`+strings.Repeat(`{"alert":"A","expr":"vector(0) > 1","labels":{"a":"{{ $value }}"},"annotations":{"summary":"The app {{ $labels.app }} has {{ $value | humanize }} of them.","description":"The app {{ $labels.app }} has {{ $value | humanize }} of them."}},`, 19)+`{"alert":"A","expr":"vector(0) > 1","annotations":{"a":`+mustJSON(t, text)+`}}]}`)+`]}`),
 	)
 	for _, o := range good {
 		if got := try(o); got != "" {
@@ -352,6 +388,7 @@ func TestProjectMetrics(t *testing.T) {
 		{"too many rules", rule, `{"groups":[{"name":"g","limit":1,"rules":[` + many(21, `{"record":"a","expr":"up"}`) + `]}]}`, "at most 20 rules"},
 		{"rules that make any number of series", rule, `{"groups":[{"name":"g"}]}`, "spec.groups[].limit is required"},
 		{"rules that make too many series", rule, `{"groups":[{"name":"g","limit":1001}]}`, "spec.groups[].limit is required"},
+		{"rules that make too many alerts", rule, `{"groups":[{"name":"g","limit":101,"rules":[{"alert":"A","expr":"up"},{"record":"b","expr":"up"},{"alert":"B","expr":"up"}]}]}`, "times the number of alerts in the group, may be at most 200"},
 		{"rules with no limit", rule, `{"groups":[{"name":"g","limit":0}]}`, "spec.groups[].limit is required"},
 	} {
 		if got := try(of(c.kind, "case", c.spec)); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
@@ -402,7 +439,7 @@ func TestProjectMetrics(t *testing.T) {
 	meta(stray)["namespace"] = "monitoring"
 	s.create(stray)
 	for _, o := range objects {
-		if (o["kind"] == "Prometheus" || o["kind"] == "ScrapeConfig") && meta(o)["namespace"] == projectMetrics {
+		if (o["kind"] == "Prometheus" || o["kind"] == "ScrapeConfig" || o["kind"] == "PrometheusRule") && meta(o)["namespace"] == projectMetrics {
 			s.create(o)
 		}
 	}
@@ -410,6 +447,11 @@ func TestProjectMetrics(t *testing.T) {
 	s.create(map[string]any{"apiVersion": "storage.k8s.io/v1", "kind": "StorageClass", "metadata": map[string]any{"name": class}, "provisioner": "none"})
 	// What the operator reads of the Secret of the certificate is that it is there.
 	s.create(map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": projectMetrics + "-tls", "namespace": projectMetrics}, "stringData": map[string]any{"tls.crt": "a", "tls.key": "b"}})
+	// trust-manager gives each namespace the root of the cluster's certificates.
+	bundle := findObject(decodeAll(t, deploy+"private-ca-bundle"), "Bundle", "private-ca")
+	s.create(map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "metadata": map[string]any{"name": "private-ca", "namespace": projectMetrics}, "data": map[string]any{
+		"ca.crt": tdig(tdig(bundle, "spec", "sources").([]any)[1], "inLine"),
+	}})
 	deployment := findObject(decodeAll(t, deploy+"kube-prometheus-stack"), "Deployment", "prometheus-operator")
 	container := tdig(deployment, "spec", "template", "spec", "containers").([]any)[0]
 	bin, err := imageBinaryRetry(t, tstr(tdig(container, "image")), "prometheus-operator", "bin/operator")
@@ -452,7 +494,7 @@ func TestProjectMetrics(t *testing.T) {
 		var files struct{ Data map[string]string }
 		_ = json.Unmarshal([]byte(body), &files)
 		ruleFiles = files.Data
-		return strings.Contains(config, "serviceMonitor/proj-a/good/0") && strings.Contains(config, "podMonitor/proj-a/full/2") && strings.Contains(config, "serviceMonitor/proj-a/full/2") && len(ruleFiles) == 2
+		return strings.Contains(config, "serviceMonitor/proj-a/good/0") && strings.Contains(config, "podMonitor/proj-a/full/2") && strings.Contains(config, "serviceMonitor/proj-a/full/2") && len(ruleFiles) == 3
 	})
 	if strings.Contains(config, "stray") {
 		t.Error("it scrapes for a monitor in a namespace of the platform's")
@@ -479,6 +521,22 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 		io.WriteString(w, "agentgateway_requests_total{holos_project=\"proj-b\",client_service_name=\"web\",route=\"r\"} 1\nagentgateway_requests_total{client_service_name=\"\",route=\"r\"} 1\nagentgateway_build_info 1\n")
 	}))
 	t.Cleanup(models.Close)
+
+	messages := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, "alertmanager_notifications_failed_total{receiver_name=\"proj-b/config/team\",integration=\"webhook\",reason=\"other\"} 1\nalertmanager_notifications_total{receiver_name=\"nobody\"} 1\nalertmanager_alerts 1\n")
+	}))
+	t.Cleanup(messages.Close)
+	// The Alertmanager, which keeps the labels of each alert that it gets.
+	var alerts sync.Map
+	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var got []struct{ Labels map[string]string }
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		for _, a := range got {
+			b, _ := json.Marshal(a.Labels)
+			alerts.Store(string(b), true)
+		}
+	}))
+	t.Cleanup(manager.Close)
 
 	// The reloader beside Prometheus fills these in.
 	config = strings.NewReplacer("$(SHARD)", "0", "$(POD_NAME)", "a").Replace(config)
@@ -511,6 +569,10 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 			"__meta_kubernetes_pod_phase": "Running", "__meta_kubernetes_pod_ready": "true",
 		}
 		switch {
+		case name == "alertmanager-projects" || strings.HasSuffix(name, "/alerts"):
+			delete(job, "tls_config")
+			job["scheme"] = "http"
+			job["static_configs"] = static(messages.URL, map[string]any{})
 		case strings.HasSuffix(name, "/platform"):
 			job["static_configs"] = static(platform.URL, map[string]any{})
 		case strings.Contains(name, "model-gateway"):
@@ -520,9 +582,18 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 			job["static_configs"] = static(app.URL, forged)
 		}
 	}
-	if len(seen) != 10 {
-		t.Fatalf("the jobs are %v, want those of four monitors and two ScrapeConfigs", seen)
+	if len(seen) != 11 {
+		t.Fatalf("the jobs are %v, want those of four monitors and three ScrapeConfigs", seen)
 	}
+	managers, _ := tdig(c, "alerting", "alertmanagers").([]any)
+	if len(managers) != 1 {
+		t.Fatalf("the alerts go to %v", managers)
+	}
+	am := managers[0].(map[string]any)
+	for _, k := range []string{"kubernetes_sd_configs", "tls_config", "relabel_configs"} {
+		delete(am, k)
+	}
+	am["scheme"], am["static_configs"] = "http", static(manager.URL, map[string]any{})
 	dir := t.TempDir()
 	for name, f := range ruleFiles {
 		// A rule that runs each 30 seconds would make the test wait for one.
@@ -542,7 +613,7 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 		want  []string
 	}{
 		{`count by (holos_project) (app_metric)`, []string{`{"holos_project":"proj-a"}`}},
-		{`count by (holos_project) (up{job!~".*platform|agentgateway"})`, []string{`{"holos_project":"proj-a"}`}},
+		{`count by (holos_project) (up{job!~".*platform|agentgateway|alertmanager-projects"})`, []string{`{"holos_project":"proj-a"}`}},
 		{`container_memory_rss`, []string{`{"__name__":"container_memory_rss","container":"web","holos_project":"proj-a","job":"kubelet","namespace":"proj-a","pod":"web-1"}`}},
 		{`ate_actor_crashes_total`, []string{
 			`{"__name__":"ate_actor_crashes_total","ate_template_atespace":"proj-b","ate_template_name":"by-hand","holos_project":"proj-b","instance":"router-1","job":"ate","service_name":"by-hand"}`,
@@ -550,6 +621,7 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 			`{"__name__":"ate_actor_crashes_total","ate_template_atespace":"proj-b","ate_template_name":"workload-web-0123456789","holos_project":"proj-b","instance":"router-2","job":"ate","service_name":"web"}`,
 		}},
 		{`{__name__=~"agentgateway_.*"}`, []string{`{"__name__":"agentgateway_requests_total","holos_project":"proj-b","instance":"agentgateway-1","job":"agentgateway","service_name":"web"}`}},
+		{`{__name__=~"alertmanager_.*"}`, []string{`{"__name__":"alertmanager_notifications_failed_total","holos_project":"proj-b","integration":"webhook","job":"alertmanager-projects","reason":"other","receiver_name":"proj-b/config/team"}`}},
 		{`good:all`, []string{`{"__name__":"good:all","holos_project":"proj-a"}`}},
 		{`count by (holos_project) (ALERTS)`, []string{`{"holos_project":"proj-a"}`}},
 		// Last, when all the others are there.
@@ -572,4 +644,19 @@ ate_actor_crashes_total{job="ate",ate_template_atespace="proj-b",ate_template_na
 			t.Errorf("%s gives\n%s%s\nwant\n%s", q.query, strings.Join(got, "\n"), failed, strings.Join(q.want, "\n"))
 		}
 	}
+	// An alert whose rule names another project goes to Alertmanager as its own
+	// project's.
+	waitFor(t, "an alert", func() bool {
+		n := 0
+		alerts.Range(func(any, any) bool { n++; return true })
+		return n > 0
+	})
+	alerts.Range(func(k, _ any) bool {
+		var l map[string]string
+		_ = json.Unmarshal([]byte(k.(string)), &l)
+		if l["namespace"] != "proj-a" || l["holos_project"] != "proj-a" || l["cluster"] != "marina" || l["prometheus"] != "" {
+			t.Errorf("Alertmanager got an alert with %s", k)
+		}
+		return true
+	})
 }

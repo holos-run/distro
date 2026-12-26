@@ -2,11 +2,13 @@ package rendertest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -70,6 +72,7 @@ var brokerRightsGolden = []string{
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: example.holos.run/maintenancewindows get,list,watch",
 	"cluster: example.holos.run/maintenancewindows list",
+	"cluster: monitoring.coreos.com/alertmanagerconfigs list",
 	"cluster: monitoring.coreos.com/podmonitors list",
 	"cluster: monitoring.coreos.com/prometheusrules list",
 	"cluster: monitoring.coreos.com/servicemonitors list",
@@ -543,12 +546,19 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker writes the approved hosts, paths and callers too", 200, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "database", revisionKey: "8", hostsKey: host, pathsKey: path, accessKey: access}), merge, "")
 	expect("the broker writes them with another annotation", 403, "PATCH", ns("in-git"), annotate(map[string]any{enabledKey: "cache", "holos.run/display-name": "x"}), merge, "and nothing else")
 	expect("the broker takes another annotation away", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/display-name": nil}), merge, "and nothing else")
+	const stopsKey, stopsRevisionKey, stop = "holos.run/stops", "console.holos.run/stops-revision", `[{"kind":"Agent","name":"a","authority":"owner","reason":"r","person":"user_1","time":"2026-12-25T18:00:00Z"}]`
+	expect("the broker writes what is stopped", 200, "PATCH", ns("in-git"), annotate(map[string]any{stopsKey: stop, stopsRevisionKey: "9"}), merge, "")
+	const sharesKey, share = "holos.run/model-shares", "Agent/helper/2.50,Workload/web/1.00"
+	expect("the broker writes the model shares", 200, "PATCH", ns("in-git"), annotate(map[string]any{sharesKey: share, revisionKey: "10"}), merge, "")
 	const notGit = "it is not the namespace of a project claimed in Git"
 	expect("the broker writes the choices of a root's namespace", 403, "PATCH", ns("acme"), choice("database"), merge, notGit)
 	expect("the broker writes the approved hosts of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{hostsKey: host}), merge, notGit)
 	expect("the broker writes the approved paths of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{pathsKey: path}), merge, notGit)
 	expect("the broker writes the approved callers of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{accessKey: access}), merge, notGit)
 	expect("the broker says what came of them", 403, "PATCH", ns("in-git"), annotate(map[string]any{"holos.run/access-state": "{}"}), merge, "and nothing else")
+	expect("the broker writes the stops of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{stopsKey: stop}), merge, notGit)
+	expect("the broker writes the model shares of a root's namespace", 403, "PATCH", ns("acme"), annotate(map[string]any{sharesKey: share}), merge, notGit)
+	expect("the broker writes the stops of a namespace made by hand", 403, "PATCH", ns("by-hand"), annotate(map[string]any{stopsKey: stop}), merge, notGit)
 	expect("the broker writes them on a namespace with another's label", 403, "PATCH", ns("borrowed"), choice("database"), merge, notGit)
 	expect("the broker writes them on a namespace made by hand", 403, "PATCH", ns("by-hand"), choice("database"), merge, notGit)
 	as := func(name string, want int, id *identity, nsName string, change func(annotations map[string]any), msg string) {
@@ -579,6 +589,12 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("an admin lets a caller in", 403, nil, "in-git", set(accessKey, access+",App/pay/other/web 1767323045 *"), onlyBrokerChooses)
 	as("an admin takes a caller away", 403, nil, "in-git", func(a map[string]any) { delete(a, accessKey) }, onlyBrokerChooses)
 	as("an admin lets one in for a root's project", 403, nil, "acme", set(accessKey, access), onlyBrokerChooses)
+	as("an admin stops an app of a project", 403, nil, "by-hand", set(stopsKey, stop), onlyBrokerChooses)
+	as("an admin lifts a stop", 403, nil, "in-git", func(a map[string]any) { delete(a, stopsKey) }, onlyBrokerChooses)
+	as("an admin turns the counter of the stops back", 403, nil, "in-git", set(stopsRevisionKey, "1"), onlyBrokerChooses)
+	as("an admin gives an app a share", 403, nil, "by-hand", set(sharesKey, share), onlyBrokerChooses)
+	as("an admin raises a share", 403, nil, "in-git", set(sharesKey, "Agent/helper/9.00"), onlyBrokerChooses)
+	as("an admin takes the shares away", 403, nil, "in-git", func(a map[string]any) { delete(a, sharesKey) }, onlyBrokerChooses)
 	as("an admin changes another annotation", 200, nil, "in-git", set("example.com/x", "y"), "")
 	// KRO's account, with the rights it has on a Namespace.
 	s.create(map[string]any{
@@ -594,6 +610,11 @@ func TestHolosBrokerRights(t *testing.T) {
 	as("KRO writes the approved callers on a root's namespace", 200, &kro, "acme", set(accessKey, access), "")
 	as("KRO writes them on a project's claimed in Git, too", 403, &kro, "in-git", set(hostsKey, ""), onlyBrokerChooses)
 	as("KRO writes them on a project's claimed in Git", 403, &kro, "in-git", set(enabledKey, "cache"), onlyBrokerChooses)
+	as("KRO writes the stops on a root's namespace", 200, &kro, "acme", set(stopsKey, stop), "")
+	as("KRO lifts one on a project's claimed in Git", 403, &kro, "in-git", set(stopsKey, ""), onlyBrokerChooses)
+	as("KRO writes the model shares on a root's namespace", 200, &kro, "acme", set(sharesKey, share), "")
+	as("KRO writes them on a project's claimed in Git, too", 403, &kro, "in-git", set(sharesKey, ""), onlyBrokerChooses)
+	as("KRO writes the counter of the stops", 403, &kro, "acme", set(stopsRevisionKey, "1"), onlyBrokerChooses)
 	as("KRO writes the counter", 403, &kro, "acme", set(revisionKey, "1"), onlyBrokerChooses)
 
 	expect("the broker creates a Namespace", 403, "POST", "/api/v1/namespaces", namespace("new", nil, nil), "", "")
@@ -1133,6 +1154,103 @@ func TestHolosBrokerLimitsRender(t *testing.T) {
 			}
 			if want := "[map[apiGroups:[] resourceNames:[" + claimQuotaName + "] resources:[resourcequotas] verbs:[get list watch]]]"; fmt.Sprint(field(role, "rules")) != want {
 				t.Errorf("the role is %v, want %s", field(role, "rules"), want)
+			}
+		})
+	}
+}
+
+// TestHolosBrokerStopsRender: the broker gets the kinds that something on the
+// cluster obeys a stop of, and the platform team's list of stops in Git, which is
+// there also when it is empty. A stop in Git that nothing obeys fails the render,
+// and a broker that takes no stops gets nothing.
+func TestHolosBrokerStopsRender(t *testing.T) {
+	if _, err := exec.LookPath("cue"); err != nil {
+		t.Skip("no cue on PATH")
+	}
+	pins, err := os.ReadFile("../pins/marina.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`(holosBroker: \{\s+version: )"[^"]+"`)
+	if !pin.Match(pins) {
+		t.Fatal("marina has no pin of the broker")
+	}
+	const (
+		who    = `person: "ann", reason: "It costs \"too\" much.", time: "2026-12-25T18:00:00Z"`
+		agent  = `clusters: marina: stops: projects: shop: [{kind: "Agent", name: "answers", ` + who + `}]` + "\n"
+		all    = `clusters: marina: stops: projects: tax: [{kind: "Project", name: "tax", ` + who + `}]` + "\n"
+		others = `clusters: marina: stops: projects: tax: [{kind: "Project", name: "shop", ` + who + `}]` + "\n"
+		email  = `clusters: marina: stops: projects: tax: [{kind: "Agent", name: "a", person: "ann@example.com", reason: "x", time: "2026-12-25T18:00:00Z"}]` + "\n"
+		obeys  = "for K in [\"Agent\", \"Workload\"] {Stops: kinds: (K): true}\n"
+		none   = "clusters: marina: stops: projects: {}\n"
+		answer = `{"projects":{"shop":[{"kind":"Agent","name":"answers","person":"ann","reason":"It costs \"too\" much.","time":"2026-12-25T18:00:00Z"}],"tax":[{"kind":"Project","name":"tax","person":"ann","reason":"It costs \"too\" much.","time":"2026-12-25T18:00:00Z"}]}}`
+	)
+	for _, tc := range []struct {
+		name, broker, site, kinds, list, err string
+	}{
+		{name: "an older broker", broker: "0.31.0", site: none, list: `{"projects":{}}`},
+		{name: "no stop", broker: "0.32.0", site: none, list: `{"projects":{}}`},
+		{name: "a broker that takes shares", broker: "0.33.0", site: none, list: `{"projects":{}}`},
+		{name: "stops", broker: "0.32.0", site: obeys + agent + all, kinds: "Agent,Workload", list: answer},
+		{name: "a stop that nothing obeys", broker: "0.32.0", site: agent, err: "nothing on it obeys that stop"},
+		{name: "a stop of everything that nothing obeys", broker: "0.32.0", site: all, err: "nothing on it obeys that stop"},
+		{name: "stops with an older broker", broker: "0.31.0", site: obeys + agent + all, list: answer},
+		{name: "a day that does not exist", broker: "0.32.0", site: obeys + strings.Replace(agent, "12-25", "02-30", 1), err: "invalid time"},
+		{name: "a stop of everything in another project", broker: "0.32.0", site: obeys + others, err: "conflicting values"},
+		{name: "an email", broker: "0.32.0", site: obeys + email, err: "out of bound"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := module(t, map[string]string{
+				"pins/marina.cue": pin.ReplaceAllString(string(pins), `${1}"`+tc.broker+`"`),
+				"stops_case.cue":  "package holos\n\n" + tc.site,
+			})
+			out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "-e", "holos.spec.tasks", "./components/holos-broker", "--out", "json")
+			if tc.err != "" {
+				if err == nil || !strings.Contains(fmt.Sprint(err)+out, tc.err) {
+					t.Fatalf("got %v, want %q:\n%s", err, tc.err, out)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			var tasks struct {
+				Resources struct {
+					Resources map[string]map[string]any
+				}
+			}
+			if err := json.Unmarshal([]byte(out), &tasks); err != nil {
+				t.Fatal(err)
+			}
+			objects := tasks.Resources.Resources
+			pod := fmt.Sprint(objects["StatefulSet"]["holos-broker"])
+			enabled := tc.broker != "0.31.0"
+			for _, s := range []string{"name:HOLOS_BROKER_STOPS_FILE value:/etc/holos-broker/stops/stops.json", "name:HOLOS_BROKER_STOP_KINDS value:" + tc.kinds + "]", "configMap:map[name:holos-stops]", "mountPath:/etc/holos-broker/stops "} {
+				if strings.Contains(pod, s) != enabled {
+					t.Errorf("the pod has %s: %t, want %t", s, !enabled, enabled)
+				}
+			}
+			// The gateway knows the names of both kinds, by caller-lookup.
+			if shares := strings.Contains(pod, "name:HOLOS_BROKER_MODEL_SHARE_KINDS value:Agent,Workload]"); shares != (tc.broker == "0.33.0") {
+				t.Errorf("the pod has the kinds of the model shares: %t", shares)
+			}
+			for _, p := range []string{"holos-broker-namespace-label", "holos-broker-enabled-capabilities"} {
+				// An older pin does not open the list, or the shares, to others.
+				if !strings.Contains(fmt.Sprint(objects["ValidatingAdmissionPolicy"][p]), "holos.run/model-shares") {
+					t.Errorf("the policy %s does not name the annotation of the shares", p)
+				}
+				if !strings.Contains(fmt.Sprint(objects["ValidatingAdmissionPolicy"][p]), "holos.run/stops") {
+					t.Errorf("the policy %s does not name the annotation", p)
+				}
+			}
+			data, _ := field(objects["ConfigMap"]["holos-stops"], "data", "stops.json").(string)
+			var got, want any
+			if err := errors.Join(json.Unmarshal([]byte(data), &got), json.Unmarshal([]byte(tc.list), &want)); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("the list is %s, want %s", data, tc.list)
 			}
 		})
 	}

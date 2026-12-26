@@ -302,8 +302,8 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 				}
 
 				// Those of the Prometheus of the projects have its label.
-				if M.projects.enabled {
-					scrapeConfigSelector: matchExpressions: [{key: "prometheus", operator: "NotIn", values: [M.projects.name]}]
+				if M.projects.enabled for KIND in ["scrapeConfig", "rule"] {
+					"\(KIND)Selector": matchExpressions: [{key: "prometheus", operator: "NotIn", values: [M.projects.name]}]
 				}
 			}
 		}
@@ -422,6 +422,7 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 				}
 			}
 		}
+
 		// The dashboard of the platform reads it through the reader, which asks
 		// first who the person is (Perses.platform, components/perses.cue).
 		if Perses.enabled {

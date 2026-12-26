@@ -67,6 +67,15 @@ rules:
         - impersonate-on:user-info:patch
         - impersonate-on:user-info:delete
     - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - alertmanagerconfigs
+      verbs:
+        - impersonate-on:user-info:create
+        - impersonate-on:user-info:get
+        - impersonate-on:user-info:patch
+        - impersonate-on:user-info:delete
+    - apiGroups:
         - postgresql.cnpg.io
       resources:
         - clusters

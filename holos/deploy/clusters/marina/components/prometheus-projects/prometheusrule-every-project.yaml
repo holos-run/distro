@@ -1,0 +1,66 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    labels:
+        prometheus: projects
+    name: every-project
+    namespace: prometheus-projects
+spec:
+    groups:
+        - name: every-project
+          rules:
+            - alert: ContainerCrashes
+              annotations:
+                description: 'The container {{ $labels.container }} of the pod {{ $labels.pod }} ends and starts again, three times or more. Its log says why: kubectl logs {{ $labels.pod }} -c {{ $labels.container }} --previous'
+                summary: A container crashes again and again.
+              expr: topk by (holos_project) (20, max by (holos_project, pod, container) (kube_pod_container_status_restarts_total) >= 3 and max by (holos_project, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[10m])) > 0 or max by (holos_project, pod, container) (increase(kube_pod_container_status_restarts_total[1h])) >= 3)
+              for: 1m
+              labels:
+                severity: warning
+            - alert: PodCannotStart
+              annotations:
+                description: 'The pod {{ $labels.pod }} has waited for 5 minutes, for its image, its configuration, a volume or room on a node. This says for which: kubectl describe pod {{ $labels.pod }}'
+                summary: A pod cannot start.
+              expr: topk by (holos_project) (20, max by (holos_project, pod) (kube_pod_container_status_waiting_reason{reason=~"ErrImagePull|ImagePullBackOff|InvalidImageName|CreateContainerConfigError|CreateContainerError|RunContainerError"}) > 0 or max by (holos_project, pod) (kube_pod_status_phase{phase="Pending"}) > 0)
+              for: 5m
+              labels:
+                severity: warning
+            - alert: DeploymentHasTooFewPods
+              annotations:
+                description: 'The Deployment {{ $labels.deployment }} has {{ $value }} pods fewer than it asks for. The cluster refuses to make them, such as for a limit of the project. This says why: kubectl describe replicaset'
+                summary: A Deployment has too few pods.
+              expr: topk by (holos_project) (20, max by (holos_project, deployment) (kube_deployment_spec_replicas) - max by (holos_project, deployment) (kube_deployment_status_replicas) > 0)
+              for: 5m
+              labels:
+                severity: warning
+            - alert: StatefulSetHasTooFewPods
+              annotations:
+                description: 'The StatefulSet {{ $labels.statefulset }} has {{ $value }} pods fewer than it asks for. The cluster refuses to make them, such as for a limit of the project, or waits for one that is not ready. This says why: kubectl describe statefulset {{ $labels.statefulset }}'
+                summary: A StatefulSet has too few pods.
+              expr: topk by (holos_project) (20, max by (holos_project, statefulset) (kube_statefulset_replicas) - max by (holos_project, statefulset) (kube_statefulset_status_replicas) > 0)
+              for: 5m
+              labels:
+                severity: warning
+            - alert: PostgresHasNoNewBackup
+              annotations:
+                description: 'The PostgreSQL server {{ $labels.server }} has no full copy of the last 26 hours, or never had one. These say why, such as a quota with no room: kubectl get events --field-selector reason=NotBackedUp, and kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too.'
+                summary: A database has no new backup.
+              expr: topk by (holos_project) (20, time() - (max by (holos_project, server) (postgres_backup_last_full_copy_timestamp_seconds) > 0) > 26 * 3600 or time() - max by (holos_project, server) (postgres_backup_due_since_timestamp_seconds) > 3600 and max by (holos_project, server) (postgres_backup_last_full_copy_timestamp_seconds) == 0)
+              for: 10m
+              labels:
+                severity: warning
+            - alert: PostgresLogNotSaved
+              annotations:
+                description: 'The log of the PostgreSQL server {{ $labels.server }} does not reach its backup. What changes now cannot be restored, and the server stops when its volume is full. The condition ContinuousArchiving says why: kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too.'
+                summary: What a database writes now is not backed up.
+              expr: topk by (holos_project) (20, min by (holos_project, server) (postgres_backup_log_archived) == 0)
+              for: 15m
+              labels:
+                severity: critical
+            - alert: AppCrashed
+              annotations:
+                description: The app {{ $labels.service_name }} crashed in the last 10 minutes, most often since it needed more memory than it may have. What it kept in memory since it last slept is lost. The dashboard app shows its memory and its log.
+                summary: An app crashed.
+              expr: topk by (holos_project) (20, sum by (holos_project, service_name) (increase(ate_actor_crashes_total[10m]) > 0 or (ate_actor_crashes_total unless ate_actor_crashes_total offset 10m) and on () (up{job="scrapeConfig/prometheus-projects/platform",holos_project=""} offset 10m == 1)) > 0)
+              labels:
+                severity: warning

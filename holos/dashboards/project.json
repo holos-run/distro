@@ -663,7 +663,7 @@
             "spec": {
                 "display": {
                     "name": "Log lines by app",
-                    "description": "How many lines each app wrote. Only the owners and the editors of a project may read its logs. A viewer sees an error here."
+                    "description": "How many lines each app wrote."
                 },
                 "plugin": {
                     "kind": "TimeSeriesChart",

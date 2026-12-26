@@ -1,0 +1,52 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: alertmanager-projects-operator
+rules:
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - alertmanagerconfigs
+      verbs:
+        - get
+        - list
+        - watch
+    - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - alertmanagerconfigs/status
+      verbs:
+        - update
+        - patch
+    - apiGroups:
+        - ""
+      resourceNames:
+        - alert-receivers
+      resources:
+        - secrets
+        - configmaps
+      verbs:
+        - get
+        - list
+        - watch
+    - apiGroups:
+        - ""
+      resources:
+        - namespaces
+      verbs:
+        - get
+        - list
+        - watch
+    - apiGroups:
+        - events.k8s.io
+      resources:
+        - events
+      verbs:
+        - create
+        - patch
+    - apiGroups:
+        - storage.k8s.io
+      resources:
+        - storageclasses
+      verbs:
+        - get

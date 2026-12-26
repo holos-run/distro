@@ -64,6 +64,7 @@ spec:
       - ate-workers
       - caller-lookup
       - capabilities
+      - capabilities-backups
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
@@ -131,6 +132,7 @@ spec:
       - ate-workers
       - caller-lookup
       - capabilities
+      - capabilities-backups
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
@@ -207,6 +209,7 @@ spec:
       - ate-workers
       - caller-lookup
       - capabilities
+      - capabilities-backups
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
@@ -261,7 +264,12 @@ spec:
       - temporal-worker-controller
       - toolhive
       - toolhive-system
-  ruleSelector: {}
+  ruleSelector:
+    matchExpressions:
+    - key: prometheus
+      operator: NotIn
+      values:
+      - projects
   scrapeClasses:
   - authorization:
       credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -278,6 +286,7 @@ spec:
       - ate-workers
       - caller-lookup
       - capabilities
+      - capabilities-backups
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal
@@ -358,6 +367,7 @@ spec:
       - ate-workers
       - caller-lookup
       - capabilities
+      - capabilities-backups
       - capabilities-projects
       - capabilities-repositories
       - capabilities-temporal

@@ -8,8 +8,8 @@ import (
 // them. The names of pods do not tell: a pod of the database web-db starts with web.
 _ofApp: #"and on (pod) (kube_pod_owner{owner_kind="ReplicaSet",owner_name=~"$app-[^-]+"} or kube_pod_owner{owner_kind!="ReplicaSet",owner_name="$app"})"#
 
-// The names of the apps come from the metrics, not from the logs: a viewer of
-// the project may read the first and not the second.
+// The names of the apps come from the metrics, not from the logs, so an app that
+// writes no line is in the list too.
 _apps: #"""
 	group by (app) (
 	  label_replace({__name__=~"atenet_router_route_duration_seconds_count|ate_actor_stats_cpu_time_seconds_total|agentgateway_requests_total",service_name!=""}, "app", "$1", "service_name", "(.+)")

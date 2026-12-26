@@ -37,6 +37,16 @@ rules:
         - patch
         - update
     - apiGroups:
+        - monitoring.coreos.com
+      resources:
+        - alertmanagerconfigs
+      verbs:
+        - create
+        - delete
+        - deletecollection
+        - patch
+        - update
+    - apiGroups:
         - perses.dev
       resources:
         - persesdashboards

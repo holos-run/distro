@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"struct"
 
 	pin "go.holos.run/distro/holos/pins"
@@ -974,6 +975,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
 	}
 
+	// stops.projects is what the platform team stopped on the cluster in Git, by the
+	// name of the project, whether Git or the console claimed it (Stops,
+	// components/stops.cue; docs/stops.md). Each entry stops one agent or app by its
+	// kind and name, or everything in the project with the kind Project and the
+	// project's own name. Nobody lifts it in the console: take the entry off this
+	// list. person is a name or a GitHub login, and no email, since this repository
+	// is read by many. The people of the project read all of it when they meet the
+	// stop.
+	stops: projects: [PROJECT=(=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]: [...{
+		kind!:   =~"^[A-Z][A-Za-z0-9]{0,62}$"
+		name!:   =~"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$"
+		person!: =~"^[^@[:cntrl:]]{1,100}$"
+		reason!: strings.MinRunes(1) & strings.MaxRunes(200) & !~"[[:cntrl:]]"
+		// time is when, in UTC, such as 2026-12-25T18:00:00Z.
+		time!: _UTC
+		if kind == "Project" {name: PROJECT}
+	}]
+
 	// imageCheck is what the cluster asks of the images that a pull request brings to a
 	// production project (Capabilities.signer, components/image-signer.cue;
 	// docs/production-images.md). It has an effect only where the pin
@@ -1353,6 +1372,14 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
 	}
 
+	// How many AlertmanagerConfigs a project may have. Only this cluster reads them.
+	if list.Contains(components, "prometheus-projects") {
+		claimQuota: {
+			default: "count/alertmanagerconfigs.monitoring.coreos.com": _ | *2
+			max: "count/alertmanagerconfigs.monitoring.coreos.com":     _ | *5
+		}
+	}
+
 	// How many dashboards a project may have. Only this cluster has the kind.
 	if DASHBOARDS {
 		claimQuota: {
@@ -1454,7 +1481,14 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	//     An alert says when it holds more series than its memory is for
 	//     (Monitoring.projects.many). stopped are projects whose metrics are not
 	//     taken, scraped or sent, until the platform team takes them off the list:
-	//     for one that sends so many that the others' would be lost.
+	//     for one that sends so many that the others' would be lost. Its rules stop
+	//     too, and what it wrote of its alerts.
+	//   - projects.alerts is the Alertmanager of the projects. volumeSize and memory
+	//     are as above. receivers are where a project may send its alerts
+	//     (docs/project-alerts.md): the kinds, and for each the hosts, such as
+	//     webhook: "hooks.example.com": {}. It can connect to these hosts and to no
+	//     others. With none, which is what a cluster starts with, no alert leaves the
+	//     cluster, and people see theirs on the project's dashboard.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -1472,6 +1506,14 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 				limit:   #MemoryQuantity | *"2Gi"
 			}
 			stopped: [...proj.#Name]
+			alerts: {
+				volumeSize: #MemoryQuantity | *"1Gi"
+				memory: {
+					request: #MemoryQuantity | *"64Mi"
+					limit:   #MemoryQuantity | *"512Mi"
+				}
+				receivers: #ProjectReceivers
+			}
 		}
 		alerts: {
 			volumeSize: #MemoryQuantity | *"1Gi"
@@ -2402,6 +2444,32 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 }
 
+// #ProjectReceivers are the hosts that a project's alerts may go to, by the kind of
+// receiver (#Cluster.monitoring.projects.alerts). A host outside the cluster is a name
+// in lower case, reached over TLS: on 443, or for email on 587 with STARTTLS, unless
+// port says otherwise.
+//
+// A webhook may be a Service of a project too, by the name
+// <service>.<project>.svc, over http, since the mesh encrypts it. port is then the
+// Service's, and pods are the labels of the pods behind it, which are what the
+// network opens.
+#ProjectReceivers: {
+	let Name = =~"^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+	let Outside = Name & !~"[.](svc|local|internal)$"
+	let Port = int & >=1 & <=65535
+
+	webhook?: {
+		[Outside]: port: Port | *443
+		[=~"^[a-z]([-a-z0-9]*[a-z0-9])?[.][a-z0-9]([-a-z0-9]*[a-z0-9])?[.]svc$"]: {
+			port!: Port
+			pods!: {[string]: string}
+		}
+	}
+	slack?: [Outside]: port:     Port | *443
+	pagerduty?: [Outside]: port: Port | *443
+	email?: [Outside]: port:     Port | *587
+}
+
 // #MemoryQuantity is a memory request in binary units, as the platform
 // writes them.
 #MemoryQuantity: =~"^[1-9][0-9]*(Ki|Mi|Gi)$"
@@ -2698,6 +2766,12 @@ clusters: marina: {
 	// telemetry).
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
+	}
+	// Where the projects' alerts may go (docs/project-alerts.md). Nothing leaves the
+	// cluster: the one place is a Service of the project capability-lab, for trying it.
+	monitoring: projects: alerts: receivers: webhook: "alert-receiver.capability-lab.svc": {
+		port: 8080
+		pods: app: "alert-receiver"
 	}
 	// Kubernetes' own CronJob (README.md, The CronJobs of the projects), for every
 	// project: each may write one with no step before it.
@@ -3287,3 +3361,7 @@ clusters: tidepool: {
 		}
 	}
 }
+
+// _UTC is a time that exists, in UTC and to the second. A reader refuses a whole
+// list with a date such as 2026-02-30.
+_UTC: time.Time & =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"

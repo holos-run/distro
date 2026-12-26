@@ -13,7 +13,7 @@ A project runs its own PostgreSQL server. It writes CloudNativePG's `Cluster`, a
 
 ## Make a server
 
-Ask the person for the project, a name and the size. Then apply this:
+Ask the person for the project, a name and the size:
 
 ```yaml
 apiVersion: postgresql.cnpg.io/v1
@@ -27,21 +27,18 @@ spec:
   storage: {size: 5Gi}
 ```
 
-Its condition `Ready` is `True` in about two minutes.
+It is `Ready` in about two minutes.
 
 - The host is `my-db-rw.my-project.svc.cluster.local`, and the port 5432.
 - The database is `app`. Its owner is the login `app`, which can change the schema.
 - The Secret `my-db-app` has the keys `username`, `password`, `dbname`, `host`, `port` and
   `uri`. Never print their values.
-- The Secret `my-db-ca` has the certificate of the server's CA, `ca.crt`, and also the CA's private key:
-  mount `ca.crt` alone.
+- The Secret `my-db-ca` has the server's CA, `ca.crt`, and also its private key: mount `ca.crt` alone.
 
-Only the project's pods and `Workload`s reach it. Anything else gets `server closed the connection
-unexpectedly`, as does a pod that starts before the server is ready: have the app try again.
+Only the project's pods and `Workload`s reach it. Others get `server closed the connection
+unexpectedly`, as does a pod that starts before the server: have the app try again.
 
 ## Connect from a Deployment
-
-With TLS and a check of the server's certificate:
 
 ```yaml
 apiVersion: apps/v1
@@ -108,11 +105,11 @@ spec:
             limits: {cpu: 100m, memory: 128Mi}
 ```
 
-- The names begin with that of the connection, in capitals. The `uri` of the Secret does not work here.
+- The names begin with that of the connection, in capitals. The Secret's `uri` does not work here.
 - A `Workload` cannot mount a Secret, so the command writes the certificate to a file.
 - TLS has to begin with the first byte: `sslnegotiation=direct`, which needs libpq 17 or later.
 - The login is that of `my-db-app`, or of the Secret that `bootstrap` names. For another login (below),
-  take the user and the password from its Secret, and the rest from the connection:
+  take these from its Secret:
 
 ```yaml
             - {name: PGUSER, valueFrom: {secretKeyRef: {name: my-db-writer, key: username}}}
@@ -154,7 +151,12 @@ Wait until `status.applied` is `true`: before that an app gets `password authent
 ## Backups and restore
 
 In a project whose namespace has the label `holos.run/production: "true"`, the platform backs up each
-`Cluster`. Do not write `spec.plugins`. It can go back to any moment of the last 30 days, except the last 5 minutes. The `ObjectStore` `my-db-backup` has the first moment and the last full copy in its status. Those of a deleted server stay 30 days, in `my-db-gone-…`.
+`Cluster`. Do not write `spec.plugins`. It can go back to any moment of the last 30 days, except the last 5 minutes. How it
+stands is in the `ObjectStore` `my-db-backup`, or `my-db-gone-…` for 30 days after the server is deleted:
+
+- `.status.serverRecoveryWindow`: the first moment, and the last full copy.
+- The annotation `holos.run/backup-latest`: the last moment for `targetTime`. With none, leave out `recoveryTarget`.
+- `holos.run/backup-until`: when those of a deleted server end.
 
 A restore makes a new server beside the old one, through Git. Then point the app at it:
 
@@ -166,7 +168,7 @@ spec:
       source: old
       database: app
       owner: app
-      recoveryTarget: {targetTime: "2026-12-24T09:30:00Z"}  # leave out for the newest
+      recoveryTarget: {targetTime: "2026-12-24T09:30:00Z"}
   externalClusters:
     - name: old
       plugin:
@@ -194,7 +196,7 @@ In a `DatabaseRole`: all but `superuser`, `createrole`, `replication`, `bypassrl
 `inRoles` takes `pg_read_all_data` and `pg_write_all_data` alone.
 
 The platform picks the image. No login of an app may be a superuser. Do not change the server with `kubectl exec`.
-The other kinds of CloudNativePG, such as `Pooler`, are the platform's. A refusal names each field: tell the person.
+CloudNativePG's other kinds, such as `Pooler`, are the platform's. A refusal names each field: tell the person.
 
 In a project of the Holos console, only an owner writes these kinds.
 

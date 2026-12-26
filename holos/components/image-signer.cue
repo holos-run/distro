@@ -119,7 +119,7 @@ Capabilities: {
 			for K in ["Database", "Cache", "Bucket", "SearchIndex", "ModelAccess", "TemporalNamespace"] {"\(Capabilities.group)/\(K)": {}}
 			"api.kagent.dev/ModelConfig": {}
 			"console.holos.run/HolosAgent": {}
-			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule"] {"monitoring.coreos.com/\(K)": {}}
+			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule", "AlertmanagerConfig"] {"monitoring.coreos.com/\(K)": {}}
 
 			"perses.dev/PersesDashboard": {}
 			"security.istio.io/AuthorizationPolicy": {}

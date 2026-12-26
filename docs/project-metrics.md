@@ -17,8 +17,10 @@ with the limits below. How it is built is in `holos/README.md`, The metrics of t
 | --- | --- |
 | `container_*`, `kube_*`, `kubelet_volume_stats_*` | The pods of the project: CPU, memory, restarts, volumes, and the project's quota |
 | `atenet_router_route_duration_seconds_*` | The requests to each app on Agent Substrate, and how long each waited for the app to be reached. An app that sleeps wakes in that time. The time of the app's own answer is not in it |
+| `postgres_backup_*` | How the backup of each PostgreSQL server of a production project stands: `last_full_copy_timestamp_seconds`, `log_archived` and `due_since_timestamp_seconds` |
 | `ate_actor_crashes_total`, `ate_actor_stats_*` | The crashes, the CPU and the memory of each app on Agent Substrate, while it is awake |
 | `agentgateway_*` | What each app used of a model |
+| `alertmanager_notifications_total`, `alertmanager_notifications_failed_total` | The messages to each receiver of the [alerts](project-alerts.md), and those that failed |
 
 `service_name` is the app, by the name that its logs have. The metrics are one minute apart.
 
@@ -126,12 +128,13 @@ spec:
 
 - An object holds at most 5 groups with 20 rules in each. A group runs each minute, or
   each 30 seconds at most.
-- `limit` is required, and at most 1000. A rule that gives more series or alerts fails.
+- `limit` is required, and at most 1000. In a group with alerts, `limit` times the number of its alerts is at most 200. A rule that gives more series or alerts fails.
 - A label or an annotation is a text of at most 1000 characters. Its template may write
   `$value` or `$labels.<name>`, and pass it through `printf` with one verb, `title`,
   `toUpper`, `toLower`, `stripPort`, `stripDomain` or a function that starts with
   `humanize`. All else, such as `if`, `range` and `query`, is refused.
-- Nobody is told of an alert yet. The dashboard of the project and the query `ALERTS` show those that are pending or fire.
+- The dashboard of the project and the query `ALERTS` show the alerts that are pending or fire.
+  [Alerts of a project](project-alerts.md) says how to be told of them.
 
 ## Limits
 

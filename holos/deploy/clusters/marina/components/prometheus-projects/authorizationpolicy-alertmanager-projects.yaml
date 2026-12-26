@@ -1,0 +1,28 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    name: alertmanager-projects
+    namespace: prometheus-projects
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/prometheus-projects/sa/prometheus-projects
+          to:
+            - operation:
+                ports:
+                    - "9093"
+        - from:
+            - source:
+                notPrincipals:
+                    - '*'
+          to:
+            - operation:
+                ports:
+                    - "9093"
+    selector:
+        matchLabels:
+            alertmanager: projects
+            app.kubernetes.io/name: alertmanager
