@@ -39,7 +39,8 @@ import (
 // a cluster that the site owns while the distro commit holds a render of it
 // or its pins file, and one that neither commit holds, and never falls back
 // from one commit to the other. A list in another form, such as
-// site: {owns: [...]}, is an error (siteLists).
+// site: {owns: [...]}, is an error where promote finds it and owns nothing
+// where it does not (siteLists).
 //
 // Every other gate is as for any render with a site directory: both commits
 // are signed and on their mains, both descend from the floor's, and the tag

@@ -252,6 +252,7 @@ func TestSiteOwns(t *testing.T) {
 		"on many lines":    {cue: clusters + "site: owns: [\n\t\"marina\",\n]\n", err: "not a line"},
 		"a quoted label":   {cue: clusters + "site: \"owns\": [\"marina\"]\n", err: "not a line"},
 		"an expression":    {cue: clusters + "site: owns: [for k, _ in clusters {k}]\n", err: "not a name in quotes"},
+		"carriage returns": {cue: strings.ReplaceAll(clusters+"site: owns: [\"marina\"]\n", "\n", "\r\n"), err: "carriage return"},
 		"of another thing": {cue: "package holos\nteam: owns: [\"marina\"]\n"},
 	} {
 		t.Run(name, func(t *testing.T) {

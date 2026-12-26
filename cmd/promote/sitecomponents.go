@@ -142,8 +142,8 @@ func siteComponents(files map[string][]byte, cluster string) (map[string]*siteCo
 // siteLists is the lists of names the site's files, by their paths from its
 // root at the site commit, declare, by kind: clusters, components and owns.
 // It is an error where a list is not one of plain names or is inside a block,
-// or where a file that sets site says what it owns in another form, which a
-// render would read and promote would not.
+// or where a file that sets site has a label owns in another form. A form with
+// no such label, such as a computed one, is not found, and lists nothing.
 func siteLists(files map[string][]byte) (map[string][]string, error) {
 	lists := map[string][]string{}
 	for _, p := range sortedKeys(files) {
@@ -154,6 +154,9 @@ func siteLists(files map[string][]byte) (map[string][]string, error) {
 		}
 		if strings.Contains(string(files[p]), `#"`) || strings.Contains(string(files[p]), `#'`) {
 			return nil, fmt.Errorf("%s: holds a raw string, which promote does not parse; write the site's files without one", p)
+		}
+		if bytes.ContainsRune(files[p], '\r') {
+			return nil, fmt.Errorf("%s: holds a carriage return, which promote does not parse; end its lines with a line feed alone", p)
 		}
 		_, code := cueStrings(string(files[p]))
 		if !packageHolos.MatchString(code) {
@@ -175,7 +178,7 @@ func siteLists(files map[string][]byte) (map[string][]string, error) {
 				}
 				n := siteNameItem.FindStringSubmatch(item)
 				if n == nil {
-					return nil, fmt.Errorf("%s: site: %s holds %s, which is not a name in quotes", p, kind, item)
+					return nil, fmt.Errorf("%s: site: %s holds an item that is not a name in quotes", p, kind)
 				}
 				lists[kind] = append(lists[kind], n[1])
 			}
