@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "13b82a6373508e0fd32c70de142557db1cdcc2067c089876cd1eaed2474cb601",
+  "tree": "035353a95eb71687f50ada396f2e225e2663969da2aede8e9583e5891b66b7b1",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10270,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "779160e62a298be1ec96a5285100d7508603977ff7e09db73d2ca73e505e435b"
+        "sha256": "6a02db1d277c3e6f7433266856571b849b1eb1637d336c22379e2d2e2613a502"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10382,7 +10382,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "27c611ebae86526858f5aecaf2b9d0a1349135c36c9659d48fcc436bfa9b5f27"
+        "sha256": "82f882275ec4f14367be49bcc4df9d10c1aee053f7bc024db9205d1ca43b1814"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11286,7 +11286,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "dc36e4acdc4b7b192b482d6e620cc444ce6f957a281ab32d5847de417e4c29d9"
+        "sha256": "a265a0a5022c0fa870b0c6693d78200cb3504a156986e43a6b138356c55e5732"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11375,6 +11375,14 @@
       "path": "clusters/marina/components/holos-broker/configmap-holos-broker-limits.yaml",
       "digest": {
         "sha256": "b6080039d07c462467d7f54e3548be6c67aede38f94923e3295dc8280f247ab5"
+      },
+      "component": "marina:holos-broker",
+      "task": "marina:holos-broker:slice"
+    },
+    {
+      "path": "clusters/marina/components/holos-broker/configmap-holos-broker-path-lists.yaml",
+      "digest": {
+        "sha256": "1c7f3f1013e4ab4d0e09db3b5864657ff058ddd6c4563bbe67c30aa40c7ef7f9"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11510,7 +11518,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "a5bfac3e2e6fdfbc71f7dd3a52b93b9cedced9a5ee3d095c6b40a48a56d22c66"
+        "sha256": "23ba474a6eac8cdccf310bfa618b4ec0eae47afff9961704df29c95e1c0b2935"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11534,7 +11542,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-enabled-capabilities.yaml",
       "digest": {
-        "sha256": "c71cbd33b6228ec48f0d37edc7903134cb044bb564a10978933128d8e865a2da"
+        "sha256": "4dff037c0d549013965ce93ccfb562c144577231aa9e3f6540e6ff4990566e5b"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11542,7 +11550,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "c19708386bd2940c061a063c2c193ef5ce7680c6b8aeddfbeb54b6d346920c17"
+        "sha256": "d4e16eeddec1ee0bb962e6b6c263e0c676ed35679c89eb40bd33e5ecdc7773c9"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11854,7 +11862,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access-waypoints.yaml",
       "digest": {
-        "sha256": "2c2fb8ccdbb751a4304ee6ebe5ff3686effb3e65bc26f567f1290d4d0d6d2e4c"
+        "sha256": "3f064184f46cad2ba26a5afca95c4c049ddf8b7bb963fc1deb1b2b18ee2d5d89"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11862,7 +11870,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
       "digest": {
-        "sha256": "896b95e5fb332bec7d6c6ea7799bb669a9e4991f4887b8a4f30f3fb714937423"
+        "sha256": "753e61fe4e81b25c10d595ee0f57149f1587929c00f754d76c92410df30b4974"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"

@@ -2,8 +2,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     annotations:
-        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b
-        console.holos.run/broker-version: v0.34.0
+        console.holos.run/broker-image: ghcr.io/holos-run/holos-broker@sha256:3f3da519a2158293edac3270734e3751e7c9abbf6e9baa611e16bd076c5a5e58
+        console.holos.run/broker-version: v0.35.0
     labels:
         app.kubernetes.io/name: holos-broker
         app.kubernetes.io/part-of: holos
@@ -54,6 +54,8 @@ spec:
                       value: /etc/holos-broker/host-lists/hosts.json
                     - name: HOLOS_BROKER_PATH_LISTS_FILE
                       value: /etc/holos-broker/path-lists/paths.json
+                    - name: HOLOS_BROKER_ACCESS_APPROVALS
+                      value: "true"
                     - name: HOLOS_BROKER_LIMITS_FILE
                       value: /etc/holos-broker/limits/limits.json
                     - name: HOLOS_BROKER_STOPS_FILE
@@ -78,7 +80,7 @@ spec:
                       value: https://holos-api.marina.aavis.dev
                     - name: HOLOS_BROKER_MODEL_SHARE_KINDS
                       value: Agent,Workload
-                  image: ghcr.io/holos-run/holos-broker@sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b
+                  image: ghcr.io/holos-run/holos-broker@sha256:3f3da519a2158293edac3270734e3751e7c9abbf6e9baa611e16bd076c5a5e58
                   name: broker
                   resources:
                     limits:
