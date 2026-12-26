@@ -542,7 +542,8 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
    bump, is one pull request per cluster, in rollout order: marina, treasury,
    shipyard, then ate1, and then any cluster still on the old commit, each
    healthy before the next pull request. Each changes `pins.substrate` in its
-   cluster's `holos/pins/<cluster>.cue`, runs `go generate ./...` from the
+   cluster's `pins/<cluster>.cue`, in the garage's site directory
+   ([sites.md](sites.md#a-cluster-the-site-owns)), runs `go generate ./...` from the
    repository's root, which writes `holos/vendor/substrate/<new commit>/`, and
    renders ([holos/README.md](../holos/README.md), Substrate, Bumping the pin).
    The first also copies the substrate component's input to

@@ -24,11 +24,13 @@ key, pin Argo CD by hand, roll back, and bootstrap a rebuilt cluster.
 The `render-worker` component renders it on shipyard
 (`holos/components/render-worker.cue`, `RenderWorker`), from the image
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
-of `holos/pins/shipyard.cue`. The source is
+of shipyard's pins. The garage's site directory holds them, `cue/pins/shipyard.cue`,
+as it holds all of shipyard ([A cluster the site
+owns](sites.md#a-cluster-the-site-owns)). The source is
 [`images/render-worker`](../images/render-worker). Its targets,
-`renderWorkers.shipyard.targets` in `holos/render-targets.cue`, are marina,
-treasury, ate1 and shipyard itself, and `RenderWorker.targets` in the worker's own
-render: the worker renders and promotes the cluster it runs on, whose Kargo then
+`renderWorkers.shipyard.targets` in the site's `cue/render-worker.cue` and
+`RenderWorker.targets` in the worker's own render, are marina, treasury, ate1
+and shipyard itself: the worker renders and promotes the cluster it runs on, whose Kargo then
 promotes the worker like every other component
 ([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
 cluster that runs the worker).
@@ -119,7 +121,8 @@ is not Ready, which holds up shipyard's promotion, though the worker runs.
 
 ### The site
 
-A target in `RenderWorker.sites` (`holos/render-targets.cue`) renders with a
+A target in `RenderWorker.sites` (`renderWorkers`, whose shape is in
+`holos/render-targets.cue`) renders with a
 site directory ([`sites.md`](sites.md)), a private repository: marina, shipyard,
 treasury and ate1, with the garage's, holos-run/garage-site. Its render is
 of a pair, a site commit and the distro commit that site commit pins in its
@@ -128,12 +131,11 @@ pins](sites.md#the-distro-commit-a-site-pins)). A push to the distro alone
 renders nothing for such a target: it takes a distro commit when the site
 moves its pin. Its tag, its candidate
 and its attestation name both (`cmd/render`, Two artifacts; `cmd/promote`,
-The attestation). The site sets shipyard's
-own addresses, which the committed render holds only as example
-values, so its render differs from the committed render at those values,
-and promote's `committed-render` gate checks the substitution. The site owns
-marina, treasury and ate1, so promote compares their renders with the site's own committed ones
-([A cluster the site owns](sites.md#a-cluster-the-site-owns)).
+The attestation). The site owns all four, so promote compares each render with the
+site's own committed one ([A cluster the site
+owns](sites.md#a-cluster-the-site-owns)). For a cluster of the distro whose values
+alone are the site's, the committed render holds example values, and promote's
+`committed-render` gate checks what stands in place of each.
 
 The worker takes `RenderWorker.sites` from its own configuration, the
 environment of its Deployment, never from the commit it renders. A change
@@ -629,9 +631,8 @@ move `pins.renderWorker` first.
 
 Bump `images/render-worker/VERSION`, merge, dispatch Publish images with
 `render_worker_version`, and set `pins.renderWorker` in
-`holos/pins/shipyard.cue` to the version and the digest the run's summary
-lists. shipyard renders with a site, so that merge deploys when the site's
-`distro.commit` moves to it. A workflow that runs during the rollout replays on the new worker; a
+`cue/pins/shipyard.cue` of the garage's site directory to the version and the
+digest the run's summary lists. That merge deploys the new worker. A workflow that runs during the rollout replays on the new worker; a
 change to the workflow's code that is not deterministic for a run in flight
 needs the run to finish first.
 

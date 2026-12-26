@@ -144,8 +144,8 @@ claimSandboxClasses: {
 // component folds the entry into the claim's name (components/project), so
 // the render fails on it too.
 //
-//	claimQuotas.shipyard.checkout: conflicting values "claim checkout asks
-//	for limits.memory 64Gi, above the 16Gi cluster shipyard allows a claim
+//	claimQuotas.estuary.checkout: conflicting values "claim checkout asks
+//	for limits.memory 64Gi, above the 16Gi cluster estuary allows a claim
 //	(claimQuota.max, clusters.cue): ask the owners of site garage,
 //	jeff@bank.internal, to raise it" and "checkout"
 claimQuotas: {
@@ -333,7 +333,7 @@ personClusters: {
 // naming the claim, the role and the email, which conflicts with it and fails
 // cue vet, as claimSandboxClasses does and for the same reason:
 //
-//	claimMembers.shipyard.checkout."eve@bank.internal": conflicting values
+//	claimMembers.estuary.checkout."eve@bank.internal": conflicting values
 //	"claim checkout names eve@bank.internal as owner, who is not in the people
 //	collection (people/) nor an owner of site garage" and "eve@bank.internal"
 //

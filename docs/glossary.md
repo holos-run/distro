@@ -75,7 +75,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   KRO work on marina: one control plane node, three general workers and a `microvm` pool of two.
   The `microvm` pool is where builds run, in microVMs. Its API
   endpoint is a name, `api.shipyard.bank.internal`, and its versions follow marina's only after
-  marina has run them (`holos/pins/shipyard.cue`).
+  marina has run them. The garage's site directory holds its definition, its pins and its render.
 
 **tidepool**
 : The laptop cluster, on the site `laptop`: Talos in Docker on one machine, one control plane

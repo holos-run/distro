@@ -943,7 +943,7 @@ version's digest, then writes the version and the digest into each cluster
 named, all or none, and checks the pins again:
 
 ```sh
-go run ./cmd/verify-pins bump holosController 0.33.4 shipyard
+go run ./cmd/verify-pins bump holosController 0.33.4 estuary
 ```
 
 It does not vendor the release or render, so it does not read `deploy/`,
@@ -5966,7 +5966,7 @@ A new pin is a fork commit whose images `publish-images.yaml` has published to g
 own pin, `vendor/substrate/<commit>`, so a bump is one pull request per
 cluster, in rollout order: marina, treasury, shipyard, then ate1, and then
 any cluster still on the old commit, each healthy before the next pull
-request. The pins of marina, treasury and ate1 are in the garage's site directory
+request. The pins of these four are in the garage's site directory
 (`docs/sites.md`, A cluster the site owns), so their bumps are pull requests
 there. The first copies the component's input to the new commit, and each
 changes one cluster's pins, runs `go generate ./...`, and renders. From
@@ -8122,7 +8122,7 @@ Temporal (temporalio/server) runs durable workflows for the software the
 build cluster makes (the Temporal planning project). shipyard takes it for its
 claims, and marina for the platform's own workflows alone (The system
 instance, below): a cluster names `temporal` and pins `temporal`
-(`pins/shipyard.cue`), and cue vet refuses the name without the pin or with a holos-controller older than
+(`pins/<cluster>.cue`), and cue vet refuses the name without the pin or with a holos-controller older than
 0.29.0, whose `GroupAttribute` the component renders. `Temporal`
 (`components/temporal.cue`) holds the chart, the images, the names, the
 clients and what a token is checked against; the `temporal` component
@@ -8576,7 +8576,7 @@ rollout strategy, and scales down and deletes once its pinned workflows have
 drained. shipyard takes it for its claims, and marina for the platform's own
 workers (The system instance, above): a cluster names
 `temporal-worker-controller-crds` and `temporal-worker-controller` and pins
-`temporalWorkerController` (`pins/shipyard.cue`), and cue vet refuses either
+`temporalWorkerController` (`pins/<cluster>.cue`), and cue vet refuses either
 name without the other, the controller without `temporal`, either without
 the pin, or the controller with a Temporal server older than 1.29.1, the
 release the controller needs (`clusters.cue`). Release 1.15.0, image
@@ -8666,7 +8666,7 @@ committed tree: the aggregated roles, the webhook's certificate and
 namespace, and a `Connection` in each claim that opts in to Temporal on a
 cluster with the controller, and none elsewhere.
 `TestTemporalWorkerControllerGate` checks cue vet's refusals, on copies of
-shipyard's files.
+estuary's files.
 
 #### Checking the worker controller
 
@@ -8935,7 +8935,7 @@ Several take `matchExpressions`, since `matchLabels` cannot list two values:
 clusterSelector: matchExpressions: [{
 	key:      "holos.run/cluster-name"
 	operator: "In"
-	values: ["estuary", "shipyard"]
+	values: ["estuary", "tidepool"]
 }]
 ```
 
@@ -9064,8 +9064,7 @@ Q66), and on any other cluster it renders nothing:
 
 No Secrets Manager project (Q64), and no RBAC for the
 viewer group, whose members have Quay, and nothing else of the project. `projects/` holds, among others,
-`tides`, selecting `estuary`, `holos-run`, selecting `shipyard`, and
-`sample`, selecting `tidepool`. `sample` has manifests of its own
+`tides`, selecting `estuary`, and `sample`, selecting `tidepool`. `sample` has manifests of its own
 and a route, in `projects/sample/` (A claim's own manifests and A claim's route, below).
 
 **A project is closed to the others.** Each project's namespace has the
@@ -10106,8 +10105,8 @@ render, with the claim, the figure, the cluster and whom to ask
 (`claimQuotas`, `collections.cue`):
 
 ```
-claimQuotas.shipyard.my-project: conflicting values "claim my-project asks
-for limits.memory 64Gi, above the 16Gi cluster shipyard allows a claim
+claimQuotas.estuary.my-project: conflicting values "claim my-project asks
+for limits.memory 64Gi, above the 16Gi cluster estuary allows a claim
 (claimQuota.max, clusters.cue): ask the owners of site garage,
 jeff@bank.internal, to raise it" and "my-project"
 ```
@@ -10177,8 +10176,8 @@ A claim opts in to Temporal (Temporal, above) with one field:
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "shipyard"
-	owners: "jeff@bank.internal": _
+	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
+	owners: "lena@example.internal": _
 	temporal: true
 }
 ```
@@ -10186,7 +10185,7 @@ projects: "my-project": {
 No claim may be named `temporal-system`, on any cluster: Temporal reads a
 permission on that namespace as a role over the whole server
 (`Projects.reserved`, `components/project.cue`). Each cluster it lands on
-must take `temporal` as the shared instance, which only shipyard does, and
+must take `temporal` as the shared instance, as estuary does, and
 its name must be at most 46 characters, so that the namespace Job's
 container, `create-<name>-namespace`, fits a container name's 63. Anything
 else fails `cue vet` at `claimTemporal` (`collections.cue`), and the claim's
@@ -10317,7 +10316,7 @@ temporal workflow list --namespace <name> --address temporal-grpc.$domain:443 \
 committed tree has all of these or none, and that the namespace Job makes
 exactly the opted-in claims' namespaces, or that there is no Job.
 `TestClaimTemporal` renders a claim that opts in, and one that does not, on
-shipyard, where the one that opts in also has its `Connection`, and expects the failure above on tidepool and for a name of 47
+estuary, where the one that opts in also has its `Connection`, and expects the failure above on tidepool and for a name of 47
 characters, in a copy of the module (Render, below).
 
 ### Checking a project
@@ -11036,9 +11035,9 @@ A cluster whose values are in a site directory ([A site of your
 own](../docs/sites.md); in the garage, a cluster that
 holos-run/garage-site lists in `site: clusters` of its `cue/site.cue`,
 marina, shipyard, treasury and ate1 today) applies a render with the site
-directory instead, at the site commit its first promotion will name: its
-committed tree holds example addresses, and applying it would point the
-load balancer and the gateway at example addresses. Render into a directory outside
+directory instead, at the site commit its first promotion will name. The distro
+holds no render of a cluster that its site owns, and one with example addresses of any
+other, which would point the load balancer and the gateway at them. Render into a directory outside
 the checkout, and remove it when the bootstrap is done, since it holds the
 site's values. `site` names a clone of the site. Leave `HOLOS_SITE_DIR`
 unset: `cmd/render` reads it as `--site-dir`, and refuses a plain render or
