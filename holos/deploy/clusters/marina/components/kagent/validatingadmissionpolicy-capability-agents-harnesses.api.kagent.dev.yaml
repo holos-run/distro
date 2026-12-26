@@ -67,9 +67,9 @@ spec:
       ? '''' : ''spec.substrate.snapshotPolicy.location is required''), ((dyn(object).spec[?''byo''].hasValue())
       ? '''' : "a harness of a project has spec.byo, and an image of the project''s:
       for one that kagent ships, name one of the platform''s harnesses in the Agent"),
-      ((dyn(object).spec.?workload.?image.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$"))
+      ((dyn(object).spec.?workload.?image.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/|quay\\.marina\\.bank\\.internal/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$"))
       ? '''' : "spec.workload.image has to be an image that begins with ghcr.io/holos-run/
-      or docker.io/onyxdotapp/, with its digest"), ((dyn(object).spec.?substrate.?workerPoolRef.?name.orValue('''')
+      or docker.io/onyxdotapp/ or quay.marina.bank.internal/, with its digest"), ((dyn(object).spec.?substrate.?workerPoolRef.?name.orValue('''')
       == ''agents'') ? '''' : "spec.substrate.workerPoolRef.name has to be agents,
       the project''s own workers"), ((dyn(object).spec.?substrate.?snapshotPolicy.?location.orValue('''')
       == ''s3://substrate/'' + request.namespace + ''/'') ? '''' : "spec.substrate.snapshotPolicy.location

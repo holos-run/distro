@@ -12,13 +12,13 @@ spec:
       || (request.resource.group == '' && request.resource.resource == 'configmaps'
       && request.namespace == 'kyverno' && request.name == 'kyverno') || (request.resource.group
       == '' && request.resource.resource == 'secrets' && request.namespace == 'kyverno'
-      && request.name == 'trusted-sync') || (request.resource.group == '' && request.resource.resource
-      == 'namespaces' && request.name in ['kyverno', 'argocd']) || request.resource.group
-      == 'policies.kyverno.io' || (request.resource.group == 'apiextensions.k8s.io'
-      && request.name in ['imagevalidatingpolicies.policies.kyverno.io', 'applications.argoproj.io'])
-      || (request.resource.group == 'argoproj.io' && request.resource.resource ==
-      'applications' && request.namespace == 'argocd' && request.name in ['argocd-apps',
-      'kyverno'])
+      && (request.name == 'trusted-sync' || request.name.startsWith('images-'))) ||
+      (request.resource.group == '' && request.resource.resource == 'namespaces' &&
+      request.name in ['kyverno', 'argocd']) || request.resource.group == 'policies.kyverno.io'
+      || (request.resource.group == 'apiextensions.k8s.io' && request.name in ['imagevalidatingpolicies.policies.kyverno.io',
+      'applications.argoproj.io']) || (request.resource.group == 'argoproj.io' &&
+      request.resource.resource == 'applications' && request.namespace == 'argocd'
+      && request.name in ['argocd-apps', 'kyverno'])
     name: guarded
   - expression: '!(has(request.userInfo.groups) && ''system:masters'' in request.userInfo.groups)'
     name: not-break-glass

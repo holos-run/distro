@@ -516,6 +516,7 @@ _Alerts: {
 			}
 			let Pod = "\(P.label), pod"
 			let Container = "\(Pod), container"
+			let Wrong = Capabilities.backups.wrong & {by: P.label}
 
 			// Few is at most 20 alerts of a rule for each project. A project can
 			// send series of these names too, as many as it likes, and a limit
@@ -559,7 +560,25 @@ _Alerts: {
 						summary:     "A \(KIND) has too few pods."
 						description: "The \(KIND) {{ $labels.\(L) }} has {{ $value }} pods fewer than it asks for. \(W.why) This says why: kubectl describe \([if KIND == "Deployment" {"replicaset"}, "statefulset {{ $labels.statefulset }}"][0])"
 					}
-				}, if Takes.substrate {
+				}, if Capabilities.backups.enabled for R in [{
+					alert: "PostgresHasNoNewBackup"
+					expr: (Few & {in: Wrong.noCopy}).out
+					for: "10m"
+					labels: severity: "warning"
+					annotations: {
+						summary:     "A database has no new backup."
+						description: "The PostgreSQL server {{ $labels.server }} has no full copy of the last \(Capabilities.backups.copyHours) hours, or never had one. These say why, such as a quota with no room: kubectl get events --field-selector reason=NotBackedUp, and kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too."
+					}
+				}, {
+					alert: "PostgresLogNotSaved"
+					expr: (Few & {in: Wrong.noLog}).out
+					for: "15m"
+					labels: severity: "critical"
+					annotations: {
+						summary:     "What a database writes now is not backed up."
+						description: "The log of the PostgreSQL server {{ $labels.server }} does not reach its backup. What changes now cannot be restored, and the server stops when its volume is full. The condition ContinuousArchiving says why: kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too."
+					}
+				}] {R}, if Takes.substrate {
 					// A crash is counted in a series of its own that starts at 1, which is no
 					// increase. So a series that was not there ten minutes ago counts too,
 					// where the platform's metrics were.
