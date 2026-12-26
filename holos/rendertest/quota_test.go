@@ -693,22 +693,22 @@ func TestClaimQuota(t *testing.T) {
 		describe string
 		hard     map[string]string
 	}{
-		{name: "above the cap on treasury", cluster: "treasury", quota: `quota: {"limits.memory": "64Gi", pods: 30}`,
-			message: `claim quota-test asks for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim (claimQuota.max, clusters.cue): ask the owners of site garage, jeff@bank.internal, to raise it`},
+		{name: "above the cap on estuary", cluster: "estuary", quota: `quota: {"limits.memory": "64Gi", pods: 30}`,
+			message: `claim quota-test asks for limits.memory 64Gi, above the 16Gi cluster estuary allows a claim (claimQuota.max, clusters.cue): ask the owners of site coast, pat@example.internal, to raise it`},
 		{name: "above the cap on tidepool", cluster: "tidepool", quota: `quota: {"requests.memory": "1Gi"}`,
 			message: `claim quota-test asks for requests.memory 1Gi, above the 512Mi cluster tidepool allows a claim (claimQuota.max, clusters.cue): ask the owners of site laptop, admin@example.com, to raise it`},
-		{name: "requests above limits on treasury", cluster: "treasury", quota: `quota: {"requests.memory": "8Gi", "limits.memory": "6Gi"}`,
-			message: `claim quota-test's quota on cluster treasury would allow requests.memory 8Gi, above its limits.memory 6Gi`},
+		{name: "requests above limits on estuary", cluster: "estuary", quota: `quota: {"requests.memory": "8Gi", "limits.memory": "6Gi"}`,
+			message: `claim quota-test's quota on cluster estuary would allow requests.memory 8Gi, above its limits.memory 6Gi`},
 		{name: "a limit below the default request on tidepool", cluster: "tidepool", quota: `quota: {"limits.memory": "200Mi"}`,
 			message: `claim quota-test's quota on cluster tidepool would allow requests.memory 256Mi, above its limits.memory 200Mi`},
-		{name: "at the cap on treasury", cluster: "treasury", quota: `quota: {"requests.cpu": "4000m", "limits.memory": "16384Mi"}`,
-			describe: "The quota claim quota-test asks for on cluster treasury (quota, projects/quota-test.cue)",
+		{name: "at the cap on estuary", cluster: "estuary", quota: `quota: {"requests.cpu": "4000m", "limits.memory": "16384Mi"}`,
+			describe: "The quota claim quota-test asks for on cluster estuary (quota, projects/quota-test.cue)",
 			hard:     map[string]string{"requests.cpu": "4500m", "requests.memory": "6Gi", "limits.memory": "18Gi", "pods": "22", "requests.storage": "80Gi", "count/clusters.postgresql.cnpg.io": "4"}},
 		{name: "none on tidepool", cluster: "tidepool",
 			describe: "The platform's default quota for claim quota-test on cluster tidepool",
 			hard:     map[string]string{"requests.cpu": "1100m", "requests.memory": "384Mi", "limits.memory": "1536Mi", "pods": "12", "requests.storage": "15Gi", "count/clusters.postgresql.cnpg.io": "2"}},
-		{name: "above the cap of Clusters on treasury", cluster: "treasury", quota: `quota: {"count/clusters.postgresql.cnpg.io": 11, "requests.storage": "300Gi"}`,
-			message: `claim quota-test asks for count/clusters.postgresql.cnpg.io 11, above the 10, and requests.storage 300Gi, above the 200Gi cluster treasury allows a claim`},
+		{name: "above the cap of Clusters on estuary", cluster: "estuary", quota: `quota: {"count/clusters.postgresql.cnpg.io": 11, "requests.storage": "300Gi"}`,
+			message: `claim quota-test asks for count/clusters.postgresql.cnpg.io 11, above the 10, and requests.storage 300Gi, above the 200Gi cluster estuary allows a claim`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{

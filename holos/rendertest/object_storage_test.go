@@ -118,32 +118,15 @@ func TestObjectStorageSettings(t *testing.T) {
 	set := func(cluster, settings string) map[string]string {
 		return map[string]string{"object_storage.cue": "package holos\n\nclusters: " + cluster + ": {" + settings + "}\n"}
 	}
-	read := func(path string) string {
-		data, err := os.ReadFile(filepath.Join("..", path))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
-	}
-	pins := read(filepath.Join("pins", "marina.cue"))
-	at := strings.Index(pins, "\tdataStore: {\n")
-	if at < 0 {
-		t.Fatal("pins/marina.cue has no dataStore block")
-	}
-	block := pins[at : at+strings.Index(pins[at:], "\n\t}\n")+len("\n\t}\n")]
-	clusters := read("clusters.cue")
-	if !strings.Contains(clusters, "\t\t\"data-store\",\n") {
-		t.Fatal("no cluster names data-store")
-	}
 	for _, tc := range []struct {
 		name, want string
 		files      map[string]string
 	}{
-		{"production in its own store", "is a production cluster and keeps its backups in its own data-store", set("marina", "production: true")},
-		{"production, by plain HTTP", "endpoint", set("marina", `production: true, objectStorage: backups: {endpoint: "http://s3.example.com", region: "x"}`)},
-		{"production, in the cluster by another name", "endpoint", set("marina", `production: true, objectStorage: backups: {endpoint: "https://data-store-svc.data-store.svc:9000", region: "x"}`)},
-		{"no pin", "sets no pins.dataStore", map[string]string{filepath.Join("pins", "marina.cue"): strings.Replace(pins, block, "", 1)}},
-		{"nowhere for a backup", "has nowhere to keep a backup", map[string]string{"clusters.cue": strings.Replace(clusters, "\t\t\"data-store\",\n", "", 1)}},
+		{"production in its own store", "is a production cluster and keeps its backups in its own data-store", set(exampleCluster, "production: true")},
+		{"production, by plain HTTP", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "http://s3.example.com", region: "x"}`)},
+		{"production, in the cluster by another name", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "https://data-store-svc.data-store.svc:9000", region: "x"}`)},
+		{"no pin", "sets no pins.dataStore", withoutPin(t, exampleCluster, "dataStore")},
+		{"nowhere for a backup", "has nowhere to keep a backup", withoutSetting(t, "marina", `\n\t\t"data-store",\n`)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -156,7 +139,7 @@ func TestObjectStorageSettings(t *testing.T) {
 			}
 		})
 	}
-	const warning = "marina keeps its backups in the cluster itself"
+	const warning = exampleCluster + " keeps its backups in the cluster itself"
 	warnings := func(t *testing.T, dir string) string {
 		out, err := run(dir, "cue", "export", ".", "--out", "text", "-e", `strings.Join(Warnings, "\n")`)
 		if err != nil {
@@ -172,24 +155,33 @@ func TestObjectStorageSettings(t *testing.T) {
 	})
 	t.Run("production with a store outside", func(t *testing.T) {
 		t.Parallel()
-		dir := module(t, set("marina", "production: true, "+outside))
+		dir := module(t, set(exampleCluster, "production: true, "+outside))
 		if out, err := run(dir, "cue", "vet", "."); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
 		if out := warnings(t, dir); strings.Contains(out, warning) {
 			t.Errorf("the render warns %q", out)
 		}
-		for component, args := range map[string][]string{
-			"temporal-test": {"./components/temporal", "-t", "temporalInstance=test"},
-			dataStore:       {"./components/data-store"},
-		} {
-			args = append([]string{"holos", "render", "component"}, append(args, "-t", "clusterName=marina", "-t", "holos_component_name="+component, "--write-to", "rendered")...)
-			if out, err := run(dir, args...); err != nil {
-				t.Fatalf("holos render component %s: %v:\n%s", component, err, out)
+	})
+	// marina has a database that is backed up.
+	t.Run("a backup in the store outside", func(t *testing.T) {
+		t.Parallel()
+		dir := module(t, set("marina", "production: true, "+outside))
+		if out, err := run(dir, "holos", "render", "component", "./components/data-store",
+			"-t", "clusterName=marina", "-t", "holos_component_name="+dataStore, "--write-to", "store"); err != nil {
+			t.Fatalf("holos render component %s: %v:\n%s", dataStore, err, out)
+		}
+		// The store for buckets stays, with no backup in it.
+		for _, o := range decodeAll(t, filepath.Join(dir, "store")) {
+			if o["kind"] == "Job" || strings.HasPrefix(tstr(meta(o)["name"]), "bucket-") {
+				t.Errorf("data-store has %s", objectKey(o))
 			}
 		}
-		rendered := filepath.Join(dir, "rendered", "clusters", "marina", "components")
-		objects := decodeAll(t, filepath.Join(rendered, "temporal-test"))
+		if out, err := run(dir, "holos", "render", "component", "./components/temporal", "-t", "temporalInstance=test",
+			"-t", "clusterName=marina", "-t", "holos_component_name=temporal-test", "--write-to", "rendered"); err != nil {
+			t.Fatalf("holos render component temporal-test: %v:\n%s", err, out)
+		}
+		objects := decodeAll(t, filepath.Join(dir, "rendered"))
 		store := ofKind(objects, "ObjectStore")[0]
 		for path, want := range map[string]string{"endpointURL": "https://s3.us-west-2.amazonaws.com", "s3AddressingStyle": "virtual"} {
 			if got := tstr(tdig(store, "spec", "configuration", path)); got != want {
@@ -198,12 +190,6 @@ func TestObjectStorageSettings(t *testing.T) {
 		}
 		if ns := tstr(tdig(findKind(t, objects, "SecretStore", "backup-store"), "spec", "provider", "kubernetes", "remoteNamespace")); ns != "seabank-prj-platform" {
 			t.Errorf("the keys come from the namespace %q, want the platform's management namespace", ns)
-		}
-		// The store for buckets stays, with no backup in it.
-		for _, o := range decodeAll(t, filepath.Join(rendered, dataStore)) {
-			if o["kind"] == "Job" || strings.HasPrefix(tstr(meta(o)["name"]), "bucket-") {
-				t.Errorf("data-store has %s", objectKey(o))
-			}
 		}
 	})
 }

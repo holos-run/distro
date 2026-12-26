@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ func pfield(m any, keys ...string) any {
 	return m
 }
 
-// TestPromotionRender checks what marina's artifacts hold for its Kargo
+// TestPromotionRender checks what the example cluster's artifacts hold for its Kargo
 // (Promotion.kargo, components/promotion.cue), rendered as cmd/render's second
 // pass renders them, with componentsDigest set:
 //
@@ -80,7 +81,7 @@ func pfield(m any, keys ...string) any {
 //   - no root Application, every Application syncs trusted/components at the
 //     digest, and no AppProject allows anything but trusted.
 //
-// The committed render, git's, holds the same Kargo objects on marina, and
+// The committed render, git's, holds the same Kargo objects there, and
 // none on any other cluster.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClusterSource does.
@@ -93,19 +94,19 @@ func TestPromotionRender(t *testing.T) {
 
 	dir := module(t, nil)
 	out := t.TempDir()
-	args := []string{"holos", "render", "platform", "--write-to", out, "--selector", "cluster=marina", "--inject", "componentsDigest=" + promotionDigest}
+	args := []string{"holos", "render", "platform", "--write-to", out, "--selector", "cluster=" + exampleCluster, "--inject", "componentsDigest=" + promotionDigest}
 	if o, err := run(dir, args...); err != nil {
 		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, o)
 	}
-	docs := promotionDocs(t, filepath.Join(out, "clusters", "marina", "components"))
+	docs := promotionDocs(t, filepath.Join(out, "clusters", exampleCluster, "components"))
 
 	const (
 		project   = "seabank-promotion"
-		stage     = "marina"
-		image     = "quay.marina.bank.internal/trusted/apps"
+		stage     = exampleCluster
+		image     = "quay." + exampleDomain + "/trusted/apps"
 		root      = "argocd-apps"
-		trusted   = "oci://quay.marina.bank.internal/trusted/"
-		component = "oci://quay.marina.bank.internal/trusted/components"
+		trusted   = "oci://quay." + exampleDomain + "/trusted/"
+		component = "oci://quay." + exampleDomain + "/trusted/components"
 	)
 	one := func(file string) map[string]any {
 		t.Helper()
@@ -200,7 +201,7 @@ func TestPromotionRender(t *testing.T) {
 	if w, _ := pfield(vap, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string); w != "-1" {
 		t.Errorf("the shape policy is at wave %q, want -1, before the chart", w)
 	}
-	if v, _ := json.Marshal(pfield(vap, "spec", "validations")); !strings.Contains(string(v), `^oci://quay\\.marina\\.bank\\.internal/trusted/(apps|components)$`) {
+	if v, _ := json.Marshal(pfield(vap, "spec", "validations")); !strings.Contains(string(v), `^oci://quay\\.`+strings.ReplaceAll(exampleDomain, ".", `\\.`)+`/trusted/(apps|components)$`) {
 		t.Errorf("the shape policy does not hold sources to the two trusted repositories: %s", v)
 	}
 	vapb := one("kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml")
@@ -211,14 +212,7 @@ func TestPromotionRender(t *testing.T) {
 	if w, _ := pfield(ivpol, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string); w != "1" {
 		t.Errorf("the attestation policy is at wave %q, want 1, after the chart", w)
 	}
-	conds, _ := pfield(ivpol, "spec", "matchConditions").([]any)
-	if len(conds) != 3 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" ||
-		pfield(conds[1], "expression") != "!(has(request.dryRun) && request.dryRun)" ||
-		// An Application from git has nothing to attest: the shape policy
-		// says which may be one (fromGit).
-		!strings.Contains(fmt.Sprint(pfield(conds[2], "expression")), "exists(s, s.repoURL.startsWith('oci://'))") {
-		t.Errorf("the attestation policy's matchConditions are %v, want a change of spec, not in a dry run, with an OCI source", conds)
-	}
+	checkAttestationConditions(t, ivpol, false)
 	for _, p := range []any{vap, ivpol} {
 		if ns := pfield(p, "spec", "matchConstraints", "namespaceSelector"); ns != nil {
 			t.Errorf("a policy matches only the namespaces %v, want every Application", ns)
@@ -343,8 +337,8 @@ func TestPromotionRender(t *testing.T) {
 		t.Error("the render holds no Application")
 	}
 
-	// The committed render: the Kargo objects on marina, and on no other
-	// cluster.
+	// The committed render: the Kargo objects on the example cluster, and
+	// on no other.
 	committed, err := filepath.Abs(filepath.Join("..", "deploy", "clusters"))
 	if err != nil {
 		t.Fatal(err)
@@ -355,9 +349,35 @@ func TestPromotionRender(t *testing.T) {
 	}
 	for _, c := range clusters {
 		_, err := os.Stat(filepath.Join(committed, c.Name(), "components", "kargo", "stage-"+stage+".yaml"))
-		if has := err == nil; has != (c.Name() == "marina") {
-			t.Errorf("the committed render of %s holds marina's Stage: %v", c.Name(), has)
+		if has := err == nil; has != (c.Name() == stage) {
+			t.Errorf("the committed render of %s holds the Stage %s: %v", c.Name(), stage, has)
 		}
+	}
+}
+
+// checkAttestationConditions checks what the attestation policy is called for: a
+// change of an Application's spec, not in a dry run, and, where fromGit, on a
+// cluster that lets some Applications sync from git, one with an OCI source. An
+// Application from git has nothing to attest: the shape policy says which may be
+// one.
+func checkAttestationConditions(t *testing.T, policy any, fromGit bool) {
+	t.Helper()
+	conds, _ := pfield(policy, "spec", "matchConditions").([]any)
+	want := []string{"request.operation == 'CREATE' || object.spec != oldObject.spec", "!(has(request.dryRun) && request.dryRun)"}
+	if fromGit {
+		want = append(want, "exists(s, s.repoURL.startsWith('oci://'))")
+	}
+	var got []string
+	for i, c := range conds {
+		e := fmt.Sprint(pfield(c, "expression"))
+		// The third lists the sources first, of which the end says enough.
+		if i == 2 && fromGit && strings.HasSuffix(e, want[2]) {
+			e = want[2]
+		}
+		got = append(got, e)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the attestation policy's matchConditions are %q, want %q", got, want)
 	}
 }
 
@@ -437,6 +457,8 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 			ivpol := one("imagevalidatingpolicy-trusted-artifacts-attested.yaml")
 			vapb := one("validatingadmissionpolicybinding-trusted-application-sources.yaml")
 			guardb := one("validatingadmissionpolicybinding-kyverno-guard.yaml")
+			// marina's projects sync their own repositories.
+			checkAttestationConditions(t, ivpol, name == "marina")
 			if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != keys {
 				t.Errorf("the attestation policy has %d attestors, want %d", len(a), keys)
 			}

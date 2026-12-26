@@ -24,7 +24,7 @@ projects: "` + name + `": {
 // answer on beside the platform's services (Projects.reserved,
 // components/project.cue): every key of IngressGateway.hosts, such as secrets,
 // k8s, the platform authenticator's host, and api, the
-// label of marina's named API endpoint, api.marina.bank.internal, fail the
+// label of the example cluster's named API endpoint, api.estuary.example.internal, fail the
 // render of the claim's component with the name in the message, as does a
 // name reserved before, keycloak, and Temporal's system namespace,
 // temporal-system. A name nothing else has renders.
@@ -41,7 +41,7 @@ func TestClaimReservedNames(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
-		cluster string // marina when empty
+		cluster string // exampleCluster when empty
 		fails   bool
 	}{
 		{name: "secrets", fails: true},
@@ -57,7 +57,7 @@ func TestClaimReservedNames(t *testing.T) {
 		{name: "temporal-system", fails: true},
 		{name: "reserved-name-test"},
 	} {
-		cluster := cmp.Or(tc.cluster, "marina")
+		cluster := cmp.Or(tc.cluster, exampleCluster)
 		t.Run(tc.name+"@"+cluster, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(tc.name, cluster),

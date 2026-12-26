@@ -86,8 +86,8 @@ func TestMicroVMPoolsSelectTheClassLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// marina runs the class, so a tree with no pool of it read nothing.
-	if found["marina"] == 0 {
-		t.Errorf("no WorkerPool of class microvm in %s/marina", root)
+	// The example cluster runs the class, so a tree with no pool of it read nothing.
+	if found[exampleCluster] == 0 {
+		t.Errorf("no WorkerPool of class microvm in %s/%s", root, exampleCluster)
 	}
 }

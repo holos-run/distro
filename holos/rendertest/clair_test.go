@@ -122,11 +122,9 @@ func TestClairSettings(t *testing.T) {
 		}
 		return string(data)
 	}
-	pin := regexp.MustCompile(`(?s)\n\tclair: \{\n.*?\n\t\}\n`)
-	marina := filepath.Join("pins", "marina.cue")
-	block := pin.FindString(read(t, marina))
+	block := regexp.MustCompile(`(?s)\n\tclair: \{\n.*?\n\t\}\n`).FindString(read(t, filepath.Join("pins", exampleCluster+".cue")))
 	if block == "" {
-		t.Fatal("pins/marina.cue has no clair block")
+		t.Fatalf("pins/%s.cue has no clair block", exampleCluster)
 	}
 	refused := func(name, want string, files map[string]string) {
 		t.Run(name, func(t *testing.T) {
@@ -140,7 +138,7 @@ func TestClairSettings(t *testing.T) {
 			}
 		})
 	}
-	refused("no pin", "sets no pins.clair", map[string]string{marina: strings.Replace(read(t, marina), block, "\n", 1)})
+	refused("no pin", "sets no pins.clair", withoutPin(t, exampleCluster, "clair"))
 
 	tidepool := filepath.Join("pins", "tidepool.cue")
 	clusters := read(t, "clusters.cue")
@@ -159,17 +157,17 @@ func TestClairSettings(t *testing.T) {
 	})
 
 	refused("Red Hat's data from a file", "lacks Red Hat's map", map[string]string{
-		"offline.cue": "package holos\n\nclusters: marina: clair: {updates: \"import\", sources: [\"rhel-vex\"]}\n",
+		"offline.cue": "package holos\n\nclusters: " + exampleCluster + ": clair: {updates: \"import\", sources: [\"rhel-vex\"]}\n",
 	})
 
 	t.Run("the data from a file", func(t *testing.T) {
 		t.Parallel()
-		dir := module(t, map[string]string{"offline.cue": "package holos\n\nclusters: marina: clair: updates: \"import\"\n"})
+		dir := module(t, map[string]string{"offline.cue": "package holos\n\nclusters: " + exampleCluster + ": clair: updates: \"import\"\n"})
 		if out, err := run(dir, "holos", "render", "component", "./components/clair",
-			"-t", "clusterName=marina", "-t", "holos_component_name=clair", "--write-to", "rendered"); err != nil {
+			"-t", "clusterName="+exampleCluster, "-t", "holos_component_name=clair", "--write-to", "rendered"); err != nil {
 			t.Fatalf("holos render component clair: %v:\n%s", err, out)
 		}
-		objects := decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "clair"))
+		objects := decodeAll(t, filepath.Join(dir, "rendered", "clusters", exampleCluster, "components", "clair"))
 		var config map[string]any
 		if err := yaml.Unmarshal([]byte(tstr(tdig(findKind(t, objects, "ConfigMap", "clair"), "data", "config.yaml"))), &config); err != nil {
 			t.Fatal(err)

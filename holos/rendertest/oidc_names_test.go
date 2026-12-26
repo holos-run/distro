@@ -50,6 +50,27 @@ func (n oidcNames) group(claim string) string {
 	return claim
 }
 
+// exampleIdentities are a platform owner and the owner of the tides claim, as
+// the example cluster's committed authenticator names them: the identities the
+// admission tests impersonate.
+func exampleIdentities(t *testing.T) (owner, person identity) {
+	t.Helper()
+	n := clusterOIDCNames(t, exampleCluster)
+	owner = identity{user: n.user("pat", "pat@example.internal"), groups: []string{n.group("/platform/owners")}}
+	person = identity{user: n.user("lena", "lena@example.internal"), groups: []string{n.group("/projects/tides/roles/owner")}}
+	return owner, person
+}
+
+// identitiesOn are the identities of the admission tests on cluster, the example
+// cluster or marina.
+func identitiesOn(t *testing.T, cluster string) (owner, person identity) {
+	t.Helper()
+	if cluster == "marina" {
+		return marinaIdentities(t)
+	}
+	return exampleIdentities(t)
+}
+
 // marinaIdentities are a platform owner and a person who owns the choria
 // claim, as marina's committed authenticator names them: the identities the
 // admission tests impersonate.

@@ -134,13 +134,13 @@ func run(dir string, args ...string) (string, error) {
 
 // TestClaimSandboxClass checks that a claim may ask only for a sandbox class
 // each of its clusters runs (claimSandboxClasses, collections.cue): microvm on
-// treasury, which runs gVisor alone, fails cue vet at the root, which CI's
+// tidepool, which runs gVisor alone, fails cue vet at the root, which CI's
 // Render job runs too, and holos's render of the claim's own component,
 // project-<claim>, with the claim, the class and the cluster in the message.
 // The render is holos's, not cue export's: cue fails on an error anywhere in
 // the instance, holos only on one in what it renders, so only holos shows that
-// the component folds the check into what it renders. On marina, which runs
-// the class, both pass, as they do for a claim on treasury that says
+// the component folds the check into what it renders. On the example cluster, which runs
+// the class, both pass, as they do for a claim on tidepool that says
 // nothing and so takes gvisor.
 //
 // It runs only with RENDERTEST_TOOLS=1, which CI's Render tests job sets, and then
@@ -152,16 +152,16 @@ func TestClaimSandboxClass(t *testing.T) {
 	}
 	requireTools(t)
 	t.Parallel()
-	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)`
+	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster tidepool does not run: its sandboxClasses are gvisor (clusters.cue)`
 	for _, tc := range []struct {
 		name    string
 		cluster string
 		runtime string
 		fails   bool
 	}{
-		{name: "microvm on treasury", cluster: "treasury", runtime: `runtime: sandboxClass: "microvm"`, fails: true},
-		{name: "microvm on marina", cluster: "marina", runtime: `runtime: sandboxClass: "microvm"`},
-		{name: "default on treasury", cluster: "treasury"},
+		{name: "microvm on tidepool", cluster: "tidepool", runtime: `runtime: sandboxClass: "microvm"`, fails: true},
+		{name: "microvm on the example cluster", cluster: exampleCluster, runtime: `runtime: sandboxClass: "microvm"`},
+		{name: "default on tidepool", cluster: "tidepool"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{

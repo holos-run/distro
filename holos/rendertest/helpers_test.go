@@ -19,8 +19,23 @@ import (
 )
 
 // exampleCluster is the cluster that the tests of the foundation read. It takes
-// the whole foundation, and nobody runs it (clusters.cue).
-const exampleCluster = "estuary"
+// the foundation but for the components in notOnExample, and nobody runs it
+// (clusters.cue).
+const (
+	exampleCluster = "estuary"
+
+	// exampleDomain is the domain of its names (sites.coast).
+	exampleDomain = "estuary.example.internal"
+)
+
+// clusterDomain is the domain of the names of cluster, a garage cluster or the
+// example cluster.
+func clusterDomain(cluster string) string {
+	if cluster == exampleCluster {
+		return exampleDomain
+	}
+	return cluster + ".bank.internal"
+}
 
 // withoutSetting is clusters.cue without the one text in the settings of
 // cluster that matches re, for module.

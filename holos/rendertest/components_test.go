@@ -85,7 +85,7 @@ func TestComponentProblemsFindsADroppedRender(t *testing.T) {
 	root := t.TempDir()
 	crd := "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: stages.kargo.akuity.io\n"
 	for _, dir := range []string{"kargo", "kagent-crds"} {
-		path := filepath.Join(root, "marina", "components", dir)
+		path := filepath.Join(root, exampleCluster, "components", dir)
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,7 @@ func TestComponentProblemsFindsADroppedRender(t *testing.T) {
 	}
 	got := strings.Join(componentProblems(t, root), "\n")
 	for _, want := range []string{
-		"marina/components/kargo renders no object but CustomResourceDefinitions",
+		exampleCluster + "/components/kargo renders no object but CustomResourceDefinitions",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("problems %q lack %q", got, want)

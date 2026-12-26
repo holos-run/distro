@@ -336,7 +336,6 @@ func setAnnotation(o map[string]any, k, v string) {
 	a[k] = v
 }
 
-// committed are the committed render's objects of marina's components.
 // delegating is a copy of backend that opts into delegated impersonation,
 // which kro-backend-impersonation refuses. The CRD refuses impersonation with
 // requirePrefix, so the copy drops requirePrefix: the refusal is the policy's.
@@ -348,13 +347,10 @@ func delegating(backend map[string]any) map[string]any {
 	return b
 }
 
+// committed are the committed render's objects of marina's components.
 func committed(t *testing.T, components ...string) []map[string]any {
 	t.Helper()
-	var out []map[string]any
-	for _, c := range components {
-		out = append(out, decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "components", c))...)
-	}
-	return out
+	return committedOn(t, "marina", components...)
 }
 
 func ofKind(objects []map[string]any, kind string) []map[string]any {
@@ -400,11 +396,12 @@ func kindCRD(kind, plural string) map[string]any {
 
 // TestAdmissionPolicies runs the guards of what KRO itself is and generates,
 // kro-definition-guard, kro-cluster-binding-guard and kro-crd-guard, from
-// marina's committed render of the kro component, in a real kube-apiserver,
+// the committed render of the kro component of the example cluster, which has no
+// definition, and of marina, which has some, in a real kube-apiserver,
 // and sends each at least one write it admits and one it refuses, as the
-// identities that write on marina: KRO, Argo CD, the garbage collector, a
+// identities that write there: KRO, Argo CD, the garbage collector, a
 // platform owner and the admin. Every ClusterRoleBinding,
-// ResourceGraphDefinition and Namespace marina's render has is admitted as
+// ResourceGraphDefinition and Namespace the cluster's render has is admitted as
 // Argo CD writes it. TestSharedGuards checks the kro component's guards of
 // the kinds KRO and Argo CD both write, and TestProjectRootPolicies the
 // guard of KRO's children.
@@ -420,9 +417,15 @@ func TestAdmissionPolicies(t *testing.T) {
 		}
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
+	for _, cluster := range []string{exampleCluster, "marina"} {
+		t.Run(cluster, func(t *testing.T) { admissionPolicies(t, assets, cluster) })
+	}
+}
+
+func admissionPolicies(t *testing.T, assets, cluster string) {
 	s := startAPIServer(t, assets)
-	asOwner, _ := marinaIdentities(t)
-	kro := committed(t, "kro")
+	asOwner, _ := identitiesOn(t, cluster)
+	kro := committedOn(t, cluster, "kro")
 	for _, o := range ofKind(kro, "CustomResourceDefinition") {
 		s.create(o)
 	}
@@ -442,11 +445,18 @@ func TestAdmissionPolicies(t *testing.T) {
 	s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "kro"}})
 
 	// What exists before the policies: a definition, and a CRD KRO made.
-	definitions := ofKind(committed(t, "console-project-root"), "ResourceGraphDefinition")
-	if len(definitions) == 0 {
-		t.Fatal("the console-project-root component renders no ResourceGraphDefinition")
+	rgd := map[string]any{
+		"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition",
+		"metadata": map[string]any{"name": "gadget"},
+		"spec": map[string]any{
+			"schema": map[string]any{"apiVersion": "v1alpha1", "kind": "Gadget", "group": "example.com", "spec": map[string]any{"note": "string"}},
+			"resources": []any{map[string]any{"id": "note", "template": map[string]any{
+				"apiVersion": "v1", "kind": "ConfigMap",
+				"metadata": map[string]any{"name": "${schema.metadata.name}"},
+				"data":     map[string]any{"note": "${schema.spec.note}"},
+			}}},
+		},
 	}
-	rgd := definitions[0]
 	s.create(rgd)
 	graphCRD := func(kind, plural, group, scope string) map[string]any {
 		c := kindCRD(kind, plural)
@@ -456,7 +466,9 @@ func TestAdmissionPolicies(t *testing.T) {
 		return c
 	}
 	rootCRD := graphCRD(projectRootKind, projectRootPlural, projectRootGroup, "Cluster")
-	s.create(rootCRD)
+	if cluster == "marina" {
+		s.create(rootCRD)
+	}
 
 	guards := []string{"kro-definition-guard", "kro-cluster-binding-guard", "kro-crd-guard"}
 	for _, o := range kro {
@@ -554,27 +566,30 @@ func TestAdmissionPolicies(t *testing.T) {
 		check(write{name: "a ClusterRoleBinding to " + role + " by Argo CD", as: asArgoCD, method: "POST", obj: binding(role), refuse: "may not bind the ClusterRole " + role})
 	}
 
-	// kro-crd-guard: KRO generates the CRDs of the data services and of the
-	// platform's definitions beside them, the Coder
-	// workspace's, the ProjectRoot's and the example capability's on marina,
-	// and no other.
-	upd = current(rootCRD)
-	setAnnotation(upd, "kro.run/touched", "yes")
-	check(write{name: "KRO updates the ProjectRoot's CRD", as: asKRO, method: "PUT", obj: upd})
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the data services, and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run, valkeycaches.data.capabilities.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run, projectroots.console.holos.run, maintenancewindows.example.holos.run, and no other"})
-	unowned := graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced")
-	delete(meta(unowned), "labels")
-	check(write{name: "KRO creates a CRD without its own label", as: asKRO, method: "POST", obj: unowned, refuse: "KRO writes only the CRDs it generates, labelled kro.run/owned"})
-	for _, c := range []map[string]any{
-		graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced"),
-		graphCRD("OnyxWorkspace", "onyxworkspaces", "workspaces.holos.run", "Namespaced"),
-	} {
-		check(write{name: "KRO creates the CRD " + fmt.Sprint(meta(c)["name"]), as: asKRO, method: "POST", obj: c})
+	// kro-crd-guard: KRO generates the CRDs of the platform's definitions, and no
+	// other, so none on the example cluster.
+	unlabelled := copyObject(widget)
+	delete(meta(unlabelled), "labels")
+	check(write{name: "KRO creates a CRD without its own label", as: asKRO, method: "POST", obj: unlabelled, refuse: "KRO writes only the CRDs it generates, labelled kro.run/owned"})
+	check(write{name: "Argo CD creates a CRD", as: asArgoCD, method: "POST", obj: unlabelled})
+	others := "on this cluster no definition has KRO generate a CRD"
+	if cluster == "marina" {
+		others = "KRO generates the CRDs of the data services, and of the platform definitions beside them, postgresdatabases.data.capabilities.holos.run, valkeycaches.data.capabilities.holos.run, onyxworkspaces.workspaces.holos.run, holosagents.console.holos.run, projectroots.console.holos.run, maintenancewindows.example.holos.run, and no other"
+		upd = current(rootCRD)
+		setAnnotation(upd, "kro.run/touched", "yes")
+		check(write{name: "KRO updates the ProjectRoot's CRD", as: asKRO, method: "PUT", obj: upd})
+		for _, c := range []map[string]any{
+			graphCRD("PostgresDatabase", "postgresdatabases", "data.capabilities.holos.run", "Namespaced"),
+			graphCRD("OnyxWorkspace", "onyxworkspaces", "workspaces.holos.run", "Namespaced"),
+		} {
+			check(write{name: "KRO creates the CRD " + fmt.Sprint(meta(c)["name"]), as: asKRO, method: "POST", obj: c})
+		}
 	}
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: others})
 
-	// Everything of these kinds that marina's render has is admitted as Argo
-	// CD writes it.
-	for _, dir := range renderedComponents(t) {
+	// Everything of these kinds that the cluster's render has is admitted as
+	// Argo CD writes it.
+	for _, dir := range renderedComponents(t, cluster) {
 		for _, o := range decodeAll(t, dir) {
 			switch o["kind"] {
 			case "ClusterRoleBinding", "ResourceGraphDefinition", "Namespace":
@@ -594,11 +609,11 @@ func TestAdmissionPolicies(t *testing.T) {
 	}
 }
 
-// renderedComponents are the directories of marina's committed render: its
+// renderedComponents are the directories of the committed render of cluster: its
 // components and its claims' own manifests.
-func renderedComponents(t *testing.T) []string {
+func renderedComponents(t *testing.T, cluster string) []string {
 	t.Helper()
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "marina", "*", "*"))
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", cluster, "*", "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
