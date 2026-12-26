@@ -112,8 +112,8 @@ _Waypoints: {
 						message:    "\(A.name) sets the log of a waypoint alone."
 						reason:     "Forbidden"
 					}, {
-						expression: "!variables.patches || request.operation == 'UPDATE' && variables.new.?spec == variables.old.?spec && \((Same & {fields: ["finalizers", "ownerReferences"]}).out) && (variables.what == 'services' ? \((Same & {fields: ["annotations"]}).out) && \((Changes & {field: "labels", keys: ["istio.io/use-waypoint", "istio.io/use-waypoint-namespace", "istio.io/ingress-use-waypoint"]}).out) : \((Same & {fields: ["labels"]}).out) && \((Changes & {field: "annotations", keys: [W.stateAnnotation]}).out))"
-						message:    "\(A.name) changes the labels of a Service that send it through a waypoint, and the annotation \(W.stateAnnotation) of a Namespace, and nothing else of them."
+						expression: "!variables.patches || request.operation == 'UPDATE' && variables.new.?spec == variables.old.?spec && \((Same & {fields: ["finalizers", "ownerReferences"]}).out) && (variables.what == 'services' ? \((Same & {fields: ["annotations"]}).out) && \((Changes & {field: "labels", keys: ["istio.io/use-waypoint", "istio.io/use-waypoint-namespace", "istio.io/ingress-use-waypoint"]}).out) : \((Same & {fields: ["labels"]}).out) && \((Changes & {field: "annotations", keys: [W.stateAnnotation, A.accessStateAnnotation]}).out))"
+						message:    "\(A.name) changes the labels of a Service that send it through a waypoint, and the annotations \(W.stateAnnotation) and \(A.accessStateAnnotation) of a Namespace, and nothing else of them."
 						reason:     "Forbidden"
 					}]
 				}

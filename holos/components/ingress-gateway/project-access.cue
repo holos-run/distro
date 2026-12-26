@@ -106,6 +106,14 @@ _ProjectAccess: {
 			let WAYPOINT = "platform-waypoint"
 			let CARRIED = "variables.name.startsWith('\(WAYPOINT)-callers-')"
 			let OWN = "f.source == {'namespaces': [request.namespace]}"
+
+			// What an owner of the project let in, in the console, is on the project's
+			// Namespace, which the program cannot write. So the policy of an app that an owner
+			// let in is there only with the owner's word, and says the same: the app, the
+			// Service, the methods and the paths.
+			let APPROVED = "variables.name.startsWith('platform-approved-')"
+			let WORD = "'App/' + p.split('/')[2] + '/' + p.split('/')[4] + '/' + variables.spec.targetRefs[0].name"
+			let WHAT = "' ' + (r.?to.hasValue() && has(r.to[0].operation.methods) ? r.to[0].operation.methods.join('+') : '*') + (r.?to.hasValue() && has(r.to[0].operation.paths) ? ' ' + r.to[0].operation.paths.join(' ') : '')"
 			ValidatingAdmissionPolicy: (NAME): {
 				metadata: annotations: WAVE
 				spec: {
@@ -132,8 +140,8 @@ _ProjectAccess: {
 						{name: "names", expression: "\(json.Marshal(A.zones)).map(z, '*.' + variables.project + '.' + z)"},
 					]
 					validations: [{
-						expression: "\(GATEWAY) ? variables.project.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$') && (variables.deletes || !\((Reserved & {name: "variables.project"}).out)) : namespaceObject.metadata.?labels[?'holos.run/project'].orValue('') == request.namespace && variables.name.matches('^platform-((denied|allowed)-(pods|waypoint)(-.+)?|waypoint(-callers-.+)?)$')"
-						message:    "\(NAME) writes the policies project-addresses-<project> at the ingress Gateway, and platform-denied-*, platform-allowed-* and \(WAYPOINT)* in the project of that name, and no other."
+						expression: "\(GATEWAY) ? variables.project.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$') && (variables.deletes || !\((Reserved & {name: "variables.project"}).out)) : namespaceObject.metadata.?labels[?'holos.run/project'].orValue('') == request.namespace && variables.name.matches('^platform-((denied|allowed)-(pods|waypoint)(-.+)?|approved-.+|waypoint(-callers-.+)?)$')"
+						message:    "\(NAME) writes the policies project-addresses-<project> at the ingress Gateway, and platform-denied-*, platform-allowed-*, platform-approved-* and \(WAYPOINT)* in the project of that name, and no other."
 						reason:     "Forbidden"
 					}, {
 						expression: "[object, oldObject].all(o, o == null || dyn(o).metadata.?labels[?'\(MANAGED)'].orValue('') == (variables.name.startsWith('\(WAYPOINT)') ? '\(A.waypoint.managedBy)' : '\(NAME)')) && (variables.deletes || !('istio.io/dry-run' in variables.it.metadata.?annotations.orValue({})))"
@@ -144,15 +152,19 @@ _ProjectAccess: {
 						message:    "\(NAME) writes only denies at the ingress Gateway, each by the address of the client and for the names of the one project that the policy is named after."
 						reason:     "Forbidden"
 					}, {
-						expression: "variables.deletes || \(GATEWAY) || variables.spec.all(k, k in ['targetRefs', 'selector', 'action', 'rules']) && variables.rules.size() > 0 && variables.rules.all(r, r.all(k, k in ['from', 'to']) && (\(CARRIED) ? \((From & {ours: ""}).out) : \((From & {ours: "!"}).out)) && r.?to.orValue([]).all(t, t.all(k, k == 'operation') && t.operation.all(k, k == 'ports')))"
+						expression: "variables.deletes || \(GATEWAY) || variables.spec.all(k, k in ['targetRefs', 'selector', 'action', 'rules']) && variables.rules.size() > 0 && variables.rules.all(r, r.all(k, k in ['from', 'to']) && (\(CARRIED) ? \((From & {ours: ""}).out) : \((From & {ours: "!"}).out)) && r.?to.orValue([]).all(t, t.all(k, k == 'operation') && t.operation.all(k, k == 'ports' || \(APPROVED) && k in ['methods', 'paths'])))"
 						message:    "\(NAME) names each caller, and never everybody. A caller of the platform is in \(WAYPOINT)-callers-* alone."
 						reason:     "Forbidden"
 					}, {
 						// A deny of the project itself would cut it off, and an allow that
 						// leaves it out would too. An allow for no one service would open
 						// the whole project.
-						expression: "variables.deletes || \(GATEWAY) || variables.name.startsWith('\(WAYPOINT)') || (variables.name.startsWith('platform-denied-') ? variables.spec.action == 'DENY' && variables.rules.all(r, r.from.all(f, !f.source.?namespaces.orValue([]).exists(n, n == request.namespace) && !f.source.?principals.orValue([]).exists(p, p.startsWith('\(Istio.trustDomain)/ns/' + request.namespace + '/')))) : variables.spec.action == 'ALLOW' && variables.rules.exists(r, !has(r.to) && r.from.exists(f, f.source == {'namespaces': [request.namespace]})) && (variables.name.startsWith('platform-allowed-pods-') ? !has(variables.spec.targetRefs) && has(variables.spec.selector) && variables.spec.selector.matchLabels.size() > 0 : !has(variables.spec.selector) && has(variables.spec.targetRefs) && variables.spec.targetRefs.size() > 0 && variables.spec.targetRefs.all(t, t.kind == 'Service')))"
+						expression: "variables.deletes || \(GATEWAY) || variables.name.startsWith('\(WAYPOINT)') || \(APPROVED) || (variables.name.startsWith('platform-denied-') ? variables.spec.action == 'DENY' && variables.rules.all(r, r.from.all(f, !f.source.?namespaces.orValue([]).exists(n, n == request.namespace) && !f.source.?principals.orValue([]).exists(p, p.startsWith('\(Istio.trustDomain)/ns/' + request.namespace + '/')))) : variables.spec.action == 'ALLOW' && variables.rules.exists(r, !has(r.to) && r.from.exists(f, f.source == {'namespaces': [request.namespace]})) && (variables.name.startsWith('platform-allowed-pods-') ? !has(variables.spec.targetRefs) && has(variables.spec.selector) && variables.spec.selector.matchLabels.size() > 0 : !has(variables.spec.selector) && has(variables.spec.targetRefs) && variables.spec.targetRefs.size() > 0 && variables.spec.targetRefs.all(t, t.kind == 'Service')))"
 						message:    "\(NAME) never denies a project its own calls, and allows a caller at one service alone."
+						reason:     "Forbidden"
+					}, {
+						expression: "variables.deletes || \(GATEWAY) || !\(APPROVED) || variables.spec.action == 'ALLOW' && !has(variables.spec.selector) && has(variables.spec.targetRefs) && variables.spec.targetRefs.size() == 1 && variables.spec.targetRefs.all(t, t.kind == 'Service') && variables.rules.size() == 1 && variables.rules.all(r, r.from.size() == 1 && r.from.all(f, f.source.all(k, k == 'principals') && f.source.principals.size() == 1 && f.source.principals.all(p, p.split('/').size() == 5 && p.split('/')[2] != request.namespace && p.split('/')[4] != 'default' && r.?to.orValue([{}]).size() == 1 && r.?to.orValue([]).all(t, !has(t.operation.ports)) && namespaceObject.metadata.?annotations[?'\(A.approvedAnnotation)'].orValue('').split(',').exists(a, a.split(' ').size() > 2 && a == \(WORD) + ' ' + a.split(' ')[1] + \(WHAT)))))"
+						message:    "platform-approved-* lets one app of another project in at one Service, with the methods and the paths that an owner of this project approved in \(A.approvedAnnotation)."
 						reason:     "Forbidden"
 					}, {
 						expression: "variables.deletes || !variables.name.startsWith('\(WAYPOINT)') || variables.spec.action == 'ALLOW' && has(variables.spec.targetRefs) && variables.spec.targetRefs.size() == 1 && variables.spec.targetRefs.all(t, \(CARRIED) ? t.kind == 'Service' && variables.name == '\(WAYPOINT)-callers-' + t.name : t.kind == 'Gateway' && t.name == '\(A.waypoint.name)' && variables.rules.all(r, !has(r.to) && r.from.all(f, \(OWN))))"
