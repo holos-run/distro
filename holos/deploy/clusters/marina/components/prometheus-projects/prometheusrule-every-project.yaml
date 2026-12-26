@@ -41,6 +41,22 @@ spec:
               for: 5m
               labels:
                 severity: warning
+            - alert: PostgresHasNoNewBackup
+              annotations:
+                description: 'The PostgreSQL server {{ $labels.server }} has no full copy of the last 26 hours, or never had one. These say why, such as a quota with no room: kubectl get events --field-selector reason=NotBackedUp, and kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too.'
+                summary: A database has no new backup.
+              expr: topk by (holos_project) (20, time() - (max by (holos_project, server) (postgres_backup_last_full_copy_timestamp_seconds) > 0) > 26 * 3600 or time() - max by (holos_project, server) (postgres_backup_due_since_timestamp_seconds) > 3600 and max by (holos_project, server) (postgres_backup_last_full_copy_timestamp_seconds) == 0)
+              for: 10m
+              labels:
+                severity: warning
+            - alert: PostgresLogNotSaved
+              annotations:
+                description: 'The log of the PostgreSQL server {{ $labels.server }} does not reach its backup. What changes now cannot be restored, and the server stops when its volume is full. The condition ContinuousArchiving says why: kubectl describe cluster.postgresql.cnpg.io {{ $labels.server }}. The platform team is told too.'
+                summary: What a database writes now is not backed up.
+              expr: topk by (holos_project) (20, min by (holos_project, server) (postgres_backup_log_archived) == 0)
+              for: 15m
+              labels:
+                severity: critical
             - alert: AppCrashed
               annotations:
                 description: The app {{ $labels.service_name }} crashed in the last 10 minutes, most often since it needed more memory than it may have. What it kept in memory since it last slept is lost. The dashboard app shows its memory and its log.
