@@ -68,11 +68,12 @@ import (
 // out as the distro's holos/deploy/clusters/<cluster>/ is.
 const siteRenderPrefix = "deploy/clusters/"
 
-// siteListLine is a top-level site: clusters or site: components list, on a
-// line of its own, with the comments and multi-line strings blanked.
+// packageHolos is the package clause of a file of package holos.
 var packageHolos = regexp.MustCompile(`(?m)^package[ \t]+holos[ \t]*$`)
 
-var siteListLine = regexp.MustCompile(`(?m)^site:[ \t]*(clusters|components):[ \t]*\[([^\]\n]*)\][ \t]*$`)
+// siteListLine is a top-level site: clusters, site: components or site: owns
+// list, on a line of its own, with the comments and multi-line strings blanked.
+var siteListLine = regexp.MustCompile(`(?m)^site:[ \t]*(clusters|components|owns):[ \t]*\[([^\]\n]*)\][ \t]*$`)
 
 // siteNameItem is one name of such a list.
 var siteNameItem = regexp.MustCompile(`^"([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)"$`)
@@ -97,6 +98,45 @@ type siteComponent struct {
 // where a list is not one of plain names, is inside a block, or names a
 // component with no CUE file.
 func siteComponents(files map[string][]byte, cluster string) (map[string]*siteComponent, error) {
+	lists, err := siteLists(files)
+	if err != nil {
+		return nil, err
+	}
+	own := map[string]*siteComponent{}
+	if !slices.Contains(lists["clusters"], cluster) {
+		return own, nil
+	}
+	for _, c := range lists["components"] {
+		dir := "cue/components/" + c + "/"
+		var has, cue bool
+		for p := range files {
+			if strings.HasPrefix(p, dir) {
+				has = true
+				cue = cue || path.Ext(p) == ".cue"
+			}
+		}
+		if !has {
+			continue
+		}
+		if !cue {
+			return nil, fmt.Errorf("site: components names %s, whose directory %s holds no CUE file", c, dir)
+		}
+		sc := &siteComponent{name: c, files: map[string][]byte{}}
+		render := siteRenderPrefix + cluster + "/"
+		for p, data := range files {
+			if rel, ok := strings.CutPrefix(p, render); ok && strings.HasPrefix(rel, "components/"+c+"/") {
+				sc.files[rel] = data
+			}
+		}
+		own[c] = sc
+	}
+	return own, nil
+}
+
+// siteLists is the lists of names the site's files, by their paths from its
+// root at the site commit, declare, by kind: clusters, components and owns.
+// It is an error where a list is not one of plain names or is inside a block.
+func siteLists(files map[string][]byte) (map[string][]string, error) {
 	lists := map[string][]string{}
 	for _, p := range sortedKeys(files) {
 		// Only the files of package holos at the top of cue/ declare the
@@ -129,35 +169,7 @@ func siteComponents(files map[string][]byte, cluster string) (map[string]*siteCo
 			}
 		}
 	}
-	own := map[string]*siteComponent{}
-	if !slices.Contains(lists["clusters"], cluster) {
-		return own, nil
-	}
-	for _, c := range lists["components"] {
-		dir := "cue/components/" + c + "/"
-		var has, cue bool
-		for p := range files {
-			if strings.HasPrefix(p, dir) {
-				has = true
-				cue = cue || path.Ext(p) == ".cue"
-			}
-		}
-		if !has {
-			continue
-		}
-		if !cue {
-			return nil, fmt.Errorf("site: components names %s, whose directory %s holds no CUE file", c, dir)
-		}
-		sc := &siteComponent{name: c, files: map[string][]byte{}}
-		render := siteRenderPrefix + cluster + "/"
-		for p, data := range files {
-			if rel, ok := strings.CutPrefix(p, render); ok && strings.HasPrefix(rel, "components/"+c+"/") {
-				sc.files[rel] = data
-			}
-		}
-		own[c] = sc
-	}
-	return own, nil
+	return lists, nil
 }
 
 // depth is how many blocks, braces, brackets or parentheses, are open at the

@@ -195,9 +195,12 @@ pass every gate and break the cluster.
   (`cmd/promote/sitecomponents.go`). Nothing else may be added. A render with
   the site refuses a cluster that takes a `siteOnly` component the site does
   not list, so a fork that drops a component before the site adds it stops
-  the cluster's renders rather than pruning it. The floor orders the pair: the distro commit
-  descends from the floor's, and the site commit from the floor's site
-  commit. A render with no site cannot follow one with it.
+  the cluster's renders rather than pruning it. A cluster that the site
+  commit lists in `site: owns` is checked against that commit's own render
+  and pins instead, at every byte ([A cluster the site
+  owns](sites.md#a-cluster-the-site-owns)). The floor orders the pair: the
+  distro commit descends from the floor's, and the site commit from the
+  floor's site commit. A render with no site cannot follow one with it.
 - **No site value in a public place.** The worker sets no commit status and
   writes no comment anywhere. A site render's digests and tags, which a
   per-file sha256 could be searched against the public example render with,

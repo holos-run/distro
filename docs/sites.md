@@ -24,6 +24,7 @@ A site directory is laid out as the garage's is:
     site.cue                   site: clusters: [...], and the site's values
     <cluster>.cue              a cluster's own values
     pins/<cluster>.cue         the pins of a cluster the module does not have
+  deploy/clusters/<cluster>/   the render of the site's own components, or of a cluster it owns
   network.json                 the site's node network, which talosvm reads
   clusters/<cluster>/
     talosvm.json               the cluster's talosvm config
@@ -360,8 +361,53 @@ The name is not in `site: components`, which is for `siteOnly` entries alone.
 
 promote compares a render with the fork's committed render, which knows
 nothing of such an entry, and refuses a cluster that takes one. So use it only
-on a cluster that does not deploy through promote, and a `siteOnly` entry on
-one that does.
+on a cluster that the site owns ([A cluster the site
+owns](#a-cluster-the-site-owns)) or that does not deploy through promote, and
+a `siteOnly` entry on any other.
+
+## A cluster the site owns
+
+A site can keep a whole cluster to itself: its CUE, its pins and its render
+are in the site directory, and the fork holds none of them. The site says so
+in a file of package holos, on a line of its own, as promote reads it, beside
+its `site: clusters`, which names the cluster too:
+
+```cue
+site: clusters: ["alpha"]
+site: owns: ["alpha"]
+```
+
+The site directory then holds, for the cluster:
+
+- its definition, `clusters: alpha: {...}`, in `cue/`;
+- its pins, in `cue/pins/alpha.cue`. The fork's `holos/pins/pins.cue` still
+  holds their schema;
+- its whole render, in `deploy/clusters/alpha/`, as `cmd/render --site-dir`
+  writes `clusters/alpha/`, with the site's real values.
+
+promote (`cmd/promote/siteowned.go`) reads the cluster's committed render and
+its pins from the site commit in place of the fork's, and refuses a candidate
+that differs from that render in one byte, or that adds or lacks a file.
+Nothing may stand in place of an example value. Only where the Applications
+sync from differs, which is always the cluster's own registry, at the digest
+promote checked.
+
+A cluster is never in both places. promote refuses a cluster that the site
+owns while the fork commit holds a render or pins of it, and a cluster that
+neither commit holds. It never falls back from one to the other. So the fork
+commit that drops a cluster comes first, and the cluster keeps what it runs
+until a site commit owns it. The rest of promote is the same: both commits are
+signed by a key the fork trusts, and each is on its `main` and descends from
+the last one promoted.
+
+**One signed commit decides.** For any other cluster, two signed commits must
+agree on what runs: the fork's, which holds the render, and the site's, which
+holds the values. For a cluster that the site owns, the site's commit decides
+alone. GitHub signs a merge made in its UI, and a commit an app makes through
+its API, with a key the fork trusts, so whoever can write to the site's `main`
+controls every cluster the site owns. Before a site owns its first cluster,
+list the people, the apps, the tokens and the deploy keys that can write to
+its repository, and keep only those that must.
 
 ## What the fork commits
 
@@ -382,10 +428,10 @@ site's `main` starts a render, as a push to the distro does. promote checks
 that the site commit is signed by a key the distro trusts and is on the
 site's `main`, and that the render differs from the committed render only
 where the committed render holds an example value, by a value the site's
-files hold. A site's render is never committed, and its digests go only to
-the private registry and its attestations. Only a cluster that promotes from
-artifacts (Promotion, `holos/components/promotion.cue`) takes this path; the
-others sync a git repository (`#Source`, `holos/argocd.cue`).
+files hold. A site's render is never committed to the fork, and its digests
+go only to the private registry and its attestations. Only a cluster that
+promotes from artifacts (Promotion, `holos/components/promotion.cue`) takes
+this path; the others sync a git repository (`#Source`, `holos/argocd.cue`).
 
 A fork with no render worker, that has to deploy its site's values from git,
 keeps the fork private. Such a fork has no need for a site directory: its values

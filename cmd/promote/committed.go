@@ -32,7 +32,9 @@ import (
 // directory may differ from it only where the committed file holds an
 // example value, and only by a value of the site's files at the site commit
 // (substitute.go), and may add only the files of a component the signed site
-// commit declares its own (sitecomponents.go).
+// commit declares its own (sitecomponents.go). For a cluster the site owns,
+// the committed render is the site commit's, and nothing may differ from it
+// (siteowned.go).
 
 // maxCommittedFiles bounds the committed render promote reads.
 const maxCommittedFiles = 100000

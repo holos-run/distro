@@ -50,6 +50,10 @@ type fixture struct {
 	host     string
 	commits  map[string]string
 	pinsSeen []string
+	// pinned is the clusters verify-pins finds pins of, and pinFiles the
+	// pins it was given, by name.
+	pinned   []string
+	pinFiles map[string]string
 	// main is --main, refs/heads/main if empty.
 	main string
 	// wrapTrusted, if set, wraps the trusted repositories.
@@ -76,7 +80,7 @@ func newFixture(t *testing.T) *fixture {
 			t.Skipf("%s is not on PATH", tool)
 		}
 	}
-	f := &fixture{t: t, dir: t.TempDir(), keys: map[string]string{}, commits: map[string]string{}}
+	f := &fixture{t: t, dir: t.TempDir(), keys: map[string]string{}, commits: map[string]string{}, pinned: []string{"marina"}}
 	home, err := os.MkdirTemp("", "gpg-")
 	if err != nil {
 		t.Fatal(err)
@@ -317,6 +321,8 @@ type pushOpts struct {
 	// site is the site commit of a render with a site directory, by its
 	// name in the fixture's site repository.
 	site string
+	// owned renders the site commit's own render of marina, which it owns.
+	owned bool
 }
 
 // push pushes a candidate of the commit to candidates, as cmd/render would,
@@ -346,7 +352,12 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 			Revision string `json:"revision"`
 		}{siteRev}
 	}
-	compsFiles := f.committedComponents(rev)
+	var compsFiles map[string]string
+	if o.owned {
+		compsFiles = f.siteComponentFiles(siteRev)
+	} else {
+		compsFiles = f.committedComponents(rev)
+	}
 	if o.lieComponents != nil {
 		o.lieComponents(compsFiles)
 	}
@@ -432,12 +443,20 @@ func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...strin
 	f.t.Helper()
 	data, _ := json.Marshal(c)
 	var stdout, stderr bytes.Buffer
-	f.pinsSeen = nil
+	f.pinsSeen, f.pinFiles = nil, map[string]string{}
 	pins := func(ctx context.Context, holosDir, deployDir string, out io.Writer) ([]verifypins.Image, error) {
 		for _, p := range []string{filepath.Join(holosDir, "pins", "marina.cue"), filepath.Join(holosDir, "cue.mod", "module.cue")} {
 			if _, err := os.Stat(p); err != nil {
 				return nil, fmt.Errorf("the pins are not there: %w", err)
 			}
+		}
+		names, _ := filepath.Glob(filepath.Join(holosDir, "pins", "*"))
+		for _, p := range names {
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return nil, err
+			}
+			f.pinFiles[filepath.Base(p)] = string(data)
 		}
 		filepath.WalkDir(deployDir, func(p string, d os.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
@@ -450,7 +469,7 @@ func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...strin
 			fmt.Fprintln(out, "holosController 0.1.0 sha256:0000: FAIL: no attestation")
 			return nil, pinsErr
 		}
-		return []verifypins.Image{{Pin: "holosController", Image: "ghcr.io/holos-run/holos-controller", Version: "0.1.0", Digest: "sha256:" + strings.Repeat("0", 64), Pinned: []string{"marina"}}}, nil
+		return []verifypins.Image{{Pin: "holosController", Image: "ghcr.io/holos-run/holos-controller", Version: "0.1.0", Digest: "sha256:" + strings.Repeat("0", 64), Pinned: f.pinned}}, nil
 	}
 	err := run(context.Background(),
 		append([]string{"--candidate", "-", "--key", f.keys[key], "--source", f.dir, "--registry", f.host, "--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef(), "--invocation", "test"}, extra...),

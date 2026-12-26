@@ -250,10 +250,15 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	}
 
 	// The render: both artifacts' files are the committed render of the
-	// cluster at the revision, read from git, so a render step that lied
-	// cannot put anything else in trusted.
+	// cluster, at the revision or, for a cluster the site owns, at the site
+	// commit, read from git, so a render step that lied cannot put anything
+	// else in trusted.
+	var home renderHome
 	if candOK {
-		detail, err := p.checkCommitted(ctx, c, arts, host)
+		var detail string
+		if home, err = p.renderHome(ctx, c); err == nil {
+			detail, err = p.checkCommitted(ctx, c, home, arts, host)
+		}
 		candOK = gate(gateCommitted, err, detail)
 	} else {
 		skip(gateCommitted, "the candidate did not pass")
@@ -305,14 +310,14 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		skip(gateTrustedTag, "the candidate did not pass")
 	}
 
-	// The pins: verify-pins over the source commit's pins and the
+	// The pins: verify-pins over the cluster's committed pins and the
 	// components artifact's files.
 	var images []verifypins.Image
 	var limit *verifypins.RateLimitedError
 	if candOK && revKnown {
-		images, err = p.checkPins(ctx, c, arts.comps())
+		images, err = p.checkPins(ctx, c, home, arts.comps())
 		errors.As(err, &limit)
-		gate(gatePins, err, fmt.Sprintf("verify-pins passed on %s's pins at %s and the components artifact", c.Cluster, short(c.Revision)))
+		gate(gatePins, err, fmt.Sprintf("verify-pins passed on %s's pins at %s and the components artifact", c.Cluster, short(home.rev)))
 	} else {
 		skip(gatePins, "the candidate did not pass")
 	}
@@ -320,7 +325,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	// The attestations: signed with the key, and verified with a committed
 	// public key read from main.
 	if candOK && revKnown {
-		gate(gateAttestation, p.attest(ctx, c, arts, keys, images, started), fmt.Sprintf("both attestations verify with %s%s", p.co.prefix, keyPath(res.Builder)))
+		gate(gateAttestation, p.attest(ctx, c, home, arts, keys, images, started), fmt.Sprintf("both attestations verify with %s%s", p.co.prefix, keyPath(res.Builder)))
 	} else {
 		skip(gateAttestation, "the candidate did not pass")
 	}
@@ -606,15 +611,22 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 }
 
 // checkCommitted checks both artifacts' files against the committed render
-// of the cluster at the revision (checkRender). For a render with a site
+// of the cluster in home (checkRender). A cluster the site owns must match
+// the site's committed render at every byte. For any other render with a site
 // directory, a file may differ from the committed one where it holds an
 // example value, by a value of the site's files at the site commit, read
 // from git objects of the site's checkout (substitute.go). It returns the
 // gate's detail: which commits, and how many example values were replaced,
 // never which.
-func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifacts, host string) (string, error) {
-	committed, err := p.co.committedTree(ctx, c.Revision, c.Cluster)
+func (p *promoter) checkCommitted(ctx context.Context, c candidate, home renderHome, arts artifacts, host string) (string, error) {
+	committed, err := home.co.committedTree(ctx, home.rev, c.Cluster)
 	if err != nil {
+		switch {
+		case home.site:
+			return "", fmt.Errorf("the site owns %s: %w", c.Cluster, err)
+		case c.Site != nil:
+			return "", fmt.Errorf("%w, and the site commit %s does not list it in site: owns", err, short(c.Site.Revision))
+		}
 		return "", err
 	}
 	comps, err := layerFiles(arts.comps().layer)
@@ -627,7 +639,7 @@ func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifac
 	}
 	var sub *substitution
 	var values *siteValues
-	if c.Site != nil {
+	if c.Site != nil && !home.site {
 		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters/"+c.Cluster, "cue", siteRenderPrefix+c.Cluster+"/components")
 		if err != nil {
 			return "", fmt.Errorf("the site's files at %s: %w", short(c.Site.Revision), err)
@@ -669,6 +681,9 @@ func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifac
 	}, sub)
 	if err != nil {
 		return "", err
+	}
+	if home.site {
+		return fmt.Sprintf("both artifacts are the site's committed render of %s, which it owns, at %s, %s%s/", c.Cluster, short(home.rev), siteRenderPrefix, c.Cluster), nil
 	}
 	detail := fmt.Sprintf("both artifacts are the committed render of %s at %s, deploy/clusters/%s/", c.Cluster, short(c.Revision), c.Cluster)
 	if sub == nil {
@@ -792,8 +807,10 @@ func (p *promoter) checkTrustedTag(ctx context.Context, arts artifacts, tag stri
 
 // checkPins runs verify-pins on the pins of the source commit, read from
 // git, not the working tree, and on the components artifact's files, the
-// render, unpacked as <cluster>/<path>.
-func (p *promoter) checkPins(ctx context.Context, c candidate, comps *artifactState) ([]verifypins.Image, error) {
+// render, unpacked as <cluster>/<path>. For a cluster the site owns, the
+// site commit's pins join the source commit's, which hold their schema, as a
+// render joins them.
+func (p *promoter) checkPins(ctx context.Context, c candidate, home renderHome, comps *artifactState) ([]verifypins.Image, error) {
 	tmp, err := os.MkdirTemp("", "promote-pins-")
 	if err != nil {
 		return nil, err
@@ -819,6 +836,11 @@ func (p *promoter) checkPins(ctx context.Context, c candidate, comps *artifactSt
 	if err := untar(&out, src); err != nil {
 		return nil, fmt.Errorf("the pins at %s: %w", c.Revision, err)
 	}
+	if home.site {
+		if err := home.addPins(ctx, filepath.Join(src, filepath.FromSlash(p.co.prefix), "pins")); err != nil {
+			return nil, err
+		}
+	}
 	var log bytes.Buffer
 	images, err := p.pins(ctx, filepath.Join(src, filepath.FromSlash(strings.TrimSuffix(p.co.prefix, "/"))), deploy, &log)
 	for _, l := range strings.Split(strings.TrimRight(log.String(), "\n"), "\n") {
@@ -838,20 +860,24 @@ func (p *promoter) checkPins(ctx context.Context, c candidate, comps *artifactSt
 		}
 		return nil, fmt.Errorf("verify-pins: %w", err)
 	}
+	// The site's file is named for the cluster, and must hold its pins.
+	if home.site && !slices.ContainsFunc(images, func(im verifypins.Image) bool { return slices.Contains(im.Pinned, c.Cluster) }) {
+		return nil, fmt.Errorf("the site's %s at %s holds no pins of %s", home.pinsFile(c.Cluster), short(home.rev), c.Cluster)
+	}
 	return images, nil
 }
 
 // attest makes each artifact's attestation, signed with p.key, and checks
 // that it verifies with a committed key.
-func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys []committedKey, images []verifypins.Image, started time.Time) error {
+func (p *promoter) attest(ctx context.Context, c candidate, home renderHome, arts artifacts, keys []committedKey, images []verifypins.Image, started time.Time) error {
 	builderID := "unknown: the key is not a committed key"
 	if k := keyFor(keys, p.key); k != nil {
 		builderID = k.builder
 	}
-	pinsFile := "pins/" + c.Cluster + ".cue"
-	blob, err := p.co.git(ctx, "rev-parse", c.Revision+":"+p.co.prefix+pinsFile)
+	pinsFile := home.pinsFile(c.Cluster)
+	blob, err := home.co.git(ctx, "rev-parse", home.rev+":"+pinsFile)
 	if err != nil {
-		return fmt.Errorf("the pins file of %s at %s: %w", c.Cluster, c.Revision, err)
+		return fmt.Errorf("the pins file of %s at %s: %w", c.Cluster, home.rev, err)
 	}
 	sourceURI := "git+" + p.source
 	deps := []resourceDescriptor{
@@ -862,7 +888,7 @@ func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys
 		site = &siteParameter{Source: p.site.source, Revision: c.Site.Revision}
 		deps = append(deps, resourceDescriptor{Name: depSite, URI: "git+" + p.site.source + "@refs/heads/main", Digest: map[string]string{"gitCommit": c.Site.Revision}})
 	}
-	deps = append(deps, resourceDescriptor{Name: depPins, URI: sourceURI + "@" + c.Revision + "#" + p.co.prefix + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}})
+	deps = append(deps, resourceDescriptor{Name: depPins, URI: "git+" + home.source + "@" + home.rev + "#" + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}})
 	for _, im := range images {
 		if !slices.Contains(im.Pinned, c.Cluster) {
 			continue
