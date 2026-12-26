@@ -531,7 +531,8 @@ _Alerts: {
 					alert: "ContainerCrashes"
 					// Kubernetes waits before a start when the last ones were soon after one
 					// another. A container that runs for a while each time never waits.
-					expr: (Few & {in: "max by (\(Container)) (kube_pod_container_status_restarts_total) >= 3 and max by (\(Container)) (max_over_time(kube_pod_container_status_waiting_reason{reason=\"CrashLoopBackOff\"}[10m])) > 0 or max by (\(Container)) (increase(kube_pod_container_status_restarts_total[1h])) >= 3"}).out
+					// The last part ends the alert when the pod is gone, not an hour later.
+					expr: (Few & {in: "max by (\(Container)) (kube_pod_container_status_restarts_total) >= 3 and max by (\(Container)) (max_over_time(kube_pod_container_status_waiting_reason{reason=\"CrashLoopBackOff\"}[10m])) > 0 or max by (\(Container)) (increase(kube_pod_container_status_restarts_total[1h])) >= 3 and max by (\(Container)) (kube_pod_container_status_restarts_total)"}).out
 					for: "1m"
 					labels: severity: "warning"
 					annotations: {
