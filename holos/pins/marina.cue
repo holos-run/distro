@@ -356,8 +356,8 @@ pins: marina: {
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
-			version: "73efc4f"
-			digest:  "sha256:f4a9fe0fb7dcd9bd475791a89d62b55a3590865bb437d227f13db57cd3f8fd82"
+			version: "d7404ef"
+			digest:  "sha256:11941fdc3eb90b03e9c705ce61e5e2f2a77acd31b022eb6a93834e7eb08b0179"
 		}
 		// Checks the images of a production project and signs them.
 		signer: {

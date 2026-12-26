@@ -113,11 +113,14 @@ Capabilities: {
 			"api.kagent.dev/Harness": images: ["spec.workload.image"]
 			"api.kagent.dev/Agent": images: ["spec.template.inline.skills[].source.oci", "spec.template.inline.plugins[].source.oci"]
 			"api.kagent.dev/AgentTemplate": images: ["spec.skills[].source.oci", "spec.plugins[].source.oci"]
+			"\(ToolHive.projects.group)/MCPServer": images: ["spec.image"]
 
 			// The platform's own images run what each of these asks for.
 			for K in ["Service", "ConfigMap", "ServiceAccount"] {"/\(K)": {}}
 			for K in ["Database", "Cache", "Bucket", "SearchIndex", "ModelAccess", "TemporalNamespace"] {"\(Capabilities.group)/\(K)": {}}
 			"api.kagent.dev/ModelConfig": {}
+			"api.kagent.dev/RemoteMCPServer": {}
+			"\(ToolHive.projects.group)/MCPAuthzConfig": {}
 			"console.holos.run/HolosAgent": {}
 			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule", "AlertmanagerConfig"] {"monitoring.coreos.com/\(K)": {}}
 

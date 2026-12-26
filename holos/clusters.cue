@@ -2746,7 +2746,7 @@ clusters: marina: {
 	// by default, so an owner turns them on.
 	providers: holosAPI: capabilities: "tool-servers": _ToolServers & {
 		access: "Limited"
-		projects: ["capability-lab", "static-site-testing"]
+		projects: ["agents-first-try", "capability-lab", "static-site-testing"]
 		enabledByDefault: false
 		contact:          "the platform team"
 	}

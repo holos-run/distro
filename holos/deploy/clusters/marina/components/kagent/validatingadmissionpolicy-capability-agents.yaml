@@ -45,6 +45,17 @@ spec:
       - harnesses
       - harnesses/scale
       scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - remotemcpservers
+      - remotemcpservers/scale
+      scope: Namespaced
   paramKind:
     apiVersion: api.holos.run/v1alpha1
     kind: Capability

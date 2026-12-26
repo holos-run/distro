@@ -49,12 +49,13 @@ Kagent: {
 		listConfigMap: "\(Kagent.release)-namespaces"
 		// kinds are the kinds of the capability that kagent's page writes too. A Harness
 		// is the third (written): it runs an image, so a person writes it with their own
-		// rights, and not with the controller's.
+		// rights, and not with the controller's. So is a RemoteMCPServer, which says where
+		// an agent sends a token.
 		kinds: {
 			group:   "api.kagent.dev"
 			version: "v1alpha3"
 			resources: ["agents", "agenttemplates"]
-			written: [for R in resources {R}, "harnesses"]
+			written: [for R in resources {R}, "harnesses", "remotemcpservers"]
 		}
 
 		if enabled {
@@ -93,7 +94,7 @@ if !Kagent.projects.enabled && Takes.kagent if Cluster.providers.holosAPI.capabi
 // project's (GitKinds), since the rules hold it as they hold a person. They are no
 // contract kinds (Contracts): an editor writes an agent as an owner does.
 if Kagent.projects.enabled {
-	for KIND, R in {Agent: "agents", AgentTemplate: "agenttemplates", Harness: "harnesses"} {
+	for KIND, R in {Agent: "agents", AgentTemplate: "agenttemplates", Harness: "harnesses", RemoteMCPServer: "remotemcpservers"} {
 		GitKinds: "\(Kagent.projects.kinds.group)/\(R)": {group: Kagent.projects.kinds.group, resource: R, kind: KIND}
 	}
 	if ModelConfigs.enabled {

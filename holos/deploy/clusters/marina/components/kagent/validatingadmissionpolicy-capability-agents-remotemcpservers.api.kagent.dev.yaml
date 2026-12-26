@@ -1,0 +1,88 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"api.kagent.dev","resource":"remotemcpservers","version":"v1alpha3","closed":true,"listed":["spec.actorJwt.audiences","spec.actorJwt.expirationSeconds","spec.allowedNamespaces.from","spec.description","spec.headersFrom","spec.protocol","spec.sseReadTimeout","spec.terminateOnClose","spec.timeout","spec.tls.disableVerify","spec.url"],"refused":[],"values":{"spec.protocol":["STREAMABLE_HTTP","SSE"],"spec.terminateOnClose":[true,false],"spec.allowedNamespaces.from":["Same"],"spec.tls.disableVerify":[false]}}'
+  name: capability-agents-remotemcpservers.api.kagent.dev
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - remotemcpservers
+      - remotemcpservers/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability agents on the cluster marina in
+      this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      agents on the cluster marina in this way: '' + (size(variables.problems) > 1000
+      ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["description","timeout","sseReadTimeout","actorJwt","headersFrom","url","protocol","terminateOnClose","allowedNamespaces","tls"])).map(k,
+      ''spec.'' + k).join('', '')), (dyn(object)[?''spec''][?''actorJwt''].orValue({}).filter(k,
+      !(k in ["audiences","expirationSeconds"])).map(k, ''spec.actorJwt.'' + k).join('',
+      '')), (dyn(object)[?''spec''][?''allowedNamespaces''].orValue({}).filter(k,
+      !(k in ["from"])).map(k, ''spec.allowedNamespaces.'' + k).join('', '')), (dyn(object)[?''spec''][?''tls''].orValue({}).filter(k,
+      !(k in ["disableVerify"])).map(k, ''spec.tls.'' + k).join('', ''))].filter(s,
+      s != '''').join('', '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''url''].hasValue() ? '''' : ''spec.url
+      is required''), ((!dyn(object)[?''spec''][?''protocol''].hasValue() || dyn(object)[?''spec''][?''protocol''].value()
+      in ["STREAMABLE_HTTP","SSE"]) ? '''' : "spec.protocol may only be one of: STREAMABLE_HTTP,
+      SSE"), ((!dyn(object)[?''spec''][?''terminateOnClose''].hasValue() || dyn(object)[?''spec''][?''terminateOnClose''].value()
+      in [true,false]) ? '''' : "spec.terminateOnClose may only be one of: true, false"),
+      ((!dyn(object)[?''spec''][?''allowedNamespaces''][?''from''].hasValue() || dyn(object)[?''spec''][?''allowedNamespaces''][?''from''].value()
+      in ["Same"]) ? '''' : "spec.allowedNamespaces.from may only be Same"), ((!dyn(object)[?''spec''][?''tls''][?''disableVerify''].hasValue()
+      || dyn(object)[?''spec''][?''tls''][?''disableVerify''].value() in [false])
+      ? '''' : "spec.tls.disableVerify may only be false"), ((dyn(object).?spec.?url.orValue('''').matches(''^http://[a-z0-9]([-a-z0-9]*[a-z0-9])?[.]''
+      + request.namespace + ''[.]svc([.]cluster[.]local)?(:[0-9]{1,5})?(/[^?#@]*)?$'')
+      || (dyn(object).?spec.?url.orValue('''').matches(''^https://([-A-Za-z0-9]+[.])+[A-Za-z][-A-Za-z0-9]*(:[0-9]{1,5})?(/[^#@]*)?$'')
+      && [dyn(object).?spec.?url.orValue('''').matches(''^https://'') ? dyn(object).?spec.?url.orValue('''').substring(8).split(''/'')[0].split('':'')[0].lowerAscii()
+      : ''''].all(h, !h.endsWith(''.svc'') && !h.endsWith(''.cluster.local'')))) ?
+      '''' : "spec.url has to be http://<a Service of the project>.<the project>.svc.cluster.local:<port>/<path>,
+      or https:// and a host outside the cluster"), ((dyn(object).?spec.?actorJwt.?audiences.orValue([]).all(a,
+      a.endsWith(''.'' + request.namespace))) ? '''' : "spec.actorJwt.audiences[]
+      has to be <the name of the MCPServer>.<the project>"), ((!dyn(object).?spec.?tokenPassthrough.orValue(false))
+      ? '''' : "take out spec.tokenPassthrough, which gives the tool server the token
+      of the person: use spec.actorJwt")].filter(s, s != '''').join(''; '')'
+    name: held
+  - expression: '[].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''api.kagent.dev/v1alpha3'' ? ''it is written as
+      '' + dyn(object).apiVersion + '', and a project writes it as api.kagent.dev/v1alpha3''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems

@@ -228,6 +228,24 @@ func TestProductionRules(t *testing.T) {
 		return object("v1", "Service", ns, "web", spec(map[string]any{"ports": []any{map[string]any{"port": 80}}}))
 	}
 	config := func(ns string) map[string]any { return object("v1", "ConfigMap", ns, "c", nil) }
+	// The proxy of a tool server makes its server's StatefulSet and Services itself.
+	stateful := func(name string) map[string]any {
+		o := deployment("prod", name, named(name))
+		o["kind"] = "StatefulSet"
+		return o
+	}
+	headless := func(name string) map[string]any {
+		o := service("prod")
+		meta(o)["name"] = name
+		return o
+	}
+	proxy := account("prod", "orders-proxy-runner")
+	proxy.extra = map[string]string{"authentication.kubernetes.io/pod-name": "orders-7d9f-x"}
+	noPod := account("prod", "orders-proxy-runner")
+	otherPod := noPod
+	otherPod.extra = map[string]string{"authentication.kubernetes.io/pod-name": "web-7d9f-x"}
+	elsewhere := account("test", "orders-proxy-runner")
+	elsewhere.extra = proxy.extra
 
 	// What a person makes. Each is admitted in the project that is not production.
 	for name, c := range map[string]struct {
@@ -315,6 +333,17 @@ func TestProductionRules(t *testing.T) {
 		"kagent changes an agent for a person":   {"PUT", objectPath(inGit, true), edited(inGit, func(o map[string]any) { o["spec"].(map[string]any)["x"] = "z" }), kagent, "update agents in-git there for a person."},
 		"kagent deletes an agent for a person":   {"DELETE", objectPath(inGit, true), nil, kagent, "delete agents in-git there for a person."},
 		"kagent writes a finalizer":              {"PUT", objectPath(inGit, true), edited(inGit, func(o map[string]any) { meta(o)["finalizers"] = []any{"kagent.dev/x"} }), kagent, ""},
+		"a proxy makes its server":               {"POST", objectPath(stateful("orders"), false), stateful("orders"), proxy, ""},
+		"a proxy makes its Service":              {"POST", objectPath(headless("mcp-orders"), false), headless("mcp-orders"), proxy, ""},
+		"a proxy makes its headless Service":     {"POST", objectPath(headless("mcp-orders-headless"), false), headless("mcp-orders-headless"), proxy, ""},
+		"a proxy makes another's server":         {"POST", objectPath(stateful("other"), false), stateful("other"), proxy, byHand},
+		"a proxy makes another Service":          {"POST", objectPath(headless("web2"), false), headless("web2"), proxy, byHand},
+		"a proxy makes a Deployment":             {"POST", objectPath(web, false), deployment("prod", "orders", named("orders")), proxy, byHand},
+		"a person with the token of a proxy":     {"POST", objectPath(stateful("orders"), false), stateful("orders"), noPod, byHand},
+		"a proxy's token of another pod":         {"POST", objectPath(stateful("orders"), false), stateful("orders"), otherPod, byHand},
+		"a proxy of another project":             {"POST", objectPath(stateful("orders"), false), stateful("orders"), elsewhere, byHand},
+		"a proxy opens a shell":                  {"POST", objectPath(pod("prod", "web-1"), true) + "/exec?command=ls&stdout=true", nil, proxy, "open a shell in"},
+		"a proxy attaches to another pod":        {"POST", objectPath(pod("prod", "web-1"), true) + "/attach?stdout=true", nil, proxy, "open a shell in"},
 		"kagent makes one elsewhere":             {"POST", objectPath(agent("test"), false), agent("test"), kagent, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
