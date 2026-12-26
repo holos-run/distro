@@ -21,6 +21,9 @@ import "list"
 //   - metrics is the Prometheus of the projects (Monitoring.projects), which
 //     scrapes the pods that a project's own monitors select, on any port, since
 //     the project says which. A monitor reaches no other project's pods.
+//   - alerts is the Alertmanager of the projects (Monitoring.projects.alerts), on a
+//     cluster that lists a Service of a project as a place for alerts. The
+//     network lets it connect to the pods of the listed Services and to no others.
 //
 // The ingress gateway is let in at a claim's sign-in proxy (ClaimRoute,
 // components/project.cue). The platform's own Prometheus reads no project. A service
@@ -48,9 +51,14 @@ ProjectCallers: {
 		principal: Monitoring.projects.principal
 	}
 
+	alerts: {
+		enabled:   Monitoring.projects.enabled && len(Monitoring.projects.alerts.inside) > 0
+		principal: Monitoring.projects.alerts.principal
+	}
+
 	// others is the one policy that closes a project to every other namespace: an
-	// ALLOW with no selector that names the namespace itself, and metrics where the
-	// cluster has it, so Istio refuses each caller that no other ALLOW on the pod names. ztunnel enforces it in
+	// ALLOW with no selector that names the namespace itself, and metrics and alerts
+	// where the cluster has them, so Istio refuses each caller that no other ALLOW on the pod names. ztunnel enforces it in
 	// front of the pod. A caller outside the mesh has no identity and is refused
 	// too; the kubelet's probes are not. Each project's namespace has it from the
 	// start: a claim's from components/project, a console project's from its
@@ -73,6 +81,7 @@ ProjectCallers: {
 				rules: [
 					{from: [{source: namespaces: [Namespace]}]},
 					if metrics.enabled {from: [{source: principals: [metrics.principal]}]},
+					if alerts.enabled {from: [{source: principals: [alerts.principal]}]},
 				]
 			}
 		}

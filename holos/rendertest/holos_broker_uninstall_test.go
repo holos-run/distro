@@ -240,6 +240,42 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	}
 	kept = append(kept, stub(rbac, "RoleBinding", "acme", "acme-editors"))
 	settled("the root to be ACTIVE with its editors and viewers", true)
+
+	// What the broker writes as stopped, KRO copies to the namespace as one JSON
+	// array, up to the most that a project has.
+	ns := stub("v1", "Namespace", "", "acme")
+	stopped := func(n int) {
+		t.Helper()
+		var list []any
+		for i := range n {
+			b, err := json.Marshal(struct {
+				Kind      string `json:"kind"`
+				Name      string `json:"name"`
+				Authority string `json:"authority"`
+				Reason    string `json:"reason"`
+			}{"Agent", fmt.Sprintf("answers-%03d", i), "owner", `It says "no", a \ and é.`})
+			if err != nil {
+				t.Fatal(err)
+			}
+			list = append(list, string(b))
+		}
+		patch := map[string]any{"spec": map[string]any{"stops": list, "stopsRevision": rev}}
+		if code, msg := impersonate(t, s, tok, "PATCH", objectPath(root, true)+"?fieldValidation=Strict", patch, nil, "application/merge-patch+json"); code != 200 {
+			t.Fatalf("the broker writes %d stops: %d %s", n, code, msg)
+		}
+		var last string
+		waitUntil(t, 90*time.Second, fmt.Sprintf("the namespace to have %d stops", n), func() bool {
+			last, _ = field(read(ns), "metadata", "annotations", "holos.run/stops").(string)
+			if n == 0 {
+				return last == ""
+			}
+			var got []map[string]string
+			return json.Unmarshal([]byte(last), &got) == nil && len(got) == n && got[n-1]["reason"] == `It says "no", a \ and é.`
+		}, func() string { return last + "\nKRO:\n" + kro.tail() })
+	}
+	stopped(102)
+	stopped(0)
+	stopped(1)
 	pending := func() string { return fmt.Sprint(field(read(root), "status", "pendingMembers")) }
 	member := func(role string, ready bool, managed ...string) {
 		t.Helper()
@@ -331,6 +367,9 @@ func TestHolosBrokerUninstall(t *testing.T) {
 	s.apply(bindable, admin)
 	apply(without)
 	settled("the root to be ACTIVE without the broker's binding", false)
+	if v, _ := field(read(ns), "metadata", "annotations", "holos.run/stops").(string); !strings.Contains(v, "answers-000") {
+		t.Errorf("the namespace has the stops %q without the broker, want the one it had", v)
+	}
 
 	// The project can still be deleted, with all it holds.
 	if code, msg := s.call("DELETE", objectPath(root, true), nil, &siteOwner, false); code != 200 && code != 202 {

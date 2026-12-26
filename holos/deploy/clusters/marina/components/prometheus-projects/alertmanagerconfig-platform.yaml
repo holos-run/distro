@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+    name: platform
+    namespace: prometheus-projects
+spec:
+    receivers:
+        - name: nobody
+    route:
+        groupBy:
+            - alertname
+            - namespace
+        groupInterval: 5m
+        groupWait: 30s
+        receiver: nobody
+        repeatInterval: 12h

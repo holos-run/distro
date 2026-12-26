@@ -122,7 +122,7 @@ Capabilities: {
 			"api.kagent.dev/RemoteMCPServer": {}
 			"\(ToolHive.projects.group)/MCPAuthzConfig": {}
 			"console.holos.run/HolosAgent": {}
-			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule"] {"monitoring.coreos.com/\(K)": {}}
+			for K in ["ServiceMonitor", "PodMonitor", "PrometheusRule", "AlertmanagerConfig"] {"monitoring.coreos.com/\(K)": {}}
 
 			"perses.dev/PersesDashboard": {}
 			"security.istio.io/AuthorizationPolicy": {}

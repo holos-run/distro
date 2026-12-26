@@ -43,7 +43,7 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 		"requests.cpu": "2700m", "requests.memory": "6400Mi", "limits.memory": "12Gi", "pods": "24", "requests.storage": "80Gi",
 		"count/clusters.postgresql.cnpg.io": "4", "count/bucketclaims.objectstorage.k8s.io": "5", "count/workloads.capabilities.holos.run": "10", "count/agents.api.kagent.dev": "10",
 		"count/servicemonitors.monitoring.coreos.com": "5", "count/podmonitors.monitoring.coreos.com": "5", "count/prometheusrules.monitoring.coreos.com": "5", "count/cronjobs.batch": "5",
-		"count/persesdashboards.perses.dev": "20",
+		"count/persesdashboards.perses.dev": "20", "count/alertmanagerconfigs.monitoring.coreos.com": "2",
 	}
 	if len(hard) != len(defaults) {
 		t.Errorf("the ResourceQuota has %d figures, want %d", len(hard), len(defaults))
@@ -54,8 +54,8 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 	}{
 		"no limits": {nil, nil},
 		"a raise of each": {
-			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9, "count/persesdashboards.perses.dev": 30},
-			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9", "count/persesdashboards.perses.dev": "30"},
+			map[string]any{"requests.cpu": 3250, "requests.memory": 12288, "limits.memory": 12800, "pods": 40, "requests.storage": 102400, "count/clusters.postgresql.cnpg.io": 5, "count/bucketclaims.objectstorage.k8s.io": 6, "count/workloads.capabilities.holos.run": 20, "count/agents.api.kagent.dev": 20, "count/servicemonitors.monitoring.coreos.com": 8, "count/podmonitors.monitoring.coreos.com": 8, "count/prometheusrules.monitoring.coreos.com": 8, "count/cronjobs.batch": 9, "count/persesdashboards.perses.dev": 30, "count/alertmanagerconfigs.monitoring.coreos.com": 4},
+			map[string]string{"requests.cpu": "3950m", "requests.memory": "14592Mi", "limits.memory": "16896Mi", "pods": "44", "requests.storage": "120Gi", "count/clusters.postgresql.cnpg.io": "6", "count/bucketclaims.objectstorage.k8s.io": "6", "count/workloads.capabilities.holos.run": "20", "count/agents.api.kagent.dev": "20", "count/servicemonitors.monitoring.coreos.com": "8", "count/podmonitors.monitoring.coreos.com": "8", "count/prometheusrules.monitoring.coreos.com": "8", "count/cronjobs.batch": "9", "count/persesdashboards.perses.dev": "30", "count/alertmanagerconfigs.monitoring.coreos.com": "4"},
 		},
 		"above the maximum":    {map[string]any{"requests.cpu": 64000, "limits.memory": 1 << 30, "pods": 5000}, map[string]string{"requests.cpu": "4700m", "limits.memory": "28Gi", "pods": "54"}},
 		"below the default":    {map[string]any{"requests.cpu": 1, "pods": 1}, nil},
@@ -111,13 +111,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "stops", "stopsRevision", "modelShares", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "stops": "maxItems=102 ", "modelShares": "maxItems=50 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -190,7 +190,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}", "holos.run/model-shares": "${schema.spec.?modelShares.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -216,7 +216,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 		case "otherProjects":
 			tpl, _ := m["template"].(map[string]any)
-			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes; got != want || field(tpl, "metadata", "name") != otherProjects {
+			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes+alerts; got != want || field(tpl, "metadata", "name") != otherProjects {
 				t.Errorf("the AuthorizationPolicy %v closes the namespace to all but %q, want %s to close it to all but %q", field(tpl, "metadata", "name"), got, otherProjects, want)
 			}
 			// It is left out only for a project that the cluster still watches.
@@ -250,7 +250,7 @@ func TestProjectRootRender(t *testing.T) {
 			for _, k := range field(m, "template", "spec", "namespaceResourceWhitelist").([]any) {
 				kinds[fmt.Sprint(field(k.(map[string]any), "group"), "/", field(k.(map[string]any), "kind"))] = true
 			}
-			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/RemoteMCPServer", "api.kagent.dev/ModelConfig", "toolhive.stacklok.dev/MCPServer", "toolhive.stacklok.dev/MCPAuthzConfig", "security.istio.io/AuthorizationPolicy"} {
+			for _, k := range []string{"apps/Deployment", "/Service", "/ConfigMap", "/ServiceAccount", "batch/CronJob", "console.holos.run/HolosAgent", "capabilities.holos.run/Workload", "capabilities.holos.run/Database", "capabilities.holos.run/Cache", "capabilities.holos.run/Bucket", "capabilities.holos.run/SearchIndex", "capabilities.holos.run/ModelAccess", "capabilities.holos.run/TemporalNamespace", "monitoring.coreos.com/ServiceMonitor", "monitoring.coreos.com/PodMonitor", "monitoring.coreos.com/PrometheusRule", "monitoring.coreos.com/AlertmanagerConfig", "perses.dev/PersesDashboard", "postgresql.cnpg.io/Cluster", "postgresql.cnpg.io/DatabaseRole", "temporal.io/WorkerDeployment", "api.kagent.dev/Agent", "api.kagent.dev/AgentTemplate", "api.kagent.dev/Harness", "api.kagent.dev/RemoteMCPServer", "api.kagent.dev/ModelConfig", "toolhive.stacklok.dev/MCPServer", "toolhive.stacklok.dev/MCPAuthzConfig", "security.istio.io/AuthorizationPolicy"} {
 				if !kinds[k] {
 					t.Errorf("marina's AppProject does not allow %s", k)
 				}
@@ -758,6 +758,55 @@ func TestProjectRootPolicies(t *testing.T) {
 	limitsRoot := root("other", "ann@example.com")
 	limitsRoot["spec"].(map[string]any)["limits"] = map[string]any{"pods": 30}
 	do("a root created with a limit", "POST", limitsRoot, false, ann, "a root is created", false)
+	// And what is stopped.
+	withStops := func(list ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["stops"] = list
+		return o
+	}
+	stop := func(name string) string {
+		return `{"kind":"Agent","name":"` + name + `","authority":"platform-team","reason":"` + strings.Repeat("é", 200) + `","person":"user_1","email":"` + strings.Repeat("a", 240) + `@example.com","time":"2026-12-25T18:00:00Z"}`
+	}
+	mostStops := []any{}
+	for i := range 102 {
+		mostStops = append(mostStops, stop(fmt.Sprintf("%s%03d", strings.Repeat("a", 250), i)))
+	}
+	do("the broker sets a stop at the same revision", "PUT", withStops(stop("answers")), true, broker, "", false)
+	stopsAt := func(rev int) map[string]any {
+		o := withStops(stop("answers"))
+		o["spec"].(map[string]any)["stopsRevision"] = rev
+		return o
+	}
+	do("the broker sets a stop with a counter ahead of the owners'", "PUT", stopsAt(9), true, broker, "", false)
+	do("the broker lowers the counter of the stops", "PUT", stopsAt(-1), true, broker, "The stopsRevision of", false)
+	do("an owner raises the counter of the stops", "PUT", stopsAt(9), true, annOwner, "Only the platform broker may change", false)
+	do("the broker sets the most stops", "PUT", withStops(mostStops...), true, broker, "", false)
+	do("the broker sets a stop that is no object", "PUT", withStops(stop("answers"), "Agent/answers"), true, broker, "is not a JSON object on one line", false)
+	do("an owner sets a stop", "PUT", withStops(stop("answers")), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a stop", "PUT", withStops(stop("answers")), true, asKRO, "KRO may change only", false)
+	stopsRoot := root("other", "ann@example.com")
+	stopsRoot["spec"].(map[string]any)["stops"] = []any{stop("answers")}
+	do("a root created with a stop", "POST", stopsRoot, false, ann, "a root is created", false)
+	// And the shares of the model budget.
+	withShares := func(list ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["modelShares"] = list
+		return o
+	}
+	mostShares := []any{}
+	for i := range 50 {
+		mostShares = append(mostShares, fmt.Sprintf("Workload/%s%02d/40000.00", strings.Repeat("a", 250), i))
+	}
+	do("the broker sets the model shares at the same revision", "PUT", withShares("Agent/helper/2.50", "Workload/web.v1/0.01"), true, broker, "", false)
+	do("the broker sets the most model shares", "PUT", withShares(mostShares...), true, broker, "", false)
+	for _, bad := range []string{"Agent/helper/2.50,Agent/other/3.00", "Agent/helper", "Agent/helper/2.5", "Agent/helper/-1.00", "agent/helper/2.50", "Agent/helper/02.50"} {
+		do("the broker sets the model share "+bad, "PUT", withShares("Agent/a/1.00", bad), true, broker, "The model share "+bad+" of", false)
+	}
+	do("an owner sets a model share", "PUT", withShares("Agent/helper/2.50"), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets a model share", "PUT", withShares("Agent/helper/2.50"), true, asKRO, "KRO may change only", false)
+	sharesRoot := root("other", "ann@example.com")
+	sharesRoot["spec"].(map[string]any)["modelShares"] = []any{"Agent/helper/2.50"}
+	do("a root created with a model share", "POST", sharesRoot, false, ann, "a root is created", false)
 	labelled := withOwners(2, "ann@example.com")
 	setLabel(labelled, "example.com/x", "y")
 	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
@@ -1082,6 +1131,9 @@ func TestProjectRootPolicies(t *testing.T) {
 		// As the definition before this one renders it, until KRO has the new one.
 		{"AuthorizationPolicy that closes it to the others and the Prometheus", changed("otherProjects", func(_, spec map[string]any) {
 			spec["rules"] = spec["rules"].([]any)[:1]
+		})},
+		{"AuthorizationPolicy that closes it to the others and the Alertmanager", changed("otherProjects", func(_, spec map[string]any) {
+			spec["rules"] = spec["rules"].([]any)[:2]
 		})},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)

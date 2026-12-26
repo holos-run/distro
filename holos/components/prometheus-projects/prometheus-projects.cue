@@ -88,6 +88,7 @@ let Pods = list.Concat([[for N in [
 	"deployment_status_replicas",
 	"deployment_status_replicas_available",
 	"statefulset_replicas",
+	"statefulset_status_replicas",
 	"statefulset_status_replicas_ready",
 	"job_status_active",
 	"job_status_failed",
@@ -117,7 +118,7 @@ let Named = {in: [...string], out: "__name__=~\"\(strings.Join(in, "|"))\""}
 
 // Projects selects the namespaces of projects. Their label is one that the platform
 // writes, also on a namespace of its own, which has another's name in it.
-let Projects = {matchExpressions: [
+_Projects: {matchExpressions: [
 	{key: "holos.run/project", operator: "Exists"},
 	{key: "kubernetes.io/metadata.name", operator: "NotIn", values: list.Concat([M.namespaces, S.stopped])},
 ]}
@@ -288,10 +289,20 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 				enforcedNamespaceLabel:   P.label
 				ignoreNamespaceSelectors: true
 				arbitraryFSAccessThroughSMs: deny: true
-				for KIND in ["serviceMonitor", "podMonitor", "rule"] {
+				for KIND in ["serviceMonitor", "podMonitor"] {
 					"\(KIND)Selector": {}
-					"\(KIND)NamespaceSelector": Projects
+					"\(KIND)NamespaceSelector": _Projects
 				}
+
+				// The platform's rules for every project are in this namespace,
+				// which has no project's label. So this one selector takes each
+				// namespace but the platform's others.
+				ruleNamespaceSelector: matchExpressions: [{
+					key:      "kubernetes.io/metadata.name"
+					operator: "NotIn"
+					values: list.Concat([[for N in M.namespaces if N != NS {N}], S.stopped])
+				}]
+				ruleSelector: matchExpressions: [{key: "prometheus", operator: "NotIn", values: [M.name]}]
 				serviceDiscoveryRole: "EndpointSlice"
 				// A project's clock is its own.
 				overrideHonorTimestamps: true
@@ -304,7 +315,29 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 				// What the platform copies.
 				scrapeConfigSelector: matchLabels: prometheus:                             P.name
 				scrapeConfigNamespaceSelector: matchLabels: "kubernetes.io/metadata.name": NS
-				excludedFromEnforcement: [for N in Copies {resource: "scrapeconfigs", namespace: NS, name: N}]
+				excludedFromEnforcement: [
+					for N in Copies {resource: "scrapeconfigs", namespace: NS, name: N},
+					{resource: "prometheusrules", namespace: NS, name: _Alerts.defaults},
+				]
+
+				// Its alerts go to the Alertmanager of the projects, which sorts them
+				// by the label namespace. A project can write that one in a rule, so
+				// the project is written over it here, as the last thing done with
+				// an alert.
+				alerting: alertmanagers: [{
+					namespace: NS
+					name:      P.alerts.object
+					port:      "web"
+					scheme:    "https"
+					tlsConfig: {
+						ca: configMap: {name: PrivateCA.bundle, key: PrivateCA.bundleKey}
+						serverName: P.alerts.host
+					}
+					alertRelabelings: [
+						{regex: "prometheus", action: "labeldrop"},
+						{sourceLabels: [P.label], targetLabel: "namespace"},
+					]
+				}]
 
 				// What the door sends. Its two pods send at the same time, and try
 				// again, so a sample can come after a later one.
@@ -471,7 +504,10 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 			}
 		}
 		PrometheusRule: (P.object): {
-			metadata: namespace: NS
+			metadata: {
+				namespace: NS
+				labels: prometheus: M.name
+			}
 			spec: groups: [{
 				name: P.object
 				let Job = "job=\"\(P.object)\""
@@ -525,7 +561,10 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 			}]
 		}
 
-		// What a project may write in the three kinds.
+		// The Alertmanager of the projects (alerts.cue).
+		_Alerts.resources
+
+		// What a project may write in these kinds.
 		(#CapabilityAdmission & {
 			capability: TelemetryReader.capability
 			resources: [
@@ -556,10 +595,16 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 				}
 				"\(P.kinds.ServiceMonitor).\(P.group)": (MonitorRules & {endpoints: "endpoints", more: ["spec.targetLabels"]}).rules
 				"\(P.kinds.PodMonitor).\(P.group)": (MonitorRules & {endpoints: "podMetricsEndpoints", more: ["spec.podMetricsEndpoints[].portNumber"]}).rules
+				"\(P.kinds.AlertmanagerConfig).\(P.group)": _Alerts.rules
 				"\(P.kinds.PrometheusRule).\(P.group)": {
 					version: "v1"
 					allowed: [for F in ["name", "interval", "labels", "limit", "rules[].record", "rules[].alert", "rules[].expr", "rules[].for", "rules[].keep_firing_for", "rules[].labels", "rules[].annotations"] {"spec.groups[].\(F)"}]
+					// All alerts are in the memory of the one Alertmanager. limit is for
+					// each rule, so what counts is the sum of the group's.
 					checks: [{
+						expression: "dyn(object).spec.?groups.orValue([]).all(g, size(g.?rules.orValue([]).filter(r, has(r.alert))) * int(g.?limit.orValue(0)) <= 200)"
+						message:    "spec.groups[].limit, times the number of alerts in the group, may be at most 200"
+					}, {
 						expression: "size(dyn(object).spec.?groups.orValue([])) <= 5 && dyn(object).spec.?groups.orValue([]).all(g, size(g.?rules.orValue([])) <= 20)"
 						message:    "spec.groups may have at most 5 entries, with at most 20 rules in each"
 					}, {
@@ -584,4 +629,4 @@ holos: spec: tasks: {if P.enabled {(#ResourcesTasks & {
 }}
 
 // Copies are the names of the ScrapeConfigs.
-let Copies = ["platform", if AgentGateway.enabled {"model-gateway"}]
+let Copies = ["platform", "alerts", if AgentGateway.enabled {"model-gateway"}]

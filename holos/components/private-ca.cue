@@ -105,6 +105,10 @@ PrivateCA: requesters: {
 		_rendered: Monitoring.projects.enabled
 		dnsNames: [Monitoring.projects.host]
 	}
+	(Monitoring.projects.namespace): (Monitoring.projects.alerts.certificate): {
+		_rendered: Monitoring.projects.enabled
+		dnsNames: [Monitoring.projects.alerts.host]
+	}
 	// The API by which a project reads its telemetry, which the API server passes
 	// on to the reader (components/telemetry-reader).
 	(TelemetryReader.namespace): (TelemetryReader.certificate): {

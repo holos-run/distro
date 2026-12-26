@@ -106,6 +106,15 @@ spec:
               resources:
                 - prometheusrules
             - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - alertmanagerconfigs
+            - apiGroups:
                 - postgresql.cnpg.io
               apiVersions:
                 - '*'

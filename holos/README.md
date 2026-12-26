@@ -1217,14 +1217,14 @@ entries have no hand step.
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `caller-lookup` | What says which app or agent is behind an actor's token, on marina, in the ambient namespace `caller-lookup` (restricted): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks over Envoy's external authorization, and which asks kagent's controller and lists the projects' `Workload`s. While it is down, model calls go on without a name ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
-| `model-budgets` | What each project has spent on models today, on marina, in the ambient namespace `model-budgets` (restricted): one pod with a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks before each call and tells the cost after, Envoy's rate limit service and a Valkey that keeps the counts on a volume. A project whose budget for the day is spent is refused until midnight UTC. While it is down, model calls go on uncounted ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `model-budgets` | What each project has spent on models today, on marina, in the ambient namespace `model-budgets` (restricted): one pod with a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks before each call and tells the cost after, Envoy's rate limit service and a Valkey that keeps the counts on a volume. A project whose budget for the day is spent is refused until midnight UTC, and so is an app whose share of it is. `capabilities-controller` writes what they are held to, from the budgets in Git and the shares that the owners of the projects set. While it is down, model calls go on uncounted ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
 | `opentelemetry-collector` | The OpenTelemetry Collector 0.167.0, the contrib distribution's image by digest, on marina, in `opentelemetry-collector` (privileged, for the nodes' directories): a DaemonSet on every node that reads each pod's log, says which project and app each record belongs to, and sends it to `victoria-logs` (Logs, below) |
 | `telemetry-reader` | How a project reads its own logs and metrics, and later its traces, on marina, in `telemetry-reader` (restricted, not in the mesh): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, the API of the cluster `telemetry.holos.run` that they serve, with a `Certificate` from the private CA, and the two ClusterRoles that each project's groups are bound to (Reading a project's telemetry, below) |
 | `opentelemetry-gateway` | The door by which a project's apps and agents send their metrics and traces, on marina, in `opentelemetry-collector`: two replicas of the same collector, not root, that take OTLP with a token signed for this door alone, and write from the token whose each record is. The metrics go to `prometheus-projects`, and no store keeps the traces yet (Sending metrics and traces, below) |
-| `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor` and `PrometheusRule` (The metrics of the projects, below) |
+| `prometheus-projects` | The Prometheus of the projects (`Monitoring.projects`), on marina, in `prometheus-projects`, which `kube-prometheus-stack` makes (restricted, its pod in the mesh): the `Prometheus` `projects` with a volume, a `Certificate` from the private CA, the two `ScrapeConfig`s that copy what the platform measures, its alerts, and the admission rules of a project's `ServiceMonitor`, `PodMonitor`, `PrometheusRule` and `AlertmanagerConfig` (The metrics of the projects, below). Beside it the Alertmanager of the projects, with a volume, and the operator that runs it, a second one of the same image (The alerts of the projects, below) |
 | `perses-operator` | The operator of Perses 0.6.1, image by digest, on marina, in `perses` (restricted, in the mesh): the four `perses.dev` CRDs with the version `v1alpha2` alone, which Argo CD neither prunes nor deletes, and the program that runs the server and writes each project's dashboards and data sources into it (The dashboards of the projects, below) |
 | `perses` | The dashboards of the projects and of the platform, Perses 0.55.2, image by digest, on marina, in `perses`, at `perses.marina.bank.internal` behind oauth2-proxy and Keycloak: one server with no volume, its sign-in, its Keycloak `Client` `perses`, and the platform's own dashboard in `monitoring` (The dashboards of the projects, below) |
 | `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, shipyard, treasury and ate1, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
@@ -1549,6 +1549,61 @@ the new operator and the new Prometheus on monitors that claim another project:
 ADMISSION_ENVTEST=1 KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@latest use -p path)" go test -count=1 -run 'TestProjectMetrics' ./holos/rendertest
 ```
 
+### The alerts of the projects
+
+`prometheus-projects` has an Alertmanager too, apart from the platform's
+(`Monitoring.projects.alerts`, `components/prometheus-projects/alerts.cue`). A project
+says with an `AlertmanagerConfig` who hears of its alerts. How a project uses it, and how to list the
+hosts that an alert may go to, is in [docs/project-alerts.md](../docs/project-alerts.md).
+
+- **An alert goes by its project.** The operator sorts the alerts by the label `namespace`, which
+  a project can write in its own rule. So the Prometheus of the projects writes `holos_project` over
+  `namespace` on each alert that it sends. A rule cannot change `holos_project`: the
+  operator of `kube-prometheus-stack` writes it into every rule.
+- **What a project may write** is held by the rules in the component. All projects have one
+  configuration, and Alertmanager or the operator refuses all of it for one bad value. Teams is
+  left out for this reason: a wrong address in its Secret stops everyone's, and no rule can see it.
+- **No project may use up what all share.** A template can make a text of any size, a regular expression can take seconds for
+  one alert, and `continue` puts one alert in many groups. So the rules refuse these, in the Secret too, and limit the alerts of a group.
+- **The operator is a second one**, `alertmanager-projects-operator`, of the same image. It reads the
+  `AlertmanagerConfig`s, and in each project the one Secret `alert-receivers`, by its name. The operator
+  of `kube-prometheus-stack` has no right to a project's Secrets, and still has none.
+- **What it can connect to** is in the `CiliumNetworkPolicy` `alertmanager-projects-receivers`: the hosts
+  of `receivers` by name, and no other. With an empty list there is no such policy, and it connects to nothing.
+- **Who reaches it.** It has no sign-in and no route. It admits the Prometheus of the projects and the platform's.
+- **The default rules** are the `PrometheusRule` `every-project`. The operator writes no project into it, so each
+  rule keeps `holos_project` in its result, and `topk` gives a project at most 20 alerts of one. A project can send series of the same names.
+- **What tells the platform team:** `ProjectAlertsDown`, `ProjectAlertsConfigRefused`, `ProjectAlertsNotSent` and
+  `ProjectAlertsTooMany`.
+
+```cue
+clusters: marina: monitoring: projects: alerts: {
+	volumeSize: "1Gi"
+	memory: {request: "64Mi", limit: "512Mi"}
+	receivers: {}
+}
+```
+
+To see it, and the alerts of all projects:
+
+```sh
+kubectl -n prometheus-projects port-forward svc/alertmanager-projects 9093
+```
+
+In a second terminal:
+
+```sh
+curl -sk https://localhost:9093/api/v2/alerts | jq -r '.[].labels | [.holos_project, .alertname] | @tsv'
+```
+
+After a bump of the monitoring, run `TestProjectAlerts` (`holos/rendertest`). It runs the new operator, with the rights of the
+render, and the new Alertmanager on what projects wrote. A new release can refuse a value that it took before, or have
+a field that needs a rule.
+
+```sh
+ADMISSION_ENVTEST=1 KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@latest use -p path)" go test -count=1 -run 'TestProjectAlerts' ./holos/rendertest
+```
+
 ### Logs
 
 `opentelemetry-collector` reads the log of every pod on every node, and
@@ -1681,10 +1736,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
   query inside it.
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
-  three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
-  below) reads the logs of what runs now with `kubectl logs` and
-  `workloads/log`, and not the history here. Both may read the project's
+  three. The viewers have `telemetry-viewer`, which reads the metrics and the
+  logs, on the dashboards (below) and with `kubectl` where they have it (Viewers
+  in Kubernetes, below). A log holds what an app prints, also a
+  password that it prints by mistake, and each viewer can read that. Both may read the project's
   dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
@@ -2812,7 +2867,7 @@ is `hostPort` (Variants, above).
   ```
 
   On a cluster that keeps its logs, a refusal at a project's own names is that
-  project's record, and its owners and editors can read it (Logs, above). The
+  project's record, and the project's people can read it (Logs, above). The
   second Gateway logs every request ([Read the request
   log](../docs/public-names.md#5-read-the-request-log)).
 
@@ -7859,13 +7914,16 @@ the providers break a rule of `apps.#Check`.
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
   the hosts outside the cluster that they approved, and `limits`, the limits
-  that they raised, which the console's
+  that they raised, `stops`, what is stopped in the project, and `modelShares`,
+  the shares of its model budget, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
   `holos.run/description` with the two, and `holos.run/enabled-capabilities`
   and `holos.run/approved-hosts`
-  with what the owners enabled and approved, joined with commas, each empty where the
+  with what the owners enabled and approved, joined with commas, and `holos.run/stops`
+  with what is stopped ([Stops](../docs/stops.md)), and `holos.run/model-shares` with
+  the shares, each empty where the
   console holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
   it by email, which never gates the

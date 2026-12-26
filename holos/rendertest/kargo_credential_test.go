@@ -23,6 +23,7 @@ const (
 // namespace, its roles and its settings, the policies that reserve the name,
 // and the monitoring that watches it. None of them can put a Secret there.
 var nameOnly = map[string]bool{
+	"Alertmanager":              true,
 	"ConfigMap":                 true,
 	"Namespace":                 true,
 	"Prometheus":                true,

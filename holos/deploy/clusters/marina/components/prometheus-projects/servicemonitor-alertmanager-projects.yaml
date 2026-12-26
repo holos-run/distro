@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+    name: alertmanager-projects
+    namespace: prometheus-projects
+spec:
+    endpoints:
+        - interval: 30s
+          port: web
+          scheme: https
+          tlsConfig:
+            caFile: /etc/prometheus/configmaps/private-ca/ca.crt
+            serverName: alertmanager-projects.prometheus-projects.svc
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: alertmanager-projects

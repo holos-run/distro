@@ -332,9 +332,10 @@ Monitoring: {
 		// adminRole the ClusterRole by which an owner does.
 		group: "monitoring.coreos.com"
 		kinds: {
-			ServiceMonitor: "servicemonitors"
-			PodMonitor:     "podmonitors"
-			PrometheusRule: "prometheusrules"
+			ServiceMonitor:     "servicemonitors"
+			PodMonitor:         "podmonitors"
+			PrometheusRule:     "prometheusrules"
+			AlertmanagerConfig: "alertmanagerconfigs"
 		}
 		adminRole: "capability-\(TelemetryReader.capability)-edit"
 
@@ -352,6 +353,48 @@ Monitoring: {
 		many:  200000
 		sent:  50000
 		added: 5000
+
+		// alerts is the Alertmanager of the projects, beside their Prometheus and
+		// apart from the platform's. A project says with an AlertmanagerConfig who
+		// hears of its alerts, and an alert goes by its project alone, which the
+		// Prometheus writes. The operator that runs it is its own (operator).
+		alerts: {
+			object: "alertmanager-\(name)"
+			labels: {
+				"app.kubernetes.io/name": "alertmanager"
+				alertmanager:             name
+			}
+			certificate: object
+			secret:      "\(object)-tls"
+			port:        9093
+			host:        "\(object).\(namespace).svc"
+			principal:   "\(Istio.trustDomain)/ns/\(namespace)/sa/\(object)"
+
+			// operator is a second Prometheus Operator, of the same image, for this
+			// Alertmanager alone. It reads a Secret in each project, which the
+			// platform's operator has no right to, and what a project writes can
+			// stop it without stopping the platform's.
+			operator: {
+				name: "\(object)-operator"
+				labels: "app.kubernetes.io/name": name
+				port: 8080
+			}
+
+			// receiverSecret is the one Secret of a project's that the operator may
+			// read, by its name: it holds the keys of the project's receivers.
+			receiverSecret: "alert-receivers"
+
+			// receivers are where the alerts may go (#ProjectReceivers), outside the
+			// cluster, and inside to the Service of a project.
+			receivers: Cluster.monitoring.projects.alerts.receivers
+			outside: [for KIND, HOSTS in receivers for HOST, H in HOSTS if !strings.HasSuffix(HOST, ".svc") {host: HOST, port: H.port, tls: KIND != "email"}]
+			inside: [for HOST, H in [if receivers.webhook != _|_ {receivers.webhook}, {}][0] if strings.HasSuffix(HOST, ".svc") {
+				host:    HOST
+				port:    H.port
+				pods:    H.pods
+				project: strings.Split(HOST, ".")[1]
+			}]
+		}
 	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
@@ -373,8 +416,9 @@ Monitoring: {
 	}
 }
 
-// A project's owners may keep its monitors and rules in Git too, whichever way the
-// project was claimed. Each names nothing outside the project, and the rules of what
+// A project's owners may keep its monitors, rules and receivers in Git too, whichever
+// way the project was claimed. Each names nothing outside the project but the hosts
+// that the platform team lists for alerts, and the rules of what
 // may be in one hold Argo CD as they hold a person (components/prometheus-projects).
 if Monitoring.projects.enabled {
 	Contracts: {

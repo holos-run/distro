@@ -100,7 +100,7 @@ a project may not set spec.nodeName; spec.color is required; spec.size may be at
 | `keys` | The keys that a map may have, such as the parameters of a server. One that ends with a dot stands for each key that begins with it. |
 | `scale` | The field that `kubectl scale` writes. Without it, a project cannot scale the object that way. |
 | `annotations`, `labels` | Those that a project may set, for each domain. Other domains are free. |
-| `checks` | What the rules above cannot say, in CEL, with a message. |
+| `checks` | What the rules above cannot say, in CEL, with a message. With `says`, CEL that gives a text, the refusal names what is wrong in the object, such as its host. |
 | `exempt` | ServiceAccounts that the rules do not hold. |
 | `platforms` | The domain of annotations that mark the platform's own objects of the kind, which the rules do not hold. Only where another policy keeps everyone else from writing them. |
 | `own` | A condition in CEL that is true for a write of the platform's own, which the rules do not hold. It is for a kind that Argo CD writes for the platform and for projects. Read only what a project cannot write, such as the user and the tracking ID that Argo CD puts in. |
@@ -164,8 +164,8 @@ refused, and nothing stops what already runs. List the objects before you make a
 
 Admission cannot count objects. A `ResourceQuota` can, with `count/<resource>.<group>`.
 The platform sets a project's quota in one place, `claimQuota`. It counts CloudNativePG's `Cluster`,
-COSI's `BucketClaim`, `Workload`, kagent's `Agent`, Kubernetes' `CronJob` where the cluster offers it, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor` and
-`PrometheusRule`, Perses' `PersesDashboard` where the cluster has the dashboards, and all storage. To add a kind:
+COSI's `BucketClaim`, `Workload`, kagent's `Agent`, Kubernetes' `CronJob` where the cluster offers it, and the Prometheus Operator's `ServiceMonitor`, `PodMonitor`,
+`PrometheusRule` and, where the cluster has `prometheus-projects`, `AlertmanagerConfig`, Perses' `PersesDashboard` where the cluster has the dashboards, and all storage. To add a kind:
 
 1. Add the figure to `#QuotaFigures` and `#Quota` in `holos/projects/projects.cue`.
 2. Give it a default and a cap in `claimQuota` of `holos/clusters.cue`, for the garage and for tidepool. Start small.

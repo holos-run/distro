@@ -261,7 +261,12 @@ spec:
       - temporal-worker-controller
       - toolhive
       - toolhive-system
-  ruleSelector: {}
+  ruleSelector:
+    matchExpressions:
+    - key: prometheus
+      operator: NotIn
+      values:
+      - projects
   scrapeClasses:
   - authorization:
       credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
