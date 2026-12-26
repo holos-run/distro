@@ -2502,9 +2502,12 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   says.
 - Every `Application` syncs automatically, with `prune` and `selfHeal`: a
   change made by hand is reverted, and an object the render no longer has is
-  deleted. Pruning considers only objects carrying the `Application`'s
-  tracking annotation (`argocd.argoproj.io/tracking-id`), so taking over
-  objects applied by hand deletes nothing. Label tracking would instead
+  deleted, but for the objects that carry `Prune=false,Delete=false`, such as
+  a CRD, a claim's namespace and a `ResourceGraphDefinition`. Those are deleted
+  by hand alone, and until then their `Application` is `OutOfSync`. Pruning
+  considers only objects carrying the `Application`'s tracking annotation
+  (`argocd.argoproj.io/tracking-id`), so taking over objects applied by hand
+  deletes nothing. Label tracking would instead
   label every object `argocd.argoproj.io/instance`, a label an operator
   copying its owner's labels would spread to objects Argo CD would then
   count as its own. A failed sync is retried ten times, from 5 seconds
@@ -7813,6 +7816,12 @@ listener and wildcard certificate for each provider's zone, the Substrate
 router's allowed list, and KRO's guard. The reserved claim names read every
 defined provider's zone label and namespace, enabled or not. A cluster's
 settings of a provider are under `providers.<name>` in `clusters.cue`.
+
+Argo CD neither prunes nor deletes a `ResourceGraphDefinition`: `#Resources`
+(`resources.cue`) gives each one `Prune=false,Delete=false`. Without its
+definition KRO serves no finalizer of the kind's instances, so each would stay
+in deletion. To remove a kind, delete its instances, then take the definition out
+of the render, and delete it by hand once the render has synced.
 
 KRO's platform namespaces and the Namespace labels it may not write take each
 enabled provider's own namespace and app namespace label, and each provider

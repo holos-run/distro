@@ -263,7 +263,17 @@ import (
 
 	// KRO's ResourceGraphDefinition, the version KRO 0.10 serves
 	// (components/kro). Cluster-scoped; metadata is opened for its labels.
-	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}
+	// Argo CD neither prunes nor deletes one: a definition that goes stops the
+	// controller that serves its instances' finalizers, so each would be stuck
+	// in deletion. Remove one by hand (README.md, KRO).
+	ResourceGraphDefinition?: [_]: {
+		apiVersion: "kro.run/v1alpha1"
+		metadata: {
+			annotations: {"argocd.argoproj.io/sync-options": "Prune=false,Delete=false", ...}
+			...
+		}
+		...
+	}
 
 	// holos-api's Kind, v1alpha1, the one version its CRD serves
 	// (components/holos-api): a kind of layer or stack, such as the

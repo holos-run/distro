@@ -415,3 +415,48 @@ func TestGatewayAddress(t *testing.T) {
 		t.Errorf("the gateway's address is %s to %s, and the others start at %s", first, address(gateway, "stop"), address(general, "start"))
 	}
 }
+
+// syncOptions is the annotation that Argo CD reads an object's own sync options
+// from, and keep its value on an object that Argo CD neither prunes nor deletes.
+const (
+	syncOptions = "argocd.argoproj.io/sync-options"
+	keep        = "Prune=false,Delete=false"
+)
+
+// TestKeptObjects checks, in the committed render of every cluster, that Argo CD
+// neither prunes nor deletes an object that takes others with it when it goes: a
+// project's namespace, with everything the project has, and a
+// ResourceGraphDefinition, without which KRO serves no finalizer of its
+// instances.
+func TestKeptObjects(t *testing.T) {
+	namespaces := 0
+	clusters := filepath.Join("..", "deploy", "clusters", "*", "components")
+	for _, c := range []struct{ pattern, kind string }{
+		{filepath.Join(clusters, "project-*"), "Namespace"},
+		{filepath.Join(clusters, "*"), "ResourceGraphDefinition"},
+	} {
+		dirs, err := filepath.Glob(c.pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range dirs {
+			files, err := filepath.Glob(filepath.Join(dir, strings.ToLower(c.kind)+"-*.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range files {
+				for _, object := range ofKind(decodeAll(t, file), c.kind) {
+					if c.kind == "Namespace" {
+						namespaces++
+					}
+					if got := field(object, "metadata", "annotations", syncOptions); got != keep {
+						t.Errorf("%s: the %s has the sync options %v, want %s", file, c.kind, got, keep)
+					}
+				}
+			}
+		}
+	}
+	if namespaces == 0 {
+		t.Error("no committed render has a project's namespace to check")
+	}
+}

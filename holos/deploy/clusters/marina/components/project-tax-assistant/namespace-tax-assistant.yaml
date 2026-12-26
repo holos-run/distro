@@ -2,6 +2,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
     annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
         argocd.argoproj.io/sync-wave: "-3"
         holos.run/description: Answers questions about taxes. Each pull request gets a preview for its product owner to review.
         holos.run/display-name: Tax assistant

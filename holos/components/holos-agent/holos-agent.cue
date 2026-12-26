@@ -28,7 +28,8 @@ import (
 //
 // The release renders it from holos-run/agent's deploy/holos-agent-rgd.yaml,
 // with the image the release built, pinned by digest, and the component
-// renders the vendored file as it is. v0.5.0 runs
+// renders what the vendored file says, with the one annotation that keeps Argo
+// CD from pruning it. v0.5.0 runs
 // ghcr.io/holos-run/agent@sha256:fbcea5ae6fdf0ef5dc16aa71fdd8e8bbb88f63bc267974d96f689c559545d251,
 // whose signature the release's notes say how to verify. Its other assets,
 // holos-agent.yaml, the agent as plain YAML, and
@@ -50,8 +51,8 @@ let Text = _holosAgentRGDs[File]
 let Sum = "sha256:" + hex.Encode(sha256.Sum256(Text))
 
 // Documents are the file's documents after its header: one, the definition.
-// #FileTasks renders every document of the file, so the checks below hold
-// only while there is exactly one.
+// The checks below hold, and the render has the whole file, only while there is
+// exactly one.
 let Documents = [for D in yaml.UnmarshalStream(Text) if D != null {D}]
 let Vendored = *(Documents[0] & {...}) | {}
 let Schema = *(Vendored.spec.schema & {...}) | {}
@@ -129,5 +130,12 @@ let Problems = list.Concat([
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ") + " (components/holos-agent)"}
-	if len(Problems) == 0 {(#FileTasks & {file: File}).tasks}
+
+	// As data, not with #FileTasks and a Kustomize patch: Kustomize adds a line
+	// to each folded string, which would change the definition's spec.
+	// #Resources adds the annotation that keeps Argo CD from pruning it.
+	if len(Problems) == 0 {(#ResourcesTasks & {
+		resources: ResourceGraphDefinition: (HolosAgent.definition): Vendored
+	}).tasks
+	}
 }

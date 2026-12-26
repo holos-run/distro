@@ -80,8 +80,15 @@ RenderWorker: {
 	targets: [...string] | *[]
 
 	// registries is each target's Quay host, which promote's --registry
-	// names: the worker's, never the candidate's.
-	registries: {for T in targets {(T): "quay.\(clusters[T].ingressDomain)"}}
+	// names: the worker's, never the candidate's. render-targets.cue writes
+	// them out, since a target need not be a cluster that this module
+	// defines (docs/sites.md, A cluster the site owns). One it does define
+	// has to have the host written here.
+	registries: [string]: string
+	registries: {for T in targets if clusters[T] != _|_ {(T): "quay.\(clusters[T].ingressDomain)"}}
+	for T in targets {
+		_targetHasRegistry: (T): registries[T] != _|_ & true
+	}
 
 	// sites are the targets that render with a site directory, each with
 	// the repository of its site, an ssh:// URL git reads with site.key. A
