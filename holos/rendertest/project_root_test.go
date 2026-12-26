@@ -216,7 +216,12 @@ func TestProjectRootRender(t *testing.T) {
 			}
 		case "otherProjects":
 			tpl, _ := m["template"].(map[string]any)
-			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+scrapes+alerts; got != want || field(tpl, "metadata", "name") != otherProjects {
+			others := scrapes
+			// As in TestProjectsAreClosed.
+			if openToAlerts(t, "../deploy/clusters/marina") {
+				others += alerts
+			}
+			if got, want := closes(tpl), "${projectNamespace.metadata.name}"+others; got != want || field(tpl, "metadata", "name") != otherProjects {
 				t.Errorf("the AuthorizationPolicy %v closes the namespace to all but %q, want %s to close it to all but %q", field(tpl, "metadata", "name"), got, otherProjects, want)
 			}
 			// It is left out only for a project that the cluster still watches.

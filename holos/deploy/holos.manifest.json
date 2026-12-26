@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b528e068cb270713b6b6505e1b2af09f6f386ccc027bcd0234a6ce806eeb6f4b",
+  "tree": "9b81a55d552f5599f602aeed5121e28096afdc4f4add2c0c044892c5e57eee2c",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10270,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "6a02db1d277c3e6f7433266856571b849b1eb1637d336c22379e2d2e2613a502"
+        "sha256": "3f426d02fe0d7bf92234837d1ec7d9f482251419c3d50ab2372515a19bbd24c1"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -16750,7 +16750,7 @@
     {
       "path": "clusters/marina/components/project-capability-lab/authorizationpolicy-refuse-other-projects.yaml",
       "digest": {
-        "sha256": "4da0abd775e28390343c6cd5f3f893c15bf932df2f9bb1ab2c3b86ba546e7c2c"
+        "sha256": "c60e82f3a81697a0bb283c273966ed8041c6765eefc9a6e37b74ed8eb3439d50"
       },
       "component": "marina:project-capability-lab",
       "task": "marina:project-capability-lab:slice"
@@ -17182,7 +17182,7 @@
     {
       "path": "clusters/marina/components/project-choria/authorizationpolicy-refuse-other-projects.yaml",
       "digest": {
-        "sha256": "682bdb7cd2aa62c707581522d3c26c0962589aeae86613fd9399abbef7150285"
+        "sha256": "77ef74d975d1c5b665b3c493b10c485cde32e38ec26e8459eba6d70af8924534"
       },
       "component": "marina:project-choria",
       "task": "marina:project-choria:slice"
@@ -17566,7 +17566,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-refuse-other-projects.yaml",
       "digest": {
-        "sha256": "23953a6ce80fca211e916c802f9c49e3bb71cf0fa21c81c917bf8a68fd1c8c75"
+        "sha256": "03e34ce66f2e2ca9574a029cc1bf121829e0ae4421757e4785ace5c029694d1b"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17998,7 +17998,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/authorizationpolicy-refuse-other-projects.yaml",
       "digest": {
-        "sha256": "5ce67765702779e0986acbc76f4178260423c8bced409a59e5b4fb5cfc153781"
+        "sha256": "b6df0ee2a18bce20c5e24f77d60ba96a18d6c057b0782aeeaa5d8472efc6ecd2"
       },
       "component": "marina:project-practice-manager",
       "task": "marina:project-practice-manager:slice"
@@ -18366,7 +18366,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-refuse-other-projects.yaml",
       "digest": {
-        "sha256": "081b70c25de5ef449dae5bbb95b8accad8f8b7f97690bd2f16be34eb35d345f8"
+        "sha256": "262a0b62040b5252a0159f9842091d36b430f98a57e2b937235fe6496101449b"
       },
       "component": "marina:project-tax-assistant",
       "task": "marina:project-tax-assistant:slice"
@@ -18908,14 +18908,6 @@
       "task": "marina:prometheus-projects:slice"
     },
     {
-      "path": "clusters/marina/components/prometheus-projects/ciliumnetworkpolicy-alertmanager-projects-receivers.yaml",
-      "digest": {
-        "sha256": "a454e0063e6c5a73b2a5a308a49fd23fe85ccc6852c1675ffd2a0f65122d51cb"
-      },
-      "component": "marina:prometheus-projects",
-      "task": "marina:prometheus-projects:slice"
-    },
-    {
       "path": "clusters/marina/components/prometheus-projects/clusterrole-alertmanager-projects-operator.yaml",
       "digest": {
         "sha256": "661d09abf83e20d44aa72e6f3bfc2123c026d60434880d63f1d99806cf54e943"
@@ -19158,7 +19150,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/validatingadmissionpolicy-capability-telemetry-alertmanagerconfigs.monitoring.coreos.com.yaml",
       "digest": {
-        "sha256": "f066ad4738e448c55f953ac0cd2b13fd250327abf419e9202f689c915ddd159c"
+        "sha256": "40f98d33a378516b86febbd619862d048009d8242321b6f8b35d101f52917bc7"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"

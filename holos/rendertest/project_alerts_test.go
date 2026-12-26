@@ -38,6 +38,15 @@ clusters: marina: monitoring: projects: alerts: receivers: {
 }
 `
 
+// oneService lists a Service of a project and no host outside the cluster.
+const oneService = `package holos
+
+clusters: marina: monitoring: projects: alerts: receivers: webhook: "alert-receiver.shop.svc": {
+	port: 8080
+	pods: app: "alert-receiver"
+}
+`
+
 // TestProjectAlertsRender checks the committed render of each cluster with the
 // Alertmanager of the projects: which projects it reads, that it reaches the
 // listed hosts alone, who reaches it, and what its operator may read.
@@ -93,6 +102,7 @@ func TestProjectAlertsNetwork(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, receivers, want string }{
 		{"none", "", ""},
+		{"a Service", oneService, `{"app":"alert-receiver","k8s:io.kubernetes.pod.namespace":"shop"}:15008`},
 		{"each kind", allReceivers, `hooks.example.com:443 tls, hooks2.example.com:8443 tls, hooks.slack.com:443 tls, events.pagerduty.com:443 tls, smtp.example.com:587`},
 	} {
 		dir := module(t, map[string]string{"receivers.cue": tc.receivers, "clusters.cue": withoutReceivers(t)})
@@ -117,6 +127,11 @@ func TestProjectAlertsNetwork(t *testing.T) {
 				for _, n := range tdig(port, "rules", "dns").([]any) {
 					asks = append(asks, tstr(tdig(n, "matchName")))
 				}
+				continue
+			}
+			if pods, ok := tdig(e, "toEndpoints").([]any); ok {
+				names = append(names, "alert-receiver.shop.svc", "alert-receiver.shop.svc.cluster.local")
+				open = append(open, mustJSON(t, tdig(pods[0], "matchLabels"))+":"+tstr(tdig(tdig(port, "ports").([]any)[0], "port")))
 				continue
 			}
 			host := tstr(tdig(tdig(e, "toFQDNs").([]any)[0], "matchName"))
@@ -251,13 +266,47 @@ func TestProjectAlerts(t *testing.T) {
 	}
 	key := func(k string) string { return `{"name":"` + alertsSecret + `","key":"` + k + `"}` }
 
-	// With marina's own list, which has one Service.
-	const inside = "http://alert-receiver.capability-lab.svc:8080"
-	waitFor(t, "the rules", func() bool { return try(of("proj-a", "new", `{"inhibitRules":[]}`)) != "" })
+	// hold puts the rules for a list of receivers in the place of those before.
+	held := rules
+	hold := func(name, receivers string) {
+		t.Helper()
+		dir := module(t, map[string]string{"receivers.cue": receivers, "clusters.cue": withoutReceivers(t)})
+		out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "./components/"+projectMetrics, "--out", "json", "-e",
+			`[for KIND, OBJECTS in (#KindRulesPolicy & {capability: "telemetry", contact: "the platform team", group: "monitoring.coreos.com", resource: "alertmanagerconfigs", rules: _Alerts.rules, name: "`+name+`"}).out for NAME, O in OBJECTS {O, apiVersion: "admissionregistration.k8s.io/v1", kind: KIND, metadata: name: NAME}]`)
+		if err != nil {
+			t.Fatalf("cue export: %v\n%s", err, out)
+		}
+		var policies []map[string]any
+		if err := json.Unmarshal([]byte(out), &policies); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range policies {
+			s.create(o)
+		}
+		for _, kind := range []string{"validatingadmissionpolicybindings", "validatingadmissionpolicies"} {
+			if code, msg := s.call("DELETE", "/apis/admissionregistration.k8s.io/v1/"+kind+"/"+held, nil, nil, false); code != 200 {
+				t.Fatalf("%d %s", code, msg)
+			}
+		}
+		held = name
+	}
+
+	// With the committed render, whose list is empty: a project may tell nobody.
+	waitFor(t, "the rules of the render", func() bool { return try(of("proj-a", "new", `{"inhibitRules":[]}`)) != "" })
+	if got := try(of("proj-a", "case", receiver(`"webhookConfigs":[{"url":"https://hooks.evil.example/x"}]`))); !strings.Contains(got, "the alerts may not go to the host hooks.evil.example: no host is open for alerts on this cluster yet. Ask the platform team") {
+		t.Errorf("a host, with an empty list: refused with %q", got)
+	}
+
+	// With one Service.
+	const inside = "http://alert-receiver.shop.svc:8080"
+	hold("one-service", oneService)
+	waitFor(t, "the rules with one Service", func() bool {
+		return try(of("proj-a", "new", receiver(`"webhookConfigs":[{"url":"`+inside+`/a"}]`))) == "" && try(of("proj-a", "new", `{"inhibitRules":[]}`)) != ""
+	})
 	if got := try(of("proj-a", "case", receiver(`"webhookConfigs":[{"url":"`+inside+`/a"}]`))); got != "" {
 		t.Errorf("a host of the list: refused with %q", got)
 	}
-	for _, u := range []string{"https://hooks.evil.example/x", "http://alert-receiver.capability-lab.svc.evil.example:8080/", "http://alert-receiver.capability-lab.svc:8080@evil.example/", "http://alert-receiver.capability-lab.svc:80801/", "https://alert-receiver.capability-lab.svc:8080/", "http://ALERT-receiver.capability-lab.svc:8080", " " + inside, inside + "/a b", inside + "/%zz", inside + "\n"} {
+	for _, u := range []string{"https://hooks.evil.example/x", "http://alert-receiver.shop.svc.evil.example:8080/", "http://alert-receiver.shop.svc:8080@evil.example/", "http://alert-receiver.shop.svc:80801/", "https://alert-receiver.shop.svc:8080/", "http://ALERT-receiver.shop.svc:8080", " " + inside, inside + "/a b", inside + "/%zz", inside + "\n"} {
 		got := try(of("proj-a", "case", receiver(`"webhookConfigs":[{"url":`+mustJSON(t, u)+`}]`)))
 		if !strings.Contains(got, "the alerts may not go to the host ") || !strings.Contains(got, "url may be "+inside) || !strings.Contains(got, "Ask the platform team") {
 			t.Errorf("the address %q: refused with %q", u, got)
@@ -277,24 +326,7 @@ func TestProjectAlerts(t *testing.T) {
 	}
 
 	// With a host of each kind.
-	dir := module(t, map[string]string{"receivers.cue": allReceivers})
-	out, err := run(dir, "cue", "export", "-t", "clusterName=marina", "./components/"+projectMetrics, "--out", "json", "-e",
-		`[for KIND, OBJECTS in (#KindRulesPolicy & {capability: "telemetry", contact: "the platform team", group: "monitoring.coreos.com", resource: "alertmanagerconfigs", rules: _Alerts.rules, name: "each-kind"}).out for NAME, O in OBJECTS {O, apiVersion: "admissionregistration.k8s.io/v1", kind: KIND, metadata: name: NAME}]`)
-	if err != nil {
-		t.Fatalf("cue export: %v\n%s", err, out)
-	}
-	var policies []map[string]any
-	if err := json.Unmarshal([]byte(out), &policies); err != nil {
-		t.Fatal(err)
-	}
-	for _, o := range policies {
-		s.create(o)
-	}
-	for _, kind := range []string{"validatingadmissionpolicybindings", "validatingadmissionpolicies"} {
-		if code, msg := s.call("DELETE", "/apis/admissionregistration.k8s.io/v1/"+kind+"/"+rules, nil, nil, false); code != 200 {
-			t.Fatalf("%d %s", code, msg)
-		}
-	}
+	hold("each-kind", allReceivers)
 	waitFor(t, "the rules with a host of each kind", func() bool {
 		return try(of("proj-a", "new", receiver(`"slackConfigs":[{"apiURL":`+key("url")+`}]`))) == "" && try(of("proj-a", "new", `{"inhibitRules":[]}`)) != ""
 	})

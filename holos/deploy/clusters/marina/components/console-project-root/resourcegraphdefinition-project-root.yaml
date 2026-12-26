@@ -402,10 +402,6 @@ spec:
                         - source:
                             principals:
                                 - cluster.local/ns/prometheus-projects/sa/prometheus-projects
-                    - from:
-                        - source:
-                            principals:
-                                - cluster.local/ns/prometheus-projects/sa/alertmanager-projects
         - id: kubectlGroupGrant
           template:
             apiVersion: authenticator.holos.run/v1alpha1
