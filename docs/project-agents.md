@@ -112,7 +112,8 @@ agents: limits: {
 
 These numbers are the defaults. `gitSources` is empty by default: then a skill comes from an image alone, whose
 registries are those of a `Workload` (`capabilities.limits.workload.imagePrefixes`). A skill tells an agent what to do, so
-name only owners whom you trust. The project also has to be able to name the host
+name only owners whom you trust. With the cluster's own Quay on that list, a skill can also come from a public
+repository of another project there. In a [production project](production-images.md) it has to be the project's own, and signed. The project also has to be able to name the host
 ([Hosts outside the cluster](outside-hosts.md)).
 
 How many agents a project has is a figure of its quota, `count/agents.api.kagent.dev`: 10, and at most 40
