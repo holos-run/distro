@@ -2768,12 +2768,6 @@ clusters: marina: {
 	providers: holosAPI: capabilities: telemetry: {
 		contact: "the platform team"
 	}
-	// Where the projects' alerts may go (docs/project-alerts.md). Nothing leaves the
-	// cluster: the one place is a Service of the project capability-lab, for trying it.
-	monitoring: projects: alerts: receivers: webhook: "alert-receiver.capability-lab.svc": {
-		port: 8080
-		pods: app: "alert-receiver"
-	}
 	// Kubernetes' own CronJob (README.md, The CronJobs of the projects), for every
 	// project: each may write one with no step before it.
 	providers: holosAPI: capabilities: "scheduled-jobs": _ScheduledJobs & {
