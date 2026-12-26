@@ -13,7 +13,7 @@ is anyone's network.
 ```
 site/
   README.md                    this file, which cmd/render leaves out
-  cue/                         CUE files of package holos, which cmd/render adds to holos/
+  cue/                         CUE files, and what they embed, which cmd/render adds to holos/
     site.cue                   site: clusters: ["marina"], the clusters this site sets,
                                and the site's shared values (sites.garage)
     marina.cue                 marina's own values

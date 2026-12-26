@@ -710,30 +710,38 @@ func TestReadSite(t *testing.T) {
 	writeFile(t, filepath.Join(holos, "pins", "marina.cue"), "package x\n")
 	writeFile(t, filepath.Join(holos, "README.md"), "module\n")
 	writeFile(t, filepath.Join(holos, "pins", "README.md"), "module\n")
+	writeFile(t, filepath.Join(holos, "keys", "old.pub"), "key\n")
 
-	// A file that is not CUE is left out, even where the module has its
-	// path, as a site's README.md has the module's.
+	// Every file is taken, CUE or not, but a README.md, which is left out by
+	// name, even where the module has its path.
 	s, err := readSite(testSite(t, map[string]string{
-		"site.cue":        "",
-		"pins/laptop.cue": "",
-		"README.md":       "site\n",
-		"pins/README.md":  "site\n",
-		"notes/plan.txt":  "site\n",
+		"site.cue":                 "",
+		"pins/laptop.cue":          "",
+		"README.md":                "site\n",
+		"pins/README.md":           "site\n",
+		"keys/new.pub":             "key\n",
+		"dashboards/site.json":     "{}\n",
+		"guide/GUIDE.md":           "site\n",
+		"projects/web/deploy.yaml": "kind: Deployment\n",
+		"projects/web/.hidden":     "",
 	}), holos, top)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"pins/laptop.cue", "site.cue"}; !reflect.DeepEqual(s.files, want) {
+	if want := []string{"dashboards/site.json", "guide/GUIDE.md", "keys/new.pub", "pins/laptop.cue", "projects/web/.hidden", "projects/web/deploy.yaml", "site.cue"}; !reflect.DeepEqual(s.files, want) {
 		t.Errorf("files = %q, want %q", s.files, want)
+	}
+	if want := []string{"README.md", "pins/README.md"}; !reflect.DeepEqual(s.readmes, want) {
+		t.Errorf("readmes = %q, want %q", s.readmes, want)
 	}
 
 	// A component of the site's own, a directory the module does not have
-	// under components/, is taken whole; in a directory the module has, only
-	// the CUE files are.
+	// under components/, is taken whole, its README.md too.
 	writeFile(t, filepath.Join(holos, "components", "hello", "hello.cue"), "package x\n")
 	s, err = readSite(testSite(t, map[string]string{
 		"site.cue":                             "",
 		"components/api/api.cue":               "",
+		"components/api/README.md":             "site\n",
 		"components/api/typemeta.yaml":         "kind: BuildPlan\n",
 		"components/api/vendor/abc/crd/x.yaml": "kind: CustomResourceDefinition\n",
 		"components/hello/extra.cue":           "",
@@ -743,7 +751,8 @@ func TestReadSite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"components/api/api.cue", "components/api/typemeta.yaml", "components/api/vendor/abc/crd/x.yaml", "components/hello/extra.cue", "components/web.cue", "site.cue"}; !reflect.DeepEqual(s.files, want) {
+	if want := []string{"components/api/README.md", "components/api/api.cue", "components/api/typemeta.yaml", "components/api/vendor/abc/crd/x.yaml",
+		"components/hello/extra.cue", "components/hello/vendor/x.yaml", "components/web.cue", "site.cue"}; !reflect.DeepEqual(s.files, want) {
 		t.Errorf("files = %q, want %q", s.files, want)
 	}
 	if want := []string{"api"}; !reflect.DeepEqual(s.components, want) {
@@ -757,11 +766,20 @@ func TestReadSite(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A link is refused by name whatever it names, a directory too, since
+	// nothing under it would be taken.
+	link := testSite(t, map[string]string{"site.cue": ""})
+	if err := os.Symlink(t.TempDir(), filepath.Join(link, siteCUE, "keys")); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, tc := range []struct {
 		name string
 		dir  string
 		err  string
 	}{
+		{name: "a link", dir: link, err: "keys: not a regular file"},
+		{name: "replaces a file that is not CUE", dir: testSite(t, map[string]string{"site.cue": "", "keys/old.pub": ""}), err: "the module has keys/old.pub already"},
 		{name: "replaces a file", dir: testSite(t, map[string]string{"clusters.cue": ""}), err: "the module has clusters.cue already"},
 		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
 		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},

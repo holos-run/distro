@@ -20,7 +20,7 @@ A site directory is laid out as the garage's is:
 
 ```
 <site directory>/
-  cue/                         CUE files of package holos, which cmd/render adds to holos/
+  cue/                         CUE files, and what they embed, which cmd/render adds to holos/
     site.cue                   site: clusters: [...], and the site's values
     <cluster>.cue              a cluster's own values
     pins/<cluster>.cue         the pins of a cluster the module does not have
@@ -30,16 +30,19 @@ A site directory is laid out as the garage's is:
     systemd/...                drop-ins, such as etcd-snapshot@<cluster>.service.d
 ```
 
-- **`cue/`** holds CUE files laid out as the module in `holos/` is: files of
-  package holos at its root, and a file of package pins at
-  `cue/pins/<cluster>.cue`. `cmd/render` takes every `*.cue` file under
-  `cue/`, at any depth, and leaves out any other file, such as a
-  `cue/README.md`, but in a component of the site's own,
+- **`cue/`** holds files laid out as the module in `holos/` is: CUE files of
+  package holos at its root, a file of package pins at
+  `cue/pins/<cluster>.cue`, and the files that CUE embeds beside the CUE that
+  embeds them, such as a text, a public key, a dashboard's JSON or a claim's
+  own manifests in `cue/projects/<name>/`. `cmd/render` takes every regular
+  file under `cue/`, at any depth and of any name. It leaves out only a
+  `README.md`, and says so, but in a component of the site's own,
   `cue/components/<name>/`, which it takes whole ([A site's own
-  component](#a-sites-own-component)). A site's file adds to the module and
-  never replaces one of its files: a path the module already has is refused,
-  and so is anything under `deploy/` or `cue.mod/` (`cmd/render/main.go`, A
-  site directory).
+  component](#a-sites-own-component)). A file it cannot take, such as a link,
+  stops the render and is named, so no file is missing from a render without
+  a word. A site's file adds to the module and never replaces one of its
+  files: a path the module already has is refused, and so is anything under
+  `deploy/` or `cue.mod/` (`cmd/render/main.go`, A site directory).
 - **`site: clusters`** names the clusters whose values the site sets, in a
   file of package holos. Each must be a cluster of the platform, defined in
   the module or in the site's own files, and a site that names none is
@@ -169,7 +172,7 @@ request, so it stays in step with the public CUE.
    bare `go run ./cmd/render` fails with `--site-dir needs --out`, so unset
    it for a plain render into `holos/deploy/`. `holos/render.sh` does not
    read it. `cmd/render` copies the module, all of
-   `holos/` but `deploy/`, to a temporary directory, adds the site's CUE
+   `holos/` but `deploy/`, to a temporary directory, adds the site's
    files there, and renders only the site's clusters, into
    `<render directory>/clusters/<cluster>/`. It writes nothing into the
    checkout. `--out` may be absent or empty; it is refused when it is in the

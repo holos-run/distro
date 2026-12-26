@@ -28,6 +28,24 @@ const (
 // defines.
 const siteCluster = "render-test"
 
+// siteClaim is a claim of the test's site, and siteClaimManifest its own
+// manifest. The module reads a claim's manifests with globs that allow no
+// match, so a site's manifest that did not reach the module would vanish from
+// the render with no error.
+const (
+	siteClaim         = "render-claim"
+	siteClaimManifest = `apiVersion: v1
+kind: Service
+metadata:
+  name: site-service
+spec:
+  selector:
+    app: site-service
+  ports:
+    - port: 80
+`
+)
+
 // siteClusterCUE is the test's site and cluster, as clusters.cue will hold a
 // public example: each value a site sets is a default, an RFC 5737 address or
 // an RFC 2606 name, which the site overrides. The cluster takes Substrate and
@@ -70,8 +88,8 @@ var siteValues = []struct{ name, cue string }{
 // siteDir is a site directory: cue/cluster.cue, cue/values.cue with each of
 // siteValues but those named in without, and extra, and the cluster's pins,
 // marina's under its name, in cue/pins/. It holds a cue/README.md, a path the
-// module has, and a cue/pins/README.md too, which the render leaves out, as
-// it leaves out every file that is not CUE.
+// module has, and a cue/pins/README.md too, which the render leaves out, and a
+// claim, siteClaim, with a manifest of its own, a file that is not CUE.
 func siteDir(t *testing.T, without, extra string) string {
 	t.Helper()
 	return siteDirPins(t, without, extra, func(pins string) string { return pins })
@@ -107,8 +125,16 @@ func siteDirPins(t *testing.T, without, extra string, edit func(string) string) 
 		"cluster.cue":                  siteClusterCUE,
 		"values.cue":                   values.String(),
 		"pins/" + siteCluster + ".cue": edit(reComponentPin.ReplaceAllString(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1), "\n")),
-		"README.md":                    "# The render-test site\n",
-		"pins/README.md":               "The pins of the render-test cluster.\n",
+		"projects/" + siteClaim + ".cue": `package projects
+
+projects: "` + siteClaim + `": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + siteCluster + `"
+	owners: "admin@render-test.localhost": _
+}
+`,
+		"projects/" + siteClaim + "/service.yaml": siteClaimManifest,
+		"README.md":      "# The render-test site\n",
+		"pins/README.md": "The pins of the render-test cluster.\n",
 	})
 }
 
@@ -127,7 +153,8 @@ func gitStatus(t *testing.T) string {
 //   - A site that sets every value renders its cluster, and only it, into
 //     --out, outside the checkout, and leaves git status as it was: nothing
 //     is written into holos/, holos/deploy among it. Its cue/README.md, a
-//     path the module has, is left out, not refused.
+//     path the module has, is left out by name, not refused, and its claim's
+//     own manifest is in the render.
 //   - An --out in the checkout is refused, and nothing is rendered.
 //   - A site that leaves its issuer out fails, naming the file of the render
 //     and the line that holds the example address.
@@ -176,6 +203,15 @@ func TestSiteRender(t *testing.T) {
 		}
 		if !strings.Contains(string(cm), "issuer: https://198.18.0.60:6443") {
 			t.Errorf("the issuer is not the site's:\n%s", cm)
+		}
+		claim, err := os.ReadFile(filepath.Join(out, "clusters", siteCluster, "projects", siteClaim, "service-site-service.yaml"))
+		if err != nil {
+			t.Errorf("the claim's own manifest is not in the render: %v", err)
+		} else if !strings.Contains(string(claim), "name: site-service") {
+			t.Errorf("the claim's own manifest is not the site's:\n%s", claim)
+		}
+		if !strings.Contains(log, filepath.Join("cue", "pins", "README.md")+", a README") {
+			t.Errorf("the render does not name the README it left out:\n%s", log)
 		}
 		if after := gitStatus(t); after != before {
 			t.Errorf("git status changed:\nbefore:\n%s\nafter:\n%s", before, after)
