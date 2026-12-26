@@ -57,6 +57,13 @@ data:
                   entries:
                     - key: project
                       value: jwt["actor.ate.dev"].atespace
+                - type: tokens
+                  cost: uint(llm.cost.total * 100000.0 + 0.9999)
+                  entries:
+                    - key: project
+                      value: jwt["actor.ate.dev"].atespace
+                    - key: app
+                      value: 'jwt["actor.ate.dev"].actorName.startsWith("workload-") && !jwt["actor.ate.dev"].actorName.matches("^workload-.{30,}-[0-9a-f]{10}$$") ? "Workload/" + jwt["actor.ate.dev"].actorName.stripPrefix("workload-") : extauthz.kind + "/" + extauthz.name'
             jwtAuth:
               mode: strict
               location:

@@ -1,0 +1,21 @@
+apiVersion: v1
+data:
+    projects.tmpl: |
+        {{ define "__alertmanager" }}Bank of the Salish Sea alerts{{ end }}
+        {{ define "__alertmanagerURL" }}https://perses.marina.bank.internal/projects/{{ .CommonLabels.holos_project }}/dashboards/project{{ end }}
+        {{ define "__subject" }}[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} in {{ .CommonLabels.holos_project }} on marina{{ end }}
+        {{ define "__text_alert_list" }}{{ range . }}{{ .Labels.alertname }}: {{ or .Annotations.description .Annotations.summary }}
+        {{ range .Labels.SortedPairs }} - {{ .Name }} = {{ .Value }}
+        {{ end }}{{ end }}{{ end }}
+        {{ define "slack.default.text" }}{{ range .Alerts }}{{ .Status | toUpper }} {{ .Labels.alertname }}: {{ or .Annotations.description .Annotations.summary }}
+        {{ end }}{{ end }}
+        {{ define "email.default.html" }}<!DOCTYPE html>
+        <html><body>
+        {{ range .Alerts }}<p><strong>{{ .Status | toUpper }} {{ .Labels.alertname }}</strong><br>{{ or .Annotations.description .Annotations.summary }}</p>
+        <ul>{{ range .Labels.SortedPairs }}<li>{{ .Name }} = {{ .Value }}</li>{{ end }}</ul>
+        {{ end }}<p><a href="{{ template "__alertmanagerURL" . }}">The dashboard of the project</a></p>
+        </body></html>{{ end }}
+kind: ConfigMap
+metadata:
+    name: alertmanager-projects-templates
+    namespace: prometheus-projects

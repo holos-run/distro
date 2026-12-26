@@ -78,10 +78,13 @@ import (
 
 	// checks are rules that the fields above cannot say, in CEL. expression is
 	// true for a good object, and reads it as dyn(object). message says what is
-	// wrong, and names the field.
+	// wrong, and names the field. says is CEL that gives the message in its place, for one
+	// that names the value, such as a host that nobody allowed. It is read only for an
+	// object that expression refuses.
 	checks: [...{
 		expression: string & !=""
 		message:    =~"^[^\n]+$"
+		says?:      string & !=""
 	}]
 
 	// exempt are the ServiceAccounts that these rules do not hold, for a
@@ -244,7 +247,7 @@ _sameButMetadata: strings.Join([
 			let V = #FieldValue & {path: B.path}
 			"\(V.open)\((B.is & {in: V.value}).out)\(V.close) ? '' : \(json.Marshal(B.message))"
 		},
-		for C in R.checks {"(\(C.expression)) ? '' : \(json.Marshal(C.message))"},
+		for C in R.checks {"(\(C.expression)) ? '' : \([if C.says != _|_ {"(\(C.says))"}, json.Marshal(C.message)][0])"},
 	]
 	let Scaled = [
 		if R.scale != _|_ for B in Bounds if B.path == R.scale {

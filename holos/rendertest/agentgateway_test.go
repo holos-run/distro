@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -51,8 +52,8 @@ const agentGatewayVar = "RENDERTEST_AGENTGATEWAY"
 //   - the provider gets the key, and neither the token, the placeholder nor a
 //     cookie;
 //   - a project that is over its limit gets 429, and another does not;
-//   - it asks model-budgets before a call and tells it the cost after, passes its refusal
-//     on, and lets a call go on without it when that is slow or down (checkBudget);
+//   - it asks model-budgets before a call and tells it the cost after, of the project and
+//     of the app or the agent that calls where it knows the name, passes its refusal on, and lets a call go on without it when that is slow or down (checkBudget);
 //   - its log, its metrics and its spans name the project and the Workload or the agent
 //     that called, never a session of an agent, and have no text of a prompt or an answer;
 //   - it asks caller-lookup for a name that the token does not have, and a call goes on
@@ -617,14 +618,14 @@ func checkAgentGateway(t *testing.T, dir string, u *unread) {
 		return string(<-bodies)
 	})
 
-	checkBudget(t, id, project, budget, func() (int, string, http.Header) {
+	checkBudget(t, id, project, budget, lookup, func(name string) (int, string, http.Header) {
 		body := fmt.Sprintf(`{"model":%q,"max_tokens":1,"messages":[{"role":"user","content":"canary-prompt"}]}`, model.Name)
 		req, err := http.NewRequest("POST", url+messages, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		req.Header.Set("content-type", "application/json")
-		req.Header.Set("x-holos-actor", good)
+		req.Header.Set("x-holos-actor", mint("actor/"+project+"/"+name, map[string]any{"actor.ate.dev": map[string]string{"atespace": project, "actorName": name}}))
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -1159,9 +1160,9 @@ func checkNames(t *testing.T, id, metrics, project string, spans <-chan []byte, 
 	}
 }
 
-// checkBudget calls the gateway, by ask, as an actor of the project, and checks what it
+// checkBudget calls the gateway, by ask, as actors of the project, and checks what it
 // asks of model-budgets, and what it makes of the answers.
-func checkBudget(t *testing.T, id, project string, budget *fakeBudget, ask func() (int, string, http.Header)) {
+func checkBudget(t *testing.T, id, project string, budget *fakeBudget, lookup *fakeLookup, ask func(actor string) (int, string, http.Header)) {
 	t.Helper()
 	const header = "x-holos-budget-left" // ModelBudgets.header
 	questions := func(n int) []string {
@@ -1174,31 +1175,52 @@ func checkBudget(t *testing.T, id, project string, budget *fakeBudget, ask func(
 		}
 		return asked
 	}
+	// The project's count, and the app's below it. The cost of two tokens is less than a
+	// unit, and counts as one.
+	cut := "workload-" + strings.Repeat("a", 43) + "-0123456789"
+	const session, unknown = "session-7f3c", "session-0d1e"
+	lookup.names = map[string]string{cut: "a-long-name", session: "helper"}
+	for _, x := range []struct{ actor, app string }{
+		{session, "Agent/helper"}, {cut, "Workload/a-long-name"}, {unknown, "/"}, {"stack-shop", "/"}, {"workload-web", "Workload/web"},
+	} {
+		budget.answer(nil, false)
+		if code, text, h := ask(x.actor); code != 200 || h.Get(header) != "1.00" {
+			t.Errorf("a call of %s with budget left: %d %s, %q", x.actor, code, text, h.Get(header))
+		}
+		got := questions(2)
+		one := []string{project + " +0", project + " +1"}
+		two := []string{fmt.Sprintf("%s +0, %[1]s %s +0", project, x.app), fmt.Sprintf("%s +1, %[1]s %s +1", project, x.app)}
+		if !slices.Equal(got, two) && (x.app != "/" || !slices.Equal(got, one)) {
+			t.Errorf("for %s the gateway asked %q, want %q", x.actor, got, two)
+		}
+	}
+	// Without the name, the project's budget still holds.
+	lookup.fault(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	budget.answer(nil, false)
-	if code, text, h := ask(); code != 200 || h.Get(header) != "1.00" {
-		t.Errorf("a call with budget left: %d %s, %q", code, text, h.Get(header))
+	if code, text, _ := ask(session); code != 200 {
+		t.Errorf("a call while caller-lookup is down: %d %s", code, text)
 	}
-	// The cost of two tokens is less than a unit, and counts as one.
-	if got, want := questions(2), []string{project + " +0", project + " +1"}; !slices.Equal(got, want) {
-		t.Errorf("the gateway asked %q, want %q", got, want)
+	if got := questions(2); len(got) != 2 || !strings.HasPrefix(got[0], project+" +0") || !strings.HasPrefix(got[1], project+" +1") || strings.Contains(strings.Join(got, ""), "helper") {
+		t.Errorf("while caller-lookup is down the gateway asked %q", got)
 	}
+	lookup.fault(nil)
 
 	budget.answer(nil, true)
-	if code, text, h := ask(); code != 429 || text != "spent" || h.Get(header) != "0.00" {
+	if code, text, h := ask("workload-web"); code != 429 || text != "spent" || h.Get(header) != "0.00" {
 		t.Errorf("a call with a spent budget: %d %s, %q", code, text, h.Get(header))
 	}
 	time.Sleep(200 * time.Millisecond)
-	if got, want := budget.questions(), []string{project + " +0"}; !slices.Equal(got, want) {
+	if got, want := budget.questions(), []string{project + " +0, " + project + " Workload/web +0"}; !slices.Equal(got, want) {
 		t.Errorf("a refused call: the gateway asked %q, want %q", got, want)
 	}
 
 	budget.answer(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, false)
 	start := time.Now()
-	if code, text, _ := ask(); code != 200 || time.Since(start) > time.Second {
+	if code, text, _ := ask("workload-web"); code != 200 || time.Since(start) > time.Second {
 		t.Errorf("a call while model-budgets is slow: %d %s after %s", code, text, time.Since(start))
 	}
 	budget.answer(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, false)
-	if code, text, _ := ask(); code != 200 {
+	if code, text, _ := ask("workload-web"); code != 200 {
 		t.Errorf("a call while model-budgets is down: %d %s", code, text)
 	}
 	budget.answer(nil, false)
@@ -1241,16 +1263,57 @@ func (f *fakeBudget) answer(h http.HandlerFunc, spent bool) {
 	f.asked, f.broken, f.spent = nil, h, spent
 }
 
-// questions are the projects that were asked for, each with the units that were added.
+// questions are what was asked for, each with the units that were added.
 func (f *fakeBudget) questions() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.asked)
 }
 
-// budgetQuestion is a RateLimitRequest with one descriptor for a project, whose last
-// field is hits_addend, of less than 128 units. None at all is 0.
-var budgetQuestion = regexp.MustCompile(`(?s)\x0a\x07project\x12.([a-z0-9-]+)\x1a(?:\x00|\x02\x08(.))$`)
+// budgetQuestion reads a RateLimitRequest: for each of its descriptors (2), the values of
+// its entries (1), and its hits_addend (3).
+func budgetQuestion(b []byte) string {
+	var out []string
+	for _, d := range protobufFields(b, 2) {
+		var values []string
+		for _, e := range protobufFields(d, 1) {
+			for _, v := range protobufFields(e, 2) {
+				values = append(values, string(v))
+			}
+		}
+		units := 0
+		for _, h := range protobufFields(d, 3) {
+			if len(h) == 2 {
+				units = int(h[1])
+			}
+		}
+		out = append(out, fmt.Sprintf("%s +%d", strings.Join(values, " "), units))
+	}
+	return strings.Join(out, ", ")
+}
+
+// protobufFields are the values of the field n of a message, where n holds bytes.
+func protobufFields(b []byte, n uint64) (out [][]byte) {
+	for len(b) > 0 {
+		tag, i := binary.Uvarint(b)
+		size, j := binary.Uvarint(b[max(i, 0):])
+		if i <= 0 || j <= 0 {
+			return out
+		}
+		b = b[i+j:]
+		if tag&7 != 2 {
+			continue // a number, which is size
+		}
+		if size > uint64(len(b)) {
+			return out
+		}
+		if tag>>3 == n {
+			out = append(out, b[:size])
+		}
+		b = b[size:]
+	}
+	return out
+}
 
 func (f *fakeBudget) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
@@ -1261,14 +1324,8 @@ func (f *fakeBudget) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
-	question := fmt.Sprintf("%q", body)
-	if m := budgetQuestion.FindSubmatch(body); m != nil {
-		units := byte(0)
-		if len(m[2]) == 1 {
-			units = m[2][0]
-		}
-		question = fmt.Sprintf("%s +%d", m[1], units)
-	}
+	// Five bytes of gRPC are before the message.
+	question := budgetQuestion(body[min(5, len(body)):])
 	f.mu.Lock()
 	f.asked = append(f.asked, question)
 	f.mu.Unlock()
@@ -1289,7 +1346,7 @@ func (f *fakeBudget) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // fakeLookup takes the place of caller-lookup (components/caller-lookup): Envoy's
-// authorization service, over gRPC, which lets every call through and gives the name of
+// authorization service, over gRPC, which lets every call through and gives the name and the kind of
 // the actor whose token it gets, by the actor's name. The program itself is tested in
 // holos-run/capabilities.
 type fakeLookup struct {
@@ -1348,11 +1405,17 @@ func (f *fakeLookup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// A field of protobuf that holds bytes, shorter than 128 in all.
 	field := func(n byte, v ...byte) []byte { return append([]byte{n<<3 | 2, byte(len(v))}, v...) }
-	// CheckResponse: the status OK, ok_response, and the field name of dynamic_metadata.
+	// CheckResponse: the status OK, ok_response, and the fields name and kind of dynamic_metadata.
 	answer := slices.Concat(field(1), field(3))
 	if name := f.names[claims.Actor.Name]; name != "" {
-		entry := slices.Concat(field(1, []byte("name")...), field(2, field(3, []byte(name)...)...))
-		answer = append(answer, field(4, field(1, entry...)...)...)
+		kind := "Agent"
+		if strings.HasPrefix(claims.Actor.Name, "workload-") {
+			kind = "Workload"
+		}
+		entry := func(k, v string) []byte {
+			return field(1, slices.Concat(field(1, []byte(k)...), field(2, field(3, []byte(v)...)...))...)
+		}
+		answer = append(answer, field(4, slices.Concat(entry("name", name), entry("kind", kind))...)...)
 	}
 	w.Header().Set("content-type", "application/grpc")
 	w.Header().Set("trailer", "grpc-status")

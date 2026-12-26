@@ -653,7 +653,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessNoTelemetry|TestHarnessWarnings$|TestNoHarnessByName$|TestProductionRender$' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestProjectAlertsNetwork$|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessNoTelemetry|TestHarnessWarnings$|TestNoHarnessByName$|TestProductionRender$' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -818,7 +818,10 @@ jobs:
       # (holos/components/toolhive-operator/projects.cue); and
       # TestProjectMetrics what a project may write to have its metrics
       # read, and what the operator and Prometheus of marina's images make of
-      # it (holos/components/prometheus-projects); and
+      # it (holos/components/prometheus-projects); TestProjectAlerts who may be
+      # told of a project's alerts, and what the operator and Alertmanager of
+      # marina's images make of it, with TestProjectDefaultAlerts, which runs
+      # the alerts that every project has; and
       # TestPersesDashboardRules which dashboards it may write (the same).
       # setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
@@ -831,7 +834,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestAccessRules$|TestProjectMetrics$|TestPersesDashboardRules$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters|TestProjectRootPolicies|TestDelegatedWritesGrants|TestFormWriteGrants|TestHolosBrokerRights|TestCapabilityAdmission$|TestKindRules$|TestAgentRules|TestKagentRefusedKinds|TestProvidesLabels|TestRestoreRoom|TestHarnessGuard$|TestProjectPodsStayInTheMesh|TestOutsideHosts|TestProjectAccess|TestPostgres$|TestWorkerRules$|TestScheduledJobsRules$|TestAccessRules$|TestProjectMetrics$|TestProjectAlerts$|TestProjectDefaultAlerts$|TestPersesDashboardRules$|TestProductionRules$|TestAppObjectRules$|TestCapabilitiesProjectsGuard|TestToolServerProxyAccounts' ./holos/rendertest
 
   kro-controller:
     name: KRO controller

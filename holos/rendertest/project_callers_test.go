@@ -19,8 +19,12 @@ const (
 	otherProjects    = "refuse-other-projects"
 	metricsIdentity  = "cluster.local/ns/prometheus-projects/sa/prometheus-projects"
 
-	// scrapes is what closes adds for the Prometheus of the projects.
+	alertsIdentity = "cluster.local/ns/prometheus-projects/sa/alertmanager-projects"
+
+	// scrapes and alerts are what closes adds for the Prometheus of the projects and
+	// for their Alertmanager.
 	scrapes = " and " + metricsIdentity
+	alerts  = " and " + alertsIdentity
 )
 
 // watchedProjects are the projects of the cluster that clusters.cue does not close
@@ -45,7 +49,7 @@ func watchedProjects(t *testing.T, cluster string) []string {
 }
 
 // closes is the one namespace whose pods an ALLOW policy lets in at every pod of
-// its own namespace, with scrapes when it lets the Prometheus of the projects in too,
+// its own namespace, with scrapes and alerts when it lets those two in too,
 // or what the policy says when it is not such a policy.
 func closes(policy map[string]any) string {
 	spec, _ := field(policy, "spec").(map[string]any)
@@ -53,11 +57,17 @@ func closes(policy map[string]any) string {
 	if len(spec) != 2 || spec["action"] != "ALLOW" {
 		return fmt.Sprint(spec)
 	}
-	if len(got) == 2 && got[1] == metricsIdentity+" on any port" {
-		return strings.TrimSuffix(got[0], " on any port") + scrapes
+	if len(got) == 0 {
+		return fmt.Sprint(spec)
 	}
-	if len(got) == 1 {
-		return strings.TrimSuffix(got[0], " on any port")
+	name := strings.TrimSuffix(got[0], " on any port")
+	switch strings.Join(got[1:], ", ") {
+	case "":
+		return name
+	case metricsIdentity + " on any port":
+		return name + scrapes
+	case metricsIdentity + " on any port, " + alertsIdentity + " on any port":
+		return name + scrapes + alerts
 	}
 	return fmt.Sprint(spec)
 }
@@ -74,6 +84,10 @@ func TestProjectsAreClosed(t *testing.T) {
 		others := ""
 		if fileExists(filepath.Join(dir, "components", projectMetrics)) {
 			others = scrapes
+			// The Alertmanager calls a project where the cluster lists a Service of one.
+			if openToAlerts(t, dir) {
+				others += alerts
+			}
 		}
 		for _, project := range globbed(t, filepath.Join(dir, "components", "project-*")) {
 			objects := decodeAll(t, project)
@@ -200,4 +214,15 @@ func globbed(t *testing.T, pattern string) []string {
 		t.Fatal(err)
 	}
 	return paths
+}
+
+// openToAlerts is whether the Alertmanager of the projects may connect to the pods
+// of a project on the cluster whose render is in dir.
+func openToAlerts(t *testing.T, dir string) bool {
+	t.Helper()
+	policy := findObject(decodeAll(t, filepath.Join(dir, "components", projectMetrics)), "CiliumNetworkPolicy", "alertmanager-projects-receivers")
+	egress, _ := field(policy, "spec", "egress").([]any)
+	return slices.ContainsFunc(egress, func(e any) bool {
+		return strings.Contains(fmt.Sprint(field(e, "toPorts")), "port:15008")
+	})
 }

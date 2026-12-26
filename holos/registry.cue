@@ -780,11 +780,13 @@ registryLevels: [
 		{name: "telemetry-reader", priority: "optional"},
 		// prometheus-projects is the Prometheus of the projects
 		// (Monitoring.projects, components/monitoring.cue), and the rules of what a
-		// project may write in a ServiceMonitor, a PodMonitor and a PrometheusRule.
+		// project may write in a ServiceMonitor, a PodMonitor and a PrometheusRule. With
+		// it come the projects' Alertmanager, the operator that runs that one, the
+		// alerts that every project has, and the rules of an AlertmanagerConfig.
 		// It needs kube-prometheus-stack, whose operator runs it and which has its
 		// namespace, private-ca and the volumes' class. The rules read a Capability,
 		// a kind of holos-api's. It comes before the claims, whose own manifests may
-		// hold the three kinds. Only a cluster that names it takes it.
+		// hold these kinds. Only a cluster that names it takes it.
 		{name: "prometheus-projects", priority: "optional"},
 		// perses is the dashboards of the projects (components/perses.cue): the
 		// server that perses-operator runs, its sign-in and its route, and the

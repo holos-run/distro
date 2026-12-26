@@ -3,7 +3,7 @@ kind: ResourceQuota
 metadata:
     annotations:
         argocd.argoproj.io/sync-wave: "-1"
-        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/practice-manager.cue, up to count/persesdashboards.perses.dev 40, requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10, count/cronjobs.batch 20 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
+        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/practice-manager.cue, up to count/alertmanagerconfigs.monitoring.coreos.com 5, count/persesdashboards.perses.dev 40, requests.cpu 4, requests.memory 16Gi, limits.memory 24Gi, pods 50, requests.storage 200Gi, count/clusters.postgresql.cnpg.io 10, count/bucketclaims.objectstorage.k8s.io 20, count/workloads.capabilities.holos.run 40, count/agents.api.kagent.dev 40, count/servicemonitors.monitoring.coreos.com 10, count/podmonitors.monitoring.coreos.com 10, count/prometheusrules.monitoring.coreos.com 10, count/cronjobs.batch 20 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
         holos.run/description: The platform's default quota for claim practice-manager on cluster marina (claimQuota.default, clusters.cue). The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room). They also have room for the project's waypoint, a proxy that the platform makes where a rule about callers or addresses needs one (holos.run/waypoint-room).
         holos.run/restore-room: requests.cpu=500m,requests.memory=2Gi,limits.memory=2Gi,pods=2,requests.storage=20Gi,count/clusters.postgresql.cnpg.io=1
         holos.run/waypoint-room: requests.cpu=200m,requests.memory=256Mi,limits.memory=2Gi,pods=2
@@ -14,6 +14,7 @@ metadata:
 spec:
     hard:
         count/agents.api.kagent.dev: "10"
+        count/alertmanagerconfigs.monitoring.coreos.com: "2"
         count/bucketclaims.objectstorage.k8s.io: "5"
         count/clusters.postgresql.cnpg.io: "4"
         count/cronjobs.batch: "5"

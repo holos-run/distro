@@ -72,7 +72,8 @@ import (
 	// spends on models (components/modelbudgets.cue): the program's own, in the
 	// capabilities' organization of the cluster's own Quay, whose tag is the commit of
 	// holos-run/capabilities, Envoy's rate limit service, which has no releases and whose tag is its
-	// commit, and Valkey. Optional, as only a cluster that names the component pins it
+	// commit, and Valkey. The cluster needs a capabilities.controller of 323a406 or later,
+	// which writes the budgets. Optional, as only a cluster that names the component pins it
 	// (clusters.cue).
 	modelBudgets?: {
 		#Image
@@ -727,6 +728,12 @@ import (
 		// the same Quay. A cluster with such a list sets it (projectAccess,
 		// clusters.cue).
 		access?: #Image
+		// signer is the image of capabilities-signer, which checks the images that a
+		// pull request brings to a production project and signs them
+		// (Capabilities.signer), in the same Quay. It needs worker and repositories
+		// of the same commit or later, and a key pair (docs/production-images.md).
+		// Unset, nothing checks them.
+		signer?: #Image
 		// backups is the image of capabilities-backups, which backs up the PostgreSQL
 		// servers of production projects (Capabilities.backups), in the same Quay. A
 		// cluster that marks projects as production and offers postgres sets it.

@@ -138,10 +138,22 @@ _Resources: #Resources & {
 					// The paths of its apps that the project's owners opened to
 					// programs (ProjectRoot.approvedPaths), as the hosts are.
 					if R.approvedPaths.enabled {(R.approvedPaths.field): #"[]string | maxItems=\#(R.approvedPaths.max) description="The paths of its apps that the project's owners opened to programs, each as kind/name/path, a space, the way that a caller proves who it is, and what the way needs, sorted, each once: set by the platform broker alone, from the console.""#}
+
 					// The limits that the project's owners raised
 					// (ProjectRoot.limits), which only the platform broker
 					// writes, and none on create.
 					(R.limits.field): #"map[string]integer | description="The limits that the project's owners raised above the platform's default, each a whole number by its name in the ResourceQuota: millicores of requests.cpu, MiB of memory and storage, and a count of the others. The platform's maximum always wins. Set by the platform broker alone, from the console.""#
+					// What is stopped in the project (Stops), which only the
+					// platform broker writes, and none on create. The
+					// Namespace carries it as an annotation.
+					if Stops.kept {(Stops.field): #"[]string | maxItems=\#(Stops.max) description="What an owner of the project or the platform team stopped in the console, each as a JSON object with the kind and the name of what is stopped, by whom, when and why, sorted, each once: set by the platform broker alone, from the console.""#}
+					if Stops.kept {(Stops.revisionField): #"integer | description="The console's counter of the change that the stops came from, which is ahead of ownersRevision when the cluster refused the rest of that change: set by the platform broker alone.""#}
+
+					// The shares of the project's model budget (ModelShares), which
+					// only the platform broker writes, and none on create. The
+					// Namespace carries them as an annotation.
+					if ModelShares.kept {(ModelShares.field): #"[]string | maxItems=\#(ModelShares.max) description="The shares of the project's daily model budget that its owners gave, each for one app or agent as kind/name/dollars, sorted by app, each app once: set by the platform broker alone, from the console.""#}
+
 					// Where a production project comes from (Production), which
 					// only the platform broker writes, once, and none on create.
 					// The cluster's productionProjects win over it. The Namespace
@@ -206,6 +218,19 @@ _Resources: #Resources & {
 								// The paths its owners opened to programs, for
 								// the gate of the workloads.
 								if R.approvedPaths.enabled {(R.approvedPaths.annotation): "${schema.spec.?\(R.approvedPaths.field).orValue([]).join(',')}"}
+
+								// What is stopped in it, as one JSON array, for the
+								// controllers that run its apps and agents.
+								if Stops.kept {
+									let Stopped = "schema.spec.?\(Stops.field).orValue([])"
+									(Stops.annotation): "${size(\(Stopped)) == 0 ? '' : '[' + \(Stopped).join(',') + ']'}"
+								}
+
+								// The shares of its model budget, for
+								// capabilities-controller.
+								if ModelShares.kept {
+									(ModelShares.annotation): "${schema.spec.?\(ModelShares.field).orValue([]).join(',')}"
+								}
 
 								// What makes it production (Production): what Git
 								// says, or else the root. Empty for one that is not.
@@ -1075,8 +1100,8 @@ _Resources: #Resources & {
 	//     (ProjectRoot.enabledCapabilities), the hosts they approved
 	//     (ProjectRoot.approvedHosts), the paths they opened
 	//     (ProjectRoot.approvedPaths), the limits they raised
-	//     (ProjectRoot.limits), what makes it production, once
-	//     (Production.field), and its release fields
+	//     (ProjectRoot.limits), what is stopped in it (Stops.field), the
+	//     shares of its model budget (ModelShares.field), what makes it production, once (Production.field), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -1089,7 +1114,7 @@ _Resources: #Resources & {
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
 	//     name or description, no enabled capability, no approved host or path, no
-	//     raised limit, no release field, no finalizer, no owner reference and none of KRO's
+	//     raised limit, no stop, no model share, no release field, no finalizer, no owner reference and none of KRO's
 	//     labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
@@ -1106,7 +1131,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, R.limits.field, if Production.enabled {Production.field}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, R.limits.field, if Stops.kept {Stops.field}, if Stops.kept {Stops.revisionField}, if ModelShares.kept {ModelShares.field}, if Production.enabled {Production.field}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1217,7 +1242,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits\([if Production.enabled {", production source"}, ""][0]) and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits\([if Stops.kept {", stops"}, ""][0])\([if ModelShares.kept {", model shares"}, ""][0])\([if Production.enabled {", production source"}, ""][0]) and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1260,6 +1285,31 @@ _Resources: #Resources & {
 				expression:        "!variables.write || !\(Limits).exists(k, \(Bad))"
 				message:           "Each limit of a \(R.kind) is a number of 1 or more, by a name of the ResourceQuota."
 				messageExpression: "'The limit ' + \(Limits).filter(k, \(Bad))[0] + ' of ' + variables.what + ' is not a number of 1 or more, by a name of the ResourceQuota.'"
+				reason:            "Invalid"
+			},
+			// One that is not a JSON object would make the whole annotation
+			// unreadable.
+			if Stops.kept {
+				let Stopped = "object.spec.?\(Stops.field).orValue([])"
+				expression:        "!variables.write || \(Stopped).all(s, s.matches('\(Stops.pattern)'))"
+				message:           "Each stop of a \(R.kind) is a JSON object on one line, as the platform broker writes it."
+				messageExpression: "'A stop of ' + variables.what + ' is not a JSON object on one line that begins with its kind, its name and its authority.'"
+				reason:            "Invalid"
+			},
+			if ModelShares.kept {
+				let Shares = "object.spec.?\(ModelShares.field).orValue([])"
+				expression:        "!variables.write || \(Shares).all(s, s.matches('\(ModelShares.pattern)'))"
+				message:           "Each model share of a \(R.kind) is a kind, a name and dollars."
+				messageExpression: "'The model share ' + \(Shares).filter(s, !s.matches('\(ModelShares.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and dollars with two decimals, with / between them.'"
+				reason:            "Invalid"
+			},
+			// An older change would bring a stop back, or lift one.
+			if Stops.kept {
+				let New = "object.spec.?\(Stops.revisionField).orValue(0)"
+				let Old = "oldObject.spec.?\(Stops.revisionField).orValue(0)"
+				expression:        "request.operation != 'UPDATE' || variables.status || \(New) >= \(Old)"
+				message:           "The \(Stops.revisionField) of a \(R.kind) never goes down."
+				messageExpression: "'The \(Stops.revisionField) of ' + variables.what + ' is ' + string(\(Old)) + ', and may not go down to ' + string(\(New)) + '.'"
 				reason:            "Invalid"
 			},
 			if Production.enabled {

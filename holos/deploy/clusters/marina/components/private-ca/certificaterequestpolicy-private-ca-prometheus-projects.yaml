@@ -7,6 +7,7 @@ spec:
         dnsNames:
             required: true
             values:
+                - alertmanager-projects.prometheus-projects.svc
                 - prometheus-projects.prometheus-projects.svc
         isCA: false
     selector:

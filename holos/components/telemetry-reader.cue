@@ -13,12 +13,13 @@ import "strings"
 //   - It serves an API of the cluster, the group telemetry.holos.run, so a person
 //     reads with kubectl, and the API server checks their right first: the verb
 //     get on metrics/query, logs/query or traces/query in the project's
-//     namespace. An owner and an editor read all three, and a viewer the metrics.
+//     namespace. An owner and an editor read all three, and a viewer the metrics and
+//     the logs.
 //   - Each project role's group is bound to one of the two ClusterRoles (roles)
 //     by a RoleBinding (bindings) in the namespace of each ProjectClaim
 //     (components/project) and each ProjectRoot (components/console-project-root),
 //     which a release cuts (ProjectRoot.cut). No role aggregates into Kubernetes'
-//     own, so a viewer still has nothing there.
+//     own, so the right to a project's logs is this binding alone.
 //   - The Capability telemetry (capability, clusters.cue) says which projects have
 //     it, and holds the commands.
 //   - It also keeps the public keys of the two issuers of the workloads' tokens in
@@ -105,7 +106,7 @@ TelemetryReader: {
 	// project role has.
 	roles: {
 		member: {name: "telemetry-member", signals: ["logs", "metrics", "traces"]}
-		viewer: {name: "telemetry-viewer", signals: ["metrics"]}
+		viewer: {name: "telemetry-viewer", signals: ["logs", "metrics"]}
 	}
 
 	// dashboards are the kinds that each of the two roles may get, which is what
@@ -156,7 +157,7 @@ TelemetryReader: {
 
 			# Telemetry
 
-			Read what the project's apps wrote with one `kubectl` command for each question. The project's owners and editors read its logs, metrics and traces, and its viewers read its metrics, in the platform's pages alone.
+			Read what the project's apps wrote with one `kubectl` command for each question. The project's owners and editors read its logs, metrics and traces, and its viewers read its logs and metrics.
 			\([if Perses.enabled {Commands.dashboards}, ""][0])
 			\(strings.Join([for S in ["logs", "metrics", "traces"] {[if stores[S] != _|_ {strings.Replace(Commands[S], "KEPT", stores[S].kept, -1)}, "This cluster keeps no \(S) of projects yet."][0]}], "\n\n"))
 
@@ -222,7 +223,7 @@ TelemetryReader: {
 			- Copy from one that works: `kubectl get persesdashboard app -o yaml`. The platform writes `app` and `project` again when somebody changes them, so give a copy another name.
 			- A dashboard cannot be changed on the page. Write the object, with kubectl or in Git.
 			- Name no data source. The project has one for its metrics and one for its logs, and each panel finds it. A dashboard with a data source of its own is refused.
-			- A panel of logs has the plugin `LogsTable` and the query `VictoriaLogsLogQuery`. A viewer of the project sees an error in it, since only owners and editors read logs.
+			- A panel of logs has the plugin `LogsTable` and the query `VictoriaLogsLogQuery`.
 			- It shows some seconds after it is written. `kubectl describe persesdashboard web` says why one does not.
 
 			"""
@@ -270,7 +271,8 @@ TelemetryReader: {
 			```
 
 			- `port` is the name of the container's port. `followRedirects: false` is required. A refusal names a field that a project may not set. Ask for `up` after two minutes: 1 says that the pod answers.
-			- A `PrometheusRule` records what is often asked, over the project's own metrics. Each group needs a `limit`, such as 100. Nobody is told of its alerts yet: ask for `ALERTS`.
+			- A `PrometheusRule` records what is often asked, over the project's own metrics. Each group needs a `limit`, such as 100. It raises alerts too: ask for `ALERTS`, or look at the dashboard `project`.
+			- An `AlertmanagerConfig` (`monitoring.coreos.com/v1alpha1`) says who is told of the project's alerts. Its messages go only to hosts that the platform team lists, and a refusal names those. A key belongs in the Secret `alert-receivers`, and no other Secret can be named.
 			- `kubectl describe resourcequota` shows how many of each the project may have.
 			- The metrics are kept for KEPT. Those from before the project was claimed can still show.
 			"""

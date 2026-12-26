@@ -43,6 +43,8 @@ spec:
           kind: PodMonitor
         - group: monitoring.coreos.com
           kind: PrometheusRule
+        - group: monitoring.coreos.com
+          kind: AlertmanagerConfig
         - group: perses.dev
           kind: PersesDashboard
         - group: postgresql.cnpg.io

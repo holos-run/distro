@@ -686,6 +686,35 @@ its budget, and says when the next day starts and whom to ask. The header
 not held back. An answer has what was left before the call, in dollars, in the header
 `x-holos-budget-left`.
 
+**A share of the budget** holds one app or agent of a project to a part of it. An owner of
+the project sets it in the console, and nobody else can. You set the budget, and they split
+it:
+
+- The budget always wins. A share above it does nothing.
+- A share is a limit, and keeps nothing for the app. The shares of a project may add up to
+  more than its budget.
+- An app without a share is held by the budget alone. The same is true of a call whose app
+  the gateway does not know, which `caller-lookup` says below.
+- A share of an app that does not exist waits for it. It is by the name, so an app that is
+  made again under the name has it, with what it has spent today.
+- The count of an app starts when it gets a share. What it spent before on that day does not
+  count against the share.
+- When a share is spent, that app gets 429 until midnight UTC, and the others go on. The
+  error says that it is the share, how much it is, and that an owner of the project can
+  raise it. When both are spent, the error is about the budget.
+- `x-holos-budget-left` has the least of what is left of the budget and of the share.
+
+The shares are in the annotation `holos.run/model-shares` of the project's namespace
+([The platform broker](platform-broker.md#the-shares-of-a-model-budget)).
+`capabilities-controller` joins them with the budgets, and writes both to the ConfigMap
+`model-budgets-written`, which the counts read. Do not edit it: the controller writes it
+again within a minute. A change of a share holds within two minutes. An entry that the
+controller cannot read is left out, and its log says so. To see what holds now:
+
+```bash
+kubectl -n model-budgets get configmap model-budgets-written -o jsonpath='{.data.budgets\.yaml}'
+```
+
 Know this about the amounts:
 
 - They come from the provider's list prices, and are no invoice. A discount is not in them.
@@ -812,6 +841,8 @@ RENDERTEST_AGENTGATEWAY=1 go test ./holos/rendertest -run TestAgentGatewayRefusa
 | An agent's calls have no `client.service.name` | `caller-lookup`, above. A session of another audience than `kagent-agent-info` has no name |
 | The app gets 404 | no project of the cluster has the model |
 | The app gets 429, and the error names a budget | The budget, above. Raise it in Git, or wait until midnight UTC |
+| The app gets 429, and the error names a share | A share of the budget, above. An owner of the project raises it in the console |
+| `model-budgets-0` waits for a volume | The ConfigMap `model-budgets-written` is not there. The log of `capabilities-controller` says why |
 | The app gets another 429 | a limit for a minute, here (`rate limit exceeded`) or at the provider |
 | The render refuses a model with a list of others | the model has no price. See `prices`, above |
 | The gateway does not start | its log. It needs the keys of Substrate's issuer, and the Secret `agentgateway-keys` |

@@ -46,6 +46,17 @@ spec:
                 - prometheusrules/scale
               scope: Namespaced
             - apiGroups:
+                - monitoring.coreos.com
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - alertmanagerconfigs
+                - alertmanagerconfigs/scale
+              scope: Namespaced
+            - apiGroups:
                 - perses.dev
               apiVersions:
                 - '*'

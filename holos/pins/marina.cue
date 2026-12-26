@@ -21,8 +21,8 @@ pins: marina: {
 	}
 
 	modelBudgets: {
-		version: "f4b85be"
-		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		version: "a51858b"
+		digest:  "sha256:d2f2e25ebf0c14505ba5d84420ed20e62e306dc80172f50e1a115de49de1e58a"
 		ratelimit: {
 			version: "2dcfc283"
 			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
@@ -137,10 +137,11 @@ pins: marina: {
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, which hosts outside the cluster they
-	// approved, but for the ones that outsideHosts denies, which paths of their
-	// apps they opened to programs, but for the ones that
+	// approved, but for the ones that outsideHosts denies, which paths of
+	// their apps they opened to programs, but for the ones that
 	// capabilities.programPaths denies, and which limits
-	// they raised, up to claimQuota.max, deletes one object of a capability
+	// they raised, up to claimQuota.max, and what people stopped (Stops), of
+	// the kinds whose controllers obey, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
@@ -331,8 +332,8 @@ pins: marina: {
 		config:  "07eae59f9373473c6c78ae5877bb4443231488de"
 		enabled: true
 		worker: {
-			version: "f1617a4"
-			digest:  "sha256:4c7dc1053ccc3ec4e1e3ee90c0876e02d9a63a78ae2db62dbe60b9a1db33dcca"
+			version: "323a406"
+			digest:  "sha256:287df35beed4e4dd23d1844e2924d5ca77668805be8e0b0216389d8093baac6b"
 		}
 		// Runs each Workload as an actor on Agent Substrate.
 		// From 9232379 it opens the way to opentelemetry-gateway for each one, and
@@ -340,23 +341,30 @@ pins: marina: {
 		// (#ProvidesConnect), which the component gives it with a flag. From 8597f47 it
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
-		// older one does not start with a map that has it. From 07eae59 it takes the
-		// paths that programs call (capabilities.programPaths) with a flag that an older
-		// one does not have, and it has no flag for a list of issuers alone.
+		// older one does not start with a map that has it. From e5d2dc2 its gate takes
+		// programs, for which an older one has no flag. From 323a406 it writes the budgets of
+		// model-budgets with the shares of the apps (ModelShares), for which an older one
+		// has no flag. From 07eae59 it takes the paths that programs call
+		// (capabilities.programPaths) with a flag that an older one does not have.
 		controller: {
 			version: "07eae59"
 			digest:  "sha256:c9528f2ca48cb0852cc112a9c4fed72fb14cd7410d4ea57d2e0a0b481b1fce9d"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
-			version: "c3841fb"
-			digest:  "sha256:89caf3503b6f3a2854a035850a55e5f23b80245a4052f0df551d3a306bb769c5"
+			version: "323a406"
+			digest:  "sha256:1f03bd8fdd204867ee26f5a2d5103882562959877cdcce9950461c3a30cb8608"
 		}
 		// Sets up a project when its owners turn a capability on, and marks one as
 		// production when Git asks.
 		projects: {
 			version: "73efc4f"
 			digest:  "sha256:f4a9fe0fb7dcd9bd475791a89d62b55a3590865bb437d227f13db57cd3f8fd82"
+		}
+		// Checks the images of a production project and signs them.
+		signer: {
+			version: "323a406"
+			digest:  "sha256:5a17cf92da82fa6babfa74000b2d72241e6b7e031365969f6c2dd17a14ac03bf"
 		}
 		// Makes the Temporal namespace that a project asks for.
 		temporal: {
@@ -369,9 +377,10 @@ pins: marina: {
 			digest:  "sha256:5bf558884d24344e3f34f216a63aac1d76c64b4f79153ed46c336593f45212a1"
 		}
 		// Backs up the PostgreSQL servers of the production projects.
+		// From e50c8a6 it serves the metrics that the alerts of the backups read.
 		backups: {
-			version: "f60ccf2"
-			digest:  "sha256:5ea24d2b6c2d4811e61ffb28ed5867cd51f0e0c49eb55e153cb9497263e4f148"
+			version: "e50c8a6"
+			digest:  "sha256:107339df33970dbee902d64344ca9c95337b736e86ecccf983543e1806e865e7"
 		}
 		// Runs the Temporal workers of the projects.
 		temporalWorkers: {
@@ -566,8 +575,8 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "dfb8659"
-		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+		version: "af8f55d"
+		digest:  "sha256:2557634165f5eadc1a6268bd5683345340e5b9a0673850ab2a54131c94044d5b"
 	}
 
 	perses: {

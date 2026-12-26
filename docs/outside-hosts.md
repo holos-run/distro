@@ -85,6 +85,7 @@ cluster that has them. These are not held:
 
 - the images that a pod runs, and a skill or a plugin that comes from an image registry
 - the kinds of External Secrets
+- the receivers of a project's alerts, which have [a list of their own](project-alerts.md#for-the-platform-team)
 - a `Policy` of Kyverno, which an owner may write, and whose `context` can call a URL
 - the provider's own host, for a kagent agent whose `ModelConfig` has a `baseUrl` for OpenAI or Anthropic. kagent
   opens the way to both

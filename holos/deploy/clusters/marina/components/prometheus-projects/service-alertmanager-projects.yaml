@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+    labels:
+        app.kubernetes.io/name: alertmanager-projects
+    name: alertmanager-projects
+    namespace: prometheus-projects
+spec:
+    ports:
+        - name: web
+          port: 9093
+          targetPort: web
+    selector:
+        alertmanager: projects
+        app.kubernetes.io/name: alertmanager

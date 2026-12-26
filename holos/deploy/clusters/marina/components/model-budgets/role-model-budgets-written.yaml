@@ -1,0 +1,21 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: model-budgets-written
+    namespace: model-budgets
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - model-budgets-written
+      resources:
+        - configmaps
+      verbs:
+        - get
+        - update
+    - apiGroups:
+        - ""
+      resources:
+        - configmaps
+      verbs:
+        - create

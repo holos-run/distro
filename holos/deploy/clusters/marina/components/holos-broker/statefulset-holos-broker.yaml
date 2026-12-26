@@ -56,6 +56,10 @@ spec:
                       value: /etc/holos-broker/path-lists/paths.json
                     - name: HOLOS_BROKER_LIMITS_FILE
                       value: /etc/holos-broker/limits/limits.json
+                    - name: HOLOS_BROKER_STOPS_FILE
+                      value: /etc/holos-broker/stops/stops.json
+                    - name: HOLOS_BROKER_STOP_KINDS
+                      value: ""
                     - name: HOLOS_BROKER_DELETES_FILE
                       value: /etc/holos-broker/deletes/kinds.json
                     - name: HOLOS_BROKER_ARGOCD_NAMESPACE
@@ -72,6 +76,8 @@ spec:
                       value: https://k8s-delegated-form-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_HOLOS_API_URL
                       value: https://holos-api.marina.aavis.dev
+                    - name: HOLOS_BROKER_MODEL_SHARE_KINDS
+                      value: Agent,Workload
                   image: ghcr.io/holos-run/holos-broker@sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b
                   name: broker
                   resources:
@@ -110,6 +116,9 @@ spec:
                     - mountPath: /etc/holos-broker/limits
                       name: limits
                       readOnly: true
+                    - mountPath: /etc/holos-broker/stops
+                      name: stops
+                      readOnly: true
                     - mountPath: /etc/holos-broker/deletes
                       name: deletes
                       readOnly: true
@@ -143,6 +152,9 @@ spec:
                 - configMap:
                     name: holos-broker-limits
                   name: limits
+                - configMap:
+                    name: holos-stops
+                  name: stops
                 - configMap:
                     name: holos-broker-deletes
                   name: deletes
