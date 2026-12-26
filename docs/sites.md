@@ -238,6 +238,11 @@ distro change when a commit of its own moves the pin, and with that commit
 come the site's own renders made with that distro commit. The pair that a
 review and a check read is the pair that deploys.
 
+Move the pin often, with a scheduled job in the site's repository that sets it
+to the head of the distro's `main` and renders. A fix of the distro reaches the
+site's clusters only with the pin, and nothing else says that one is waiting.
+That job runs the distro's code, so give it no credential that can merge.
+
 promote refuses a pair whose distro commit is not the pin of its site commit,
 and a site commit with no pin (`site-pin`, `cmd/promote/sitepin.go`). It never
 falls back to the distro's `main`. The gate runs in `promote check-source`,
