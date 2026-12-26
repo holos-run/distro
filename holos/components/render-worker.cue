@@ -9,8 +9,8 @@ import (
 // RenderWorker is the render worker on the build cluster, shipyard (the
 // Attested_Promotion planning project, the-render-worker-and-workflow-on-shipyard):
 // a Temporal worker in a platform namespace, Promotion.worker.namespace,
-// that renders a target cluster at a commit on main with cmd/render and
-// promotes it with cmd/promote, as the workflow promote-<cluster>
+// that renders a target cluster at a commit on main, or at the commit on main
+// its site pins, with cmd/render and promotes it with cmd/promote, as the workflow promote-<cluster>
 // (images/render-worker, docs/render-worker.md). The render-worker component
 // renders it on a cluster that names it, with temporal and its pin.
 //
@@ -45,9 +45,10 @@ import (
 // Job clones it in an init container, the only container that mounts the
 // key, beside the distro's clone, and cmd/render renders with --site-dir;
 // promote checks the site commit and the site's values in the render
-// against its own clone. A push to the site's main starts a render of each
-// target that renders with it, as a push to the distro does, through the
-// same hook, with a webhook secret of its own.
+// against its own clone. The site pins the distro commit, in its file
+// distro.commit, so a push to the site's main starts a render of each target
+// that renders with it, through the same hook, with a webhook secret of its
+// own, and a push to the distro starts one of the other targets alone.
 RenderWorker: {
 	namespace: Promotion.worker.namespace
 
@@ -62,38 +63,33 @@ RenderWorker: {
 		image:   "ghcr.io/holos-run/render-worker:\(P.version)@\(P.digest)"
 	}
 
-	// source is the distro's repository, whose main the worker renders and
-	// promotes: the garage's source, which promote's main-head gate reads
+	// source is the distro's repository, whose main holds every commit the
+	// worker renders and promotes: the garage's source, which promote's main-head gate reads
 	// with git ls-remote.
 	source: upstream.repoURL
 
 	// targets are the clusters the worker renders and promotes, each a
 	// cluster that promotes (Promotion.enabled there) and whose robots'
 	// tokens are copied here by hand. A target's private root, from
-	// ClusterRoots, is trusted for its Quay alone. shipyard is one: the
-	// worker renders and promotes the cluster it runs on, whose Kargo then
-	// promotes the worker itself, Temporal and Kargo like any other
-	// component (docs/bootstrap-and-break-glass.md, The cluster that runs
-	// the worker). treasury is one since it started to promote (the
-	// Private_Site_Overlay planning project,
-	// cut-treasury-over-to-its-trusted-artifact), and ate1 since it did
-	// (cut-ate1-over-to-its-trusted-artifact).
-	targets: ["marina", "shipyard", "treasury", "ate1"]
+	// ClusterRoots, is trusted for its Quay alone. The cluster the worker
+	// runs on can be one: its Kargo then promotes the worker itself,
+	// Temporal and Kargo like any other component
+	// (docs/bootstrap-and-break-glass.md, The cluster that runs the worker).
+	// The clusters are values, not the worker's: render-targets.cue sets
+	// them.
+	targets: [...string] | *[]
 
 	// registries is each target's Quay host, which promote's --registry
 	// names: the worker's, never the candidate's.
 	registries: {for T in targets {(T): "quay.\(clusters[T].ingressDomain)"}}
 
 	// sites are the targets that render with a site directory, each with
-	// the repository of its site, an ssh:// URL git reads with site.key.
-	// marina, shipyard, treasury and ate1 render with the garage's site,
-	// which sets their own values in place of the module's example
-	// defaults. Every site is one repository: one deploy key reads it.
+	// the repository of its site, an ssh:// URL git reads with site.key. A
+	// site sets a cluster's own values in place of the module's example
+	// defaults, and pins the distro commit the cluster renders with
+	// (docs/sites.md, The distro commit a site pins). Every site is one
+	// repository: one deploy key reads it. render-targets.cue sets them.
 	sites: [T=string]: =~"^ssh://[^ ]+$"
-	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
-	sites: shipyard:   "ssh://git@github.com/holos-run/garage-site.git"
-	sites: treasury:   "ssh://git@github.com/holos-run/garage-site.git"
-	sites: ate1:       "ssh://git@github.com/holos-run/garage-site.git"
 	for T, _ in sites {
 		_siteIsTarget: (T): list.Contains(targets, T) & true
 	}
@@ -210,8 +206,8 @@ RenderWorker: {
 	}
 
 	// hook is the receiver of GitHub's push webhook for source
-	// (render-worker hook; interview Q5, Q5a and Q20), which asks each
-	// target's workflow for main's head. It runs in a namespace of its own,
+	// (render-worker hook; interview Q5, Q5a and Q20), which asks the
+	// workflow of each target that repository decides for the heads. It runs in a namespace of its own,
 	// beside the worker's, so the one pod that takes requests from outside
 	// shares a namespace with none of the worker's tokens or its key, and
 	// its route on the ingress gateway's https listener admits nothing of
