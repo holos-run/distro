@@ -2809,6 +2809,11 @@ clusters: marina: {
 		enabledByDefault: false
 		contact:          "the platform team"
 	}
+	// A test of stops (docs/stops.md), which goes away after it.
+	stops: projects: "agents-first-try": [
+		{kind: "Agent", name: "stop-kagent", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+		{kind: "Agent", name: "stop-claude", person: "the platform team", reason: "This is a test of stops.", time: "2026-12-26T03:00:00Z"},
+	]
 	// The general nodes have no room for more gVisor workers (sizing).
 	agents: workers: sandboxClass: "microvm"
 	agents: limits: gitSources: ["https://github.com/holos-run/"]
@@ -2921,7 +2926,7 @@ clusters: marina: {
 				containers: 8
 				cpu:        "4"
 				memory:     "10Gi"
-				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/"]
+				imagePrefixes: ["ghcr.io/holos-run/", "docker.io/onyxdotapp/", "quay.marina.bank.internal/agent-trial/"]
 			}
 			database: size:    "20Gi"
 			cache: memory:     "1Gi"
