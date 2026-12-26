@@ -100,7 +100,7 @@ func checkRaisedQuota(t *testing.T, hard map[string]any) {
 // and its status; the kind's CRD among the ones kro-crd-guard admits; KRO's
 // children's role holding GroupMemberships; and the three policies with
 // their bindings, the ConfigMap guard's selecting the namespaces of a root.
-// shipyard and treasury, which do not name it, render none of it.
+// shipyard and the example cluster, which do not name it, render none of it.
 func TestProjectRootRender(t *testing.T) {
 	objs := decodeAll(t, "../deploy/clusters/marina/components/console-project-root")
 
@@ -428,7 +428,7 @@ func TestProjectRootRender(t *testing.T) {
 		}
 	}
 
-	for _, cluster := range []string{"treasury"} {
+	for _, cluster := range []string{exampleCluster} {
 		if _, err := os.Stat(filepath.Join("..", "deploy", "clusters", cluster, "components", "console-project-root")); err == nil {
 			t.Errorf("%s renders console-project-root, which it does not name", cluster)
 		}

@@ -6,7 +6,7 @@ package projects
 // whose token refreshes itself (README.md, A claim opts in to Temporal). A
 // plain Deployment of a hello-world worker, applied by hand from the claim's
 // Quay repository, polls its task queue hello. Jeff owns it and starts the
-// workflows; bob, a person invented for treasury's ledger claim, is its
+// workflows; bob, a person invented for a claim on treasury, is its
 // editor, who deploys the workers through temporal-worker-controller as the
 // tenant guide says (docs/temporal.md); sam.okafor, a person invented for
 // marina's choria claim, is its viewer, so a check can show that a viewer

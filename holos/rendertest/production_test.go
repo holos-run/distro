@@ -441,8 +441,8 @@ func TestProductionRender(t *testing.T) {
 		}
 	}
 	for name, c := range map[string]struct{ file, text, pkg, expression, want string }{
-		"a claim on a cluster that marks nothing": {filepath.Join("projects", "zz_production.cue"), "package projects\n\nprojects: checkout: production: {platform: true}\n", ".", "claimProduction", "marks no project"},
-		"a cluster that marks nothing":            {"zz_production.cue", "package holos\n\nclusters: treasury: productionProjects: shop: {repository: \"https://github.com/acme/shop\", path: \"x\"}\n", ".", "clusters.treasury", "marks no project"},
+		"a claim on a cluster that marks nothing": {filepath.Join("projects", "zz_production.cue"), "package projects\n\nprojects: sample: production: {platform: true}\n", ".", "claimProduction", "marks no project"},
+		"a cluster that marks nothing":            {"zz_production.cue", "package holos\n\nclusters: tidepool: productionProjects: shop: {repository: \"https://github.com/acme/shop\", path: \"x\"}\n", ".", "clusters.tidepool", "marks no project"},
 		"a path with a space":                     {"zz_production.cue", "package holos\n\nclusters: marina: productionProjects: shop: {repository: \"https://github.com/acme/shop\", path: \"a b\"}\n", ".", "clusters.marina.productionProjects", "a b"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -261,10 +261,10 @@ func TestCommittedDeploy(t *testing.T) {
 	if err := Check(dir, &stdout); err != nil {
 		t.Errorf("Check(%s): %v\n%s", dir, err, stdout.String())
 	}
-	// A tree that read nothing would pass too, so the treasury summary must
-	// count treasury's webhook configurations.
-	if !strings.Contains(stdout.String(), "cluster treasury: ") ||
-		strings.Contains(stdout.String(), "cluster treasury: 0 configurations") {
-		t.Errorf("Check(%s) checked no treasury configurations:\n%s", dir, stdout.String())
+	// A tree that read nothing would pass too, so the estuary summary must
+	// count estuary's webhook configurations.
+	if !strings.Contains(stdout.String(), "cluster estuary: ") ||
+		strings.Contains(stdout.String(), "cluster estuary: 0 configurations") {
+		t.Errorf("Check(%s) checked no estuary configurations:\n%s", dir, stdout.String())
 	}
 }

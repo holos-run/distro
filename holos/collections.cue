@@ -115,8 +115,8 @@ claimClusters: {
 // module's language version, v0.11.1, predates CUE's error builtin, and cue
 // vet and the render print it as one of the two conflicting values:
 //
-//	claimSandboxClasses.treasury.choria: conflicting values "claim choria asks
-//	for sandbox class microvm, which cluster treasury does not run: its
+//	claimSandboxClasses.tidepool.choria: conflicting values "claim choria asks
+//	for sandbox class microvm, which cluster tidepool does not run: its
 //	sandboxClasses are gvisor (clusters.cue)" and "choria"
 claimSandboxClasses: {
 	for CLUSTER, PROJECTS in clusterProjects {
@@ -144,8 +144,8 @@ claimSandboxClasses: {
 // component folds the entry into the claim's name (components/project), so
 // the render fails on it too.
 //
-//	claimQuotas.treasury.checkout: conflicting values "claim checkout asks
-//	for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim
+//	claimQuotas.shipyard.checkout: conflicting values "claim checkout asks
+//	for limits.memory 64Gi, above the 16Gi cluster shipyard allows a claim
 //	(claimQuota.max, clusters.cue): ask the owners of site garage,
 //	jeff@bank.internal, to raise it" and "checkout"
 claimQuotas: {
@@ -260,9 +260,9 @@ claimProduction: {
 // (components/project), so the render fails on it too. A claim that does not
 // opt in is its name on every cluster.
 //
-//	claimTemporal.treasury.checkout: conflicting values "claim checkout opts
+//	claimTemporal.tidepool.checkout: conflicting values "claim checkout opts
 //	in to Temporal, which needs temporal on each of its clusters and a name of
-//	at most 46 characters: cluster treasury does not take temporal
+//	at most 46 characters: cluster tidepool does not take temporal
 //	(clusters.cue, projects/)" and "checkout"
 claimTemporal: {
 	for CLUSTER, PROJECTS in clusterProjects {
@@ -333,7 +333,7 @@ personClusters: {
 // naming the claim, the role and the email, which conflicts with it and fails
 // cue vet, as claimSandboxClasses does and for the same reason:
 //
-//	claimMembers.treasury.checkout."eve@bank.internal": conflicting values
+//	claimMembers.marina.checkout."eve@bank.internal": conflicting values
 //	"claim checkout names eve@bank.internal as owner, who is not in the people
 //	collection (people/) nor an owner of site garage" and "eve@bank.internal"
 //
@@ -506,7 +506,10 @@ claimNames: {
 // when no claim has it.
 siteClaims: [string]: true
 siteClaims: {
-	ateone: true
+	ateone:   true
+	checkout: true
+	ledger:   true
+	payments: true
 }
 
 // #ProjectRegistrations are the registry's entries for the collection, one

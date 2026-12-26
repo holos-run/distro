@@ -110,7 +110,7 @@ func TestHarnessEntry(t *testing.T) {
 
 	// An entry for another project does not reach this one, and an entry that
 	// is off reaches none and keeps its name.
-	other := strings.Replace(acmeHarness, `["tax-assistant"]`, `["checkout"]`, 1)
+	other := strings.Replace(acmeHarness, `["tax-assistant"]`, `["tides"]`, 1)
 	harnesses, guard = harnessRender(t, map[string]string{"zz_harness.cue": other + "\nHarnesses: entries: claude: enabled: false\n"})
 	if claim = harnesses["tax-assistant"]; claim["kagent"] == nil || claim["acme"] != nil || claim["claude"] != nil {
 		t.Errorf("tax-assistant gets the harnesses %v, want kagent, and neither acme nor claude", slices.Sorted(maps.Keys(claim)))

@@ -58,14 +58,14 @@ manifests in git are exactly what the CUE renders, and CI holds every pull
 request to it.
 
 What was rendered is in `deploy/clusters/<cluster>/components/<component>/`.
-Three clusters, `treasury`, `marina` and `shipyard`, are ones the project runs
-in its own garage. `tidepool` is a newcomer's laptop cluster, Talos in Docker,
+Two clusters, `marina` and `shipyard`, are ones the project runs in its own
+garage. `tidepool` is a newcomer's laptop cluster, Talos in Docker,
 and `estuary` is an example that nobody runs; `clusters.cue` describes them. A good first
 read is one small component and the CUE it came from:
 
 ```sh
-ls deploy/clusters/treasury/components/
-ls deploy/clusters/treasury/components/cert-manager/
+ls deploy/clusters/estuary/components/
+ls deploy/clusters/estuary/components/cert-manager/
 less components/cert-manager/cert-manager.cue
 ```
 
@@ -96,7 +96,7 @@ they stand, because they refer to one of those names. One of them shows both
 fields at work:
 
 ```sh
-git diff deploy/clusters/treasury/components/keycloak-realm/keycloakrealmimport-default.yaml
+git diff deploy/clusters/estuary/components/keycloak-realm/keycloakrealmimport-default.yaml
 ```
 
 The realm's `displayName` goes from Bank of the Salish Sea to Example Bank,
@@ -120,33 +120,39 @@ git status                        # nothing to commit
 
 A tenant gets its place on a cluster through a claim, one small file in
 `projects/` that names the project, the clusters it lands on and its owners.
-`projects/checkout.cue` is a sample. Copy it under a new name and render:
+Write one and render:
 
 ```sh
-sed 's/"checkout"/"my-project"/' projects/checkout.cue > projects/my-project.cue
-cat projects/my-project.cue
+cat > projects/my-project.cue <<'EOF'
+package projects
+
+projects: "my-project": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
+	owners: "lena@example.internal": _
+}
+EOF
 ./render.sh
 git status --short
 ```
 
-The claim selects `treasury`, and only `treasury` changes. New there:
+The claim selects `estuary`. New there:
 
-- `deploy/clusters/treasury/components/project-my-project/`, what the
+- `deploy/clusters/estuary/components/project-my-project/`, what the
   platform makes for the project: its namespace, the owners' RoleBinding,
   its Keycloak groups and the owner's user, its Quay organization, its Argo
   CD AppProject and Application, its wildcard certificate and listener, and
   its Substrate atespace;
 - `components/argocd-apps/application-project-my-project.yaml`, the
   Application that syncs that directory;
-- `deploy/clusters/treasury/projects/my-project/`, the directory the
+- `deploy/clusters/estuary/projects/my-project/`, the directory the
   project's own Application syncs.
 
-Changed there: the authenticator's allowlist gains the project's owner
-group, in two files. Every claim's Application shares a sync wave, so no
-other Application moves.
+Every claim's Application shares a sync wave, so no other Application moves.
+On `marina` and `shipyard`, the admission policies that list the names in use
+gain `my-project`, since a name is one project's on every cluster.
 
 ```sh
-ls deploy/clusters/treasury/components/project-my-project/
+ls deploy/clusters/estuary/components/project-my-project/
 git diff
 ```
 

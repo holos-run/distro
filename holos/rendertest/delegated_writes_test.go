@@ -10,21 +10,21 @@ import (
 )
 
 // delegatedWritesFixture is a root file the test adds to a copy of the
-// module: it turns on the delegated writes of treasury, which has them off,
+// module: it turns on the delegated writes of tidepool, which has them off,
 // with the default audience, the example.
-const delegatedWritesFixture = "package holos\n\nclusters: treasury: delegatedWrites: enabled: true\n"
+const delegatedWritesFixture = "package holos\n\nclusters: tidepool: delegatedWrites: enabled: true\n"
 
-// treasuryPins returns treasury's pins with holos-authenticator at version.
-func treasuryPins(t *testing.T, version string) string {
+// tidepoolPins returns tidepool's pins with holos-authenticator at version.
+func tidepoolPins(t *testing.T, version string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "pins", "treasury.cue"))
+	data, err := os.ReadFile(filepath.Join("..", "pins", "tidepool.cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(data)
 	i := strings.Index(s, "holosAuthenticator: {")
 	if i < 0 {
-		t.Fatal("pins/treasury.cue has no holosAuthenticator")
+		t.Fatal("pins/tidepool.cue has no holosAuthenticator")
 	}
 	j := i + strings.Index(s[i:], "version:")
 	k := j + strings.Index(s[j:], "\n")
@@ -38,7 +38,7 @@ func treasuryPins(t *testing.T, version string) string {
 // pods of the one workload that presents records there, and that the Secrets
 // Manager's leaves every port but the six restricted ones open.
 // cue vet refuses the switch on an older pin and with the example audience,
-// on a copy of treasury.
+// on a copy of tidepool.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestDelegatedWritesBackends(t *testing.T) {
@@ -53,7 +53,7 @@ func TestDelegatedWritesBackends(t *testing.T) {
 			"delegated-writes-test.cue": delegatedWritesFixture,
 		})
 		out, err := run(dir, "cue", "vet", ".")
-		if want := "treasury sets delegatedWrites.enabled but runs holos-authenticator 0.25.1"; err == nil || !strings.Contains(out, want) {
+		if want := "tidepool sets delegatedWrites.enabled but runs holos-authenticator 0.25.1"; err == nil || !strings.Contains(out, want) {
 			t.Fatalf("cue vet = %v, want a refusal with %q:\n%s", err, want, out)
 		}
 	})
@@ -61,10 +61,10 @@ func TestDelegatedWritesBackends(t *testing.T) {
 	t.Run("refused with the example audience", func(t *testing.T) {
 		dir := module(t, map[string]string{
 			"delegated-writes-test.cue":           delegatedWritesFixture,
-			filepath.Join("pins", "treasury.cue"): treasuryPins(t, "0.26.0"),
+			filepath.Join("pins", "tidepool.cue"): tidepoolPins(t, "0.26.0"),
 		})
 		out, err := run(dir, "cue", "vet", ".")
-		if want := "treasury sets delegatedWrites.enabled with the example audience organizations/example/clusters/treasury"; err == nil || !strings.Contains(out, want) {
+		if want := "tidepool sets delegatedWrites.enabled with the example audience organizations/example/clusters/tidepool"; err == nil || !strings.Contains(out, want) {
 			t.Fatalf("cue vet = %v, want a refusal with %q:\n%s", err, want, out)
 		}
 	})

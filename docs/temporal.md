@@ -88,7 +88,7 @@ platform owner reviews and merges it. Opting out goes the same way.
 The message names the claim and the reason, such as:
 
 ```text
-claimTemporal.treasury."my-project": conflicting values "claim my-project opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: cluster treasury does not take temporal (clusters.cue, projects/)" and "my-project"
+claimTemporal.tidepool."my-project": conflicting values "claim my-project opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: cluster tidepool does not take temporal (clusters.cue, projects/)" and "my-project"
 ```
 
 (`holos/README.md`, A claim opts in to Temporal.)

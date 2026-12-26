@@ -25,8 +25,8 @@ const holosAgentVersion = `[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?`
 var holosAgentPin = regexp.MustCompile(`holosAgent: version: "(` + holosAgentVersion + `)"`)
 
 // holosAgentClusters are the clusters that name the holos-agent component:
-// the ones that run KRO (clusters.cue).
-var holosAgentClusters = []string{"marina", "shipyard", "treasury"}
+// every garage cluster of clusters.cue that runs KRO.
+var holosAgentClusters = []string{"marina", "shipyard"}
 
 // TestHolosAgentVendorChecksums checks that each vendored holos-agent-rgd.yaml
 // in components/holos-agent/vendor/<version>/ has the sha256 that

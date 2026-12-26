@@ -87,8 +87,8 @@ func TestProjectAccessMistakes(t *testing.T) {
 		})
 	}
 	t.Run("no program", func(t *testing.T) {
-		dir := module(t, map[string]string{"project_access_lists.cue": "package holos\n\nclusters: treasury: projectAccess: addresses: deny: [\"192.0.2.0/24\"]\n"})
-		cmd := exec.Command("cue", "export", "-t", "clusterName=treasury", "./components/ingress-gateway", "-e", "_ProjectAccess.mistakes", "--out", "json")
+		dir := module(t, map[string]string{"project_access_lists.cue": "package holos\n\nclusters: tidepool: projectAccess: addresses: deny: [\"192.0.2.0/24\"]\n"})
+		cmd := exec.Command("cue", "export", "-t", "clusterName=tidepool", "./components/ingress-gateway", "-e", "_ProjectAccess.mistakes", "--out", "json")
 		cmd.Dir = dir
 		if out, _ := cmd.CombinedOutput(); !strings.Contains(string(out), "pin the image capabilities.access") {
 			t.Errorf("a cluster without the program takes the lists: %s", out)

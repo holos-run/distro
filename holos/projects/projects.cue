@@ -8,7 +8,7 @@
 //	package projects
 //
 //	projects: "my-project": {
-//		clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+//		clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 //		owners: "alice@bank.internal": _
 //		viewers: "carol@bank.internal": _
 //	}
@@ -35,7 +35,7 @@
 //	clusterSelector: matchExpressions: [{
 //		key:      "holos.run/cluster-name"
 //		operator: "In"
-//		values: ["treasury", "marina"]
+//		values: ["marina", "shipyard"]
 //	}]
 //
 // Every cluster carries holos.run/cluster-name and holos.run/site from its

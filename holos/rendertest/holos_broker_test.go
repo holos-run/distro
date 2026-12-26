@@ -121,7 +121,7 @@ func TestHolosBrokerRBAC(t *testing.T) {
 	}
 
 	// A cluster that does not name holos-broker binds nothing to it.
-	for _, cluster := range []string{"treasury", exampleCluster} {
+	for _, cluster := range []string{"tidepool", exampleCluster} {
 		for _, line := range brokerRights(t, cluster) {
 			if !strings.Contains(line, "certificaterequestpolicies [deny-all]") {
 				t.Errorf("%s names no holos-broker, and grants the broker's account %s", cluster, line)
@@ -1308,12 +1308,12 @@ projects: "render-case": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	displayName: "Render case"
 	description: "Says \"so\"."
-	owners: {"carol@bank.internal": _, "alice@bank.internal": _}
+	owners: {"lena@example.internal": _, "ines@example.internal": _}
 	viewers: "bob@bank.internal": _
 }
 projects: "render-elsewhere": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "shipyard"
-	owners: "alice@bank.internal": _
+	owners: "ines@example.internal": _
 }
 `
 	)
@@ -1376,7 +1376,7 @@ projects: "render-elsewhere": {
 				}
 				if p.ID == "render-case" {
 					found = true
-					if want := `{render-case Render case Says "so". [alice@bank.internal carol@bank.internal] [] [bob@bank.internal]}`; fmt.Sprint(p) != want {
+					if want := `{render-case Render case Says "so". [ines@example.internal lena@example.internal] [] [bob@bank.internal]}`; fmt.Sprint(p) != want {
 						t.Errorf("got %v, want %s", p, want)
 					}
 				}

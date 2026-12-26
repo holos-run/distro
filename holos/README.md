@@ -101,7 +101,8 @@ is your cluster's. Email addresses are identities, not hostnames, such as
 platform derives are in the site's `emailDomain` (Clusters, below), which in
 the garage is `bank.internal`, as its zone is.
 Expected-output comments follow `$domain` and `$cluster` too. Prose that
-describes the platform as it runs names `treasury`, the garage's first cluster,
+describes the platform as it runs names `treasury`, the garage's first cluster
+(its CUE is in the garage's site directory, `docs/sites.md`),
 and its hosts, such as `keycloak.treasury.bank.internal`, and recorded logs
 and IP addresses, such as the gateway's <gateway address>, are treasury's.
 
@@ -961,11 +962,11 @@ says only that some instances are incomplete; `cue vet -c` names the entry.
 
 A cluster takes the stack up to `standard`, plus the optional components it
 names in `components`. The cluster picks its components, as a Debian machine
-picks its packages, and a component never names clusters. Treasury takes all
-seven:
+picks its packages, and a component never names clusters. One that takes Substrate,
+kagent and ToolHive names seven:
 
 ```cue
-clusters: treasury: components: [
+clusters: example: components: [
 	"substrate",
 	"substrate-shim",
 	"kagent-crds",
@@ -1105,9 +1106,9 @@ entries have no hand step.
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
-   Clusters can pin different versions: `marina` and `shipyard` are on v1.14.7
-   and `treasury` on v1.14.4, so a machine that runs all three keeps
-   `talosctl-v1.14.7` beside `talosctl`. On a cluster
+   Clusters can pin different versions: with one on v1.14.7 and another on
+   v1.14.4, a machine that runs both keeps `talosctl-v1.14.7` beside
+   `talosctl`. On a cluster
    whose binary has the version in its name, every `talosctl` run by hand below
    means that binary, and `talosvm restart` is passed it, such as
    `-talosctl talosctl-v1.14.7`.
@@ -5965,8 +5966,9 @@ A new pin is a fork commit whose images `publish-images.yaml` has published to g
 own pin, `vendor/substrate/<commit>`, so a bump is one pull request per
 cluster, in rollout order: marina, treasury, shipyard, then ate1, and then
 any cluster still on the old commit, each healthy before the next pull
-request. ate1's pin is in the garage's site directory (`docs/sites.md`, A
-cluster the site owns), so its bump is a pull request there. The first copies the component's input to the new commit, and each
+request. The pins of treasury and ate1 are in the garage's site directory
+(`docs/sites.md`, A cluster the site owns), so their bumps are pull requests
+there. The first copies the component's input to the new commit, and each
 changes one cluster's pins, runs `go generate ./...`, and renders. From
 `holos/`, with `$old` the old pin, `$new` the new one and `$cluster` the
 cluster to move:
@@ -8924,7 +8926,7 @@ and `DoesNotExist`. `NotIn` holds of a cluster without the key, and `{}`
 selects every cluster, as in Kubernetes. One cluster takes a line:
 
 ```cue
-clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 ```
 
 Several take `matchExpressions`, since `matchLabels` cannot list two values:
@@ -8933,7 +8935,7 @@ Several take `matchExpressions`, since `matchLabels` cannot list two values:
 clusterSelector: matchExpressions: [{
 	key:      "holos.run/cluster-name"
 	operator: "In"
-	values: ["treasury", "marina"]
+	values: ["marina", "shipyard"]
 }]
 ```
 
@@ -9062,8 +9064,7 @@ Q66), and on any other cluster it renders nothing:
 
 No Secrets Manager project (Q64), and no RBAC for the
 viewer group, whose members have Quay, and nothing else of the project. `projects/` holds, among others,
-`payments`, `ledger` and `checkout`, each selecting `treasury`, `choria` and
-`hello-two`, selecting `marina`, `holos-run`, selecting `shipyard`, and
+`choria` and `hello-two`, selecting `marina`, `holos-run`, selecting `shipyard`, and
 `sample`, selecting `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
@@ -9798,7 +9799,7 @@ treasury and ate1 `gvisor` alone. Anything else fails `cue vet` at
 cluster in the message:
 
 ```
-claimSandboxClasses.treasury."my-project": conflicting values "claim my-project asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)" and "my-project"
+claimSandboxClasses.tidepool."my-project": conflicting values "claim my-project asks for sandbox class microvm, which cluster tidepool does not run: its sandboxClasses are gvisor (clusters.cue)" and "my-project"
 ```
 
 It fails `holos render platform` too, and not only the claim's own
@@ -9806,7 +9807,7 @@ It fails `holos render platform` too, and not only the claim's own
 message, so one claim holds back the whole cluster's render, as a person's
 conflict does.
 
-`holos/rendertest`'s `TestClaimSandboxClass` puts such a claim on treasury, in
+`holos/rendertest`'s `TestClaimSandboxClass` puts such a claim on tidepool, in
 a copy of the module, and expects that failure from `cue vet` and from the
 render (Render, below).
 
@@ -9824,7 +9825,7 @@ same refusals (Adding a project, above). Either may be left out, unlike
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "alice@bank.internal": _
 	editors: "carol@bank.internal": _
 	viewers: "morgan@bank.internal": _
@@ -10095,7 +10096,7 @@ default for the rest:
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
 	owners: "alice@bank.internal": _
 	quota: {"limits.memory": "12Gi", pods: 30}
 }
@@ -10106,8 +10107,8 @@ render, with the claim, the figure, the cluster and whom to ask
 (`claimQuotas`, `collections.cue`):
 
 ```
-claimQuotas.treasury.my-project: conflicting values "claim my-project asks
-for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim
+claimQuotas.shipyard.my-project: conflicting values "claim my-project asks
+for limits.memory 64Gi, above the 16Gi cluster shipyard allows a claim
 (claimQuota.max, clusters.cue): ask the owners of site garage,
 jeff@bank.internal, to raise it" and "my-project"
 ```
@@ -10193,7 +10194,7 @@ else fails `cue vet` at `claimTemporal` (`collections.cue`), and the claim's
 render, with the claim and what is wrong in the message:
 
 ```
-claimTemporal.treasury."my-project": conflicting values "claim my-project opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: cluster treasury does not take temporal (clusters.cue, projects/)" and "my-project"
+claimTemporal.tidepool."my-project": conflicting values "claim my-project opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: cluster tidepool does not take temporal (clusters.cue, projects/)" and "my-project"
 ```
 
 The temporal component makes the Temporal namespace `<name>` (Temporal,
@@ -10317,7 +10318,7 @@ temporal workflow list --namespace <name> --address temporal-grpc.$domain:443 \
 committed tree has all of these or none, and that the namespace Job makes
 exactly the opted-in claims' namespaces, or that there is no Job.
 `TestClaimTemporal` renders a claim that opts in, and one that does not, on
-shipyard, where the one that opts in also has its `Connection`, and expects the failure above on treasury and for a name of 47
+shipyard, where the one that opts in also has its `Connection`, and expects the failure above on tidepool and for a name of 47
 characters, in a copy of the module (Render, below).
 
 ### Checking a project
@@ -10593,8 +10594,7 @@ A person is on a cluster in one of two ways:
 - **Named by a claim** that lands there, as any member is. The claim renders
   their `User` in its namespace, with their name and `passwordSecretRef` to
   their Secret in `keycloak`, which the claim's `ReferenceGrant` there names
-  (Projects, above). This is what most people are: `alice`, `bob` and
-  `carol` on treasury, `ri-pienaar` and `sam-okafor`
+  (Projects, above). This is what most people are, such as `ri-pienaar` and `sam-okafor`
   on marina. A claim may name nobody else but the site's owners, and `cue
   vet` refuses one that does (`claimMembers`, `collections.cue`).
 - **By their own `clusterSelector`**, which selects clusters as a claim's
@@ -10648,7 +10648,7 @@ one.
 **A Secret made by hand before generated passwords** keeps its value. A
 person who had a `seabank-user-<username>` made with `kubectl create` or
 `kubectl apply` before `keycloak-realm` generated one, as on marina
-(`ri-pienaar`, `sam-okafor`) and treasury (`alice`, `bob`, `carol`), keeps that value: External Secrets labels the
+(`ri-pienaar`, `sam-okafor`), keeps that value: External Secrets labels the
 Secret and makes it immutable, but writes its template only into a Secret it
 creates, so the data stays the hand-made one, and an applied one keeps its
 `kubectl.kubernetes.io/last-applied-configuration` annotation. To have a
@@ -10696,7 +10696,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    access:
 
    ```cue
-   	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
    ```
 
    The username is derived from the email as a member's is (Adding a project,
@@ -10939,9 +10939,9 @@ listener is in a namespace labelled for it and no claim's namespace is
 they are skipped.
 
 `TestClaimSandboxClass` adds a claim to a copy of the module and expects
-`microvm` on treasury to fail `cue vet` and the render of `project-<claim>`,
-with the claim, the class and the cluster in the message, and `microvm` on marina and the default on
-treasury to pass (A claim's runtime, under Projects, above).
+`microvm` on tidepool to fail `cue vet` and the render of `project-<claim>`,
+with the claim, the class and the cluster in the message, and `microvm` on estuary and the default on
+tidepool to pass (A claim's runtime, under Projects, above).
 
 `TestSiteData` adds a second site to a copy of the module, with a zone of
 `localhost`, another email domain, two owners and the `rewrite` DNS variant,
