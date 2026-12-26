@@ -32,7 +32,9 @@ import (
 // directory may differ from it only where the committed file holds an
 // example value, and only by a value of the site's files at the site commit
 // (substitute.go), and may add only the files of a component the signed site
-// commit declares its own (sitecomponents.go).
+// commit declares its own (sitecomponents.go). For a cluster the site owns,
+// the committed render is the site commit's, and nothing may differ from it
+// (siteowned.go).
 
 // maxCommittedFiles bounds the committed render promote reads.
 const maxCommittedFiles = 100000
@@ -410,7 +412,7 @@ func sameArgoDoc(file string, want, got any, t renderTarget, project string, dir
 			pth, _ := s["path"].(string)
 			rel, ok := strings.CutPrefix(pth, t.deployPrefix)
 			if s["repoURL"] != t.source || !ok {
-				return fmt.Errorf("the committed %s syncs %v %v, not a directory of the committed render in %s", name, s["repoURL"], s["path"], t.source)
+				return fmt.Errorf("the committed %s does not sync a directory of the committed render in %s", name, t.source)
 			}
 			if !dirs[rel] {
 				return fmt.Errorf("the committed %s syncs %s, which is no directory of the components artifact", name, rel)
@@ -448,7 +450,7 @@ func sameArgoDoc(file string, want, got any, t renderTarget, project string, dir
 // argoDocs decodes data, YAML, and reports whether it holds Argo CD
 // Applications or AppProjects, which must then be all it holds. Empty
 // documents are dropped. Any other kind of group argoproj.io is refused, as
-// cmd/render refuses it.
+// cmd/render refuses it, and so is a list that holds an object of the group.
 func argoDocs(data []byte) (docs []any, isArgo bool, err error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	other := false
@@ -459,7 +461,9 @@ func argoDocs(data []byte) (docs []any, isArgo bool, err error) {
 			break
 		}
 		if err != nil {
-			return nil, false, err
+			// The decoder's error may quote a value of the file, which a
+			// gate's detail never names.
+			return nil, false, errors.New("it does not decode as YAML")
 		}
 		if d == nil {
 			continue
@@ -467,6 +471,9 @@ func argoDocs(data []byte) (docs []any, isArgo bool, err error) {
 		m, _ := d.(map[string]any)
 		api, _ := m["apiVersion"].(string)
 		group, _, _ := strings.Cut(api, "/")
+		if listsArgo(m) {
+			return nil, false, errors.New("a list that holds an object of argoproj.io, which neither artifact takes")
+		}
 		switch kind := kindOf(m); {
 		case group == "argoproj.io" && (kind == "Application" || kind == "AppProject"):
 			isArgo = true
@@ -481,6 +488,17 @@ func argoDocs(data []byte) (docs []any, isArgo bool, err error) {
 		return nil, false, errors.New("it holds an Application or AppProject beside other objects")
 	}
 	return docs, isArgo, nil
+}
+
+// listsArgo reports whether m is a list, such as a v1 List, that holds an
+// object of group argoproj.io, which Argo CD would apply from it.
+func listsArgo(m map[string]any) bool {
+	items, _ := m["items"].([]any)
+	return slices.ContainsFunc(items, func(item any) bool {
+		i, _ := item.(map[string]any)
+		api, _ := i["apiVersion"].(string)
+		return strings.HasPrefix(api, "argoproj.io/") || listsArgo(i)
+	})
 }
 
 func kindOf(m map[string]any) string { k, _ := m["kind"].(string); return k }

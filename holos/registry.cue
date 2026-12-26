@@ -141,6 +141,15 @@ registryLevels: [
 //	site: components: ["holos-api"]
 site: components: *[] | [...string]
 
+// site: owns names the clusters a site owns, each one of its site: clusters: the
+// site commits their pins and their whole render, the module holds neither, and
+// promote compares their renders with the site's (cmd/promote, A cluster the
+// site owns). A render with no site directory lists none. A site writes it in
+// this form, which promote reads from the site commit:
+//
+//	site: owns: ["laptop"]
+site: owns: *[] | [...string]
+
 // site: registry are the entries a site directory adds to the registry, by
 // name: components whose names no file of the module holds. Each is an entry as
 // the module's are, with its priority, and says its place by another entry, one
@@ -163,8 +172,9 @@ site: components: *[] | [...string]
 //
 // Neither the name nor the place is in the distro commit, and promote compares a
 // render with that commit's, so it refuses a cluster that takes such an entry
-// (cmd/promote). A component a site brings to a cluster that promotes is a
-// siteOnly entry (site: components).
+// (cmd/promote), unless the site owns the cluster (site: owns). A component a
+// site brings to any other cluster that promotes is a siteOnly entry (site:
+// components).
 site: registry: [NAME=string]: #SiteRegistration & {name: NAME}
 
 // #SiteRegistration is an entry a site adds: a #Registration and its place,

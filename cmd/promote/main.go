@@ -24,9 +24,10 @@
 // commit it renders, so it may lie, or be made to. The candidate names the
 // commit, the tag and the digests; every gate checks them against git and
 // the registry, and the committed-render gate checks every file of both
-// artifacts against the committed render of the cluster at that commit,
-// read from git objects. A render that added, dropped or changed a file,
-// or made its own tree digest to match, is refused.
+// artifacts against the committed render of the cluster at that commit, or at
+// the site commit for a cluster the site owns, read from git objects. A
+// render that added, dropped or changed a file, or made its own tree digest
+// to match, is refused.
 //
 // --source is the cluster's git source, the distro's repository, whose main
 // promote reads with git ls-remote, and --registry the host of the
@@ -150,7 +151,10 @@
 //     and the sync wave the registry keeps for it, syncing components/<name>
 //     of the components artifact at its digest (sitecomponents.go). Its
 //     detail counts the values replaced and the files added, and names no
-//     value.
+//     value. A cluster the site commit lists in site: owns is compared with
+//     that commit's deploy/clusters/<cluster>/ in place of the distro's, with
+//     no value replaced and no file added, and is refused while the distro
+//     commit holds a render of it or its pins file (siteowned.go).
 //  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status
@@ -185,7 +189,8 @@
 //     A tag is never moved.
 //  7. pins: verify-pins on the pins of the revision, holos/pins read from
 //     git at that commit, and on the components artifact's files, which the
-//     committed-render gate checked are the committed render's.
+//     committed-render gate checked are the committed render's. For a cluster
+//     the site owns, the site commit's cue/pins/ joins them.
 //  8. attestation: each artifact's attestation, signed with --key, verifies
 //     with a public key main commits, and that key is --key's.
 //
@@ -210,6 +215,7 @@
 //	    - {name: source, uri: git+<source>@refs/heads/main, digest: {gitCommit}}
 //	    - {name: site, uri: git+<site source>@refs/heads/main, digest: {gitCommit}}         with a site only
 //	    - {name: pins, uri: git+<source>@<revision>#holos/pins/<cluster>.cue, digest: {gitBlob}}
+//	      or, for a cluster the site owns, git+<site source>@<site revision>#cue/pins/<cluster>.cue
 //	    - {name: pins.<cluster>.<pin>, uri: oci://<image>:v<version>, digest: {sha256}}  each image verify-pins verified
 //	    - {name: components, uri: oci://<host>/trusted/components, digest: {sha256}}       on apps only
 //	runDetails:
