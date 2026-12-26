@@ -13,4 +13,4 @@ dependencies:
 description: A Helm chart for kagent, built with Google ADK
 name: kagent
 type: application
-version: 0.0.0-holos.20261226.739cd3b
+version: 0.0.0-holos.20261226.05d8587
