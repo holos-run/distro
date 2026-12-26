@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "035353a95eb71687f50ada396f2e225e2663969da2aede8e9583e5891b66b7b1",
+  "tree": "758586027acd5f09c571e90658262604a5a5fc55b537c304d20075e2e9d7ca6e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -10270,7 +10270,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "6a02db1d277c3e6f7433266856571b849b1eb1637d336c22379e2d2e2613a502"
+        "sha256": "0b5c3f7d03d796e95abae0032a0c58540cb4af123a9f3be67214ef38685944cd"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -10382,7 +10382,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "82f882275ec4f14367be49bcc4df9d10c1aee053f7bc024db9205d1ca43b1814"
+        "sha256": "09397fcfa77daf4b759035846d909bf1063df484e4e4288782ff018772c671e6"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11286,7 +11286,7 @@
     {
       "path": "clusters/marina/components/holos-broker/clusterrole-holos-broker-usage-capabilities.yaml",
       "digest": {
-        "sha256": "a265a0a5022c0fa870b0c6693d78200cb3504a156986e43a6b138356c55e5732"
+        "sha256": "dc36e4acdc4b7b192b482d6e620cc444ce6f957a281ab32d5847de417e4c29d9"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11518,7 +11518,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "23ba474a6eac8cdccf310bfa618b4ec0eae47afff9961704df29c95e1c0b2935"
+        "sha256": "e7183a6386ee24da824fa3de9db8ce769fa847e545962c866ce7461befbfc2bb"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11542,7 +11542,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-enabled-capabilities.yaml",
       "digest": {
-        "sha256": "4dff037c0d549013965ce93ccfb562c144577231aa9e3f6540e6ff4990566e5b"
+        "sha256": "c9df68c09c9423570b83b3de6459ff4c252c67c549181d65804a6b8ac35b4471"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11550,7 +11550,7 @@
     {
       "path": "clusters/marina/components/holos-broker/validatingadmissionpolicy-holos-broker-namespace-label.yaml",
       "digest": {
-        "sha256": "d4e16eeddec1ee0bb962e6b6c263e0c676ed35679c89eb40bd33e5ecdc7773c9"
+        "sha256": "caad6f023a20f4728932fb6108e0407f02160c06716ffe224f12ecb4eaf4fc3a"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -11862,7 +11862,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access-waypoints.yaml",
       "digest": {
-        "sha256": "3f064184f46cad2ba26a5afca95c4c049ddf8b7bb963fc1deb1b2b18ee2d5d89"
+        "sha256": "2c2fb8ccdbb751a4304ee6ebe5ff3686effb3e65bc26f567f1290d4d0d6d2e4c"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -11870,7 +11870,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/validatingadmissionpolicy-capabilities-access.yaml",
       "digest": {
-        "sha256": "753e61fe4e81b25c10d595ee0f57149f1587929c00f754d76c92410df30b4974"
+        "sha256": "896b95e5fb332bec7d6c6ea7799bb669a9e4991f4887b8a4f30f3fb714937423"
       },
       "component": "marina:ingress-gateway",
       "task": "marina:ingress-gateway:slice"
@@ -18998,7 +18998,7 @@
     {
       "path": "clusters/marina/components/prometheus-projects/prometheusrule-every-project.yaml",
       "digest": {
-        "sha256": "d53806f25da700bea97ca07e2c6a341768991da0decafe2cbd608dd879b70ea6"
+        "sha256": "57189183f678afc8810014783f6b05ffeb72ef9ff99eeb4d75c5ad03cec7761c"
       },
       "component": "marina:prometheus-projects",
       "task": "marina:prometheus-projects:slice"

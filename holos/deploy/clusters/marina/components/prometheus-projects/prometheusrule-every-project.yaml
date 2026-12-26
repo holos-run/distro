@@ -13,7 +13,7 @@ spec:
               annotations:
                 description: 'The container {{ $labels.container }} of the pod {{ $labels.pod }} ends and starts again, three times or more. Its log says why: kubectl logs {{ $labels.pod }} -c {{ $labels.container }} --previous'
                 summary: A container crashes again and again.
-              expr: topk by (holos_project) (20, max by (holos_project, pod, container) (kube_pod_container_status_restarts_total) >= 3 and max by (holos_project, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[10m])) > 0 or max by (holos_project, pod, container) (increase(kube_pod_container_status_restarts_total[1h])) >= 3)
+              expr: topk by (holos_project) (20, max by (holos_project, pod, container) (kube_pod_container_status_restarts_total) >= 3 and max by (holos_project, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[10m])) > 0 or max by (holos_project, pod, container) (increase(kube_pod_container_status_restarts_total[1h])) >= 3 and max by (holos_project, pod, container) (kube_pod_container_status_restarts_total))
               for: 1m
               labels:
                 severity: warning
