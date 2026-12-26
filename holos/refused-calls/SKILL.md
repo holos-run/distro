@@ -27,8 +27,8 @@ Put the ID in place of `REQUEST-ID`:
 kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/my-project/logs/default/query/select/logsql/query?start=7d&query=%22resource.attribute.k8s.container.name%22%3A%3Distio-proxy%20%22REQUEST-ID%22%20%7C%20unpack_json%20fields%20(requestID,%20source,%20caller,%20host,%20method,%20path,%20reason)%20%7C%20fields%20_time,%20requestID,%20source,%20caller,%20host,%20method,%20path,%20reason"
 ```
 
-Two lines can have the same ID: one of the Gateway at the cluster's edge, and one of the project's waypoint, the proxy in front of
-its Services. No line means that no rule of the platform refused the call, that the refusal is older than `start`, or that
+The Gateway at the cluster's edge writes the line of a call that it refused, and the project's waypoint, the proxy in front of its
+Services, that of its own. No line means that no rule of the platform refused the call, that the refusal is older than `start`, or that
 the name belongs to another project. Every answer has an ID, so a 403 of the app itself has one too: look in the app's log.
 
 ## The last refusals
@@ -50,10 +50,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/my-project/logs
 
 | `reason` has | It means | What to do |
 | --- | --- | --- |
-| `policy[none]` | No rule lets this caller do this | If it should, an owner writes an `ALLOW` for it (capability `access-rules`) |
+| `policy[none]` | No rule lets this caller do this | If it should, [allow it](#allow-it) |
 | `ns[my-project]-policy[NAME]` | The project's own `DENY` with that name. `rule[0]` is its first rule | An owner changes that policy. It wins over each `ALLOW` |
-| `policy[platform-...]` | The platform team denies this caller | Ask the platform team |
-| `ns[istio-ingress]-policy[project-addresses-...]` | The platform team's list of addresses closes the project's names to this address | [Look the address up](#look-an-address-up), then ask the platform team for the block |
+| `policy[platform-denied-...]` | The platform team denies this caller | Ask the platform team |
+| `ns[istio-ingress]-policy[project-addresses-...]` | The project's names answer only the blocks of addresses that an owner or the platform team allowed, or the platform team denies this one | [Look the address up](#look-an-address-up), then [allow it](#allow-it) |
 | Anything else | A rule of the platform | Give the platform team the request ID |
 
 ## Closed connections
@@ -110,8 +110,9 @@ never replaces the sign-in.
 | --- | --- |
 | The project's own `DENY` with `notRemoteIpBlocks` | Add the block to that list |
 | `policy[none]`, for a call from outside | An `ALLOW` that names the Gateway and the block |
-| `policy[none]` or a closed connection, for an app of another project | An `ALLOW` that names the app |
-| `project-addresses-...` | The platform team adds the block to its list |
+| `policy[none]` or a closed connection, for an app of another project | An editor of that project asks with `request_access`, and an owner of `my-project` answers with `approve_access` |
+| `project-addresses-...` | An owner allows the block: `request_access` with `addresses`, then `approve_access`. When the answer is that the platform team denies it, ask them |
 
-The capability `access-rules` has an example of each policy. Only owners write them. Then make the call again, on a new connection:
-a changed rule can need 45 seconds on an old one.
+Both are tools of the organization's connector, and the project's page has the same. Ask the person before you approve. The capability
+`access-rules` has an example of each policy. Only owners write them. Then make the call again: a changed rule can need 45 seconds,
+and answers can differ from call to call until then.

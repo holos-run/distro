@@ -12,6 +12,11 @@ import "list"
 //     reaches the program there: it serves its health and its metrics.
 //   - settings is the file that it reads on each look, so a change of the lists
 //     needs no restart.
+//   - approvedAnnotation is on a project's Namespace, and has the apps and the blocks
+//     of addresses that its owners let in, in the console
+//     (ProjectRoot.approvedAccess). The program writes the policy of each that the
+//     lists of the cluster do not deny, and says in accessStateAnnotation what came of
+//     each.
 //   - resources are its rights. The site's own component capabilities renders them
 //     beside the program (docs/sites.md). An admission rule holds this one user to
 //     what RBAC cannot say (components/ingress-gateway/project-access.cue).
@@ -41,7 +46,20 @@ Capabilities: {
 			if Takes["substrate-shim"] {AteGateway.domain},
 		]
 
+		approvedAnnotation:    "holos.run/approved-access"
+		accessStateAnnotation: "holos.run/access-state"
+
+		// signIn are the Services of each claim with a route that only the sign-in proxy
+		// and the ingress Gateway lead to, by claim. No owner opens one to another
+		// project (components/ingress-gateway/access-rules.cue).
+		signIn: {
+			for C, P in clusterProjects[Cluster.name] if P.route != _|_ {
+				(C): [ClaimRoute.proxy.name, P.route.service]
+			}
+		}
+
 		let Lists = Cluster.projectAccess
+		let SignIn = signIn
 		settings: {
 			callers:   Lists.callers
 			addresses: Lists.addresses
@@ -49,6 +67,13 @@ Capabilities: {
 				callers:   L.callers
 				addresses: L.addresses
 			}}}
+			// approvals are the limits of what an owner lets in, which are those of the
+			// policies that owners write.
+			approvals: {
+				widest: Lists.widest
+				projects: {for P, L in Lists.projects if L.widest != _|_ {(P): L.widest}}
+				"signIn": SignIn
+			}
 			gateway: {
 				namespace:      IngressGateway.namespace
 				"name":         IngressGateway.name
@@ -145,7 +170,8 @@ Capabilities: {
 
 // A block of addresses is a rule at the Gateway on the address of the client, so
 // the Gateway has to see that address and not a node's.
+// An owner can let a block in on every cluster that runs the program.
 let Blocks = list.FlattenN([for L in [Cluster.projectAccess, for P in Cluster.projectAccess.projects {P}] {[L.addresses.allow, L.addresses.deny]}], -1)
-if len(Blocks) > 0 {
+if len(Blocks) > 0 || Capabilities.access.enabled {
 	IngressGateway: addressRules: true
 }

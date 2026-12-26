@@ -139,6 +139,11 @@ _Resources: #Resources & {
 					// programs (ProjectRoot.approvedPaths), as the hosts are.
 					if R.approvedPaths.enabled {(R.approvedPaths.field): #"[]string | maxItems=\#(R.approvedPaths.max) description="The paths of its apps that the project's owners opened to programs, each as kind/name/path, a space, the way that a caller proves who it is, and what the way needs, sorted, each once: set by the platform broker alone, from the console.""#}
 
+					// The apps of other projects and the addresses that the
+					// project's owners let in (ProjectRoot.approvedAccess), as the
+					// hosts are.
+					if R.approvedAccess.enabled {(R.approvedAccess.field): #"[]string | maxItems=\#(R.approvedAccess.max) description="The apps of other projects and the blocks of addresses that the project's owners let in, each as App/project/ServiceAccount/service, when it was approved, the methods and the paths, or as Addresses/block, sorted, each once: set by the platform broker alone, from the console.""#}
+
 					// The limits that the project's owners raised
 					// (ProjectRoot.limits), which only the platform broker
 					// writes, and none on create.
@@ -218,6 +223,9 @@ _Resources: #Resources & {
 								// The paths its owners opened to programs, for
 								// the gate of the workloads.
 								if R.approvedPaths.enabled {(R.approvedPaths.annotation): "${schema.spec.?\(R.approvedPaths.field).orValue([]).join(',')}"}
+
+								// Who its owners let in, for capabilities-access.
+								if R.approvedAccess.enabled {(R.approvedAccess.annotation): "${schema.spec.?\(R.approvedAccess.field).orValue([]).join(',')}"}
 
 								// What is stopped in it, as one JSON array, for the
 								// controllers that run its apps and agents.
@@ -1099,7 +1107,8 @@ _Resources: #Resources & {
 	//     (ProjectRoot.details), what its owners enabled
 	//     (ProjectRoot.enabledCapabilities), the hosts they approved
 	//     (ProjectRoot.approvedHosts), the paths they opened
-	//     (ProjectRoot.approvedPaths), the limits they raised
+	//     (ProjectRoot.approvedPaths), who they let in
+	//     (ProjectRoot.approvedAccess), the limits they raised
 	//     (ProjectRoot.limits), what is stopped in it (Stops.field), the
 	//     shares of its model budget (ModelShares.field), what makes it production, once (Production.field), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
@@ -1113,7 +1122,7 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     name or description, no enabled capability, no approved host or path, no
+	//     name or description, no enabled capability, no approved host, path or caller, no
 	//     raised limit, no stop, no model share, no release field, no finalizer, no owner reference and none of KRO's
 	//     labels or
 	//     annotations.
@@ -1131,7 +1140,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, R.limits.field, if Stops.kept {Stops.field}, if Stops.kept {Stops.revisionField}, if ModelShares.kept {ModelShares.field}, if Production.enabled {Production.field}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, if R.approvedAccess.enabled {R.approvedAccess.field}, R.limits.field, if Stops.kept {Stops.field}, if Stops.kept {Stops.revisionField}, if ModelShares.kept {ModelShares.field}, if Production.enabled {Production.field}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1277,6 +1286,13 @@ _Resources: #Resources & {
 				expression:        "!variables.write || \(Opened).all(h, h.matches('\(R.approvedPaths.pattern)'))"
 				message:           "Each approved path of a \(R.kind) is an app, a path and a way."
 				messageExpression: "'The approved path ' + \(Opened).filter(h, !h.matches('\(R.approvedPaths.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a path, with a way after them.'"
+				reason:            "Invalid"
+			},
+			if R.approvedAccess.enabled {
+				let Opened = "object.spec.?\(R.approvedAccess.field).orValue([])"
+				expression:        "!variables.write || \(Opened).all(h, h.matches('\(R.approvedAccess.pattern)'))"
+				message:           "Each caller that a \(R.kind) lets in is an app or a block of addresses."
+				messageExpression: "'The caller ' + \(Opened).filter(h, !h.matches('\(R.approvedAccess.pattern)'))[0] + ' of ' + variables.what + ' is not an app with a time and methods, and not a block of addresses.'"
 				reason:            "Invalid"
 			},
 			{
