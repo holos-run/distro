@@ -33,15 +33,19 @@
 //
 //	<dir>/cue/*.cue          files of package holos, at the module's root
 //	<dir>/cue/pins/<c>.cue   a file of package pins, the pins of cluster <c>
-//	<dir>/cue/<d>/.../*.cue  any other CUE file, in the module's directory <d>
+//	<dir>/cue/<d>/.../<file> any other file, in the module's directory <d>
 //
-// Only the CUE files are taken: every *.cue file under cue/, at any depth, at
-// the same path below the module's root. Any other file there, such as
-// cue/README.md, is left out, even where the module has its path, but in a
-// component of the site's own: a directory cue/components/<name>/ whose
-// components/<name> the module does not have is the site's whole, and every
-// regular file of it is taken, such as its typemeta.yaml and what it
-// vendors. Such a component is a registry entry the module marks siteOnly,
+// Every regular file under cue/ is taken, at any depth, at the same path below
+// the module's root, CUE or not: a CUE file may embed a text, a key or a JSON
+// file, and a claim's own manifests are YAML. A file is never skipped in
+// silence, since a glob that embeds files may allow no match and the render
+// would then lack what the file holds with no error. So one that cannot be
+// taken, such as a link, is refused by name. A README.md alone is left out, even
+// where the module has its path, and the render says so.
+//
+// A directory cue/components/<name>/ whose components/<name> the module does
+// not have is a component of the site's own, taken whole, a README.md with it,
+// its typemeta.yaml and what it vendors. Such a component is a registry entry the module marks siteOnly,
 // and the site names each in a file of package holos, which promote reads:
 //
 //	site: components: ["holos-api"]
@@ -67,7 +71,7 @@
 //
 // With --site-dir, render writes no file into the checkout. It copies the
 // module, every directory and file of holos/ but deploy/, to a temporary
-// directory, and adds the site's CUE files there. The copy holds no link into
+// directory, and adds the site's files there. The copy holds no link into
 // holos/, unlike holos/rendertest's module(), so nothing holos writes in it
 // reaches the checkout: a chart it pulls into a component's vendor/ for a
 // version a site pins that the module has not vendored stays in the copy. A
@@ -258,7 +262,7 @@ const usage = `usage: render [--holos <dir>]
        render [--holos <dir>] --cluster <cluster> [--site-dir <dir>] [--registry <host>] [--registry-config <file>]
 
 Renders the platform as holos/render.sh does, into holos/deploy. With
---site-dir, renders the clusters the site lists, with its CUE files, into
+--site-dir, renders the clusters the site lists, with its files, into
 --out, outside the checkout, and fails if their render holds an example
 value (RFC 5737, RFC 3849, RFC 2606 or an example UUID). With --cluster, renders the
 cluster into its components and apps artifacts, pushes both to its
@@ -300,7 +304,7 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (options
 	fs := flag.NewFlagSet("render", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.holos, "holos", "holos", "the CUE module to render")
-	fs.StringVar(&o.siteDir, "site-dir", getenv("HOLOS_SITE_DIR"), "a site directory, whose cue/ holds the site's CUE files (HOLOS_SITE_DIR)")
+	fs.StringVar(&o.siteDir, "site-dir", getenv("HOLOS_SITE_DIR"), "a site directory, whose cue/ holds the files the site adds to the module (HOLOS_SITE_DIR)")
 	fs.StringVar(&o.out, "out", "", "with --site-dir, the directory to render into, outside the git checkout")
 	fs.StringVar(&o.cluster, "cluster", "", "render this cluster into its two artifacts and push them to its candidates organization")
 	fs.StringVar(&o.registry, "registry", "", "with --cluster, the registry host to push to, in place of the cluster's Quay")

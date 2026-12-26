@@ -267,8 +267,8 @@ type siteModule struct {
 
 func (m *siteModule) close() error { return os.RemoveAll(m.tmp) }
 
-// renderSite renders the clusters the site in siteDir lists, with its CUE
-// files, in a temporary copy of the module, into out, and checks that no
+// renderSite renders the clusters the site in siteDir lists, with its files,
+// in a temporary copy of the module, into out, and checks that no
 // file of theirs holds an example value. Every path is checked before the
 // tools are.
 func (r *renderer) renderSite(ctx context.Context, siteDir, out string) error {
@@ -304,6 +304,9 @@ func (r *renderer) prepareSite(ctx context.Context, s *site) (_ *siteModule, err
 	tmp, err := os.MkdirTemp("", "holos-render-")
 	if err != nil {
 		return nil, err
+	}
+	for _, f := range s.readmes {
+		r.log("leaving out %s, a README", filepath.Join(s.dir, filepath.FromSlash(f)))
 	}
 	m := &siteModule{tmp: tmp, dir: filepath.Join(tmp, "holos")}
 	defer func() {
