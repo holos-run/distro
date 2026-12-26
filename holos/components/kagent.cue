@@ -316,6 +316,13 @@ Kagent: {
 	// lets everyone it admits change every agent.
 	viewerRoles: [if authorization.enabled if Pins.viewers != _|_ if Pins.viewers {"viewer"}]
 
+	// stops is whether the controller obeys the stops of agents (Stops,
+	// components/stops.cue), from the pin (pins.kagent.stops). It holds for every
+	// harness. It reads the list with a right that the broker's package gives it, and
+	// takes no work for any agent until it has read it once. So a cluster that keeps
+	// no list (Stops.kept) has none to obey, and Git can stop nothing there.
+	stops: enabled: Takes.kagent && Stops.kept && len([if Pins.stops != _|_ if Pins.stops {true}]) > 0
+
 	// #Grants is what the policy, and the list of projects
 	// (components/kagent-projects.cue), say of one namespace: the groups that may
 	// change what is in it, or, where viewers talk to agents, both lists. A kagent
@@ -382,5 +389,22 @@ Kagent: {
 	_secondClaim: "one claim, or the authorizer"
 	if len(claims) > 1 && !authorization.enabled {
 		_secondClaim: "cluster \(Cluster.name) runs kagent agents for \(len(claims)) claims (\(strings.Join(claims, ", "))), which needs kagent's authorizer: set pins.kagent.authorizer on a fork commit that carries it (pins/pins.cue, docs/forks.md)"
+	}
+}
+
+// kagent obeys the stops of the kind Agent, and of everything in a project.
+// The conditions are inside the fields, since a cluster that keeps no list decides
+// Kagent.stops with the rest of Stops.
+Stops: {
+	kinds: {
+		if Kagent.stops.enabled {Agent: true}
+	}
+	readers: {
+		if Kagent.stops.enabled {
+			(Kagent.release): {
+				namespace:      Kagent.namespace
+				serviceAccount: Kagent.controller.serviceAccount
+			}
+		}
 	}
 }

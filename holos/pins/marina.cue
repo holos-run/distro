@@ -124,7 +124,7 @@ pins: marina: {
 	// what its allowlist allows (components/holos-agent.cue).
 	holosAgent: version: "0.18.0"
 
-	// The platform broker's image, from holos-run/agent's v0.24.0, which acts
+	// The platform broker's image, from holos-run/agent's v0.34.0, which acts
 	// on claims, releases and owner changes, with a project's editors,
 	// viewers, name and description, makes no project agent and deletes
 	// the one an older broker made at the release, removes everyone's
@@ -136,15 +136,17 @@ pins: marina: {
 	// projects, with the lists and forms the console draws, and the
 	// projects claimed in git, and says how each capability is used as the
 	// Holos API does, takes which capabilities a
-	// project's owners enabled, and which hosts outside the cluster they
-	// approved, but for the ones that outsideHosts denies, and which limits
+	// project's owners enabled, which hosts outside the cluster they
+	// approved, but for the ones that outsideHosts denies, which paths of
+	// their apps they opened to programs, but for the ones that
+	// capabilities.programPaths denies, and which limits
 	// they raised, up to claimQuota.max, and what people stopped (Stops), of
 	// the kinds whose controllers obey, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.33.0"
-		digest:  "sha256:5f7ee9a7c4af156e1a565799d88fcf914372d68462bf7a67562bb87b3de266f6"
+		version: "0.34.0"
+		digest:  "sha256:c5fa6b08e5da0e599a45665302d9c55be0a1e0ae627288d1d697e4d3d214c49b"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -174,31 +176,32 @@ pins: marina: {
 		}
 	}
 
-	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#11:
+	// The fork's holos-2026-12-16 branch at the merge of holos-run/kagent#13:
 	// upstream v1.0.2, the commit that builds it against Substrate e54c359a,
 	// which substrate.commit is past, Vite 8.3.8 in the UI, the
 	// group-to-namespace authorizer, which authorizer turns on, the check that
 	// holds an Agent whose harness does not declare approval or the tool list
 	// that it needs, or that could pass by an approval through a second server
 	// with the same address, the list of namespaces that changes while the
-	// controller runs, which liveNamespaces turns on, and the second list of
-	// groups, which viewers turns on (docs/forks.md). Published by run
-	// 51750176290. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
+	// controller runs, which liveNamespaces turns on, the second list of
+	// groups, which viewers turns on, and the stops of agents, which stops
+	// turns on (docs/forks.md). Published by run 51877302256. v1.0.2 changes no Go harness, so upstream stays on v1.0.1's
 	// images.
 	kagent: {
-		commit:  "2c707ac2c4b5de2cea5aee445d624b433b753a6e"
-		version: "0.0.0-holos.20261225.2c707ac"
+		commit:  "739cd3be0634e7763433ae2bc73b596848adcd90"
+		version: "0.0.0-holos.20261226.739cd3b"
 		charts: {
-			crds:   "sha256:353d764a68909e1d3f6d8bc408fb5e48d5e033a2305c9cc01a19a1f27a9a70e4"
-			kagent: "sha256:86f5125e16aceb3cc36d0ecd9ab20e0b6f112437c38b514084b12a9251553860"
+			crds:   "sha256:b4e894c0ded9f08f19179fbf80e9638e88679638d16c4893c8e936503fc4a9d9"
+			kagent: "sha256:10cdb47cc02317426a4d7518976e65b4e51052ee2a2d047cfa7b6709672c0568"
 		}
 		digests: {
-			controller: "sha256:2b95db3577ad42592e354b7acbb46e29adb721e30e0cf06f02c06bbb9c262901"
-			ui:         "sha256:6a9ea617c91620b8d8f914376288db50357d3a49815e2ba6485fa3dde89204f5"
+			controller: "sha256:3d1bd27c8f47c794320cea69b56d33ef8fc36282817af518eecfc5951673ee74"
+			ui:         "sha256:6c68bef3680a691f1a4639a82310d77338072c8dcf599a5ba8e475fc72565e23"
 		}
 		authorizer:     true
 		liveNamespaces: true
 		viewers:        true
+		stops:          true
 		upstream: {
 			release: "1.0.1"
 			harnesses: {
@@ -327,7 +330,7 @@ pins: marina: {
 	// object of its own (components/capabilities.cue, docs/project-capabilities.md).
 	// clusters.cue says who may use each, and the limits.
 	capabilities: {
-		config:  "323a40639619309901ae03f498ebe7921d220d68"
+		config:  "07eae59f9373473c6c78ae5877bb4443231488de"
 		enabled: true
 		worker: {
 			version: "323a406"
@@ -340,13 +343,13 @@ pins: marina: {
 		// runs a pod template, which needs the kind of that commit or later (config).
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
 		// older one does not start with a map that has it. From e5d2dc2 its gate takes
-		// programs, and it reads the list of issuers (capabilities.programIssuers),
-		// for which an older one has no flag. From 323a406 it writes the budgets of
+		// programs, for which an older one has no flag. From 323a406 it writes the budgets of
 		// model-budgets with the shares of the apps (ModelShares), for which an older one
-		// has no flag.
+		// has no flag. From 07eae59 it takes the paths that programs call
+		// (capabilities.programPaths) with a flag that an older one does not have.
 		controller: {
-			version: "323a406"
-			digest:  "sha256:c10e0cf364045cb0ab303a170e8e34d257f8e8c23bf8c15b4ff2c9815e69bf31"
+			version: "07eae59"
+			digest:  "sha256:c9528f2ca48cb0852cc112a9c4fed72fb14cd7410d4ea57d2e0a0b481b1fce9d"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {

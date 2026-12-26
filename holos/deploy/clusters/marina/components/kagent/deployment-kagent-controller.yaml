@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261225.2c707ac
-    helm.sh/chart: kagent-0.0.0-holos.20261225.2c707ac
+    app.kubernetes.io/version: 0.0.0-holos.20261226.739cd3b
+    helm.sh/chart: kagent-0.0.0-holos.20261226.739cd3b
   name: kagent-controller
   namespace: kagent
 spec:
@@ -26,7 +26,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: 4b619b34da063240398ddb970a52b090b4694805ead3d26833ea9aeae11302da
+        checksum/configmap: 2293f8eeb0e9be878359e85a1085d3217d238a0ebe99afdb28552daae2a847fe
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent
@@ -37,6 +37,7 @@ spec:
         - --config=/etc/kagent/controller.yaml
         - --authorization-config=/etc/kagent/authorization/authorization.yaml
         - --namespaces-file=/etc/kagent/namespaces/namespaces.yaml
+        - --stops-configmap=holos-broker/holos-stops
         - --oidc-issuer=https://keycloak.marina.aavis.dev/realms/default
         - --oidc-audience=kagent
         - --oidc-ca-file=/etc/kagent/oidc-ca/ca.crt
@@ -53,7 +54,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261225.2c707ac@sha256:2b95db3577ad42592e354b7acbb46e29adb721e30e0cf06f02c06bbb9c262901
+        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261226.739cd3b@sha256:3d1bd27c8f47c794320cea69b56d33ef8fc36282817af518eecfc5951673ee74
         imagePullPolicy: IfNotPresent
         name: controller
         ports:

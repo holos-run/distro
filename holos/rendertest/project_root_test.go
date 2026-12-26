@@ -111,13 +111,13 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "limits", "stops", "stopsRevision", "modelShares", "releasedAt", "releasedBy", "deleteAt"} {
+	for _, f := range []string{"owners", "editors", "viewers", "ownersRevision", "displayName", "description", "enabledCapabilities", "approvedHosts", "approvedPaths", "limits", "stops", "stopsRevision", "modelShares", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	// The limits of holos-run/api's delegation package.
-	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "stops": "maxItems=102 ", "modelShares": "maxItems=50 "} {
+	for f, max := range map[string]string{"displayName": "maxLength=63 ", "description": "maxLength=500 ", "enabledCapabilities": "maxItems=200 ", "approvedHosts": "maxItems=100 ", "approvedPaths": "maxItems=100 ", "stops": "maxItems=102 ", "modelShares": "maxItems=50 "} {
 		if got := fmt.Sprint(field(schema, "spec", f)); !strings.Contains(got, max) {
 			t.Errorf("the definition's %s is %q, want %s", f, got, max)
 		}
@@ -190,7 +190,7 @@ func TestProjectRootRender(t *testing.T) {
 			}
 			// The project's name and description, for whoever reads the
 			// cluster, and empty where the root holds none.
-			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}", "holos.run/model-shares": "${schema.spec.?modelShares.orValue([]).join(',')}"} {
+			for k, v := range map[string]string{"holos.run/display-name": "${schema.spec.?displayName.orValue('')}", "holos.run/description": "${schema.spec.?description.orValue('')}", "holos.run/enabled-capabilities": "${schema.spec.?enabledCapabilities.orValue([]).join(',')}", "holos.run/approved-hosts": "${schema.spec.?approvedHosts.orValue([]).join(',')}", "holos.run/approved-paths": "${schema.spec.?approvedPaths.orValue([]).join(',')}", "holos.run/stops": "${size(schema.spec.?stops.orValue([])) == 0 ? '' : '[' + schema.spec.?stops.orValue([]).join(',') + ']'}", "holos.run/model-shares": "${schema.spec.?modelShares.orValue([]).join(',')}"} {
 				if got := field(m, "template", "metadata", "annotations", k); got != v {
 					t.Errorf("the Namespace's %s annotation is %v, want %s", k, got, v)
 				}
@@ -744,6 +744,26 @@ func TestProjectRootPolicies(t *testing.T) {
 	hostsRoot := root("other", "ann@example.com")
 	hostsRoot["spec"].(map[string]any)["approvedHosts"] = []any{"EgressPolicy/pay/api.example.com"}
 	do("a root created with an approved host", "POST", hostsRoot, false, ann, "a root is created", false)
+	// And the paths of their apps that they opened to programs.
+	withPaths := func(paths ...any) map[string]any {
+		o := acme()
+		o["spec"].(map[string]any)["approvedPaths"] = paths
+		return o
+	}
+	const hookPath, jobPath = "Workload/web/hooks/github github hook/secret", "Workload/web/jobs/nightly cluster-token"
+	mostPaths := []any{}
+	for i := range 100 {
+		mostPaths = append(mostPaths, fmt.Sprintf("Workload/web/ci/%03d token https://ci.example.com repo:example/%s:*", i, strings.Repeat("a", 80)))
+	}
+	do("the broker sets the approved paths at the same revision", "PUT", withPaths("Workload/web/ci token https://ci.example.com repo:example/app:* repo:example/lib", hookPath, jobPath), true, broker, "", false)
+	do("the broker sets the most approved paths", "PUT", withPaths(mostPaths...), true, broker, "", false)
+	do("the broker sets two paths in one", "PUT", withPaths(hookPath+","+jobPath), true, broker, "is not a kind, a name and a path", false)
+	do("the broker sets a path with no way", "PUT", withPaths("Workload/web/hooks/github"), true, broker, "is not a kind, a name and a path", false)
+	do("an owner sets an approved path", "PUT", withPaths(hookPath), true, annOwner, "Only the platform broker may change", false)
+	do("KRO sets an approved path", "PUT", withPaths(hookPath), true, asKRO, "KRO may change only", false)
+	pathsRoot := root("other", "ann@example.com")
+	pathsRoot["spec"].(map[string]any)["approvedPaths"] = []any{hookPath}
+	do("a root created with an approved path", "POST", pathsRoot, false, ann, "a root is created", false)
 	// And the limits they raised.
 	withLimits := func(limits map[string]any) map[string]any {
 		o := acme()
