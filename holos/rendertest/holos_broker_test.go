@@ -1173,6 +1173,12 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 	if len(kagent.FindAll(pins, -1)) != 1 {
 		t.Fatal("marina does not pin a kagent that obeys stops")
 	}
+	// What the platform team stopped in Git is not part of the cases.
+	clusters, err := os.ReadFile("../clusters.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := regexp.MustCompile(`(?ms)^\tstops: projects: "?[a-z0-9-]+"?: \[(\{[^\n]*\n|\n.*?^\t\]\n)`)
 	const (
 		who    = `person: "ann", reason: "It costs \"too\" much.", time: "2026-12-25T18:00:00Z"`
 		agent  = `clusters: marina: stops: projects: shop: [{kind: "Agent", name: "answers", ` + who + `}]` + "\n"
@@ -1206,6 +1212,7 @@ func TestHolosBrokerStopsRender(t *testing.T) {
 				marina = kagent.ReplaceAllString(marina, "")
 			}
 			dir := module(t, map[string]string{
+				"clusters.cue":    stopped.ReplaceAllString(string(clusters), ""),
 				"pins/marina.cue": marina,
 				"stops_case.cue":  "package holos\n\n" + tc.site,
 			})
