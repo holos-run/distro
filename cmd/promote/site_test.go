@@ -69,6 +69,12 @@ func (f *fixture) siteGit(args ...string) string {
 func (f *fixture) siteCommit(name, key string) {
 	f.t.Helper()
 	writeFile(f.t, f.siteDir+"/clusters/marina/"+name+".txt", name+"\n")
+	pin := filepath.Join(f.siteDir, sitePinFile)
+	if f.sitePin == "" {
+		os.RemoveAll(pin)
+	} else {
+		writeFile(f.t, pin, f.sitePin)
+	}
 	f.siteGit("add", "-A")
 	if key == "" {
 		f.siteGit("commit", "-q", "--no-gpg-sign", "-m", name)
@@ -78,11 +84,14 @@ func (f *fixture) siteCommit(name, key string) {
 	f.siteCommits[name] = f.siteGit("rev-parse", "HEAD")
 }
 
-// addSite gives the fixture a site repository, s1 to s3 on its main, s3
-// unsigned, and off-main on a branch, and a commit cex on the distro's main
-// whose committed render holds example values.
+// addSite gives the fixture a commit cex on the distro's main whose committed
+// render holds example values, and a site repository, s1 to s3 on its main, s3
+// unsigned, and off-main on a branch, each pinning cex.
 func (f *fixture) addSite() {
 	f.t.Helper()
+	f.write(deployDir+"components/hello/service.yaml", committedService)
+	f.commit("cex", f.trusted)
+	f.sitePin = f.commits["cex"] + "\n"
 	f.siteDir = f.t.TempDir()
 	f.siteCommits = map[string]string{}
 	f.siteGit("init", "-q", "-b", "main")
@@ -98,9 +107,6 @@ func (f *fixture) addSite() {
 	f.siteGit("checkout", "-q", "side")
 	f.siteCommit("off-main", f.trusted)
 	f.siteGit("checkout", "-q", "main")
-
-	f.write(deployDir+"components/hello/service.yaml", committedService)
-	f.commit("cex", f.trusted)
 }
 
 // siteFlags name the fixture's site repository.
@@ -161,7 +167,7 @@ func TestPromoteSite(t *testing.T) {
 	for _, g := range res.Gates {
 		gates[g.Gate] = g.Passed
 	}
-	if !gates[gateSiteSigned] || !gates[gateSiteOnMain] {
+	if !gates[gateSiteSigned] || !gates[gateSiteOnMain] || !gates[gateSitePin] {
 		t.Errorf("the site gates: %+v", res.Gates)
 	}
 	if !strings.Contains(s1.Tag, ".") || !strings.HasSuffix(s1.Tag, "-"+f.siteCommits["s1"][:12]) {
@@ -260,7 +266,7 @@ func TestPromoteSite(t *testing.T) {
 	}
 	p := &promoter{co: co, source: f.dir, mainRef: "refs/heads/main", stderr: &strings.Builder{},
 		site: &siteRepo{co: siteCo, source: f.siteDir, mainRef: "refs/heads/main"}}
-	if r, err := p.checkSource(ctx, f.commits["cex"], f.siteCommits["s2"]); err != nil || !r.Passed || len(r.Gates) != 5 || r.Site != f.siteCommits["s2"] {
+	if r, err := p.checkSource(ctx, f.commits["cex"], f.siteCommits["s2"]); err != nil || !r.Passed || len(r.Gates) != 6 || r.Site != f.siteCommits["s2"] {
 		t.Errorf("check-source of cex and s2: %v %+v", err, r)
 	}
 	if _, err := p.checkSource(ctx, f.commits["cex"], f.siteCommits["s3"]); err == nil || !strings.Contains(err.Error(), gateSiteSigned) {
@@ -269,6 +275,65 @@ func TestPromoteSite(t *testing.T) {
 	if _, err := p.checkSource(ctx, f.commits["cex"], f.siteCommits["off-main"]); err == nil || !strings.Contains(err.Error(), gateSiteOnMain) {
 		t.Errorf("check-source of a site commit off main: %v", err)
 	}
+	if _, err := p.checkSource(ctx, f.commits["c4"], f.siteCommits["s2"]); err == nil || !strings.Contains(err.Error(), gateSitePin+": the site commit "+f.siteCommits["s2"]+" pins") {
+		t.Errorf("check-source of a commit the site does not pin: %v", err)
+	}
+}
+
+// TestPromoteSitePin: a cluster that renders with a site promotes the distro
+// commit that the site commit pins, and no other.
+func TestPromoteSitePin(t *testing.T) {
+	f := newFixture(t)
+	f.addSite()
+	f.commit("next", f.trusted)
+	push := func(distro, site string) candidate {
+		return f.pushWith(distro, pushOpts{site: site, lieComponents: substituted(siteValuesFor)})
+	}
+	if res, err := f.promote(push("cex", "s1"), "worker", nil, append(f.siteFlags(), "--allow-no-floor")...); err != nil || !res.Promoted {
+		t.Fatalf("the pinned commit: %v", err)
+	}
+
+	next := f.commits["next"]
+	for _, tc := range []struct{ name, pin, says string }{
+		{"no pin", "", "holds no " + sitePinFile},
+		{"an empty pin", "\n", "not one full commit hash"},
+		{"a short hash", next[:12] + "\n", "not one full commit hash"},
+		{"a branch", "main\n", "not one full commit hash"},
+		{"two commits", next + "\n" + f.commits["cex"] + "\n", "not one full commit hash"},
+		{"no line ending", next, "not one full commit hash"},
+		{"a carriage return", next + "\r\n", "not one full commit hash"},
+		{"an older commit", f.commits["cex"] + "\n", "pins the distro commit " + f.commits["cex"]},
+		{"a commit off main", f.commits["off-main"] + "\n", "pins the distro commit " + f.commits["off-main"]},
+	} {
+		f.sitePin = tc.pin
+		f.siteCommit(tc.name, f.trusted)
+		c := push("next", tc.name)
+		res, err := f.promote(c, "worker", nil, f.siteFlags()...)
+		f.refused(res, err, c, gateSitePin, tc.says)
+		if failed := err.(refusedError); len(failed) != 1 {
+			t.Errorf("%s: refused by %v, want site-pin alone", tc.name, failed)
+		}
+	}
+
+	// A pin to a commit that is not on main is still no way to run it.
+	f.sitePin = f.commits["off-main"] + "\n"
+	f.siteCommit("pins-off-main", f.trusted)
+	c := f.pushWith("off-main", pushOpts{site: "pins-off-main"})
+	res, err := f.promote(c, "worker", nil, f.siteFlags()...)
+	f.refused(res, err, c, gateOnMain, "not reachable")
+
+	f.sitePin = next + "\n"
+	f.siteCommit("moved", f.trusted)
+	if res, err := f.promote(push("next", "moved"), "worker", nil, f.siteFlags()...); err != nil || !res.Promoted || res.AlreadyPromoted {
+		t.Fatalf("the pin moved: %v %+v", err, res)
+	}
+
+	// The pin cannot go back past the last promoted.
+	f.sitePin = f.commits["cex"] + "\n"
+	f.siteCommit("back", f.trusted)
+	c = push("cex", "back")
+	res, err = f.promote(c, "worker", nil, f.siteFlags()...)
+	f.refused(res, err, c, gateNewer, "is not newer than")
 }
 
 func TestSubstitution(t *testing.T) {

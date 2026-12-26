@@ -419,7 +419,8 @@ are promote's flags, `--source` and `--registry`, which the worker sets, and
 a candidate that names others is refused. For a cluster that renders with a
 site directory, the site's repository and the worker's clone of it are
 promote's flags too, `--site-source` and `--site`: the site commit must be
-signed and on the site's `main`, and the render may differ from the committed
+signed and on the site's `main` and must pin the distro commit in its
+`distro.commit`, and the render may differ from the committed
 render only at its example values, by values the site's files hold
 ([`render-worker.md`](render-worker.md), The site).
 

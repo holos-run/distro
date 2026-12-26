@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 )
 
 // The tests of a target that renders with a site directory. The site's
@@ -76,6 +78,19 @@ func TestHookSite(t *testing.T) {
 	}
 }
 
+// TestHookNoCluster: a push to the distro asks for nothing where every cluster
+// renders with a site.
+func TestHookNoCluster(t *testing.T) {
+	e := newHookEnv()
+	e.h.Repos[0].Clusters = nil
+	if code := e.sendSigned(hookSecret, "push", "d1", pushOf(mainRef, commitB)); code != http.StatusOK || len(e.signals) != 0 {
+		t.Errorf("the distro's push: %d, signals %+v", code, e.signals)
+	}
+	if code := e.sendSigned(siteSecret, "push", "s1", sitePush(commitB)); code != http.StatusAccepted || len(e.signals) != 1 {
+		t.Errorf("the site's push: %d, signals %+v", code, e.signals)
+	}
+}
+
 // TestHookSiteSecretUnreadable: a site's secret that cannot be read does
 // not stop the distro's pushes.
 func TestHookSiteSecretUnreadable(t *testing.T) {
@@ -108,13 +123,16 @@ func TestHookRepos(t *testing.T) {
 		return `[{"repository":"` + repo + `","secretFile":"` + filepath.Join(dir, file) + `","clusters":[` + clusters + `]}]`
 	}
 	repos, err := hookRepos(env(site("holos-run/garage-site", "site", `"marina"`)))
-	if err != nil || len(repos) != 2 || repos[1].Repository != "holos-run/garage-site" || strings.Join(repos[1].Clusters, ",") != "marina" || strings.Join(repos[0].Clusters, ",") != "marina,shipyard" {
+	if err != nil || len(repos) != 2 || repos[1].Repository != "holos-run/garage-site" || strings.Join(repos[1].Clusters, ",") != "marina" || strings.Join(repos[0].Clusters, ",") != "shipyard" {
 		t.Fatalf("%v %+v", err, repos)
 	}
 	if s, _ := repos[1].Secret(); string(s) != "site-secret" {
 		t.Errorf("the site's secret: %q", s)
 	}
-	if repos, err := hookRepos(env("")); err != nil || len(repos) != 1 {
+	if repos, err := hookRepos(env(site("holos-run/garage-site", "site", `"marina","shipyard"`))); err != nil || len(repos[0].Clusters) != 0 {
+		t.Errorf("every cluster renders with the site: %v %+v", err, repos)
+	}
+	if repos, err := hookRepos(env("")); err != nil || len(repos) != 1 || len(repos[0].Clusters) != 2 {
 		t.Errorf("no sites: %v %+v", err, repos)
 	}
 	// A site's secret may come later; the distro's may not.
@@ -178,12 +196,14 @@ func TestSiteHeads(t *testing.T) {
 	}
 }
 
-// TestSitePair: a request for a pair renders it, and one for a distro
-// commit alone renders it with the site's head.
+// TestSitePair: a request for a pair renders it, and one for a site commit
+// alone renders it with the distro commit it pins.
 func TestSitePair(t *testing.T) {
 	e := newEnv(t, passed)
-	e.site = siteS2
-	e.signal(time.Minute, commitB)
+	e.head = commitB
+	e.RegisterDelayedCallback(func() {
+		e.SignalWorkflow(SignalName, Request{Cluster: "marina", Site: siteS2})
+	}, time.Minute)
 	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA, Site: siteS1})
 	if err := e.GetWorkflowError(); err != nil {
 		t.Fatal(err)
@@ -191,8 +211,53 @@ func TestSitePair(t *testing.T) {
 	if got, want := strings.Join(e.rendered, ","), commitA+"+"+siteS1+","+commitB+"+"+siteS2; got != want {
 		t.Errorf("rendered %s, want %s", got, want)
 	}
-	if err := (Request{Cluster: "marina", Site: siteS1}).validate(); err == nil {
-		t.Error("a site commit with no distro commit accepted")
+}
+
+// TestSiteRefused: a site commit that ResolveHeads refuses is named in the
+// result, where the runbook looks for it.
+func TestSiteRefused(t *testing.T) {
+	e := newEnv(t, passed)
+	e.OnActivity(ResolveHeadsActivity, mock.Anything, mock.Anything).Return(Heads{}, temporal.NewNonRetryableApplicationError("holds no pin", ErrBadCandidate, nil))
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Site: siteS1})
+	var app *temporal.ApplicationError
+	if err := e.GetWorkflowError(); !errors.As(err, &app) {
+		t.Fatalf("err = %v", err)
+	}
+	var s Summary
+	if err := app.Details(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Attempts) != 1 || s.Attempts[0].Site != siteS1 || !strings.Contains(s.Attempts[0].Error, "holds no pin") || len(e.rendered) != 0 {
+		t.Errorf("attempts %+v, rendered %v", s.Attempts, e.rendered)
+	}
+}
+
+// TestSiteOrder: requests that arrive while a render runs collapse to the
+// newest site commit, whatever distro commits they name. A run that started
+// before the pin keeps the order it began with, of the distro commits.
+func TestSiteOrder(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		e := newEnv(t, passed)
+		if old {
+			for _, v := range []string{siteVersion, settleVersion} {
+				e.OnGetVersion(v, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.Version(1))
+			}
+			e.OnGetVersion(pinVersion, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
+		}
+		for i, r := range []Request{{Cluster: "marina", Commit: commitA, Site: siteS2}, {Cluster: "marina", Commit: commitB, Site: siteS1}} {
+			e.RegisterDelayedCallback(func() { e.SignalWorkflow(SignalName, r) }, time.Duration(i+1)*time.Minute)
+		}
+		e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA, Site: siteS1})
+		if err := e.GetWorkflowError(); err != nil {
+			t.Fatal(err)
+		}
+		want := commitA + "+" + siteS1 + "," + commitA + "+" + siteS2
+		if old {
+			want = commitA + "+" + siteS1 + "," + commitB + "+" + siteS1
+		}
+		if got := strings.Join(e.rendered, ","); got != want {
+			t.Errorf("before the pin %v: rendered %s, want %s", old, got, want)
+		}
 	}
 }
 
@@ -203,9 +268,6 @@ func TestMovedPastSite(t *testing.T) {
 	}
 	if !movedPast(Heads{Commit: commitB, Site: siteS2}, st) {
 		t.Error("the site moved: not moved")
-	}
-	if !movedPast(Heads{Commit: commitC, Site: siteS1}, st) {
-		t.Error("main moved: not moved")
 	}
 	res, signals := runPollHeads(t, Heads{Commit: commitB, Site: siteS2}, st)
 	if !res.Signalled || len(signals) != 1 || res.Site != siteS2 {
@@ -245,27 +307,104 @@ func siteActivities(t *testing.T, f *siteRun, j *fakeJobs) *Activities {
 }
 
 func TestResolveHeads(t *testing.T) {
-	f := &siteRun{remote: map[string]string{"https://example.invalid/distro": commitB, siteURL: siteS1}}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	// The site is a repository on disk, whose main is s1, s2, s3 and s4.
+	src := t.TempDir()
+	gitIn(t, src, "init", "-q", "-b", "main")
+	gitIn(t, src, "config", "uploadpack.allowReachableSHA1InWant", "true")
+	pin := func(data string) string {
+		os.WriteFile(filepath.Join(src, sitePinFile), []byte(data), 0o644)
+		gitIn(t, src, "add", "-A")
+		gitIn(t, src, "commit", "-q", "-m", "pin")
+		return gitIn(t, src, "rev-parse", "HEAD")
+	}
+	s1 := pin(commitA + "\n")
+	branch := pin("main\n")
+	noLine := pin(commitB)
+	gitIn(t, src, "rm", "-q", sitePinFile)
+	gitIn(t, src, "commit", "-q", "-m", "no pin")
+	none := gitIn(t, src, "rev-parse", "HEAD")
+	head := pin(commitB + "\n")
+
+	f := &siteRun{remote: map[string]string{"https://example.invalid/distro": commitC}}
 	a := siteActivities(t, f, &fakeJobs{})
+	a.Sites["marina"], a.Run = src, gitOr{f}
 	ctx := context.Background()
 	for _, tc := range []struct {
 		req  Request
 		want Heads
 	}{
-		{Request{Cluster: "marina"}, Heads{Commit: commitB, Site: siteS1}},
-		{Request{Cluster: "marina", Commit: commitA}, Heads{Commit: commitA, Site: siteS1}},
+		{Request{Cluster: "marina"}, Heads{Commit: commitB, Site: head}},
+		{Request{Cluster: "marina", Commit: commitB}, Heads{Commit: commitB, Site: head}},
+		{Request{Cluster: "marina", Site: s1}, Heads{Commit: commitA, Site: s1}},
 		{Request{Cluster: "marina", Commit: commitA, Site: siteS2}, Heads{Commit: commitA, Site: siteS2}},
-		{Request{Cluster: "shipyard"}, Heads{Commit: commitB}},
+		{Request{Cluster: "shipyard"}, Heads{Commit: commitC}},
+		{Request{Cluster: "shipyard", Commit: commitA}, Heads{Commit: commitA}},
 	} {
 		if got, err := a.ResolveHeads(ctx, tc.req); err != nil || got != tc.want {
 			t.Errorf("%+v: %+v %v, want %+v", tc.req, got, err, tc.want)
 		}
 	}
-	if env := f.envs["git ls-remote "+siteURL+" refs/heads/main"]; !strings.Contains(strings.Join(env, " "), "GIT_SSH_COMMAND") {
-		t.Errorf("the site's ls-remote ran with %v", env)
+	for name, tc := range map[string]struct {
+		req  Request
+		says string
+	}{
+		"a commit the head does not pin": {Request{Cluster: "marina", Commit: commitA}, "not " + commitA},
+		"no pin":                         {Request{Cluster: "marina", Site: none}, "holds no " + sitePinFile},
+		"a branch pinned":                {Request{Cluster: "marina", Site: branch}, "not one full commit hash"},
+		"no line ending":                 {Request{Cluster: "marina", Site: noLine}, "not one full commit hash"},
+	} {
+		_, err := a.ResolveHeads(ctx, tc.req)
+		var app *temporal.ApplicationError
+		if !errors.As(err, &app) || app.Type() != ErrBadCandidate || !app.NonRetryable() || !strings.Contains(app.Error(), tc.says) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := a.ResolveHeads(ctx, Request{Cluster: "marina", Site: siteS1}); err == nil {
+		t.Error("a site commit the site does not hold accepted")
 	}
 	if _, err := a.ResolveHeads(ctx, Request{Cluster: "shipyard", Commit: commitA, Site: siteS1}); err == nil {
 		t.Error("a site commit for a target with no site accepted")
+	}
+}
+
+// gitOr runs git for the site's repository on disk, and anything else with
+// next.
+type gitOr struct{ next runner }
+
+func (g gitOr) run(ctx context.Context, dir string, env []string, stdin []byte, name string, args ...string) ([]byte, error) {
+	if name == "git" && args[0] != "ls-remote" {
+		if !strings.Contains(strings.Join(env, " "), "GIT_SSH_COMMAND") {
+			return nil, errors.New("git reads the site without its key")
+		}
+		return execRunner{}.run(ctx, dir, env, stdin, name, args...)
+	}
+	return g.next.run(ctx, dir, env, stdin, name, args...)
+}
+
+// TestNewestHeads: a target with a site is ordered by its site commits, and one
+// with none by the distro's.
+func TestNewestHeads(t *testing.T) {
+	f := &siteRun{fakeRun: fakeRun{main: siteS2 + "\n" + commitB + "\n" + siteS1 + "\n" + commitA + "\n"}}
+	a := siteActivities(t, f, &fakeJobs{})
+	off := strings.Repeat("d", 40)
+	for _, tc := range []struct {
+		cluster string
+		asked   []Heads
+		want    Heads
+	}{
+		{"marina", []Heads{{Commit: commitA, Site: siteS2}, {Commit: commitB, Site: siteS1}}, Heads{Commit: commitA, Site: siteS2}},
+		{"marina", []Heads{{Site: siteS2}, {Commit: commitB, Site: siteS2}, {Site: siteS1}}, Heads{Commit: commitB, Site: siteS2}},
+		{"marina", []Heads{{Site: siteS2}, {Commit: commitA}, {Site: siteS1}}, Heads{Site: siteS2}},
+		{"marina", []Heads{{Commit: commitB}, {Commit: commitA}}, Heads{Commit: commitA}},
+		{"marina", []Heads{{Site: siteS1}, {Site: off}}, Heads{Site: siteS1}},
+		{"shipyard", []Heads{{Commit: commitB}, {Commit: commitA}}, Heads{Commit: commitB}},
+	} {
+		if got, err := a.NewestHeads(context.Background(), tc.cluster, tc.asked); err != nil || got != tc.want {
+			t.Errorf("%s %+v: %+v, %v; want %+v", tc.cluster, tc.asked, got, err, tc.want)
+		}
 	}
 }
 

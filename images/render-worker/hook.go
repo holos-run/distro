@@ -31,12 +31,14 @@ import (
 // payload's repository.full_name must then name it, or the push is ignored.
 // It ignores every event but a push to that repository's main, drops a
 // delivery it has already handled, and asks each target cluster of that
-// repository, every target for the distro and each target that renders with
-// the site for a site, for the heads: its workflow, promote-<cluster>, with
-// signal-with-start, as render-worker start does.
+// repository, each target that renders with no site for the distro and each
+// target that renders with the site for a site, for the heads: its workflow, promote-<cluster>, with
+// signal-with-start, as render-worker start does. A target that renders with
+// a site renders the distro commit the site pins, so a push to the distro
+// changes nothing for it and asks for nothing.
 //
 // It signals for the heads, never the commit the payload names: the workflow
-// resolves main, and the site's main, with git ls-remote when it gets to the
+// resolves main, or the site's main and its pin, when it gets to the
 // request, a request for the heads wins its coalescing, and promote checks
 // the commits it renders whatever asked for them. So a payload cannot steer
 // a render to any commit but the heads; the payload's repository and after
@@ -314,6 +316,12 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: why})
 		return
 	}
+	if len(repo.Clusters) == 0 {
+		why := "no cluster renders " + repo.Repository + "'s main: each renders the commit its site pins"
+		h.Log.Info("ignored", "delivery", delivery, "repository", repo.Repository, "after", p.After, "why", why)
+		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: why})
+		return
+	}
 	// The signed body's ref and after, beside the delivery's id: a replay
 	// of a signed push under a new id, or a second push of the head already
 	// asked for, starts nothing.
@@ -384,7 +392,7 @@ func secretReader(file string) func() ([]byte, error) {
 }
 
 // hookRepos reads the repositories from the environment: the distro, with
-// every cluster, then each site with its own.
+// every cluster that renders with no site, then each site with its own.
 func hookRepos(getenv func(string) string) ([]HookRepo, error) {
 	secretFile := getenv("RENDER_HOOK_SECRET_FILE")
 	repository := getenv("RENDER_HOOK_REPOSITORY")
@@ -395,7 +403,7 @@ func hookRepos(getenv func(string) string) ([]HookRepo, error) {
 	if secretFile == "" || repository == "" || len(clusters) == 0 {
 		return nil, errors.New("RENDER_HOOK_SECRET_FILE, RENDER_HOOK_REPOSITORY and RENDER_HOOK_CLUSTERS must be set")
 	}
-	repos := []HookRepo{{Repository: repository, Secret: secretReader(secretFile), Clusters: clusters}}
+	repos := []HookRepo{{Repository: repository, Secret: secretReader(secretFile), Clusters: slices.Clone(clusters)}}
 	files := map[string]bool{secretFile: true}
 	if v := getenv("RENDER_HOOK_SITES"); v != "" {
 		var sites []hookSite
@@ -427,6 +435,7 @@ func hookRepos(getenv func(string) string) ([]HookRepo, error) {
 					return nil, fmt.Errorf("RENDER_HOOK_SITES: %s is not one of RENDER_HOOK_CLUSTERS", c)
 				}
 			}
+			repos[0].Clusters = slices.DeleteFunc(repos[0].Clusters, func(c string) bool { return slices.Contains(s.Clusters, c) })
 			repos = append(repos, HookRepo{Repository: s.Repository, Secret: secretReader(s.SecretFile), Clusters: s.Clusters})
 		}
 	}

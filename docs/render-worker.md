@@ -9,7 +9,8 @@ This runbook is for a platform owner. It says what the render worker on
 shipyard runs, how to start a render and promotion of a cluster by hand, how
 to read what it did, and what to do when a promotion is refused. It is part
 of the Attested_Promotion planning project: the worker renders a target
-cluster at a commit on `main` into two artifacts in the target's
+cluster at a commit on `main`, or, for a cluster that renders with a site
+directory, at the commit on `main` the site pins, into two artifacts in the target's
 `candidates` organization (`cmd/render --cluster`), and promotes them, with
 their attestations, to `trusted` (`cmd/promote`).
 [`promotion-registry.md`](promotion-registry.md) says what the two
@@ -25,7 +26,8 @@ The `render-worker` component renders it on shipyard
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
 of `holos/pins/shipyard.cue`. The source is
 [`images/render-worker`](../images/render-worker). Its targets,
-`RenderWorker.targets`, are marina, treasury, ate1 and shipyard itself: the
+`RenderWorker.targets` in `holos/render-targets.cue`, are marina, treasury,
+ate1 and shipyard itself: the
 worker renders and promotes the cluster it runs on, whose Kargo then
 promotes the worker like every other component
 ([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
@@ -117,10 +119,14 @@ is not Ready, which holds up shipyard's promotion, though the worker runs.
 
 ### The site
 
-A target in `RenderWorker.sites` renders with a site directory
-([`sites.md`](sites.md)), a private repository: marina, shipyard,
+A target in `RenderWorker.sites` (`holos/render-targets.cue`) renders with a
+site directory ([`sites.md`](sites.md)), a private repository: marina, shipyard,
 treasury and ate1, with the garage's, holos-run/garage-site. Its render is
-of a pair, a distro commit and a site commit, and its tag, its candidate
+of a pair, a site commit and the distro commit that site commit pins in its
+file `distro.commit` ([The distro commit a site
+pins](sites.md#the-distro-commit-a-site-pins)). A push to the distro alone
+renders nothing for such a target: it takes a distro commit when the site
+moves its pin. Its tag, its candidate
 and its attestation name both (`cmd/render`, Two artifacts; `cmd/promote`,
 The attestation). The site sets marina's, shipyard's, treasury's and
 ate1's own addresses, which the committed render holds only as example
@@ -159,15 +165,16 @@ pass every gate and break the cluster.
   ls-remote`. It reads the key for each step that reads the site, so it
   starts, and serves every target with no site, before a platform owner
   made the key; until then a site target's steps fail and name the missing
-  credential. `check-source` checks the site commit before any render, and
-  `promote` checks it again with the render (`site-signed-commit`,
-  `site-on-main`), with `--site-source` and `--site` from the worker's
+  credential. `check-source` checks the site commit and its pin before any
+  render, and `promote` checks them again with the render
+  (`site-signed-commit`, `site-on-main`, `site-pin`), with `--site-source` and `--site` from the worker's
   configuration, never the candidate's.
 - **What promote checks.** The site commit is signed by a key in
   `holos/signing-keys/` at the distro's `main`, the keys a distro commit is
   checked with, GitHub's web-flow key among them, so a merge in GitHub's UI
-  of the site passes; and it is on the first-parent line of the site's
-  `main`. The `committed-render` gate checks the render against the committed
+  of the site passes; it is on the first-parent line of the site's `main`;
+  and its `distro.commit` names the pair's distro commit, and no other. The
+  `committed-render` gate checks the render against the committed
   render at the distro commit, which holds the module's example values: a
   file may differ only where the committed file holds an example value, each
   example value stands for one value in every file of both artifacts, and
@@ -334,22 +341,25 @@ activity), so an older commit requested later never replaces a newer one.
 A request for the commit it just rendered is dropped. After 20 commits in
 one run it continues as new.
 
-For a target with a site, each request is of a pair. A request for the
-heads, from the hook, the poll or a start with no commit, is for `main`'s
-head and the site's `main`'s head, both read with `git ls-remote` when the
-workflow gets to it (`ResolveHeads`), and wins the coalescing as a request
-for `main`'s head does. A request that names a distro commit alone renders
-it with the site's head as it is then. A pair that resolves to the pair it
-just rendered is dropped, so a push to either repository renders once, and
-a push to the site alone renders the same distro commit with the new site
-commit.
+For a target with a site, each request is of a pair, a site commit and the
+distro commit it pins. A request for the heads, from the hook, the poll or a
+start with no commit, is for the site's `main`'s head and its pin, both read
+when the workflow gets to it (`ResolveHeads` fetches that one commit and reads
+its `distro.commit`), and wins the coalescing as a request for `main`'s head
+does. Otherwise the newest of the requested site commits on the site's
+`main`'s first-parent line wins (`NewestHeads`). A request that names a distro
+commit alone is refused, before anything renders, where the site's head pins
+another. A pair that resolves to the pair it just rendered is dropped. A push
+to the site that leaves the pin alone renders the same distro commit with the
+new site commit, and a push to the distro renders nothing.
 
 A request for the heads waits 20 seconds (`settleWait` in
 `images/render-worker/workflow.go`) before the workflow reads them, and takes
-in every request that arrives meanwhile. So when one change spans the distro
-and a site, merge both pull requests within a few seconds of each other: each
-cluster then renders and promotes both commits once. A second merge after the
-wait is a render of its own. Every promotion pays the wait, but for a start
+in every request that arrives meanwhile, so two pushes a few seconds apart are
+one render. When one change spans the distro and a site, merge the distro's
+half first, which renders nothing for a cluster of the site, and then the
+site's half, with its pin at that merge: each cluster then renders and
+promotes both commits once. Every promotion pays the wait, but for a start
 that names a commit, which does not wait.
 
 It ends when no request is left. It completes if the last commit was
@@ -361,8 +371,8 @@ Its result, or the failure's details, lists every commit it tried.
 
 | Step | Timeout | Retries | Not retried |
 | --- | --- | --- | --- |
-| `ResolveMain`, `ResolveHeads` | 1 minute | 5 attempts, from 10 s, doubling | |
-| `Newest` | 20 minutes, heartbeat 2 minutes | 5 attempts, from 10 s, doubling | |
+| `ResolveMain`, `ResolveHeads` | 1 minute | 5 attempts, from 10 s, doubling | `BadCandidate` (a site commit with no pin, or not the pin asked for) |
+| `Newest`, `NewestHeads` | 20 minutes, heartbeat 2 minutes | 5 attempts, from 10 s, doubling | |
 | `Render` | 45 minutes, heartbeat 2 minutes; the Job's own deadline is 40 minutes | 3 attempts, from 30 s, doubling | `SourceRefused` (check-source refused the commit), `UnknownCluster` (no token or registry for the cluster), `BadCandidate` (output that is not `cmd/render`'s, or of another commit) |
 | `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`), or when GitHub's rate limit is all that refused it (`RateLimited`), from when the limit resets | the same; and any other refusal, which is a result |
 
@@ -439,17 +449,18 @@ Secret `render-hook-site` (`RenderWorker.hook.sites`).
 - answers 200 `ignored` to a push to `main` whose repository, `ref` and
   `after` it already acted on under another delivery ID, or whose `after` is
   the head it last asked for of that repository;
-- answers 202 to a push to the distro's `main` once it signalled each
-  target, which `RENDER_HOOK_CLUSTERS` lists (`RenderWorker.targets`), and
-  to a push to the site's `main` once it signalled each target that renders
-  with the site (`RENDER_HOOK_SITES`).
+- answers 202 to a push to the site's `main` once it signalled each target
+  that renders with the site (`RENDER_HOOK_SITES`), and to a push to the
+  distro's `main` once it signalled each target that renders with no site, the
+  rest of `RENDER_HOOK_CLUSTERS` (`RenderWorker.targets`). With no such
+  target, as today, it answers a push to the distro 200 `ignored`.
 
 It asks for the heads, an empty commit, never for the payload's `after`,
 which it uses only to log and to drop a repeat. It reads nothing else of a
-payload: no commit message goes anywhere. The workflow resolves `main` with `git
-ls-remote` when it gets to the request, a request for `main`'s head wins its
-coalescing, and `promote` checks whatever commit it renders. So a payload
-cannot steer a render to any commit but `main`'s head.
+payload: no commit message goes anywhere. The workflow resolves `main`, or the
+site's `main` and its pin, when it gets to the request, a request for the heads
+wins its coalescing, and `promote` checks whatever commit it renders. So a
+payload cannot steer a render to any commit but the head, or the head's pin.
 
 Its namespace holds only the hook, its webhook secret and its Temporal
 token, apart from the worker's key and robots. Its Temporal client is its
@@ -492,8 +503,9 @@ a minute or two, and deliveries refused meanwhile can be redelivered.
 When it starts, the promote worker creates, or updates, a schedule per
 target, `poll-main-<cluster>`, every `RENDER_WORKER_POLL_INTERVAL` (5
 minutes by default), with overlapping polls skipped. Each poll runs
-`PollMain` on the `promote` queue: `ResolveHeads`, `main`'s head and, for a
-target with a site, the site's `main`'s head, then `LastRendered`, which
+`PollMain` on the `promote` queue: `ResolveHeads`, `main`'s head or, for a
+target with a site, the site's `main`'s head and its pin, then `LastRendered`,
+which
 describes the latest run of `promote-<cluster>` and reads, from a closed
 run's result or its failure's details, the commit, and the site commit, it
 tried last. It signals for the heads (`SignalPromote`) when no run is kept,
@@ -501,7 +513,7 @@ when a run is running, which coalesces as any request does, or when the
 heads are not the pair the closed run tried last, so a push to the site
 with its webhook disabled is rendered within one interval too. So a missed delivery is picked up
 within one interval, an idle cluster starts no render Job, and a head that
-was refused or failed is not tried again every interval: a new commit on
+was refused or failed is not tried again every interval: a new commit on that
 `main` or a start by hand tries again.
 
 To pause it, `temporal schedule toggle --pause -s poll-main-<cluster>` with
@@ -515,35 +527,38 @@ promote worker. As a platform owner:
 
 ```sh
 export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
-commit=$(git ls-remote https://github.com/holos-run/distro refs/heads/main | cut -f1)
 kubectl -n seabank-render exec deploy/render-worker-promote -- \
-  render-worker start --cluster marina --commit $commit --wait
+  render-worker start --cluster marina --wait
 ```
 
 It prints `workflow promote-marina, run <run id>` to stderr, then the
 summary as JSON, and exits 1 if the last commit was refused or failed.
-Without `--wait` it returns once the request is in. Without `--commit` it
-renders `main`'s head, and for a target with a site the site's head with it.
-`--site-commit <sha>`, with `--commit`, names the site commit of the pair;
-without it the site's head is taken when the workflow gets to the request. A start while the cluster's workflow runs joins it,
-and `--wait` then waits for that run.
+Without `--wait` it returns once the request is in. For a target with a site
+it renders the site's head and the distro commit that head pins, and
+`--site-commit <sha>` names another commit of the site, rendered with the
+distro commit that one pins. For a target with no site it renders `main`'s
+head, and `--commit <sha>` names another commit of the distro. `--commit` for a
+target with a site only says which pin you expect: with any other it is
+refused. A start while the cluster's workflow runs joins it, and `--wait` then
+waits for that run.
 
 So the exit status and the run's state speak for the run, not for your
 commit. If a poll's or a hook's signal joins the run after your commit is
 refused at a gate, the run goes on to their commit, and can end `Completed`
 with exit status 0 while your commit was refused. The refusal then shows
-only in the summary's `attempts[]`: read the entry whose `commit` is yours,
-its `promoted`, `failedGates` and `error`, and do not take exit 0 as a
-promotion:
+only in the summary's `attempts[]`: read the entry whose `site`, or `commit`
+for a target with no site, is yours, its `promoted`, `failedGates` and
+`error`, and do not take exit 0 as a promotion:
 
 ```sh
+site_commit=$(gh api repos/holos-run/garage-site/commits/main --jq .sha)
 kubectl -n seabank-render exec deploy/render-worker-promote -- \
-  render-worker start --cluster marina --commit $commit --wait |
-  jq --arg c $commit '.attempts[] | select(.commit == $c)'
+  render-worker start --cluster marina --site-commit $site_commit --wait |
+  jq --arg s $site_commit '.attempts[] | select(.site == $s)'
 ```
 
-The commit must be a full hash on `main`'s first-parent line: a merge or a
-direct push that was `main`'s head.
+A commit must be a full hash on the first-parent line of its repository's
+`main`: a merge or a direct push that was `main`'s head.
 
 ## Reading what it did
 
@@ -590,7 +605,8 @@ has closed, whatever its end. What fixes each gate:
 | `committed-render` | A file of the candidates is not the committed render of the cluster at the commit: the render lied, or the committed `holos/deploy/` is not what the CUE renders. Find out which before anything else; the detail names the files. For a site render, a file may differ only at the committed file's example values, by values the site's files hold: a site value written in another form, such as base64 or a hash of it, or a site value missing from `network.json`, `clusters/` and `cue/`, is refused, and the detail names the file and the line, or counts the values, never one. |
 | `signed-commit`, `on-main` | The commit is not one Argo CD would sync. Promote a later commit on `main`. |
 | `site-signed-commit`, `site-on-main` | The site commit is not signed by a key in `holos/signing-keys/` at the distro's `main`, or is not on the first-parent line of the site's `main`. Push a signed commit to the site's `main`. |
-| `newer-than-last-promoted` | The commit, or the site commit, is not newer than what `trusted` holds, or a render with no site follows one with a site. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
+| `site-pin` | The site commit's `distro.commit` is missing, is not one full hash on a line of its own, or names another distro commit than the pair's. Correct the file on the site's `main`. |
+| `newer-than-last-promoted` | The commit, or the site commit, is not newer than what `trusted` holds, or a render with no site follows one with a site. A site's pin that goes back is refused here: to undo a distro change, revert it on the distro's `main` and pin the revert. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
 | `trusted-tag` | The tag in `trusted` names other artifacts. A tag is never moved: find out why before anything else. |
 | `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. A run that failed with `RateLimited` met GitHub's rate limit three times, and no pin is wrong: start it again after the time it names. |
 | `attestation` | The worker's key is not the committed `worker.pub`. Rotate as `promotion-registry.md` says. |
@@ -598,7 +614,9 @@ has closed, whatever its end. What fixes each gate:
 `SourceRefused` comes before any render: the commit is not signed by a key
 in `signing-keys/` at `main`, is not on `main`'s first-parent line, or
 `main`'s head is not signed; or the site commit is not signed by such a key
-or not on the site's `main`'s first-parent line. Promote a later commit on `main`.
+or not on the site's `main`'s first-parent line, or does not pin the pair's
+distro commit. Promote a later commit on `main`, or a site commit with a good
+pin.
 
 A failure before `promote` decided, such as a render that refused the tools,
 names the error. The render Job's pod log has the rest while the Job lasts:
@@ -610,7 +628,8 @@ move `pins.renderWorker` first.
 Bump `images/render-worker/VERSION`, merge, dispatch Publish images with
 `render_worker_version`, and set `pins.renderWorker` in
 `holos/pins/shipyard.cue` to the version and the digest the run's summary
-lists. A workflow that runs during the rollout replays on the new worker; a
+lists. shipyard renders with a site, so that merge deploys when the site's
+`distro.commit` moves to it. A workflow that runs during the rollout replays on the new worker; a
 change to the workflow's code that is not deterministic for a run in flight
 needs the run to finish first.
 
@@ -620,7 +639,16 @@ container, the key, the host keys and the egress on 22, back until
 a merge of the CUE before the pin moves changes nothing on shipyard. The
 workflow marks its site code with a version (`site-heads`), so a run that
 started on an older worker replays on the code it ran. The wait before the
-heads are read has a version of its own (`settle-heads`), for the same reason.
+heads are read has a version of its own (`settle-heads`), and so has the order
+of a site's requests by its commits (`site-pins-commit`), for the same reason.
+
+An image before 0.5.0 knows no pin: it renders the site's head with the
+distro's `main`'s head, and its `promote` has no `site-pin` gate. So the change
+to 0.5.0 took two steps. The old worker promoted the commit that pinned the new
+one, which was `main`'s head and which the site did not yet pin, and the site
+then moved its pin to that commit or a later one: with an older pin the new
+worker's pair is behind the floor, and is refused. The same holds in a rollback
+to an older image, which renders `main`'s head again.
 
 The new worker updates each `poll-main-<cluster>` schedule when it starts,
 to its interval and action, so a change to either reaches the schedule with

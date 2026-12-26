@@ -285,10 +285,18 @@ func (a *Activities) lsRemote(ctx context.Context, url string, env []string) (st
 	return f[0], nil
 }
 
-// ResolveHeads is what a request renders: its distro commit, or main's head
-// now with none, and, for a target with a site, its site commit, or the
-// site's main's head now with none. A site commit for a target with no site
-// is refused.
+// sitePinFile is the file at a site's root that names the one distro commit
+// the site renders with: its full hash on a line of its own. promote reads it
+// again, from the checked site commit, and refuses a pair of any other
+// distro commit (cmd/promote/sitepin.go).
+const sitePinFile = "distro.commit"
+
+// ResolveHeads is what a request renders. For a target with no site, that is
+// its distro commit, or main's head now with none, and a site commit is
+// refused. For a target with a site, it is the site commit, or the site's
+// main's head now with none, and the distro commit that site commit pins. A
+// request that names a distro commit alone is refused where the site's head
+// pins another; one that names both is checked by promote check-source.
 func (a *Activities) ResolveHeads(ctx context.Context, req Request) (Heads, error) {
 	h := Heads{Commit: req.Commit, Site: req.Site}
 	if err := req.validate(); err != nil {
@@ -299,22 +307,73 @@ func (a *Activities) ResolveHeads(ctx context.Context, req Request) (Heads, erro
 		return h, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("cluster %s renders with no site directory, so a site commit means nothing for it", req.Cluster), ErrBadCandidate, nil)
 	}
-	var err error
-	if h.Commit == "" {
-		if h.Commit, err = a.ResolveMain(ctx); err != nil {
-			return h, err
-		}
+	if h.Commit != "" && (h.Site != "" || !ok) {
+		return h, nil
 	}
-	if ok && h.Site == "" {
-		env, err := a.SiteEnv()
-		if err != nil {
-			return h, err
-		}
-		if h.Site, err = a.lsRemote(ctx, site, env); err != nil {
-			return h, fmt.Errorf("the site's main: %w", err)
-		}
+	if !ok {
+		var err error
+		h.Commit, err = a.ResolveMain(ctx)
+		return h, err
 	}
-	return h, nil
+	pair, err := a.pinnedPair(ctx, site, h.Site)
+	if err != nil {
+		return h, err
+	}
+	if h.Commit != "" && h.Commit != pair.Commit {
+		return h, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("cluster %s renders the distro commit its site pins: %s at the site's head %s, not %s", req.Cluster, pair.Commit, pair.Site, h.Commit), ErrBadCandidate, nil)
+	}
+	return pair, nil
+}
+
+// pinnedPair is a site commit, or the head of the site's main now with none,
+// and the distro commit it pins. It fetches that one commit into a new
+// repository, so it neither waits for a turn at the worker's clones nor
+// disturbs them. Nothing of the commit is trusted yet: Render checks both
+// commits, and the pin again, before any code of either runs.
+func (a *Activities) pinnedPair(ctx context.Context, site, rev string) (Heads, error) {
+	env, err := a.SiteEnv()
+	if err != nil {
+		return Heads{}, err
+	}
+	dir, err := os.MkdirTemp("", "render-worker-pin-")
+	if err != nil {
+		return Heads{}, err
+	}
+	defer os.RemoveAll(dir)
+	git := func(args ...string) (string, error) {
+		out, err := a.Run.run(ctx, dir, append([]string{"GIT_TERMINAL_PROMPT=0"}, env...), nil, "git", args...)
+		return string(out), err
+	}
+	want := rev
+	if want == "" {
+		want = "refs/heads/main"
+	}
+	if _, err := git("init", "--quiet", "--bare"); err != nil {
+		return Heads{}, err
+	}
+	if _, err := git("fetch", "--quiet", "--no-tags", "--depth=1", site, want); err != nil {
+		return Heads{}, fmt.Errorf("fetching %s of the site: %w", want, err)
+	}
+	head, err := git("rev-parse", "FETCH_HEAD^{commit}")
+	if err != nil {
+		return Heads{}, err
+	}
+	got := strings.TrimSpace(head)
+	if !commitRE.MatchString(got) || rev != "" && got != rev {
+		return Heads{}, fmt.Errorf("fetched %q of the site, not %s", got, want)
+	}
+	pin, err := git("show", got+":"+sitePinFile)
+	if err != nil {
+		return Heads{}, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("the site commit %s holds no %s, which names the distro commit it renders with", got, sitePinFile), ErrBadCandidate, nil)
+	}
+	commit, ok := strings.CutSuffix(pin, "\n")
+	if !ok || !commitRE.MatchString(commit) {
+		return Heads{}, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("%s of the site commit %s is not one full commit hash on a line of its own", sitePinFile, got), ErrBadCandidate, nil)
+	}
+	return Heads{Commit: commit, Site: got}, nil
 }
 
 // siteClone is the worker's clone of the cluster's site, made if missing,
@@ -369,7 +428,8 @@ func (a *Activities) siteFor(cluster, siteCommit string) (string, error) {
 // Newest is the newest of commits on main's first-parent line: the one
 // nearest main's head. A commit not on it is older than every one that is,
 // so a request for it never replaces one for a commit on main; among
-// commits none of which is on it, the last.
+// commits none of which is on it, the last. Only a run that started before
+// NewestHeads asks for it.
 func (a *Activities) Newest(ctx context.Context, commits []string) (string, error) {
 	if len(commits) == 0 {
 		return "", temporal.NewNonRetryableApplicationError("no commits", ErrBadCandidate, nil)
@@ -385,7 +445,13 @@ func (a *Activities) Newest(ctx context.Context, commits []string) (string, erro
 	if err := a.sync(ctx); err != nil {
 		return "", err
 	}
-	out, err := a.git(ctx, "rev-list", "--first-parent", "refs/remotes/origin/main")
+	return a.newestIn(ctx, a.Clone, commits)
+}
+
+// newestIn is the newest of commits on the first-parent line of the main
+// fetched in the clone at dir, or the last of them when none is on it.
+func (a *Activities) newestIn(ctx context.Context, dir string, commits []string) (string, error) {
+	out, err := a.Run.run(ctx, dir, []string{"GIT_TERMINAL_PROMPT=0"}, nil, "git", "rev-list", "--first-parent", "refs/remotes/origin/main")
 	if err != nil {
 		return "", err
 	}
@@ -402,11 +468,61 @@ func (a *Activities) Newest(ctx context.Context, commits []string) (string, erro
 	return best, nil
 }
 
+// NewestHeads is the newest of the pairs asked for a cluster, and among
+// requests of one commit the last. A target with no site is ordered by the
+// distro commits, as Newest orders them. A target with a site is ordered by
+// the site commits, on the site's main's first-parent line, since a site
+// commit pins its distro commit; a request that names a distro commit alone
+// says only which pin it expects, so it counts only where no other request
+// names a site commit.
+func (a *Activities) NewestHeads(ctx context.Context, cluster string, asked []Heads) (Heads, error) {
+	if len(asked) == 0 {
+		return Heads{}, temporal.NewNonRetryableApplicationError("no commits", ErrBadCandidate, nil)
+	}
+	_, hasSite := a.Sites[cluster]
+	key := func(h Heads) string {
+		if hasSite {
+			return h.Site
+		}
+		return h.Commit
+	}
+	var commits []string
+	last := map[string]Heads{}
+	for _, h := range asked {
+		if key(h) == "" {
+			continue
+		}
+		commits = append(commits, key(h))
+		last[key(h)] = h
+	}
+	if len(commits) == 0 {
+		return asked[len(asked)-1], nil
+	}
+	stop := a.heartbeat(ctx)
+	defer stop()
+	done, err := a.turn.take(ctx)
+	if err != nil {
+		return Heads{}, err
+	}
+	defer done()
+	dir := a.Clone
+	if hasSite {
+		dir, err = a.siteClone(ctx, cluster)
+	} else {
+		err = a.sync(ctx)
+	}
+	if err != nil {
+		return Heads{}, err
+	}
+	newest, err := a.newestIn(ctx, dir, commits)
+	return last[newest], err
+}
+
 // checkSource runs promote check-source on the commit: main's head is the
 // source's now and signed, and the commit is signed by a key main commits
 // and on main's first-parent line; and, for a target with a site, the site
-// commit is signed by such a key and on the site's main's first-parent
-// line. A refusal by main-head alone means main moved between the fetch
+// commit is signed by such a key, on the site's main's first-parent line, and
+// pins the distro commit. A refusal by main-head alone means main moved between the fetch
 // and promote's ls-remote: it fetches again and checks once more, up to
 // three times.
 func (a *Activities) checkSource(ctx context.Context, req Request) error {

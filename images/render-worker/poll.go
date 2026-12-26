@@ -20,9 +20,9 @@ import (
 // PollInterval. PollMain reads main's head and the cluster's workflow,
 // and signals the workflow for main's head when main moved past the last
 // commit the workflow rendered, so a missed delivery is picked up within
-// one interval. For a target with a site, it reads both heads, the
-// distro's and the site's, and signals when either moved past the pair the
-// workflow rendered last.
+// one interval. For a target with a site, it reads the site's head and the
+// distro commit that head pins, and signals when that pair is not the one the
+// workflow rendered last: a push to the distro alone moves neither.
 const (
 	PollWorkflowName = "PollMain"
 
@@ -68,10 +68,10 @@ type PollResult struct {
 //   - a run is running: ask; the request coalesces, and the run drops a
 //     request for main's head that resolves to the commit it just rendered;
 //   - the run closed: ask only if the heads are not the pair it tried
-//     last, main's head and, for a target with a site, the site's head,
-//     whether that pair was promoted, already promoted, refused or failed.
+//     last, main's head or, for a target with a site, the site's head and
+//     the distro commit it pins, whether that pair was promoted, already promoted, refused or failed.
 //     A refused or failed pair is not tried again every interval: a new
-//     commit on either main, or a start by hand, tries again.
+//     commit on that main, or a start by hand, tries again.
 func movedPast(heads Heads, st PromoteState) bool {
 	switch {
 	case heads.Commit == "":

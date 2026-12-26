@@ -290,7 +290,7 @@ items:
 // a value a site would set.
 //
 // A cluster the render worker renders with a site directory
-// (RenderWorker.sites, holos/components/render-worker.cue), such as marina,
+// (RenderWorker.sites, holos/render-targets.cue), such as marina,
 // renders the module's example defaults for the values the site sets, so its
 // committed render holds example values by design. For such a cluster an
 // example value passes only where it is one of the cluster's example
@@ -301,7 +301,7 @@ items:
 // a site syncs its committed render, so an example default in its block
 // fails here.
 func TestCommittedRenderHasNoExample(t *testing.T) {
-	sites := workerSites(t, filepath.Join("..", "..", "holos", "components", "render-worker.cue"))
+	sites := workerSites(t, filepath.Join("..", "..", "holos", "render-targets.cue"))
 	defaults := moduleExamples(t, filepath.Join("..", "..", "holos", "clusters.cue"))
 	for cluster := range defaults {
 		if !sites[cluster] {
@@ -378,7 +378,7 @@ func TestExampleDefaultsLabeled(t *testing.T) {
 // carries the README.md that says so (components/argocd-apps), with the text
 // of cluster-readme.md, and that no other cluster's does.
 func TestExampleTreeNote(t *testing.T) {
-	sites := workerSites(t, filepath.Join("..", "..", "holos", "components", "render-worker.cue"))
+	sites := workerSites(t, filepath.Join("..", "..", "holos", "render-targets.cue"))
 	want, err := os.ReadFile(filepath.Join("..", "..", "holos", "components", "argocd-apps", "cluster-readme.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -406,8 +406,8 @@ func TestExampleTreeNote(t *testing.T) {
 
 // workerSites reads the clusters the render worker renders with a site
 // directory, the keys of RenderWorker.sites, each written as
-// sites: <cluster>: "ssh://...", from the file of the render worker's
-// component. It fails when it finds none, so a change of that form cannot
+// sites: <cluster>: "ssh://...", from the file of the garage's render
+// targets. It fails when it finds none, so a change of that form cannot
 // leave every cluster unexempted without notice, nor exempt one silently.
 func workerSites(t *testing.T, path string) map[string]bool {
 	t.Helper()

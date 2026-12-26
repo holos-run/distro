@@ -98,7 +98,7 @@ directory outside the distro, and example values in the distro
 ([`sites.md`](sites.md)). The garage's site directory is the private
 repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
-each target in `RenderWorker.sites` (`holos/components/render-worker.cue`)
+each target in `RenderWorker.sites` (`holos/render-targets.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
 name marina, shipyard, treasury and ate1, whose own values are example
 defaults in `holos/clusters.cue`. Every other garage cluster still renders
@@ -133,9 +133,11 @@ site_rev=$(git -C "$work/site" rev-parse origin/main)
 git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
 ```
 
-**The commit.** The worker renders with the site's `main` head, as it
-renders the distro's, so break-glass and a bootstrap do too: `$site_rev`
-above. A promotion's floor requires the site commit to descend from the
+**The commit.** The worker renders with the site's `main` head and the one
+distro commit that head names in its file `distro.commit`, so break-glass and
+a bootstrap do too: `$site_rev` above, and `$rev` in Break-glass, step 2.
+Never take the distro's `main` head for a cluster the site lists: promote
+refuses any commit but the pin (`site-pin`). A promotion's floor requires the site commit to descend from the
 last promoted's, which a head of `main` does. The tag of the `Freight` the
 cluster's `Stage` runs names the site commit it was rendered with, as its
 last field, the first 12 hex digits of its hash. To see whether the site
@@ -163,8 +165,8 @@ the first-parent line of the site's `main`. Break-glass, step 2, checks the
 site commit and the distro commit before anything renders, and before it
 reads the site's list of clusters, with the same gates the worker runs
 first, `promote check-source`, which reads the site's signature with a
-keyring of those keys alone (`signed-commit` and `site-signed-commit`), so
-no key of the laptop's own keyring is trusted. It runs the distro commit's
+keyring of those keys alone (`signed-commit` and `site-signed-commit`) and
+that the site commit pins the distro commit (`site-pin`), so no key of the laptop's own keyring is trusted. It runs the distro commit's
 own `cmd/promote`, so it trusts that commit's code (Break-glass, step 2).
 
 **`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
@@ -178,7 +180,10 @@ refused (`--cluster tidepool is not one of the site's clusters`). The steps pass
 Use it when the worker cannot promote a commit that `main` holds: shipyard,
 its Temporal or the worker is down, or the worker's key or tokens are
 broken. Merge the fix to `main` first, signed, as any change: the gates
-refuse a commit that is not on `main`'s first-parent line.
+refuse a commit that is not on `main`'s first-parent line. For a cluster the
+site lists, a fix in the distro also needs a signed commit on the site's `main`
+that moves `distro.commit` to it, with the site's own renders made again
+(`render/render-site` there).
 
 ### 1. Stop the worker, if it runs
 
@@ -203,10 +208,11 @@ The `wait` is for the pod to be gone, not only scaled: a pod that is
 stopping can still finish an activity. The last command prints `No
 resources found`.
 
-While it is stopped, a push to `main` still reaches the hook, which
-signals `promote-<cluster>`; the workflow waits in Temporal for a worker,
-and so do the polls. Nothing is lost: when the worker is back, it renders
-`main`'s head, and finds it already promoted if break-glass promoted it.
+While it is stopped, a push to the site's `main` still reaches the hook,
+which signals `promote-<cluster>`; the workflow waits in Temporal for a
+worker, and so do the polls. Nothing is lost: when the worker is back, it
+renders the site's head with the distro commit it pins, and finds the pair
+already promoted if break-glass promoted it.
 
 ### 2. Set up the shell
 
@@ -221,8 +227,13 @@ bash
 
 Work from a clean, full clone at the commit to promote, never a working
 copy with changes: `cmd/render` refuses a dirty or shallow checkout, and
-renders the commit checked out. `rev` is the commit to promote, `main`'s
-head, and `holos/tools.sh bin` puts `cue` on PATH for promote's pins gate:
+renders the commit checked out. Clone the site first, whole, at its `main`
+head, `site_rev` (Where the site is, above), whatever the cluster: it is
+private, so this needs read access to holos-run/garage-site. `rev` is the
+distro commit to promote, the one the site commit pins. Nothing of it runs
+before the block has found it on the first-parent line of the distro's `main`:
+GitHub also serves the commits of strangers' forks by hash. `holos/tools.sh
+bin` then puts `cue` on PATH for promote's pins gate:
 
 ```bash
 cluster=marina
@@ -235,28 +246,26 @@ unset HOLOS_SITE_DIR
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 chmod 700 "$work"
+gh repo clone holos-run/garage-site "$work/site"
+git -C "$work/site" fetch origin
+site_rev=$(git -C "$work/site" rev-parse origin/main)
+git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
+
 git clone https://github.com/holos-run/distro.git "$work/distro"
 cd "$work/distro"
-rev=$(git rev-parse origin/main)
+rev=$(git -C "$work/site" show "$site_rev:distro.commit")
+git rev-list --first-parent origin/main > "$work/main-line"
+grep -qxF -e "${rev:-none}" "$work/main-line" ||
+  { echo "the site's distro.commit is not on the distro's main: stop here" >&2; exit 1; }
 git -c advice.detachedHead=false checkout --detach "$rev"
 holos/tools.sh
 export PATH="$(holos/tools.sh bin):$PATH"
 ```
 
-Clone the site beside it, whole, at its `main` head, `site_rev` (Where the
-site is, above), whatever the cluster: it is private, so this needs read
-access to holos-run/garage-site:
-
-```bash
-gh repo clone holos-run/garage-site "$work/site"
-git -C "$work/site" fetch origin
-site_rev=$(git -C "$work/site" rev-parse origin/main)
-git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
-```
-
 Check both commits with the worker's first gates, `promote check-source`:
 each signed by a key of `holos/signing-keys/` at `main`, each on its
-`main`'s first-parent line. It always checks the site commit, whatever the
+`main`'s first-parent line, and the site commit pins the distro commit. It
+always checks the site commit, whatever the
 cluster, since the next block reads the site's list of clusters from that
 commit, and stops the shell unless every gate passed:
 
@@ -270,8 +279,8 @@ jq '{passed, gates: [.gates[] | {gate, passed}]}' "$work/check-source.json"
   { echo "check-source refused: stop here" >&2; exit 1; }
 ```
 
-It lists five gates, `main-head`, `signed-commit`, `on-main`,
-`site-signed-commit` and `site-on-main`, each `true`. `--site-source` is
+It lists six gates, `main-head`, `signed-commit`, `on-main`,
+`site-signed-commit`, `site-on-main` and `site-pin`, each `true`. `--site-source` is
 the URL the worker's configuration gives, which the attestation records,
 and promote reads nothing from it: it reads the site's history from the
 clone, and `--site-main` there is the head just fetched.
@@ -285,7 +294,8 @@ or off `main`, stops here; it does not protect against a malicious commit
 on `main`, which the signature on `main` is for.
 
 Then choose by the site's list, from the commit just checked: a cluster
-the site lists renders and promotes with the site, any other without. A
+the site lists renders and promotes with the site, any other without, at the
+distro's `main` head, which the block checks out and checks in its turn. A
 failure to read the list stops the shell, rather than falling back to no
 site:
 
@@ -299,6 +309,15 @@ render_site=() promote_site=()
 if [ "$listed" = true ]; then
   render_site=(--site-dir "$work/site")
   promote_site=("${site_flags[@]}")
+else
+  rev=$(git -C "$work/distro" rev-parse origin/main)
+  git -C "$work/distro" -c advice.detachedHead=false checkout --detach "$rev"
+  holos/tools.sh
+  export PATH="$(holos/tools.sh bin):$PATH"
+  go run ./cmd/promote check-source --source https://github.com/holos-run/distro.git \
+    --revision "$rev" > "$work/check-source.json"
+  [ "$(jq -r .passed "$work/check-source.json")" = true ] ||
+    { echo "check-source refused: stop here" >&2; exit 1; }
 fi
 echo "site: ${render_site[*]:-none}"
 ```
@@ -1195,9 +1214,9 @@ the two organizations, promotes the first artifacts by break-glass with
 artifact. From then on Argo CD and Kargo take over, and they adopt what
 was applied by hand, since every hand apply uses Argo CD's field manager.
 
-The local render is the cluster's render at `main`'s head: for a cluster
-the site lists, a render with the site directory at the site's `main`
-head, and for any other the committed render,
+The local render is, for a cluster the site lists, a render with the site
+directory at the site's `main` head and the distro commit it pins, and for
+any other the committed render at the distro's `main` head,
 `holos/deploy/clusters/$cluster/components/` (Where the site is, above).
 Use the same pair of commits for all of it: the first promotion is of that
 pair, and every hand apply must be what the promoted artifact holds.
@@ -1205,8 +1224,8 @@ pair, and every hand apply must be what the promoted artifact holds.
 Run the whole bootstrap in one bash shell that stays open until step 8:
 step 5 writes the candidate and the robots' configs into `$work`, and step
 8 reads them. Start it with Break-glass, step 2, which sets the variables,
-makes `$work`, clones the distro and checks out `main`'s head as `$rev`,
-clones the site at its `main` head as `$site_rev`, checks both commits,
+makes `$work`, clones the site at its `main` head as `$site_rev`, clones the
+distro and checks out the commit the site pins as `$rev`, checks both commits,
 and sets `listed` from the site's list, stopping the shell if it cannot.
 Then make the local render and set `d`, the directory every hand apply
 below reads, and `site`, which `talosvm` reads. The block refuses to go on

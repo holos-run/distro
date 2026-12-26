@@ -12,7 +12,7 @@ package holos
 //
 // The render worker on shipyard pushes to each other cluster's Quay and
 // promotes into the cluster (RenderWorker.targets,
-// components/render-worker.cue), and each root here issues that Quay's
+// render-targets.cue), and each root here issues that Quay's
 // certificate: marina's, valid until 2036-11-22, treasury's, valid until
 // 2036-12-09, and ate1's, valid until 2036-12-05.
 ClusterRoots: [string]: =~"^-----BEGIN CERTIFICATE-----\n"

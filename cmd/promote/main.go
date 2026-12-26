@@ -162,11 +162,13 @@
 //  4. on-main: the revision is on the first-parent line of main's head: a
 //     merge or a direct push that was main's head, not a commit of a branch
 //     merged into main, which was never checked as a head.
-//     For a render with a site directory, two gates follow it:
+//     For a render with a site directory, three gates follow it:
 //     site-signed-commit, git verify-commit of the site commit, in --site,
 //     with the keyring signed-commit reads from the distro's main, GitHub's
-//     web-flow key among them; and site-on-main, the site commit is on the
-//     first-parent line of the site's main, --site-main in --site.
+//     web-flow key among them; site-on-main, the site commit is on the
+//     first-parent line of the site's main, --site-main in --site; and
+//     site-pin, the revision is the distro commit that the site commit's
+//     distro.commit names (sitepin.go).
 //  5. newer-than-last-promoted: the floor, the last promoted, is the newest
 //     tag of <host>/trusted/apps, which must have an attestation that
 //     verifies with a key main commits and names that tag, the apps

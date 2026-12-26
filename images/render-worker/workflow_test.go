@@ -79,6 +79,7 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 	e.registerHeads()
 	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, c []string) (string, error) { return "", nil }, activity.RegisterOptions{Name: NewestActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, cluster string, hs []Heads) (Heads, error) { return Heads{}, nil }, activity.RegisterOptions{Name: NewestHeadsActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
 	// main's first-parent line is C, B, A: C is the newest.
@@ -89,6 +90,17 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 			}
 		}
 		return cs[len(cs)-1], nil
+	})
+	// The site's line is S2, S1, for a request with a site.
+	e.OnActivity(NewestHeadsActivity, mock.Anything, mock.Anything, mock.Anything).Return(func(_ context.Context, _ string, hs []Heads) (Heads, error) {
+		for _, want := range []string{siteS2, siteS1, commitC, commitB, commitA} {
+			for _, h := range hs {
+				if want == h.Site || h.Site == "" && want == h.Commit {
+					return h, nil
+				}
+			}
+		}
+		return hs[len(hs)-1], nil
 	})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).After(10 * time.Minute).Return(
 		func(_ context.Context, r Request) (Candidate, error) {
