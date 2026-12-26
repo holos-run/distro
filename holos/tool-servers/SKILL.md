@@ -121,10 +121,13 @@ claude mcp add --transport http --client-id tool-servers-my-project orders https
 Their computer has to reach the cluster's network and trust its certificates. When agents and
 people both need the tools, write the server twice, under two names.
 
-## Look at it
+## Find and look at one
+
+The label `provides.holos.run/mcp-server` is on each tool server that the project has. The
+platform sets it, so leave it out of what you write.
 
 ```bash
-kubectl -n my-project get mcpservers
+kubectl -n my-project get mcpservers -l provides.holos.run/mcp-server
 kubectl -n my-project get mcpserver orders -o yaml
 kubectl -n my-project logs deploy/orders
 kubectl -n my-project logs statefulset/orders
