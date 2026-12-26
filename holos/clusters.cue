@@ -2791,11 +2791,12 @@ clusters: marina: {
 	}
 	// Agents (docs/project-agents.md), limited to the projects of the console that they
 	// are tried in, and off by default, so an owner turns them on. agents-first-try is
-	// claimed anew for each try of the instructions, and released after it. tax-assistant has
-	// its agents from Git, and needs the capability to change one.
+	// claimed anew for each try of the instructions, and released after it. capability-lab
+	// is the project from Git to try them in. tax-assistant has its agents from Git, and
+	// needs the capability to change one.
 	providers: holosAPI: capabilities: agents: _Agents & {
 		access: "Limited"
-		projects: ["agents-first-try", "static-site-testing", "tax-assistant"]
+		projects: ["agents-first-try", "capability-lab", "static-site-testing", "tax-assistant"]
 		enabledByDefault: false
 		enabledProjects: ["tax-assistant"]
 		contact: "the platform team"

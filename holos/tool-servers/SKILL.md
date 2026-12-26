@@ -79,8 +79,6 @@ kind: RemoteMCPServer
 metadata:
   name: orders
   namespace: my-project
-  labels:
-    kagent.dev/discovery: disabled
 spec:
   description: The orders of the shop
   url: http://mcp-orders-proxy.my-project.svc.cluster.local:8080/mcp
@@ -88,8 +86,9 @@ spec:
     audiences: [orders.my-project]
 ```
 
-An `Agent` names it in `tools`, as the instructions of `agents` say. The label is there since
-kagent itself has no token to ask for the list of tools. The agent asks with its own.
+An `Agent` names it in `tools`, as the instructions of `agents` say. Its status says
+`DiscoveryDisabled` and lists no tools, since only the agent has a token to ask for them. That
+is no fault.
 
 ## A server for people
 
@@ -121,18 +120,22 @@ claude mcp add --transport http --client-id tool-servers-my-project orders https
 Their computer has to reach the cluster's network and trust its certificates. When agents and
 people both need the tools, write the server twice, under two names.
 
-## Look at it
+## Find and look at one
+
+The label `provides.holos.run/mcp-server` is on each tool server that the project has. The
+platform sets it, so leave it out of what you write.
 
 ```bash
-kubectl -n my-project get mcpservers
+kubectl -n my-project get mcpservers -l provides.holos.run/mcp-server
 kubectl -n my-project get mcpserver orders -o yaml
 kubectl -n my-project logs deploy/orders
 kubectl -n my-project logs statefulset/orders
 ```
 
-`Ready` says that the proxy runs. The log of the `Deployment` is the proxy's: it has one line
-for each call, with the caller and the outcome `success` or `denied`. The log of the `StatefulSet`
-is the tool server's own.
+A new server is `Pending` for about a minute. `Ready` says that the proxy runs. The logs need
+`kubectl`. The log of the `Deployment` is the proxy's: it has one line for each call, with the
+caller and the outcome `success` or `denied`. The log of the `StatefulSet` is the tool server's
+own.
 
 ## What a project may set
 
