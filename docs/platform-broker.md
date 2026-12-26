@@ -218,6 +218,7 @@ cluster: api.kagent.dev/agents get,list,watch
 cluster: api.kagent.dev/agents list
 cluster: api.kagent.dev/agenttemplates list
 cluster: api.kagent.dev/harnesses list
+cluster: api.kagent.dev/remotemcpservers list
 cluster: argoproj.io/applications get
 cluster: configmaps [holos-project-adoption] get
 cluster: console.holos.run/projectroots delete,get,list,patch,watch

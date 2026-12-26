@@ -41,6 +41,16 @@ spec:
       - harnesses
       - harnesses/scale
       scope: Namespaced
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - UPDATE
+      resources:
+      - remotemcpservers
+      - remotemcpservers/scale
+      scope: Namespaced
   paramRef:
     name: agents
     namespace: holos-api

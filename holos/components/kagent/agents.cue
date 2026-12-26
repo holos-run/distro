@@ -7,7 +7,7 @@ import (
 )
 
 // The admission rules of the capability agents (Kagent.projects): what a project may
-// write in kagent's Agent, AgentTemplate and Harness (#KindRules,
+// write in kagent's Agent, AgentTemplate, Harness and RemoteMCPServer (#KindRules,
 // docs/upstream-kinds.md). What the capability is, for people and for Claude, is
 // agents.cue of the module's root with its SKILL.md, which names the same fields and
 // limits: change them together.
@@ -128,6 +128,47 @@ if Kagent.projects.enabled {
 				version: P.kinds.version
 				allowed: Shared.allowed
 				checks:  Shared.checks
+			}
+			// A tool server that an agent calls: a Service of the project, or a host outside
+			// the cluster, for which an owner's approval is needed too (OutsideHosts). An
+			// address in another project is refused here, since the mesh refuses the
+			// call with no words.
+			let URL = "dyn(object).?spec.?url.orValue('')"
+			let DNS = Cluster.network.dnsDomain
+			let HOST = "\(URL).matches('^https://') ? \(URL).substring(8).split('/')[0].split(':')[0].lowerAscii() : ''"
+			"remotemcpservers.\(Group)": {
+				version: P.kinds.version
+				allowed: [
+					"spec.description",
+					"spec.timeout",
+					"spec.sseReadTimeout",
+					"spec.actorJwt.audiences",
+					"spec.actorJwt.expirationSeconds",
+					"spec.headersFrom",
+				]
+				required: ["spec.url"]
+				values: {
+					"spec.protocol": ["STREAMABLE_HTTP", "SSE"]
+					"spec.terminateOnClose": [true, false]
+					"spec.allowedNamespaces.from": ["Same"]
+					"spec.tls.disableVerify": [false]
+				}
+				checks: [
+					{
+						expression: "\(URL).matches('^http://[a-z0-9]([-a-z0-9]*[a-z0-9])?[.]' + request.namespace + '[.]svc([.]\(strings.Replace(DNS, ".", "[.]", -1)))?(:[0-9]{1,5})?(/[^?#@]*)?$') || (\(URL).matches('^https://([-A-Za-z0-9]+[.])+[A-Za-z][-A-Za-z0-9]*(:[0-9]{1,5})?(/[^#@]*)?$') && [\(HOST)].all(h, !h.endsWith('.svc') && !h.endsWith('.\(DNS)')))"
+						message:    "spec.url has to be http://<a Service of the project>.<the project>.svc.\(DNS):<port>/<path>, or https:// and a host outside the cluster"
+					},
+					{
+						// The agent's token proves who the agent is, so nobody may ask for one
+						// that is good at a service of the platform's, or of another project.
+						expression: "dyn(object).?spec.?actorJwt.?audiences.orValue([]).all(a, a.endsWith('.' + request.namespace))"
+						message:    "spec.actorJwt.audiences[] has to be <the name of the MCPServer>.<the project>"
+					},
+					{
+						expression: "!dyn(object).?spec.?tokenPassthrough.orValue(false)"
+						message:    "take out spec.tokenPassthrough, which gives the tool server the token of the person: use spec.actorJwt"
+					},
+				]
 			}
 			// A harness of the project's own: an image that speaks kagent's runtime
 			// contract, on the project's workers. Those that kagent ships come from

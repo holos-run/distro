@@ -309,6 +309,7 @@ func TestAccessRules(t *testing.T) {
 		write(t, "POST", tracked(named(closed, "signin"), "project-my-project"), argoCD, "")
 		write(t, "POST", labelled(named(closed, "kv-1-callers"), "kro.run/owned", "true"), kro, "")
 		write(t, "POST", named(closed, "platform-waypoint-callers-web"), program, "")
+		write(t, "POST", named(closed, "platform-tool-servers-closed"), user("capabilities-projects", "capabilities-projects"), "")
 		write(t, "POST", named(closed, "by-hand"), identity{user: "admin", groups: []string{"system:masters", "system:authenticated"}}, "")
 		// Its namespaces are no projects.
 		o := named(closed, "platform-x")

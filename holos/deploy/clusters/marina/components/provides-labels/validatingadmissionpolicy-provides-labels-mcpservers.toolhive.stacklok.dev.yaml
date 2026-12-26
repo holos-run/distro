@@ -1,0 +1,39 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: provides-labels-mcpservers.toolhive.stacklok.dev
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - toolhive.stacklok.dev
+              apiVersions:
+                - v1beta1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - mcpservers
+              scope: Namespaced
+    validations:
+        - expression: size(variables.wrong) == 0
+          message: The cluster sets the labels provides.holos.run/ itself. Take the label off.
+          messageExpression: '''The cluster sets the labels provides.holos.run/ itself, and this is not true of the '' + request.kind.kind + '' '' + request.name + '': '' + variables.wrong.join('', '') + ''. Take the label off.'''
+          reason: Forbidden
+    variables:
+        - expression: object.metadata.?labels.orValue({})
+          name: labels
+        - expression: namespaceObject.metadata.?labels[?'holos.run/project'].orValue('') == request.namespace && !('kro.run/owned' in variables.labels) && !object.metadata.?ownerReferences.orValue([]).exists(r, r.?controller.orValue(false))
+          name: made
+        - expression: '!variables.made ? [] : [''provides.holos.run/mcp-server'']'
+          name: want
+        - expression: '(request.operation == ''UPDATE'' ? oldObject.metadata.?labels.orValue({}) : {})'
+          name: old
+        - expression: object.metadata.?labels.orValue({}).filter(k, k.startsWith('provides.holos.run/') && !(k in variables.old && variables.old[k] == object.metadata.labels[k]) && !(k in variables.want && object.metadata.labels[k] == 'true'))
+          name: wrong

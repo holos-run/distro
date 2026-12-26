@@ -1,0 +1,31 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: toolhive-server-pods
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: object.metadata.?labels[?'toolhive'].orValue('') == 'true' && object.metadata.?labels[?'app'].orValue('')
+      != '' && object.metadata.?labels[?'app.kubernetes.io/name'].orValue('') != 'mcpserver'
+    name: a-tool-server
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      resources:
+      - pods
+      scope: Namespaced
+  mutations:
+  - applyConfiguration:
+      expression: 'Object{metadata: Object.metadata{labels: {''holos.run/tool-server'':
+        ''true'', ''app.kubernetes.io/name'': string(object.metadata.labels[''app''])}}}'
+    patchType: ApplyConfiguration
+  reinvocationPolicy: IfNeeded

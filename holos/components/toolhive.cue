@@ -89,6 +89,45 @@ ToolHive: {
 		proxyAccount: ToolServerProxyAccount
 		proxyGuard:   "toolhive-proxy-accounts"
 
+		// group is that of ToolHive's kinds, and version the one that a project writes.
+		group:   "toolhive.stacklok.dev"
+		version: "v1beta1"
+
+		// port is the one that each proxy listens on.
+		port: 8080
+
+		// agents and people are the two ways to sign in. The kit puts an MCPOIDCConfig of
+		// each name in the project, and an MCPServer names one (oidcConfigRef.name).
+		//
+		//   - agents takes the token that Agent Substrate gives an agent. root is
+		//     the ConfigMap with the root certificate of its issuer, from the
+		//     ClusterTrustBundle bundle.
+		//   - people takes a token of the realm. Each project has a public client of
+		//     its own there, client, whose name is the audience too, so a token for one
+		//     project's servers is good for no other's. url is where a server is for
+		//     them, on the host of the platform's own, behind the ingress Gateway.
+		agents: {
+			config: "agents"
+			root: {
+				name:   ToolServerRoot
+				key:    "ca.crt"
+				bundle: strings.Replace(Substrate.signers.serviceDNS, "/", ":", 1) + ":primary-bundle"
+			}
+		}
+		people: {
+			config: "people"
+			client: "tool-servers-$(project)"
+			path:   "/projects/$(project)/$(name)/mcp"
+			url:    "\(server.url)\(path)"
+		}
+
+		// serverLabel is on the pod of each tool server in a project, and not on its proxy.
+		// The admission policy podLabels puts it there, with the server's name as
+		// app.kubernetes.io/name, by which an owner approves a host for the pod.
+		// ToolHive gives that pod no such name, and a project may not write the pod.
+		serverLabel: "holos.run/tool-server"
+		podLabels:   "toolhive-server-pods"
+
 		if enabled {
 			_needs: "the program that sets up a project"
 			if !Capabilities.projects.enabled {
@@ -131,21 +170,158 @@ if ToolHive.projects.enabled {
 	Capabilities: projects: kits: (ToolHive.projects.capability): {
 		let O = ToolHive.operator
 		let P = ToolHive.projects
+		let Project = "$(project)"
+		let Labels = {"holos.run/project": Project}
+		let SignIn = {
+			name: string
+			spec: {...}
+			let NAME = name
+			let SPEC = spec
+			out: {
+				resource: "mcpoidcconfigs"
+				object: {
+					apiVersion: "\(P.group)/\(P.version)"
+					kind:       "MCPOIDCConfig"
+					metadata: {"name": NAME, namespace: Project, labels: Labels}
+					"spec": {
+						type: "inline"
+						// Both issuers have an address in the cluster or in the garage.
+						inline: SPEC & {jwksAllowPrivateIP: true}
+					}
+				}
+			}
+		}
 		objects: [{
 			resource: "rolebindings"
 			object: {
 				metadata: {
-					name: O.release
-					labels: "holos.run/project": "$(project)"
+					name:   O.release
+					labels: Labels
 				}
 				roleRef: name: P.role
 				subjects: [{name: O.release, namespace: O.namespace}]
+			}
+		}, {
+			// Before the first server: who may call a proxy, and who may call what is
+			// behind it. A proxy is called by the project, by the agents, whose calls
+			// Substrate's gateway carries, and by the ingress Gateway for people. It checks
+			// each one's token.
+			resource: "authorizationpolicies"
+			object: {
+				apiVersion: "security.istio.io/v1"
+				kind:       "AuthorizationPolicy"
+				metadata: {name: "platform-callers-tool-servers", namespace: Project, labels: Labels}
+				spec: (ProjectCallers.#Server & {
+					namespace: Project
+					selector: "app.kubernetes.io/name": "mcpserver"
+					port: P.port
+					rules: [{
+						from: [{source: principals: [IngressGateway.principal]}]
+						to: [{operation: ports: ["\(P.port)"]}]
+					}]
+				}).out
+			}
+		}, {
+			// The tool server itself checks no token, so it takes calls from a proxy alone.
+			// This is a DENY, since the project's own pods are let in everywhere by
+			// another policy, and ALLOW policies add up. Only ToolHive runs a pod
+			// as the account of a proxy (proxyGuard).
+			resource: "authorizationpolicies"
+			object: {
+				apiVersion: "security.istio.io/v1"
+				kind:       "AuthorizationPolicy"
+				metadata: {name: "platform-tool-servers-closed", namespace: Project, labels: Labels}
+				spec: {
+					selector: matchLabels: (P.serverLabel): "true"
+					action: "DENY"
+					rules: [
+						{from: [{source: notPrincipals: ["*\(P.proxyAccount)"]}]},
+						{from: [{source: notNamespaces: [Project]}]},
+					]
+				}
+			}
+		}, {
+			resource: "configmaps"
+			object: {
+				apiVersion: "v1"
+				kind:       "ConfigMap"
+				metadata: {name: P.agents.root.name, namespace: Project, labels: Labels}
+			}
+			trustBundle: {name: P.agents.root.bundle, key: P.agents.root.key}
+		}, (SignIn & {name: P.agents.config, spec: {
+			issuer: Substrate.issuer
+			caBundleRef: configMapRef: {name: P.agents.root.name, key: P.agents.root.key}
+		}}).out, (SignIn & {name: P.people.config, spec: {
+			issuer: Keycloak.issuer
+			caBundleRef: configMapRef: {name: PrivateCA.bundle, key: PrivateCA.bundleKey}
+		}}).out, {
+			resource: "clients"
+			object: {
+				apiVersion: "keycloak.holos.run/v1alpha1"
+				kind:       "Client"
+				metadata: {name: P.people.client, namespace: O.namespace, labels: Labels}
+				spec: {
+					clientId:            P.people.client
+					type:                "public"
+					description:         "The tool servers of the project \(Project)"
+					instanceRef:         PlatformController.instance
+					ownAudience:         true
+					fullScopeAllowed:    false
+					accessTokenLifespan: "1h"
+					// An MCP client on the person's own computer.
+					redirectUris: ["http://127.0.0.1/*", "http://localhost/*"]
+				}
+			}
+		}, {
+			// The routes are in the platform's namespace, since the shared listener takes
+			// none from a project.
+			resource: "referencegrants"
+			object: {
+				apiVersion: "gateway.networking.k8s.io/v1"
+				kind:       "ReferenceGrant"
+				metadata: {name: "tool-servers", namespace: Project, labels: Labels}
+				spec: {
+					from: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute", namespace: ToolHive.server.namespace}]
+					to: [{group: "", kind: "Service"}]
+				}
+			}
+		}, {
+			// The route of each server for people: its proxy, and the document that tells an
+			// MCP client where to sign in (RFC 9728).
+			resource: "httproutes"
+			each: {
+				apiVersion: "\(P.group)/\(P.version)"
+				kind:       "MCPServer"
+				resource:   "mcpservers"
+				field: ["spec", "oidcConfigRef", "name"]
+				value: P.people.config
+			}
+			object: {
+				apiVersion: "gateway.networking.k8s.io/v1"
+				kind:       "HTTPRoute"
+				metadata: {name: "\(Project).$(name)", namespace: ToolHive.server.namespace, labels: Labels}
+				spec: {
+					parentRefs: [IngressGateway.parentRef]
+					hostnames: [ToolHive.server.host]
+					let Proxy = [{kind: "Service", name: "mcp-$(name)-proxy", namespace: Project, port: P.port}]
+					rules: [{
+						matches: [{path: {type: "PathPrefix", value: P.people.path}}]
+						filters: [{
+							type: "URLRewrite"
+							urlRewrite: path: {type: "ReplacePrefixMatch", replacePrefixMatch: "/mcp"}
+						}]
+						backendRefs: Proxy
+					}, {
+						matches: [{path: {type: "Exact", value: "/.well-known/oauth-protected-resource\(P.people.path)"}}]
+						backendRefs: Proxy
+					}]
+				}
 			}
 		}]
 		// The kinds that the operator has a finalizer on, each at a version that the
 		// cluster serves. The program does nothing for a project while it cannot list one.
 		last: [for KIND in ["MCPServer", "MCPAuthzConfig", "MCPOIDCConfig", "MCPExternalAuthConfig", "MCPTelemetryConfig", "MCPToolConfig", "MCPWebhookConfig", "MCPGroup", "EmbeddingServer"] {
-			apiVersion: "toolhive.stacklok.dev/\([if KIND == "MCPWebhookConfig" {"v1alpha1"}, "v1beta1"][0])"
+			apiVersion: "\(P.group)/\([if KIND == "MCPWebhookConfig" {"v1alpha1"}, "v1beta1"][0])"
 			kind:       KIND
 			resource:   "\(strings.ToLower(KIND))s"
 		}]
@@ -156,5 +332,14 @@ if ToolHive.projects.enabled {
 			names: always: [ToolHive.server.namespace]
 			restart: O.release
 		}
+	}
+}
+
+// Argo CD may write them in a project of the console too, from a repository of the
+// project's (GitKinds), since the rules hold it as they hold a person. They are no
+// contract kinds (Contracts): an editor writes a tool server as an owner does.
+if ToolHive.projects.enabled {
+	for KIND, R in {MCPServer: "mcpservers", MCPAuthzConfig: "mcpauthzconfigs"} {
+		GitKinds: "\(ToolHive.projects.group)/\(R)": {group: ToolHive.projects.group, resource: R, kind: KIND}
 	}
 }

@@ -21,6 +21,7 @@ turns agents on.
 ```bash
 kubectl -n my-project get modelconfigs
 kubectl -n my-project get egresspolicies
+kubectl -n my-project get remotemcpservers -o yaml
 kubectl -n my-project get harnesses -o custom-columns='NAME:.metadata.name,FORMATS:.metadata.annotations.harnesses\.holos\.run/model-formats,ASKS A PERSON:.metadata.annotations.harnesses\.holos\.run/approval,KEEPS TO A TOOL LIST:.metadata.annotations.harnesses\.holos\.run/tool-list,DEFAULT:.metadata.annotations.harnesses\.holos\.run/default'
 ```
 
@@ -40,7 +41,7 @@ Kinds of harness (`kubectl get harness NAME -o yaml`, under `spec`) also differ 
 | `claude` | work on files and code, with Claude Code | Ignores `stream: false` and a tool server's time limits. Refuses `outputSchema` and each setting of a `ModelConfig` but `cacheTTL: 5m` |
 | `byo` | a program of a team's own | what its image does not read |
 
-**The model.** With no `ModelConfig`, make this one. It needs the capability
+**The model.** With no `ModelConfig`, make this one with `kubectl`. It needs the capability
 `model-access`, whose instructions say which models the project may use:
 
 ```yaml
@@ -87,7 +88,8 @@ project has none, leave `egressPolicyRefs` out: an agent that names a policy whi
 there does not become ready.
 
 For what several agents share, make an `AgentTemplate`, whose `spec` has the same fields
-as `inline`, and name it in `template.ref` instead of `inline`.
+as `inline`, and write `template: {ref: {name: shared}}` instead of `inline`. To move an agent
+to another harness, change `harnessRef.name`.
 
 ```bash
 kubectl -n my-project wait agents.api.kagent.dev/helper --for=condition=Ready --timeout=5m
@@ -100,7 +102,22 @@ for a person, in their own conversation.
 
 ## Tools
 
-A tool server is a `RemoteMCPServer` of the project, named in `tools`:
+A `RemoteMCPServer` says where a tool server is. The capability `tool-servers` runs one in the
+project, and its instructions have both objects. For a server outside the cluster:
+
+```yaml
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata: {name: payments, namespace: my-project}
+spec:
+  description: The payments of the shop
+  url: https://<the host>/mcp
+  headersFrom:
+    - name: X-API-Key
+      valueFrom: {type: Secret, name: payments-key, key: key}
+```
+
+`status.discoveredTools` has its tools, once it is `Accepted`. The agent names it in `tools`:
 
 ```yaml
       tools:
@@ -113,7 +130,8 @@ A tool server is a `RemoteMCPServer` of the project, named in `tools`:
 - With no list in `tools`, the agent gets every tool of the server. Do not drop a list or
   an approval to make an agent start without asking the person.
 - Do not bind one address twice, once with `requireApproval` and once without: the agent
-  does not become ready. One server can be bound twice when each binding lists other tools.
+  does not become ready. One server can be bound twice when each binding lists other tools,
+  such as `[list]` without an approval and `[refund]` with one.
 - **A list and an approval do not hold for commands that the agent runs in its shell.** A tool
   that it must never use has to be refused by the server.
 - `subAgent` gives another `AgentTemplate` of the project as a tool.
@@ -133,6 +151,10 @@ not try another project.
 - `ModelProviderConfig` and `SandboxTemplate` are the platform's. Write a `ModelConfig`, or a
   `Workload`.
 - Every reference is to an object of the same project.
+- `url` of a `RemoteMCPServer` is a Service of the project,
+  `http://NAME.my-project.svc.cluster.local:PORT/PATH`, or `https://` and a host outside the
+  cluster, which an owner may have to approve. `actorJwt.audiences` end in `.my-project`.
+  `tokenPassthrough` is refused.
 
 **A harness of the project's own** has the kind `byo`: an image that speaks kagent's
 runtime contract, by digest, from a registry that a `Workload` may use.

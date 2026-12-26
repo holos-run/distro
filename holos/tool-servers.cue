@@ -5,15 +5,20 @@ package holos
 // operator makes for the proxy of each tool server.
 ToolServerProxyAccount: "-proxy-runner"
 
+// ToolServerRoot is the ConfigMap in each project with tool servers that has the root
+// certificate of the issuer of the agents' tokens.
+ToolServerRoot: "tool-servers-agents-ca"
+
 // _ToolServers is what the capability tool-servers is, on every cluster that offers
 // it: ToolHive's own MCPServer, which runs a tool server for agents and people behind a
 // proxy that checks who calls which tool. A cluster adds who may use it
 // (providers.holosAPI.capabilities, clusters.cue). What a project gets when an owner
-// turns it on is ToolHive.projects (components/toolhive.cue). What a project may
-// write in the kinds is not settled yet, so nobody but the platform team writes them.
+// turns it on is ToolHive.projects (components/toolhive.cue). The
+// rules of what a project may write in the kinds are in
+// components/toolhive-operator/projects.cue: change the instructions with them.
 _ToolServers: {
 	displayName: "Tool servers"
-	description: "Run a tool server (MCP) in your project with ToolHive, behind a proxy that checks who calls which tool. It is being tried: the platform team still writes the servers."
+	description: "Run a tool server (MCP) in your project with ToolHive, for its agents or its people, behind a proxy that checks who calls which tool."
 	category:    "agents"
 
 	instructions: _ @embed(file=tool-servers/SKILL.md, type=text)

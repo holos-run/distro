@@ -692,6 +692,8 @@ func TestProjectDefaultAlerts(t *testing.T) {
 		{"one that has crashed for long", map[string]string{waiting + `CrashLoopBackOff"}`: "1 1 1 1 _ _ 1 1 1 1 _ _ 1 1 1 1 _ _ 1", restarts: "50x20"}, "18m", "ContainerCrashes"},
 		// One that needs more and more memory runs for a while, and Kubernetes never waits.
 		{"one that crashes each 15 minutes", map[string]string{restarts: "0x14 1x14 2x14 3x14 4x14"}, "70m", "ContainerCrashes"},
+		// Someone repaired the app, so another pod runs.
+		{"one whose pod is gone", map[string]string{waiting + `CrashLoopBackOff"}`: "_ 1x8 _x40", restarts: "0 2 3 4 5 5 5 5 6 _x40"}, "16m", ""},
 		{"one that started twice", map[string]string{waiting + `CrashLoopBackOff"}`: "1 _x20", restarts: "0 2x20"}, "8m", ""},
 		{"one that crashed long ago", map[string]string{restarts: "9x30"}, "20m", ""},
 		// The two reasons of an image take turns.

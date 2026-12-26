@@ -148,7 +148,8 @@ These rules hold for your repository and for you with `kubectl`:
 These names are the platform's in each project:
 
 - `ConfigMap`: `project`, `outside-hosts`, `private-ca`, `kube-root-ca.crt`,
-  `istio-ca-root-cert`, `istio-ca-crl` and `cnpg-default-monitoring`.
+  `istio-ca-root-cert`, `istio-ca-crl`, `cnpg-default-monitoring` and
+  `tool-servers-agents-ca`.
 - `ServiceAccount`: `ate-client`, `ateworker`, and each name that ends in
   `-proxy-runner`. A repository may not have `default` either, but you can
   change it with `kubectl`.

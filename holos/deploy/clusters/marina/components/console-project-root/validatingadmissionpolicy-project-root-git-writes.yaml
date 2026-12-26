@@ -221,7 +221,34 @@ spec:
                 - CREATE
                 - UPDATE
               resources:
+                - remotemcpservers
+            - apiGroups:
+                - api.kagent.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
                 - modelconfigs
+            - apiGroups:
+                - toolhive.stacklok.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - mcpservers
+            - apiGroups:
+                - toolhive.stacklok.dev
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - mcpauthzconfigs
     paramKind:
         apiVersion: console.holos.run/v1alpha1
         kind: ProjectRoot
