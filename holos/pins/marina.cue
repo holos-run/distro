@@ -21,8 +21,8 @@ pins: marina: {
 	}
 
 	modelBudgets: {
-		version: "f4b85be"
-		digest:  "sha256:8c43978d22d2c050dac9f17a9e69e875e9b2947f031225161710bce5e3ec50f1"
+		version: "a51858b"
+		digest:  "sha256:d2f2e25ebf0c14505ba5d84420ed20e62e306dc80172f50e1a115de49de1e58a"
 		ratelimit: {
 			version: "2dcfc283"
 			digest:  "sha256:51af66c82b4849c4d2fe7d24839e04018a0c5663c9facc5c5aefd0aa8afa18d7"
@@ -138,12 +138,13 @@ pins: marina: {
 	// Holos API does, takes which capabilities a
 	// project's owners enabled, and which hosts outside the cluster they
 	// approved, but for the ones that outsideHosts denies, and which limits
-	// they raised, up to claimQuota.max, deletes one object of a capability
+	// they raised, up to claimQuota.max, and what people stopped (Stops), of
+	// the kinds whose controllers obey, deletes one object of a capability
 	// as the person who asked, and sends the console only what its
 	// allowlist allows (components/holos-broker.cue).
 	holosBroker: {
-		version: "0.31.0"
-		digest:  "sha256:cf858212b65397157186c515db18c3b3f18251a62f5f0aef798b95a152476cc7"
+		version: "0.33.0"
+		digest:  "sha256:5f7ee9a7c4af156e1a565799d88fcf914372d68462bf7a67562bb87b3de266f6"
 	}
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
@@ -340,10 +341,12 @@ pins: marina: {
 		// From 3829c17 it takes a server with no TLS and a token (tls none), and an
 		// older one does not start with a map that has it. From e5d2dc2 its gate takes
 		// programs, and it reads the list of issuers (capabilities.programIssuers),
-		// for which an older one has no flag.
+		// for which an older one has no flag. From 323a406 it writes the budgets of
+		// model-budgets with the shares of the apps (ModelShares), for which an older one
+		// has no flag.
 		controller: {
-			version: "e5d2dc2"
-			digest:  "sha256:13bf9f86f87d857e78a2bd7bf9584f7b2dfe17ee8d69ce39823a0c4e940de91d"
+			version: "323a406"
+			digest:  "sha256:c10e0cf364045cb0ab303a170e8e34d257f8e8c23bf8c15b4ff2c9815e69bf31"
 		}
 		// Connects the repositories that the owners of a project ask for.
 		repositories: {
@@ -570,8 +573,8 @@ pins: marina: {
 	}
 
 	telemetryReader: {
-		version: "dfb8659"
-		digest:  "sha256:85e8a0c4f69705ca3b65524d1c9d0c6d3ebe214bcf9133656f58971a9f16297a"
+		version: "af8f55d"
+		digest:  "sha256:2557634165f5eadc1a6268bd5683345340e5b9a0673850ab2a54131c94044d5b"
 	}
 
 	perses: {

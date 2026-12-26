@@ -1217,7 +1217,7 @@ entries have no hand step.
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard and, for the platform's workers alone, on marina, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `agentgateway` | The model gateway, agentgateway 1.8.1 from upstream's image by digest, on marina, in the ambient namespace `agentgateway`: one Deployment that holds the keys of the model providers, checks the token that Substrate signs for an actor, and lets each project use the models that `capabilities: models` lists for it, with a limit for each project. It masks the numbers of cards, accounts and people in every prompt, and refuses images, files and tools that the provider runs, unless a project is allowed ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `caller-lookup` | What says which app or agent is behind an actor's token, on marina, in the ambient namespace `caller-lookup` (restricted): two replicas of a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks over Envoy's external authorization, and which asks kagent's controller and lists the projects' `Workload`s. While it is down, model calls go on without a name ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
-| `model-budgets` | What each project has spent on models today, on marina, in the ambient namespace `model-budgets` (restricted): one pod with a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks before each call and tells the cost after, Envoy's rate limit service and a Valkey that keeps the counts on a volume. A project whose budget for the day is spent is refused until midnight UTC. While it is down, model calls go on uncounted ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
+| `model-budgets` | What each project has spent on models today, on marina, in the ambient namespace `model-budgets` (restricted): one pod with a program of holos-run/capabilities, by digest from the cluster's own Quay, which `agentgateway` asks before each call and tells the cost after, Envoy's rate limit service and a Valkey that keeps the counts on a volume. A project whose budget for the day is spent is refused until midnight UTC, and so is an app whose share of it is. `capabilities-controller` writes what they are held to, from the budgets in Git and the shares that the owners of the projects set. While it is down, model calls go on uncounted ([docs/project-capabilities.md](../docs/project-capabilities.md)) |
 | `prometheus-operator-crds` | The Prometheus Operator v0.96.0's ten `monitoring.coreos.com` CRDs from the `prometheus-operator-crds` OCI chart 34.0.0, on marina, which Argo CD neither prunes nor deletes |
 | `kube-prometheus-stack` | The platform's monitoring from the `kube-prometheus-stack` OCI chart 96.9.5, images by digest, on marina, in `monitoring` (restricted, not in the mesh) and `node-exporter` (privileged): the Prometheus Operator with its webhook, one Prometheus, one Alertmanager, kube-state-metrics, node-exporter on every node and the chart's default rules; no Grafana and no route (Monitoring, below) |
 | `victoria-logs` | The store of the cluster's logs, VictoriaLogs v1.56.0 from upstream's image by digest, on marina, in `telemetry` (restricted, not in the mesh): one server with one volume, which serves TLS with a `Certificate` from the private CA, and the NetworkPolicies that admit the collector and the platform's Prometheus alone; no route (Logs, below) |
@@ -1736,10 +1736,10 @@ kubectl get --raw "/apis/telemetry.holos.run/v1alpha1/namespaces/<project>/logs/
   query inside it.
 - **Who has the right.** Each claim and each `ProjectRoot` binds its groups. The
   owners and the editors have the ClusterRole `telemetry-member`, which reads all
-  three. The viewers have `telemetry-viewer`, which reads the metrics alone, for
-  the dashboards (below). A viewer who has `kubectl` (Viewers in Kubernetes,
-  below) reads the logs of what runs now with `kubectl logs` and
-  `workloads/log`, and not the history here. Both may read the project's
+  three. The viewers have `telemetry-viewer`, which reads the metrics and the
+  logs, on the dashboards (below) and with `kubectl` where they have it (Viewers
+  in Kubernetes, below). A log holds what an app prints, also a
+  password that it prints by mistake, and each viewer can read that. Both may read the project's
   dashboards and data sources. Neither role
   aggregates into `admin`, `edit` or `view`. The release of a project cuts the
   bindings with the others. The platform's owners read every project by their
@@ -2867,7 +2867,7 @@ is `hostPort` (Variants, above).
   ```
 
   On a cluster that keeps its logs, a refusal at a project's own names is that
-  project's record, and its owners and editors can read it (Logs, above). The
+  project's record, and the project's people can read it (Logs, above). The
   second Gateway logs every request ([Read the request
   log](../docs/public-names.md#5-read-the-request-log)).
 
@@ -7912,13 +7912,16 @@ the providers break a rule of `apps.#Check`.
   characters and its description of at most 500, and `enabledCapabilities`,
   the capabilities its owners enabled in the console, and `approvedHosts`,
   the hosts outside the cluster that they approved, and `limits`, the limits
-  that they raised, which the console's
+  that they raised, `stops`, what is stopped in the project, and `modelShares`,
+  the shares of its model budget, which the console's
   owner-change records carry and no root is created with. KRO expands a root named for the
   project into the Namespace of that name, labelled
   `console.holos.run/project-root` and annotated `holos.run/display-name` and
   `holos.run/description` with the two, and `holos.run/enabled-capabilities`
   and `holos.run/approved-hosts`
-  with what the owners enabled and approved, joined with commas, each empty where the
+  with what the owners enabled and approved, joined with commas, and `holos.run/stops`
+  with what is stopped ([Stops](../docs/stops.md)), and `holos.run/model-shares` with
+  the shares, each empty where the
   console holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
   it by email, which never gates the

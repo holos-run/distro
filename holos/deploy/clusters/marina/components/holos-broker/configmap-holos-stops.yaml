@@ -1,0 +1,13 @@
+apiVersion: v1
+data:
+    stops.json: |-
+        {
+          "projects": {}
+        }
+kind: ConfigMap
+metadata:
+    labels:
+        app.kubernetes.io/name: holos-broker
+        app.kubernetes.io/part-of: holos
+    name: holos-stops
+    namespace: holos-broker
