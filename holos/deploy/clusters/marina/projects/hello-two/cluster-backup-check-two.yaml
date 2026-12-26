@@ -1,0 +1,10 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+    name: backup-check-two
+    namespace: hello-two
+spec:
+    enablePDB: false
+    instances: 1
+    storage:
+        size: 1Gi

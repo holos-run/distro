@@ -1,0 +1,70 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    capabilities.holos.run/fields: '{"group":"toolhive.stacklok.dev","resource":"mcpauthzconfigs","version":"v1beta1","closed":true,"listed":["spec.config","spec.type"],"refused":[],"values":{"spec.type":["cedarv1"]}}'
+  name: capability-tool-servers-mcpauthzconfigs.toolhive.stacklok.dev
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: holos.run/project
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - toolhive.stacklok.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - mcpauthzconfigs
+      - mcpauthzconfigs/scale
+      scope: Namespaced
+  validations:
+  - expression: variables.problems == ''
+    message: The project cannot use the capability tool-servers on the cluster marina
+      in this way. Ask the platform team.
+    messageExpression: '''The project '' + request.namespace + '' cannot use the capability
+      tool-servers on the cluster marina in this way: '' + (size(variables.problems)
+      > 1000 ? variables.problems.substring(0, 1000) + '' ...'' : variables.problems).replace(''\n'',
+      '' '') + ". Ask the platform team."'
+    reason: Forbidden
+  variables:
+  - expression: request.?subResource.orValue('') == 'scale'
+    name: scales
+  - expression: request.operation == 'UPDATE' && dyn(object).all(k, k in ['metadata',
+      'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) &&
+      dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))
+    name: same
+  - expression: request.operation == 'UPDATE' && has(dyn(oldObject).metadata.deletionTimestamp)
+      && size(dyn(object).metadata.?finalizers.orValue([])) == 0
+    name: gone
+  - expression: '[(optional.of(dyn(object)).orValue({}).filter(k, !(k in ["apiVersion","kind","metadata","status","spec"])).map(k,
+      '''' + k).join('', '')), (dyn(object)[?''spec''].orValue({}).filter(k, !(k in
+      ["type","config"])).map(k, ''spec.'' + k).join('', ''))].filter(s, s != '''').join('',
+      '')'
+    name: unset
+  - expression: '[(dyn(object)[?''spec''][?''type''].hasValue() ? '''' : ''spec.type
+      is required''), (dyn(object)[?''spec''][?''config''].hasValue() ? '''' : ''spec.config
+      is required''), ((!dyn(object)[?''spec''][?''type''].hasValue() || dyn(object)[?''spec''][?''type''].value()
+      in ["cedarv1"]) ? '''' : "spec.type may only be cedarv1"), ((dyn(object).?spec.?config.?policies.orValue([]).size()
+      > 0) ? '''' : "spec.config.policies needs a policy: without one nobody may call
+      a tool")].filter(s, s != '''').join(''; '')'
+    name: held
+  - expression: '[].filter(s, s != '''').join('', '')'
+    name: metadata
+  - expression: '[(''it cannot be scaled: change the object itself'')].filter(s, s
+      != '''').join(''; '')'
+    name: scaled
+  - expression: 'variables.scales ? variables.scaled : variables.gone ? '''' : !variables.same
+      && dyn(object).apiVersion != ''toolhive.stacklok.dev/v1beta1'' ? ''it is written
+      as '' + dyn(object).apiVersion + '', and a project writes it as toolhive.stacklok.dev/v1beta1''
+      : [variables.same || variables.unset == '''' ? '''' : ''a project may not set
+      '' + variables.unset, variables.same ? '''' : variables.held, variables.metadata
+      == '''' ? '''' : ''a project may not set '' + variables.metadata].filter(s,
+      s != '''').join(''; '')'
+    name: problems

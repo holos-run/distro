@@ -50,7 +50,10 @@ Capabilities: {
 			for ID, K in kits {
 				(ID): {
 					except: K.except
-					objects: [for O in K.objects {for F, V in O if F != "resource" {(F): V}}]
+					objects: [for O in K.objects {
+						for F, V in O if !list.Contains(["resource", "each"], F) {(F): V}
+						if O.each != _|_ {each: {for F, V in O.each if F != "resource" {(F): V}}}
+					}]
 					last: [for L in K.last {apiVersion: L.apiVersion, kind: L.kind}]
 					if K.list != _|_ {list: K.list}
 				}
@@ -71,8 +74,15 @@ Capabilities: {
 			// Each object of a kit, with its group, and each kind of last.
 			let Objects = [for ID, K in kits for O in K.objects {O, id: ID, group: (#APIGroup & {in: O.object.apiVersion}).out}]
 			let Bindings = [for O in Objects if O.resource == "rolebindings" {O}]
-			let Others = {for O in Objects if O.resource != "rolebindings" {(O.group): (O.resource): true}}
-			let Last = {for _, K in kits for L in K.last let G = (#APIGroup & {in: L.apiVersion}).out {(G): (L.resource): true}}
+
+			// Bundled are the ConfigMaps with the certificates of a bundle. The program
+			// may not list the ConfigMaps of the cluster.
+			let Bundled = [for O in Objects if O.trustBundle != _|_ {O}]
+			let Others = {for O in Objects if O.resource != "rolebindings" && O.trustBundle == _|_ {(O.group): (O.resource): true}}
+			let Last = {
+				for _, K in kits for L in K.last let G = (#APIGroup & {in: L.apiVersion}).out {(G): (L.resource): true}
+				for O in Objects if O.each != _|_ let G = (#APIGroup & {in: O.each.apiVersion}).out {(G): (O.each.resource): true}
+			}
 			let Unique = {in: [...string], out: list.SortStrings([for N, _ in {for I in in {(I): true}} {N}])}
 
 			ClusterRole: (NAME): rules: [
@@ -97,6 +107,23 @@ Capabilities: {
 					"resources": ["clusterroles"]
 					resourceNames: (Unique & {in: [for B in Bindings {B.object.roleRef.name}]}).out
 					verbs: ["bind"]
+				},
+				if len(Bundled) > 0 {
+					apiGroups: [""]
+					"resources": ["configmaps"]
+					verbs: ["create"]
+				},
+				if len(Bundled) > 0 {
+					apiGroups: [""]
+					"resources": ["configmaps"]
+					resourceNames: (Unique & {in: [for B in Bundled {B.object.metadata.name}]}).out
+					verbs: ["get", "patch"]
+				},
+				if len(Bundled) > 0 {
+					apiGroups: ["certificates.k8s.io"]
+					"resources": ["clustertrustbundles"]
+					resourceNames: (Unique & {in: [for B in Bundled {B.trustBundle.name}]}).out
+					verbs: ["get"]
 				},
 				for G, RS in Others {
 					apiGroups: [G]
@@ -143,7 +170,8 @@ Capabilities: {
 
 			// Named are the objects that the program may make and change, as
 			// kit, group, resource, namespace and name, with $(project) for the
-			// project. A list is of no project.
+			// project and $(name) for the object that one is there for. A list is of no
+			// project.
 			let Named = [
 				for O in Objects {"\(O.id) \(O.group) \(O.resource) \(O.object.metadata.namespace) \(O.object.metadata.name)"},
 				for ID, K in kits if K.list != _|_ {"\(ID)  configmaps \(K.list.namespace) \(K.list.name)"},
@@ -197,7 +225,7 @@ Capabilities: {
 					]
 					validations: [{
 						let OR = [if len(Restarts) > 0 {"variables.restart || "}, ""][0]
-						expression: "\(OR)(request.operation == 'DELETE' ? variables.kit != '' && variables.project != '' : \(json.Marshal(Named)).exists(n, n.replace('$(project)', variables.project) == variables.it))"
+						expression: "\(OR)(request.operation == 'DELETE' ? variables.kit != '' && variables.project != '' : \(json.Marshal(Named)).exists(n, n.replace('$(project)', variables.project).replace('$(name)', variables.labels[?'\(#CapabilityKit.#nameLabel)'].orValue('')) == variables.it))"
 						message:    "\(NAME) makes and changes the objects of the kits alone, and deletes no object without their labels."
 						reason:     "Forbidden"
 					}, {
@@ -253,6 +281,11 @@ Capabilities: {
 	//     kinds in last is gone: for the controller's RoleBinding, without which
 	//     it could not clean up.
 	//   - projects are the only projects that get it, and except those that do not.
+	//   - each makes the object once for each object of a kind in the project whose
+	//     field has value, with $(name) for that one's name. The object is outside the
+	//     project, has $(name) in its own name, and goes with the other within a minute.
+	//   - trustBundle puts the certificates of a ClusterTrustBundle in one key of the
+	//     object, a ConfigMap in the project, and keeps them current.
 	objects: [_, ...] & [...{
 		resource!: =~"^[a-z]+$"
 		object!: {
@@ -276,7 +309,26 @@ Capabilities: {
 				subjects: [{kind: "ServiceAccount", name!: string, namespace!: string}]
 			}
 		}
+		if each != _|_ {
+			object: metadata: name: =~"[$][(]name[)]"
+		}
+		if trustBundle != _|_ {
+			resource: "configmaps"
+			object: {
+				apiVersion: "v1"
+				kind:       "ConfigMap"
+				metadata: namespace: "$(project)"
+			}
+		}
 		hold?: bool
+		each?: {
+			apiVersion!: string
+			kind!:       string
+			resource!:   =~"^[a-z]+$"
+			field!: [string, ...string]
+			value!: string & !=""
+		}
+		trustBundle?: {name!: string, key!: string}
 		projects?: [string, ...string]
 		except?: [...string]
 	}]
@@ -348,6 +400,9 @@ Capabilities: {
 #CapabilityKit: {
 	#label:        "capabilities.holos.run/kit"
 	#projectLabel: "capabilities.holos.run/kit-project"
+
+	// #nameLabel is on an object with each, and has the name of the one it is there for.
+	#nameLabel: "capabilities.holos.run/kit-name"
 
 	// #listAnnotation is on the pods that list.restart starts again.
 	#listAnnotation: "capabilities.holos.run/list"

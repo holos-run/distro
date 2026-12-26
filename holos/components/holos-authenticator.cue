@@ -404,25 +404,20 @@ PlatformAuthenticator: {
 		//     other.
 		//   - kinds are the kinds that the lists of the cluster's capabilities
 		//     name, since the console shows no other object: those of
-		//     HolosAPI.capabilities and of Capabilities.deletes. A kind of
-		//     withheld is not here. ownerOnly is a kind that an owner alone
+		//     HolosAPI.capabilities and of Capabilities.deletes. ownerOnly is a kind that an owner alone
 		//     deletes: a contract kind (Contracts), which the pairing policy says,
 		//     and one whose rights an editor does not have. A static site is here
 		//     where the pinned Holos API takes the record (pins.holosAPI.deletes).
-		//   - withheld are the kinds with a list that nobody can delete with
-		//     their own rights: a project's people may not write a tool server
-		//     yet, until mcpserver-as-a-capability is live.
 		deletes: {
 			enabled: [if formChanges.enabled if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 31 {true}, false][0]
 			purpose: "object-delete"
 			extra:   "delegated.holos.run/purpose"
-			withheld: ["toolhive.stacklok.dev/mcpservers"]
 			sites: [if enabled if Cluster.pins.holosAPI.deletes != _|_ {Cluster.pins.holosAPI.deletes}, false][0]
 			let Owned = [for K in Contracts {"\(K.group)/\(K.resource)"}]
 			kinds: {
 				if enabled {
 					for _, C in HolosAPI.capabilities if C.lists != _|_ {
-						for L in C.lists if L.group != site.group && !list.Contains(withheld, "\(L.group)/\(L.resource)") {
+						for L in C.lists if L.group != site.group {
 							(L.group): (L.resource): ownerOnly: list.Contains(Owned, "\(L.group)/\(L.resource)")
 						}
 					}

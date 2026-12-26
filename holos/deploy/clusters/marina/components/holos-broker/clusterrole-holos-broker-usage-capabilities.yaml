@@ -53,6 +53,7 @@ rules:
         - agents
         - agenttemplates
         - harnesses
+        - remotemcpservers
       verbs:
         - list
     - apiGroups:

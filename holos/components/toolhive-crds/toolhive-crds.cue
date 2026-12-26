@@ -1,6 +1,9 @@
 package holos
 
-import "encoding/yaml"
+import (
+	"encoding/yaml"
+	"list"
+)
 
 // toolhive-crds is ToolHive's CRDs, toolhive.stacklok.dev, from the
 // release's toolhive-operator-crds chart (ToolHive, components/toolhive.cue),
@@ -18,7 +21,7 @@ holos: spec: tasks: (#HelmTasks & {
 	// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every
 	// object of its kind, so removing or renaming this component would
 	// otherwise delete every MCP server and its policies.
-	patches: [{
+	patches: list.Concat([[{
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"
@@ -31,5 +34,5 @@ holos: spec: tasks: (#HelmTasks & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}]
+	}], (#ProvidesPatches & {component: "toolhive-crds"}).out])
 }).tasks

@@ -89,7 +89,7 @@ func person(user string) identity {
 // marina's rules (components/kagent/agents.cue) as a person, as kagent's
 // controller, which writes for kagent's page and API, as Argo CD and as KRO.
 func TestAgentRules(t *testing.T) {
-	s := kagentServer(t, []string{"agents", "agenttemplates", "harnesses"}, agentsPolicy, harnessGuard)
+	s := kagentServer(t, []string{"agents", "agenttemplates", "harnesses", "remotemcpservers"}, agentsPolicy, harnessGuard)
 	everyoneAdmin(s)
 	ann := person("oidc:ann@example.com")
 	waitFor(t, "the rules", func() bool {
@@ -209,6 +209,36 @@ func TestAgentRules(t *testing.T) {
 		{"snapshots beside the project's", strings.Replace(own, "/acme/", "/acme/../other/", 1), []string{place}},
 	} {
 		t.Run(c.name, func(t *testing.T) { refused(t, kagentObject(t, "Harness", "new", c.spec), c.want) })
+	}
+
+	const (
+		urlRule = "spec.url has to be http://<a Service of the project>.<the project>.svc."
+		server  = `{"url":"http://mcp-orders-proxy.acme.svc.cluster.local:8080/mcp","actorJwt":{"audiences":["orders.acme"]}}`
+	)
+	at := func(url string) string { return `{"url":"` + url + `"}` }
+	for _, c := range []struct {
+		name, spec string
+		want       []string
+	}{
+		{"a tool server of the project", server, nil},
+		{"one by its short name", at("http://web.acme.svc/mcp"), nil},
+		{"one of another project", at("http://mcp-orders-proxy.other.svc.cluster.local:8080/mcp"), []string{urlRule}},
+		{"one of a project whose name ends the same", at("http://web.my.acme.svc.cluster.local/mcp"), []string{urlRule}},
+		{"one whose host only begins so", at("http://web.acme.svc.cluster.local.example.com/mcp"), []string{urlRule}},
+		{"one with a user in front of the host", at("http://web.acme.svc.cluster.local:80@example.com/mcp"), []string{urlRule}},
+		{"one of the platform's over TLS", at("https://idp.ate-system.svc/mcp"), []string{urlRule}},
+		{"a host outside", at("https://mcp.example.com/v1/mcp?a=b"), nil},
+		{"a host outside with no TLS", at("http://mcp.example.com/mcp"), []string{urlRule}},
+		{"an address", at("https://192.0.2.1/mcp"), []string{urlRule}},
+		{"a token for a service of the platform", strings.Replace(server, "orders.acme", "https://kubernetes.default.svc", 1), []string{"spec.actorJwt.audiences[] has to be <the name of the MCPServer>.<the project>"}},
+		{"a token for another project", strings.Replace(server, "orders.acme", "orders.other", 1), []string{"spec.actorJwt.audiences[] has to be"}},
+		{"the token of the person", `{"url":"https://mcp.example.com/mcp","tokenPassthrough":true}`, []string{"take out spec.tokenPassthrough"}},
+		{"no check of the certificate", `{"url":"https://mcp.example.com/mcp","tls":{"disableVerify":true}}`, []string{"spec.tls.disableVerify"}},
+		{"open to other projects", `{"url":"https://mcp.example.com/mcp","allowedNamespaces":{"from":"All"}}`, []string{"spec.allowedNamespaces.from"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			refused(t, kagentObject(t, "RemoteMCPServer", "new", `{"description":"d",`+c.spec[1:]), c.want)
+		})
 	}
 
 	// The platform's own are the guard's to hold: Argo CD and the program that sets

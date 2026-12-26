@@ -27,6 +27,16 @@ type capabilityKits struct {
 				Hold     bool           `json:"hold"`
 				Projects []string       `json:"projects"`
 				Except   []string       `json:"except"`
+				Each     *struct {
+					APIVersion string   `json:"apiVersion"`
+					Kind       string   `json:"kind"`
+					Field      []string `json:"field"`
+					Value      string   `json:"value"`
+				} `json:"each"`
+				TrustBundle *struct {
+					Name string `json:"name"`
+					Key  string `json:"key"`
+				} `json:"trustBundle"`
 			} `json:"objects"`
 			Last []map[string]any `json:"last"`
 			List map[string]any   `json:"list"`
@@ -220,8 +230,33 @@ func TestTemporalKit(t *testing.T) {
 func TestToolServersKit(t *testing.T) {
 	needsCue(t)
 	kit := marinaKits(t, nil).Settings.Kits["tool-servers"]
-	if len(kit.Objects) != 1 || kit.Objects[0].Object["kind"] != "RoleBinding" || !kit.Objects[0].Hold {
-		t.Fatalf("the kit is not the operator's RoleBinding, held: %v", kit.Objects)
+	var made []string
+	for _, o := range kit.Objects {
+		line := fmt.Sprintf("%v %v/%v", o.Object["kind"], meta(o.Object)["namespace"], meta(o.Object)["name"])
+		if o.Hold {
+			line += " held"
+		}
+		if o.Each != nil {
+			line += fmt.Sprintf(" for each %s whose %s is %s", o.Each.Kind, strings.Join(o.Each.Field, "."), o.Each.Value)
+		}
+		if o.TrustBundle != nil {
+			line += fmt.Sprintf(" with %s of %s", o.TrustBundle.Key, o.TrustBundle.Name)
+		}
+		made = append(made, line)
+	}
+	// The policies come before the first thing that a server needs to sign in anyone.
+	if want := []string{
+		"RoleBinding $(project)/toolhive-operator held",
+		"AuthorizationPolicy $(project)/platform-callers-tool-servers",
+		"AuthorizationPolicy $(project)/platform-tool-servers-closed",
+		"ConfigMap $(project)/tool-servers-agents-ca with ca.crt of servicedns.podcert.ate.dev:identity:primary-bundle",
+		"MCPOIDCConfig $(project)/agents",
+		"MCPOIDCConfig $(project)/people",
+		"Client toolhive-system/tool-servers-$(project)",
+		"ReferenceGrant $(project)/tool-servers",
+		"HTTPRoute toolhive/$(project).$(name) for each MCPServer whose spec.oidcConfigRef.name is people",
+	}; !slices.Equal(made, want) {
+		t.Fatalf("the kit has\n%s\nwant\n%s", strings.Join(made, "\n"), strings.Join(want, "\n"))
 	}
 	const operator, namespace = "toolhive-operator", "toolhive-system"
 	rendered := committed(t, operator)
@@ -530,7 +565,7 @@ func TestCapabilitiesProjectsGuard(t *testing.T) {
 	check("it writes the list", "APPLY", list, "")
 	check("it writes the list again", "APPLY", list, "")
 	check("it makes another ConfigMap there", "POST", edit(list, func(o map[string]any) { meta(o)["name"] = "kagent-authorization" }), alone)
-	check("it makes a ConfigMap in a project", "POST", edit(list, func(o map[string]any) { meta(o)["namespace"] = "team" }), rbac)
+	check("it makes a ConfigMap in a project", "POST", edit(list, func(o map[string]any) { meta(o)["namespace"] = "team" }), alone)
 	check("it makes a Secret", "POST", map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"namespace": "team", "name": "x"}}, rbac)
 	// ToolHive's operator reads its list at its start alone, so the program may start
 	// it again, and may change nothing else of it.
@@ -571,6 +606,47 @@ func TestCapabilitiesProjectsGuard(t *testing.T) {
 	})
 	check("it writes the operator's list", "APPLY", names, "")
 	check("it writes the list that Git has", "APPLY", edit(names, func(o map[string]any) { meta(o)["name"] = "toolhive-namespaces-default" }), rbac)
+
+	// The objects of tool servers that are no plain ones: a ConfigMap with certificates,
+	// and a route for each server, by the name that its label has.
+	const nameLabel = "capabilities.holos.run/kit-name"
+	routes := kindCRD("HTTPRoute", "httproutes")
+	meta(routes)["name"] = "httproutes.gateway.networking.k8s.io"
+	setAnnotation(routes, "api-approved.kubernetes.io", "https://github.com/kubernetes-sigs/gateway-api/pull/1")
+	spec = routes["spec"].(map[string]any)
+	spec["group"], spec["scope"] = "gateway.networking.k8s.io", "Namespaced"
+	spec["versions"].([]any)[0].(map[string]any)["name"] = "v1"
+	s.create(routes)
+	waitFor(t, "routes", func() bool {
+		code, _ := s.call("GET", "/apis/gateway.networking.k8s.io/v1/httproutes", nil, nil, false)
+		return code == 200
+	})
+	namespace("toolhive", "")
+	var root, route map[string]any
+	for _, o := range kits.Settings.Kits["tool-servers"].Objects {
+		switch {
+		case o.TrustBundle != nil:
+			root = edit(in(o.Object, "team"), func(c map[string]any) { setLabel(c, label, "tool-servers") })
+		case o.Each != nil:
+			route = o.Object
+		}
+	}
+	check("it writes the certificates", "APPLY", root, "")
+	check("it writes the certificates again", "APPLY", root, "")
+	check("it writes another ConfigMap of a project", "APPLY", edit(root, func(o map[string]any) { meta(o)["name"] = "kube-root-ca.crt" }), rbac)
+	check("it makes another ConfigMap in a project", "POST", edit(root, func(o map[string]any) { meta(o)["name"] = "mine" }), alone)
+	of := func(name string) map[string]any {
+		o := in(route, "team")
+		meta(o)["name"] = "team." + name
+		setLabel(o, label, "tool-servers")
+		setLabel(o, nameLabel, name)
+		return o
+	}
+	check("it makes the route of a server", "APPLY", of("orders"), "")
+	check("it makes the route of a server under another's name", "APPLY", edit(of("orders"), func(o map[string]any) { meta(o)["name"] = "team.other" }), alone)
+	check("it makes a route of another project", "APPLY", edit(of("orders"), func(o map[string]any) { meta(o)["name"] = "next.orders" }), alone)
+	check("it makes a route in a project", "APPLY", edit(of("orders"), func(o map[string]any) { meta(o)["namespace"] = "team" }), alone)
+	check("it deletes the route", "DELETE", of("orders"), "")
 
 	if code, msg := s.call("GET", "/apis/api.kagent.dev/v1alpha3/namespaces/team/agents", nil, &program, false); code != 200 {
 		t.Errorf("it lists the agents of a project: %d %s", code, msg)

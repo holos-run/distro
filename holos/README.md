@@ -6905,8 +6905,24 @@ on](../docs/project-kits.md)):
   policy `toolhive-proxy-accounts` refuses each other workload of a project that runs as
   an account whose name ends in `-proxy-runner`. `#ManifestImpersonation` refuses it at
   render for a project claimed in Git.
-- **Who writes a tool server.** The platform team alone, until the rules of the kinds are
-  there.
+- **Who writes a tool server.** The project's owners and editors, with `kubectl` or from Git. The rules of
+  `MCPServer` and `MCPAuthzConfig` are in `components/toolhive-operator/projects.cue`. They refuse the pod
+  template, a ServiceAccount, the overrides of the proxy and the directories of a node. They ask for a sign-in,
+  a policy and the audit log.
+- **Sign-in.** The kit puts two `MCPOIDCConfig`s in the project, and a server names one. `agents` takes the token
+  that Agent Substrate gives an agent. Its root certificate is in the ConfigMap `tool-servers-agents-ca`, from
+  Substrate's `ClusterTrustBundle`, and the program looks at it each minute. `people` takes an access token of
+  the realm, for the project's own public client `tool-servers-<project>`. The proxy gives the token to
+  the server behind it, so each audience is good in one project alone.
+- **People.** A server with `people` gets an `HTTPRoute` in `toolhive`, at
+  `https://toolhive.<ingress domain>/projects/<project>/<server>/mcp`. A `ReferenceGrant` in the project lets it
+  name the proxy's Service.
+- **The way in.** `platform-callers-tool-servers` lets the project, Substrate's egress gateway and the ingress
+  Gateway call a proxy. `platform-tool-servers-closed` refuses every caller of a tool server's own pod but a
+  proxy. It finds the pod by the label `holos.run/tool-server`, which the admission policy
+  `toolhive-server-pods` puts there with `app.kubernetes.io/name: <server>`.
+- **Production.** The proxy makes its server's StatefulSet and Services itself. `project-production` lets
+  it write these alone, with the token of its own pod.
 
 ```sh
 kubectl -n toolhive-system get cm toolhive-namespaces -o jsonpath='{.data.WATCH_NAMESPACE}'
