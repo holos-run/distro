@@ -100,8 +100,10 @@ repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
 each target in `renderWorkers.shipyard.sites` (`holos/render-targets.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina, shipyard, treasury and ate1, whose own values are example
-defaults in `holos/clusters.cue`. Every other garage cluster still renders
+name marina, shipyard, treasury and ate1. The own values of the first three
+are example defaults in `holos/clusters.cue`. The site owns ate1: its
+definition, its pins (`cue/pins/ate1.cue`) and its committed render
+(`deploy/clusters/ate1/`) are in the site directory, and none is here. Every other garage cluster still renders
 from the distro alone, until its values move to the site.
 
 For a cluster the site lists, every step below that renders, renders with
@@ -1693,7 +1695,7 @@ them.
 ### A cluster with autoSync false (ate1)
 
 ate1 is worked on live, so it sets `autoSync: false` and
-`promotion: autoPromote: false` (`holos/clusters.cue`): no `Application`
+`promotion: autoPromote: false` (`cue/ate1.cue` of the garage's site): no `Application`
 syncs on its own, and no `Freight` is promoted on its own. The cutover is
 the one above, with these differences.
 

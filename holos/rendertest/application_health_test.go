@@ -13,13 +13,12 @@ import (
 // Application runs on each child Application (components/argocd).
 const applicationHealthKey = "resource.customizations.health.argoproj.io_Application"
 
-// manualCluster reports whether a cluster's committed render syncs by hand
-// (#Cluster.autoSync false): its root Application, argocd-apps, has no
+// manualCluster reports whether a cluster's render, its components/ directory,
+// syncs by hand (#Cluster.autoSync false): its root Application, argocd-apps, has no
 // automated sync policy.
-func manualCluster(t *testing.T, cluster string) bool {
+func manualCluster(t *testing.T, components string) bool {
 	t.Helper()
-	path := filepath.Join("..", "deploy", "clusters", cluster, "components", "argocd-apps", "application-argocd-apps.yaml")
-	root := readYAMLMap(t, path)
+	root := readYAMLMap(t, filepath.Join(components, "argocd-apps", "application-argocd-apps.yaml"))
 	return dig(root, "spec", "syncPolicy", "automated") == nil
 }
 
@@ -100,80 +99,111 @@ func healthChild(automated bool, health, sync string, compared string) map[strin
 	}
 }
 
-// TestApplicationHealthManualChild runs the committed Application health
-// check of every cluster on sample children. On a cluster that syncs by hand
-// (#Cluster.autoSync false), a child with no automated sync policy that is
-// compared to its current spec is Healthy to its parent when it is Healthy
-// and OutOfSync, or Missing, OutOfSync and never synced, so a promotion's
-// sync of the root does not wait on a child only a person syncs. A stale
-// comparison, and a Missing child synced before, still hold the root.
-// Everywhere else, and for every other child, the verdicts are as before: an
-// automated child OutOfSync is Progressing, a Degraded one Degraded, one with
-// a sync running Progressing.
+// TestApplicationHealthManualChild runs the committed Application health check
+// of every cluster on sample children (checkApplicationHealth). TestClusterByHand
+// runs that of a cluster that syncs by hand.
 func TestApplicationHealthManualChild(t *testing.T) {
-	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "argocd", "configmap-argocd-cm.yaml"))
+	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(paths) == 0 {
-		t.Fatal("no argocd-cm in the committed tree")
+		t.Fatal("no cluster in the committed tree")
 	}
-	sawManual := false
 	for _, path := range paths {
-		cluster := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
-		cm := readYAMLMap(t, path)
-		script, _ := dig(cm, "data", applicationHealthKey).(string)
-		if script == "" {
-			t.Errorf("%s: no %s", path, applicationHealthKey)
-			continue
-		}
-		manual := manualCluster(t, cluster)
-		sawManual = sawManual || manual
-		if got := strings.Contains(script, "waiting for a sync by hand"); got != manual {
-			t.Errorf("%s: manual-child branch present = %v, want %v (the cluster syncs by hand: %v)", cluster, got, manual, manual)
-		}
+		checkApplicationHealth(t, filepath.Base(filepath.Dir(path)), path)
+	}
+}
 
-		running := healthChild(false, "Healthy", "OutOfSync", "main")
-		running["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Running", "message": "wave 1"}
-		failed := healthChild(false, "Healthy", "OutOfSync", "main")
-		failed["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Failed", "message": "boom"}
-		syncedBefore := healthChild(false, "Missing", "OutOfSync", "main")
-		syncedBefore["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Succeeded", "message": "done"}
-		manualHealthy := "Progressing"
-		if manual {
-			manualHealthy = "Healthy"
-		}
-		for _, tc := range []struct {
-			name string
-			obj  map[string]any
-			want string
-		}{
-			{"manual, Healthy, OutOfSync", healthChild(false, "Healthy", "OutOfSync", "main"), manualHealthy},
-			{"manual, Healthy, OutOfSync, compared to an earlier spec", healthChild(false, "Healthy", "OutOfSync", "v1"), "Progressing"},
-			{"manual, Healthy, Synced to an earlier spec", healthChild(false, "Healthy", "Synced", "v1"), "Progressing"},
-			{"manual, Healthy, Synced, current", healthChild(false, "Healthy", "Synced", "main"), "Healthy"},
-			{"manual, Degraded, OutOfSync", healthChild(false, "Degraded", "OutOfSync", "main"), "Degraded"},
-			{"manual, Missing, OutOfSync, never synced", healthChild(false, "Missing", "OutOfSync", "main"), manualHealthy},
-			{"manual, Missing, OutOfSync, never synced, compared to an earlier spec", healthChild(false, "Missing", "OutOfSync", "v1"), "Progressing"},
-			{"manual, Missing, OutOfSync, synced before", syncedBefore, "Progressing"},
-			{"automated, Missing, OutOfSync, never synced", healthChild(true, "Missing", "OutOfSync", "main"), "Progressing"},
-			{"manual, Progressing, OutOfSync", healthChild(false, "Progressing", "OutOfSync", "main"), "Progressing"},
-			{"manual, Healthy, sync Unknown", healthChild(false, "Healthy", "Unknown", "main"), "Progressing"},
-			{"manual, sync running", running, "Progressing"},
-			{"manual, sync failed", failed, "Degraded"},
-			{"automated, Healthy, OutOfSync", healthChild(true, "Healthy", "OutOfSync", "main"), "Progressing"},
-			{"automated, Healthy, Synced to an earlier spec", healthChild(true, "Healthy", "Synced", "v1"), "Progressing"},
-			{"automated, Healthy, Synced, current", healthChild(true, "Healthy", "Synced", "main"), "Healthy"},
-		} {
-			got, msg := runHealth(t, script, tc.obj)
-			if got != tc.want {
-				t.Errorf("%s: %s: status %s (%q), want %s", cluster, tc.name, got, msg, tc.want)
-			}
+// checkApplicationHealth runs the Application health check of a cluster's
+// render, its components/ directory, on sample children. On a cluster that
+// syncs by hand (#Cluster.autoSync false), a child with no automated sync
+// policy that is compared to its current spec is Healthy to its parent when it
+// is Healthy and OutOfSync, or Missing, OutOfSync and never synced, so a
+// promotion's sync of the root does not wait on a child only a person syncs. A
+// stale comparison, and a Missing child synced before, still hold the root.
+// Everywhere else, and for every other child, the verdicts are as before: an
+// automated child OutOfSync is Progressing, a Degraded one Degraded, one with
+// a sync running Progressing.
+func checkApplicationHealth(t *testing.T, cluster, components string) {
+	t.Helper()
+	path := filepath.Join(components, "argocd", "configmap-argocd-cm.yaml")
+	script, _ := dig(readYAMLMap(t, path), "data", applicationHealthKey).(string)
+	if script == "" {
+		t.Errorf("%s: no %s", path, applicationHealthKey)
+		return
+	}
+	manual := manualCluster(t, components)
+	if got := strings.Contains(script, "waiting for a sync by hand"); got != manual {
+		t.Errorf("%s: manual-child branch present = %v, want %v (the cluster syncs by hand: %v)", cluster, got, manual, manual)
+	}
+
+	running := healthChild(false, "Healthy", "OutOfSync", "main")
+	running["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Running", "message": "wave 1"}
+	failed := healthChild(false, "Healthy", "OutOfSync", "main")
+	failed["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Failed", "message": "boom"}
+	syncedBefore := healthChild(false, "Missing", "OutOfSync", "main")
+	syncedBefore["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Succeeded", "message": "done"}
+	manualHealthy := "Progressing"
+	if manual {
+		manualHealthy = "Healthy"
+	}
+	for _, tc := range []struct {
+		name string
+		obj  map[string]any
+		want string
+	}{
+		{"manual, Healthy, OutOfSync", healthChild(false, "Healthy", "OutOfSync", "main"), manualHealthy},
+		{"manual, Healthy, OutOfSync, compared to an earlier spec", healthChild(false, "Healthy", "OutOfSync", "v1"), "Progressing"},
+		{"manual, Healthy, Synced to an earlier spec", healthChild(false, "Healthy", "Synced", "v1"), "Progressing"},
+		{"manual, Healthy, Synced, current", healthChild(false, "Healthy", "Synced", "main"), "Healthy"},
+		{"manual, Degraded, OutOfSync", healthChild(false, "Degraded", "OutOfSync", "main"), "Degraded"},
+		{"manual, Missing, OutOfSync, never synced", healthChild(false, "Missing", "OutOfSync", "main"), manualHealthy},
+		{"manual, Missing, OutOfSync, never synced, compared to an earlier spec", healthChild(false, "Missing", "OutOfSync", "v1"), "Progressing"},
+		{"manual, Missing, OutOfSync, synced before", syncedBefore, "Progressing"},
+		{"automated, Missing, OutOfSync, never synced", healthChild(true, "Missing", "OutOfSync", "main"), "Progressing"},
+		{"manual, Progressing, OutOfSync", healthChild(false, "Progressing", "OutOfSync", "main"), "Progressing"},
+		{"manual, Healthy, sync Unknown", healthChild(false, "Healthy", "Unknown", "main"), "Progressing"},
+		{"manual, sync running", running, "Progressing"},
+		{"manual, sync failed", failed, "Degraded"},
+		{"automated, Healthy, OutOfSync", healthChild(true, "Healthy", "OutOfSync", "main"), "Progressing"},
+		{"automated, Healthy, Synced to an earlier spec", healthChild(true, "Healthy", "Synced", "v1"), "Progressing"},
+		{"automated, Healthy, Synced, current", healthChild(true, "Healthy", "Synced", "main"), "Healthy"},
+	} {
+		got, msg := runHealth(t, script, tc.obj)
+		if got != tc.want {
+			t.Errorf("%s: %s: status %s (%q), want %s", cluster, tc.name, got, msg, tc.want)
 		}
 	}
-	if !sawManual {
-		if _, err := os.Stat(filepath.Join("..", "deploy", "clusters", "ate1")); err == nil {
-			t.Error("no cluster syncs by hand, but ate1 is rendered with autoSync false")
+}
+
+// TestClusterByHand renders the example cluster as one that syncs and promotes
+// by hand, with a check before the sync that only warns
+// (#Cluster.autoSync, promotion.autoPromote and promotion.enforce false,
+// holos/clusters.cue), which no cluster of this repository is. Its root does not
+// wait on a child that only a person syncs, its Stage promotes only when
+// someone asks, and its policies warn.
+//
+// It runs only with RENDERTEST_TOOLS=1.
+func TestClusterByHand(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with holos and helm on PATH", toolsVar)
+	}
+	requireTools(t)
+	t.Parallel()
+	dir := module(t, map[string]string{
+		"by_hand.cue": "package holos\n\nclusters: " + exampleCluster + ": {autoSync: false, promotion: enforce: false}\n",
+	})
+	for _, c := range []string{"argocd", "argocd-apps", "kargo", "kyverno"} {
+		if out, err := run(dir, "holos", "render", "component", "./components/"+c, "-t", "clusterName="+exampleCluster,
+			"-t", "holos_component_name="+c, "--write-to", "rendered"); err != nil {
+			t.Fatalf("holos render component %s: %v:\n%s", c, err, out)
 		}
 	}
+	components := filepath.Join(dir, "rendered", "clusters", exampleCluster, "components")
+	if !manualCluster(t, components) {
+		t.Fatal("the root Application syncs on its own")
+	}
+	checkApplicationHealth(t, exampleCluster, components)
+	checkPromotionPolicies(t, exampleCluster, components, false)
 }

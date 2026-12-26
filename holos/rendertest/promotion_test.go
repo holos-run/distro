@@ -400,28 +400,16 @@ func attestationKeyCount(t *testing.T) int {
 	return n
 }
 
-// warnOnly names the clusters whose second check only warns on purpose
-// (#Cluster.promotion.enforce false, holos/clusters.cue), as during a
-// cutover. The change that sets a cluster's floor removes it here. ate1's
-// warns for good, so its owner keeps changing its Applications by hand (the
-// Private_Site_Overlay planning project,
-// cut-ate1-over-to-its-trusted-artifact).
-var warnOnly = map[string]bool{"ate1": true}
-
-// byHand names the clusters whose Stage promotes only when someone asks
-// (#Cluster.promotion.autoPromote false, holos/clusters.cue): ate1, which
-// Evan works on live, and whose Applications sync only when asked too.
-var byHand = map[string]bool{"ate1": true}
-
 // TestPromotionEnforcedOnEveryCluster checks the committed render of every
 // cluster that promotes, one with a Kargo Stage of its own name
 // (Promotion.enabled, components/promotion.cue): the second check refuses,
 // with the shape and guard bindings at Deny and the attestation policy at
 // Deny with its webhook failing closed, one attestor for each committed key,
 // a Warehouse that ignores the tags below the cluster's floor, and a
-// ProjectConfig that promotes on its own unless the cluster promotes by
-// hand. A cluster with the policy but no Stage is an error too, since the
-// Stage is how this test finds a cluster that promotes.
+// ProjectConfig that promotes on its own (checkPromotionPolicies). A cluster
+// with the policy but no Stage is an error too, since the Stage is how this
+// test finds a cluster that promotes. TestClusterByHand checks one that only
+// warns and promotes by hand.
 func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 	committed, err := filepath.Abs(filepath.Join("..", "deploy", "clusters"))
 	if err != nil {
@@ -431,7 +419,6 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := attestationKeyCount(t)
 	promoting := 0
 	for _, c := range clusters {
 		name := c.Name()
@@ -446,53 +433,62 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 		}
 		promoting++
 		t.Run(name, func(t *testing.T) {
-			docs := promotionDocs(t, filepath.Join(comps, "kyverno"))
-			one := func(file string) map[string]any {
-				t.Helper()
-				if len(docs[file]) != 1 {
-					t.Fatalf("%s: %d documents, want 1", file, len(docs[file]))
-				}
-				return docs[file][0]
-			}
-			ivpol := one("imagevalidatingpolicy-trusted-artifacts-attested.yaml")
-			vapb := one("validatingadmissionpolicybinding-trusted-application-sources.yaml")
-			guardb := one("validatingadmissionpolicybinding-kyverno-guard.yaml")
-			// marina's projects sync their own repositories.
-			checkAttestationConditions(t, ivpol, name == "marina")
-			if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != keys {
-				t.Errorf("the attestation policy has %d attestors, want %d", len(a), keys)
-			}
-			deny := pfield(ivpol, "spec", "failurePolicy") == "Fail" &&
-				fmt.Sprint(pfield(ivpol, "spec", "validationActions")) == "[Deny]" &&
-				fmt.Sprint(pfield(vapb, "spec", "validationActions")) == "[Deny]" &&
-				fmt.Sprint(pfield(guardb, "spec", "validationActions")) == "[Deny]"
-			// A cluster that refuses has a floor its Warehouse keeps
-			// (#Cluster.promotion.floor): no Freight rendered before the
-			// check refused.
-			kargo := promotionDocs(t, filepath.Join(comps, "kargo"))
-			wh := kargo["warehouse-apps.yaml"]
-			// Its Stage promotes on its own unless the cluster promotes
-			// by hand (#Cluster.promotion.autoPromote).
-			for _, pc := range kargo["projectconfig-seabank-promotion.yaml"] {
-				policies, _ := pfield(pc, "spec", "promotionPolicies").([]any)
-				if len(policies) != 1 || pfield(policies[0], "autoPromotionEnabled") != !byHand[name] {
-					t.Errorf("the ProjectConfig's autoPromotionEnabled is not %v: %v", !byHand[name], policies)
-				}
-			}
-			if len(kargo["projectconfig-seabank-promotion.yaml"]) != 1 {
-				t.Errorf("projectconfig-seabank-promotion.yaml: %d documents, want 1", len(kargo["projectconfig-seabank-promotion.yaml"]))
-			}
-			if ig, _ := pfield(wh[0], "spec", "subscriptions").([]any); !warnOnly[name] && (len(ig) != 1 || pfield(ig[0], "image", "ignoreTagsRegexes") == nil) {
-				t.Errorf("the Warehouse ignores no tag below the cluster's floor: %v", pfield(wh[0], "spec", "subscriptions"))
-			}
-			if deny == warnOnly[name] {
-				t.Errorf("the check refuses: %v, want %v: attestation policy %v %v, shape binding %v, guard binding %v", deny, !warnOnly[name],
-					pfield(ivpol, "spec", "failurePolicy"), pfield(ivpol, "spec", "validationActions"),
-					pfield(vapb, "spec", "validationActions"), pfield(guardb, "spec", "validationActions"))
-			}
+			checkPromotionPolicies(t, name, comps, true)
 		})
 	}
 	if promoting == 0 {
 		t.Error("no cluster promotes")
+	}
+}
+
+// checkPromotionPolicies checks the promotion of a cluster's render, its
+// components/ directory: enforced, its second check refuses and its Stage
+// promotes on its own; otherwise the check only warns and the Stage promotes
+// when someone asks (#Cluster.promotion, holos/clusters.cue).
+func checkPromotionPolicies(t *testing.T, name, comps string, enforced bool) {
+	t.Helper()
+	docs := promotionDocs(t, filepath.Join(comps, "kyverno"))
+	one := func(file string) map[string]any {
+		t.Helper()
+		if len(docs[file]) != 1 {
+			t.Fatalf("%s: %d documents, want 1", file, len(docs[file]))
+		}
+		return docs[file][0]
+	}
+	ivpol := one("imagevalidatingpolicy-trusted-artifacts-attested.yaml")
+	vapb := one("validatingadmissionpolicybinding-trusted-application-sources.yaml")
+	guardb := one("validatingadmissionpolicybinding-kyverno-guard.yaml")
+	// marina's projects sync their own repositories.
+	checkAttestationConditions(t, ivpol, name == "marina")
+	if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != attestationKeyCount(t) {
+		t.Errorf("the attestation policy has %d attestors, want %d", len(a), attestationKeyCount(t))
+	}
+	deny := pfield(ivpol, "spec", "failurePolicy") == "Fail" &&
+		fmt.Sprint(pfield(ivpol, "spec", "validationActions")) == "[Deny]" &&
+		fmt.Sprint(pfield(vapb, "spec", "validationActions")) == "[Deny]" &&
+		fmt.Sprint(pfield(guardb, "spec", "validationActions")) == "[Deny]"
+	// A cluster that refuses has a floor its Warehouse keeps
+	// (#Cluster.promotion.floor): no Freight rendered before the
+	// check refused.
+	kargo := promotionDocs(t, filepath.Join(comps, "kargo"))
+	wh := kargo["warehouse-apps.yaml"]
+	// Its Stage promotes on its own unless the cluster promotes
+	// by hand (#Cluster.promotion.autoPromote).
+	for _, pc := range kargo["projectconfig-seabank-promotion.yaml"] {
+		policies, _ := pfield(pc, "spec", "promotionPolicies").([]any)
+		if len(policies) != 1 || pfield(policies[0], "autoPromotionEnabled") != enforced {
+			t.Errorf("the ProjectConfig's autoPromotionEnabled is not %v: %v", enforced, policies)
+		}
+	}
+	if len(kargo["projectconfig-seabank-promotion.yaml"]) != 1 {
+		t.Errorf("projectconfig-seabank-promotion.yaml: %d documents, want 1", len(kargo["projectconfig-seabank-promotion.yaml"]))
+	}
+	if ig, _ := pfield(wh[0], "spec", "subscriptions").([]any); enforced && (len(ig) != 1 || pfield(ig[0], "image", "ignoreTagsRegexes") == nil) {
+		t.Errorf("the Warehouse ignores no tag below the cluster's floor: %v", pfield(wh[0], "spec", "subscriptions"))
+	}
+	if deny != enforced {
+		t.Errorf("the check refuses: %v, want %v: attestation policy %v %v, shape binding %v, guard binding %v", deny, enforced,
+			pfield(ivpol, "spec", "failurePolicy"), pfield(ivpol, "spec", "validationActions"),
+			pfield(vapb, "spec", "validationActions"), pfield(guardb, "spec", "validationActions"))
 	}
 }

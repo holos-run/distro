@@ -463,7 +463,7 @@ func TestCapabilityAdmissionRefuses(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, cluster, old, new, want string }{
 		{"as it is", "marina", "", "", ""},
-		{"no holos-api", "ate1", "", "", "the cluster ate1 does not run it"},
+		{"no holos-api", "tidepool", "", "", "the cluster tidepool does not run it"},
 		{"a kind of holos-api", "marina", `group: "example.com", resource: "settings"`, `group: "api.holos.run", resource: "staticsites"`, "group"},
 		{"a kind of Kubernetes", "marina", `group: "example.com", resource: "settings"`, `group: "rbac.authorization.k8s.io", resource: "roles"`, "group"},
 		{"the core group", "marina", `group: "example.com", resource: "settings"`, `group: "", resource: "secrets"`, "group"},

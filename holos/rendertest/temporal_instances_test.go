@@ -38,7 +38,7 @@ func temporalProjectsFiles(t *testing.T, cluster string, names []string, pins ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := "clusters: " + cluster + ": {\n\tsite: sites.garage\n"
+	list := "clusters: " + cluster + ": {\n\tsite: sites."
 	at := strings.Index(string(data), list)
 	if at < 0 {
 		t.Fatal("clusters.cue has no " + cluster + "; update the test")
@@ -251,11 +251,11 @@ func TestTemporalInstances(t *testing.T) {
 		}
 	})
 
-	// ate1 takes no temporal, and in the second case no Agent Substrate.
+	// tidepool takes no temporal, and in the second case no Agent Substrate.
 	for name, substrate := range map[string]bool{"no temporal": true, "no temporal and no Agent Substrate": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			const cluster, id = "ate1", "temporal-test"
+			const cluster, id = "tidepool", "temporal-test"
 			files := temporalProjectsFiles(t, cluster, []string{id}, map[string]string{"temporalTest": good})
 			if !substrate {
 				at := strings.Index(files["clusters.cue"], "clusters: "+cluster+": {")
@@ -275,7 +275,7 @@ func TestTemporalInstances(t *testing.T) {
 				t.Errorf("%s checks the audience %q in the namespace %q, want its own name for both", id, got.audience, got.namespace)
 			}
 			checkTemporalForProjects(t, id, objects, substrate)
-			// ate1 takes no barman-cloud and no kube-prometheus-stack.
+			// tidepool takes no barman-cloud and no kube-prometheus-stack.
 			for _, kind := range []string{"ObjectStore", "ScheduledBackup", "PrometheusRule", "ServiceMonitor"} {
 				if n := len(ofKind(objects, kind)); n != 0 {
 					t.Errorf("%s has %d of %s on a cluster that takes neither the plugin nor the monitoring", id, n, kind)
@@ -367,7 +367,7 @@ func TestTemporalRestore(t *testing.T) {
 		{"no restore", temporalSystemCluster, "generation: 2", "sets Temporal's test database to generation 2 with no restore"},
 		{"from itself", temporalSystemCluster, "generation: 2, restore: generation: 2", "generation 2, from generation 2, which is not an older one"},
 		{"into the first", temporalSystemCluster, "restore: generation: 1", "into generation 1, the first"},
-		{"no backup", "ate1", "generation: 2, restore: generation: 1", "does not name barman-cloud"},
+		{"no backup", "tidepool", "generation: 2, restore: generation: 1", "does not name barman-cloud"},
 		{"a moment with no zone", temporalSystemCluster, `generation: 2, restore: {generation: 1, moment: "2026-12-24 18:30:00"}`, "moment"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

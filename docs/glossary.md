@@ -60,6 +60,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 : The garage's fifth Talos cluster, for work on Substrate: one control plane node and three
   general workers of 32 GiB, with Substrate and its shim, and Kyverno and Kargo, through which it
   is promoted by hand. Its API endpoint is a name, `api.ate1.bank.internal`.
+  The garage's site directory holds its definition, its pins and its render
+  ([A cluster the site owns](sites.md#a-cluster-the-site-owns)).
 
 **marina**
 : The garage's third Talos cluster, independent of the others: one control plane node, three general

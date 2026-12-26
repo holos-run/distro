@@ -128,10 +128,12 @@ pins](sites.md#the-distro-commit-a-site-pins)). A push to the distro alone
 renders nothing for such a target: it takes a distro commit when the site
 moves its pin. Its tag, its candidate
 and its attestation name both (`cmd/render`, Two artifacts; `cmd/promote`,
-The attestation). The site sets marina's, shipyard's, treasury's and
-ate1's own addresses, which the committed render holds only as example
+The attestation). The site sets marina's, shipyard's and treasury's
+own addresses, which the committed render holds only as example
 values, so its render differs from the committed render at those values,
-and promote's `committed-render` gate checks the substitution.
+and promote's `committed-render` gate checks the substitution. The site owns
+ate1, so promote compares ate1's render with the site's own committed one
+([A cluster the site owns](sites.md#a-cluster-the-site-owns)).
 
 The worker takes `RenderWorker.sites` from its own configuration, the
 environment of its Deployment, never from the commit it renders. A change
