@@ -27,8 +27,7 @@ first. Do not name the project in the query: the platform adds it.
 
 | Role | Metrics | Logs |
 | --- | --- | --- |
-| Owner, editor | Yes | Yes |
-| Viewer | Yes | No. A panel with logs shows an error, and says so in its description |
+| Owner, editor, viewer | Yes | Yes |
 
 A person who gets a role sees the project within minutes, when the page renews their token. One
 who loses the role sees no data from then on.

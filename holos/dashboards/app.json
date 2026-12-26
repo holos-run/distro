@@ -572,7 +572,7 @@
             "spec": {
                 "display": {
                     "name": "Log lines",
-                    "description": "How many lines the app wrote. Only the owners and the editors of a project may read its logs. A viewer sees an error here."
+                    "description": "How many lines the app wrote."
                 },
                 "plugin": {
                     "kind": "TimeSeriesChart",
@@ -610,7 +610,7 @@
             "spec": {
                 "display": {
                     "name": "The newest lines",
-                    "description": "Select a line for its fields, such as the pod and the stream. Only the owners and the editors of a project may read its logs. A viewer sees an error here."
+                    "description": "Select a line for its fields, such as the pod and the stream."
                 },
                 "plugin": {
                     "kind": "LogsTable",

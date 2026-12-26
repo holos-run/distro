@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b45aad1d89852facc9637a89ef941b2c2dba4a34b2c2b548882e94ad2c28a15a",
+  "tree": "4642132e8f34fd6d9b6bb796a6e2a5cdfa03b0f35b7b95bb90225052c8d5062e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -21734,7 +21734,7 @@
     {
       "path": "clusters/marina/components/telemetry-reader/clusterrole-telemetry-viewer.yaml",
       "digest": {
-        "sha256": "b58b20b396567b89ef2345fa28e6f6a92a3e67d5f81a09d9986c51c51d44405c"
+        "sha256": "e6fcb2fe54011212f67b1e38f3f15612ce0ba4d9d17eb28d92cd0e5b672ab0fb"
       },
       "component": "marina:telemetry-reader",
       "task": "marina:telemetry-reader:slice"
@@ -21758,7 +21758,7 @@
     {
       "path": "clusters/marina/components/telemetry-reader/deployment-telemetry-reader.yaml",
       "digest": {
-        "sha256": "8a62257987bf64f4c54a4198ba90f5b04815f6769c659809d53c33a79a1e057c"
+        "sha256": "206dfc72ea82659b9eb32540afe61192282a7c81813370470171b2e7c773a368"
       },
       "component": "marina:telemetry-reader",
       "task": "marina:telemetry-reader:slice"
