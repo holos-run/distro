@@ -12,10 +12,10 @@ import (
 // name the component that renders the entry's policies (UnguardedProviders,
 // components/kro): the child guard would leave that provider's compositions'
 // children to a guard that is not there. It adds a second provider, other,
-// to marina in a copy of the module, with a guard entry whose component is
-// render-worker, which marina does not name, and expects the render to fail with
-// the sentence; and with console-project-root, which marina names, expects it to
-// render, with other's children left out of kro-child-guard.
+// to the example cluster in a copy of the module, with a guard entry whose
+// component is one it does not name, and expects the render to fail with the
+// sentence; and with render-worker, which it names, expects it to render, with
+// other's children left out of kro-child-guard.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestKROProviderGuard(t *testing.T) {
@@ -42,14 +42,14 @@ KRO: guard: other: {
 		// holos joins --write-to to the directory it runs in, so the render
 		// goes to a directory of the copy.
 		return run(dir, "holos", "render", "component", "./components/kro",
-			"-t", "clusterName=marina", "-t", "holos_component_name=kro", "--write-to", "rendered")
+			"-t", "clusterName="+exampleCluster, "-t", "holos_component_name=kro", "--write-to", "rendered")
 	}
 
 	t.Run("unrendered", func(t *testing.T) {
-		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("render-worker")})
+		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("other")})
 		out, err := render(dir)
 		if err == nil {
-			t.Fatalf("the kro component rendered with a guard entry whose component marina does not name:\n%s", out)
+			t.Fatalf("the kro component rendered with a guard entry whose component the cluster does not name:\n%s", out)
 		}
 		const want = "KRO.guard holds an entry for the provider other whose component"
 		if !strings.Contains(out, want) {
@@ -58,11 +58,11 @@ KRO: guard: other: {
 	})
 
 	t.Run("rendered", func(t *testing.T) {
-		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("console-project-root")})
+		dir := module(t, map[string]string{filepath.Join("components", "zz_provider_probe.cue"): probe("render-worker")})
 		if out, err := render(dir); err != nil {
 			t.Fatalf("holos render component kro: %v:\n%s", err, out)
 		}
-		guard, err := os.ReadFile(filepath.Join(dir, "rendered", "clusters", "marina", "components", "kro", "validatingadmissionpolicy-kro-child-guard.yaml"))
+		guard, err := os.ReadFile(filepath.Join(dir, "rendered", "clusters", exampleCluster, "components", "kro", "validatingadmissionpolicy-kro-child-guard.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}

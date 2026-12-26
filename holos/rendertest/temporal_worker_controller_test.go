@@ -254,7 +254,7 @@ func checkClaimConnection(t *testing.T, cluster, claim string, objects []tempora
 		found = append(found, o.name())
 		spec := tdig(o.obj, "spec")
 		for path, w := range map[string]string{
-			"hostPort":                    "temporal-grpc." + cluster + ".bank.internal:443",
+			"hostPort":                    "temporal-grpc." + clusterDomain(cluster) + ":443",
 			"apiKeySecretRef.name":        token,
 			"apiKeySecretRef.key":         "token",
 			"tls.caCertSecretRef.name":    token,
@@ -343,14 +343,14 @@ func TestTemporalWorkerControllerRender(t *testing.T) {
 		}
 	}
 	if took == 0 {
-		t.Errorf("no cluster has %s in the committed render; shipyard should", twcComponent)
+		t.Errorf("no cluster has %s in the committed render; %s should", twcComponent, exampleCluster)
 	}
 }
 
 // TestTemporalWorkerControllerGate checks that cue vet refuses a cluster that
 // names the worker controller without its CRDs, without temporal, without
 // its pin, or with a Temporal server older than 1.29.1 (clusters.cue), each
-// on a copy of shipyard's files.
+// on a copy of the example cluster's files.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestTemporalWorkerControllerGate(t *testing.T) {
@@ -358,52 +358,38 @@ func TestTemporalWorkerControllerGate(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
-	read := func(name string) string {
-		data, err := os.ReadFile(filepath.Join("..", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
+	pinFile := filepath.Join("pins", exampleCluster+".cue")
+	data, err := os.ReadFile(filepath.Join("..", pinFile))
+	if err != nil {
+		t.Fatal(err)
 	}
-	clusters, pins := read("clusters.cue"), read(filepath.Join("pins", "shipyard.cue"))
-	shipyard := regexp.MustCompile(`(?s)clusters: shipyard: \{\n\tsite: sites.garage\n\tcomponents: \[\n.*?\n\t\]`)
-	list := shipyard.FindString(clusters)
-	if list == "" || !strings.Contains(list, `"`+twcComponent+`-crds",`) {
-		t.Fatalf("clusters.cue: shipyard's components do not name %s-crds", twcComponent)
+	version := regexp.MustCompile(`(\n\ttemporal: \{\n(?:\t\t.*\n)*?\t\tversion: )"[^"]+"`)
+	if !version.Match(data) {
+		t.Fatalf("%s: temporal has no version", pinFile)
 	}
-	without := func(name string) map[string]string {
-		return map[string]string{"clusters.cue": strings.Replace(clusters, list, strings.Replace(list, "\n\t\t\""+name+"\",", "", 1), 1)}
-	}
-	pinBlock := regexp.MustCompile(`(?s)\n\ttemporalWorkerController: \{\n.*?\n\t\}\n`)
-	if !pinBlock.MatchString(pins) {
-		t.Fatal("pins/shipyard.cue has no temporalWorkerController block")
-	}
-	temporalVersion := regexp.MustCompile(`\n\t\tversion: "1\.32\.2"\n`)
-	if !temporalVersion.MatchString(pins) {
-		t.Fatal(`pins/shipyard.cue's temporal has no version: "1.32.2"; update the test`)
-	}
+	older := version.ReplaceAllString(string(data), `${1}"1.29.0"`)
 	for _, tc := range []struct {
 		name    string
 		files   map[string]string
 		message string
 	}{
-		{"without its CRDs", without(twcComponent + "-crds"),
-			"shipyard names one of temporal-worker-controller and temporal-worker-controller-crds but not both"},
-		{"without temporal", without("temporal"),
-			"shipyard names temporal-worker-controller but not temporal, whose server it drives"},
-		{"without its pin", map[string]string{filepath.Join("pins", "shipyard.cue"): pinBlock.ReplaceAllString(pins, "\n")},
-			"shipyard names temporal-worker-controller but sets no pins.temporalWorkerController"},
-		{"an older server", map[string]string{filepath.Join("pins", "shipyard.cue"): temporalVersion.ReplaceAllString(pins, "\n\t\tversion: \"1.29.0\"\n")},
-			"shipyard names temporal-worker-controller but runs Temporal 1.29.0, older than the 1.29.1 it needs"},
+		{"without its CRDs", withoutSetting(t, exampleCluster, `\n\t\t"`+twcComponent+`-crds",\n`),
+			"names one of temporal-worker-controller and temporal-worker-controller-crds but not both"},
+		{"without temporal", withoutSetting(t, exampleCluster, `\n\t\t"temporal",\n`),
+			"names temporal-worker-controller but not temporal, whose server it drives"},
+		{"without its pin", withoutPin(t, exampleCluster, "temporalWorkerController"),
+			"names temporal-worker-controller but sets no pins.temporalWorkerController"},
+		{"an older server", map[string]string{pinFile: older},
+			"names temporal-worker-controller but runs Temporal 1.29.0, older than the 1.29.1 it needs"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := module(t, tc.files)
-			got, err := run(dir, "cue", "vet", "-c", ".")
+			message := exampleCluster + " " + tc.message
+			got, err := run(module(t, tc.files), "cue", "vet", "-c", ".")
 			switch {
 			case err == nil:
-				t.Errorf("cue vet passed, want it to fail with %q", tc.message)
-			case !strings.Contains(got, tc.message):
-				t.Errorf("cue vet failed without %q:\n%s", tc.message, got)
+				t.Errorf("cue vet passed, want it to fail with %q", message)
+			case !strings.Contains(got, message):
+				t.Errorf("cue vet failed without %q:\n%s", message, got)
 			}
 		})
 	}

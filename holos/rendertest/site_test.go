@@ -21,9 +21,10 @@ const (
 )
 
 // siteFields are the fields of the test's site, in the order it states them.
-// It shares nothing with the garage: a zone of localhost, as a laptop's is, an
-// email domain that is not the zone, two owners, the second with a username
-// that is not a valid environment variable's name, the rewrite DNS variant,
+// It shares nothing with the garage or the example cluster's site: a zone
+// of localhost, as a laptop's is, an email domain that is not the zone, two
+// owners, the second with a username that is not a valid environment variable's
+// name, the rewrite DNS variant,
 // and a Ceph cluster of its own, which its cluster's storage, ceph, needs
 // (#Cluster.cephCluster, clusters.cue). The addresses are RFC 5737's and the
 // domains RFC 2606's.
@@ -75,35 +76,26 @@ clusters: "` + siteCluster + `": {
 }
 
 // sitePins is the test cluster's file of pins, which every cluster has
-// (pinFiles, clusters.cue): marina's, under the test cluster's name.
+// (pinFiles, clusters.cue): the example cluster's, under the test cluster's name.
 func sitePins(t *testing.T) string {
 	t.Helper()
 	return clusterPins(t, siteCluster)
 }
 
-// clusterPins is a file of pins for a test's cluster, named cluster: marina's,
-// under that name.
+// clusterPins is a file of pins for a test's cluster, named cluster: the example
+// cluster's, under that name.
 func clusterPins(t *testing.T, cluster string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	data, err := os.ReadFile(filepath.Join("..", "pins", exampleCluster+".cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const entry = "pins: marina: {"
+	const entry = "pins: " + exampleCluster + ": {"
 	if strings.Count(string(data), entry) != 1 {
-		t.Fatalf("holos/pins/marina.cue: want one %q", entry)
+		t.Fatalf("holos/pins/%s.cue: want one %q", exampleCluster, entry)
 	}
-	pins := strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
-	// The test's cluster takes marina's pins but not marina's components,
-	// and a cluster names holos-api, capabilities and agentgateway exactly
-	// where it pins them (clusters.cue), so the copy leaves these pins out: a
-	// cluster that runs none of them need not pin them.
-	return reComponentPin.ReplaceAllString(pins, "\n")
+	return strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
 }
-
-// reComponentPin is a cluster file's holosAPI, capabilities or agentgateway
-// pin, the block and its end.
-var reComponentPin = regexp.MustCompile(`(?s)\n\t(?:holosAPI|capabilities|agentgateway): \{\n.*?\n\t\}\n`)
 
 // siteClaimData is a claim on the test's cluster, whose Quay organization's
 // email the platform derives.
@@ -127,17 +119,17 @@ func siteModule(t *testing.T, with map[string]string) string {
 	})
 }
 
-// garageValues are the strings of the garage's site, sites.garage of the
-// module in dir, that a cluster on another site must not render: its zone and
+// siteValues are the strings of site, one of the sites of the module in dir,
+// that a cluster on another site must not render: its zone and
 // email domain, each owner's email, the email's local part, which a render
 // makes the username, and the owner's names, its resolvers and its Ceph
 // cluster's fsid and monitors, each with and without its port. They are read from the module, not written
-// here, so the test follows the garage's values wherever they are set.
-func garageValues(t *testing.T, dir string) []string {
+// here, so the test follows the site's values wherever they are set.
+func siteValues(t *testing.T, dir, site string) []string {
 	t.Helper()
-	out, err := run(dir, "cue", "export", ".", "--out", "json", "-e", "sites.garage")
+	out, err := run(dir, "cue", "export", ".", "--out", "json", "-e", "sites."+site)
 	if err != nil {
-		t.Fatalf("cue export sites.garage: %v:\n%s", err, out)
+		t.Fatalf("cue export sites.%s: %v:\n%s", site, err, out)
 	}
 	var g struct {
 		PrivateDomain string `json:"privateDomain"`
@@ -160,7 +152,7 @@ func garageValues(t *testing.T, dir string) []string {
 		t.Fatalf("%v:\n%s", err, out)
 	}
 	if len(g.Owners) == 0 || len(g.DNS.Forward.Resolvers) == 0 || g.Ceph.FSID == "" || len(g.Ceph.Monitors) == 0 {
-		t.Fatalf("sites.garage has no owner, resolver, Ceph fsid or monitor:\n%s", out)
+		t.Fatalf("sites.%s has no owner, resolver, Ceph fsid or monitor:\n%s", site, out)
 	}
 	values := []string{g.PrivateDomain, g.EmailDomain, g.Ceph.FSID}
 	for email, o := range g.Owners {
@@ -187,11 +179,11 @@ func garageValues(t *testing.T, dir string) []string {
 
 // TestSiteData checks that a site's people, its email domain and its DNS are
 // its own data (#Site, clusters.cue) and no component's: a cluster on a site
-// that shares nothing with the garage renders, whole, with that site's values
-// and none of the garage's.
+// that shares nothing with the garage or with the example cluster's site renders,
+// whole, with that site's values and none of theirs.
 //
-//   - No file of the cluster's tree names the garage's owner, its zone and
-//     email domain, its resolver or its Ceph cluster (garageValues).
+//   - No file of the cluster's tree names the owner of one of those sites, its
+//     zone and email domain, its resolver or its Ceph cluster (siteValues).
 //   - Each owner is a User with a generated password, and none is in the
 //     realm import, a member of the platform's owner group, on
 //     holos-authenticator's allowlist and a Quay superuser.
@@ -229,7 +221,13 @@ func TestSiteData(t *testing.T) {
 		}
 		tree := filepath.Join(dir, "deploy", "clusters", siteCluster)
 
-		garage := garageValues(t, dir)
+		// Each value as a word, since an owner's username may be a part of one.
+		others := map[string]*regexp.Regexp{}
+		for _, site := range []string{"garage", "coast"} {
+			for _, v := range siteValues(t, dir, site) {
+				others[v] = regexp.MustCompile(`(^|\W)` + regexp.QuoteMeta(v) + `(\W|$)`)
+			}
+		}
 		files := 0
 		err := filepath.WalkDir(tree, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -240,9 +238,9 @@ func TestSiteData(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			for _, s := range garage {
-				if strings.Contains(string(data), s) {
-					t.Errorf("%s: holds the garage's %q", strings.TrimPrefix(path, tree), s)
+			for v, re := range others {
+				if strings.Contains(string(data), v) && re.Match(data) {
+					t.Errorf("%s: holds another site's %q", strings.TrimPrefix(path, tree), v)
 				}
 			}
 			return nil

@@ -669,8 +669,12 @@ _Resources: #Resources & {
 					if len(K.platformCRDs) > 0 {"\(Kinds), and of the platform definitions beside them"},
 					Kinds,
 				][0]
+				let Generates = [
+					if len(CRDs) > 0 {"KRO generates the CRDs of \(What), \(strings.Join(CRDs, ", ")), and no other"},
+					"no definition has KRO generate a CRD",
+				][0]
 				expression:        "request.name in \(json.Marshal(CRDs))"
-				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(CRDs, ", ")), and no other'"#
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster \#(Generates)'"#
 				reason:            "Forbidden"
 			},
 		]

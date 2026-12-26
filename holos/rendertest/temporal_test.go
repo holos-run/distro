@@ -15,12 +15,12 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// temporalCluster is the one cluster whose Temporal serves the projects, and temporalClaim
+// temporalCluster is a cluster whose Temporal serves the projects, and temporalClaim
 // the claim TestClaimTemporal adds to a copy of the collection, never to the
-// tree, since a real claim on shipyard would make a Temporal namespace nobody
+// tree, since a real claim would make a Temporal namespace nobody
 // asked for.
 const (
-	temporalCluster = "shipyard"
+	temporalCluster = exampleCluster
 	temporalClaim   = "temporal-claim"
 
 	// temporalSystemCluster runs the system instance (#Cluster.temporal,
@@ -310,8 +310,8 @@ func checkClaimTemporal(t *testing.T, cluster, claim string, objects []temporalO
 		case k == "ConfigMap" && o.name() == "temporal":
 			for key, want := range map[string]string{
 				"namespace":   claim,
-				"address":     "temporal-grpc." + cluster + ".bank.internal:443",
-				"ui":          "https://temporal." + cluster + ".bank.internal/namespaces/" + claim + "/workflows",
+				"address":     "temporal-grpc." + clusterDomain(cluster) + ":443",
+				"ui":          "https://temporal." + clusterDomain(cluster) + "/namespaces/" + claim + "/workflows",
 				"connection":  "temporal",
 				"tokenSecret": claim + "-temporal-token",
 				"tokenKey":    "token",
@@ -418,12 +418,12 @@ projects: "` + name + `": {
 }
 
 // TestClaimTemporal renders a claim that opts in to Temporal, and one that
-// does not, on shipyard, in a copy of the module: the opted-in claim's
+// does not, on the example cluster, in a copy of the module: the opted-in claim's
 // platform Application has every piece (checkClaimTemporal) and the temporal
 // component's namespace Job makes its namespace (checkNamespaceJob); the other
 // has none, and temporal renders no namespace Job, as it does for the
-// committed tree, where no claim opts in. A claim that opts in on treasury,
-// which does not take temporal, and one on shipyard whose name is too long for
+// committed tree, where no claim opts in. A claim that opts in on tidepool,
+// which does not take temporal, and one whose name is too long for
 // the Job's container, fail cue vet and the claim's render with the claim and
 // what is wrong in the message (claimTemporal, collections.cue). A claim named
 // temporal-system, whose admin role would be Temporal's over the whole server,
@@ -444,14 +444,14 @@ func TestClaimTemporal(t *testing.T) {
 		optIn, renderOnly    bool
 		message              string
 	}{
-		{name: "opted in on shipyard", claim: temporalClaim, cluster: temporalCluster, optIn: true},
-		{name: "not opted in on shipyard", claim: temporalClaim, cluster: temporalCluster},
-		{name: "opted in on treasury", claim: temporalClaim, cluster: "treasury", optIn: true,
-			message: "claim " + temporalClaim + " " + prefix + `cluster treasury does not take temporal (clusters.cue, projects/)`},
+		{name: "opted in", claim: temporalClaim, cluster: temporalCluster, optIn: true},
+		{name: "not opted in", claim: temporalClaim, cluster: temporalCluster},
+		{name: "opted in on tidepool", claim: temporalClaim, cluster: "tidepool", optIn: true,
+			message: "claim " + temporalClaim + " " + prefix + `cluster tidepool does not take temporal (clusters.cue, projects/)`},
 		{name: "opted in on marina, the system instance", claim: temporalClaim, cluster: temporalSystemCluster, optIn: true,
 			message: "claim " + temporalClaim + " " + prefix + `cluster marina runs the system Temporal instance, which serves no project (clusters.cue, projects/)`},
 		{name: "not opted in on marina", claim: temporalClaim, cluster: temporalSystemCluster},
-		{name: "not opted in on treasury", claim: temporalClaim, cluster: "treasury"},
+		{name: "not opted in on tidepool", claim: temporalClaim, cluster: "tidepool"},
 		{name: "name too long", claim: long, cluster: temporalCluster, optIn: true,
 			message: "claim " + long + " " + prefix + `its name is 47 characters (clusters.cue, projects/)`},
 		// temporal-system is reserved (Projects.reserved), which the render
@@ -494,7 +494,7 @@ func TestClaimTemporal(t *testing.T) {
 			base := filepath.Join(dir, "rendered", "clusters", tc.cluster, "components")
 			claimObjects := readTemporalObjects(t, filepath.Join(base, "project-"+tc.claim))
 			checkClaimTemporal(t, tc.cluster, tc.claim, claimObjects, tc.optIn)
-			// shipyard takes the worker controller, so the claim that opts
+			// The cluster takes the worker controller, so the claim that opts
 			// in there has its Connection (checkClaimConnection).
 			if tc.optIn {
 				checkClaimConnection(t, tc.cluster, tc.claim, claimObjects, tc.cluster == temporalCluster)

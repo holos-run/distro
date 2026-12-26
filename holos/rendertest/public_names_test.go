@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-const publicDomain = "shipyard.example.org"
+const publicDomain = exampleCluster + ".example.org"
 
-// publicNamesRender renders the components public names change on shipyard, a cluster that sets none, with
+// publicNamesRender renders the components public names change on the example cluster, which sets none, with
 // cluster.publicNames set to its domain and fields, and returns their objects.
 func publicNamesRender(t *testing.T, fields string) []map[string]any {
 	t.Helper()
@@ -21,11 +21,11 @@ func publicNamesRender(t *testing.T, fields string) []map[string]any {
 	requireTools(t)
 	dir := module(t, map[string]string{"public-names-test.cue": `package holos
 
-clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example.org", ` + fields + `}
+clusters: ` + exampleCluster + `: publicNames: {domain: "` + publicDomain + `", zone: "example.org", ` + fields + `}
 `})
 	for _, c := range []string{"ingress-gateway", "keycloak", "keycloak-realm", "private-ca", "private-ca-bundle", "cilium-resources", "coredns", "istiod", "start"} {
 		if out, err := run(dir, "holos", "render", "component", "./components/"+c,
-			"-t", "clusterName=shipyard", "-t", "holos_component_name="+c, "--write-to", "rendered"); err != nil {
+			"-t", "clusterName="+exampleCluster, "-t", "holos_component_name="+c, "--write-to", "rendered"); err != nil {
 			t.Fatalf("%s: %v:\n%s", c, err, out)
 		}
 	}
@@ -51,7 +51,7 @@ func keycloakHost(t *testing.T, dir string) string {
 // and only open makes a second Gateway, whose Keycloak route is the few paths
 // a connector needs, each matched whole, at an address no other Service takes.
 func TestPublicNames(t *testing.T) {
-	private := "keycloak.shipyard.bank.internal"
+	private := "keycloak." + exampleDomain
 	public := "keycloak." + publicDomain
 	for _, tc := range []struct {
 		name, fields, url string
@@ -121,7 +121,7 @@ func TestPublicNames(t *testing.T) {
 					gateway = o
 				case kind == "HTTPRoute" && name == "keycloak-public":
 					route = o
-				case kind == "CiliumLoadBalancerIPPool" && name == "shipyard-public":
+				case kind == "CiliumLoadBalancerIPPool" && name == exampleCluster+"-public":
 					pool = o
 				}
 			}
@@ -139,7 +139,7 @@ func TestPublicNames(t *testing.T) {
 			if len(addresses) != 1 || len(blocks) != 1 || dig(addresses[0], "value") != dig(blocks[0], "start") || dig(blocks[0], "start") != dig(blocks[0], "stop") {
 				t.Errorf("the second Gateway's address %v is not its pool's one address %v", addresses, blocks)
 			}
-			general, _ := dig(findKind(t, objs, "CiliumLoadBalancerIPPool", "shipyard-general"), "spec", "blocks").([]any)
+			general, _ := dig(findKind(t, objs, "CiliumLoadBalancerIPPool", exampleCluster+"-general"), "spec", "blocks").([]any)
 			for _, b := range general {
 				if len(blocks) == 1 && dig(b, "start") == dig(blocks[0], "start") {
 					t.Errorf("the general pool %v holds the second Gateway's address", general)
@@ -276,7 +276,7 @@ func TestPublicUploadNameNeedsAddress(t *testing.T) {
 	requireTools(t)
 	dir := module(t, map[string]string{"public-names-test.cue": `package holos
 
-clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example.org", issuer: true, open: true, upload: {}}
+clusters: ` + exampleCluster + `: publicNames: {domain: "` + publicDomain + `", zone: "example.org", issuer: true, open: true, upload: {}}
 `})
 	if out, err := run(dir, "cue", "vet", "."); err == nil || !strings.Contains(out, "_uploadNeedsProxyProtocol") {
 		t.Errorf("cue vet accepts an open upload name without proxyProtocol: %v\n%s", err, out)
@@ -292,7 +292,7 @@ func TestPublicNamesOpenNeedsIssuer(t *testing.T) {
 	requireTools(t)
 	dir := module(t, map[string]string{"public-names-test.cue": `package holos
 
-clusters: shipyard: publicNames: {domain: "` + publicDomain + `", zone: "example.org", open: true}
+clusters: ` + exampleCluster + `: publicNames: {domain: "` + publicDomain + `", zone: "example.org", open: true}
 `})
 	if out, err := run(dir, "cue", "vet", "."); err == nil || !strings.Contains(out, "_openNeedsIssuer") {
 		t.Errorf("cue vet accepts open without issuer: %v\n%s", err, out)

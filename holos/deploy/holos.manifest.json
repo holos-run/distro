@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e92f315ef37abff9a6abab6feca694068e7705c75c63976f02cd2b0b17cd08f5",
+  "tree": "1cbca6073993ecc04bf905e793b49ab833e273700b341aff1e9b1eafa0607a30",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -12574,7 +12574,7 @@
     {
       "path": "clusters/estuary/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "7f11f3f6d296e6222116d1d74f8c29f2e5368d12f42b4e88c6a281a0563a9cb1"
+        "sha256": "010b9236ba140e05dabdc74416557e16538206a00cea876cf56ae4dcede4b810"
       },
       "component": "estuary:kro",
       "task": "estuary:kro:slice"

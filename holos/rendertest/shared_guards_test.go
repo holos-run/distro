@@ -9,18 +9,19 @@ import (
 
 // TestSharedGuards checks, against a real API server, the admission policies
 // of the kinds and namespaces KRO and Argo CD both write (SharedGuards,
-// components/kro/shared_guards.cue), from marina's committed render of the kro
-// component:
+// components/kro/shared_guards.cue), from the committed render of the kro
+// component of the example cluster, and of marina, which also has the parts for
+// console projects:
 //
 //   - kro-atespaces and kro-groupgrants: who writes an Atespace and a
 //     GroupGrant, and what each says;
 //   - kro-backend-impersonation: no Backend sets spec.impersonation;
 //   - kro-argocd-guard: Argo CD writes no object of an instance of KRO;
-//   - kro-argocd-namespace-guard: and nothing in a console project's
+//   - kro-argocd-namespace-guard, on marina: and nothing in a console project's
 //     namespace but the kinds marked for git, which TestProjectRootPolicies
 //     checks further;
-//   - and all three admit everything marina's render has, as Argo CD writes
-//     it.
+//   - and all three admit everything the cluster's render has, as Argo CD
+//     writes it.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
 func TestSharedGuards(t *testing.T) {
@@ -31,12 +32,19 @@ func TestSharedGuards(t *testing.T) {
 		}
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
+	for _, c := range []struct{ cluster, claim string }{{exampleCluster, "tides"}, {"marina", "choria"}} {
+		t.Run(c.cluster, func(t *testing.T) { sharedGuards(t, assets, c.cluster, c.claim) })
+	}
+}
+
+func sharedGuards(t *testing.T, assets, cluster, claim string) {
+	projects := cluster == "marina"
 	s := startAPIServer(t, assets)
-	names := clusterOIDCNames(t, "marina")
-	_, asPerson := marinaIdentities(t)
-	kro := committed(t, "kro")
-	authn := committed(t, "seabank-authenticator")
-	for _, o := range ofKind(append(append(append([]map[string]any{}, kro...), authn...), committed(t, "seabank-controller")...), "CustomResourceDefinition") {
+	names := clusterOIDCNames(t, cluster)
+	_, asPerson := identitiesOn(t, cluster)
+	kro := committedOn(t, cluster, "kro")
+	authn := committedOn(t, cluster, "seabank-authenticator")
+	for _, o := range ofKind(append(append(append([]map[string]any{}, kro...), authn...), committedOn(t, cluster, "seabank-controller")...), "CustomResourceDefinition") {
 		s.create(o)
 	}
 	waitFor(t, "the CRDs to be served", func() bool {
@@ -65,9 +73,10 @@ func TestSharedGuards(t *testing.T) {
 	}
 
 	// What exists before the policies.
-	atespace := copyObject(findKind(t, committed(t, "project-choria"), "Atespace", "choria"))
+	atespace := copyObject(findKind(t, committedOn(t, cluster, "project-"+claim), "Atespace", claim))
+	atespace["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:" + claim + ":ate-client"}
 	s.create(atespace)
-	grant := copyObject(findKind(t, committed(t, "project-choria"), "GroupGrant", "project-choria"))
+	grant := copyObject(findKind(t, committedOn(t, cluster, "project-"+claim), "GroupGrant", "project-"+claim))
 	s.create(grant)
 	notAdopting := copyObject(atespace)
 	meta(notAdopting)["name"] = "not-adopting"
@@ -130,7 +139,9 @@ func TestSharedGuards(t *testing.T) {
 		o["kind"] = "Secret"
 		return o
 	}
-	refusedBy("kro-argocd-namespace-guard", asArgoCD, secret("acme"))
+	if projects {
+		refusedBy("kro-argocd-namespace-guard", asArgoCD, secret("acme"))
+	}
 
 	type write struct {
 		name   string
@@ -175,8 +186,8 @@ func TestSharedGuards(t *testing.T) {
 	check(write{name: "KRO creates an Atespace that adopts", as: asKRO, method: "POST", obj: asRootChild(adopting, "web-shop"), refuse: "KRO may not write Atespace web-shop with spec.adopt"})
 	check(write{name: "a person creates an Atespace", as: asPerson, method: "POST", obj: newSpace, refuse: "Only Argo CD and KRO may create Atespace web-shop"})
 	foreign := copyObject(newSpace)
-	foreign["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:choria:ate-client"}
-	check(write{name: "an Atespace owned by another namespace's ServiceAccount", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:system:serviceaccount:choria:ate-client is an owner"})
+	foreign["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:" + claim + ":ate-client"}
+	check(write{name: "an Atespace owned by another namespace's ServiceAccount", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:system:serviceaccount:" + claim + ":ate-client is an owner"})
 	foreign = copyObject(newSpace)
 	foreign["spec"].(map[string]any)["editors"] = []any{"user:oidc:jeff"}
 	check(write{name: "an Atespace with a person as editor", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:oidc:jeff is an editor"})
@@ -187,8 +198,10 @@ func TestSharedGuards(t *testing.T) {
 	foreign = copyObject(newSpace)
 	foreign["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:holos-api:holos-api"}
 	check(write{name: "an Atespace with the Holos API server as editor, whose claim does not opt in", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:system:serviceaccount:holos-api:holos-api is an editor"})
-	foreign["spec"].(map[string]any)["editors"] = []any{workloadsPrincipal}
-	check(write{name: "an Atespace with capabilities-controller as editor, whose claim may make no workloads", as: asArgoCD, method: "POST", obj: foreign, refuse: workloadsPrincipal + " is an editor"})
+	if projects {
+		foreign["spec"].(map[string]any)["editors"] = []any{workloadsPrincipal}
+		check(write{name: "an Atespace with capabilities-controller as editor, whose claim may make no workloads", as: asArgoCD, method: "POST", obj: foreign, refuse: workloadsPrincipal + " is an editor"})
+	}
 	upd := current(atespace)
 	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
 	check(write{name: "holos-controller adds an Atespace's finalizer", as: asController, method: "PUT", obj: upd})
@@ -205,16 +218,16 @@ func TestSharedGuards(t *testing.T) {
 	upd = current(atespace)
 	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
 	delete(upd["spec"].(map[string]any), "adopt")
-	check(write{name: "holos-controller drops adopt: true", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	check(write{name: "holos-controller drops adopt: true", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace " + claim})
 	upd = current(atespace)
 	upd["spec"].(map[string]any)["adopt"] = false
-	check(write{name: "holos-controller turns adopt: true to false", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	check(write{name: "holos-controller turns adopt: true to false", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace " + claim})
 	upd = current(atespace)
 	upd["spec"].(map[string]any)["editors"] = []any{}
-	check(write{name: "holos-controller adds an empty editors list", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	check(write{name: "holos-controller adds an empty editors list", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace " + claim})
 	upd = current(atespace)
 	upd["spec"].(map[string]any)["deletionPolicy"] = "Delete"
-	check(write{name: "holos-controller changes an Atespace's spec", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	check(write{name: "holos-controller changes an Atespace's spec", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace " + claim})
 	upd = current(removed)
 	delete(meta(upd), "finalizers")
 	check(write{name: "holos-controller lets go of a removed claim's Atespace", as: asController, method: "PUT", obj: upd})
@@ -224,9 +237,9 @@ func TestSharedGuards(t *testing.T) {
 	st := current(atespace)
 	st["status"] = map[string]any{"observedGeneration": 1}
 	check(write{name: "holos-controller writes an Atespace's status", as: asController, method: "PUT", obj: st, path: statusPath(atespace)})
-	check(write{name: "KRO writes an Atespace's status", as: asKRO, method: "PUT", obj: st, path: statusPath(atespace), refuse: "may write the status of Atespace choria"})
+	check(write{name: "KRO writes an Atespace's status", as: asKRO, method: "PUT", obj: st, path: statusPath(atespace), refuse: "may write the status of Atespace " + claim})
 	check(write{name: "Argo CD deletes an Atespace", as: asArgoCD, method: "DELETE", obj: atespace})
-	check(write{name: "holos-controller deletes an Atespace", as: asController, method: "DELETE", obj: atespace, refuse: "Only Argo CD and KRO may delete Atespace choria"})
+	check(write{name: "holos-controller deletes an Atespace", as: asController, method: "DELETE", obj: atespace, refuse: "Only Argo CD and KRO may delete Atespace " + claim})
 
 	// kro-groupgrants.
 	newGrant := copyObject(grant)
@@ -244,34 +257,36 @@ func TestSharedGuards(t *testing.T) {
 	otherBackend["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "other"}
 	check(write{name: "a GroupGrant for another Backend", as: asArgoCD, method: "POST", obj: otherBackend, refuse: "names the Backend other"})
 	check(write{name: "a GroupGrant not named project-<name>", as: asArgoCD, method: "POST", obj: misnamed, refuse: "A GroupGrant is named project-<name>"})
-	// kro-groupgrants and the delegated writes' writes Backend, on marina,
-	// which serves the ProjectRoot: <project>.delegated-writes grants
-	// exactly the project's owner group, and no grant names the first-write
-	// Backend.
-	writesGrant := copyObject(newGrant)
-	meta(writesGrant)["name"] = "web-shop.delegated-writes"
-	writesGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-writes"}
-	check(write{name: "Argo CD creates a project's grant for the writes Backend", as: asArgoCD, method: "POST", obj: writesGrant})
-	editorGrant := copyObject(writesGrant)
-	meta(editorGrant)["name"] = "web-shop-2.delegated-writes"
-	editorGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-2/roles/editor")}
-	check(write{name: "a writes grant of an editor group", as: asArgoCD, method: "POST", obj: editorGrant, refuse: "grants exactly " + names.group("/projects/web-shop-2/roles/owner")})
-	twoGroups := copyObject(writesGrant)
-	meta(twoGroups)["name"] = "web-shop-3.delegated-writes"
-	twoGroups["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-3/roles/owner"), names.group("/platform/owners")}
-	check(write{name: "a writes grant of two groups", as: asArgoCD, method: "POST", obj: twoGroups, refuse: "grants exactly " + names.group("/projects/web-shop-3/roles/owner")})
-	otherProject := copyObject(writesGrant)
-	meta(otherProject)["name"] = "web-shop-4.delegated-writes"
-	check(write{name: "a writes grant of another project's group", as: asArgoCD, method: "POST", obj: otherProject, refuse: "grants exactly " + names.group("/projects/web-shop-4/roles/owner")})
-	claimName := copyObject(writesGrant)
-	meta(claimName)["name"] = "project-web-shop-5"
-	claimName["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-5/roles/owner")}
-	check(write{name: "a writes grant named as a claim's", as: asArgoCD, method: "POST", obj: claimName, refuse: "A GroupGrant for the Backend delegated-writes is named <project>.delegated-writes"})
-	firstWriteGrant := copyObject(newGrant)
-	meta(firstWriteGrant)["name"] = "project-web-shop-6"
-	firstWriteGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-6/roles/owner")}
-	firstWriteGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-first-write"}
-	check(write{name: "a grant for the first-write Backend", as: asArgoCD, method: "POST", obj: firstWriteGrant, refuse: "names the Backend delegated-first-write"})
+	if projects {
+		// kro-groupgrants and the delegated writes' writes Backend, on marina,
+		// which serves the ProjectRoot: <project>.delegated-writes grants
+		// exactly the project's owner group, and no grant names the first-write
+		// Backend.
+		writesGrant := copyObject(newGrant)
+		meta(writesGrant)["name"] = "web-shop.delegated-writes"
+		writesGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-writes"}
+		check(write{name: "Argo CD creates a project's grant for the writes Backend", as: asArgoCD, method: "POST", obj: writesGrant})
+		editorGrant := copyObject(writesGrant)
+		meta(editorGrant)["name"] = "web-shop-2.delegated-writes"
+		editorGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-2/roles/editor")}
+		check(write{name: "a writes grant of an editor group", as: asArgoCD, method: "POST", obj: editorGrant, refuse: "grants exactly " + names.group("/projects/web-shop-2/roles/owner")})
+		twoGroups := copyObject(writesGrant)
+		meta(twoGroups)["name"] = "web-shop-3.delegated-writes"
+		twoGroups["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-3/roles/owner"), names.group("/platform/owners")}
+		check(write{name: "a writes grant of two groups", as: asArgoCD, method: "POST", obj: twoGroups, refuse: "grants exactly " + names.group("/projects/web-shop-3/roles/owner")})
+		otherProject := copyObject(writesGrant)
+		meta(otherProject)["name"] = "web-shop-4.delegated-writes"
+		check(write{name: "a writes grant of another project's group", as: asArgoCD, method: "POST", obj: otherProject, refuse: "grants exactly " + names.group("/projects/web-shop-4/roles/owner")})
+		claimName := copyObject(writesGrant)
+		meta(claimName)["name"] = "project-web-shop-5"
+		claimName["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-5/roles/owner")}
+		check(write{name: "a writes grant named as a claim's", as: asArgoCD, method: "POST", obj: claimName, refuse: "A GroupGrant for the Backend delegated-writes is named <project>.delegated-writes"})
+		firstWriteGrant := copyObject(newGrant)
+		meta(firstWriteGrant)["name"] = "project-web-shop-6"
+		firstWriteGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-6/roles/owner")}
+		firstWriteGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-first-write"}
+		check(write{name: "a grant for the first-write Backend", as: asArgoCD, method: "POST", obj: firstWriteGrant, refuse: "names the Backend delegated-first-write"})
+	}
 	st = current(grant)
 	st["status"] = map[string]any{"observedGeneration": 1}
 	check(write{name: "holos-authenticator writes a GroupGrant's status", as: asAuthn, method: "PUT", obj: st, path: statusPath(grant)})
@@ -294,13 +309,15 @@ func TestSharedGuards(t *testing.T) {
 	}()})
 
 	// kro-argocd-namespace-guard.
-	check(write{name: "Argo CD writes in a console project's Namespace", as: asArgoCD, method: "POST", obj: secret("acme"), refuse: "is in Namespace acme, which belongs to ProjectRoot acme"})
-	check(write{name: "Argo CD writes in a Namespace of no project", as: asArgoCD, method: "POST", obj: configMap("plain")})
-	check(write{name: "the admin writes in a console project's Namespace", as: admin, method: "POST", obj: secret("acme")})
+	if projects {
+		check(write{name: "Argo CD writes in a console project's Namespace", as: asArgoCD, method: "POST", obj: secret("acme"), refuse: "is in Namespace acme, which belongs to ProjectRoot acme"})
+		check(write{name: "Argo CD writes in a Namespace of no project", as: asArgoCD, method: "POST", obj: configMap("plain")})
+		check(write{name: "the admin writes in a console project's Namespace", as: admin, method: "POST", obj: secret("acme")})
+	}
 
-	// Everything of these kinds that marina's render has is admitted as Argo
-	// CD writes it.
-	for _, dir := range renderedComponents(t) {
+	// Everything of these kinds that the cluster's render has is admitted as
+	// Argo CD writes it.
+	for _, dir := range renderedComponents(t, cluster) {
 		for _, o := range decodeAll(t, dir) {
 			switch o["kind"] {
 			case "Atespace", "GroupGrant", "Backend", "ClusterRoleBinding", "Namespace", "ConfigMap":

@@ -190,20 +190,13 @@ func TestIngressClientAddress(t *testing.T) {
 	requireTools(t)
 	const component = "ingress-gateway"
 	rules := map[string]string{filepath.Join("components", "address-rules-test.cue"): "package holos\n\nIngressGateway: addressRules: true\n"}
-	keeps := map[string]string{"client-address-test.cue": "package holos\n\nclusters: treasury: ingress: loadBalancer: keepsClientAddress: true\n"}
-	both := map[string]string{}
-	for _, m := range []map[string]string{rules, keeps} {
-		for k, v := range m {
-			both[k] = v
-		}
-	}
 	for _, tc := range []struct {
 		name, cluster string
 		files         map[string]string
 		local, fails  bool
 	}{
-		{"kept", "treasury", keeps, true, false},
-		{"kept, with rules", "treasury", both, true, false},
+		{"kept", exampleCluster, nil, true, false},
+		{"kept, with rules", exampleCluster, rules, true, false},
 		{"not kept", "tidepool", nil, false, false},
 		{"not kept, with rules", "tidepool", rules, false, true},
 	} {

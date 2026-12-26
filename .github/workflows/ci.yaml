@@ -502,7 +502,7 @@ jobs:
       # owners, email domain and DNS are its own data and no component's: a
       # cluster on a second site, with another email domain, other owners and
       # the rewrite DNS variant, renders whole with that site's values and
-      # none of the garage's, and cue vet refuses a site that leaves one out
+      # none of another site's, and cue vet refuses a site that leaves one out
       # (README.md, Clusters). Its site, cluster and claim are in a copy of
       # the module too.
       #
@@ -531,15 +531,15 @@ jobs:
       # TestClaimReservedNames runs here too. It checks that a claim may not
       # take a name an app answers on beside the platform's services: every
       # IngressGateway.hosts key, such as secrets, k8s, the
-      # platform authenticator's host, and api, marina's API endpoint, fail
+      # platform authenticator's host, and api, estuary's API endpoint, fail
       # the render of the claim's component, and a free name renders (README.md, Adding a project). Its
       # claim is in a copy of the module too.
       #
       # TestClaimTemporal runs here too. It checks that a claim opted in to
-      # Temporal on shipyard renders its roles, its worker client, group and
+      # Temporal on estuary renders its roles, its worker client, group and
       # token, and its ConfigMap temporal, and that temporal's namespace Job
       # makes its namespace, while a claim that does not opt in renders none
-      # of them and no Job; one on treasury, which does not take temporal,
+      # of them and no Job; one on tidepool, which does not take temporal,
       # and one whose name is too long for the Job fail cue vet and the
       # render of its component (README.md, A claim opts in to Temporal). Its
       # claim is in a copy of the module too.
@@ -621,7 +621,7 @@ jobs:
       # TestLogsRefused checks that cue vet refuses a cluster that names half
       # of the logs, names them with no pin, or offers projects their telemetry
       # without the reader. TestLogCollectorRules runs the
-      # collector of the committed render, the program in the image marina
+      # collector of the committed render, the program in the image estuary
       # pins, on sample logs of pods, and checks which project and app each
       # record gets, and that no line an app writes gives a record another
       # project (holos/components/opentelemetry-collector).
@@ -633,6 +633,16 @@ jobs:
       # record another project (holos/components/opentelemetry-gateway). The
       # program is cached by the image's digest, as the KRO controller job caches KRO's.
       #
+      # TestExampleClusterTakesTheFoundation checks that estuary, the example
+      # cluster whose render the tests of the foundation read, renders each
+      # component of the foundation but those that the test names
+      # (holos/rendertest/example_cluster_test.go).
+      # TestClaimQuota, TestClaimNamedAfterPerson, TestClaimEditorFixture and
+      # TestPeople check a claim's quota, name, editors and people;
+      # TestClairSettings, TestObjectStorageSettings, TestIngressClientAddress
+      # and TestTemporalWorkerControllerGate what cue vet or the render refuses
+      # of a cluster's settings; and TestStartPage the start page.
+      #
       # TestHarnessEntry checks that one entry in the list of harnesses is all
       # that a new harness takes, and that cue vet refuses an entry with a part
       # missing. TestHarnessWarnings checks what the render says of an Agent
@@ -641,7 +651,7 @@ jobs:
       - name: the collector's image digest
         id: otelcol
         run: |
-          digest="$(grep -o 'image: .*/opentelemetry-collector-contrib:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/marina/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
+          digest="$(grep -o 'image: .*/opentelemetry-collector-contrib:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/estuary/components/opentelemetry-collector/daemonset-opentelemetry-collector.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
           test -n "${digest}"
           echo "digest=${digest#sha256:}" >> "${GITHUB_OUTPUT}"
 
@@ -653,7 +663,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestProjectAlertsNetwork$|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessNoTelemetry|TestHarnessWarnings$|TestNoHarnessByName$|TestProductionRender$' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestTemporalInstances$|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestHolosAgentDefinitionCheck|TestHolosBrokerEmergencyUpdateRender|TestPublicNames|TestPublicUploadName|TestCapabilityAdmissionRefuses|TestKindRulesFields|TestKindRulesRender|TestSyncLevelHoles|TestDelegatedWritesBackends|TestMonitoringRender|TestProjectAlertsNetwork$|TestLogsRefused|TestLogCollector|TestTelemetryGateway|TestHarnessEntry|TestHarnessNoTelemetry|TestHarnessWarnings$|TestNoHarnessByName$|TestProductionRender$|TestExampleCluster|TestClaimQuota|TestClaimNamedAfterPerson|TestClaimEditorFixture|TestPeople$|TestClairSettings|TestObjectStorageSettings|TestIngressClientAddress|TestTemporalWorkerControllerGate|TestStartPage' ./holos/rendertest
 
   site-render:
     name: Site render
@@ -761,11 +771,11 @@ jobs:
       - uses: ./.github/actions/render-tools
 
       # holos/rendertest's TestAdmissionPolicies and TestSharedGuards run the
-      # admission policies of the kro component, from marina's render, in a
-      # real kube-apiserver and etcd, and send each policy a write it admits
-      # and one it refuses, as the identities that write on marina, and every
-      # Atespace, GroupGrant, Backend, ClusterRoleBinding,
-      # ResourceGraphDefinition and Namespace of marina's render as Argo CD
+      # admission policies of the kro component, from the renders of estuary
+      # and marina, in a real kube-apiserver and etcd, and send each policy a
+      # write it admits and one it refuses, as the identities that write there,
+      # and every Atespace, GroupGrant, Backend, ClusterRoleBinding,
+      # ResourceGraphDefinition and Namespace of the render as Argo CD
       # writes it (holos/components/kro); TestCoderWorkspaceWriters the coder
       # component's onyx-workspace-writers policy; TestStacksView checks the
       # claims' read of Stacks (holos/components/console-project-root)

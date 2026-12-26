@@ -19,7 +19,8 @@ import (
 //     ID tokens: its client ID and groups claim are the console's
 //     --client-id and --roles-claim, the user is oidc:<email>, verified,
 //     the groups oidc:<group>, both lowercased, and it requires the prefixes
-//     and does not delegate impersonation;
+//     and does not delegate impersonation; a console that calls the
+//     Backend requires a verified email too;
 //   - it impersonates as its own ServiceAccount, whose one ClusterRole may
 //     impersonate users and groups, any of them, and nothing else;
 //   - the k8s Gateway has a listener for the host on a port of its own, the
@@ -64,6 +65,9 @@ func TestSecretsManagerBackend(t *testing.T) {
 						args[k] = v
 					}
 				}
+			}
+			if args["--kubernetes-backend-url"] != "" && args["--require-email-verified"] != "true" {
+				t.Error("the console takes an email that nobody verified, which the Backend refuses")
 			}
 			spec := field(backend, "spec").(map[string]any)
 			host, _ := spec["host"].(string)

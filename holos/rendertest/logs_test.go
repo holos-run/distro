@@ -225,8 +225,8 @@ func workerLine(t *testing.T, app map[string]any, labels map[string]string) stri
 	return mustJSON(t, line)
 }
 
-// logCollector is the collector that marina runs, of the image and with the
-// configuration of the committed render, on a directory of pod logs.
+// collectorRun is the collector that a cluster runs, of the image and with the
+// configuration of its committed render, on a directory of pod logs.
 //
 // Four things of the configuration differ: the directories, the store, which is
 // a stand-in here, the ports, and k8s_attributes, which needs an API server and
@@ -236,9 +236,9 @@ type collectorRun struct {
 	sink              *logSink
 }
 
-func newLogCollector(t *testing.T) *collectorRun {
+func newLogCollector(t *testing.T, cluster string) *collectorRun {
 	t.Helper()
-	objects := decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "components", logCollector))
+	objects := decodeAll(t, filepath.Join("..", "deploy", "clusters", cluster, "components", logCollector))
 	containers, _ := tdig(findObject(objects, "DaemonSet", logCollector), "spec", "template", "spec", "containers").([]any)
 	if len(containers) != 1 {
 		t.Fatalf("the DaemonSet has %d containers, want 1", len(containers))
@@ -329,7 +329,8 @@ wait:
 	return c.sink.all(), out.String()
 }
 
-// TestLogCollectorRules runs the collector that marina runs, of the image and
+// TestLogCollectorRules runs the collector of the example cluster, and of marina,
+// whose log also has the programs that projects share, of the image and
 // with the configuration of the committed render, on a directory of pod logs,
 // and checks whose each record is (components/opentelemetry-collector). No
 // line that an app can write may give a record the project victim.
@@ -340,7 +341,17 @@ func TestLogCollectorRules(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with the network", toolsVar)
 	}
 	t.Parallel()
-	c := newLogCollector(t)
+	for _, cluster := range []string{exampleCluster, "marina"} {
+		t.Run(cluster, func(t *testing.T) {
+			t.Parallel()
+			logCollectorRules(t, cluster)
+		})
+	}
+}
+
+func logCollectorRules(t *testing.T, cluster string) {
+	c := newLogCollector(t, cluster)
+	domain := clusterDomain(cluster)
 
 	// The files. A node's file has a time, a stream, and F for the last part of
 	// a line or P for another.
@@ -407,27 +418,27 @@ func TestLogCollectorRules(t *testing.T) {
 		return "stdout F " + mustJSON(t, line)
 	}
 	refusals := []struct{ host, project string }{
-		{"site.proj-a.sites.marina.bank.internal", "proj-a"},
-		{"api.proj-b.workloads.marina.bank.internal:443", "proj-b"},
-		{"WWW.Proj-C.marina.bank.internal", "proj-c"},
-		{"a.b.proj-d.sites.marina.bank.internal", "proj-d"},
-		{"signin.sites.marina.bank.internal", ""},
-		{"signin.workloads.marina.bank.internal", ""},
-		{"argocd.marina.bank.internal", ""},
-		{"proj-a.marina.bank.internal", ""},
-		{"web-proj-a.stacks.marina.bank.internal", ""},
-		{"x.ate.marina.bank.internal", ""},
-		{"site.proj-a.sites.marina.bank.internal.example.com", ""},
-		{"site.proj-a.sites.marinaxbank.internal", ""},
-		{"upload.marina.aavis.dev", ""},
+		{"site.proj-a.sites." + domain, "proj-a"},
+		{"api.proj-b.workloads." + domain + ":443", "proj-b"},
+		{"WWW.Proj-C." + domain, "proj-c"},
+		{"a.b.proj-d.sites." + domain, "proj-d"},
+		{"signin.sites." + domain, ""},
+		{"signin.workloads." + domain, ""},
+		{"argocd." + domain, ""},
+		{"proj-a." + domain, ""},
+		{"web-proj-a.stacks." + domain, ""},
+		{"x.ate." + domain, ""},
+		{"site.proj-a.sites." + domain + ".example.com", ""},
+		{"site.proj-a.sites." + strings.Replace(domain, ".", "x", 1), ""},
+		{"upload." + cluster + ".example.org", ""},
 	}
 	var lines []string
 	for _, r := range refusals {
 		lines = append(lines, refusal(r.host, map[string]any{"holos.project": "victim", "service.name": "victim"}))
 	}
-	write("istio-ingress_ingress-istio-1_9", "istio-proxy", append(lines, "stdout F 2026-12-24T04:00:00Z warning envoy T-envoy site.victim.sites.marina.bank.internal")...)
+	write("istio-ingress_ingress-istio-1_9", "istio-proxy", append(lines, "stdout F 2026-12-24T04:00:00Z warning envoy T-envoy site.victim.sites."+domain)...)
 	// A project's pod that writes such a line does not get it into another's.
-	write("proj-a_api-2_10", "api", refusal("site.victim.sites.marina.bank.internal", nil))
+	write("proj-a_api-2_10", "api", refusal("site.victim.sites."+domain, nil))
 	// The connections that ztunnel refused: whose a line is comes from the
 	// namespace of the pod that was called.
 	const none = `error="connection closed due to policy rejection: allow policies exist, but none allowed"`
@@ -478,12 +489,13 @@ func TestLogCollectorRules(t *testing.T) {
 	if t.Failed() {
 		return
 	}
-	for _, want := range []struct {
+	type record struct {
 		body, namespace, project, app string
 		attributes                    map[string]string
 		severity                      int
 		absent                        string
-	}{
+	}
+	wants := []record{
 		{body: `^T-text$`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"ate.actor.name": "workload-web", "ate.actor.container.name": "main", "log.iostream": "stdout"}},
 		{body: `^\{.*"labels":\{"mine":"x"\}.*T-json`, namespace: "ate-workers", project: "proj-a", app: "web", attributes: map[string]string{"user.id": "kc-1"}, severity: 13},
 		{body: `^T-session$`, namespace: "ate-workers", project: "proj-a", app: "helper-bot", attributes: map[string]string{"ate.actor.name": session["ate.actor.name"]}},
@@ -498,10 +510,15 @@ func TestLogCollectorRules(t *testing.T) {
 		{body: `T-podjson`, namespace: "proj-a", project: "proj-a", app: "k8s-api"},
 		{body: `T-platform`, namespace: "cert-manager", app: "k8s-cm"},
 		{body: `^T-labelled$`, namespace: "seabank-prj-platform", app: "k8s-x"},
-		{body: `T-shared"`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"client.service.name": "workload-web", "ate.actor.name": "workload-workload-web"}, severity: 9},
-		{body: `T-sharedagent`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"ate.actor.name": "session-1"}, absent: "client.service.name", severity: 9},
-		{body: `T-sharednone`, namespace: "agentgateway", app: "k8s-agentgateway", severity: 9},
-	} {
+	}
+	if cluster == "marina" {
+		wants = append(wants, []record{
+			{body: `T-shared"`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"client.service.name": "workload-web", "ate.actor.name": "workload-workload-web"}, severity: 9},
+			{body: `T-sharedagent`, namespace: "agentgateway", project: "proj-a", app: "k8s-agentgateway", attributes: map[string]string{"ate.actor.name": "session-1"}, absent: "client.service.name", severity: 9},
+			{body: `T-sharednone`, namespace: "agentgateway", app: "k8s-agentgateway", severity: 9},
+		}...)
+	}
+	for _, want := range wants {
 		var found []logRecord
 		for _, r := range records {
 			if regexp.MustCompile(want.body).MatchString(r.body) {
@@ -568,7 +585,7 @@ func TestLogCollectorRotation(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with the network", toolsVar)
 	}
 	t.Parallel()
-	c := newLogCollector(t)
+	c := newLogCollector(t, exampleCluster)
 	dir := filepath.Join(c.logs, "proj-a_api-1_5", "api")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

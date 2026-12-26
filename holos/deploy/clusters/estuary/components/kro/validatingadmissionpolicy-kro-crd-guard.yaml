@@ -30,6 +30,5 @@ spec:
     reason: Forbidden
   - expression: request.name in []
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
-      '' + request.name + '': on this cluster KRO generates the CRDs of the data services,
-      , and no other'''
+      '' + request.name + '': on this cluster no definition has KRO generate a CRD'''
     reason: Forbidden

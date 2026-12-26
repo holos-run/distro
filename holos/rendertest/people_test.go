@@ -31,15 +31,15 @@ people: "` + email + `": {
 `
 }
 
-// peopleClaim is a claim on treasury, by peopleTest, whose owner signs in with
+// peopleClaim is a claim on the example cluster, by peopleTest, whose owner signs in with
 // a generated password, and whose editor and viewer sign in through an
-// upstream identity provider. peopleSelected is a person treasury has by their
+// upstream identity provider. peopleSelected is a person the cluster has by their
 // own selector, who also signs in through the provider, so keycloak-realm
 // renders their User. The provider's alias, upstream, need not exist: nothing
 // here signs in through it, and the render is all that is checked.
 //
-// The claim also names jeff, the garage's site owner, whose User is
-// keycloak-realm's; selected.member, a person treasury has by their own
+// The claim also names pat, the owner of the site, whose User is
+// keycloak-realm's; selected.member, a person the cluster has by their own
 // selector, whose User is keycloak-realm's too; and pw.owner is an owner of a
 // second claim, peopleTestTwo, as well, so one person has two claim Users and
 // one Secret.
@@ -66,24 +66,24 @@ people: "idp.viewer@example.org": {
 people: "idp.selected@example.org": {
 	firstName: "Upstream"
 	lastName:  "Selected"
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + exampleCluster + `"
 	identityProvider: alias: "upstream"
 }
 people: "selected.member@example.org": {
 	firstName: "Selected"
 	lastName:  "Member"
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + exampleCluster + `"
 }
 `
 
 	peopleClaimData = `package projects
 
 projects: "` + peopleTest + `": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + exampleCluster + `"
 	owners: "pw.owner@example.org": _
 	editors: {
 		"idp.editor@example.org": _
-		"jeff@bank.internal":     _
+		"pat@example.internal":   _
 	}
 	viewers: {
 		"idp.viewer@example.org":      _
@@ -92,7 +92,7 @@ projects: "` + peopleTest + `": {
 }
 
 projects: "` + peopleTestTwo + `": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + exampleCluster + `"
 	owners: "pw.owner@example.org": _
 }
 `
@@ -100,7 +100,7 @@ projects: "` + peopleTestTwo + `": {
 
 // TestPeople checks that every password a person signs in with is generated
 // in the cluster and reached only by name (Projects.accounts,
-// components/project.cue), on treasury, in a copy of the module:
+// components/project.cue), on the example cluster, in a copy of the module:
 //
 //   - A claim's member with a password has a User in the claim's namespace
 //     whose passwordSecretRef names seabank-user-<username> in keycloak, which
@@ -141,13 +141,13 @@ func TestPeople(t *testing.T) {
 		for _, args := range [][]string{
 			{"cue", "vet", "."},
 			{"holos", "render", "component", "./components/project",
-				"-t", "project=" + peopleTest, "-t", "clusterName=treasury",
+				"-t", "project=" + peopleTest, "-t", "clusterName=" + exampleCluster,
 				"-t", "holos_component_name=project-" + peopleTest, "--write-to", out},
 			{"holos", "render", "component", "./components/project",
-				"-t", "project=" + peopleTestTwo, "-t", "clusterName=treasury",
+				"-t", "project=" + peopleTestTwo, "-t", "clusterName=" + exampleCluster,
 				"-t", "holos_component_name=project-" + peopleTestTwo, "--write-to", out},
 			{"holos", "render", "component", "./components/keycloak-realm",
-				"-t", "clusterName=treasury", "-t", "holos_component_name=keycloak-realm", "--write-to", out},
+				"-t", "clusterName=" + exampleCluster, "-t", "holos_component_name=keycloak-realm", "--write-to", out},
 		} {
 			if o, err := run(dir, args...); err != nil {
 				t.Fatalf("%s: %v:\n%s", strings.Join(args[:min(len(args), 4)], " "), err, o)
@@ -271,7 +271,7 @@ func TestPeople(t *testing.T) {
 		// The site owner and the selected person, named in the claim, have no
 		// User of the claim's, and their User in keycloak reads its Secret
 		// there, with no namespace and so no grant.
-		for _, name := range []string{"jeff", "selected-member"} {
+		for _, name := range []string{"pat", "selected-member"} {
 			if find("User", peopleTest, name) != nil {
 				t.Errorf("User %s/%s: rendered by the claim", peopleTest, name)
 			}
@@ -313,12 +313,12 @@ func TestPeople(t *testing.T) {
 			filepath.Join("projects", peopleTest+".cue"): `package projects
 
 projects: "` + peopleTest + `": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + exampleCluster + `"
 	owners: "stranger@example.org": _
 }
 `,
 		})
-		const message = `claim ` + peopleTest + ` names stranger@example.org as owner, who is not in the people collection (people/) nor an owner of site garage`
+		const message = `claim ` + peopleTest + ` names stranger@example.org as owner, who is not in the people collection (people/) nor an owner of site coast`
 		out, err := run(dir, "cue", "vet", "-c", ".")
 		switch {
 		case err == nil:

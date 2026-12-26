@@ -7,10 +7,11 @@ import (
 )
 
 // TestProjectPodsStayInTheMesh checks, against a real API server, the policy
-// project-pods-stay-in-the-mesh (components/istio-cni) of marina's committed
-// render: in a project's namespace no pod, and no pod template of Kubernetes' own
-// workload kinds, gets a label or an annotation that takes the pod away from
-// ztunnel, whoever writes it, but for KRO, and in any other namespace each may.
+// project-pods-stay-in-the-mesh (components/istio-cni) from the committed render
+// of the example cluster, and of marina, which also runs the projects' waypoints:
+// in a project's namespace no pod, and no pod template of Kubernetes' own workload
+// kinds, gets a label or an annotation that takes the pod away from ztunnel,
+// whoever writes it, but for KRO, and in any other namespace each may.
 //
 // It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
 func TestProjectPodsStayInTheMesh(t *testing.T) {
@@ -22,8 +23,14 @@ func TestProjectPodsStayInTheMesh(t *testing.T) {
 		}
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
+	for _, cluster := range []string{exampleCluster, "marina"} {
+		t.Run(cluster, func(t *testing.T) { projectPodsStayInTheMesh(t, assets, cluster, policy) })
+	}
+}
+
+func projectPodsStayInTheMesh(t *testing.T, assets, cluster, policy string) {
 	s := startAPIServer(t, assets)
-	_, asPerson := marinaIdentities(t)
+	_, asPerson := identitiesOn(t, cluster)
 	s.create(map[string]any{
 		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
 		"metadata": map[string]any{"name": "everyone-cluster-admin"},
@@ -93,7 +100,7 @@ func TestProjectPodsStayInTheMesh(t *testing.T) {
 	s.create(old)
 	s.create(object("Pod", "shop", "web", pod("", "", "")))
 
-	for _, o := range committed(t, "istio-cni") {
+	for _, o := range committedOn(t, cluster, "istio-cni") {
 		if strings.HasPrefix(o["kind"].(string), "ValidatingAdmissionPolicy") {
 			s.create(o)
 		}
@@ -153,6 +160,9 @@ func TestProjectPodsStayInTheMesh(t *testing.T) {
 	meta(upd)["labels"].(map[string]any)["team"] = "web"
 	write("a person labels a pod that was out of the mesh before", "PUT", upd, asPerson, "")
 
+	if cluster != "marina" {
+		return
+	}
 	// A waypoint: istiod and Kubernetes write each its own kind, and nobody else.
 	const (
 		label = "gateway.networking.k8s.io/gateway-name"

@@ -3391,11 +3391,12 @@ sites: coast: {
 	}
 }
 
-// estuary is the example cluster: every part of the foundation
-// (foundation/foundation.cue), on a cluster that nobody runs. The tests of the
-// foundation read its render (rendertest), so a change that breaks the foundation
-// fails there, and not first on a cluster that people use. tidepool stays the
-// cluster to run on one machine, with the few components that fit there.
+// estuary is the example cluster: the foundation (foundation/foundation.cue), but
+// for the components that serve the projects of the console, on a cluster that
+// nobody runs. The tests of the foundation read its render (rendertest), so a
+// change that breaks the foundation fails there, and not first on a cluster that
+// people use. tidepool stays the cluster to run on one machine, with the few
+// components that fit there.
 //
 // A new component of the foundation is named here in the change that adds it.
 clusters: estuary: {
