@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3bd6645760a513a13818ec8b43eb2cbf85495097d0f42149b0844ccfefdbb808",
+  "tree": "b45aad1d89852facc9637a89ef941b2c2dba4a34b2c2b548882e94ad2c28a15a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -17758,7 +17758,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/namespace-hello-two.yaml",
       "digest": {
-        "sha256": "469dceef3dc81e6f3999555c11725e6c2dd2a406efc9b4a6827237144ede53fd"
+        "sha256": "e9fa6d1aa4f42249f0b03bdce7cc445e4b16e4bdd68ec395bfc288907b73865d"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
@@ -17766,7 +17766,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/organization-hello-two.yaml",
       "digest": {
-        "sha256": "4011a59283b8bdab8281f29f79b0150901538a6a517d134e234dfc0c476ffddb"
+        "sha256": "b141922d7742fc9e55130983beec1ddfdb8d7a17a815a14ea907ff1be636e282"
       },
       "component": "marina:project-hello-two",
       "task": "marina:project-hello-two:slice"
