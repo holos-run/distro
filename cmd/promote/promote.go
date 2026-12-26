@@ -86,6 +86,7 @@ const (
 	// after on-main.
 	gateSiteSigned = "site-signed-commit"
 	gateSiteOnMain = "site-on-main"
+	gateSitePin    = "site-pin"
 )
 
 // pinsVerifier is verify-pins over a module's pins and a rendered tree, a
@@ -278,14 +279,15 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	}
 
 	// The site commit, for a render with a site directory: signed by a key
-	// the distro's main commits, as a distro commit is, and on the
-	// first-parent line of the site's main.
+	// the distro's main commits, as a distro commit is, on the first-parent
+	// line of the site's main, and pinning the candidate's distro commit.
 	if c.Site != nil || p.site != nil {
 		if why := p.siteUnknown(ctx, c); why != "" {
 			skip(gateSiteSigned, why)
 			skip(gateSiteOnMain, why)
+			skip(gateSitePin, why)
 		} else {
-			for _, g := range p.siteGates(ctx, mainRev, c.Site.Revision) {
+			for _, g := range p.siteGates(ctx, mainRev, c.Site.Revision, c.Revision) {
 				gate(g.Gate, g.err, g.Detail)
 			}
 		}
@@ -1073,8 +1075,9 @@ func (p *promoter) checkSource(ctx context.Context, rev, siteRev string) (*sourc
 		if _, err := p.site.co.commitOf(ctx, siteRev); err != nil {
 			gate(gateSiteSigned, err, "")
 			gate(gateSiteOnMain, err, "")
+			gate(gateSitePin, err, "")
 		} else {
-			for _, g := range p.siteGates(ctx, mainRev, siteRev) {
+			for _, g := range p.siteGates(ctx, mainRev, siteRev, rev) {
 				gate(g.Gate, g.err, g.Detail)
 			}
 		}
@@ -1157,8 +1160,9 @@ type siteGate struct {
 // distro commit: signed by a key in signing-keys/ as the distro's main
 // holds them at mainRev, the keyring signed-commit reads, GitHub's web-flow
 // key among them, so a merge in GitHub's UI passes; and on the first-parent
-// line of the site's main, in the site's checkout.
-func (p *promoter) siteGates(ctx context.Context, mainRev, siteRev string) []siteGate {
+// line of the site's main, in the site's checkout; and pinning rev, the
+// distro commit it is rendered with (sitepin.go).
+func (p *promoter) siteGates(ctx context.Context, mainRev, siteRev, rev string) []siteGate {
 	var out []siteGate
 	fpr, err := p.co.verifyCommitIn(ctx, p.site.co.top, mainRev, siteRev)
 	out = append(out, siteGate{gateResult{Gate: gateSiteSigned, Detail: fmt.Sprintf("site commit %s is signed by %s, a key in %s%s/ at main", siteRev, fpr, p.co.prefix, signingKeysDir)}, err})
@@ -1167,6 +1171,7 @@ func (p *promoter) siteGates(ctx context.Context, mainRev, siteRev string) []sit
 		err = onFirstParent(ctx, p.site.co, p.site.mainRef, siteRev, siteMain)
 	}
 	out = append(out, siteGate{gateResult{Gate: gateSiteOnMain, Detail: fmt.Sprintf("site commit %s is on the first-parent line of the site's %s, %s", siteRev, p.site.mainRef, siteMain)}, err})
+	out = append(out, siteGate{gateResult{Gate: gateSitePin, Detail: fmt.Sprintf("site commit %s pins the distro commit %s", siteRev, rev)}, p.checkSitePin(ctx, siteRev, rev)})
 	return out
 }
 

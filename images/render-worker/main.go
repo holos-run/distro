@@ -11,7 +11,7 @@
 //	render-worker clone-site --site <url> --commit <sha>
 //	                                a render Job's init container, for a target with a site:
 //	                                clone the site with its read-only deploy key
-//	render-worker start --cluster <c> [--commit <sha> [--site-commit <sha>]] [--wait]
+//	render-worker start --cluster <c> [--commit <sha>] [--site-commit <sha>] [--wait]
 //	render-worker hook              serve GitHub's push webhooks of the distro and the
 //	                                site: check each one's signature and ask each
 //	                                cluster's workflow for the heads
@@ -19,9 +19,10 @@
 // start signals the cluster's workflow, promote-<cluster>, starting it if it
 // is not running. A request while it runs coalesces: the workflow renders
 // the newest commit requested once the current one is done. Without
-// --commit, it renders main's head as GitHub has it when it gets there, and
-// for a target with a site, the site's main's head with it; with --commit
-// alone, the site's head beside that commit.
+// --commit, it renders main's head as GitHub has it when it gets there. For a
+// target with a site, it renders the site's main's head, or --site-commit,
+// with the distro commit that site commit pins, which --commit must name if it
+// is given.
 // With --wait it prints the workflow's result as JSON and exits 1 if the
 // last commit was refused or failed. docs/render-worker.md is the runbook.
 //
@@ -86,7 +87,7 @@ func main() {
 const usage = `usage: render-worker worker promote
        render-worker render --cluster <cluster> --commit <sha> [--site-commit <sha>]
        render-worker clone-site --site <url> --commit <sha>
-       render-worker start --cluster <cluster> [--commit <sha> [--site-commit <sha>]] [--wait]
+       render-worker start --cluster <cluster> [--commit <sha>] [--site-commit <sha>] [--wait]
        render-worker hook`
 
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
@@ -271,6 +272,7 @@ func runWorker(logger *slog.Logger) error {
 	w.RegisterActivityWithOptions(a.ResolveMain, activity.RegisterOptions{Name: ResolveMainActivity})
 	w.RegisterActivityWithOptions(a.ResolveHeads, activity.RegisterOptions{Name: ResolveHeadsActivity})
 	w.RegisterActivityWithOptions(a.Newest, activity.RegisterOptions{Name: NewestActivity})
+	w.RegisterActivityWithOptions(a.NewestHeads, activity.RegisterOptions{Name: NewestHeadsActivity})
 	w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
 	w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
 	p := &Poller{Client: sdkClient{c}}
@@ -302,8 +304,8 @@ func startOptions(cluster string) client.StartWorkflowOptions {
 func start(ctx context.Context, args []string, logger *slog.Logger) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	cluster := fs.String("cluster", "", "the cluster to render and promote")
-	commit := fs.String("commit", "", "a full commit hash on main; main's head if empty")
-	siteCommit := fs.String("site-commit", "", "for a target with a site, a full commit hash on the site's main, with --commit; the site's head if empty")
+	commit := fs.String("commit", "", "a full commit hash on main; main's head if empty, or the commit the site pins")
+	siteCommit := fs.String("site-commit", "", "for a target with a site, a full commit hash on the site's main; the site's head if empty")
 	wait := fs.Bool("wait", false, "wait for the workflow and print its result")
 	if err := fs.Parse(args); err != nil {
 		return err

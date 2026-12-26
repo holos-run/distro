@@ -56,6 +56,8 @@ func TestPromoteOwned(t *testing.T) {
 	f.addSite()
 	f.write("holos/pins/pins.cue", pinsSchema)
 	f.commit("before", f.trusted)
+	f.sitePin = f.commits["before"] + "\n"
+	f.siteCommit("pins-before", f.trusted)
 
 	// The site's files once it owns marina: its render is the distro's with
 	// the site's values in place of the examples.
@@ -84,6 +86,7 @@ func TestPromoteOwned(t *testing.T) {
 	f.git("checkout", "-q", f.commits["before"], "--", pins)
 	f.moveCommit("pins-left", deployDir)
 	f.moveCommit("moved", pins)
+	f.sitePin = f.commits["moved"] + "\n"
 
 	f.siteCommitOf("not-owned", f.trusted, with(func(m map[string]string) { m["cue/site.cue"] = siteCUE }))
 	f.siteCommitOf("owns-another", f.trusted, with(func(m map[string]string) {
@@ -108,7 +111,7 @@ func TestPromoteOwned(t *testing.T) {
 	f.siteCommitOf("owned", f.trusted, owned)
 
 	// The floor: marina rendered from the distro, with the site's values.
-	floor := f.pushWith("before", pushOpts{site: "s1", lieComponents: substituted(siteValuesFor)})
+	floor := f.pushWith("before", pushOpts{site: "pins-before", lieComponents: substituted(siteValuesFor)})
 	if res, err := f.promote(floor, "worker", nil, append(f.siteFlags(), "--allow-no-floor")...); err != nil || !res.Promoted {
 		t.Fatalf("the floor: %v", err)
 	}

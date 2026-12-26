@@ -24,6 +24,7 @@ A site directory is laid out as the garage's is:
     site.cue                   site: clusters: [...], and the site's values
     <cluster>.cue              a cluster's own values
     pins/<cluster>.cue         the pins of a cluster the module does not have
+  distro.commit                the one distro commit the site renders with
   deploy/clusters/<cluster>/   the render of the site's own components, or of a cluster it owns
   network.json                 the site's node network, which talosvm reads
   clusters/<cluster>/
@@ -58,6 +59,9 @@ A site directory is laid out as the garage's is:
   has its pins in `holos/pins/<cluster>.cue` already, which the site cannot
   replace. Every cluster needs a file of pins, and every file of pins a
   cluster (`pinFiles`, `holos/clusters.cue`).
+- **`distro.commit`** is the full hash of the one distro commit the site
+  renders with ([The distro commit a site pins](#the-distro-commit-a-site-pins)).
+  Only a site whose clusters the render worker renders needs it.
 - **`network.json`** is the node network of every Proxmox cluster of the
   site: `nodeSubnet`, `gateway`, `nameserver` and the `reservations` no node
   may take, such as the ingress Gateways' addresses. Its format and checks are
@@ -218,6 +222,47 @@ request, so it stays in step with the public CUE.
    every cluster's `talosvm.json` against `network.json` and each other's
    addresses.
 
+## The distro commit a site pins
+
+The render worker renders a cluster of a site at a pair of commits, a site
+commit and a distro commit, and the site commit names the other: its file
+`distro.commit`, at the root of the site directory, holds one full commit hash
+and a newline, and nothing else.
+
+```sh
+git -C <fork checkout> rev-parse origin/main > <site directory>/distro.commit
+```
+
+So a push to the distro changes no cluster of the site. The site takes a
+distro change when a commit of its own moves the pin, and with that commit
+come the site's own renders made with that distro commit. The pair that a
+review and a check read is the pair that deploys.
+
+promote refuses a pair whose distro commit is not the pin of its site commit,
+and a site commit with no pin (`site-pin`, `cmd/promote/sitepin.go`). It never
+falls back to the distro's `main`. The gate runs in `promote check-source`,
+before any code of the commit runs, and again with the render. The pinned
+commit must also be signed and on the first-parent line of the distro's `main`,
+as every distro commit must.
+
+**Check a pin before you run its code.** GitHub serves a commit of a
+stranger's fork by its hash from the repository it was forked from, so a hash
+that GitHub gives you is not a hash of the distro's `main`. A script that
+checks out the pin fetches the distro's `main` alone, and refuses a pin that is
+not on its first-parent line:
+
+```sh
+git -C <fork checkout> fetch origin main
+git -C <fork checkout> rev-list --first-parent origin/main | grep -qxF "$(cat <site directory>/distro.commit)"
+```
+
+A pin never goes back: promote orders the distro commits, and refuses one older
+than the last it promoted (`newer-than-last-promoted`). To undo a distro
+change, revert it on the distro's `main` and pin the revert.
+
+`cmd/render --site-dir` itself does not read the pin: it renders with the
+checkout it runs in, so that a draft can be rendered with a branch.
+
 ## A site's own component
 
 A component may be private to a site: its CUE, and the files it vendors,
@@ -267,14 +312,15 @@ renders, so the signed site commit must. The site commits the component's
 render, as the fork commits its own, at
 `deploy/clusters/<cluster>/components/<name>/` of the site directory, laid
 out as `holos/deploy/clusters/<cluster>/` is. The garage's site directory
-writes it with its `render/render-site --distro <fork checkout>`, which runs
-`go run ./cmd/render --site-dir <site> --out <tmp>` and copies
+writes it with its `render/render-site`, which checks out the distro commit
+the site pins, runs `go run ./cmd/render --site-dir <site> --out <tmp>` in it
+and copies
 `clusters/<cluster>/components/<name>/` of each component of its own;
 `--check` fails when the committed render is not current, and the site's CI
-runs it. The render is the fork commit's as much as the site's: after a fork
-change that changes the component's render, such as its pin, render the site
-again and commit, and until then promote refuses the pair and the cluster
-keeps what it runs.
+runs it. The render is the fork commit's as much as the site's, so a site
+commit that moves `distro.commit` also holds the render made with the new
+commit. With a stale one promote refuses the pair and the cluster keeps what it
+runs.
 
 The render worker's promote (`cmd/promote/sitecomponents.go`) takes a file
 the committed render lacks only where:
@@ -317,8 +363,7 @@ go run ./cmd/render --site-dir <site directory> --out <render directory>
 RENDERTEST_SITE_RENDER=<render directory> go test -run TestHolosAPI ./holos/rendertest
 ```
 
-The garage's `render/render-site --distro <fork checkout> --check --rendertest`
-does both.
+The garage's `render/render-site --check --rendertest` does both.
 
 ### A component the fork does not name
 
@@ -423,8 +468,9 @@ is the path the garage takes: the render worker
 ([`render-worker.md`](render-worker.md), The site) reads the site directory
 with a read-only deploy key of the site's repository alone, renders a pair
 of a distro commit and a site commit, and pushes the render to the cluster's
-registry, which its Argo CD reads once promote has checked it. A push to the
-site's `main` starts a render, as a push to the distro does. promote checks
+registry, which its Argo CD reads once promote has checked it. The site commit
+pins the distro commit, and a push to the site's `main` starts a render, while
+a push to the distro starts none. promote checks
 that the site commit is signed by a key the distro trusts and is on the
 site's `main`, and that the render differs from the committed render only
 where the committed render holds an example value, by a value the site's
@@ -480,5 +526,5 @@ Corefile, which would hold the resolver in a form promote cannot check
 (`holos/components/coredns/coredns.cue`). The site's owner, its private
 domain and `credentialHost` are still the distro's. The render worker
 on shipyard renders marina, shipyard, treasury and ate1 with the site
-directory (`RenderWorker.sites`, `holos/components/render-worker.cue`), and
+directory (`RenderWorker.sites`, `holos/render-targets.cue`), and
 a push to the site's `main` starts a render of each.

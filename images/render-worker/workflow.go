@@ -26,6 +26,7 @@ const (
 	ResolveMainActivity  = "ResolveMain"
 	ResolveHeadsActivity = "ResolveHeads"
 	NewestActivity       = "Newest"
+	NewestHeadsActivity  = "NewestHeads"
 	RenderActivity       = "Render"
 	PromoteActivity      = "Promote"
 
@@ -34,9 +35,8 @@ const (
 	maxRuns = 20
 
 	// settleWait is how long a request for the heads waits before the
-	// workflow reads them, so that a push to the distro and one to a site
-	// a few seconds apart make one render of both. Every promotion pays
-	// it, so it stays well under a minute.
+	// workflow reads them, so that two pushes a few seconds apart make one
+	// render. Every promotion pays it, so it stays well under a minute.
 	settleWait = 20 * time.Second
 )
 
@@ -60,9 +60,9 @@ func WorkflowID(cluster string) string { return "promote-" + cluster }
 // Request asks for a cluster to be rendered and promoted at a commit on
 // main, or, with no commit, at main's head when the workflow gets to it.
 // For a target that renders with a site directory (RenderWorker.sites), the
-// render is of a pair, a distro commit and a site commit: with no site
-// commit, the site's main's head when the workflow gets to it. A site
-// commit needs a distro commit: a request for heads asks for both.
+// render is of a pair, a site commit and the distro commit it pins: with no
+// site commit, the site's main's head when the workflow gets to it. A distro
+// commit named for such a target must be the one pinned.
 type Request struct {
 	Cluster string `json:"cluster"`
 	Commit  string `json:"commit,omitempty"`
@@ -88,8 +88,8 @@ func (r Request) validate() error {
 	if r.Commit != "" && !commitRE.MatchString(r.Commit) {
 		return fmt.Errorf("commit %q is not a full commit hash", r.Commit)
 	}
-	if r.Site != "" && (r.Commit == "" || !commitRE.MatchString(r.Site)) {
-		return fmt.Errorf("site commit %q is not a full commit hash with a distro commit", r.Site)
+	if r.Site != "" && !commitRE.MatchString(r.Site) {
+		return fmt.Errorf("site commit %q is not a full commit hash", r.Site)
 	}
 	return nil
 }
@@ -259,17 +259,22 @@ const siteVersion = "site-heads"
 // reads the heads, so a run that started before it replays without the wait.
 const settleVersion = "settle-heads"
 
+// pinVersion marks the workflow's code that orders the requests of a target
+// with a site by their site commits, which pin their distro commits
+// (NewestHeads), so a run that started before it replays with Newest.
+const pinVersion = "site-pins-commit"
+
 // PromoteCluster renders a cluster at a commit on main and promotes it, then
 // does the same for the newest commit requested while it ran, until no
 // request is left. A burst of requests coalesces to one: a request for
 // main's head wins over any commit, and among commits the newest on main's
 // first-parent line (the Newest activity), so an older commit requested
 // later never replaces a newer one; a request for the commit just rendered
-// is dropped. For a target with a site, each is a pair of a distro commit
-// and a site commit, and the heads are both main's heads: the ResolveHeads
-// activity reads them, and the site's head for a request that names a
-// distro commit alone, when the workflow gets to it, and a pair that is the
-// one just rendered is dropped. A request for the heads waits settleWait
+// is dropped. For a target with a site, each is a pair of a site commit and
+// the distro commit it pins, ordered by the site commits, and the heads are
+// the site's main's head and its pin: the ResolveHeads activity reads them
+// when the workflow gets to it, and a pair that is the one just rendered is
+// dropped. So a push to the distro alone renders nothing for it. A request for the heads waits settleWait
 // before they are read, and takes in what is requested meanwhile, so two
 // pushes close together are one render; a request that names a commit does
 // not wait. It fails, after the last commit, if that
@@ -283,13 +288,14 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	signals := workflow.GetSignalChannel(ctx, SignalName)
 	withSite := workflow.GetVersion(ctx, siteVersion, workflow.DefaultVersion, 1) == 1
 	settles := workflow.GetVersion(ctx, settleVersion, workflow.DefaultVersion, 1) == 1
+	pins := workflow.GetVersion(ctx, pinVersion, workflow.DefaultVersion, 1) == 1
 
 	wanted, pending := Heads{Commit: req.Commit, Site: req.Site}, true
 	var done Heads // the pair the last attempt rendered
 	drain := func() {
-		head := pending && wanted.Commit == ""
+		head := pending && wanted == (Heads{})
 		var asked []Heads
-		if pending && wanted.Commit != "" {
+		if pending && !head {
 			asked = append(asked, wanted)
 		}
 		for {
@@ -303,7 +309,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 			}
 			h := Heads{Commit: r.Commit, Site: r.Site}
 			switch {
-			case r.Commit == "":
+			case h == (Heads{}):
 				head = true
 			case h != done && !slices.Contains(asked, h):
 				asked = append(asked, h)
@@ -314,6 +320,14 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 			wanted, pending = Heads{}, true
 		case len(asked) == 1:
 			wanted, pending = asked[0], true
+		case len(asked) > 1 && pins:
+			wanted, pending = asked[len(asked)-1], true
+			var newest Heads
+			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, newestOptions), NewestHeadsActivity, req.Cluster, asked).Get(ctx, &newest); err != nil {
+				logger.Warn("ordering the requested commits failed; taking the last", "error", err)
+			} else {
+				wanted = newest
+			}
 		case len(asked) > 1:
 			var commits []string
 			for _, h := range asked {
@@ -349,7 +363,7 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 		if runs == maxRuns {
 			return summary, workflow.NewContinueAsNewError(ctx, WorkflowName, Request{Cluster: req.Cluster, Commit: wanted.Commit, Site: wanted.Site})
 		}
-		if settles && wanted.Commit == "" {
+		if settles && wanted == (Heads{}) {
 			if err := workflow.Sleep(ctx, settleWait); err != nil {
 				return summary, err
 			}
@@ -360,8 +374,9 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 		heads := wanted
 		switch {
 		case withSite && (heads.Commit == "" || heads.Site == ""):
-			// The heads, or the site's head beside a distro commit; for a
-			// target with no site, the site stays empty.
+			// The site's head, or the site commit asked for, and the distro
+			// commit it pins; for a target with no site, main's head or the
+			// commit asked for, and the site stays empty.
 			r := Request{Cluster: req.Cluster, Commit: heads.Commit, Site: heads.Site}
 			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), ResolveHeadsActivity, r).Get(ctx, &heads); err != nil {
 				summary.Attempts = append(summary.Attempts, Attempt{Commit: wanted.Commit, Error: "resolving the heads: " + err.Error()})

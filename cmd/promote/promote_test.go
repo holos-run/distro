@@ -62,6 +62,9 @@ type fixture struct {
 	// (addSite), and siteCommits its commits by name.
 	siteDir     string
 	siteCommits map[string]string
+	// sitePin is what a commit of the site holds in distro.commit, or
+	// nothing for no such file.
+	sitePin string
 }
 
 func (f *fixture) mainRef() string {
