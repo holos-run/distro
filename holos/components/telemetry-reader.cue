@@ -60,7 +60,7 @@ TelemetryReader: {
 	}
 
 	// doors are the addresses of the last two.
-	doors: {for D in ["query", "review"] {(D): "https://\(host):\(ports[D])"}}
+	doors: {for D in ["query", "review"] if ports[D] != _|_ {(D): "https://\(host):\(ports[D])"}}
 
 	// review is the audience of the token that Perses shows at the door review.
 	review: audience: name

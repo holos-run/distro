@@ -10,14 +10,19 @@ package holos
 
 let M = MaintenanceWindows
 
+// Only a cluster that names it renders it, so that cue vet, which evaluates it
+// for the example cluster, passes there (tags.cue).
+let Taken = Takes["maintenance-windows"]
+
 holos: spec: tasks: {
-	if !Takes.kro {"kro-check":
+	if Taken && !Takes.kro {"kro-check":
 		"the component maintenance-windows needs kro, which makes its kind, and the cluster \(Cluster.name) does not name it (clusters.cue)"
 	}
-	if Takes.kro {(#ResourcesTasks & {resources: _Resources}).tasks}
+	if Taken && Takes.kro {(#ResourcesTasks & {resources: _Resources}).tasks}
 }
 
-_Resources: #Resources & {
+_Resources: #Resources
+if Taken {_Resources: {
 	// The kind. KRO makes its CRD from this definition, and for each window the
 	// objects in resources, here one ConfigMap in the window's namespace.
 	ResourceGraphDefinition: (M.definition): spec: {
@@ -104,4 +109,4 @@ _Resources: #Resources & {
 		capability: M.capability
 		resources: [{group: M.group, resource: M.plural}]
 	}).out
-}
+}}

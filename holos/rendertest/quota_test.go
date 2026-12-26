@@ -20,30 +20,20 @@ import (
 // for figures.
 const claimQuotaName = "platform-quota-ask-site-owners"
 
-// quotaFigures are the figures of every claim's ResourceQuota. Where the cluster offers
-// scheduled-jobs, it has cronjobsFigure too, dashboardsFigure where it has the
-// dashboards, and receiversFigure where it has the metrics of the projects (figuresOn).
+// quotaFigures are the figures of every claim's ResourceQuota. The site's cluster has
+// more (figuresOn).
 var quotaFigures = []string{
 	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/podmonitors.monitoring.coreos.com",
 	"count/prometheusrules.monitoring.coreos.com", "count/servicemonitors.monitoring.coreos.com", "count/workloads.capabilities.holos.run",
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
 }
 
-// cronjobsFigure is how many CronJobs a claim may have.
-const cronjobsFigure = "count/cronjobs.batch"
-
-// dashboardsFigure is how many dashboards a claim may have.
-const dashboardsFigure = "count/persesdashboards.perses.dev"
-
-// receiversFigure is how many AlertmanagerConfigs a claim may have.
-const receiversFigure = "count/alertmanagerconfigs.monitoring.coreos.com"
-
 // figuresOn are the figures of a claim's ResourceQuota on the cluster.
 func figuresOn(cluster string) []string {
-	if cluster != "marina" {
+	if !isSite(cluster) {
 		return quotaFigures
 	}
-	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), cronjobsFigure, dashboardsFigure, receiversFigure)))
+	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), site.quotaFigures...)))
 }
 
 // restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the

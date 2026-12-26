@@ -103,54 +103,6 @@ func checkWorkerControllerRoles(t *testing.T, cluster string, objects []temporal
 	}
 }
 
-// checkSystemWorkerController checks the controller of the system instance: no
-// ClusterRole aggregates into a role a claim's people hold; none lets the
-// controller read a Secret or write a Deployment, which its Role in the
-// worker's namespace does; and that namespace has the one Connection, to the
-// system instance.
-func checkSystemWorkerController(t *testing.T, cluster string, objects []temporalObject) {
-	t.Helper()
-	writes := []string{}
-	for _, o := range objects {
-		switch o.kind() {
-		case "ClusterRole":
-			// A project's people have the WorkerDeployment alone, by the capability
-			// temporal, whose rules hold what they write (TestWorkerRules).
-			want := map[string][]string{"capability-temporal-edit": {"admin", "edit"}, "capability-temporal-view": {"admin", "edit", "view"}}[o.name()]
-			if to := aggregateTargets(o); !slices.Equal(to, want) {
-				t.Errorf("%s: ClusterRole %s aggregates into %v, want %v", cluster, o.name(), to, want)
-			}
-			if want != nil {
-				for _, res := range append([]string{"workerresourcetemplates"}, twcPlatformKinds...) {
-					if len(grants(o, twcGroup, res)) > 0 {
-						t.Errorf("%s: ClusterRole %s reaches %s", cluster, o.name(), res)
-					}
-				}
-			}
-			if len(grants(o, "", "secrets")) > 0 || len(grants(o, "apps", "deployments")) > 0 {
-				t.Errorf("%s: ClusterRole %s reaches Secrets or Deployments of every namespace", cluster, o.name())
-			}
-		case "Role":
-			if len(grants(o, "apps", "deployments")) > 0 {
-				writes = append(writes, tstr(tdig(o.obj, "metadata", "namespace")))
-			}
-		case "Connection":
-			for path, w := range map[string]string{
-				"spec.hostPort":             temporalSystem + "-grpc." + cluster + ".bank.internal:443",
-				"spec.apiKeySecretRef.name": temporalPreviews + "-temporal-token",
-				"metadata.namespace":        temporalPreviews,
-			} {
-				if got := tstr(tdig(o.obj, strings.Split(path, ".")...)); got != w {
-					t.Errorf("%s: Connection %s %s is %q, want %q", cluster, o.name(), path, got, w)
-				}
-			}
-		}
-	}
-	if !slices.Equal(writes, []string{temporalPreviews}) {
-		t.Errorf("%s: the controller writes Deployments in %v, want %s alone", cluster, writes, temporalPreviews)
-	}
-}
-
 // checkWorkerControllerWebhook checks the controller's webhook takes its
 // serving certificate from the private CA: the component's Certificate,
 // from the private-ca ClusterIssuer, in the Secret the Deployment mounts,
@@ -318,8 +270,8 @@ func TestTemporalWorkerControllerRender(t *testing.T) {
 		if has {
 			took++
 			objects := readTemporalObjects(t, controller)
-			if cluster == temporalSystemCluster {
-				checkSystemWorkerController(t, cluster, objects)
+			if isSite(cluster) && site.workerController != nil {
+				site.workerController(t, cluster, objects)
 			} else {
 				checkWorkerControllerRoles(t, cluster, objects)
 			}

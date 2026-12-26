@@ -93,7 +93,7 @@ Claim a project in the console, so that you also test how people find the
 capability. Then register it for that project alone:
 
 ```cue
-clusters: marina: providers: holosAPI: capabilities: "maintenance-windows": _MaintenanceWindows & {
+clusters: <cluster>: providers: holosAPI: capabilities: "maintenance-windows": _MaintenanceWindows & {
 	access: "Limited"
 	projects: ["my-trial"]
 	enabledByDefault: false

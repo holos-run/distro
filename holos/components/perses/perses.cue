@@ -27,7 +27,7 @@ let Restricted = {
 let SA = {in: string, out: "\(Istio.trustDomain)/ns/\(NS)/sa/\(in)"}
 
 // A cluster that names the component sets its pin (clusters.cue).
-holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#ResourcesTasks & {
+holos: spec: tasks: {if Perses.enabled {(#ResourcesTasks & {
 	resources: {
 		for N in [P.name, S.name] {
 			ServiceAccount: (N): {
@@ -55,9 +55,9 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#ResourcesTasks & {
 		Perses: (P.name): {
 			metadata: namespace: NS
 			spec: {
-				image:              P.image
-				replicas:           1
-				containerPort:      P.port
+				image:         P.image
+				replicas:      1
+				containerPort: P.port
 				livenessProbe: {
 					httpGet: {path: "/api/v1/health", port: P.port}
 					failureThreshold: 6
@@ -65,7 +65,7 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#ResourcesTasks & {
 				readinessProbe: httpGet: {path: "/api/v1/health", port: P.port}
 				serviceAccountName: P.name
 				metadata: labels: P.labels
-				storage: emptyDir: sizeLimit: "256Mi"
+				storage: emptyDir: sizeLimit:   "256Mi"
 				client: kubernetesAuth: enable: true
 
 				config: {

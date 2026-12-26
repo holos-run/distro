@@ -203,8 +203,18 @@ func TestSyncLevels(t *testing.T) {
 					}
 				}
 			}
-			for _, p := range syncOrderProblems(waves, objects) {
-				t.Error(p)
+			problems := syncOrderProblems(waves, objects)
+			for _, p := range problems {
+				if !isSite(cluster) || !slices.Contains(site.syncOrder, p) {
+					t.Error(p)
+				}
+			}
+			if isSite(cluster) {
+				for _, p := range site.syncOrder {
+					if !slices.Contains(problems, p) {
+						t.Errorf("no exception (site.syncOrder) is needed any more: %s", p)
+					}
+				}
 			}
 			for _, p := range chainProblems(waves, chains) {
 				t.Error(p)
@@ -251,7 +261,8 @@ func TestSyncLevelHoles(t *testing.T) {
 	for cluster, holes := range siteOnly {
 		at := componentsAt(syncWaves(t, filepath.Join("..", "deploy", "clusters", cluster, "components")))
 		for w := range slices.Max(slices.Collect(maps.Keys(at))) {
-			if hole := slices.Contains(holes, w); hole == (len(at[w]) > 0) {
+			// A site's own render of its cluster has the component there.
+			if hole := slices.Contains(holes, w) && !slices.Contains(site.owns, cluster); hole == (len(at[w]) > 0) {
 				t.Errorf("%s: wave %d holds %v, and a siteOnly entry's place there is %v", cluster, w, at[w], hole)
 			}
 		}

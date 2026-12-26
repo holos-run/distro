@@ -1,6 +1,0 @@
-apiVersion: admissionregistration.k8s.io/v1
-kind: MutatingAdmissionPolicyBinding
-metadata:
-    name: provides-labels-workerdeployments.temporal.io
-spec:
-    policyName: provides-labels-workerdeployments.temporal.io

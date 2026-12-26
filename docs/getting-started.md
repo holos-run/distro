@@ -58,7 +58,7 @@ manifests in git are exactly what the CUE renders, and CI holds every pull
 request to it.
 
 What was rendered is in `deploy/clusters/<cluster>/components/<component>/`.
-Two clusters, `marina` and `shipyard`, are ones the project runs in its own
+One cluster, `shipyard`, is one the project runs in its own
 garage. `tidepool` is a newcomer's laptop cluster, Talos in Docker,
 and `estuary` is an example that nobody runs; `clusters.cue` describes them. A good first
 read is one small component and the CUE it came from:
@@ -148,7 +148,7 @@ The claim selects `estuary`. New there:
   project's own Application syncs.
 
 Every claim's Application shares a sync wave, so no other Application moves.
-On `marina` and `shipyard`, the admission policies that list the names in use
+On `shipyard`, the admission policies that list the names in use
 gain `my-project`, since a name is one project's on every cluster.
 
 ```sh

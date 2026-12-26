@@ -98,14 +98,13 @@ func TestDataStore(t *testing.T) {
 			}
 		})
 	}
-	if !backedUp {
+	if site.cluster != "" && !backedUp {
 		t.Error("no cluster backs up a database")
 	}
 }
 
 // TestObjectStorageSettings checks, in a copy of the module, what cue vet refuses
-// of a cluster's object storage, of which the render warns, and that a backup goes to
-// a store outside the cluster when the cluster names one.
+// of a cluster's object storage, and of which the render warns.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestObjectStorageSettings(t *testing.T) {
@@ -126,7 +125,6 @@ func TestObjectStorageSettings(t *testing.T) {
 		{"production, by plain HTTP", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "http://s3.example.com", region: "x"}`)},
 		{"production, in the cluster by another name", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "https://data-store-svc.data-store.svc:9000", region: "x"}`)},
 		{"no pin", "sets no pins.dataStore", withoutPin(t, exampleCluster, "dataStore")},
-		{"nowhere for a backup", "has nowhere to keep a backup", withoutSetting(t, "marina", `\n\t\t"data-store",\n`)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -161,35 +159,6 @@ func TestObjectStorageSettings(t *testing.T) {
 		}
 		if out := warnings(t, dir); strings.Contains(out, warning) {
 			t.Errorf("the render warns %q", out)
-		}
-	})
-	// marina has a database that is backed up.
-	t.Run("a backup in the store outside", func(t *testing.T) {
-		t.Parallel()
-		dir := module(t, set("marina", "production: true, "+outside))
-		if out, err := run(dir, "holos", "render", "component", "./components/data-store",
-			"-t", "clusterName=marina", "-t", "holos_component_name="+dataStore, "--write-to", "store"); err != nil {
-			t.Fatalf("holos render component %s: %v:\n%s", dataStore, err, out)
-		}
-		// The store for buckets stays, with no backup in it.
-		for _, o := range decodeAll(t, filepath.Join(dir, "store")) {
-			if o["kind"] == "Job" || strings.HasPrefix(tstr(meta(o)["name"]), "bucket-") {
-				t.Errorf("data-store has %s", objectKey(o))
-			}
-		}
-		if out, err := run(dir, "holos", "render", "component", "./components/temporal", "-t", "temporalInstance=test",
-			"-t", "clusterName=marina", "-t", "holos_component_name=temporal-test", "--write-to", "rendered"); err != nil {
-			t.Fatalf("holos render component temporal-test: %v:\n%s", err, out)
-		}
-		objects := decodeAll(t, filepath.Join(dir, "rendered"))
-		store := ofKind(objects, "ObjectStore")[0]
-		for path, want := range map[string]string{"endpointURL": "https://s3.us-west-2.amazonaws.com", "s3AddressingStyle": "virtual"} {
-			if got := tstr(tdig(store, "spec", "configuration", path)); got != want {
-				t.Errorf("the backup's %s is %q, want %q", path, got, want)
-			}
-		}
-		if ns := tstr(tdig(findKind(t, objects, "SecretStore", "backup-store"), "spec", "provider", "kubernetes", "remoteNamespace")); ns != "seabank-prj-platform" {
-			t.Errorf("the keys come from the namespace %q, want the platform's management namespace", ns)
 		}
 	})
 }

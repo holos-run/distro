@@ -872,8 +872,8 @@ version, such as a name, a port or a policy, is the component's and shared.
 `#Pins` (`pins/pins.cue`) is closed and has no defaults, and every cluster sets
 every pin, those of components it does not take included. A pin left out fails
 `cue vet` with the cluster and the pin, such as
-`pinned."marina.cilium.version"`, a misspelt one with
-`clusters.marina.pins.ciliun: field not allowed`, and a cluster with no file, or a
+`pinned."estuary.cilium.version"`, a misspelt one with
+`clusters.estuary.pins.ciliun: field not allowed`, and a cluster with no file, or a
 file of no cluster, with `pinFiles.example`. The render alone does not report
 every one of these, so `cue vet ./...` comes first.
 
@@ -943,7 +943,7 @@ version's digest, then writes the version and the digest into each cluster
 named, all or none, and checks the pins again:
 
 ```sh
-go run ./cmd/verify-pins bump holosController 0.33.4 marina
+go run ./cmd/verify-pins bump holosController 0.33.4 shipyard
 ```
 
 It does not vendor the release or render, so it does not read `deploy/`,
@@ -1008,7 +1008,7 @@ directory may add entries of its own (`site: registry`,
 the root files, not a filter on `Cluster`, because the platform instance does
 not load `components/component.cue`, where `Cluster` is defined, and never
 gets the `clusterName` tag: a filter on that would quietly read its default,
-marina, for every cluster. `clusterProjects`, in `collections.cue`, is the
+estuary, for every cluster. `clusterProjects`, in `collections.cue`, is the
 claims each cluster takes and `clusterPeople` the people, each a map for the
 same reason. `Projects.reserved`
 reads the whole registry, so a name is reserved whether or not a cluster
@@ -5966,7 +5966,7 @@ A new pin is a fork commit whose images `publish-images.yaml` has published to g
 own pin, `vendor/substrate/<commit>`, so a bump is one pull request per
 cluster, in rollout order: marina, treasury, shipyard, then ate1, and then
 any cluster still on the old commit, each healthy before the next pull
-request. The pins of treasury and ate1 are in the garage's site directory
+request. The pins of marina, treasury and ate1 are in the garage's site directory
 (`docs/sites.md`, A cluster the site owns), so their bumps are pull requests
 there. The first copies the component's input to the new commit, and each
 changes one cluster's pins, runs `go generate ./...`, and renders. From
@@ -7596,7 +7596,7 @@ own ([docs/project-capabilities.md](../docs/project-capabilities.md)), which the
 connector's tools make too. holos-api runs nothing for those. It runs the static
 sites alone.
 
-It is behind the cluster's pin, `holosAPI` (`pins/marina.cue`). A pin with
+It is behind the cluster's pin, `holosAPI` (`pins/<cluster>.cue`). A pin with
 `enabled: false` renders only the private Quay organization `holos-api`,
 its repository and its push robot, whose credential is the Secret
 `holos-api-push` in the management project. To turn it on:
@@ -7800,7 +7800,7 @@ KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
 into the objects each of its instances stands for, its children, which it
 server-side applies (the Claim_Records_On_KRO planning project). Only marina
 and shipyard take it: a cluster names `kro` and pins `kro`, a platform pin
-of its own (`pins/marina.cue`, `pins/shipyard.cue`), and cue vet refuses the
+of its own (`pins/<cluster>.cue`), and cue vet refuses the
 name without the pin and a version other than 0.10. KRO is the platform's,
 not a provider's: a cluster takes it with or without a provider (the
 Deployment_Provider_Interface planning project). `KRO`
@@ -8926,7 +8926,7 @@ and `DoesNotExist`. `NotIn` holds of a cluster without the key, and `{}`
 selects every cluster, as in Kubernetes. One cluster takes a line:
 
 ```cue
-clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
 ```
 
 Several take `matchExpressions`, since `matchLabels` cannot list two values:
@@ -8935,7 +8935,7 @@ Several take `matchExpressions`, since `matchLabels` cannot list two values:
 clusterSelector: matchExpressions: [{
 	key:      "holos.run/cluster-name"
 	operator: "In"
-	values: ["marina", "shipyard"]
+	values: ["estuary", "shipyard"]
 }]
 ```
 
@@ -9064,10 +9064,9 @@ Q66), and on any other cluster it renders nothing:
 
 No Secrets Manager project (Q64), and no RBAC for the
 viewer group, whose members have Quay, and nothing else of the project. `projects/` holds, among others,
-`choria` and `hello-two`, selecting `marina`, `holos-run`, selecting `shipyard`, and
-`sample`, selecting `tidepool`. Two have manifests of their own
-and a route, `sample`, in `projects/sample/`, and `hello-two`, in
-`projects/hello-two/` (A claim's own manifests and A claim's route, below).
+`tides`, selecting `estuary`, `holos-run`, selecting `shipyard`, and
+`sample`, selecting `tidepool`. `sample` has manifests of its own
+and a route, in `projects/sample/` (A claim's own manifests and A claim's route, below).
 
 **A project is closed to the others.** Each project's namespace has the
 `AuthorizationPolicy` `refuse-other-projects`, a claim's from the component
@@ -9255,7 +9254,7 @@ cluster differs in four places, listed after the steps.
    claim selects, and so `holos render platform` as a whole, and CI for every
    cluster. Each cluster has its own Keycloak, so the same username on two
    clusters may be two people. `cue vet` reports a conflict over a person for
-   marina alone, or for another cluster with `-t clusterName=<cluster>`, and
+   estuary alone, or for another cluster with `-t clusterName=<cluster>`, and
    a service user as a member not at all, so the render is what reports those.
    A malformed or upper-case key is the other way about: `cue vet` refuses it,
    and the render exits 0 having rendered nothing, which is why `cue vet` goes
@@ -9679,8 +9678,8 @@ component, and so the render, with the claim and what is wrong in the
 message, when the `Service` is not among the
 claim's manifests, selects no pods by label or selects the proxy's own, or the
 port is not one of the `Service`'s. holos/rendertest's `TestClaimRoute` checks
-each, and `TestClaimRouteRender` the committed render of the two claims with a
-route, `sample` on tidepool and `hello-two` on marina.
+each, and `TestClaimRouteRender` the committed render of each claim with a
+route, such as `sample` on tidepool.
 
 **The proxy's identity.** The workload admits the mesh identity of the
 `ServiceAccount` `signin` in the claim's namespace, which no one else holds:
@@ -9774,7 +9773,7 @@ sign-in form, asking for the password again.
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
 	owners: "alice@bank.internal": _
 	runtime: sandboxClass: "microvm"
 }
@@ -9825,7 +9824,7 @@ same refusals (Adding a project, above). Either may be left out, unlike
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
 	owners: "alice@bank.internal": _
 	editors: "carol@bank.internal": _
 	viewers: "morgan@bank.internal": _
@@ -10096,7 +10095,7 @@ default for the rest:
 
 ```cue
 projects: "my-project": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
 	owners: "alice@bank.internal": _
 	quota: {"limits.memory": "12Gi", pods: 30}
 }
@@ -10696,7 +10695,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    access:
 
    ```cue
-   	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "estuary"
    ```
 
    The username is derived from the email as a member's is (Adding a project,
@@ -10716,7 +10715,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    `cue vet` refuses a person with no name, or on no cluster, with no selector
    or one that selects none and in no claim, each of which `holos render
    platform` alone would let by. It reports a conflict between people for
-   marina alone, or for another cluster with `-t clusterName=<cluster>`, and
+   estuary alone, or for another cluster with `-t clusterName=<cluster>`, and
    the render reports every conflict above for every cluster. A project that
    takes a person's username fails `cue vet` too, with the sentence in Adding
    a project, above.

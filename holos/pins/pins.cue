@@ -52,7 +52,7 @@ import (
 // #Pins is one cluster's versions. It is closed and every pin is required, on a
 // cluster that does not take the component too, so one that is missing or
 // misspelt fails cue vet with the cluster and the pin in the message:
-// pinned."marina.cilium.version". A pin only some clusters have, such as the digest
+// pinned."estuary.cilium.version". A pin only some clusters have, such as the digest
 // of an image a newer Substrate commit adds, is an optional field until every
 // cluster has it, and the component reads it only where it is set.
 #Pins: {

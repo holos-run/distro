@@ -74,7 +74,7 @@ func TestRunRefuses(t *testing.T) {
 		{[]string{"up"}, noenv, "name the cluster with -cluster"},
 		{[]string{"up", "-cluster", "tidepool", "-host", "localhost:5002"}, noenv, "-host and -address go together"},
 		{[]string{"up", "-cluster", "tidepool", "-host", "registry.tidepool.localhost:5000", "-address", "10.213.17.6"}, noenv, "want localhost:<port>"},
-		{[]string{"up", "-cluster", "marina"}, noenv, "cluster marina's registry is not plain"},
+		{[]string{"up", "-cluster", "shipyard"}, noenv, "cluster shipyard's registry is not plain"},
 		{[]string{"up", "-cluster", "tidepool", "extra"}, noenv, `unexpected arguments ["extra"]`},
 		{[]string{"up", "-cluster", "tidepool", "-volume"}, noenv, "flag provided but not defined: -volume"},
 		{[]string{"up", "-cluster", "tidepool"}, func(k string) string {
@@ -138,8 +138,8 @@ func TestMirrorSpec(t *testing.T) {
 	if err != nil || host != "localhost:5001" || addr != "10.213.17.5" {
 		t.Errorf("tidepool: %q %q %v", host, addr, err)
 	}
-	if _, _, err := mirrorSpec(context.Background(), "marina"); err == nil || !strings.Contains(err.Error(), "cluster marina's registry mirror") {
-		t.Errorf("marina: %v", err)
+	if _, _, err := mirrorSpec(context.Background(), "shipyard"); err == nil || !strings.Contains(err.Error(), "cluster shipyard's registry mirror") {
+		t.Errorf("shipyard: %v", err)
 	}
 	for _, c := range []string{"../../talos", "tidepool/..", "Tidepool", ""} {
 		if _, _, err := mirrorSpec(context.Background(), c); err == nil || !strings.Contains(err.Error(), "want a lowercase DNS label") {

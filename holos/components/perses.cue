@@ -32,10 +32,13 @@ Perses: {
 	namespace: "perses"
 	labels: "app.kubernetes.io/name": name
 
-	// host is its hostname on the ingress Gateway, and url its one public URL.
-	host:     IngressGateway.hosts[name]
-	url:      "https://\(host)"
-	callback: "\(url)/oauth2/callback"
+	// host is its hostname on the ingress Gateway, and url its one public URL. The
+	// Gateway has the name only where the cluster names perses.
+	if enabled {
+		host:     IngressGateway.hosts[name]
+		url:      "https://\(host)"
+		callback: "\(url)/oauth2/callback"
+	}
 
 	// clientId is the public client that oauth2-proxy signs people in with. It is the
 	// audience of the ID token, which the reader checks.

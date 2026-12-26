@@ -100,8 +100,8 @@ repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
 each target in `renderWorkers.shipyard.sites` (`holos/render-targets.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina, shipyard, treasury and ate1. The own values of the first two
-are example defaults in `holos/clusters.cue`. The site owns treasury and
+name marina, shipyard, treasury and ate1. shipyard's own values
+are example defaults in `holos/clusters.cue`. The site owns marina, treasury and
 ate1: the definition of each, its pins (`cue/pins/<cluster>.cue`) and its
 committed render (`deploy/clusters/<cluster>/`) are in the site directory, and
 none is here. Every other garage cluster still renders

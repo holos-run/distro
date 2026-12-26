@@ -38,7 +38,7 @@ ModelMasks: {
 		// number of nine digits, such as a ZIP+4 code.
 		{name: "ssn", rules: [{pattern: _ssn}, {pattern: _words.text.ssn}]},
 		{name: "account", rules: [{pattern: _words.text.account}]},
-		for N, P in Cluster.capabilities.models.masks {{name: N, rules: [{pattern: P}]}},
+		for N, P in ModelsOffered.masks {{name: N, rules: [{pattern: P}]}},
 	]
 
 	guards: [for K in Kinds {

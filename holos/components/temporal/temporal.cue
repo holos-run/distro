@@ -423,7 +423,7 @@ let KeysVolume = {
 }
 
 // A cluster that names an instance sets its pin (clusters.cue); the component
-// renders only where it is set, so cue vet, which evaluates it for marina,
+// renders only where it is set, so cue vet, which evaluates it for estuary,
 // passes on a cluster that does not take it.
 holos: spec: tasks: {if K.pinned {(#HelmTasks & {
 	namespace: NS

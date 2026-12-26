@@ -9,7 +9,7 @@ package projects
 // workflows; bob, a person invented for a claim on treasury, is its
 // editor, who deploys the workers through temporal-worker-controller as the
 // tenant guide says (docs/temporal.md); sam.okafor, a person invented for
-// marina's choria claim, is its viewer, so a check can show that a viewer
+// a claim on marina, is its viewer, so a check can show that a viewer
 // reads a run and cannot change it.
 projects: "temporal-smoke": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "shipyard"
