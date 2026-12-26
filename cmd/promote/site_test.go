@@ -24,9 +24,9 @@ const (
 `
 	siteCUE = `package holos
 
-site: clusters: ["marina"]
+site: clusters: ["estuary"]
 
-clusters: marina: apiServer: host: "api.alpha.test"
+clusters: estuary: apiServer: host: "api.alpha.test"
 `
 	// committedService is a file of the committed render with example
 	// values: an address in a URL, a name, an address, and a CIDR.
@@ -68,7 +68,7 @@ func (f *fixture) siteGit(args ...string) string {
 // siteCommit commits a change to the site, signed with key or unsigned.
 func (f *fixture) siteCommit(name, key string) {
 	f.t.Helper()
-	writeFile(f.t, f.siteDir+"/clusters/marina/"+name+".txt", name+"\n")
+	writeFile(f.t, f.siteDir+"/clusters/estuary/"+name+".txt", name+"\n")
 	pin := filepath.Join(f.siteDir, sitePinFile)
 	if f.sitePin == "" {
 		os.RemoveAll(pin)
@@ -342,12 +342,12 @@ func TestSubstitution(t *testing.T) {
 		"cue/site.cue":  []byte(siteCUE + "\n// comment.alpha.test is a comment\nlabels: \"key.alpha.test\": \"x\"\n"),
 		"cue/README.md": []byte("203.0.113.99 is not read: only CUE files under cue/\n"),
 		// Prose and other clusters' files give no value.
-		"clusters/README.md":             []byte("readme.alpha.test 203.0.113.99\n"),
-		"clusters/marina/systemd/x.conf": []byte("Environment=HOST=conf.alpha.test\n"),
-		"clusters/other/talosvm.json":    []byte(`{"endpoint": "other.alpha.test"}`),
-		"clusters/marina/talosvm.json":   []byte(`{"endpoint": "cp.alpha.test", "nodes": ["203.0.113.60"]}`),
-		"other/values.txt":               []byte("203.0.113.98 is not read either\n"),
-	}, "marina")
+		"clusters/README.md":              []byte("readme.alpha.test 203.0.113.99\n"),
+		"clusters/estuary/systemd/x.conf": []byte("Environment=HOST=conf.alpha.test\n"),
+		"clusters/other/talosvm.json":     []byte(`{"endpoint": "other.alpha.test"}`),
+		"clusters/estuary/talosvm.json":   []byte(`{"endpoint": "cp.alpha.test", "nodes": ["203.0.113.60"]}`),
+		"other/values.txt":                []byte("203.0.113.98 is not read either\n"),
+	}, "estuary")
 	committed := map[string]string{"a.yaml": committedService, "b.yaml": "server: 192.0.2.70\nname: www.example.com\nnode: 192.0.2.60\n"}
 	replace := func(file, ex, v string) func(map[string]string) {
 		return func(m map[string]string) { m[file] = strings.ReplaceAll(m[file], ex, v) }
@@ -432,13 +432,13 @@ func TestSubstitution(t *testing.T) {
 // example value, its destination, may hold the site's value in the apps
 // artifact, through checkRender, and nothing else may differ there.
 func TestSubstitutionApps(t *testing.T) {
-	const prefix = "holos/deploy/clusters/marina/"
+	const prefix = "holos/deploy/clusters/estuary/"
 	app := func(name, path, repo, rev, server string) string {
 		return "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n    name: " + name +
 			"\nspec:\n    destination:\n        server: " + server + "\n    project: platform\n    source:\n        path: " + path +
 			"\n        repoURL: " + repo + "\n        targetRevision: " + rev + "\n"
 	}
-	t0 := renderTarget{cluster: "marina", source: "https://example.invalid/distro", deployPrefix: prefix,
+	t0 := renderTarget{cluster: "estuary", source: "https://example.invalid/distro", deployPrefix: prefix,
 		componentsURL: "oci://quay.example/trusted/components", appsURL: "oci://quay.example/trusted/apps", digest: "sha256:abc"}
 	committed := map[string][]byte{
 		"components/argocd-apps/application-root.yaml":  []byte(app("root", prefix+"components/argocd-apps", t0.source, "main", "https://kubernetes.default.svc")),
@@ -446,7 +446,7 @@ func TestSubstitutionApps(t *testing.T) {
 		"components/hello/svc.yaml":                     []byte("ip: 192.0.2.70\n"),
 	}
 	comps := map[string][]byte{"components/hello/svc.yaml": []byte("ip: 198.51.100.70\n")}
-	values := readSiteValues(map[string][]byte{"network.json": []byte(siteNetwork)}, "marina")
+	values := readSiteValues(map[string][]byte{"network.json": []byte(siteNetwork)}, "estuary")
 	for name, tc := range map[string]struct {
 		server, fails string
 	}{
@@ -498,7 +498,7 @@ func writeFile(t *testing.T, file, data string) {
 // TestSubstitutionIPv6: an IPv6 address passes only whole, as the site
 // gives it; one with a colon more after it is no address.
 func TestSubstitutionIPv6(t *testing.T) {
-	values := readSiteValues(map[string][]byte{"cue/site.cue": []byte("package holos\n\nv6: \"2001:db8:5::1\"\n")}, "marina")
+	values := readSiteValues(map[string][]byte{"cue/site.cue": []byte("package holos\n\nv6: \"2001:db8:5::1\"\n")}, "estuary")
 	committed := "v6: 2001:db8::1\nnext: true\n"
 	for got, ok := range map[string]bool{
 		"v6: 2001:db8:5::1\nnext: true\n":  true,
@@ -523,7 +523,7 @@ func TestSubstitutionIPv6(t *testing.T) {
 func TestSubstitutionUUID(t *testing.T) {
 	values := readSiteValues(map[string][]byte{"cue/site.cue": []byte("package holos\n\n" +
 		"// fsid: \"c0ffee00-0000-4000-8000-0000000000cc\" is a comment\n" +
-		"ceph: {fsid: \"C0FFEE00-1B9D-4796-AFF3-1E6A0E994FF1\", monitors: [\"198.51.100.21:6789\"]}\n")}, "marina")
+		"ceph: {fsid: \"C0FFEE00-1B9D-4796-AFF3-1E6A0E994FF1\", monitors: [\"198.51.100.21:6789\"]}\n")}, "estuary")
 	committed := "clusterID: 00000000-0000-0000-0000-000000000000\nmonitors: [\"192.0.2.21:6789\"]\nnext: true\n"
 	for got, ok := range map[string]bool{
 		"clusterID: c0ffee00-1b9d-4796-aff3-1e6a0e994ff1\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":  true,
@@ -550,8 +550,8 @@ func TestSubstitutionUUID(t *testing.T) {
 // of the components artifact, compared unread, byte for byte, and Argo CD
 // never reads it; anywhere else, changed or dropped, it is refused.
 func TestCheckRenderNote(t *testing.T) {
-	const prefix = "holos/deploy/clusters/marina/"
-	t0 := renderTarget{cluster: "marina", source: "https://example.invalid/distro", deployPrefix: prefix,
+	const prefix = "holos/deploy/clusters/estuary/"
+	t0 := renderTarget{cluster: "estuary", source: "https://example.invalid/distro", deployPrefix: prefix,
 		componentsURL: "oci://quay.example/trusted/components", appsURL: "oci://quay.example/trusted/apps", digest: "sha256:abc"}
 	root := "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n    name: root\nspec:\n    project: platform\n    source:\n        path: " +
 		prefix + "components/argocd-apps\n        repoURL: " + t0.source + "\n        targetRevision: main\n"

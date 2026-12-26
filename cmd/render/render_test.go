@@ -290,7 +290,7 @@ items:
 // a value a site would set.
 //
 // A cluster the render worker renders with a site directory
-// (RenderWorker.sites, holos/render-targets.cue), such as marina,
+// (RenderWorker.sites, holos/render-targets.cue), such as estuary,
 // renders the module's example defaults for the values the site sets, so its
 // committed render holds example values by design. For such a cluster an
 // example value passes only where it is one of the cluster's example
@@ -652,19 +652,19 @@ func TestCheckSiteClusters(t *testing.T) {
 // site that takes a siteOnly entry the site does not list, which the render
 // would otherwise drop with its Application.
 func TestCheckSiteOnlyTaken(t *testing.T) {
-	taken := map[string][]string{"marina": {"holos-api"}, "shipyard": {"other"}}
-	if err := checkSiteOnlyTaken([]string{"marina"}, []string{"holos-api"}, taken); err != nil {
+	taken := map[string][]string{"estuary": {"holos-api"}, "another": {"other"}}
+	if err := checkSiteOnlyTaken([]string{"estuary"}, []string{"holos-api"}, taken); err != nil {
 		t.Errorf("listed: %v", err)
 	}
 	if err := checkSiteOnlyTaken([]string{"tidepool"}, nil, taken); err != nil {
 		t.Errorf("a cluster that takes none: %v", err)
 	}
-	err := checkSiteOnlyTaken([]string{"marina"}, nil, taken)
-	if err == nil || !strings.Contains(err.Error(), "cluster marina takes holos-api") {
+	err := checkSiteOnlyTaken([]string{"estuary"}, nil, taken)
+	if err == nil || !strings.Contains(err.Error(), "cluster estuary takes holos-api") {
 		t.Errorf("a missing siteOnly component: %v", err)
 	}
-	err = checkSiteOnlyTaken([]string{"marina", "shipyard"}, []string{"holos-api"}, taken)
-	if err == nil || !strings.Contains(err.Error(), "cluster shipyard takes other") {
+	err = checkSiteOnlyTaken([]string{"estuary", "another"}, []string{"holos-api"}, taken)
+	if err == nil || !strings.Contains(err.Error(), "cluster another takes other") {
 		t.Errorf("a missing siteOnly component on a second cluster: %v", err)
 	}
 }
@@ -716,7 +716,7 @@ func testSite(t *testing.T, files map[string]string) string {
 func TestReadSite(t *testing.T) {
 	top, holos, _ := checkout(t)
 	writeFile(t, filepath.Join(holos, "clusters.cue"), "package x\n")
-	writeFile(t, filepath.Join(holos, "pins", "marina.cue"), "package x\n")
+	writeFile(t, filepath.Join(holos, "pins", "estuary.cue"), "package x\n")
 	writeFile(t, filepath.Join(holos, "README.md"), "module\n")
 	writeFile(t, filepath.Join(holos, "pins", "README.md"), "module\n")
 	writeFile(t, filepath.Join(holos, "keys", "old.pub"), "key\n")
@@ -790,10 +790,10 @@ func TestReadSite(t *testing.T) {
 		{name: "a link", dir: link, err: "keys: not a regular file"},
 		{name: "replaces a file that is not CUE", dir: testSite(t, map[string]string{"site.cue": "", "keys/old.pub": ""}), err: "the module has keys/old.pub already"},
 		{name: "replaces a file", dir: testSite(t, map[string]string{"clusters.cue": ""}), err: "the module has clusters.cue already"},
-		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
+		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},
 		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "not to its cue.mod/"},
-		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
+		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "empty", dir: testSite(t, map[string]string{}), err: "no CUE file in its cue/"},
 		{name: "no CUE file", dir: testSite(t, map[string]string{"README.md": ""}), err: "no CUE file in its cue/"},
 		{name: "a component of its own with no CUE file", dir: testSite(t, map[string]string{"components/api/typemeta.yaml": ""}), err: "no CUE file in its cue/"},
@@ -815,7 +815,7 @@ func TestReadSite(t *testing.T) {
 // vendored, stays out of holos/.
 func TestModule(t *testing.T) {
 	top, holos, _ := checkout(t)
-	for _, f := range []string{"clusters.cue", "pins/marina.cue", "components/coredns/coredns.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml", "deploy/clusters/a/f.yaml"} {
+	for _, f := range []string{"clusters.cue", "pins/estuary.cue", "components/coredns/coredns.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml", "deploy/clusters/a/f.yaml"} {
 		writeFile(t, filepath.Join(holos, filepath.FromSlash(f)), f)
 	}
 	if err := os.Symlink("coredns.cue", filepath.Join(holos, "components", "coredns", "alias.cue")); err != nil {
@@ -846,7 +846,7 @@ func TestModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"clusters.cue", "pins/marina.cue", "pins/laptop.cue", "site.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml"} {
+	for _, p := range []string{"clusters.cue", "pins/estuary.cue", "pins/laptop.cue", "site.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml"} {
 		if fi, err := os.Lstat(filepath.Join(mod, p)); err != nil || !fi.Mode().IsRegular() {
 			t.Errorf("%s: want a copy, %v", p, err)
 		}

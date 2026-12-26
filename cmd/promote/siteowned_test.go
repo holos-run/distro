@@ -9,13 +9,13 @@ import (
 )
 
 const (
-	siteDeployDir = "deploy/clusters/marina/"
-	ownedCUE      = siteCUE + "\nsite: owns: [\"marina\"]\n"
-	ownedPins     = "package pins\n\npins: marina: {owner: \"site\"}\n"
+	siteDeployDir = "deploy/clusters/estuary/"
+	ownedCUE      = siteCUE + "\nsite: owns: [\"estuary\"]\n"
+	ownedPins     = "package pins\n\npins: estuary: {owner: \"site\"}\n"
 	pinsSchema    = "package pins\n\npins: [string]: {...}\n"
 )
 
-// siteComponentFiles is the site's committed render of marina at rev but its
+// siteComponentFiles is the site's committed render of estuary at rev but its
 // Applications and AppProjects, as committedComponents is the distro's.
 func (f *fixture) siteComponentFiles(rev string) map[string]string {
 	files := map[string]string{}
@@ -50,7 +50,7 @@ func (f *fixture) moveCommit(name string, paths ...string) {
 	f.commits[name] = f.git("rev-parse", "HEAD")
 }
 
-// TestPromoteOwned moves marina from the distro to a site that owns it.
+// TestPromoteOwned moves estuary from the distro to a site that owns it.
 func TestPromoteOwned(t *testing.T) {
 	f := newFixture(t)
 	f.addSite()
@@ -59,9 +59,9 @@ func TestPromoteOwned(t *testing.T) {
 	f.sitePin = f.commits["before"] + "\n"
 	f.siteCommit("pins-before", f.trusted)
 
-	// The site's files once it owns marina: its render is the distro's with
+	// The site's files once it owns estuary: its render is the distro's with
 	// the site's values in place of the examples.
-	owned := map[string]string{"cue/site.cue": ownedCUE, "cue/pins/marina.cue": ownedPins, "cue/pins/README.md": "The pins.\n"}
+	owned := map[string]string{"cue/site.cue": ownedCUE, "cue/pins/estuary.cue": ownedPins, "cue/pins/README.md": "The pins.\n"}
 	for _, p := range strings.Fields(f.git("ls-tree", "-r", "--name-only", "HEAD", "--", deployDir)) {
 		owned[strings.TrimPrefix(p, "holos/")] = f.git("show", "HEAD:"+p) + "\n"
 	}
@@ -75,13 +75,13 @@ func TestPromoteOwned(t *testing.T) {
 		return files
 	}
 
-	// The distro still holds marina while the site owns another cluster:
-	// marina promotes as before.
+	// The distro still holds estuary while the site owns another cluster:
+	// estuary promotes as before.
 	f.siteCommitOf("owns-another-first", f.trusted, map[string]string{
-		"cue/site.cue": strings.Replace(ownedCUE, `owns: ["marina"]`, `owns: ["other"]`, 1),
+		"cue/site.cue": strings.Replace(ownedCUE, `owns: ["estuary"]`, `owns: ["other"]`, 1),
 	})
 
-	const pins = "holos/pins/marina.cue"
+	const pins = "holos/pins/estuary.cue"
 	f.moveCommit("render-left", pins)
 	f.git("checkout", "-q", f.commits["before"], "--", pins)
 	f.moveCommit("pins-left", deployDir)
@@ -90,15 +90,15 @@ func TestPromoteOwned(t *testing.T) {
 
 	f.siteCommitOf("not-owned", f.trusted, with(func(m map[string]string) { m["cue/site.cue"] = siteCUE }))
 	f.siteCommitOf("owns-another", f.trusted, with(func(m map[string]string) {
-		m["cue/site.cue"] = strings.Replace(ownedCUE, `owns: ["marina"]`, `owns: ["other"]`, 1)
+		m["cue/site.cue"] = strings.Replace(ownedCUE, `owns: ["estuary"]`, `owns: ["other"]`, 1)
 	}))
 	f.siteCommitOf("in-a-struct", f.trusted, with(func(m map[string]string) {
-		m["cue/site.cue"] = siteCUE + "\nsite: {\n\towns: [\"marina\"]\n}\n"
+		m["cue/site.cue"] = siteCUE + "\nsite: {\n\towns: [\"estuary\"]\n}\n"
 	}))
 	f.siteCommitOf("not-listed", f.trusted, with(func(m map[string]string) {
-		m["cue/site.cue"] = strings.Replace(ownedCUE, `clusters: ["marina"]`, `clusters: ["other"]`, 1)
+		m["cue/site.cue"] = strings.Replace(ownedCUE, `clusters: ["estuary"]`, `clusters: ["other"]`, 1)
 	}))
-	f.siteCommitOf("no-pins", f.trusted, with(func(m map[string]string) { delete(m, "cue/pins/marina.cue") }))
+	f.siteCommitOf("no-pins", f.trusted, with(func(m map[string]string) { delete(m, "cue/pins/estuary.cue") }))
 	f.siteCommitOf("pins-schema", f.trusted, with(func(m map[string]string) { m["cue/pins/pins.cue"] = "package pins\n" }))
 	f.siteCommitOf("no-render", f.trusted, with(func(m map[string]string) {
 		maps.DeleteFunc(m, func(p, _ string) bool { return strings.HasPrefix(p, "deploy/") })
@@ -110,7 +110,7 @@ func TestPromoteOwned(t *testing.T) {
 	f.siteCommitOf("other-key", f.other, owned)
 	f.siteCommitOf("owned", f.trusted, owned)
 
-	// The floor: marina rendered from the distro, with the site's values.
+	// The floor: estuary rendered from the distro, with the site's values.
 	floor := f.pushWith("before", pushOpts{site: "pins-before", lieComponents: substituted(siteValuesFor)})
 	if res, err := f.promote(floor, "worker", nil, append(f.siteFlags(), "--allow-no-floor")...); err != nil || !res.Promoted {
 		t.Fatalf("the floor: %v", err)
@@ -118,7 +118,7 @@ func TestPromoteOwned(t *testing.T) {
 
 	other := f.pushWith("before", pushOpts{site: "owns-another-first", lieComponents: substituted(siteValuesFor)})
 	if res, err := f.promote(other, "worker", nil, f.siteFlags()...); err != nil || !res.Promoted || res.AlreadyPromoted {
-		t.Fatalf("marina, which the distro holds, with another cluster owned: %v", err)
+		t.Fatalf("estuary, which the distro holds, with another cluster owned: %v", err)
 	}
 
 	full := func(m map[string]string) {
@@ -162,9 +162,9 @@ func TestPromoteOwned(t *testing.T) {
 		{"owned in another form", "moved", "in-a-struct", pushOpts{}, gateCommitted, "holds an owns: that is not a line"},
 		{"owned in another form, and in the distro", "before", "in-a-struct", pushOpts{}, gateCommitted, "holds an owns: that is not a line"},
 		{"owned and not a cluster of the site", "moved", "not-listed", pushOpts{}, gateCommitted, "site: clusters does not"},
-		{"no render", "moved", "no-render", pushOpts{lieComponents: full}, gateCommitted, "holds no render of marina"},
+		{"no render", "moved", "no-render", pushOpts{lieComponents: full}, gateCommitted, "holds no render of estuary"},
 		{"a part of the render", "moved", "part-render", pushOpts{}, gateCommitted, "no root Application"},
-		{"no pins", "moved", "no-pins", pushOpts{}, gateCommitted, "holds no cue/pins/marina.cue"},
+		{"no pins", "moved", "no-pins", pushOpts{}, gateCommitted, "holds no cue/pins/estuary.cue"},
 		{"pins in place of the distro's", "moved", "pins-schema", pushOpts{}, gatePins, "cue/pins/pins.cue is a file of the distro's pins too"},
 
 		{"an unsigned site commit", "moved", "unsigned", pushOpts{}, gateSiteSigned, "not signed"},
@@ -181,9 +181,9 @@ func TestPromoteOwned(t *testing.T) {
 	c := f.pushWith("moved", pushOpts{site: "owned", owned: true})
 	t.Run("pins of another cluster", func(t *testing.T) {
 		f.pinned = []string{"other"}
-		defer func() { f.pinned = []string{"marina"} }()
+		defer func() { f.pinned = []string{"estuary"} }()
 		res, err := f.promote(c, "worker", nil, f.siteFlags()...)
-		f.refused(res, err, c, gatePins, "hold no pins of marina")
+		f.refused(res, err, c, gatePins, "hold no pins of estuary")
 	})
 
 	t.Run("pins that do not evaluate", func(t *testing.T) {
@@ -194,7 +194,7 @@ func TestPromoteOwned(t *testing.T) {
 		}
 	})
 	t.Run("another form of the cluster's name", func(t *testing.T) {
-		for _, name := range []string{"marina/", "./marina", "marina/components", "../clusters/marina", "MARINA", "marina*"} {
+		for _, name := range []string{"estuary/", "./estuary", "estuary/components", "../clusters/estuary", "MARINA", "estuary*"} {
 			c := c
 			c.Cluster = name
 			res, err := f.promote(c, "worker", nil, f.siteFlags()...)
@@ -207,11 +207,11 @@ func TestPromoteOwned(t *testing.T) {
 	if err != nil || !res.Promoted || res.AlreadyPromoted {
 		t.Fatalf("the owned cluster: %v %+v", err, res)
 	}
-	if want := map[string]string{"marina.cue": ownedPins, "pins.cue": pinsSchema}; !maps.Equal(f.pinFiles, want) {
+	if want := map[string]string{"estuary.cue": ownedPins, "pins.cue": pinsSchema}; !maps.Equal(f.pinFiles, want) {
 		t.Errorf("verify-pins read the pins %v, want %v", f.pinFiles, want)
 	}
 	for _, g := range res.Gates {
-		if g.Gate == gateCommitted && !strings.Contains(g.Detail, "the site's committed render of marina") {
+		if g.Gate == gateCommitted && !strings.Contains(g.Detail, "the site's committed render of estuary") {
 			t.Errorf("committed-render: %q", g.Detail)
 		}
 	}
@@ -220,10 +220,10 @@ func TestPromoteOwned(t *testing.T) {
 		if d.Name != depPins {
 			continue
 		}
-		if want := "git+" + f.siteDir + "@" + siteRev + "#cue/pins/marina.cue"; d.URI != want {
+		if want := "git+" + f.siteDir + "@" + siteRev + "#cue/pins/estuary.cue"; d.URI != want {
 			t.Errorf("the attestation's pins are %s, want %s", d.URI, want)
 		}
-		if want := f.siteGit("rev-parse", siteRev+":cue/pins/marina.cue"); d.Digest["gitBlob"] != want {
+		if want := f.siteGit("rev-parse", siteRev+":cue/pins/estuary.cue"); d.Digest["gitBlob"] != want {
 			t.Errorf("the attestation's pins have the blob %s, want %s", d.Digest["gitBlob"], want)
 		}
 	}
@@ -236,30 +236,30 @@ func TestPromoteOwned(t *testing.T) {
 }
 
 func TestSiteOwns(t *testing.T) {
-	const clusters = "package holos\n\nsite: clusters: [\"marina\", \"other\"]\n"
+	const clusters = "package holos\n\nsite: clusters: [\"estuary\", \"other\"]\n"
 	for name, tc := range map[string]struct {
 		cue   string
 		owned bool
 		err   string
 	}{
 		"no list":          {cue: clusters},
-		"listed":           {cue: clusters + "site: owns: [\"marina\"] // ours\n", owned: true},
-		"listed second":    {cue: clusters + "site: owns: [\"other\", \"marina\"]\n", owned: true},
+		"listed":           {cue: clusters + "site: owns: [\"estuary\"] // ours\n", owned: true},
+		"listed second":    {cue: clusters + "site: owns: [\"other\", \"estuary\"]\n", owned: true},
 		"another":          {cue: clusters + "site: owns: [\"other\"]\n"},
 		"empty":            {cue: clusters + "site: owns: []\n"},
-		"in a comment":     {cue: clusters + "// site: owns: [\"marina\"]\n"},
-		"in a string":      {cue: clusters + "x: \"\"\"\nsite: owns: [\"marina\"]\n\"\"\"\n"},
-		"not a cluster":    {cue: "package holos\nsite: owns: [\"marina\"]\n", err: "site: clusters does not"},
-		"in a block":       {cue: clusters + "x: {\nsite: owns: [\"marina\"]\n}\n", err: "inside a block"},
-		"in a struct":      {cue: clusters + "site: {owns: [\"marina\"]}\n", err: "not a line"},
-		"on many lines":    {cue: clusters + "site: owns: [\n\t\"marina\",\n]\n", err: "not a line"},
-		"a quoted label":   {cue: clusters + "site: \"owns\": [\"marina\"]\n", err: "not a line"},
+		"in a comment":     {cue: clusters + "// site: owns: [\"estuary\"]\n"},
+		"in a string":      {cue: clusters + "x: \"\"\"\nsite: owns: [\"estuary\"]\n\"\"\"\n"},
+		"not a cluster":    {cue: "package holos\nsite: owns: [\"estuary\"]\n", err: "site: clusters does not"},
+		"in a block":       {cue: clusters + "x: {\nsite: owns: [\"estuary\"]\n}\n", err: "inside a block"},
+		"in a struct":      {cue: clusters + "site: {owns: [\"estuary\"]}\n", err: "not a line"},
+		"on many lines":    {cue: clusters + "site: owns: [\n\t\"estuary\",\n]\n", err: "not a line"},
+		"a quoted label":   {cue: clusters + "site: \"owns\": [\"estuary\"]\n", err: "not a line"},
 		"an expression":    {cue: clusters + "site: owns: [for k, _ in clusters {k}]\n", err: "not a name in quotes"},
-		"carriage returns": {cue: strings.ReplaceAll(clusters+"site: owns: [\"marina\"]\n", "\n", "\r\n"), err: "carriage return"},
-		"of another thing": {cue: "package holos\nteam: owns: [\"marina\"]\n"},
+		"carriage returns": {cue: strings.ReplaceAll(clusters+"site: owns: [\"estuary\"]\n", "\n", "\r\n"), err: "carriage return"},
+		"of another thing": {cue: "package holos\nteam: owns: [\"estuary\"]\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			owned, err := siteOwns(map[string][]byte{"cue/site.cue": []byte(tc.cue)}, "marina")
+			owned, err := siteOwns(map[string][]byte{"cue/site.cue": []byte(tc.cue)}, "estuary")
 			if tc.err == "" && err != nil || tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)) {
 				t.Fatalf("error %v, want %q", err, tc.err)
 			}

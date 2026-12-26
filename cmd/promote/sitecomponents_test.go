@@ -10,12 +10,12 @@ import (
 
 func TestSiteComponents(t *testing.T) {
 	dir := map[string][]byte{
-		"cue/components/api/api.cue":                        []byte("package holos\n"),
-		"cue/components/api/typemeta.yaml":                  []byte("kind: BuildPlan\n"),
-		"deploy/clusters/marina/components/api/svc.yaml":    []byte("kind: Service\n"),
-		"deploy/clusters/shipyard/components/api/svc.yaml":  []byte("kind: Pod\n"),
-		"deploy/clusters/marina/components/other/svc.yaml":  []byte("kind: Pod\n"),
-		"deploy/clusters/marina/components/apiary/svc.yaml": []byte("kind: Pod\n"),
+		"cue/components/api/api.cue":                         []byte("package holos\n"),
+		"cue/components/api/typemeta.yaml":                   []byte("kind: BuildPlan\n"),
+		"deploy/clusters/estuary/components/api/svc.yaml":    []byte("kind: Service\n"),
+		"deploy/clusters/tidepool/components/api/svc.yaml":   []byte("kind: Pod\n"),
+		"deploy/clusters/estuary/components/other/svc.yaml":  []byte("kind: Pod\n"),
+		"deploy/clusters/estuary/components/apiary/svc.yaml": []byte("kind: Pod\n"),
 	}
 	with := func(files map[string]string) map[string][]byte {
 		out := maps.Clone(dir)
@@ -35,32 +35,32 @@ func TestSiteComponents(t *testing.T) {
 		want  []string
 		err   string
 	}{
-		"in a file of another package": {files: map[string]string{"cue/site.cue": "package pins\nsite: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}},
-		"in a subdirectory of cue":     {files: map[string]string{"cue/more/site.cue": "site: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}},
-		"in a raw multi-line string":   {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nx: #\"\"\"\n\"\"\"\nsite: components: [\"api\"]\n\"\"\"#\n"}, err: "raw string"},
-		"listed with the cluster":      {files: map[string]string{"cue/site.cue": "package holos\n\nsite: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}, want: []string{"api"}},
+		"in a file of another package": {files: map[string]string{"cue/site.cue": "package pins\nsite: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}},
+		"in a subdirectory of cue":     {files: map[string]string{"cue/more/site.cue": "site: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}},
+		"in a raw multi-line string":   {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nx: #\"\"\"\n\"\"\"\nsite: components: [\"api\"]\n\"\"\"#\n"}, err: "raw string"},
+		"listed with the cluster":      {files: map[string]string{"cue/site.cue": "package holos\n\nsite: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}, want: []string{"api"}},
 		"in two files": {files: map[string]string{
-			"cue/site.cue":   "package holos\nsite: clusters: [\"marina\"]\n",
-			"cue/marina.cue": "package holos\nsite: components: [\"api\"] // the API\n",
+			"cue/site.cue":    "package holos\nsite: clusters: [\"estuary\"]\n",
+			"cue/estuary.cue": "package holos\nsite: components: [\"api\"] // the API\n",
 		}, want: []string{"api"}},
-		"another cluster":                           {files: map[string]string{"cue/site.cue": "site: clusters: [\"shipyard\"]\nsite: components: [\"api\"]\n"}},
-		"no directory":                              {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nsite: components: [\"web\"]\n"}},
-		"in a comment":                              {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\n// site: components: [\"api\"]\n"}},
-		"in another form":                           {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nsite: {\n\tcomponents: [\"api\"]\n}\n"}},
-		"not at the top level":                      {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nx: {\n\tsite: components: [\"api\"]\n}\n"}},
-		"in a file that is not CUE":                 {files: map[string]string{"cue/README.md": "site: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}},
-		"a name that is not quoted":                 {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nsite: components: [api]\n"}, err: "not a name in quotes"},
-		"in a multi-line string":                    {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nx: \"\"\"\nsite: components: [\"api\"]\n\"\"\"\n"}},
-		"in a multi-line string before the cluster": {files: map[string]string{"cue/site.cue": "x: \"\"\"\nsite: clusters: [\"marina\"]\n\"\"\"\nsite: components: [\"api\"]\n"}},
-		"inside a block at the first column":        {files: map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nx: {\nsite: components: [\"api\"]\n}\n"}, err: "inside a block"},
-		"inside a list at the first column":         {files: map[string]string{"cue/site.cue": "x: [\nsite: clusters: [\"marina\"]\n]\n"}, err: "inside a block"},
-		"a brace in a string does not open a block": {files: map[string]string{"cue/site.cue": "x: \"{[(\"\nsite: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}, want: []string{"api"}},
+		"another cluster":                           {files: map[string]string{"cue/site.cue": "site: clusters: [\"tidepool\"]\nsite: components: [\"api\"]\n"}},
+		"no directory":                              {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nsite: components: [\"web\"]\n"}},
+		"in a comment":                              {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\n// site: components: [\"api\"]\n"}},
+		"in another form":                           {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nsite: {\n\tcomponents: [\"api\"]\n}\n"}},
+		"not at the top level":                      {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nx: {\n\tsite: components: [\"api\"]\n}\n"}},
+		"in a file that is not CUE":                 {files: map[string]string{"cue/README.md": "site: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}},
+		"a name that is not quoted":                 {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nsite: components: [api]\n"}, err: "not a name in quotes"},
+		"in a multi-line string":                    {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nx: \"\"\"\nsite: components: [\"api\"]\n\"\"\"\n"}},
+		"in a multi-line string before the cluster": {files: map[string]string{"cue/site.cue": "x: \"\"\"\nsite: clusters: [\"estuary\"]\n\"\"\"\nsite: components: [\"api\"]\n"}},
+		"inside a block at the first column":        {files: map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nx: {\nsite: components: [\"api\"]\n}\n"}, err: "inside a block"},
+		"inside a list at the first column":         {files: map[string]string{"cue/site.cue": "x: [\nsite: clusters: [\"estuary\"]\n]\n"}, err: "inside a block"},
+		"a brace in a string does not open a block": {files: map[string]string{"cue/site.cue": "x: \"{[(\"\nsite: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}, want: []string{"api"}},
 		"a directory with no CUE file": {files: map[string]string{
-			"cue/site.cue":               "site: clusters: [\"marina\"]\nsite: components: [\"api\"]\n",
+			"cue/site.cue":               "site: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n",
 			"cue/components/api/api.cue": "",
 		}, err: "holds no CUE file"},
 	} {
-		got, err := siteComponents(with(tc.files), "marina")
+		got, err := siteComponents(with(tc.files), "estuary")
 		switch {
 		case tc.err != "":
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
@@ -75,7 +75,7 @@ func TestSiteComponents(t *testing.T) {
 
 	// The component's render is the site commit's for the cluster, below
 	// its own directory alone.
-	got, err := siteComponents(with(map[string]string{"cue/site.cue": "site: clusters: [\"marina\"]\nsite: components: [\"api\"]\n"}), "marina")
+	got, err := siteComponents(with(map[string]string{"cue/site.cue": "site: clusters: [\"estuary\"]\nsite: components: [\"api\"]\n"}), "estuary")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,14 +186,14 @@ func TestCheckSiteNames(t *testing.T) {
 // else, and refused for a component the site commit does not declare and for
 // a render with no site.
 func TestSiteComponentFiles(t *testing.T) {
-	const prefix = "holos/deploy/clusters/marina/"
+	const prefix = "holos/deploy/clusters/estuary/"
 	app := func(name, wave, path, repo, rev, project string) string {
 		return "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n    annotations:\n        argocd.argoproj.io/sync-wave: \"" + wave + "\"\n    name: " + name +
 			"\n    namespace: argocd\nspec:\n    destination:\n        server: https://kubernetes.default.svc\n    project: " + project + "\n    source:\n        path: " + path +
 			"\n        repoURL: " + repo + "\n        targetRevision: " + rev +
 			"\n    syncPolicy:\n        automated:\n            prune: true\n            selfHeal: true\n        syncOptions:\n            - ServerSideApply=true\n"
 	}
-	t0 := renderTarget{cluster: "marina", source: "https://example.invalid/distro", deployPrefix: prefix,
+	t0 := renderTarget{cluster: "estuary", source: "https://example.invalid/distro", deployPrefix: prefix,
 		componentsURL: "oci://quay.example/trusted/components", appsURL: "oci://quay.example/trusted/apps", digest: "sha256:abc"}
 	gitApp := func(name, wave string) []byte {
 		return []byte(app(name, wave, prefix+"components/"+name, t0.source, "main", "platform"))

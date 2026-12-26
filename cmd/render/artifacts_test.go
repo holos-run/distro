@@ -31,10 +31,10 @@ func TestParseCluster(t *testing.T) {
 		want options
 		err  string
 	}{
-		{args: []string{"--cluster", "marina"}, want: options{holos: "holos", cluster: "marina"}},
-		{args: []string{"--cluster", "marina", "--site-dir", "s", "--registry", "r:5000", "--registry-config", "c.json"},
-			want: options{holos: "holos", cluster: "marina", siteDir: "s", registry: "r:5000", registryConfig: "c.json"}},
-		{args: []string{"--cluster", "marina", "--out", "o"}, err: "--out is not taken with --cluster"},
+		{args: []string{"--cluster", "estuary"}, want: options{holos: "holos", cluster: "estuary"}},
+		{args: []string{"--cluster", "estuary", "--site-dir", "s", "--registry", "r:5000", "--registry-config", "c.json"},
+			want: options{holos: "holos", cluster: "estuary", siteDir: "s", registry: "r:5000", registryConfig: "c.json"}},
+		{args: []string{"--cluster", "estuary", "--out", "o"}, err: "--out is not taken with --cluster"},
 		{args: []string{"--registry", "r"}, err: "need --cluster"},
 		{args: []string{"--registry-config", "c"}, err: "need --cluster"},
 	} {
@@ -51,13 +51,13 @@ func TestParseCluster(t *testing.T) {
 	}
 }
 
-// TestArtifactRender renders marina into its two artifacts twice, into memory
+// TestArtifactRender renders estuary into its two artifacts twice, into memory
 // stores in place of its Quay, and checks:
 //
 //   - both renders give the same two digests and the same output;
 //   - the components artifact holds no Application or AppProject, and the
 //     apps artifact holds them, with no root Application, each syncing a
-//     directory of the components artifact in marina's trusted organization
+//     directory of the components artifact in estuary's trusted organization
 //     by its digest;
 //   - git status is as it was: nothing is written into holos/.
 //
@@ -79,7 +79,7 @@ func TestArtifactRender(t *testing.T) {
 		r.testCheckout = true
 		r.vetted = vetted
 		reg := memoryRegistry{}
-		if err := r.renderArtifacts(ctx, artifactOptions{cluster: "marina", registry: "registry.test"}, reg.target, &out); err != nil {
+		if err := r.renderArtifacts(ctx, artifactOptions{cluster: "estuary", registry: "registry.test"}, reg.target, &out); err != nil {
 			t.Fatalf("%v:\n%s", err, log.String())
 		}
 		var res result
@@ -146,8 +146,8 @@ func TestArtifactRender(t *testing.T) {
 			t.Errorf("application-hello.yaml has no %q:\n%s", want, hello)
 		}
 	}
-	if !strings.Contains(apps["components/project-hello-two/application-hello-two.yaml"], "path: projects/hello-two\n") {
-		t.Error("the claim hello-two's Application does not sync projects/hello-two")
+	if !strings.Contains(apps["components/project-tides/application-tides.yaml"], "path: projects/tides\n") {
+		t.Error("the claim tides's Application does not sync projects/tides")
 	}
 	if after := gitStatus(t); after != before {
 		t.Errorf("git status changed:\nbefore:\n%s\nafter:\n%s", before, after)

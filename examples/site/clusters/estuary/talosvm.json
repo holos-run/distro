@@ -1,9 +1,9 @@
 {
-  "cluster": "marina",
+  "cluster": "estuary",
   "talosVersion": "v1.14.7",
   "kubernetesVersion": "1.37.2",
   "firstAddress": "198.51.100.120",
-  "endpoint": "api.marina.example",
+  "endpoint": "api.estuary.example",
   "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
   "pools": [
     { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 },
