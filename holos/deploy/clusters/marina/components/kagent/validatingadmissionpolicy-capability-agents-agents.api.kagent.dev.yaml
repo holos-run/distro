@@ -102,17 +102,17 @@ spec:
       size(t.?subAgent.?description.orValue('''')) <= 1024)) ? '''' : "spec.template.inline.tools[].subAgent.description
       may have at most 1024 characters"), ((dyn(object).?spec.?template.?inline.?skills.orValue([]).all(s,
       s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
-      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/|quay\\.marina\\.bank\\.internal/agent-trial/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
       ? '''' : "spec.template.inline.skills[].source has to be one that the platform
       approved: a git url that begins with https://github.com/holos-run/, or an oci
-      image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its
-      digest"), ((dyn(object).?spec.?template.?inline.?plugins.orValue([]).all(s,
+      image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/ or quay.marina.bank.internal/agent-trial/,
+      with its digest"), ((dyn(object).?spec.?template.?inline.?plugins.orValue([]).all(s,
       s.?source.?git.?url.orValue('''').matches("^(https://github\\.com/holos-run/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*$")
-      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
+      || s.?source.?oci.orValue('''').matches("^(ghcr\\.io/holos-run/|docker\\.io/onyxdotapp/|quay\\.marina\\.bank\\.internal/agent-trial/)[A-Za-z0-9][-_.A-Za-z0-9]*(/[A-Za-z0-9][-_.A-Za-z0-9]*)*(:[A-Za-z0-9_][-_.A-Za-z0-9]*)?@sha256:[a-f0-9]{64}$")))
       ? '''' : "spec.template.inline.plugins[].source has to be one that the platform
       approved: a git url that begins with https://github.com/holos-run/, or an oci
-      image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its
-      digest"), ((!dyn(object).?spec.?template.?inline.?systemPromptFrom.hasValue())
+      image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/ or quay.marina.bank.internal/agent-trial/,
+      with its digest"), ((!dyn(object).?spec.?template.?inline.?systemPromptFrom.hasValue())
       ? '''' : "write the instructions in spec.template.inline.systemPrompt, and not
       in a ConfigMap"), ((!dyn(object).?spec.?template.?inline.?promptTemplate.hasValue())
       ? '''' : "take out spec.template.inline.promptTemplate, and write the whole

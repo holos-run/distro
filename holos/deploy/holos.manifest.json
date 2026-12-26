@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e2d20ab40eb186e4476b34480c65a94e532424cd7d3ae1f9afd703a299e187ab",
+  "tree": "62380633db1f2b130ce346afaf103e514c6dadf91f4d6e43cce74b403ef3b74e",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -11422,7 +11422,7 @@
     {
       "path": "clusters/marina/components/holos-broker/configmap-holos-stops.yaml",
       "digest": {
-        "sha256": "a89b07b655d8ceda94fd4bd3cecfb367ac83b19b8151acd211d4acb933a3668b"
+        "sha256": "3d3a24a3dcb30573456d4b9bc0e7252d39ef6731dd7380593645be44cdbbf640"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -12886,7 +12886,7 @@
     {
       "path": "clusters/marina/components/kagent/validatingadmissionpolicy-capability-agents-agents.api.kagent.dev.yaml",
       "digest": {
-        "sha256": "ecea1ae0a09f24d390ce52d2e35883a347677809f0162d70fc1acfd2379f9f30"
+        "sha256": "30c00c9ceeab571b1c76a98c23699c1835bdbe3e34a9a4cbefc3ec20c3dc5d99"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12894,7 +12894,7 @@
     {
       "path": "clusters/marina/components/kagent/validatingadmissionpolicy-capability-agents-agenttemplates.api.kagent.dev.yaml",
       "digest": {
-        "sha256": "73858f845d6bc0e21ad443f4244b9d166c9bb8fed2c0acdf0e1eacd1db6dd5af"
+        "sha256": "9542bd31e47861e8dc67775562595ffd9eced98e6097c7b019d9f3264fecd13b"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -12902,7 +12902,7 @@
     {
       "path": "clusters/marina/components/kagent/validatingadmissionpolicy-capability-agents-harnesses.api.kagent.dev.yaml",
       "digest": {
-        "sha256": "c31ee595423b4652c35a46f1af5e301f37c8e1f0f6e8ed1125da46e6fef86764"
+        "sha256": "1bf28c0f73e25eea60664fa97fdb22546beb4e04dc263f4ade1c8efab0027cae"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"

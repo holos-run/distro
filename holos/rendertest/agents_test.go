@@ -131,7 +131,7 @@ func TestAgentRules(t *testing.T) {
 		commit = "0123456789abcdef0123456789abcdef01234567"
 		model  = `"modelConfig":{"name":"m"}`
 		// AT stands for the path of the template in the object.
-		source = "[].source has to be one that the platform approved: a git url that begins with https://github.com/holos-run/, or an oci image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"
+		source = "[].source has to be one that the platform approved: a git url that begins with https://github.com/holos-run/, or an oci image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/"
 	)
 	git := func(url string) string {
 		return `{"skills":[{"name":"s","source":{"git":{"url":"` + url + `","commit":"` + commit + `"}}}]}`
@@ -189,7 +189,7 @@ func TestAgentRules(t *testing.T) {
 		image     = `"image":"ghcr.io/holos-run/team/mine:v1` + harnessDigest + `"`
 		command   = `"command":["/a"]`
 		substrate = `"substrate":{"workerPoolRef":{"name":"agents"},"snapshotPolicy":{"location":"s3://substrate/acme/"}}`
-		imageRule = "spec.workload.image has to be an image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/, with its digest"
+		imageRule = "spec.workload.image has to be an image that begins with ghcr.io/holos-run/ or docker.io/onyxdotapp/"
 		kindRule  = "a harness of a project has spec.byo"
 		place     = "spec.substrate.snapshotPolicy.location has to be s3://substrate/<the project>/"
 	)
