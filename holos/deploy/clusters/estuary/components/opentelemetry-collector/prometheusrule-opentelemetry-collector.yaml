@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: opentelemetry-collector
+    namespace: opentelemetry-collector
+spec:
+    groups:
+        - name: opentelemetry-collector
+          rules:
+            - alert: LogsRefused
+              annotations:
+                description: The collector {{ $labels.pod }} could not store {{ $value | humanize }} records in the last 15 minutes, and dropped them. Its log says why.
+                summary: The store of the logs refused records.
+              expr: increase(otelcol_exporter_send_failed_log_records{namespace="opentelemetry-collector"}[15m]) > 0 or (otelcol_exporter_send_failed_log_records{namespace="opentelemetry-collector"} > 0 unless otelcol_exporter_send_failed_log_records{namespace="opentelemetry-collector"} offset 15m)
+              labels:
+                severity: warning
+            - alert: LogsNotSent
+              annotations:
+                description: The collector {{ $labels.pod }} has had logs to send for 20 minutes. The kubelet keeps the last 50 MB of a container's log, and what is older is lost.
+                summary: The logs of a node wait to be stored.
+              expr: min_over_time(otelcol_exporter_queue_size{namespace="opentelemetry-collector"}[15m]) > 0 unless on (pod) increase(otelcol_exporter_sent_log_records{namespace="opentelemetry-collector"}[15m]) > 0
+              for: 5m
+              labels:
+                severity: warning

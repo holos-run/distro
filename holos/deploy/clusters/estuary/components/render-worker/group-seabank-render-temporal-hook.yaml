@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: seabank-render-temporal-hook
+    namespace: seabank-render-hook
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: platform/render/temporal/hook

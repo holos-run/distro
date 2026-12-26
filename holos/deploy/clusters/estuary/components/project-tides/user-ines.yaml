@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: tides
+    name: ines
+    namespace: tides
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: ines@example.internal
+    firstName: Ines
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Shoal
+    passwordSecretRef:
+        name: seabank-user-ines
+        namespace: keycloak
+    username: ines

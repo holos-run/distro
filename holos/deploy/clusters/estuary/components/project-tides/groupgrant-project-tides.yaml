@@ -1,0 +1,14 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: tides
+    name: project-tides
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - oidc:/projects/tides/roles/editor
+        - oidc:/projects/tides/roles/owner
+        - oidc:/projects/tides/roles/viewer

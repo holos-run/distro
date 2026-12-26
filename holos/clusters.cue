@@ -822,17 +822,16 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 
 	// A cluster names holos-agent, the ResourceGraphDefinition of the
-	// HolosAgent kind, if and only if it names kro, and sets its pin,
-	// pins.holosAgent (components/holos-agent.cue): KRO serves the kind and
-	// expands each instance, and the kro component admits the kind and its
-	// children wherever KRO runs (HolosAgent.enabled), so the definition is
-	// there too.
+	// HolosAgent kind, only with kro, and sets its pin, pins.holosAgent
+	// (components/holos-agent.cue): KRO serves the kind and expands each
+	// instance, and the kro component admits the kind and its children where
+	// the cluster names holos-agent (HolosAgent.enabled).
 	_holosAgentPinned: "names holos-agent with its pin where it names kro"
 	if list.Contains(components, "holos-agent") && pins.holosAgent == _|_ {
 		_holosAgentPinned: "\(name) names holos-agent but sets no pins.holosAgent (pins/\(name).cue)"
 	}
-	if list.Contains(components, "holos-agent") != list.Contains(components, "kro") {
-		_holosAgentPinned: "\(name) names one of kro and holos-agent without the other: KRO serves and expands the HolosAgent kind, whose definition holos-agent installs wherever KRO runs (components/holos-agent.cue)"
+	if list.Contains(components, "holos-agent") && !list.Contains(components, "kro") {
+		_holosAgentPinned: "\(name) names holos-agent but not kro, which serves and expands the HolosAgent kind (components/holos-agent.cue)"
 	}
 
 	// A cluster that names console-project-root, the
@@ -1359,14 +1358,14 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	// the program that sets up the projects (Perses, components/perses.cue).
 	_perses: "names perses with perses-operator, prometheus-projects and their pins"
 	let DASHBOARDS = list.Contains(components, "perses")
-	if DASHBOARDS != list.Contains(components, "perses-operator") {
-		_perses: "\(name) names one of perses and perses-operator but not both (clusters.cue)"
+	if DASHBOARDS && !list.Contains(components, "perses-operator") {
+		_perses: "\(name) names perses but not perses-operator, which runs it (clusters.cue)"
+	}
+	if list.Contains(components, "perses-operator") && pins.perses == _|_ {
+		_perses: "\(name) names perses-operator but sets no pins.perses (pins/\(name).cue)"
 	}
 	if DASHBOARDS && !list.Contains(components, "prometheus-projects") {
 		_perses: "\(name) names perses but not prometheus-projects, whose metrics it shows (clusters.cue)"
-	}
-	if DASHBOARDS && pins.perses == _|_ {
-		_perses: "\(name) names perses but sets no pins.perses (pins/\(name).cue)"
 	}
 	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
 		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
@@ -2538,6 +2537,9 @@ sites: garage: {
 clusters: treasury: {
 	site: sites.garage
 	components: [
+		"provides-labels",
+		"outside-hosts",
+		"restore-room",
 		"substrate",
 		"substrate-shim",
 		"kagent-crds",
@@ -2609,6 +2611,9 @@ clusters: marina: {
 	// #367, which turned it on.
 	promotion: floor: "00000878"
 	components: [
+		"provides-labels",
+		"outside-hosts",
+		"restore-room",
 		"substrate",
 		"substrate-shim",
 		"kagent-crds",
@@ -3023,6 +3028,9 @@ clusters: marina: {
 clusters: shipyard: {
 	site: sites.garage
 	components: [
+		"provides-labels",
+		"outside-hosts",
+		"restore-room",
 		"substrate",
 		"substrate-shim",
 		"kro",
@@ -3113,6 +3121,9 @@ clusters: shipyard: {
 clusters: ate1: {
 	site: sites.garage
 	components: [
+		"provides-labels",
+		"outside-hosts",
+		"restore-room",
 		"substrate",
 		"substrate-shim",
 		"kyverno",
@@ -3210,6 +3221,9 @@ clusters: tidepool: {
 	// sample does, or any laptop cluster by its tier.
 	metadata: labels: "holos.run/tier": "laptop"
 	components: [
+		"provides-labels",
+		"outside-hosts",
+		"restore-room",
 		"substrate",
 		"substrate-shim",
 	]
@@ -3354,6 +3368,79 @@ clusters: tidepool: {
 			request: {cpu: "10m", memory: "32Mi"}
 			limit: memory: "256Mi"
 		}
+	}
+}
+
+// coast is the site of estuary, the example cluster. Nobody runs it: its zone is
+// a name that no resolver serves, its addresses are RFC 5737's documentation
+// addresses, and its owner is a person who does not exist. It has what a site of
+// the garage's kind has, a resolver and Ceph, so that estuary renders what they
+// change. A site directory sets the values that are marked as examples
+// (examples/site, docs/sites.md).
+sites: coast: {
+	privateDomain: "example.internal"
+	emailDomain:   "example.internal"
+	owners: "pat@example.internal": {
+		firstName: "Pat"
+		lastName:  "Rivers"
+	}
+	dns: forward: resolvers: *["203.0.113.53"] | [...string] // example; a site directory sets it
+	ceph: {
+		fsid:                                                                                    *"00000000-0000-4000-8000-000000000001" | string // example; a site directory sets it
+		monitors: *["203.0.113.61:6789", "203.0.113.62:6789", "203.0.113.63:6789"] | [...string] // example; a site directory sets it
+	}
+}
+
+// estuary is the example cluster: every part of the foundation
+// (foundation/foundation.cue), on a cluster that nobody runs. The tests of the
+// foundation read its render (rendertest), so a change that breaks the foundation
+// fails there, and not first on a cluster that people use. tidepool stays the
+// cluster to run on one machine, with the few components that fit there.
+//
+// A new component of the foundation is named here in the change that adds it.
+clusters: estuary: {
+	site: sites.coast
+	components: [
+		"substrate",
+		"substrate-shim",
+		"kagent-crds",
+		"kagent",
+		"toolhive-crds",
+		"toolhive-operator",
+		"toolhive",
+		"kro",
+		"temporal",
+		"temporal-worker-controller-crds",
+		"temporal-worker-controller",
+		"render-worker",
+		"barman-cloud",
+		"data-store",
+		"kyverno",
+		"kargo",
+		"clair",
+		"prometheus-operator-crds",
+		"kube-prometheus-stack",
+		"victoria-logs",
+		"opentelemetry-collector",
+		"perses-operator",
+	]
+	// It would refuse from the first artifact that it renders.
+	promotion: floor: "00000001"
+	// Both classes, so that the render has the workers of each.
+	sandboxClasses: ["gvisor", "microvm"]
+	kubernetesVersion: "1.37.3"
+	source:            upstream
+	registry: quay: {}
+	ingress: loadBalancer: {
+		start:              *"203.0.113.10" | string // example; a site directory sets it
+		stop:               *"203.0.113.13" | string // example; a site directory sets it
+		keepsClientAddress: true
+	}
+	serviceAccountIssuer: "https://api.estuary.example.internal:6443"
+	apiServer: address: *"203.0.113.16" | string // example; a site directory sets it
+	storage: ceph: {
+		pool: "estuary-rbd"
+		user: "estuary"
 	}
 }
 

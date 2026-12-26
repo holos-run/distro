@@ -18,6 +18,49 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// exampleCluster is the cluster that the tests of the foundation read. It takes
+// the whole foundation, and nobody runs it (clusters.cue).
+const exampleCluster = "estuary"
+
+// withoutSetting is clusters.cue without the one text in the settings of
+// cluster that matches re, for module.
+func withoutSetting(t *testing.T, cluster, re string) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "clusters.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, rest, found := strings.Cut(string(data), "\nclusters: "+cluster+": {\n")
+	settings, after, ended := strings.Cut(rest, "\n}\n")
+	if !found || !ended {
+		t.Fatalf("clusters.cue has no settings of %s", cluster)
+	}
+	settings = "\nclusters: " + cluster + ": {\n" + settings + "\n}\n"
+	return map[string]string{"clusters.cue": before + without(t, settings, re) + after}
+}
+
+// withoutPin is the pins of cluster without its pin of key, for module.
+func withoutPin(t *testing.T, cluster, key string) map[string]string {
+	t.Helper()
+	file := filepath.Join("pins", cluster+".cue")
+	data, err := os.ReadFile(filepath.Join("..", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{file: without(t, string(data), `(?s)\n\t`+key+`: \{\n.*?\n\t\}\n`)}
+}
+
+// without is s without the one text that matches re, which starts and ends with
+// a line break.
+func without(t *testing.T, s, re string) string {
+	t.Helper()
+	found := regexp.MustCompile(re).FindAllString(s, -1)
+	if len(found) != 1 {
+		t.Fatalf("%d matches of %q, want one", len(found), re)
+	}
+	return strings.Replace(s, found[0], "\n", 1)
+}
+
 func objectKey(o map[string]any) string {
 	md, _ := o["metadata"].(map[string]any)
 	return fmt.Sprintf("%v/%v", o["kind"], md["name"])

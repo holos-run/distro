@@ -537,7 +537,7 @@ exported to (`holos/README.md`, The private CA). The copies are made by hand, no
 its own secrets (Attested_Promotion, interview Q17). With `cluster=shipyard`,
 `src` and `dst` are the same kubeconfig, and the copy goes from
 `seabank-prj-platform` to `seabank-render` within shipyard. Copy a new
-target's tokens before the change that adds it to `RenderWorker.targets`
+target's tokens before the change that adds it to `renderWorkers.shipyard.targets`
 merges: the worker's pods mount them, and do not start without them.
 
 ```sh

@@ -429,17 +429,17 @@ moduleLevels: [
 		// needs nothing before it: a policy of a kind that is not there yet waits
 		// for it. It comes ahead of every project, so that the first object of
 		// one gets its label.
-		{name: "provides-labels", priority: "important"},
+		{name: "provides-labels", priority: "optional"},
 		// outside-hosts is the admission policies that hold the hosts outside the
 		// cluster that a project's objects name to the lists in Git (OutsideHosts,
 		// components/outside-hosts.cue). It is here for the same reasons.
-		{name: "outside-hosts", priority: "important"},
+		{name: "outside-hosts", priority: "optional"},
 		// restore-room is the admission policies that keep the room in each
 		// project's quota that is for one restore of a database
 		// (components/restore-room.cue). It needs nothing before it. A quota
 		// without the annotation that names the room has none, so neither the
 		// policies nor the quotas have to come first.
-		{name: "restore-room", priority: "important"},
+		{name: "restore-room", priority: "optional"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and

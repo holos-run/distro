@@ -1,0 +1,17 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+  name: temporal-groupattributes
+  namespace: keycloak
+spec:
+  from:
+  - group: keycloak.holos.run
+    kind: GroupAttribute
+    namespace: temporal
+  to:
+  - group: keycloak.holos.run
+    kind: Group
+    name: platform-owners
+  - group: keycloak.holos.run
+    kind: Instance
+    name: default

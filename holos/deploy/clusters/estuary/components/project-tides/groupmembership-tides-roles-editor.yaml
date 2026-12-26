@@ -1,0 +1,15 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupMembership
+metadata:
+    labels:
+        holos.run/project: tides
+    name: tides-roles-editor
+    namespace: tides
+spec:
+    groupRef:
+        name: tides-roles-editor
+    instanceRef:
+        name: default
+        namespace: keycloak
+    members:
+        - email: omar@example.internal

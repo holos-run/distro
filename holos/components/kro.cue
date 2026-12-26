@@ -184,8 +184,8 @@ KRO: {
 
 	// platformCRDs are the CRDs KRO generates for the platform's
 	// definitions, beside the providers' (providerCRDs): the Coder workspace's,
-	// on a cluster that names coder, the HolosAgent's, on a cluster that runs
-	// KRO, the ProjectRoot's, on a cluster that names console-project-root, and
+	// on a cluster that names coder, the HolosAgent's, on a cluster that names
+	// holos-agent, the ProjectRoot's, on a cluster that names console-project-root, and
 	// the platform team's own (teamCRDs).
 	// kro-crd-guard admits them with providerCRDs.
 	platformCRDs: list.Concat([

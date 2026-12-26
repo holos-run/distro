@@ -1,0 +1,39 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: tides
+    name: project-tides
+    namespace: keycloak
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: Group
+          namespace: tides
+        - group: keycloak.holos.run
+          kind: User
+          namespace: tides
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: tides
+        - group: keycloak.holos.run
+          kind: Client
+          namespace: tides
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: tides
+    to:
+        - group: keycloak.holos.run
+          kind: Instance
+          name: default
+        - group: ""
+          kind: Secret
+          name: seabank-user-lena
+        - group: ""
+          kind: Secret
+          name: seabank-user-omar
+        - group: ""
+          kind: Secret
+          name: seabank-user-ines

@@ -1,0 +1,30 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: temporal-internal-frontend
+  namespace: temporal
+spec:
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/temporal/sa/temporal-frontend
+        - cluster.local/ns/temporal/sa/temporal-internal-frontend
+        - cluster.local/ns/temporal/sa/temporal-history
+        - cluster.local/ns/temporal/sa/temporal-matching
+        - cluster.local/ns/temporal/sa/temporal-worker
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/temporal/sa/temporal-namespaces
+        - cluster.local/ns/temporal/sa/temporal-admintools
+    to:
+    - operation:
+        ports:
+        - "7236"
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: internal-frontend
+      app.kubernetes.io/instance: temporal
+      app.kubernetes.io/name: temporal

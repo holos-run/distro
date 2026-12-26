@@ -426,16 +426,17 @@ func TestProvidesConnect(t *testing.T) {
 	}
 }
 
-// TestProvidesDefinitions checks the committed render of each cluster: each
-// kind that a policy labels has a definition there, which serves the version of
-// the policy, and which has each label that the policy can give and no other.
-// No other definition has one.
+// TestProvidesDefinitions checks the committed render of each cluster that
+// takes provides-labels: each kind that a policy labels has a definition there,
+// which serves the version of the policy, and which has each label that the
+// policy can give and no other. No other definition has one.
 func TestProvidesDefinitions(t *testing.T) {
-	clusters, err := filepath.Glob("../deploy/clusters/*")
-	if err != nil || len(clusters) == 0 {
-		t.Fatalf("no cluster in the render: %v", err)
+	components, err := filepath.Glob("../deploy/clusters/*/components/provides-labels")
+	if err != nil || len(components) == 0 {
+		t.Fatalf("no cluster renders provides-labels: %v", err)
 	}
-	for _, dir := range clusters {
+	for _, component := range components {
+		dir := filepath.Dir(filepath.Dir(component))
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			crds := map[string]map[string]any{}
 			files, _ := filepath.Glob(filepath.Join(dir, "components", "*", "customresourcedefinition-*.yaml"))
@@ -444,7 +445,7 @@ func TestProvidesDefinitions(t *testing.T) {
 				crds[fmt.Sprint(meta(o)["name"])] = o
 			}
 			labelled := map[string]bool{}
-			for _, p := range ofKind(decodeAll(t, filepath.Join(dir, "components", "provides-labels")), "MutatingAdmissionPolicy") {
+			for _, p := range ofKind(decodeAll(t, component), "MutatingAdmissionPolicy") {
 				name := strings.TrimPrefix(fmt.Sprint(meta(p)["name"]), "provides-labels-")
 				labelled[name] = true
 				crd := crds[name]

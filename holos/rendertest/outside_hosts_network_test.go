@@ -120,12 +120,13 @@ func TestOutsideHostsNetwork(t *testing.T) {
 // pins name the program that opens the hosts. Closed without it, a project would
 // reach none.
 func TestOutsideHostsNetworkRender(t *testing.T) {
-	clusters, err := filepath.Glob("../deploy/clusters/*")
-	if err != nil || len(clusters) == 0 {
-		t.Fatalf("no cluster in the render: %v", err)
+	components, err := filepath.Glob("../deploy/clusters/*/components/outside-hosts")
+	if err != nil || len(components) == 0 {
+		t.Fatalf("no cluster renders outside-hosts: %v", err)
 	}
-	for _, dir := range clusters {
-		holds := len(ofKind(decodeAll(t, filepath.Join(dir, "components", "outside-hosts")), "CiliumClusterwideNetworkPolicy")) > 0
+	for _, component := range components {
+		dir := filepath.Dir(filepath.Dir(component))
+		holds := len(ofKind(decodeAll(t, component), "CiliumClusterwideNetworkPolicy")) > 0
 		relay := slices.ContainsFunc(ofKind(decodeAll(t, filepath.Join(dir, "components", "cilium")), "Deployment"), func(o map[string]any) bool {
 			return meta(o)["name"] == "hubble-relay"
 		})

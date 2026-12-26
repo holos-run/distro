@@ -114,36 +114,24 @@ func TestLogsRefused(t *testing.T) {
 	}
 	requireTools(t)
 	t.Parallel()
-	without := func(t *testing.T, re string, path ...string) map[string]string {
-		t.Helper()
-		file := filepath.Join(path...)
-		data, err := os.ReadFile(filepath.Join("..", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		found := regexp.MustCompile(re).FindAllString(string(data), -1)
-		if len(found) != 1 {
-			t.Fatalf("%s has %d of %q, want one", file, len(found), re)
-		}
-		return map[string]string{file: strings.Replace(string(data), found[0], "\n", 1)}
-	}
+	component := func(name string) string { return `\n\t\t"` + name + `",\n` }
 	for _, tc := range []struct {
-		name, want, re string
-		path           []string
+		name, want string
+		files      map[string]string
 	}{
-		{"the store alone", "names one of opentelemetry-collector and victoria-logs but not both", `\n\t\t"opentelemetry-collector",\n`, []string{"clusters.cue"}},
-		{"the collector alone", "names one of opentelemetry-collector and victoria-logs but not both", `\n\t\t"victoria-logs",\n`, []string{"clusters.cue"}},
-		{"no pin of the store", "sets no pins.victoriaLogs", `(?s)\n\tvictoriaLogs: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
-		{"the reader with no offer", "names telemetry-reader or offers telemetry", `(?s)\n\tproviders: holosAPI: capabilities: telemetry: \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
-		{"an offer with no reader", "names telemetry-reader or offers telemetry", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
-		{"no pin of the reader", "sets no pins.telemetryReader", `(?s)\n\ttelemetryReader: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
-		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", `\n\t\t"telemetry-reader",\n`, []string{"clusters.cue"}},
-		{"the refused calls with no access rules", "offers refused-calls but not access-rules", `(?s)\n\tproviders: holosAPI: capabilities: "access-rules": _AccessRules & \{\n.*?\n\t\}\n`, []string{"clusters.cue"}},
-		{"no pin of the collector", "sets no pins.openTelemetryCollector", `(?s)\n\topenTelemetryCollector: \{\n.*?\n\t\}\n`, []string{"pins", "marina.cue"}},
+		{"the store alone", "names one of opentelemetry-collector and victoria-logs but not both", withoutSetting(t, exampleCluster, component(logCollector))},
+		{"the collector alone", "names one of opentelemetry-collector and victoria-logs but not both", withoutSetting(t, exampleCluster, component(logStore))},
+		{"no pin of the store", "sets no pins.victoriaLogs", withoutPin(t, exampleCluster, "victoriaLogs")},
+		{"no pin of the collector", "sets no pins.openTelemetryCollector", withoutPin(t, exampleCluster, "openTelemetryCollector")},
+		{"the reader with no offer", "names telemetry-reader or offers telemetry", withoutSetting(t, "marina", `(?s)\n\tproviders: holosAPI: capabilities: telemetry: \{\n.*?\n\t\}\n`)},
+		{"an offer with no reader", "names telemetry-reader or offers telemetry", withoutSetting(t, "marina", component(telemetryReader))},
+		{"no pin of the reader", "sets no pins.telemetryReader", withoutPin(t, "marina", "telemetryReader")},
+		{"the gateway with no reader", "names opentelemetry-gateway but not telemetry-reader", withoutSetting(t, "marina", component(telemetryReader))},
+		{"the refused calls with no access rules", "offers refused-calls but not access-rules", withoutSetting(t, "marina", `(?s)\n\tproviders: holosAPI: capabilities: "access-rules": _AccessRules & \{\n.*?\n\t\}\n`)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := run(module(t, without(t, tc.re, tc.path...)), "cue", "vet", ".")
+			out, err := run(module(t, tc.files), "cue", "vet", ".")
 			if err == nil {
 				t.Fatal("cue vet passes; want a refusal")
 			}

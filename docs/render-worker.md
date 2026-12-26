@@ -26,9 +26,9 @@ The `render-worker` component renders it on shipyard
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
 of `holos/pins/shipyard.cue`. The source is
 [`images/render-worker`](../images/render-worker). Its targets,
-`RenderWorker.targets` in `holos/render-targets.cue`, are marina, treasury,
-ate1 and shipyard itself: the
-worker renders and promotes the cluster it runs on, whose Kargo then
+`renderWorkers.shipyard.targets` in `holos/render-targets.cue`, are marina,
+treasury, ate1 and shipyard itself, and `RenderWorker.targets` in the worker's own
+render: the worker renders and promotes the cluster it runs on, whose Kargo then
 promotes the worker like every other component
 ([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
 cluster that runs the worker).

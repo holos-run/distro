@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: seabank-promotion-quay-reader
+  namespace: quay
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: seabank-promotion-quay-reader
+subjects:
+- kind: ServiceAccount
+  name: seabank-promotion-quay-reader
+  namespace: seabank-promotion

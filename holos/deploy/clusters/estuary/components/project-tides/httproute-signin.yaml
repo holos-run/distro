@@ -1,0 +1,78 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    labels:
+        holos.run/project: tides
+    name: signin
+    namespace: tides
+spec:
+    hostnames:
+        - web.tides.estuary.example.internal
+    parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: ListenerSet
+          name: ingress-project-tides
+          namespace: istio-ingress
+          sectionName: tides
+    rules:
+        - backendRefs:
+            - name: signin
+              port: 4180
+          filters:
+            - requestHeaderModifier:
+                remove:
+                    - X-Forwarded-User
+                    - X-Forwarded-Email
+                    - X-Forwarded-Groups
+                    - X-Forwarded-Preferred-Username
+                    - X-Auth-Request-User
+                    - X-Auth-Request-Email
+                    - X-Auth-Request-Groups
+                    - X-Auth-Request-Preferred-Username
+                    - X-Auth-Request-Access-Token
+                    - X-Forwarded-Access-Token
+                    - X_Forwarded_User
+                    - X_Forwarded_Email
+                    - X_Forwarded_Groups
+                    - X_Forwarded_Preferred_Username
+              type: RequestHeaderModifier
+          matches:
+            - headers:
+                - name: Sec-Fetch-Site
+                  type: RegularExpression
+                  value: ^(same-origin|none)$
+              path:
+                type: Exact
+                value: /oauth2/sign_out
+        - filters:
+            - requestRedirect:
+                path:
+                    replaceFullPath: /
+                    type: ReplaceFullPath
+                statusCode: 302
+              type: RequestRedirect
+          matches:
+            - path:
+                type: Exact
+                value: /oauth2/sign_out
+        - backendRefs:
+            - name: signin
+              port: 4180
+          filters:
+            - requestHeaderModifier:
+                remove:
+                    - X-Forwarded-User
+                    - X-Forwarded-Email
+                    - X-Forwarded-Groups
+                    - X-Forwarded-Preferred-Username
+                    - X-Auth-Request-User
+                    - X-Auth-Request-Email
+                    - X-Auth-Request-Groups
+                    - X-Auth-Request-Preferred-Username
+                    - X-Auth-Request-Access-Token
+                    - X-Forwarded-Access-Token
+                    - X_Forwarded_User
+                    - X_Forwarded_Email
+                    - X_Forwarded_Groups
+                    - X_Forwarded_Preferred_Username
+              type: RequestHeaderModifier

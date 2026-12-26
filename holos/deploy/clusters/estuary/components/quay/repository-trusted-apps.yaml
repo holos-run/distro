@@ -1,0 +1,17 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: trusted-apps
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The apps artifact, private (Promotion, components/promotion.cue).
+    name: apps
+    organizationRef: trusted
+    visibility: private
+    webhook:
+        urlSecretRef:
+            key: url
+            name: kargo-receiver-url

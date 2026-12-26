@@ -1,0 +1,22 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: GithubAccessToken
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-worker-github-token
+    namespace: seabank-prj-platform
+spec:
+    appIDRef:
+        key: appId
+        name: render-worker-github-app
+    auth:
+        privateKey:
+            secretRef:
+                key: privateKey
+                name: render-worker-github-app
+    installIDRef:
+        key: installationId
+        name: render-worker-github-app
+    permissions:
+        attestations: read
+        metadata: read

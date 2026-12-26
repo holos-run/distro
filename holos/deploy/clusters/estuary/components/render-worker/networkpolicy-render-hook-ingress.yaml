@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-hook-ingress
+    namespace: seabank-render-hook
+spec:
+    ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                    kubernetes.io/metadata.name: istio-ingress
+              podSelector:
+                matchLabels:
+                    gateway.networking.k8s.io/gateway-name: ingress
+          ports:
+            - port: 8080
+              protocol: TCP
+    podSelector: {}
+    policyTypes:
+        - Ingress

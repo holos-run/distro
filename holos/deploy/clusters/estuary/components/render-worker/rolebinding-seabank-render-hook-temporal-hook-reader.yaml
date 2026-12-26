@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    name: seabank-render-hook-temporal-hook-reader
+    namespace: seabank-render-hook
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: seabank-render-hook-temporal-hook-reader
+subjects:
+    - kind: ServiceAccount
+      name: seabank-render-hook-temporal-hook-reader
+      namespace: seabank-render-hook

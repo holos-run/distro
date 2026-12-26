@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+    name: victoria-logs
+    namespace: telemetry
+spec:
+    groups:
+        - name: victoria-logs
+          rules:
+            - alert: LogsDropped
+              annotations:
+                description: VictoriaLogs dropped {{ $value | humanize }} records in 15 minutes, for the reason {{ $labels.reason }}.
+                summary: VictoriaLogs refuses log records.
+              expr: sum by (reason) (increase(vl_rows_dropped_total{namespace="telemetry"}[15m])) > 0
+              for: 15m
+              labels:
+                severity: warning
+            - alert: LogsNotKept
+              annotations:
+                description: 'VictoriaLogs stores nothing until its volume has room. The logs of the last two days fill it: find the project that writes the most, or make the volume larger.'
+                summary: The volume of the logs is full.
+              expr: vl_storage_is_read_only{namespace="telemetry"} > 0
+              for: 5m
+              labels:
+                severity: critical

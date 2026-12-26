@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: quay-quay-reader
+    namespace: quay
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - kargo-receiver
+      resources:
+        - secrets
+      verbs:
+        - get

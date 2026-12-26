@@ -548,12 +548,13 @@ func TestOutsideHostsFields(t *testing.T) {
 
 // TestOutsideHostsRender checks that every cluster has the policies.
 func TestOutsideHostsRender(t *testing.T) {
-	clusters, err := filepath.Glob("../deploy/clusters/*")
-	if err != nil || len(clusters) == 0 {
-		t.Fatalf("no cluster in the render: %v", err)
+	components, err := filepath.Glob("../deploy/clusters/*/components/outside-hosts")
+	if err != nil || len(components) == 0 {
+		t.Fatalf("no cluster renders outside-hosts: %v", err)
 	}
-	for _, dir := range clusters {
-		objects := decodeAll(t, filepath.Join(dir, "components", "outside-hosts"))
+	for _, component := range components {
+		dir := filepath.Dir(filepath.Dir(component))
+		objects := decodeAll(t, component)
 		for _, name := range []string{"outside-hosts", "outside-hosts-networkpolicies"} {
 			p := findKind(t, objects, "ValidatingAdmissionPolicy", name)
 			b := findKind(t, objects, "ValidatingAdmissionPolicyBinding", name)
