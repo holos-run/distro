@@ -479,6 +479,38 @@ func TestPromoteSite(t *testing.T) {
 	}
 }
 
+// TestUnchangedActivity: promote unchanged answers, once check-source passed
+// the commits, and a refused commit is an error, never unchanged.
+func TestUnchangedActivity(t *testing.T) {
+	req := Request{Cluster: "marina", Commit: commitA, Site: siteS1}
+	ok := checked(true, Gate{Gate: "main-head", Passed: true})
+	f := &siteRun{}
+	f.check = [][]byte{ok}
+	f.promote = [][]byte{[]byte(`{"unchanged": true, "detail": "the same"}`)}
+	a := siteActivities(t, f, &fakeJobs{})
+	if same, err := a.Unchanged(context.Background(), req); err != nil || !same {
+		t.Fatalf("unchanged %v, %v", same, err)
+	}
+	last := f.calls[len(f.calls)-1]
+	for _, want := range []string{"promote unchanged --cluster marina --registry quay.marina.example", "marina-trusted-promote", "--site " + filepath.Join(a.SiteClones, "marina"), "--site-revision " + siteS1} {
+		if !strings.Contains(last, want) {
+			t.Errorf("ran %q, want %q in it", last, want)
+		}
+	}
+
+	f = &siteRun{}
+	f.check = [][]byte{checked(false, Gate{Gate: "site-signed-commit", Detail: "not signed"})}
+	a = siteActivities(t, f, &fakeJobs{})
+	if same, err := a.Unchanged(context.Background(), req); err == nil || same {
+		t.Errorf("a refused commit: unchanged %v, %v", same, err)
+	}
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "promote unchanged") {
+			t.Errorf("asked about a refused commit: %q", c)
+		}
+	}
+}
+
 func TestJobForSite(t *testing.T) {
 	const tmpl = `{"apiVersion":"batch/v1","kind":"Job","spec":{"template":{"spec":{
 	 "initContainers":[{"name":"site","args":["placeholder"]}],

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -202,6 +205,25 @@ func TestPromoteOwned(t *testing.T) {
 		}
 	})
 
+	// Until the site's own render is promoted, the last promoted is not owned.
+	unchanged := func(site string) (*unchangedResult, error) {
+		var stdout, stderr bytes.Buffer
+		err := run(context.Background(), append([]string{"unchanged", "--cluster", "estuary", "--registry", f.host,
+			"--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef(), "--site-revision", f.siteCommits[site]}, f.siteFlags()...),
+			nil, &stdout, &stderr, func(string) string { return "" }, deps{plainHTTP: true})
+		if err != nil {
+			return nil, err
+		}
+		var res unchangedResult
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("%v: %s", err, stdout.String())
+		}
+		return &res, nil
+	}
+	if res, err := unchanged("owned"); err != nil || res.Unchanged {
+		t.Errorf("unchanged since a render the site does not own: %+v, %v", res, err)
+	}
+
 	// The honest render follows the floor the distro's render made.
 	res, err := f.promote(c, "worker", nil, f.siteFlags()...)
 	if err != nil || !res.Promoted || res.AlreadyPromoted {
@@ -228,8 +250,30 @@ func TestPromoteOwned(t *testing.T) {
 		}
 	}
 
+	// The next commits of the site change what estuary runs, or do not.
+	f.siteCommitOf("elsewhere", f.trusted, with(func(m map[string]string) {
+		m["cue/pins/other.cue"] = "package pins\n"
+		m["deploy/clusters/other/a.yaml"] = "a: b\n"
+	}))
+	f.siteCommitOf("source-alone", f.trusted, with(func(m map[string]string) { m["cue/more.cue"] = "package holos\n" }))
+	f.siteCommitOf("new-pins", f.trusted, with(func(m map[string]string) { m["cue/pins/estuary.cue"] += "// more\n" }))
+	f.siteCommitOf("new-render", f.trusted, with(func(m map[string]string) { m[service] += "# more\n" }))
+	f.siteCommitOf("new-file", f.trusted, with(func(m map[string]string) { m[siteDeployDir+"components/hello/more.yaml"] = "a: b\n" }))
+	for site, want := range map[string]bool{"owned": true, "elsewhere": true, "source-alone": false, "new-pins": false, "new-render": false, "new-file": false} {
+		if res, err := unchanged(site); err != nil || res.Unchanged != want || res.Last.SiteRevision != siteRev {
+			t.Errorf("%s: unchanged says %+v, %v, want %v", site, res, err, want)
+		}
+	}
+	// A commit from before the last promoted is not called unchanged.
+	if res, err := unchanged("other-key"); err == nil {
+		t.Errorf("an older commit: %+v, want an error", res)
+	}
+
 	// The site cannot give the cluster up: the distro holds no render of it.
 	f.siteCommitOf("given-up", f.trusted, with(func(m map[string]string) { m["cue/site.cue"] = siteCUE }))
+	if res, err := unchanged("given-up"); err != nil || res.Unchanged {
+		t.Errorf("given up: %+v, %v", res, err)
+	}
 	c = f.pushWith("moved", pushOpts{site: "given-up", owned: true})
 	res, err = f.promote(c, "worker", nil, f.siteFlags()...)
 	f.refused(res, err, c, gateCommitted, "does not list it in site: owns")

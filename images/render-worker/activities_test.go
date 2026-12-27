@@ -39,6 +39,10 @@ func (f *fakeRun) run(_ context.Context, dir string, env []string, stdin []byte,
 			return out, errors.New("promote: exit status 1")
 		}
 		return out, nil
+	case args[0] == "unchanged":
+		out := f.promote[0]
+		f.promote = f.promote[1:]
+		return out, nil
 	default: // promote
 		f.env = append(f.env, env)
 		out := f.promote[0]

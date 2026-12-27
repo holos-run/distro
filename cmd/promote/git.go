@@ -76,6 +76,16 @@ func (c *checkout) commitOf(ctx context.Context, ref string) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
+// objectOf is the hash of the git object, a tree or a blob, at path from the
+// checkout's root in the commit rev.
+func (c *checkout) objectOf(ctx context.Context, rev, path string) (string, error) {
+	out, err := c.git(ctx, "rev-parse", "--verify", "--end-of-options", rev+":"+path)
+	if err != nil {
+		return "", fmt.Errorf("%s holds no %s: %w", short(rev), path, err)
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // show is a file's bytes at a commit, by its path from the module's root.
 func (c *checkout) show(ctx context.Context, rev, file string) ([]byte, error) {
 	out, err := c.git(ctx, "show", rev+":"+c.prefix+file)

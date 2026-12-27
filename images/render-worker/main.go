@@ -273,6 +273,7 @@ func runWorker(logger *slog.Logger) error {
 	w.RegisterActivityWithOptions(a.ResolveHeads, activity.RegisterOptions{Name: ResolveHeadsActivity})
 	w.RegisterActivityWithOptions(a.Newest, activity.RegisterOptions{Name: NewestActivity})
 	w.RegisterActivityWithOptions(a.NewestHeads, activity.RegisterOptions{Name: NewestHeadsActivity})
+	w.RegisterActivityWithOptions(a.Unchanged, activity.RegisterOptions{Name: UnchangedActivity})
 	w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
 	w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
 	p := &Poller{Client: sdkClient{c}}

@@ -50,6 +50,9 @@ type env struct {
 	// site's, as ResolveHeads reads them.
 	head, site string
 	resolved   int
+	// unchanged answers for Unchanged, which counts its calls in asked.
+	unchanged func(Request) (bool, error)
+	asked     int
 }
 
 // registerHeads stands in for ResolveHeads: a request's own commits, or the
@@ -80,6 +83,13 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, c []string) (string, error) { return "", nil }, activity.RegisterOptions{Name: NewestActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, cluster string, hs []Heads) (Heads, error) { return Heads{}, nil }, activity.RegisterOptions{Name: NewestHeadsActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (bool, error) {
+		e.asked++
+		if e.unchanged == nil {
+			return false, nil
+		}
+		return e.unchanged(r)
+	}, activity.RegisterOptions{Name: UnchangedActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
 	// main's first-parent line is C, B, A: C is the newest.
@@ -231,6 +241,48 @@ func TestMainHead(t *testing.T) {
 	}
 	if got := strings.Join(e.rendered, ","); got != commitB {
 		t.Errorf("rendered %s, want B once", got)
+	}
+}
+
+// TestUnchanged: a request for the heads renders nothing where the site's head
+// changes nothing for the cluster, and renders where that is not known. One
+// that names a commit renders without asking.
+func TestUnchanged(t *testing.T) {
+	yes := func(Request) (bool, error) { return true, nil }
+	fails := func(Request) (bool, error) { return false, errors.New("no floor") }
+	for _, tc := range []struct {
+		name      string
+		req       Request
+		site      string
+		unchanged func(Request) (bool, error)
+		rendered  int
+		asked     int
+	}{
+		{"unchanged", Request{Cluster: "marina"}, siteS1, yes, 0, 1},
+		{"not known", Request{Cluster: "marina"}, siteS1, fails, 1, 2},
+		{"a named commit", Request{Cluster: "marina", Commit: commitA, Site: siteS1}, siteS1, yes, 1, 0},
+		{"a named site commit", Request{Cluster: "marina", Site: siteS1}, siteS1, yes, 1, 0},
+		{"no site", Request{Cluster: "marina"}, "", yes, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, passed)
+			e.head, e.site, e.unchanged = commitA, tc.site, tc.unchanged
+			e.ExecuteWorkflow(WorkflowName, tc.req)
+			if err := e.GetWorkflowError(); err != nil {
+				t.Fatal(err)
+			}
+			var s Summary
+			if err := e.GetWorkflowResult(&s); err != nil {
+				t.Fatal(err)
+			}
+			if len(e.rendered) != tc.rendered || e.asked != tc.asked {
+				t.Errorf("rendered %v, asked %d times", e.rendered, e.asked)
+			}
+			// The poll reads the last attempt's commits, so it asks for no more.
+			if len(s.Attempts) != 1 || s.Attempts[0].Site != tc.site || s.Attempts[0].Commit != commitA || s.Attempts[0].Unchanged != (tc.rendered == 0) {
+				t.Errorf("summary %+v", s)
+			}
+		})
 	}
 }
 

@@ -576,6 +576,56 @@ func (a *Activities) checkSource(ctx context.Context, req Request) error {
 	}
 }
 
+// Unchanged reports whether the site commit changes nothing the cluster runs
+// since its last promotion, by promote unchanged, which reads the last promoted
+// from trusted's signed attestation. It checks the commits first, as Render
+// does, so a head that may not be rendered is never passed over: that is an
+// error here, and Render then refuses it by its gates.
+func (a *Activities) Unchanged(ctx context.Context, req Request) (bool, error) {
+	if err := req.validate(); err != nil || req.Commit == "" || req.Site == "" {
+		return false, temporal.NewNonRetryableApplicationError(fmt.Sprintf("unchanged needs a cluster, a commit and a site commit: %v", err), ErrBadCandidate, nil)
+	}
+	host, err := a.registryHost(req.Cluster)
+	if err != nil {
+		return false, err
+	}
+	site, err := a.siteFor(req.Cluster, req.Site)
+	if err != nil {
+		return false, err
+	}
+	trusted, err := a.registryConfig(req.Cluster, "trusted", "promote")
+	if err != nil {
+		return false, err
+	}
+	stop := a.heartbeat(ctx)
+	defer stop()
+	if err := a.checkSource(ctx, req); err != nil {
+		return false, err
+	}
+	done, err := a.turn.take(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer done()
+	// check-source fetched both clones.
+	out, err := a.Run.run(ctx, a.Clone, nil, nil, a.PromoteBin, "unchanged",
+		"--cluster", req.Cluster, "--registry", host, "--trusted-registry-config", trusted,
+		"--holos", "holos", "--main", "origin/main",
+		"--site-source", site, "--site", filepath.Join(a.SiteClones, req.Cluster), "--site-main", "origin/main", "--site-revision", req.Site)
+	if err != nil {
+		return false, err
+	}
+	var res struct {
+		Unchanged bool   `json:"unchanged"`
+		Detail    string `json:"detail"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return false, fmt.Errorf("promote unchanged printed no result: %w", err)
+	}
+	slog.Info("unchanged", "cluster", req.Cluster, "site", req.Site, "unchanged", res.Unchanged, "detail", res.Detail)
+	return res.Unchanged, nil
+}
+
 // Render checks the commit with promote check-source, before any of its
 // code runs, then renders it for the cluster in a Job of its own, which
 // pushes the two candidates and reports what it pushed. promote trusts
