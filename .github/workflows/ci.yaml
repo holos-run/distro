@@ -743,6 +743,8 @@ jobs:
       # writes it (holos/components/kro).
       # TestProjectPodsStayInTheMesh does so for the policy that refuses a
       # project's pod the ways out of the mesh (holos/components/istio-cni).
+      # TestOwnSiteServerProjectRoot does so for KRO's guards on a cluster whose
+      # static sites a program of the site directory serves.
       # A site that owns a cluster runs them for it too, with its own tests
       # (docs/sites.md).
       # setup-envtest, at a
@@ -756,7 +758,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestProjectPodsStayInTheMesh' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestSharedGuards|TestProjectPodsStayInTheMesh|TestOwnSiteServerProjectRoot' ./holos/rendertest
 
   kro-controller:
     name: KRO controller
