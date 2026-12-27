@@ -154,7 +154,7 @@ func instanceMapper(t *testing.T, env, aud string) authorization.ClaimMapper {
 func TestInstancesRefuseEachOther(t *testing.T) {
 	issuers := newTestIssuers(t)
 	env := issuers.env(t)
-	instances := []string{"temporal-system", "temporal-test", "temporal-production"}
+	instances := []string{"temporal-system", "temporal-one", "temporal-two"}
 	mappers := map[string]authorization.ClaimMapper{}
 	for _, i := range instances {
 		mappers[i] = instanceMapper(t, env, i)
@@ -194,7 +194,7 @@ func TestInstancesRefuseEachOther(t *testing.T) {
 }
 
 func TestIssuerRoles(t *testing.T) {
-	const aud = "temporal-test"
+	const aud = "temporal-one"
 	issuers := newTestIssuers(t)
 	m := instanceMapper(t, issuers.env(t), aud)
 	worker := authorization.RoleWorker | authorization.RoleWriter
@@ -239,7 +239,7 @@ func TestIssuerRoles(t *testing.T) {
 }
 
 func TestIssuerRefuses(t *testing.T) {
-	const aud = "temporal-test"
+	const aud = "temporal-one"
 	issuers := newTestIssuers(t)
 	stranger := newFakeIssuer(t, "https://elsewhere.test", kindPermissions, jwt.SigningMethodRS256)
 	m := instanceMapper(t, issuers.env(t), aud)
@@ -280,7 +280,7 @@ func TestIssuerRefuses(t *testing.T) {
 // keys, that one that never answered does not stop the others, and that the
 // API server's keys are fetched with the token in the file as it is now.
 func TestIssuerKeysApart(t *testing.T) {
-	const aud = "temporal-test"
+	const aud = "temporal-one"
 	issuers := newTestIssuers(t)
 	issuers.kube.bearer = "second"
 	tokenFile := filepath.Join(t.TempDir(), "token")
@@ -364,7 +364,7 @@ func TestParseTokenIssuers(t *testing.T) {
 // is for the realm's tokens: a worker and an app, which hold write on their own
 // namespace, may not list every project's.
 func TestOnlyMembersListNamespaces(t *testing.T) {
-	const aud = "temporal-test"
+	const aud = "temporal-one"
 	issuers := newTestIssuers(t)
 	m := instanceMapper(t, issuers.env(t), aud)
 	a := newMemberAuthorizer(authorization.NewDefaultAuthorizer())
