@@ -700,7 +700,7 @@ if Capabilities.data.enabled {
 		holds: {
 			"": ["serviceaccounts", if Capabilities.data.valkey.enabled {"persistentvolumeclaims"}]
 			if Capabilities.data.valkey.enabled {apps: ["statefulsets"]}
-			if ProjectRoot.sites.enabled {"cert-manager.io": ["certificates"]}
+			if ProjectRoot.sites.owned {"cert-manager.io": ["certificates"]}
 			if ProjectRoot.enabled {"security.istio.io": ["authorizationpolicies"]}
 		}
 	}

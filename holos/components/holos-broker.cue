@@ -269,8 +269,9 @@ HolosBroker: {
 				for _, C in HolosAPI.capabilities if C.resources != _|_ {
 					// The broker counts no kind of Kubernetes itself: the right to
 					// list one would also read the platform's own objects of it. Of Istio's
-					// policies it leaves the platform's out, from 0.35.0.
-					for R in C.resources if R.group != "batch" {(R.group): (R.resource): true}
+					// policies it leaves the platform's out, from 0.35.0. A group of
+					// Kubernetes itself has no dot, or ends in .k8s.io.
+					for R in C.resources if R.group =~ "[.]" && R.group !~ "(^|[.])k8s[.]io$" {(R.group): (R.resource): true}
 				}
 			}
 		}
@@ -434,13 +435,14 @@ HolosBroker: {
 	// Without it, the broker could delete the platform's own wildcard.
 	sites: {
 		let V = strings.Split(version, ".")
-		enabled:   ProjectRoot.sites.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 21)
+		enabled:   ProjectRoot.sites.owned && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 21)
 		name:      "holos-broker-sites-secrets"
 		namespace: IngressGateway.namespace
 		// secret is the name of a root's Secret, for a root of name %s, and
-		// claims are the names of the claims' own.
+		// claims are the names of the claims' own, which cert-manager keeps
+		// too on a cluster that turned static sites off.
 		secret: (HolosAPI.staticSites.#Project & {name: "%s"}).certificate.secretName
-		claims: list.SortStrings([for NAME, _ in HolosAPI.staticSites.projects {(HolosAPI.staticSites.#Project & {name: NAME}).certificate.secretName}])
+		claims: list.SortStrings([for NAME, _ in clusterProjects[Cluster.name] {(HolosAPI.staticSites.#Project & {name: NAME}).certificate.secretName}])
 	}
 
 	// consoleHost is the console's host, from its issuer.

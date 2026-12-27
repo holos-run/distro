@@ -371,11 +371,14 @@ Take the labels off by hand.
 
 ## A kind of Kubernetes itself
 
-`CronJob` is the one kind of Kubernetes that a capability can name. `#Capability`, `#CapabilityAdmission` and
-the definition of the `Capability` (holos-run/holos-api) each have an exception for `cronjobs` of the group `batch`, and
-refuse every other kind of a group with no dot. A new one needs the exception in all three, and in the first and the last
-a review: the Holos API's connector then reads and writes the kind as the person who asks.
+A capability can name any namespaced kind of Kubernetes, such as the `Deployment`, the `StatefulSet` or the `CronJob`.
+`#Capability` and `#CapabilityAdmission` take the kinds of `#OfferableKind` (`holos/clusters.cue`), as the definition of
+the `Capability` does (holos-run/holos-api). Two are refused: the Secret, and every kind of
+`rbac.authorization.k8s.io`. The core group is the empty string. Review a new one: the Holos API's connector
+then reads and writes the kind as the person who asks.
 
+- Other controllers write such a kind in a project's namespace too, and the admission rule holds for everyone. Name
+  each of them in `exempt` or `makers`, or the rule refuses what it writes for a project that may not use the capability.
 - The API server has no definition of the kind to read. So a test asks a real API server for the
   schema (`TestScheduledJobsRules`), and `TestKindRulesFields` leaves the kind out.
 - The API server fills in more than a definition says, such as `dnsPolicy`. Write an object in that test and read it
@@ -383,9 +386,5 @@ a review: the Holos API's connector then reads and writes the kind as the person
 - Its entry in `Provides.kinds` has `capability` in place of `component`, and only the objects have the label.
 - Kubernetes' own roles `admin`, `edit` and `view` have the kind already. So a project can write it before the
   rules are there. List the objects that are there first.
-
-## A kind of a group that ends in .k8s.io
-
-`#CapabilityAdmission` and the definition of the `Capability` both refuse such a group, since most of
-them are Kubernetes' own. A kind such as COSI's `BucketClaim` (`objectstorage.k8s.io`)
-needs a named exception in both.
+- The platform broker does not count the objects of a kind whose group has no dot or ends in `.k8s.io`, since the right to
+  list them would also read the platform's own. COSI's `BucketClaim` (`objectstorage.k8s.io`) is one of them.

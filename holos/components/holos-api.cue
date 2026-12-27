@@ -228,7 +228,8 @@ HolosAPI: #HolosAPI
 	//   - login: the audience every token it accepts carries;
 	//   - substrate: its principal, editor of the atespace of each claim in
 	//     atespaces, and its pod certificate's SPIFFE ID on the router's
-	//     allowed list.
+	//     allowed list, where static sites are installed. Nothing else of
+	//     holos-api reaches an actor.
 	//
 	// No gateway: the static sites' zone has a listener and a certificate for
 	// each project (staticSites.#Project), not one of the provider's. No
@@ -241,9 +242,11 @@ HolosAPI: #HolosAPI
 	platform: {
 		namespace: Namespace
 		login: audience: Audience
-		substrate: {
-			principal: Principal
-			identity:  SpiffeID
+		if staticSites.installed {
+			substrate: {
+				principal: Principal
+				identity:  SpiffeID
+			}
 		}
 	}
 

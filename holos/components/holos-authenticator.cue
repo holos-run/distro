@@ -347,9 +347,10 @@ PlatformAuthenticator: {
 	// no longer lists is refused, though their record is still good.
 	//
 	// enabled is where the cluster has delegated writes, constrained
-	// impersonation and the Holos API's Backend, a broker that takes forms, from
-	// 0.26.0, and a Holos API whose pin says that it takes a form's record
-	// (holosAPI.forms, pins/pins.cue). That Holos API reads the console's keys
+	// impersonation and the Holos API's Backend, and a broker that takes forms,
+	// from 0.26.0. sites.enabled is where the pin of the Holos API says too that it
+	// takes a form's record (holosAPI.forms, pins/pins.cue), which one that has no
+	// static sites does not. A Holos API that does reads the console's keys
 	// over HTTPS, so its CA file must hold the root of the console's certificate:
 	// the private CA's bundle holds a public one where PublicNames is enabled.
 	//
@@ -361,8 +362,8 @@ PlatformAuthenticator: {
 	formChanges: {
 		let V = strings.Split(Cluster.pins.holosBroker.version, ".")
 		enabled: [if delegatedWrites.enabled if Cluster.constrainedImpersonation if holosAPI.enabled if HolosBroker.enabled
-			if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 26
-			if Cluster.pins.holosAPI.forms != _|_ {Cluster.pins.holosAPI.forms}, false][0]
+			if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 26 {true}, false][0]
+		let On = enabled
 
 		writes: #DelegatedBackend & {
 			backend: "delegated-form-writes"
@@ -370,6 +371,7 @@ PlatformAuthenticator: {
 			purposes: ["form-write", if deletes.enabled {deletes.purpose}]
 		}
 		sites: #DelegatedBackend & {
+			enabled: [if On if Cluster.pins.holosAPI.forms != _|_ {Cluster.pins.holosAPI.forms}, false][0]
 			backend: "delegated-site-writes"
 			port:    8448
 			purposes: ["form-write", if deletes.sites {deletes.purpose}]
@@ -412,7 +414,7 @@ PlatformAuthenticator: {
 			enabled: [if formChanges.enabled if strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 31 {true}, false][0]
 			purpose: "object-delete"
 			extra:   "delegated.holos.run/purpose"
-			sites: [if enabled if Cluster.pins.holosAPI.deletes != _|_ {Cluster.pins.holosAPI.deletes}, false][0]
+			sites: [if enabled if formChanges.sites.enabled if Cluster.pins.holosAPI.deletes != _|_ {Cluster.pins.holosAPI.deletes}, false][0]
 			let Owned = [for K in Contracts {"\(K.group)/\(K.resource)"}]
 			kinds: {
 				if enabled {
@@ -475,6 +477,8 @@ PlatformAuthenticator: {
 	}
 
 	#DelegatedBackend: {
+		// enabled is there where a Backend has a switch of its own.
+		enabled?:     bool
 		backend:      string
 		impersonator: backend
 		service:      "k8s-\(backend)"

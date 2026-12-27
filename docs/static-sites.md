@@ -337,7 +337,24 @@ and keep the entry. The sites there stay up as above. Remove the entry when no
 project has a site.
 
 Before you remove `holosAPI.staticSites`, delete the sites: without it their
-addresses, and the server's right to their actors, are gone. Remove it only
-from a cluster with no `ProjectRoot` (`kubectl get projectroots`): KRO loses its
-right to the four objects of each root with it, and a root that still has them
-does not become `ACTIVE` again.
+addresses, and the server's right to their actors, are gone, and nothing takes
+the actors away. Remove `forms` and `deletes` of `holosAPI`,
+`providers.holosAPI.sitePageData` and `publicNames.upload` with it, and pin a
+Holos API that takes none of their flags. The console's forms and deletes of
+other kinds stay on.
+
+KRO then takes the four objects of each `ProjectRoot` away, which it may still
+delete and no longer write. Look that each is `ACTIVE` again:
+
+```bash
+kubectl get projectroots
+```
+
+Two things stay, and are taken away by hand:
+
+- **The definition of the kind.** Argo CD does not prune it, and shows
+  `holos-api` as out of sync while it is there, which holds the components after
+  it. Once `kubectl get staticsites -A` lists none, delete it with
+  `kubectl delete crd staticsites.api.holos.run`.
+- **The Secrets of the certificates** in the ingress Gateway's namespace, which
+  cert-manager keeps with their private keys.

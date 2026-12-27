@@ -212,8 +212,6 @@ package's test holds the render to.
 <each root's namespace>: console.holos.run/holosagents [holos-agent] delete
 <each root's namespace>: rbac.authorization.k8s.io/rolebindings delete,list
 <each root's namespace>: secrets [holos-agent-provisioning] create,patch
-cluster: api.holos.run/staticsites get,list,watch
-cluster: api.holos.run/staticsites list
 cluster: api.kagent.dev/agents get,list,watch
 cluster: api.kagent.dev/agents list
 cluster: api.kagent.dev/agenttemplates list
@@ -261,15 +259,14 @@ Admission policies hold five of these to less than RBAC can say:
 | Patch the StatefulSet | the image of its own container, by digest |
 
 The `deny-all` line is a right of every account on the cluster, and approves
-nothing. The two `staticsites` lines come from the capability `static-sites`, the
-four of `postgresql.cnpg.io` from `postgres`, the three of
+nothing. The four lines of `postgresql.cnpg.io` come from `postgres`, the three of
 `monitoring.coreos.com` and the one of `perses.dev` from `telemetry`, and the two
 `maintenancewindows` lines from the [example](your-own-capability.md) of a capability of your own. A line
 with `list` alone is there for each kind that a capability offers, so that the
 broker can [count its objects](#how-many-objects-each-project-made). The other
 is there for each kind that a capability [lists in the console](#what-a-project-made). The `holos-api`
 line is there only where the cluster runs the Holos API, and the `istio-ingress`
-line only where it has [static sites](static-sites.md). Where
+line only where it has [static sites](static-sites.md), or had them. Where
 `constrainedImpersonation` is `false`, the broker may also create roots.
 
 The broker makes a root as the person who claimed, through the
