@@ -1,12 +1,9 @@
 package holos
 
-import "encoding/yaml"
-
 // toolhive-operator is ToolHive's operator (ToolHive, components/toolhive.cue),
 // from the release's toolhive-operator chart, in its own namespace. It
 // reconciles the toolhive.stacklok.dev kinds of toolhive-crds, before it, in
-// the toolhive namespace, and in the projects that use tool servers
-// (ToolHive.projects, projects.cue): for each MCPServer a proxy runner, its
+// the toolhive namespace: for each MCPServer a proxy runner, its
 // Service and its RBAC, and the proxy runner then creates the MCP server's
 // StatefulSet and Service beside it. The toolhive component, after it,
 // holds the MCP server and its policies.
@@ -22,30 +19,7 @@ holos: spec: tasks: (#HelmTasks & {
 	}
 	values:    Values
 	resources: _Resources
-	patches:   Patches
 }).tasks
-
-// Patches make the operator read the namespaces it works in from two
-// ConfigMaps, in the place of the chart's fixed WATCH_NAMESPACE, where projects
-// use tool servers. Of two with the same key the later one wins, and it is
-// optional: until capabilities-projects wrote it, the operator works in the
-// platform's own namespace, and never in the whole cluster.
-let Patches = [if T.projects.enabled {
-	target: {kind: "Deployment", name: T.operator.release}
-	patch: yaml.Marshal({
-		apiVersion: "apps/v1"
-		kind:       "Deployment"
-		metadata: name: T.operator.release
-		spec: template: spec: containers: [{
-			name: "manager"
-			env: [{name: T.projects.listKey, "$patch": "delete"}]
-			envFrom: [
-				{configMapRef: name: T.projects.defaultConfigMap},
-				{configMapRef: {name: T.projects.listConfigMap, optional: true}},
-			]
-		}]
-	})
-}]
 
 let Values = {
 	operator: {

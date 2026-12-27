@@ -2,12 +2,9 @@ package holos
 
 import (
 	"list"
-	"math"
 	"net"
-	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"struct"
 
 	pin "go.holos.run/distro/holos/pins"
@@ -63,7 +60,7 @@ import (
 	}
 
 	instructions?: strings.MaxRunes(8192) & =~"^---\n"
-	if _id != "static-sites" && _id != "telemetry" {
+	if _id != "static-sites" {
 		instructions!: _
 	}
 	resources?: [...#OfferableKind]
@@ -136,15 +133,11 @@ import (
 		//   - model-access: agentgateway gives a project the use of a model through
 		//     a gateway that holds the key (AgentGateway). It needs the component
 		//     agentgateway, pins.capabilities.controller, and models, below.
-		//   - temporal: temporal gives a project a namespace on the cluster's
-		//     Temporal for tests (Capabilities.temporal). It needs the components
-		//     temporal-test and temporal-worker-controller, pins.capabilities.temporal,
-		//     temporalWorkers and projects.
 		provider: *"none" | "agent-substrate" | "temporal" | "in-cluster" | "agentgateway"
 		if ID == "workloads" {
 			provider: "none" | "agent-substrate"
 		}
-		if list.Contains(["pull-request-previews", "temporal"], ID) {
+		if ID == "pull-request-previews" {
 			provider: "none" | "temporal"
 		}
 		if list.Contains(["databases", "caches", "buckets", "search-indexes"], ID) {
@@ -169,7 +162,7 @@ import (
 
 	// previews connect repositories to projects, for pull-request-previews: by
 	// the project's name, and then by the source's, each PreviewSource that the
-	// cluster has (docs/pull-request-previews-sources.md). To end a source, take
+	// cluster has (docs/pull-request-preview-sources.md). To end a source, take
 	// it out first and leave the project, whose entry is the worker's right to
 	// clean up there. Take the project out when it has no Preview left.
 	previews: {
@@ -223,12 +216,6 @@ import (
 		}
 	}
 
-	// programPaths are what the platform says of the paths of a Workload that
-	// programs may call (docs/project-capabilities.md, Programs). A path that is in none
-	// of these lists waits for an owner of its project. deny wins over allow, and both
-	// win over an owner.
-	programPaths: #ProgramPaths
-
 	// models are the model providers of model-access, by name, and the projects
 	// that may use each, with the models that each may use. The key of a provider is a
 	// Secret of the platform's (AgentGateway.providers), and no project gets it.
@@ -242,47 +229,6 @@ import (
 		limits: {
 			requestsPerMinute: int & >=1 | *60
 			tokensPerMinute:   int & >=1 | *200000
-		}
-
-		// budgets are what one project may spend on models in a day, in dollars, of all its
-		// apps and agents together (ModelBudgets): default for each project, and projects
-		// for one that has another amount, by its name. A spent budget refuses until
-		// midnight UTC, with 429. They hold on a cluster that names model-budgets, and a
-		// change needs no restart.
-		budgets: {
-			#Dollars: number & >0 & <=40000 & math.MultipleOf(0.01)
-			default:  #Dollars | *10
-			projects: [#DNSLabel]: #Dollars
-		}
-
-		// prices are the list prices of models that the gateway has no price for yet, in
-		// dollars for a million tokens, by the provider and the model. The gateway has those
-		// in ModelBudgets.priced, and a price here goes before its own. cacheWrite1h is that of
-		// a cache that is kept for an hour.
-		prices: [or(#ModelProviders)]: [=~"^[a-z0-9][-.a-z0-9]*$"]: close({
-			input!:        number & >0
-			output!:       number & >0
-			cacheRead!:    number & >0
-			cacheWrite!:   number & >0
-			cacheWrite1h!: number & >0
-		})
-
-		// masks are the bank's own numbers that the gateway masks in every prompt,
-		// beside cards, social security numbers, IBANs and account numbers
-		// (ModelMasks): a name, which the log has, and a regular expression in the
-		// syntax that Go and Rust share. The whole match is masked.
-		masks: [#DNSLabel & !~"^(card|ssn|iban|account)$"]: regexp.Valid
-
-		// unread lets a project send what the gateway's checks cannot read, by the
-		// project's name. Both are off unless set (ModelReads).
-		unread: [#DNSLabel]: {
-			// files are images, PDFs and other files.
-			files: bool | *false
-			// providerTools are the tools that the model provider runs, such as its web
-			// search, web fetch and code execution, the MCP servers that a call asks the
-			// provider to use, and links that it opens. They reach the internet from the
-			// provider's side, where no list of hosts holds.
-			providerTools: bool | *false
 		}
 	}
 
@@ -309,75 +255,12 @@ import (
 		// modelAccess are the model providers that a ModelAccess may name: those
 		// that a project may use (models).
 		modelAccess: modelProviders: [for P, V in Models.providers if len(V.projects) > 0 {P}]
-		// retentionDays is the longest that a TemporalNamespace may keep the history of
-		// a closed workflow. The histories of all projects are in one database.
-		temporalNamespace: retentionDays: int & >=1 & <=365 | *30
 	}
 
 	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	#Quantity: =~"^[1-9][0-9]*(Mi|Gi|Ti)$"
-	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews", "temporal"]
+	#CapabilityIDs: ["workloads", "databases", "caches", "buckets", "search-indexes", "model-access", "pull-request-previews"]
 	#ModelProviders: ["anthropic"]
-}
-
-// #ProgramPaths are the lists of #Cluster.capabilities.programPaths.
-#ProgramPaths: {
-	#DNSLabel: strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-
-	#Issuer: =~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?(/[-A-Za-z0-9._~/]*)?$"
-
-	// #Path is a whole path, and #Start that or the start of one and a *. Neither is
-	// the whole app, and neither has a segment that starts with a dot.
-	#Path:  strings.MaxRunes(200) & =~"^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+/?$" & !~"^/oauth2(/|$)"
-	#Start: strings.MaxRunes(200) & =~"^/[A-Za-z0-9._~/-]*[*]?$"
-
-	// issuers are those whose tokens a path may take, such as
-	// https://token.actions.githubusercontent.com. An issuer here opens nothing. The
-	// cluster's own is not in the list: a token of it counts in the project of its
-	// pod alone.
-	issuers: [...#Issuer]
-
-	// allow are open with no approval of an owner. Each is as whole as an approval: a
-	// change of the way or of what it needs in the Workload is another path, which waits.
-	allow: [...{
-		project!: #DNSLabel
-		kind:     "Workload"
-		name!:    #DNSLabel
-		path!:    #Path
-		{
-			way!:    "github" | "standard-webhooks"
-			secret!: strings.MinRunes(1)
-			key!:    strings.MinRunes(1)
-		} | {
-			way!:    "token"
-			issuer!: or(issuers)
-			subjects!: [=~"^[A-Za-z0-9][-A-Za-z0-9:/@._+=|~]*[*]?$", ...]
-		} | {
-			way!: "cluster-token"
-		}
-	}]
-
-	// deny stay closed, whoever approved them. A field that is not there stands for
-	// any, and an entry with none closes every path to programs. The people of the
-	// project read the reason.
-	deny: [...{
-		project?: #DNSLabel
-		name?:    #DNSLabel
-		path?:    #Start
-		way?:     "github" | "standard-webhooks" | "token" | "cluster-token"
-		reason!:  strings.MinRunes(1) & strings.MaxRunes(300)
-	}]
-
-	// addresses are the only blocks that may call a path from outside the cluster, such
-	// as those of the webhooks of GitHub (https://api.github.com/meta). A caller has to
-	// be in each entry that picks the path. A call from inside the cluster has no such
-	// address, and only a pod of the project itself can make one.
-	addresses: [...{
-		project?: #DNSLabel
-		name?:    #DNSLabel
-		path?:    #Start
-		from!: [net.IPCIDR, ...net.IPCIDR]
-	}]
 }
 
 // #OutsideHosts are the lists of the hosts outside the cluster that the objects
@@ -389,12 +272,8 @@ import (
 //   - projects are the same for one project, added to those of the cluster.
 //     stillUses are hosts that the deny list names and that the project used
 //     before it did. They stay open for that project until it has moved.
-//   - watched are the projects whose pods can still call every host, on a cluster
-//     that holds the pods too (pins.capabilities.hosts), and watchedGateway is the
-//     same for Substrate's egress gateway. List the projects that exist when a
-//     cluster takes this rule, read what they call, allow what has to stay, and
-//     take each off the list. It ends empty (docs/outside-hosts.md, Hold a
-//     project).
+//   - holdPods closes every way out of the cluster for the pods of the projects too
+//     (OutsideHosts.network). An actor still calls the hosts that its Workload names.
 //
 // A * in deny stands for any characters of a name, dots too, and in allow for
 // characters of one label.
@@ -406,8 +285,7 @@ import (
 		deny: [...#DeniedHost]
 		stillUses: [...#HostName]
 	}
-	watched: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]
-	watchedGateway: bool | *false
+	holdPods: bool | *false
 }
 
 // #HostName is a host's name in lower case, with a dot in it and with no
@@ -420,67 +298,6 @@ import (
 #AllowedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])*[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.][a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
 
 #DeniedHost: strings.MaxRunes(253) & =~"^([-*a-z0-9]{1,63}[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
-
-// #ProjectAccess is who may call the projects of a cluster, and from which
-// addresses their names can be reached (#Cluster.projectAccess, clusters.cue;
-// docs/project-access.md). The lists of the cluster hold for every project, and
-// projects adds those of one. capabilities-access writes them as policies of the
-// mesh, so a cluster with a list pins its image (pins.capabilities.access).
-//
-//   - callers are apps of other projects. A denied one is refused whatever an
-//     owner of the called project allows. An allowed one may call one service.
-//   - addresses are blocks of the addresses of clients at the ingress Gateway. A
-//     project with an allow list is closed to every other address, and one with no
-//     list is open to all that can reach the Gateway.
-//   - widest is the widest block that an owner may allow in a policy of their own, as
-//     the least length of its prefix (components/ingress-gateway/access-rules.cue).
-#ProjectAccess: {
-	#AccessLists
-	widest: {
-		ipv4: int & >=1 & <=32 | *20
-		ipv6: int & >=1 & <=128 | *48
-	}
-	projects: [_#ProjectName]: {
-		#AccessLists
-		widest?: {
-			ipv4?: int & >=1 & <=32
-			ipv6?: int & >=1 & <=128
-		}
-	}
-}
-
-#AccessLists: {
-	callers: {
-		allow: [...#AllowedCaller]
-		deny: [...#DeniedCaller]
-	}
-	addresses: {
-		allow: [...#AddressBlock]
-		deny: [...#AddressBlock]
-	}
-}
-
-_#ProjectName: =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-_#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.][a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"
-
-// #AllowedCaller is one app and one service. The pods that name no ServiceAccount
-// share default, so it stands for no app.
-#AllowedCaller: {
-	project!:        _#ProjectName
-	serviceAccount!: _#AccountName & !="default"
-	service!:        _#ProjectName
-}
-
-// #DeniedCaller is every app of the project without a ServiceAccount, and is
-// refused at the whole called project without a service.
-#DeniedCaller: {
-	project!:        _#ProjectName
-	serviceAccount?: _#AccountName
-	service?:        _#ProjectName
-}
-
-// #AddressBlock is a block of IPv4 or IPv6 addresses, such as 192.0.2.0/24.
-#AddressBlock: net.IPCIDR & string
 
 // Sites and clusters are the platform's per-site and per-cluster data. A
 // component reads its cluster as Cluster (components/component.cue), so
@@ -703,11 +520,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	// components/outside-hosts.cue).
 	outsideHosts: #OutsideHosts
 
-	// projectAccess are the apps that may and may not call a project's services,
-	// and the addresses from which a project's names can be reached
-	// (docs/project-access.md).
-	projectAccess: #ProjectAccess
-
 	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
 	// the console, whose static sites' pages may keep data in the browser of
 	// the person who reads them, or "*" alone for every project
@@ -748,51 +560,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	// carry the admin label the pool selects, and the assets staged by hand
 	// (README.md, Substrate, The microVM class).
 	sandboxClasses: *["gvisor"] | ["gvisor", "microvm"]
-	// agents are the agents of the projects whose owners turned the capability
-	// agents on (Kagent.projects, components/kagent-projects.cue), on a cluster
-	// that pins kagent.liveNamespaces. Each such project has workers of its own, of
-	// one of the cluster's sandbox classes. count is how many, and so how many of
-	// its agents work at the same time; projects is another count, by project. A
-	// microvm worker reports its whole node as its capacity, so a count is a limit
-	// for the project and no reservation on the node. The workers of a claim with
-	// kagent: true are not here (Kagent.pools).
-	agents?: workers: {
-		sandboxClass: "gvisor" | "microvm"
-		sandboxClass: or(sandboxClasses)
-		count:        int & >=1 | *1
-		projects: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: int & >=1
-		if sandboxClass == "gvisor" && sizing.gvisorWorkerMemory != _|_ {
-			gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
-		}
-	}
-	// limits are how large an agent may be, in each project of the cluster
-	// (components/kagent/agents.cue): the characters of its instructions and of a
-	// description, and the entries of its list of tools. All of them go to the model
-	// at each step, and kagent's one controller holds them for every project. How many
-	// agents a project may have is in claimQuota. gitSources are the starts of the
-	// addresses of the Git repositories that skills and plugins may come from: what is
-	// there tells an agent what to do, so name only owners whom the platform team
-	// trusts. With none, a skill comes from an image alone, whose starts are a
-	// Workload's (capabilities.limits.workload). The host has to be open for the
-	// project too (outsideHosts).
-	agents?: limits: {
-		systemPrompt: int & >=1 | *32768
-		description:  int & >=1 | *1024
-		tools:        int & >=1 & <=50 | *20
-		gitSources: *[] | [...=~"^https://[a-z0-9][-.a-z0-9]*(:[0-9]+)?/([A-Za-z0-9][-_.A-Za-z0-9]*/)+$"]
-	}
-
-	// scheduledJobs.limits are what a project may ask for in a CronJob, on a
-	// cluster that offers scheduled-jobs (components/provides-labels/scheduled-jobs.cue): how many
-	// times in an hour one may start, the seconds that one run may take, and how
-	// many finished runs it keeps of each result. Each start makes a Job and a pod,
-	// which is work for the control plane, so the starts in an hour are the limit
-	// that protects the cluster. How many a project may have is in claimQuota.
-	scheduledJobs: limits: {
-		startsPerHour: int & >=1 & <=60 | *12
-		seconds:       int & >=60 | *21600
-		history:       int & >=1 | *3
-	}
 
 	if list.Contains(sandboxClasses, "microvm") {
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
@@ -819,28 +586,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_agentgateway: "\(name) names agentgateway, which serves the capability model-access: name capabilities too (clusters.cue)"
 	}
 
-	// A cluster that names caller-lookup sets its pin. The gateway asks it for the
-	// names of its callers, and the image is in the capabilities' organization
-	// (CallerLookup, components/caller-lookup.cue).
-	_callerLookup: "names caller-lookup with its pin, agentgateway and capabilities"
-	if list.Contains(components, "caller-lookup") && pins.callerLookup == _|_ {
-		_callerLookup: "\(name) names caller-lookup but sets no pins.callerLookup (pins/\(name).cue)"
-	}
-	if list.Contains(components, "caller-lookup") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
-		_callerLookup: "\(name) names caller-lookup but not \(C), which it needs (clusters.cue)"
-	}
-
-	// A cluster that names model-budgets sets its pin. It counts for the gateway, and
-	// its program's image is in the capabilities' organization (ModelBudgets,
-	// components/modelbudgets.cue).
-	_modelBudgets: "names model-budgets with its pin, agentgateway and capabilities"
-	if list.Contains(components, "model-budgets") && pins.modelBudgets == _|_ {
-		_modelBudgets: "\(name) names model-budgets but sets no pins.modelBudgets (pins/\(name).cue)"
-	}
-	if list.Contains(components, "model-budgets") for C in ["agentgateway", "capabilities"] if !list.Contains(components, C) {
-		_modelBudgets: "\(name) names model-budgets but not \(C), which it needs (clusters.cue)"
-	}
-
 	// A cluster that names coder sets the pin it runs, pins.coder
 	// (components/coder.cue), and names kro, which expands its workspaces:
 	// without it the component has no image, and a workspace no pod.
@@ -850,19 +595,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 	if list.Contains(components, "coder") && !list.Contains(components, "kro") {
 		_coderPinned: "\(name) names coder but not kro, which expands its workspaces (components/coder.cue)"
-	}
-
-	// A cluster names holos-agent, the ResourceGraphDefinition of the
-	// HolosAgent kind, only with kro, and sets its pin, pins.holosAgent
-	// (components/holos-agent.cue): KRO serves the kind and expands each
-	// instance, and the kro component admits the kind and its children where
-	// the cluster names holos-agent (HolosAgent.enabled).
-	_holosAgentPinned: "names holos-agent with its pin where it names kro"
-	if list.Contains(components, "holos-agent") && pins.holosAgent == _|_ {
-		_holosAgentPinned: "\(name) names holos-agent but sets no pins.holosAgent (pins/\(name).cue)"
-	}
-	if list.Contains(components, "holos-agent") && !list.Contains(components, "kro") {
-		_holosAgentPinned: "\(name) names holos-agent but not kro, which serves and expands the HolosAgent kind (components/holos-agent.cue)"
 	}
 
 	// A cluster that names console-project-root, the
@@ -993,88 +725,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	// closed to the others), and take each off the list. It ends empty.
 	watchedProjects: [...=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"] | *[]
 
-	// productionProjects are the projects claimed in the console that are
-	// production, by name, each with the repository, branch and path that it
-	// syncs from (docs/production.md). A claim in Git says it in its own file
-	// (#Project.production). false says that the project is not production,
-	// whatever its root says: that is how Git ends a mark that was set in the
-	// console.
-	productionProjects: [=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"]: false | (proj.#Production & {repository: string, ...})
-	_productionProjects: "marks projects, where it names production projects"
-	if len(productionProjects) > 0 && (len(projectRepositories) == 0 || [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0]) {
-		_productionProjects: "\(name) names productionProjects, and marks no project: it needs projectRepositories and the pin capabilities.projects (pins/\(name).cue)"
-	}
-
-	// stops.projects is what the platform team stopped on the cluster in Git, by the
-	// name of the project, whether Git or the console claimed it (Stops,
-	// components/stops.cue; docs/stops.md). Each entry stops one agent or app by its
-	// kind and name, or everything in the project with the kind Project and the
-	// project's own name. Nobody lifts it in the console: take the entry off this
-	// list. person is a name or a GitHub login, and no email, since this repository
-	// is read by many. The people of the project read all of it when they meet the
-	// stop.
-	stops: projects: [PROJECT=(=~"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]: [...{
-		kind!:   =~"^[A-Z][A-Za-z0-9]{0,62}$"
-		name!:   =~"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$"
-		person!: =~"^[^@[:cntrl:]]{1,100}$"
-		reason!: strings.MinRunes(1) & strings.MaxRunes(200) & !~"[[:cntrl:]]"
-		// time is when, in UTC, such as 2026-12-25T18:00:00Z.
-		time!: _UTC
-		if kind == "Project" {name: PROJECT}
-	}]
-
-	// imageCheck is what the cluster asks of the images that a pull request brings to a
-	// production project (Capabilities.signer, components/image-signer.cue;
-	// docs/production-images.md). It has an effect only where the pin
-	// capabilities.signer is set.
-	//
-	//   - app is the ID of the GitHub App that writes the status, a number that its page
-	//     shows. The rules of a branch have to ask for the status from this App alone.
-	//   - unknown says what a flaw does that has a fix and no severity: report names it in
-	//     the comment, and refuse stops the change. Most flaws of a program in Go or in
-	//     Python have none.
-	//   - others are the images of somebody else that every production project may run, by
-	//     the start of their names where they came from, such as
-	//     "docker.io/library/nginx". One that ends with a slash names all below it.
-	//   - contact is where a team asks for help.
-	imageCheck?: {
-		app!:    int & >0
-		unknown: *"report" | "refuse"
-		others: [...=~"^[a-z0-9][-.a-z0-9]*(:[0-9]+)?/[a-z0-9][-._/a-z0-9]*$"]
-		contact: string | *"the platform team"
-	}
-	_imageCheck: "pins the image signer with what it needs"
-	if [if pins.capabilities != _|_ {pins.capabilities.signer != _|_}, false][0] {
-		if imageCheck == _|_ {
-			_imageCheck: "\(name) pins capabilities.signer but sets no imageCheck (clusters.cue)"
-		}
-		if len(projectRepositories) == 0 || pins.capabilities.worker == _|_ || pins.capabilities.repositories == _|_ || pins.capabilities.projects == _|_ || !list.Contains(components, "clair") {
-			_imageCheck: "\(name) pins capabilities.signer, which needs clair, projectRepositories and the pins capabilities.worker, repositories and projects (clusters.cue, pins/\(name).cue)"
-		}
-	}
-
-	// projectRepositories are the GitHub repositories that the owners of a
-	// project may connect, so that Argo CD syncs the project's resources from
-	// them (ProjectRoot.git, components/console-project-root.cue;
-	// docs/project-git.md). * matches any characters but a slash, so
-	// https://github.com/acme/* is every repository of acme. A project gets none
-	// of them by this list: an owner connects each with a PreviewRepository, and
-	// somebody who administers it on GitHub agrees. Only its exact address
-	// reaches the project's AppProject, with a token that reads it alone, so it
-	// may be private. The program that does that has to be on the cluster
-	// (pins.capabilities.repositories). With none, the default, no owner may.
-	// What they hold is not the platform's: it is signed by nobody and
-	// attested by nobody, and the owners may write the same kinds with
-	// kubectl.
-	projectRepositories: [...=~"^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._*]+$"] | *[]
-	_projectRepositories: "names console-project-root, and connects repositories, where it names project repositories"
-	if len(projectRepositories) > 0 && !list.Contains(components, "console-project-root") {
-		_projectRepositories: "\(name) sets projectRepositories but does not name console-project-root, whose roots they are for (components/console-project-root.cue)"
-	}
-	if len(projectRepositories) > 0 && [if pins.capabilities != _|_ {pins.capabilities.repositories == _|_}, true][0] {
-		_projectRepositories: "\(name) sets projectRepositories but does not pin capabilities.repositories, the program that connects them to projects (pins/\(name).cue)"
-	}
-
 	// A cluster that names holos-broker, the platform broker
 	// (components/holos-broker.cue), sets its pin, pins.holosBroker, and
 	// names what the broker needs before it can do anything: kro and the
@@ -1157,127 +807,23 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_temporal: "\(name) sets temporal.instance to system but does not name temporal (clusters.cue)"
 	}
 
-	// The two instances for projects, test and production, are components of
-	// their own, temporal-test and temporal-production, beside temporal or
-	// without it (Temporals, components/temporal.cue). Each sets its own pin,
-	// with a server of 1.33.0 or later: the distro's build of that release is
-	// the first that knows more than one issuer of tokens, and an older one
-	// would refuse every worker and app.
-	_temporalProjects: "names each Temporal instance for projects with its pin"
-	for COMPONENT, PIN in {"temporal-test": "temporalTest", "temporal-production": "temporalProduction"} if list.Contains(components, COMPONENT) {
-		if pins[PIN] == _|_ {
-			_temporalProjects: "\(name) names \(COMPONENT) but sets no pins.\(PIN) (pins/\(name).cue)"
-		}
-		if pins[PIN] != _|_ {
-			let TV = [for V in strings.Split(strings.Split(pins[PIN].server, "-")[0], ".") {strconv.Atoi(V)}]
-			if TV[0] < 1 || (TV[0] == 1 && TV[1] < 33) {
-				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server), which knows one issuer of tokens: pin 1.33.0-holos.1 or later (pins/\(name).cue)"
-			}
-
-			// The schema Job runs the admin tools of version.
-			if strings.Split(pins[PIN].server, "-")[0] != pins[PIN].version {
-				_temporalProjects: "\(name) names \(COMPONENT) with the server \(pins[PIN].server) and the version \(pins[PIN].version), which must be one release (pins/\(name).cue)"
-			}
-		}
-		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
-			_temporalProjects: "\(name) names \(COMPONENT) but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
-		}
-	}
-
-	// The database of each of the two, by instance, on a cluster that names it.
-	//
-	//   - retentionDays is how far back it can be restored, on a cluster that
-	//     names barman-cloud, which backs it up (Backups,
-	//     components/backups.cue). Elsewhere it has no backup, which cue vet
-	//     refuses for production.
-	//   - generation is its number, and part of the name of every one but the
-	//     first. A restore makes the next one, from the backup of the one that
-	//     restore.generation says, as it was at restore.moment, a time in UTC
-	//     such as 2026-12-24T18:30:00Z, or as late as the backup goes where moment
-	//     is not set (README.md, Restoring a Temporal). Both of Temporal's
-	//     databases, default and visibility, are in it, so they come back to the
-	//     one moment. Keep restore after it: the database was made with it.
-	temporal: databases: {
-		test: #TemporalDatabase & {retentionDays: int | *7}
-		production: #TemporalDatabase & {retentionDays: int | *30}
-	}
-	#TemporalDatabase: {
-		// volumeSize can grow and not shrink.
-		volumeSize:    =~"^[1-9][0-9]*Gi$" | *"10Gi"
-		retentionDays: int & >=1
-		generation:    int & >=1 | *1
-		restore?: {
-			generation: int & >=1
-			moment?:    =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
-		}
-	}
-	for INSTANCE, D in temporal.databases {
-		if D.generation == 1 && D.restore != _|_ {
-			_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database into generation 1, the first: set generation to the next number (clusters.cue)"
-		}
-		if D.generation > 1 {
-			if D.restore == _|_ {
-				_temporalProjects: "\(name) sets Temporal's \(INSTANCE) database to generation \(D.generation) with no restore, which would start it empty (clusters.cue)"
-			}
-			if D.restore != _|_ {
-				if D.restore.generation >= D.generation {
-					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database, generation \(D.generation), from generation \(D.restore.generation), which is not an older one (clusters.cue)"
-				}
-				if !list.Contains(components, "barman-cloud") {
-					_temporalProjects: "\(name) restores Temporal's \(INSTANCE) database but does not name barman-cloud, which has its backup (clusters.cue)"
-				}
-			}
-		}
-	}
-	if list.Contains(components, "temporal-production") && !list.Contains(components, "barman-cloud") {
-		_temporalProjects: "\(name) names temporal-production but not barman-cloud, which backs up its database (clusters.cue)"
-	}
-
 	// A cluster that names barman-cloud sets its pin (components/barman-cloud).
 	_barmanCloud: "names barman-cloud with its pin"
 	if list.Contains(components, "barman-cloud") && pins.barmanCloud == _|_ {
 		_barmanCloud: "\(name) names barman-cloud but sets no pins.barmanCloud (pins/\(name).cue)"
 	}
 
-	// production is whether the cluster runs what must outlive it: its backups are
-	// then somewhere else (objectStorage, below). It is not the mark of a project
-	// (productionProjects). A development cluster may run a project that is marked.
-	production: bool | *false
-
-	// objectStorage is where the buckets of projects' data are, and where the
-	// backups of databases are (ObjectStorage, components/object-storage.cue). Each
-	// is data-store, the cluster's own store, on one that names that component, or
+	// objectStorage is where the buckets of projects' data are
+	// (ObjectStorage, components/object-storage.cue): data-store, the cluster's own store, on one that names that component, or
 	// an S3 or its like somewhere else.
 	//
-	//   - volumeSize is data-store's. It can grow and not shrink. A database that is
-	//     backed up each day for 30 days takes about 17 times its size in full
-	//     copies, and in the log about what is written to it and 60 MB a day when it
-	//     is idle (README.md, The store of projects' data). An alert goes out when
-	//     70% is used.
+	//   - volumeSize is data-store's. It can grow and not shrink. An alert goes out
+	//     when 70% is used.
 	//   - memory is data-store's limit.
 	objectStorage: {
 		volumeSize: =~"^[1-9][0-9]*Gi$" | *"100Gi"
 		memory:     #MemoryQuantity | *"2Gi"
 		buckets:    *"data-store" | #BucketEndpoint
-		backups:    *"data-store" | #BucketEndpoint
-	}
-
-	// databaseBackups is how the PostgreSQL servers of production projects are backed
-	// up (Capabilities.backups, components/project-backups.cue).
-	//
-	//   - retentionDays is how far back a server can be restored, and how long the
-	//     backups of one that is gone stay.
-	//   - versionDays is how long the store keeps what a project deleted, for the
-	//     platform team to bring back.
-	//   - night is when the daily full copies begin, in UTC: from an hour of the day,
-	//     spread over the hours.
-	databaseBackups: {
-		retentionDays: int & >=1 | *30
-		versionDays:   int & >=1 | *7
-		night: {
-			from:  int & >=0 & <=23 | *8
-			hours: int & >=1 & <=24 | *5
-		}
 	}
 
 	// #BucketEndpoint is an object store outside the cluster. The keys of each of
@@ -1289,19 +835,10 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		addressing: *"virtual" | "path"
 	}
 
-	_objectStorage: "names data-store with its pin, and somewhere for its backups"
+	_objectStorage: "names data-store with its pin"
 	if list.Contains(components, "data-store") && pins.dataStore == _|_ {
 		_objectStorage: "\(name) names data-store but sets no pins.dataStore (pins/\(name).cue)"
 	}
-	if !list.Contains(components, "data-store") && list.Contains(components, "barman-cloud") && (objectStorage.backups & string) != _|_ {
-		_objectStorage: "\(name) names barman-cloud, and has nowhere to keep a backup: name data-store or set objectStorage.backups (clusters.cue)"
-	}
-	if production && _ownBackups {
-		_objectStorage: "\(name) is a production cluster and keeps its backups in its own data-store, which is lost with it: set objectStorage.backups to a store somewhere else (clusters.cue)"
-	}
-
-	// _ownBackups is whether its backups are in the cluster itself.
-	_ownBackups: list.Contains(components, "data-store") && (objectStorage.backups & string) != _|_
 
 	// A cluster that names render-worker names temporal, whose namespace Job
 	// makes the worker's Temporal namespace, and sets pins.renderWorker
@@ -1366,56 +903,9 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
 	}
 
-	// A cluster that names opentelemetry-gateway names telemetry-reader, which
-	// writes the keys that it checks tokens with, and by that opentelemetry-collector,
-	// whose namespace and pin it uses (Monitoring.gateway, components/monitoring.cue).
-	_telemetryGateway: "names opentelemetry-gateway with telemetry-reader"
-	if list.Contains(components, "opentelemetry-gateway") && !list.Contains(components, "telemetry-reader") {
-		_telemetryGateway: "\(name) names opentelemetry-gateway but not telemetry-reader, whose keys it checks tokens with (clusters.cue)"
-	}
-
-	// A cluster that names prometheus-projects names kube-prometheus-stack, whose
-	// operator runs it, and telemetry-reader, by which a project reads it, and with
-	// that holos-api, whose Capability says who may write a monitor
-	// (Monitoring.projects, components/monitoring.cue).
-	_projectMetrics: "names prometheus-projects with kube-prometheus-stack and telemetry-reader"
-	if list.Contains(components, "prometheus-projects") for C in ["kube-prometheus-stack", "telemetry-reader"] if !list.Contains(components, C) {
-		_projectMetrics: "\(name) names prometheus-projects but not \(C), which it needs (clusters.cue)"
-	}
-
-	// A cluster names perses, the dashboards of the projects, together with its
-	// operator, and sets their pin. It reads the metrics of the projects through
-	// telemetry-reader, and the data sources and dashboards of each project come from
-	// the program that sets up the projects (Perses, components/perses.cue).
-	_perses: "names perses with perses-operator, prometheus-projects and their pins"
-	let DASHBOARDS = list.Contains(components, "perses")
-	if DASHBOARDS && !list.Contains(components, "perses-operator") {
-		_perses: "\(name) names perses but not perses-operator, which runs it (clusters.cue)"
-	}
+	_perses: "names perses-operator with its pin"
 	if list.Contains(components, "perses-operator") && pins.perses == _|_ {
 		_perses: "\(name) names perses-operator but sets no pins.perses (pins/\(name).cue)"
-	}
-	if DASHBOARDS && !list.Contains(components, "prometheus-projects") {
-		_perses: "\(name) names perses but not prometheus-projects, whose metrics it shows (clusters.cue)"
-	}
-	if DASHBOARDS && [if pins.capabilities != _|_ {pins.capabilities.projects == _|_}, true][0] {
-		_perses: "\(name) names perses but sets no pins.capabilities.projects, whose program makes the data sources of each project (pins/\(name).cue)"
-	}
-
-	// How many AlertmanagerConfigs a project may have. Only this cluster reads them.
-	if list.Contains(components, "prometheus-projects") {
-		claimQuota: {
-			default: "count/alertmanagerconfigs.monitoring.coreos.com": _ | *2
-			max: "count/alertmanagerconfigs.monitoring.coreos.com":     _ | *5
-		}
-	}
-
-	// How many dashboards a project may have. Only this cluster has the kind.
-	if DASHBOARDS {
-		claimQuota: {
-			default: "count/persesdashboards.perses.dev": _ | *20
-			max: "count/persesdashboards.perses.dev":     _ | *40
-		}
 	}
 
 	// A cluster that names clair runs Quay, whose images Clair scans, and sets the
@@ -1460,29 +950,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		}
 	}
 
-	// A cluster names telemetry-reader, by which a project reads its own telemetry,
-	// exactly where it offers it, and sets its pin (TelemetryReader,
-	// components/telemetry-reader.cue). The reader reads the stores' logs, holos-api
-	// holds the offer, and the image is in the capabilities' organization.
-	_telemetryReader: "names telemetry-reader exactly where it offers telemetry, with the logs, holos-api, capabilities and its pin"
-	let READS = list.Contains(components, "telemetry-reader")
-	if READS != (providers.holosAPI.capabilities["telemetry"] != _|_) {
-		_telemetryReader: "\(name) names telemetry-reader or offers telemetry (providers.holosAPI.capabilities) but not both (clusters.cue)"
-	}
-	if READS && pins.telemetryReader == _|_ {
-		_telemetryReader: "\(name) names telemetry-reader but sets no pins.telemetryReader (pins/\(name).cue)"
-	}
-	if READS for C in ["victoria-logs", "holos-api", "capabilities"] if !list.Contains(components, C) {
-		_telemetryReader: "\(name) names telemetry-reader but not \(C), which it needs (clusters.cue)"
-	}
-
-	// The capability refused-calls is a way to read the project's logs, and sends its
-	// reader to the capability access-rules (refused-calls.cue).
-	_refusedCalls: "offers refused-calls only beside telemetry and access-rules"
-	if providers.holosAPI.capabilities["refused-calls"] != _|_ for C in ["telemetry", "access-rules"] if providers.holosAPI.capabilities[C] == _|_ {
-		_refusedCalls: "\(name) offers refused-calls but not \(C), which it needs (providers.holosAPI.capabilities, clusters.cue)"
-	}
-
 	// monitoring is what the cluster's monitoring keeps, for how long, and where
 	// the platform's own alerts go (Monitoring, components/monitoring.cue).
 	// metrics and alerts have an effect only on a cluster that names
@@ -1506,19 +973,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	//     share the volume, so one that writes far too much shortens what is kept
 	//     of the others. It never drops the last two days, and stores nothing
 	//     when those alone fill the volume.
-	//   - projects is the Prometheus of the projects, on a cluster that names
-	//     prometheus-projects, with the settings of metrics. All projects share it.
-	//     An alert says when it holds more series than its memory is for
-	//     (Monitoring.projects.many). stopped are projects whose metrics are not
-	//     taken, scraped or sent, until the platform team takes them off the list:
-	//     for one that sends so many that the others' would be lost. Its rules stop
-	//     too, and what it wrote of its alerts.
-	//   - projects.alerts is the Alertmanager of the projects. volumeSize and memory
-	//     are as above. receivers are where a project may send its alerts
-	//     (docs/project-alerts.md): the kinds, and for each the hosts, such as
-	//     webhook: "hooks.example.com": {}. It can connect to these hosts and to no
-	//     others. With none, which is what a cluster starts with, no alert leaves the
-	//     cluster, and people see theirs on the project's dashboard.
 	monitoring: {
 		metrics: {
 			retentionDays: int & >=1 | *15
@@ -1526,23 +980,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			memory: {
 				request: #MemoryQuantity | *"2Gi"
 				limit:   #MemoryQuantity | *"4Gi"
-			}
-		}
-		projects: {
-			retentionDays: int & >=1 | *15
-			volumeSize:    =~"^[1-9][0-9]+Gi$" | *"10Gi"
-			memory: {
-				request: #MemoryQuantity | *"512Mi"
-				limit:   #MemoryQuantity | *"2Gi"
-			}
-			stopped: [...proj.#Name]
-			alerts: {
-				volumeSize: #MemoryQuantity | *"1Gi"
-				memory: {
-					request: #MemoryQuantity | *"64Mi"
-					limit:   #MemoryQuantity | *"512Mi"
-				}
-				receivers: #ProjectReceivers
 			}
 		}
 		alerts: {
@@ -1651,17 +1088,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		}
 		if MP == "agentgateway" if pins.capabilities.controller == _|_ || len(capabilities.limits.modelAccess.modelProviders) == 0 {
 			_capabilities: "\(name) sets the provider of model-access to agentgateway, which needs pins.capabilities.controller and a project in capabilities.models (clusters.cue, pins/\(name).cue)"
-		}
-
-		let TP = [if capabilities.offered.temporal != _|_ {capabilities.offered.temporal.provider}, "none"][0]
-		if (TP == "temporal") != (pins.capabilities.temporal != _|_) {
-			_capabilities: "\(name) sets the provider of temporal to temporal, or pins capabilities.temporal, but not both (clusters.cue, pins/\(name).cue)"
-		}
-		if (pins.capabilities.temporal != _|_) != (pins.capabilities.temporalWorkers != _|_) {
-			_capabilities: "\(name) pins capabilities.temporal, or capabilities.temporalWorkers, but not both (pins/\(name).cue)"
-		}
-		if TP == "temporal" if pins.capabilities.projects == _|_ || temporal.instance != "system" || !list.Contains(components, "temporal-test") || !list.Contains(components, "temporal-worker-controller") {
-			_capabilities: "\(name) sets the provider of temporal to temporal, which needs pins.capabilities.projects, the system Temporal instance, temporal-test and temporal-worker-controller (clusters.cue, pins/\(name).cue)"
 		}
 	}
 
@@ -2157,15 +1583,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			// (Substrate.workerPool).
 			gvisorWorkers: int & >=1 | *3
 		}
-		// waypoint is the size of a project's waypoint, the proxy in front of its
-		// Services where a rule needs one (Capabilities.access.waypoint): how many
-		// pods, each on its own node when there are two, and the memory at which one is
-		// stopped, Istio's own figure unless the cluster is small. Twice that memory is
-		// on top of each project's quota.
-		waypoint: {
-			replicas:    int & >=1 | *2
-			memoryLimit: proj.#MemoryQuantity | *"1Gi"
-		}
 		// gvisorWorkerCPU is the CPU limit of each worker of the platform's
 		// gVisor WorkerPool, and of every claim's copy of it
 		// (Substrate.workerPool). A worker reports its pod's limits as its
@@ -2260,57 +1677,24 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 			pods:              _ | *20
 			// Three databases of the largest size
 			// (capabilities.limits.database).
-			"requests.storage":                            _ | *"60Gi"
-			"count/clusters.postgresql.cnpg.io":           _ | *3
-			"count/bucketclaims.objectstorage.k8s.io":     _ | *5
-			"count/workloads.capabilities.holos.run":      _ | *10
-			"count/agents.api.kagent.dev":                 _ | *10
-			"count/servicemonitors.monitoring.coreos.com": _ | *5
-			"count/podmonitors.monitoring.coreos.com":     _ | *5
-			"count/prometheusrules.monitoring.coreos.com": _ | *5
-			// Only where the cluster offers it, since only there is a CronJob
-			// held to a few starts in an hour (scheduledJobs.limits).
-			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
-				"count/cronjobs.batch": _ | *5
-			}
+			"requests.storage":                        _ | *"60Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *3
+			"count/bucketclaims.objectstorage.k8s.io": _ | *5
+			"count/workloads.capabilities.holos.run":  _ | *10
 		}
 		// max is the cap on what a claim may ask for. A claim that asks
 		// for more fails the render (claimQuotas, collections.cue), so a
 		// claim's owner cannot raise their own figures past it in a pull
 		// request: the site's owners raise the cap.
 		max: proj.#QuotaFigures & {
-			"requests.cpu":                                _ | *"4"
-			"requests.memory":                             _ | *"8Gi"
-			"limits.memory":                               _ | *"16Gi"
-			pods:                                          _ | *50
-			"requests.storage":                            _ | *"200Gi"
-			"count/clusters.postgresql.cnpg.io":           _ | *10
-			"count/bucketclaims.objectstorage.k8s.io":     _ | *20
-			"count/workloads.capabilities.holos.run":      _ | *40
-			"count/agents.api.kagent.dev":                 _ | *40
-			"count/servicemonitors.monitoring.coreos.com": _ | *10
-			"count/podmonitors.monitoring.coreos.com":     _ | *10
-			"count/prometheusrules.monitoring.coreos.com": _ | *10
-			if providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
-				"count/cronjobs.batch": _ | *20
-			}
-		}
-		// restore is the room for one restore of a database, on top of each
-		// claim's figures: a restore makes a second Cluster beside the first, so
-		// a claim at its limit could not make one. The ResourceQuota is the
-		// figures and the room together, and says the room in its annotation
-		// holos.run/restore-room. The policies of the restore-room
-		// component keep it free: only a Cluster that recovers from a backup may
-		// use it (components/restore-room.cue). It is the largest database
-		// that a project may have (capabilities.limits.database), and a pod
-		// beside it for the job that brings the data back.
-		restore: proj.#Quota & {
-			"requests.cpu":                      _ | *"500m"
-			"requests.memory":                   _ | *"2Gi"
-			"limits.memory":                     _ | *"2Gi"
-			pods:                                _ | *2
-			"requests.storage":                  _ | *"20Gi"
-			"count/clusters.postgresql.cnpg.io": _ | *1
+			"requests.cpu":                            _ | *"4"
+			"requests.memory":                         _ | *"8Gi"
+			"limits.memory":                           _ | *"16Gi"
+			pods:                                      _ | *50
+			"requests.storage":                        _ | *"200Gi"
+			"count/clusters.postgresql.cnpg.io":       _ | *10
+			"count/bucketclaims.objectstorage.k8s.io": _ | *20
+			"count/workloads.capabilities.holos.run":  _ | *40
 		}
 		// containerDefaults are the LimitRange's defaults for a container
 		// that states no requests or no memory limit: request its default
@@ -2413,32 +1797,13 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	}
 }
 
-// #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota, and the
-// value of its annotation holos.run/restore-room: figures, with the room for
-// one restore on top (#Cluster.claimQuota.restore), and for the project's waypoint
-// (Capabilities.access.waypoint.room), each as the API server writes it back.
-// waypointRoom is the value of the annotation for the latter.
+// #QuotaHard is the spec.hard of a claim's or a project's ResourceQuota: figures, each
+// as the API server writes it back.
 #QuotaHard: {
 	figures: {...}
-	restore: {...}
-	waypoint: {...}
-	let Rooms = [restore, waypoint]
 	hard: {
-		for K, V in figures {
-			(K): (#QuotaCanonical & {figure: K, in: (#QuotaQuantity & {figure: K, in: V}).out + (#QuotaRoom & {figure: K, rooms: Rooms}).out}).out
-		}
+		for K, V in figures {(K): (#QuotaQuantity & {figure: K, in: V}).canonical}
 	}
-	let Text = {of: {...}, out: strings.Join([for K, V in of {"\(K)=\((#QuotaQuantity & {figure: K, in: V}).canonical)"}], ",")}
-	room: (Text & {of: restore}).out
-	waypointRoom: (Text & {of: waypoint}).out
-}
-
-// #QuotaRoom is how much of a figure rooms hold together, as #QuotaQuantity's out.
-#QuotaRoom: {
-	figure: string
-	rooms: [...{...}]
-	let F = figure
-	out: list.Sum([for R in rooms if R[F] != _|_ {(#QuotaQuantity & {figure: F, in: R[F]}).out}])
 }
 
 // #RaisedHard is the spec.hard of the ResourceQuota of a project claimed in the
@@ -2452,20 +1817,16 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 	limits: string
 	default: {...}
 	max: {...}
-	restore: {...}
-	waypoint: {...}
-	let Rooms = [restore, waypoint]
 	hard: {
 		for K, V in default {
 			let D = (#QuotaQuantity & {figure: K, in: V}).out
 			let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
-			let Room = (#QuotaRoom & {figure: K, rooms: Rooms}).out
 			let Text = [
 				if K == "requests.cpu" {"n % 1000 == 0 ? string(n / 1000) : string(n) + 'm'"},
 				if K == "pods" || strings.HasPrefix(K, "count/") {"string(n)"},
 				"n % 1024 == 0 ? string(n / 1024) + 'Gi' : string(n) + 'Mi'",
 			][0]
-			(K): "${[\(limits)[?'\(K)'].orValue(\(D))].map(n, (n < \(D) ? \(D) : n > \(M) ? \(M) : n) + \(Room)).map(n, \(Text))[0]}"
+			(K): "${[\(limits)[?'\(K)'].orValue(\(D))].map(n, (n < \(D) ? \(D) : n > \(M) ? \(M) : n)).map(n, \(Text))[0]}"
 		}
 	}
 }
@@ -2488,32 +1849,6 @@ _#AccountName: strings.MaxRunes(253) & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?([.
 		secret:    string | *"alertmanager-receiver"
 		key:       string | *"password"
 	}
-}
-
-// #ProjectReceivers are the hosts that a project's alerts may go to, by the kind of
-// receiver (#Cluster.monitoring.projects.alerts). A host outside the cluster is a name
-// in lower case, reached over TLS: on 443, or for email on 587 with STARTTLS, unless
-// port says otherwise.
-//
-// A webhook may be a Service of a project too, by the name
-// <service>.<project>.svc, over http, since the mesh encrypts it. port is then the
-// Service's, and pods are the labels of the pods behind it, which are what the
-// network opens.
-#ProjectReceivers: {
-	let Name = =~"^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?[.])+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
-	let Outside = Name & !~"[.](svc|local|internal)$"
-	let Port = int & >=1 & <=65535
-
-	webhook?: {
-		[Outside]: port: Port | *443
-		[=~"^[a-z]([-a-z0-9]*[a-z0-9])?[.][a-z0-9]([-a-z0-9]*[a-z0-9])?[.]svc$"]: {
-			port!: Port
-			pods!: {[string]: string}
-		}
-	}
-	slack?: [Outside]: port:     Port | *443
-	pagerduty?: [Outside]: port: Port | *443
-	email?: [Outside]: port:     Port | *587
 }
 
 // #MemoryQuantity is a memory request in binary units, as the platform
@@ -2598,9 +1933,7 @@ clusters: tidepool: {
 	// sample does, or any laptop cluster by its tier.
 	metadata: labels: "holos.run/tier": "laptop"
 	components: [
-		"provides-labels",
 		"outside-hosts",
-		"restore-room",
 		"substrate",
 		"substrate-shim",
 	]
@@ -2678,10 +2011,6 @@ clusters: tidepool: {
 			shimGateway:              1
 			gvisorWorkers:            1
 		}
-		waypoint: {
-			replicas:    1
-			memoryLimit: "256Mi"
-		}
 		memoryRequests: {
 			istiod:            "256Mi"
 			ztunnel:           "128Mi"
@@ -2692,9 +2021,8 @@ clusters: tidepool: {
 		}
 	}
 	// A claim's namespace may request the memory the gVisor spike set aside
-	// for a newcomer's first claim beside the platform, 256 MiB: 128 MiB for
-	// a waypoint's request and 128 MiB for its other pods, which
-	// TestTidepoolWorkerMemoryRequests allows for (holos/rendertest,
+	// for a newcomer's first claim beside the platform, 256 MiB,
+	// which TestTidepoolWorkerMemoryRequests allows for (holos/rendertest,
 	// claimPodsMiB). Its limit, 1 GiB, lets those pods use four times that,
 	// and the cap, 1536 MiB, is about what the worker has left of its 7 GiB
 	// once the platform runs (5.5 GiB used, README.md, One command), so a
@@ -2702,44 +2030,26 @@ clusters: tidepool: {
 	// 64 MiB with limits of 384 MiB, and 640 MiB while its workload rolls. A
 	// pod that states no requests gets 10m and 32 MiB, and is stopped at
 	// 256 MiB.
-	//
-	// Where the cluster gives the projects waypoints, what one asks for is on top
-	// of these figures (Capabilities.access.waypoint.room), and not a part of them.
 	claimQuota: {
 		default: {
-			"requests.cpu":                                "1"
-			"requests.memory":                             "256Mi"
-			"limits.memory":                               "1Gi"
-			pods:                                          10
-			"requests.storage":                            "10Gi"
-			"count/clusters.postgresql.cnpg.io":           1
-			"count/bucketclaims.objectstorage.k8s.io":     2
-			"count/workloads.capabilities.holos.run":      2
-			"count/agents.api.kagent.dev":                 2
-			"count/servicemonitors.monitoring.coreos.com": 2
-			"count/podmonitors.monitoring.coreos.com":     2
-			"count/prometheusrules.monitoring.coreos.com": 2
+			"requests.cpu":                            "1"
+			"requests.memory":                         "256Mi"
+			"limits.memory":                           "1Gi"
+			pods:                                      10
+			"requests.storage":                        "10Gi"
+			"count/clusters.postgresql.cnpg.io":       1
+			"count/bucketclaims.objectstorage.k8s.io": 2
+			"count/workloads.capabilities.holos.run":  2
 		}
 		max: {
-			"requests.cpu":                                "2"
-			"requests.memory":                             "512Mi"
-			"limits.memory":                               "1536Mi"
-			pods:                                          20
-			"requests.storage":                            "20Gi"
-			"count/clusters.postgresql.cnpg.io":           2
-			"count/bucketclaims.objectstorage.k8s.io":     5
-			"count/workloads.capabilities.holos.run":      4
-			"count/agents.api.kagent.dev":                 4
-			"count/servicemonitors.monitoring.coreos.com": 5
-			"count/podmonitors.monitoring.coreos.com":     5
-			"count/prometheusrules.monitoring.coreos.com": 5
-		}
-		// A small database, since the worker has no room for more.
-		restore: {
-			"requests.cpu":     "100m"
-			"requests.memory":  "128Mi"
-			"limits.memory":    "512Mi"
-			"requests.storage": "5Gi"
+			"requests.cpu":                            "2"
+			"requests.memory":                         "512Mi"
+			"limits.memory":                           "1536Mi"
+			pods:                                      20
+			"requests.storage":                        "20Gi"
+			"count/clusters.postgresql.cnpg.io":       2
+			"count/bucketclaims.objectstorage.k8s.io": 5
+			"count/workloads.capabilities.holos.run":  4
 		}
 		containerDefaults: {
 			request: {cpu: "10m", memory: "32Mi"}
@@ -2821,7 +2131,3 @@ clusters: estuary: {
 		user: "estuary"
 	}
 }
-
-// _UTC is a time that exists, in UTC and to the second. A reader refuses a whole
-// list with a date such as 2026-02-30.
-_UTC: time.Time & =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"

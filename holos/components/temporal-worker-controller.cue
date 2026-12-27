@@ -115,24 +115,6 @@ if Cluster.pins.temporalWorkerController != _|_ && Cluster.temporal.instance == 
 			group:     TemporalWorkerController.group
 			resource:  R
 			adminRole: "\(TemporalWorkerController.release)-\(TemporalWorkerController.namespace)-\(strings.ToLower(KIND))-editor-role"
-			// The webhook of a WorkerResourceTemplate asks whether its
-			// writer may create the object it embeds, and Argo CD may
-			// create any. A WorkerDeployment makes Deployments, which the
-			// owners make themselves.
-			git: KIND == "WorkerDeployment"
 		}
-	}
-}
-
-// With the capability temporal, a project's people write a WorkerDeployment,
-// whichever way the project was claimed. The rules of the kind
-// (components/temporal-worker-controller/projects.cue) hold its pod template, for
-// Argo CD too.
-if Capabilities.temporal.enabled {
-	Contracts: WorkerDeployment: {
-		group:     Capabilities.temporal.workers.kind.group
-		resource:  Capabilities.temporal.workers.kind.resource
-		adminRole: "capability-\(Capabilities.temporal.capability)-edit"
-		git:       true
 	}
 }

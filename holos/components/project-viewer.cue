@@ -10,8 +10,7 @@ package holos
 // view reads no Secret, and has no exec, attach, port-forward or proxy. It
 // takes in the read of each capability's kinds. It reads ConfigMaps, the
 // environment variables in a pod's spec, and the logs of pods and of
-// workloads that run. The lines that the cluster keeps, of an app that sleeps
-// or is gone, stay with the owners and editors (TelemetryReader.bindings).
+// workloads that run.
 //
 // TestProjectViewerRole holds each role that aggregates into view to reads, of
 // no Secret.

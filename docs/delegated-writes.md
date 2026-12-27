@@ -117,12 +117,9 @@ delete: only a new object and a change need it on.
 - The kinds are those that the list of a capability shows in the console
   (`PlatformAuthenticator.formChanges.deletes`,
   `holos/components/holos-authenticator.cue`). An owner alone deletes a contract
-  kind, such as a Postgres `Cluster`, a `TemporalNamespace` or a
-  `PreviewRepository`. A tool server is not there yet, since a project's people
-  have no right to write one.
+  kind, such as a `PreviewRepository`.
 - The console offers no delete of an object that Argo CD or another object makes
   again. It names the Git repository or the object to change.
-- In a project that is [production](production.md) the console offers none.
 
 This needs holos-broker 0.31.0 or later, and for a static site `deletes: true` in
 the pin of the Holos API.

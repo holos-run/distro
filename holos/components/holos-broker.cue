@@ -42,15 +42,10 @@ import (
 //   - on Namespaces, patch, which namespaceLabel holds to the one label key
 //     adoptLabel, and refuses on the namespaces the platform keeps, and to
 //     the annotations of what the owners of a project claimed in Git
-//     enabled and approved (ProjectRoot.enabledCapabilities,
-//     approvedHosts, approvedPaths and approvedAccess), of what is stopped in it (Stops) and of the shares of
-//     its model budget (ModelShares), on that project's namespace;
+//     enabled (ProjectRoot.enabledCapabilities), on that project's
+//     namespace;
 //   - on the ResourceQuotas of the platform's name, which each project has,
 //     read (limits);
-//   - the one Secret holos-agent-provisioning in each root's namespace,
-//     written by server-side apply, through seed, which each root binds
-//     there; no Secret right on the whole cluster. Brokers before 0.19.0
-//     seeded a project agent with it, and later ones do not use it;
 //   - in its own namespace, its provisioning Secret, read and deleted once
 //     it enrolled, its status ConfigMap and the ConfigMap of its
 //     placements (placements), read and patched; and the
@@ -58,8 +53,8 @@ import (
 //     console.
 //
 //   - in a released root's namespace, the list of the RoleBindings, and the
-//     delete of the people's, also the ones made by hand, and of the seeded
-//     agent (release);
+//     delete of the people's, also the ones made by hand (release), through
+//     seed, which each root binds there;
 //   - unless the platform opts out, the image of its own StatefulSet, for
 //     the emergency update (emergencyUpdate).
 //
@@ -154,23 +149,9 @@ HolosBroker: {
 		if gitProjects.enabled {
 			HOLOS_BROKER_GIT_PROJECTS_FILE: gitProjects.file
 		}
-		if hostLists.enabled {
-			HOLOS_BROKER_HOST_LISTS_FILE: hostLists.file
-		}
-		if pathLists.enabled {
-			HOLOS_BROKER_PATH_LISTS_FILE: pathLists.file
-		}
-		if accessApprovals.enabled {
-			HOLOS_BROKER_ACCESS_APPROVALS: "true"
-		}
 		if limits.enabled {
 			HOLOS_BROKER_LIMITS_FILE: limits.file
 		}
-		if Stops.enabled {
-			HOLOS_BROKER_STOPS_FILE: Stops.list.file
-			HOLOS_BROKER_STOP_KINDS: strings.Join(list.SortStrings([for K, _ in Stops.kinds {K}]), ",")
-		}
-		ModelShares.env
 		if deletes.enabled {
 			HOLOS_BROKER_DELETES_FILE:     deletes.file
 			HOLOS_BROKER_ARGOCD_NAMESPACE: ArgoCD.namespace
@@ -323,55 +304,12 @@ HolosBroker: {
 		}
 	}
 
-	// hostLists are the hosts outside the cluster that no owner of a project can
-	// approve (OutsideHosts.owners), which the broker, from 0.29.0, reads before
-	// it takes an owner's approval of a host (the Tools_And_Outside_Services
-	// planning project, the-cluster-holds-an-owners-approval). They are the
-	// patterns of the policy outside-hosts itself, so the two agree on each host.
-	// The render writes them to the ConfigMap name, which the broker's pod mounts
-	// as it does gitProjects.
-	hostLists: {
-		let V = strings.Split(version, ".")
-		enabled: strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 29
-		name:    "holos-broker-host-lists"
-		key:     "hosts.json"
-		dir:     "/etc/holos-broker/host-lists"
-		file:    "\(dir)/\(key)"
-		lists:   OutsideHosts.owners
-	}
-
-	// pathLists are the paths of the apps that no owner of a project can open to
-	// programs, and the issuers whose tokens a path may take
-	// (Capabilities.programPaths), which the broker, from 0.34.0, reads before it
-	// takes an owner's approval of a path (the Temporal_And_Events planning project,
-	// an-owner-opens-an-app-to-programs). The gate of the workloads reads the same
-	// lists. The render writes them to the ConfigMap name, as it does hostLists.
-	pathLists: {
-		let V = strings.Split(version, ".")
-		enabled: Capabilities.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 34)
-		name:    "holos-broker-path-lists"
-		key:     "paths.json"
-		dir:     "/etc/holos-broker/path-lists"
-		file:    "\(dir)/\(key)"
-		if enabled {
-			lists: Capabilities.programPaths
-		}
-	}
-
-	// accessApprovals is whether the broker, from 0.35.0, takes who a project's owners let
-	// in (ProjectRoot.approvedAccess): where capabilities-access runs, which writes the
-	// policies and says what came of each approval (Capabilities.access).
-	accessApprovals: {
-		let V = strings.Split(version, ".")
-		enabled: ProjectRoot.approvedAccess.enabled && (strconv.Atoi(V[0]) > 0 || strconv.Atoi(V[1]) >= 35)
-	}
-
 	// limits are the default of each limit of a project and the maximum that its
 	// owners may raise it to (Cluster.claimQuota), which the broker, from
 	// 0.30.0, reads before it takes an owner's raise (the Open_The_First_Set
 	// planning project, an-owner-raises-a-limit), and reports to the console
 	// with what each project uses. The render writes them to the ConfigMap
-	// name, as it does hostLists. role lets the broker read the ResourceQuotas
+	// name, as it does gitProjects. role lets the broker read the ResourceQuotas
 	// of the one name quota, which each project has.
 	limits: {
 		let V = strings.Split(version, ".")
@@ -390,9 +328,6 @@ HolosBroker: {
 					(K): {
 						default: (#QuotaQuantity & {figure: K, in: D}).canonical
 						maximum: (#QuotaQuantity & {figure: K, in: Q.max[K]}).canonical
-						// restore is all that is on top of a project's limit, the
-						// room for its waypoint too.
-						if Q.restore[K] != _|_ {restore: (#QuotaCanonical & {figure: K, in: (#QuotaRoom & {figure: K, rooms: [Q.restore, Capabilities.access.waypoint.room]}).out}).out}
 					}
 				}
 			}
@@ -403,7 +338,7 @@ HolosBroker: {
 	// person who asks for it in the console, one at a time, by name and as that
 	// person (PlatformAuthenticator.formChanges.deletes). The broker reports them
 	// to the console, which offers a delete for no other. The render writes them
-	// to the ConfigMap name, as it does hostLists, from the same list as the
+	// to the ConfigMap name, as it does gitProjects, from the same list as the
 	// rights of the authenticator's Backend, so the two agree. The broker has no
 	// right to delete one itself.
 	//
@@ -454,22 +389,13 @@ HolosBroker: {
 	role:    name
 	ownRole: name
 
-	// seed is the ClusterRole of the one Secret the broker writes in a
-	// root's namespace, the project agent's provisioning Secret
-	// (Platform_Broker_Agent interview Q6), by server-side apply: create and
-	// patch, on that name alone. It binds nobody here: each root binds it
+	// seed is the ClusterRole of what the broker may do in a root's namespace:
+	// list and delete its RoleBindings, at a release. It binds nobody here: each root binds it
 	// to the broker in its own namespace (ProjectRoot.names.seedBinding),
 	// and KRO holds bind on it by name (KRO.bindable). A ClusterRole, not a
 	// Role of the root's, since a RoleBinding KRO writes binds one of
 	// KRO.bindable alone (kro-child-guard).
-	seed: {
-		role:   "holos-broker-seed"
-		secret: "holos-agent-provisioning"
-		// status is the agent's status ConfigMap, which the broker reads to
-		// tell whether the agent enrolled, so it never seeds an enrolled
-		// agent again (HolosAgent.names.status).
-		status: HolosAgent.names.status
-	}
+	seed: role: "holos-broker-seed"
 
 	// emergencyUpdate is the reserved path outside GitOps, for a serious flaw
 	// in the broker alone (Platform_Broker_Agent interview Q2, Q10, Q15 and
@@ -528,8 +454,7 @@ HolosBroker: {
 	// project's release (Platform_Broker_Agent, release-and-the-hold) to
 	// what gives people access to a released root's namespace: the
 	// RoleBindings there (ProjectRoot.cut) and the writes impersonator's identity grant of the
-	// project (ProjectRoot.names). Its other delete, of the project agent,
-	// the seeding role holds by name.
+	// project (ProjectRoot.names).
 	release: "holos-broker-release-deletes"
 
 	// adoptGuard is the admission policy that lets the broker alone set,
@@ -542,8 +467,7 @@ HolosBroker: {
 	//
 	// choicesGuard is the admission policy that holds who sets, changes or
 	// takes away what a project's owners enabled on its namespace
-	// (ProjectRoot.enabledCapabilities), what is stopped in it (Stops), and the
-	// shares of its model budget (ModelShares): KRO on a root's, and the broker on one of a project claimed in Git. Whoever else could would enable a
+	// (ProjectRoot.enabledCapabilities): KRO on a root's, and the broker on one of a project claimed in Git. Whoever else could would enable a
 	// capability for a project, without its owners and without the platform
 	// owner's Capability in Git.
 	choicesGuard:   "holos-broker-enabled-capabilities"

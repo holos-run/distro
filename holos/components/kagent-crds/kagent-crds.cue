@@ -1,9 +1,6 @@
 package holos
 
-import (
-	"encoding/yaml"
-	"list"
-)
+import "encoding/yaml"
 
 // kagent-crds is kagent's CRDs, api.kagent.dev, from the holos-run fork's
 // kagent-crds chart (Kagent, kagent.cue), ahead of the kagent component,
@@ -21,7 +18,7 @@ holos: spec: tasks: (#HelmTasks & {
 	// object of its kind, every Agent and the Secret references they hold,
 	// so removing or renaming this component would otherwise delete
 	// people's agents.
-	patches: list.Concat([(#ProvidesPatches & {component: "kagent-crds"}).out, [{
+	patches: [{
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"
@@ -34,5 +31,5 @@ holos: spec: tasks: (#HelmTasks & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}]])
+	}]
 }).tasks

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "84e4f3a05760612876ac1e5af41a6c8b1f9cc07507a4e3af6de1b83548eb1742",
+  "tree": "514cd3ff18ecd97d4189a057be4c9ec363a68acee74f54e503f068b3b46d15f6",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -2054,7 +2054,7 @@
     {
       "path": "clusters/estuary/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
+        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
       },
       "component": "estuary:cloudnative-pg",
       "task": "estuary:cloudnative-pg:slice"
@@ -2294,7 +2294,7 @@
     {
       "path": "clusters/estuary/components/data-store/prometheusrule-data-store.yaml",
       "digest": {
-        "sha256": "a05908f5a194bd8def7809b9d618bed47c8f79cca5930020ab3dfd49309e29c1"
+        "sha256": "9ed8b1c46f72763542deb7ff78bd19ea0cf245aa36b5c5a2764a7cd0c735efac"
       },
       "component": "estuary:data-store",
       "task": "estuary:data-store:slice"
@@ -3294,7 +3294,7 @@
     {
       "path": "clusters/estuary/components/kagent-crds/customresourcedefinition-agents.api.kagent.dev.yaml",
       "digest": {
-        "sha256": "28b69e4d6366646c7271eb1d2e008ab048d9bbb6261d14775ebf058d66904ac0"
+        "sha256": "809bd88b8abcb18ff345c4cd76d7409c4cf39923a0eef26ea280aff750c8d843"
       },
       "component": "estuary:kagent-crds",
       "task": "estuary:kagent-crds:slice"
@@ -3855,22 +3855,6 @@
       "path": "clusters/estuary/components/kagent/serviceaccount-kagent-ui.yaml",
       "digest": {
         "sha256": "3216be743dc470b87f69a21f40a729df5b5a144089d680bcb324f71a96c7fe2b"
-      },
-      "component": "estuary:kagent",
-      "task": "estuary:kagent:slice"
-    },
-    {
-      "path": "clusters/estuary/components/kagent/validatingadmissionpolicy-kagent-harness-guard.yaml",
-      "digest": {
-        "sha256": "1ec97b4ecce9255cb1945817ee15c40d044b055ef71728bd826bc98dfe09f28e"
-      },
-      "component": "estuary:kagent",
-      "task": "estuary:kagent:slice"
-    },
-    {
-      "path": "clusters/estuary/components/kagent/validatingadmissionpolicybinding-kagent-harness-guard.yaml",
-      "digest": {
-        "sha256": "1c6fd65a69b43ea605c2b2a9e1eedd32a808da73cf04d31e5e3c2c5f1098323b"
       },
       "component": "estuary:kagent",
       "task": "estuary:kagent:slice"
@@ -6958,7 +6942,7 @@
     {
       "path": "clusters/estuary/components/project-tides/appproject-tides.yaml",
       "digest": {
-        "sha256": "671b8f22ea9054d3545acef64623c2f49957b5f3d810406f9c6be3b6f98ba4d6"
+        "sha256": "a87925df34b752a11d64920bb7b64b938bfd5fc3036bfd13ec74a11ed0b2ec46"
       },
       "component": "estuary:project-tides",
       "task": "estuary:project-tides:slice"
@@ -7246,7 +7230,7 @@
     {
       "path": "clusters/estuary/components/project-tides/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "3ed6c201914c94d7978e8d23cbe3d512f1ada9cd58c45cb089768d5e5d4e7130"
+        "sha256": "7ee883195624079b6ed2365295bf82f0538d2c72ecbd13666644910f4d61e112"
       },
       "component": "estuary:project-tides",
       "task": "estuary:project-tides:slice"
@@ -10158,7 +10142,7 @@
     {
       "path": "clusters/estuary/components/temporal-worker-controller-crds/customresourcedefinition-workerdeployments.temporal.io.yaml",
       "digest": {
-        "sha256": "92d97b7f493828a115dcbaebc224daffa75b9e97e34d14db862132ca38e3560f"
+        "sha256": "6d8976cf5ce9b5766dd4a8eeb23fc2ed9c01cb3f2ce638c63f3cebcb0c547a21"
       },
       "component": "estuary:temporal-worker-controller-crds",
       "task": "estuary:temporal-worker-controller-crds:slice"
@@ -11524,22 +11508,6 @@
       "task": "tidepool:argocd-apps:slice"
     },
     {
-      "path": "clusters/tidepool/components/argocd-apps/application-provides-labels.yaml",
-      "digest": {
-        "sha256": "8e6fd854fbd9bb134975ac094a438b925ab68a34b0aee9974c015c5d4c3177e7"
-      },
-      "component": "tidepool:argocd-apps",
-      "task": "tidepool:argocd-apps:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/argocd-apps/application-restore-room.yaml",
-      "digest": {
-        "sha256": "8f9ad9632c6d5a205c7c9f78f7926592552135e1b8e86057feb103ecdcea5ba9"
-      },
-      "component": "tidepool:argocd-apps",
-      "task": "tidepool:argocd-apps:slice"
-    },
-    {
       "path": "clusters/tidepool/components/argocd-apps/application-rustfs.yaml",
       "digest": {
         "sha256": "c59478f7643a0b863397051cef6d2c3f131fe5c8f8aef3227e5a3ec3981eabd4"
@@ -12726,7 +12694,7 @@
     {
       "path": "clusters/tidepool/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
       "digest": {
-        "sha256": "db8f163461d3ab94210873119962367684cc42358b7d2e2509aed63889a8ed42"
+        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
       },
       "component": "tidepool:cloudnative-pg",
       "task": "tidepool:cloudnative-pg:slice"
@@ -14414,7 +14382,7 @@
     {
       "path": "clusters/tidepool/components/outside-hosts/validatingadmissionpolicy-outside-hosts.yaml",
       "digest": {
-        "sha256": "c16204c206201b84aabf5078afec6f92a5215b7f887f96c16b593ffb1c4e9c5a"
+        "sha256": "c57b5fdd1392e38be10d9d75bd293edfe31704a1f4d0bc932a1c0f90925e2a06"
       },
       "component": "tidepool:outside-hosts",
       "task": "tidepool:outside-hosts:slice"
@@ -14582,7 +14550,7 @@
     {
       "path": "clusters/tidepool/components/project-sample/appproject-sample.yaml",
       "digest": {
-        "sha256": "2c95f02bd55c0ca0f8870c3fa6457f6b9b2d7dcb28d178020669be66eb7d64da"
+        "sha256": "0c85b82082207916d9e108d356c4c92931a2e29a4f0acb9e33ded9f22b4a4541"
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
@@ -14854,7 +14822,7 @@
     {
       "path": "clusters/tidepool/components/project-sample/resourcequota-platform-quota-ask-site-owners.yaml",
       "digest": {
-        "sha256": "d0f2f6b36ea37ae8c0313dec780195d6709a27b9ce41eeda0b1f80ca4e4c51da"
+        "sha256": "eceef6dcd4687b2757da7f946d2a1c474dc1ac25160875e4b7885d3e4248e1e5"
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
@@ -14898,118 +14866,6 @@
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/mutatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "e5be89a6435fee219d5183a103c3564fc82d095952144077f8ce7419299c7a26"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/mutatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "f144235e515a23f63346120f67d57728f6cac8aeb79a2a81958f1a5406a005e9"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicy-provides-labels-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "bb7415bcff6c30de63d8d527e89dc3c10635eab04d22feac1c9e8e0b3edbe174"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicy-provides-labels-other-kinds.yaml",
-      "digest": {
-        "sha256": "d5b85d77bfcf0c783f713561552c2f395fab3cbc130d7cf2c96e3af02b3ca24b"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicybinding-provides-labels-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "1bc262130520745af12adae9f9030926b12f3efcc60467215727283dd8e548a2"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/provides-labels/validatingadmissionpolicybinding-provides-labels-other-kinds.yaml",
-      "digest": {
-        "sha256": "c2e83cd0a07c7498e3f5e83f048879902bdb2435ebac4bf4e6315b1d7170e876"
-      },
-      "component": "tidepool:provides-labels",
-      "task": "tidepool:provides-labels:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "828df9cd1f3809c43879b32877c17043ff86ccea83a9325c9aba9d049f8e560b"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-jobs.yaml",
-      "digest": {
-        "sha256": "0748193607e76c604868ee509a934dd97d80823d975b663eee4f3371433e7254"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-persistentvolumeclaims.yaml",
-      "digest": {
-        "sha256": "e5396ce166f98948487a6b4ad6ad7e91b9ce2c11a371617dcb5af9b4d288c795"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicy-restore-room-pods.yaml",
-      "digest": {
-        "sha256": "7212f0fc1cec257d05c22d297bc3883a9d13b24d1c9563dfa1a0e5ed2fe1b569"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-clusters.postgresql.cnpg.io.yaml",
-      "digest": {
-        "sha256": "439b83bd7eb91ecc6e462afad0afc9073365df7f92008637226694567934666e"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-jobs.yaml",
-      "digest": {
-        "sha256": "d055eafc5080126503a09473eaef6bc4c25122ee377a87e38d42b58da21f795c"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-persistentvolumeclaims.yaml",
-      "digest": {
-        "sha256": "4cb986c010619c03c0b8085db8440289abc9d77753fb9ed72759c98cc50c110f"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/restore-room/validatingadmissionpolicybinding-restore-room-pods.yaml",
-      "digest": {
-        "sha256": "097b7f8495b693f7dc038043fd3bdfd9d74ffe84309e73aeec6c307060d55f6d"
-      },
-      "component": "tidepool:restore-room",
-      "task": "tidepool:restore-room:slice"
     },
     {
       "path": "clusters/tidepool/components/rustfs/configmap-rustfs-config.yaml",

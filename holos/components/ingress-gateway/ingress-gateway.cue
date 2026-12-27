@@ -559,18 +559,6 @@ holos: spec: tasks: (#ResourcesTasks & {
 		}
 	}
 
-	// The admission rule for the program that writes the rules on the address of
-	// the client here (project-access.cue).
-	resources: _ProjectAccess.resources
-
-	// What the waypoints of the projects share, and the admission rule for the same
-	// program when it makes one (waypoints.cue).
-	resources: _Waypoints.resources
-
-	// What an owner of a project may write in a policy of its own, and what keeps the
-	// platform's from its owners (access-rules.cue).
-	resources: _OwnerRules.resources
-
 	if PN.enabled {
 		resources: (#ScopedSecretStore & {
 			name:      "platform"

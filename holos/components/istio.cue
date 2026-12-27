@@ -18,7 +18,7 @@ Istio: {
 
 	// images are the ambient profile's distroless images on docker.io/istio,
 	// pinned by digest (the tag is kept for the reader). proxyv2 runs every
-	// gateway and waypoint istiod deploys, so it is pinned in istiod's values,
+	// gateway istiod deploys, so it is pinned in istiod's values,
 	// from which istiod renders their Deployments.
 	images: {for NAME, DIGEST in Pins.digests {(NAME): "docker.io/istio/\(NAME):\(version)-distroless@\(DIGEST)"}}
 
@@ -31,16 +31,15 @@ Istio: {
 		(V[1] == 32 && V[2] >= 1) || (V[1] == 31 && V[2] >= 5)
 }
 
-// RequestLog is the log of requests of the platform's gateways and of the
-// waypoints, one JSON object a line on the proxy's standard output, and what a
+// RequestLog is the log of requests of the platform's gateways, one JSON object a line on the proxy's standard output, and what a
 // refusal's answer says, so that a refused request can be found in the log.
 RequestLog: {
 	// name is the provider's in the mesh configuration (components/istiod). It
 	// logs nothing until a Telemetry names it.
 	name: "request-log"
 
-	// fields are the line's. caller is the mesh identity of who called, which a
-	// waypoint sees and a gateway, whose callers are outside the mesh, does not.
+	// fields are the line's. caller is the mesh identity of who called, which is empty for a
+	// caller outside the mesh.
 	// reason names the policy that refused. A refusal that no ALLOW matched has
 	// matched_policy[none]. The project whose name was called is not here, since
 	// Envoy cannot take it out of the host: the collector does
@@ -65,16 +64,6 @@ RequestLog: {
 		userAgent: "%REQ(USER-AGENT)%"
 	}
 
-	// direct is the provider of a waypoint's log for a caller that is not the ingress
-	// Gateway. The line is the same but for source, which is then the address that
-	// called, and not one that the caller wrote into X-Forwarded-For. Only the
-	// Gateway writes there what it saw.
-	direct: "\(name)-direct"
-	directFields: {
-		for K, V in fields if K != "source" {(K): V}
-		source: "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%"
-	}
-
 	// #Logging is a Telemetry's accessLogging. With refusals, it logs a request
 	// that a policy refused and no other: an AuthorizationPolicy's, a
 	// RequestAuthentication's or an external authorization server's. What the
@@ -89,19 +78,6 @@ RequestLog: {
 		}]
 	}
 	let Refused = strings.Join([for R in ["rbac_access_denied", "jwt_authn", "ext_authz"] {"response.code_details.startsWith('\(R)')"}], " || ")
-
-	// #WaypointLogging is the accessLogging of a waypoint's Telemetry: its refusals,
-	// each once. gateway is the mesh identity of the ingress Gateway, the one caller
-	// whose word for the client's address counts.
-	#WaypointLogging: {
-		gateway: string
-		let Peer = "filter_state['io.istio.peer_principal']"
-		let ByGateway = "'io.istio.peer_principal' in filter_state && \(Peer) == b'spiffe://\(gateway)'"
-		out: [
-			{providers: [{"name": name}], filter: expression: "(\(Refused)) && \(ByGateway)"},
-			{providers: [{"name": direct}], filter: expression: "(\(Refused)) && !(\(ByGateway))"},
-		]
-	}
 
 	// #Answer is the spec of the EnvoyFilter that puts the request's ID in every
 	// answer, as X-Request-Id, and in what a person or a program reads when the

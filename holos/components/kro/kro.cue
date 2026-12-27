@@ -136,37 +136,6 @@ _Resources: #Resources & {
 		]
 	}
 
-	// The HolosAgent kind (HolosAgent, components/holos-agent.cue), whose
-	// definition KRO generates the CRD of. KRO holds no access to a kind it
-	// generates in the chart's aggregation mode, so this role gives it what
-	// it does to an instance: it watches the instances and writes their
-	// status, and stamps its labels and finalizer.
-	if HolosAgent.enabled {
-		let A = HolosAgent
-		ClusterRole: "\(K.release):\(A.definition)": {
-			metadata: labels: (K.aggregateLabel): "true"
-			rules: [{
-				apiGroups: [A.group]
-				resources: [A.plural, "\(A.plural)/status"]
-				verbs: ["get", "list", "watch", "update", "patch"]
-			}]
-		}
-
-		// A claim's owners install the agent: a role that aggregates into
-		// admin alone, so its owners, and no editor or viewer, create,
-		// read, change and delete a HolosAgent in their own namespace,
-		// where admin is bound, and in no other. It grants no status, which
-		// KRO writes.
-		ClusterRole: (A.adminRole): {
-			metadata: labels: "rbac.authorization.k8s.io/aggregate-to-admin": "true"
-			rules: [{
-				apiGroups: [A.group]
-				resources: [A.plural]
-				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-			}]
-		}
-	}
-
 	// The ProjectRoot kind (ProjectRoot, components/console-project-root.cue), whose
 	// definition KRO generates the CRD of: KRO watches the roots and writes
 	// their status, and stamps its labels and finalizer. No role aggregates
@@ -271,7 +240,7 @@ _Resources: #Resources & {
 			// (HolosBroker.adoptLabel, which the broker alone sets, on a
 			// namespace a person made that proves it is theirs): the
 			// Namespace itself, by the ProjectRoot of its name; and in it,
-			// a child of that root, or of the namespace's HolosAgent. An
+			// a child of that root. An
 			// object on the whole cluster, or in a platform namespace, is
 			// never taken over. What a child may be, the validations below
 			// hold as for one KRO makes.
@@ -285,11 +254,10 @@ _Resources: #Resources & {
 					out:   "\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(group)'"
 				}
 				let OfRoot = "(\((Is & {kind: PR.kind, group: PR.group}).out) && \(L)[?'\(K.instanceNameLabel)'].orValue('') == request.namespace)"
-				let OfAgent = "(\((Is & {kind: HolosAgent.kind, group: HolosAgent.group}).out) && \(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == request.namespace)"
 				name: "adopts"
 				expression: "request.operation == 'UPDATE' && variables.oldApplyset == '' && (" + strings.Join([
 					"(request.resource.group == '' && request.resource.resource == 'namespaces' && \((Is & {kind: PR.kind, group: PR.group}).out) && \(L)[?'\(K.instanceNameLabel)'].orValue('') == request.name && oldObject.metadata.?labels[?'\(A)'].orValue('') == request.name)",
-					"(variables.namespaced && namespaceObject.metadata.?labels[?'\(A)'].orValue('') == request.namespace && (\(OfRoot) || \(OfAgent)))",
+					"(variables.namespaced && namespaceObject.metadata.?labels[?'\(A)'].orValue('') == request.namespace && \(OfRoot))",
 				], " || ") + ")"
 			},
 		]
@@ -351,30 +319,6 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only the children of \#(Owners)\#([if len(O.owners) > 1 {","}, ""][0]) may be of this kind'"#
 				reason:            "Forbidden"
 			},
-			// A HolosAgent's children are exactly what its definition
-			// writes (HolosAgent, components/holos-agent.cue): its
-			// ServiceAccount, StatefulSet and NetworkPolicy, which the
-			// validations above hold to their name; its RoleBinding of that
-			// name, which binds admin to the agent's ServiceAccount in the
-			// instance's namespace alone; and its status ConfigMap; each in the
-			// instance's own namespace, never a platform namespace. No other
-			// kind, and no other name.
-			if HolosAgent.enabled {
-				let A = HolosAgent
-				let Labels = "(request.operation == 'DELETE' ? oldObject : object).metadata.?labels"
-				let Res = {
-					group:    string
-					resource: string
-					out:      "(request.resource.group == '\(group)' && request.resource.resource == '\(resource)')"
-				}
-				expression: "!(\(Labels)[?'\(K.instanceKindLabel)'].orValue('') == '\(A.kind)' && \(Labels)[?'\(K.instanceGroupLabel)'].orValue('') == '\(A.group)') || (has(request.namespace) && request.namespace != '' && request.namespace == \(Labels)[?'\(K.instanceNamespaceLabel)'].orValue('')) && (" + strings.Join([
-					"((\((Res & {group: "", resource: "serviceaccounts"}).out) || \((Res & {group: "apps", resource: "statefulsets"}).out) || \((Res & {group: "networking.k8s.io", resource: "networkpolicies"}).out)) && request.name == '\(A.names.agent)')",
-					"(\((Res & {group: "", resource: "configmaps"}).out) && request.name == '\(A.names.status)')",
-					"(\((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == '\(A.names.agent)' && (request.operation == 'DELETE' || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'admin' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == '\(A.names.agent)' && object.subjects[0].?namespace.orValue('') == request.namespace)))",
-				], " || ") + ")"
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(A.kind) are its ServiceAccount, StatefulSet and NetworkPolicy \#(A.names.agent), its RoleBinding \#(A.names.agent) of the ClusterRole admin to that ServiceAccount in its own namespace alone, and its ConfigMap \#(A.names.status), each in the namespace of the instance'"#
-				reason:            "Forbidden"
-			},
 			// A ProjectRoot's children are the kinds and names its definition
 			// writes (ProjectRoot, components/console-project-root.cue), each
 			// named for the root, a cluster-scoped instance, with the fields
@@ -406,9 +350,8 @@ _Resources: #Resources & {
 			//     a claim's names;
 			//   - in that namespace, the AuthorizationPolicy of its databases'
 			//     callers (ProjectCallers.databases), and the one that closes it
-			//     to every other namespace but the Prometheus and the
-			//     Alertmanager of the projects (ProjectCallers.others), as
-			//     the definition renders them;
+			//     to every other namespace (ProjectCallers.others), as the
+			//     definition renders them;
 			//   - the GroupGrant project-<name> in the authenticator's
 			//     namespace, of the owner and editor groups, and the viewer
 			//     group where ProjectViewer is on, alone, for
@@ -426,12 +369,6 @@ _Resources: #Resources & {
 			//     impersonate:user-info in authentication.k8s.io, on users,
 			//     each named oidc:<email>, on the owner group alone, or on the
 			//     userextras of the delegated writes;
-			//   - the AppProject project-<name> in Argo CD's namespace, which
-			//     allows Applications of the root's namespace, that namespace
-			//     as the destination and the kinds marked for git alone
-			//     (ProjectRoot.git), and no cluster-scoped kind. KRO writes no
-			//     repository in it, and leaves the ones that are there as they
-			//     are, or takes them all out;
 			//   - on a cluster with static sites (ProjectRoot.sites), the
 			//     Atespace of its name, whose one owner is the project's own
 			//     account and one editor the server of the sites
@@ -473,7 +410,6 @@ _Resources: #Resources & {
 				let Write = "request.operation != 'DELETE'"
 				let Extras = json.Marshal([for X in DelegatedWrites.extras {"userextras/\(X)"}])
 				let Callers = json.Marshal([[ProjectCallers.operator.principal], [ProjectCallers.egress.principal]])
-				let Watchers = json.Marshal([[ProjectCallers.metrics.principal], [ProjectCallers.alerts.principal]])
 				let Atespace = PlatformController.atespaces
 				let Site = HolosAPI.staticSites.#Project & {name: "' + \(N) + '"}
 				let CEL = {
@@ -508,27 +444,20 @@ _Resources: #Resources & {
 						let Holds = [if HolosAPI.enabled {"(!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '\(B.clusterRole)' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(Of)'))"}, "!(\(Write))"][0]
 						"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: B.name}).out) && \(Holds))"
 					},
-					// The same for the project's telemetry. A cluster that no longer has
-					// the reader may only delete them.
-					for ROLE, B in TelemetryReader.bindings {
-						let Of = PlatformAuthenticator.oidcNames.group + (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: ROLE}).claim
-						let Holds = [if TelemetryReader.enabled {"(!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '\(B.clusterRole)' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(Of)'))"}, "!(\(Write))"][0]
-						"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: B.name}).out) && \(Holds))"
-					},
+					// KRO may only delete the RoleBindings that older definitions
+					// rendered (ProjectRoot.retired).
+					for B in PR.retired.bindings {"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: B}).out) && !(\(Write)))"},
 					"(variables.ns == '\(PlatformAuthenticator.namespace)' && \((Res & {group: "authenticator.holos.run", resource: "groupgrants"}).out) && request.name == \((Named & {in: PR.names.groupGrant}).out) && (!(\(Write)) || (object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.delegatedWrites.writes.backend)' && object.spec.?groups.orValue([]) == ['\(Subject)'])))",
 					"(variables.ns == '\(Instance.namespace)' && \((Res & {group: "security.holos.run", resource: "referencegrants"}).out) && request.name == \((Named & {in: PR.names.referenceGrant}).out) && (!(\(Write)) || (size(object.spec.?from.orValue([])) == 2 && ['Group', 'GroupMembership'].all(k, object.spec.from.exists(f, f.?group.orValue('') == 'keycloak.holos.run' && f.?kind.orValue('') == k && f.?namespace.orValue('') == \(N))) && size(object.spec.?to.orValue([])) == 1 && object.spec.to[0].?group.orValue('') == 'keycloak.holos.run' && object.spec.to[0].?kind.orValue('') == 'Instance' && object.spec.to[0].?name.orValue('') == '\(Instance.name)')))",
 					"(\(InRoot) && \((Res & {group: "", resource: "resourcequotas"}).out) && request.name == '\(PR.names.quota)')",
 					"(\(InRoot) && \((Res & {group: "", resource: "limitranges"}).out) && request.name == '\(PR.names.limitRange)')",
 					"(\(InRoot) && \((Res & {group: "security.istio.io", resource: "authorizationpolicies"}).out) && request.name == '\(PR.names.databaseCallers)' && (!(\(Write)) || (object.spec.?action.orValue('') == 'ALLOW' && object.spec.?selector.?matchLabels.orValue({}) == {'cnpg.io/podRole': 'instance'} && object.spec.?rules.orValue([]).all(r, size(r.?from.orValue([])) == 1 && r.from.all(f, f.?source.?namespaces.orValue([]) == [\(N)] || f.?source.?principals.orValue([]) in \(Callers))))))",
-					// The rules of the Prometheus and of the Alertmanager of the projects
-					// may be missing: this policy syncs before the definition that
-					// renders them, and the Alertmanager's is only there while the
-					// cluster lists a Service of a project for the alerts.
-					"(\(InRoot) && \((Res & {group: "security.istio.io", resource: "authorizationpolicies"}).out) && request.name == '\(PR.names.otherProjects)' && (!(\(Write)) || (object.spec.?action.orValue('') == 'ALLOW' && ['selector', 'targetRef', 'targetRefs', 'provider'].all(f, !(f in object.spec)) && size(object.spec.?rules.orValue([])) <= \([if ProjectCallers.metrics.enabled {3}, 2][0]) && object.spec.?rules.orValue([]).all(r, size(r.?from.orValue([])) == 1 && (r.from[0].?source.?namespaces.orValue([]) == [\(N)]\([if ProjectCallers.metrics.enabled {" || r.from[0].?source.?principals.orValue([]) in \(Watchers)"}, ""][0]))) && object.spec.?rules.orValue([]).exists(r, r.from[0].?source.?namespaces.orValue([]) == [\(N)]))))",
+					"(\(InRoot) && \((Res & {group: "security.istio.io", resource: "authorizationpolicies"}).out) && request.name == '\(PR.names.otherProjects)' && (!(\(Write)) || (object.spec.?action.orValue('') == 'ALLOW' && ['selector', 'targetRef', 'targetRefs', 'provider'].all(f, !(f in object.spec)) && size(object.spec.?rules.orValue([])) <= 1 && object.spec.?rules.orValue([]).all(r, size(r.?from.orValue([])) == 1 && (r.from[0].?source.?namespaces.orValue([]) == [\(N)])) && object.spec.?rules.orValue([]).exists(r, r.from[0].?source.?namespaces.orValue([]) == [\(N)]))))",
 					"(variables.ns == '\(PlatformAuthenticator.namespace)' && \((Res & {group: "authenticator.holos.run", resource: "groupgrants"}).out) && request.name == \((Named & {in: PR.names.kubectlGroupGrant}).out) && (!(\(Write)) || (object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)' && size(object.spec.?groups.orValue([])) > 0 && object.spec.groups.all(g, g in \(Subjects)))))",
 					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.kubectlIdentity}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''] && r.?verbs.orValue([]) == ['impersonate'] && !has(r.nonResourceURLs) && ((r.?resources.orValue([]) == ['users'] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)') && n.substring(\(len(PlatformAuthenticator.usernamePrefix))).matches('\(PR.emailPattern)'))) || (r.?resources.orValue([]) == ['groups'] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(g, g in \(Subjects))))))))",
 					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.identityRole}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == ['authentication.k8s.io'] && r.?verbs.orValue([]) == ['impersonate:user-info'] && !has(r.nonResourceURLs) && size(r.?resources.orValue([])) > 0 && r.resources.all(x, x in ['users', 'groups'] + \(Extras)) && (!('users' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)')))) && (!('groups' in r.resources) || r.?resourceNames.orValue([]) == ['\(Subject)'])))))",
-					"(variables.ns == '\(ArgoCD.namespace)' && \((Res & {group: "argoproj.io", resource: "appprojects"}).out) && request.name == \((Named & {in: PR.names.appProject}).out) && (!(\(Write)) || ((size(object.spec.?sourceRepos.orValue([])) == 0 || (request.operation == 'UPDATE' && object.spec.sourceRepos == oldObject.spec.?sourceRepos.orValue([]))) && object.spec.?sourceNamespaces.orValue([]) == [\(N)] && object.spec.?destinations.orValue([]).map(d, d.?server.orValue('') + ' ' + d.?name.orValue('') + ' ' + d.?namespace.orValue('')) == ['https://kubernetes.default.svc  ' + \(N)] && size(object.spec.?clusterResourceWhitelist.orValue([])) == 0 && object.spec.?namespaceResourceWhitelist.orValue([]).map(k, k.group + '/' + k.kind) == \(json.Marshal([for W in PR.git.whitelist {"\(W.group)/\(W.kind)"}])) && ['roles', 'destinationServiceAccounts'].all(f, !(f in object.spec)))))",
+					// The same for the AppProject.
+					"(variables.ns == '\(ArgoCD.namespace)' && \((Res & {group: "argoproj.io", resource: "appprojects"}).out) && request.name == \((Named & {in: PR.retired.appProject}).out) && !(\(Write)))",
 					if PR.sites.enabled for X in [
 						"(variables.ns == '\(Atespace.namespace)' && \((Res & {group: "substrate.holos.run", resource: "atespaces"}).out) && request.name == \(N) && (!(\(Write)) || (object.spec.?owners.orValue([]) == \((CEL & {in: PR.sites.owners}).out) && object.spec.?editors.orValue([]) == \((CEL & {in: PR.sites.editors}).out) && !object.spec.?adopt.orValue(false))))",
 						"(variables.ns == '\(IngressGateway.namespace)' && \((Res & {group: "cert-manager.io", resource: "certificates"}).out) && request.name == '\(Site.resource)' && (!(\(Write)) || (object.spec.?dnsNames.orValue([]) == ['\(Site.hostname)'] && object.spec.?secretName.orValue('') == '\(Site.certificate.secretName)' && object.spec.?issuerRef.?kind.orValue('') == '\(Site.certificate.issuerRef.kind)' && object.spec.?issuerRef.?name.orValue('') == '\(Site.certificate.issuerRef.name)' && !object.spec.?isCA.orValue(false) && ['commonName', 'literalSubject', 'ipAddresses', 'uris', 'emailAddresses', 'otherNames', 'secretTemplate'].all(f, !(f in object.spec)))))",
@@ -545,7 +474,7 @@ _Resources: #Resources & {
 						{ns: HolosAPI.staticSites.by.namespace, res: {group: "gateway.networking.k8s.io", resource: "httproutes"}, name: "'\(Site.route.name)'"},
 					] {"(variables.ns == '\(X.ns)' && \((Res & X.res).out) && request.name == \(X.name) && !(\(Write)))"},
 				], " || ") + "))"
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace the Group and the GroupMembership of its owner, editor and viewer groups, of the realm\'s Instance, its RoleBinding of admin to the owner group alone, its RoleBinding of \#(PR.editorRole) to the editor group alone,\#([if ProjectViewer.enabled {" its RoleBinding of \(ProjectViewer.role) to the viewer group alone,"}, ""][0]) its RoleBinding of \#(DelegatedWrites.roles.writesContracts) to the writes impersonator alone\#([if HolosBroker.enabled {", its RoleBinding of \(HolosBroker.seed.role) to the platform broker alone"}, ""][0])\#([if HolosAPI.enabled {", its RoleBindings of the roles of the Holos API to its own groups"}, ""][0])\#([if TelemetryReader.enabled {", its RoleBindings of the roles of the telemetry of projects to its own groups"}, ""][0]) and its ConfigMap \#(PR.configMap); its GroupGrant in \#(PlatformAuthenticator.namespace) of its owner group alone for the Backend \#(PlatformAuthenticator.delegatedWrites.writes.backend); its ResourceQuota \#(PR.names.quota) and LimitRange \#(PR.names.limitRange) there; its AuthorizationPolicy \#(PR.names.databaseCallers) there, of the platform\'s callers alone, and \#(PR.names.otherProjects) there, of its own namespace\#([if ProjectCallers.metrics.enabled {" and the Prometheus and the Alertmanager of the projects"}, ""][0]) alone; its GroupGrant project-<name> in \#(PlatformAuthenticator.namespace) of its owner and editor groups\#([if ProjectViewer.enabled {", and its viewer group,"}, ""][0]) alone for the Backend \#(PlatformAuthenticator.backend); its kubectl identity ClusterRole of impersonate alone on its owners and editors and their groups; its ReferenceGrant in \#(PlatformController.instance.namespace) from those two kinds there to the realm\'s Instance; and its identity ClusterRole of impersonate:user-info alone on its owners, its owner group and the delegated writes\' userextras; its AppProject project-<name> in \#(ArgoCD.namespace), of its own namespace and the kinds marked for git alone, with no repository that KRO adds\#([if PR.sites.enabled {"; its Atespace in \(Atespace.namespace), which \(HolosAPI.staticSites.by.namespace) alone edits; and its part of the zone \(HolosAPI.staticSites.zone.domain), a Certificate and a ListenerSet in \(IngressGateway.namespace) and an HTTPRoute in \(HolosAPI.staticSites.by.namespace)"}, ""][0]), each named for the root, and each already the root\'s if it exists'"#
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace the Group and the GroupMembership of its owner, editor and viewer groups, of the realm\'s Instance, its RoleBinding of admin to the owner group alone, its RoleBinding of \#(PR.editorRole) to the editor group alone,\#([if ProjectViewer.enabled {" its RoleBinding of \(ProjectViewer.role) to the viewer group alone,"}, ""][0]) its RoleBinding of \#(DelegatedWrites.roles.writesContracts) to the writes impersonator alone\#([if HolosBroker.enabled {", its RoleBinding of \(HolosBroker.seed.role) to the platform broker alone"}, ""][0])\#([if HolosAPI.enabled {", its RoleBindings of the roles of the Holos API to its own groups"}, ""][0]) and its ConfigMap \#(PR.configMap); its GroupGrant in \#(PlatformAuthenticator.namespace) of its owner group alone for the Backend \#(PlatformAuthenticator.delegatedWrites.writes.backend); its ResourceQuota \#(PR.names.quota) and LimitRange \#(PR.names.limitRange) there; its AuthorizationPolicy \#(PR.names.databaseCallers) there, of the platform\'s callers alone, and \#(PR.names.otherProjects) there, of its own namespace alone; its GroupGrant project-<name> in \#(PlatformAuthenticator.namespace) of its owner and editor groups\#([if ProjectViewer.enabled {", and its viewer group,"}, ""][0]) alone for the Backend \#(PlatformAuthenticator.backend); its kubectl identity ClusterRole of impersonate alone on its owners and editors and their groups; its ReferenceGrant in \#(PlatformController.instance.namespace) from those two kinds there to the realm\'s Instance; and its identity ClusterRole of impersonate:user-info alone on its owners, its owner group and the delegated writes\' userextras\#([if PR.sites.enabled {"; its Atespace in \(Atespace.namespace), which \(HolosAPI.staticSites.by.namespace) alone edits; and its part of the zone \(HolosAPI.staticSites.zone.domain), a Certificate and a ListenerSet in \(IngressGateway.namespace) and an HTTPRoute in \(HolosAPI.staticSites.by.namespace)"}, ""][0]), each named for the root, and each already the root\'s if it exists'"#
 				reason:            "Forbidden"
 			},
 			// Only a ProjectRoot's own Namespace carries the label
@@ -585,11 +514,11 @@ _Resources: #Resources & {
 				expression: strings.Join([
 					"request.operation == 'DELETE'",
 					"(request.resource.resource == 'clusterroles' && (!\(L)[?'\(D.identityLabel)'].hasValue() || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.identityRole, "%s", "' + \(N) + '", -1))')) && (!\(L)[?'\(PR.kubectl.label)'].hasValue() || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.kubectlIdentity, "%s", "' + \(N) + '", -1))')))",
-					"(request.resource.resource == 'rolebindings' && (object.roleRef.name != '\(D.roles.writesContracts)' || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.writesBinding, "%s", "' + \(N) + '", -1))'))\([if HolosBroker.enabled {" && (object.roleRef.name != '\(HolosBroker.seed.role)' || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.seedBinding, "%s", "' + \(N) + '", -1))'))"}, ""][0])\([if HolosAPI.enabled {" && (!(object.roleRef.name in \(json.Marshal([for _, B in PR.apiBindings {B.clusterRole}]))) || \(IsRoot))"}, ""][0])\([if TelemetryReader.enabled {" && (!(object.roleRef.name in \(json.Marshal([for _, R in TelemetryReader.roles {R.name}]))) || \(IsRoot))"}, ""][0]))",
+					"(request.resource.resource == 'rolebindings' && (object.roleRef.name != '\(D.roles.writesContracts)' || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.writesBinding, "%s", "' + \(N) + '", -1))'))\([if HolosBroker.enabled {" && (object.roleRef.name != '\(HolosBroker.seed.role)' || (\(IsRoot) && request.name == '\(strings.Replace(PR.names.seedBinding, "%s", "' + \(N) + '", -1))'))"}, ""][0])\([if HolosAPI.enabled {" && (!(object.roleRef.name in \(json.Marshal([for _, B in PR.apiBindings {B.clusterRole}]))) || \(IsRoot))"}, ""][0]))",
 					"(request.resource.resource == 'groupgrants' && \(IsRoot) && request.name in ['\(strings.Replace(PR.names.groupGrant, "%s", "' + \(N) + '", -1))', '\(strings.Replace(PR.names.kubectlGroupGrant, "%s", "' + \(N) + '", -1))'])",
 					"(request.resource.resource != 'clusterroles' && request.resource.resource != 'rolebindings' && request.resource.resource != 'groupgrants')",
 				], " || ")
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only a \#(PR.kind)\'s identity ClusterRole may carry the label \#(D.identityLabel), only its kubectl identity ClusterRole the label \#(PR.kubectl.label), only a \#(PR.kind)\'s RoleBinding of its own name may bind \#(D.roles.writesContracts)\#([if HolosBroker.enabled {" or \(HolosBroker.seed.role)"}, ""][0])\#([if HolosAPI.enabled {", only a \(PR.kind) may bind a role of the Holos API"}, ""][0])\#([if TelemetryReader.enabled {", only a \(PR.kind) may bind a role of the telemetry of projects"}, ""][0]), and only a \#(PR.kind) may write a GroupGrant, its own'"#
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only a \#(PR.kind)\'s identity ClusterRole may carry the label \#(D.identityLabel), only its kubectl identity ClusterRole the label \#(PR.kubectl.label), only a \#(PR.kind)\'s RoleBinding of its own name may bind \#(D.roles.writesContracts)\#([if HolosBroker.enabled {" or \(HolosBroker.seed.role)"}, ""][0])\#([if HolosAPI.enabled {", only a \(PR.kind) may bind a role of the Holos API"}, ""][0]), and only a \#(PR.kind) may write a GroupGrant, its own'"#
 				reason:            "Forbidden"
 			},
 			// A ResourceQuota or a LimitRange is a ProjectRoot's alone, of

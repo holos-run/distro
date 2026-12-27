@@ -208,20 +208,14 @@ let OTel = {
 // NamespacePolicy is the credential provider's: an atespace may resolve
 // ate-secret:// references to Secrets in the namespaces listed for it, and
 // in no other. kagent's atespace reads kagent's namespace, where its model
-// key is. Each claim kagent runs agents for (Kagent.claims) may read its own
-// namespace, and only what a Role that the claim's people make there gives
-// the provider (docs/item-agent.md), since this component drops
-// upstream's cluster-wide binding: no entry opens anything by itself. It is
+// key is. This component drops upstream's cluster-wide binding: no entry opens
+// anything by itself. It is
 // here because the policy is one value, one key of one ConfigMap.
 let NamespacePolicy = yaml.Marshal({
 	policies: [
 		{
 			atespace: Kagent.atespace
 			allowedNamespaces: [Kagent.namespace]
-		},
-		for CLAIM in Kagent.claims {
-			atespace: CLAIM
-			allowedNamespaces: [CLAIM]
 		},
 	]
 })

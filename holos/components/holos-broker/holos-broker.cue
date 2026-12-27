@@ -27,11 +27,6 @@ let PR = ProjectRoot
 let CP = B.claimPolicy
 let EU = B.emergencyUpdate
 
-holos: spec: tasks: {
-	// A field that is not there fails the render with the words of the problem.
-	if len(Stops.problems) > 0 {"stops-check": strings.Join(Stops.problems, "; ")}
-}
-
 holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// Restricted, outside the mesh: the broker serves nothing, and reaches
 	// the Holos hosts at their public names, the Kubernetes API, and the
@@ -87,73 +82,6 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 				labels:    B.labels
 			}
 			data: (B.gitProjects.key): json.Indent(json.Marshal(B.gitProjects.report), "", "  ")
-		}
-	}
-
-	// The hosts that no owner can approve, which the broker reads as a file too.
-	if B.hostLists.enabled {
-		ConfigMap: (B.hostLists.name): {
-			metadata: {
-				namespace: NS
-				labels:    B.labels
-			}
-			data: (B.hostLists.key): json.Indent(json.Marshal(B.hostLists.lists), "", "  ")
-		}
-	}
-
-	// The paths that no owner can open to programs, which the broker reads as a file
-	// too.
-	if B.pathLists.enabled {
-		ConfigMap: (B.pathLists.name): {
-			metadata: {
-				namespace: NS
-				labels:    B.labels
-			}
-			data: (B.pathLists.key): json.Indent(json.Marshal(B.pathLists.lists), "", "  ")
-		}
-	}
-
-	// What the platform team stopped in Git (Stops), which the broker writes to its
-	// log, and which the controllers that run apps and agents read. An older broker
-	// lifts none of them.
-	if Stops.kept {
-		ConfigMap: (Stops.list.name): {
-			metadata: {
-				namespace: Stops.list.namespace
-				labels:    B.labels
-			}
-			data: (Stops.list.key): Stops.list.value
-		}
-		// The right of the controllers that obey to read both lists (Stops.readers).
-		if len(Stops.readers) > 0 {
-			let Subjects = [for _, R in Stops.readers {kind: "ServiceAccount", name: R.serviceAccount, namespace: R.namespace}]
-			ClusterRole: (Stops.role): {
-				metadata: labels: B.labels
-				rules: [{
-					apiGroups: [""]
-					resources: ["namespaces"]
-					verbs: ["get", "list", "watch"]
-				}]
-			}
-			ClusterRoleBinding: (Stops.role): {
-				metadata: labels: B.labels
-				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Stops.role}
-				subjects: Subjects
-			}
-			Role: (Stops.role): {
-				metadata: {namespace: Stops.list.namespace, labels: B.labels}
-				rules: [{
-					apiGroups: [""]
-					resources: ["configmaps"]
-					resourceNames: [Stops.list.name]
-					verbs: ["get", "list", "watch"]
-				}]
-			}
-			RoleBinding: (Stops.role): {
-				metadata: {namespace: Stops.list.namespace, labels: B.labels}
-				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: Stops.role}
-				subjects: Subjects
-			}
 		}
 	}
 
@@ -555,10 +483,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
 	}
 
-	// The project agent's provisioning Secret, by server-side apply, and a
-	// read of the agent's status ConfigMap, on those names alone; at a
-	// release, the delete of the project agent, by its name, and the list and
-	// delete of RoleBindings, whose delete release, below, holds to the ones
+	// At a release, the list and delete of RoleBindings, whose delete release, below, holds to the ones
 	// that give people access. It binds
 	// nobody here: each root binds it to the broker in its own namespace
 	// (ProjectRoot.names.seedBinding), so the broker holds no Secret,
@@ -566,21 +491,6 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	ClusterRole: (B.seed.role): {
 		metadata: labels: B.labels
 		rules: [{
-			apiGroups: [""]
-			resources: ["secrets"]
-			resourceNames: [B.seed.secret]
-			verbs: ["create", "patch"]
-		}, {
-			apiGroups: [""]
-			resources: ["configmaps"]
-			resourceNames: [B.seed.status]
-			verbs: ["get"]
-		}, {
-			apiGroups: [HolosAgent.group]
-			resources: [HolosAgent.plural]
-			resourceNames: [HolosAgent.names.agent]
-			verbs: ["delete"]
-		}, {
 			apiGroups: ["rbac.authorization.k8s.io"]
 			resources: ["rolebindings"]
 			verbs: ["list", "delete"]
@@ -662,9 +572,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	// kro-child-guard then lets KRO take it over (components/kro).
 	//
 	// Beside the label it lets the broker write the annotations of what the
-	// project's owners enabled and which hosts, paths and callers they approved
-	// (ProjectRoot.enabledCapabilities, approvedHosts, approvedPaths and approvedAccess), of what is stopped (Stops)
-	// and of the shares of its model budget (ModelShares), on the namespace of a project claimed in Git alone: one whose
+	// project's owners enabled (ProjectRoot.enabledCapabilities), on the namespace of a project claimed in Git alone: one whose
 	// holos.run/project label is its own name, and which no root made.
 	ValidatingAdmissionPolicy: (B.namespaceLabel): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -683,8 +591,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 
 			let AN = "object.metadata.?annotations.orValue({})"
 			let OAN = "oldObject.metadata.?annotations.orValue({})"
-			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}, if PR.approvedAccess.enabled {PR.approvedAccess.annotation}, if Stops.kept for K in [Stops.annotation, Stops.revisionAnnotation] {K}, if ModelShares.kept {ModelShares.annotation}])
-			let CHOSEN = [if Stops.kept {"enabled, approved, stopped or shared out"}, "enabled or approved"][0]
+			let CHOICES = json.Marshal([PR.enabledCapabilities.annotation, PR.enabledCapabilities.revisionAnnotation])
 
 			variables: [
 				// changed is whether the request sets, changes or takes away
@@ -696,7 +603,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			validations: [
 				{
 					expression:        "request.operation == 'UPDATE' && request.?subResource.orValue('') == ''"
-					messageExpression: "'The platform broker may not ' + request.operation.lowerAscii() + ' Namespace ' + request.name + (request.?subResource.orValue('') != '' ? '/' + request.subResource : '') + ': it changes one label of a Namespace, or what the owners of a project claimed in Git \(CHOSEN), and nothing else'"
+					messageExpression: "'The platform broker may not ' + request.operation.lowerAscii() + ' Namespace ' + request.name + (request.?subResource.orValue('') != '' ? '/' + request.subResource : '') + ': it changes one label of a Namespace, or what the owners of a project claimed in Git enabled, and nothing else'"
 					reason:            "Forbidden"
 				},
 				{
@@ -710,12 +617,12 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						"\(L).all(k, k == '\(A)' || (k in \(OL) && \(OL)[k] == \(L)[k]))",
 						"\(OL).all(k, k == '\(A)' || k in \(L))",
 					], " && ")
-					messageExpression: "'The platform broker may change only the label \(A) of Namespace ' + request.name + ', and what its owners \(CHOSEN), and nothing else of it'"
+					messageExpression: "'The platform broker may change only the label \(A) of Namespace ' + request.name + ', and what its owners enabled, and nothing else of it'"
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "variables.git || \(CHOICES).all(k, \(AN)[?k] == \(OAN)[?k])"
-					messageExpression: "'The platform broker may not say what the owners of Namespace ' + request.name + ' \(CHOSEN): it is not the namespace of a project claimed in Git'"
+					messageExpression: "'The platform broker may not say what the owners of Namespace ' + request.name + ' enabled: it is not the namespace of a project claimed in Git'"
 					reason:            "Forbidden"
 				},
 				{
@@ -802,13 +709,11 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 	}
 
 	// choicesGuard holds who sets, changes or takes away what a project's
-	// owners enabled and which hosts, paths and callers they approved
-	// (ProjectRoot.enabledCapabilities, approvedHosts, approvedPaths and approvedAccess), what is stopped in it
-	// (Stops) and the shares of its model budget (ModelShares), on a Namespace: KRO,
+	// owners enabled (ProjectRoot.enabledCapabilities), on a Namespace: KRO,
 	// from the root, on a root's own, and the broker, which namespaceLabel holds
 	// to the namespace of a project claimed in Git. The site's owners are
 	// refused too: they enable a capability for a project in its Capability,
-	// and allow a host in outsideHosts and a path in programPaths and a caller in projectAccess, and stop an app in stops.projects, in Git.
+	// in Git.
 	ValidatingAdmissionPolicy: (B.choicesGuard): {
 		metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		spec: {
@@ -822,21 +727,21 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			let EC = PR.enabledCapabilities
 
 			// REVISIONS are the broker's alone.
-			let REVISIONS = [EC.revisionAnnotation, if Stops.kept {Stops.revisionAnnotation}]
+			let REVISIONS = [EC.revisionAnnotation]
 			let Same = {
 				key: string
 				out: "object.metadata.?annotations[?'\(key)'] == (request.operation == 'CREATE' ? optional.none() : oldObject.metadata.?annotations[?'\(key)'])"
 			}
 			matchConditions: [{
 				name: "changed"
-				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation, PR.approvedHosts.annotation, if PR.approvedPaths.enabled {PR.approvedPaths.annotation}, if PR.approvedAccess.enabled {PR.approvedAccess.annotation}, if Stops.kept for K in [Stops.annotation, Stops.revisionAnnotation] {K}, if ModelShares.kept {ModelShares.annotation}] {(Same & {key: K}).out}], " && ") + ")"
+				expression: "!(" + strings.Join([for K in [EC.annotation, EC.revisionAnnotation] {(Same & {key: K}).out}], " && ") + ")"
 			}]
 			validations: [{
 				expression: strings.Join([
 					"request.userInfo.username == '\(B.username)'",
 					"(request.userInfo.username == '\(KRO.admission.users.kro)' && object.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == request.name && \(strings.Join([for K in REVISIONS {(Same & {key: K}).out}], " && ")))",
 				], " || ")
-				messageExpression: "'Only the platform broker, or KRO on the namespace of a project root, may set, change or take away what the owners of Namespace ' + request.name + ' \([if Stops.kept {"enabled, approved, stopped or shared out"}, "enabled or approved"][0]): an owner of the project enables a capability and approves a host\([if Stops.kept {", stops an app and shares out the model budget"}, ""][0]) in the Holos console, and a platform owner does it in Git'"
+				messageExpression: "'Only the platform broker, or KRO on the namespace of a project root, may set, change or take away what the owners of Namespace ' + request.name + ' enabled: an owner of the project enables a capability in the Holos console, and a platform owner does it in Git'"
 				reason:            "Forbidden"
 			}]
 		}
@@ -1085,17 +990,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 							if B.gitProjects.enabled {
 								{name: "git-projects", mountPath: B.gitProjects.dir, readOnly: true}
 							},
-							if B.hostLists.enabled {
-								{name: "host-lists", mountPath: B.hostLists.dir, readOnly: true}
-							},
-							if B.pathLists.enabled {
-								{name: "path-lists", mountPath: B.pathLists.dir, readOnly: true}
-							},
 							if B.limits.enabled {
 								{name: "limits", mountPath: B.limits.dir, readOnly: true}
-							},
-							if Stops.enabled {
-								{name: "stops", mountPath: Stops.list.dir, readOnly: true}
 							},
 							if B.deletes.enabled {
 								{name: "deletes", mountPath: B.deletes.dir, readOnly: true}
@@ -1111,17 +1007,8 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 						if B.gitProjects.enabled {
 							{name: "git-projects", configMap: name: B.gitProjects.name}
 						},
-						if B.hostLists.enabled {
-							{name: "host-lists", configMap: name: B.hostLists.name}
-						},
-						if B.pathLists.enabled {
-							{name: "path-lists", configMap: name: B.pathLists.name}
-						},
 						if B.limits.enabled {
 							{name: "limits", configMap: name: B.limits.name}
-						},
-						if Stops.enabled {
-							{name: "stops", configMap: name: Stops.list.name}
 						},
 						if B.deletes.enabled {
 							{name: "deletes", configMap: name: B.deletes.name}

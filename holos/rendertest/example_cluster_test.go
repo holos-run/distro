@@ -12,10 +12,6 @@ import (
 // that the example cluster does not take, since each serves projects that are
 // made in the console, which it does not have.
 var notOnExample = []string{
-	"telemetry-reader",
-	"opentelemetry-gateway",
-	"prometheus-projects",
-	"perses",
 	"console-project-root",
 }
 

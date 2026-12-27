@@ -50,52 +50,6 @@ import (
 //   - HorizontalPodAutoscaler, which scales a workload within the namespace.
 //   - NetworkPolicy, which narrows what reaches the claim's own pods, and
 //     selects nothing outside the namespace.
-//   - HolosAgent, the Machine Room agent (HolosAgent,
-//     components/holos-agent.cue): KRO expands it into the agent's
-//     ServiceAccount, its RoleBinding to admin, its StatefulSet, status
-//     ConfigMap and NetworkPolicy in the claim's namespace, as KRO's own
-//     writes under its child guard, so the claim holds no RoleBinding
-//     itself. On a cluster where nothing serves the kind, the claim's sync
-//     fails on it.
-//   - TemporalNamespace, the project's namespace on the cluster's Temporal
-//     (Capabilities.temporal), which names nothing outside the project. It is
-//     the same on a cluster without it as a HolosAgent.
-//   - ServiceMonitor, PodMonitor and PrometheusRule, by which the cluster's
-//     Prometheus of the projects (Monitoring.projects) reads the claim's own pods
-//     and runs its rules. None reaches past the project, and what may be in one is
-//     held by the rules of the capability telemetry (components/prometheus-projects),
-//     which hold Argo CD too.
-//   - AlertmanagerConfig, which says who hears of the claim's alerts
-//     (Monitoring.projects.alerts). It gets the alerts of the claim alone, and names
-//     only hosts that the platform team lists, by the rules of the same capability. The
-//     keys of its receivers are in a Secret, which Git does not have.
-//   - PersesDashboard, a dashboard of the project's own telemetry (Perses,
-//     components/perses.cue), held by the rules of the same capability. It names no
-//     data source, so it shows a person what they may read anyway.
-//   - CloudNativePG's Cluster and DatabaseRole, a Postgres server and a login
-//     on it. The rules of the capability postgres say what a claim may write in
-//     them (Postgres, components/cloudnative-pg/postgres.cue), and hold Argo CD too.
-//   - Temporal's WorkerDeployment, whose pods are a claim's workers. The rules of
-//     the capability temporal hold its pod template
-//     (WorkerRules, components/temporal-worker-controller/projects.cue).
-//   - kagent's Agent, AgentTemplate and Harness, an agent, what it is told and a
-//     program of the project's own that runs it, and its ModelConfig, which says what
-//     model it uses. The rules of the capabilities agents
-//     (components/kagent/agents.cue) and model-access (ModelConfigs,
-//     components/modelconfigs.cue) hold them in the same way.
-//   - kagent's RemoteMCPServer, the address of a tool server, and ToolHive's MCPServer
-//     and MCPAuthzConfig, a tool server and who may call its tools. The rules of the
-//     capabilities agents and tool-servers (components/toolhive-operator/projects.cue)
-//     hold them.
-//   - Istio's AuthorizationPolicy, by which a claim lets an app of another project or
-//     a block of addresses in at one of its Services. The rules of the capability
-//     access-rules (components/ingress-gateway/access-rules.cue) hold it to the
-//     project's waypoint, so it opens nothing around the proxy that the claim's
-//     route puts in front of its workloads.
-//
-// capability is for a kind that is safe only with the rules of a capability. The
-// AppProject of a claim has it where the cluster offers that capability, and on
-// another cluster the claim's sync refuses the kind.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds
@@ -121,24 +75,6 @@ import (
 	PersistentVolumeClaim: group:   ""
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
-	HolosAgent: group:              "console.holos.run"
-	TemporalNamespace: group:       "capabilities.holos.run"
-	ServiceMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
-	PodMonitor: {group: "monitoring.coreos.com", capability: "telemetry"}
-	PrometheusRule: {group: "monitoring.coreos.com", capability: "telemetry"}
-	AlertmanagerConfig: {group: "monitoring.coreos.com", capability: "telemetry"}
-	PersesDashboard: {group: "perses.dev", capability: "telemetry"}
-	Cluster: {group: "postgresql.cnpg.io", capability: "postgres"}
-	DatabaseRole: {group: "postgresql.cnpg.io", capability: "postgres"}
-	WorkerDeployment: {group: "temporal.io", capability: "temporal"}
-	Agent: {group: "api.kagent.dev", capability: "agents"}
-	AgentTemplate: {group: "api.kagent.dev", capability: "agents"}
-	Harness: {group: "api.kagent.dev", capability: "agents"}
-	RemoteMCPServer: {group: "api.kagent.dev", capability: "agents"}
-	ModelConfig: {group: "api.kagent.dev", capability: "model-access"}
-	MCPServer: {group: "toolhive.stacklok.dev", capability: "tool-servers"}
-	MCPAuthzConfig: {group: "toolhive.stacklok.dev", capability: "tool-servers"}
-	AuthorizationPolicy: {group: "security.istio.io", capability: "access-rules"}
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
@@ -166,9 +102,6 @@ import (
 		"istio-ca-root-cert": "istiod writes it in every namespace"
 		"istio-ca-crl":       "istiod writes it in every namespace"
 		(PrivateCA.bundle):   "trust-manager writes the private root under that name in every namespace"
-		// OutsideHosts.name, of components/outside-hosts.cue.
-		"outside-hosts":  "the platform writes the hosts outside the cluster that the project may reach there"
-		(ToolServerRoot): "the platform writes the root certificate of the agents' tokens there"
 		// The metrics of a Postgres server.
 		"cnpg-default-monitoring": "CloudNativePG writes it in every namespace with a Cluster"
 	}
@@ -254,9 +187,6 @@ import (
 		PodDisruptionBudget: "it could hold up a node's drain"
 		ResourceQuota:       "the claim's quota is the platform's; ask for other figures with quota in the claim"
 		LimitRange:          "the claim's container defaults are the platform's"
-		for K, R in Kagent.refused {
-			(K): R.why
-		}
 		for K in ["Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass", "RuntimeClass", "IngressClass", "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "MutatingAdmissionPolicy", "MutatingAdmissionPolicyBinding", "APIService", "CSIDriver", "ClusterIssuer", "CertificateRequestPolicy", "ClusterSecretStore", "CiliumClusterwideNetworkPolicy", "GatewayClass"] {
 			(K): "it is cluster-scoped, and a claim syncs into its own namespace alone"
 		}
@@ -506,11 +436,6 @@ claimManifests: {
 	problems: {
 		for KEY, M in manifests {
 			(KEY): list.Concat([
-				[
-					if strings.HasSuffix(M.serviceAccount, ToolServerProxyAccount) {
-						"\(M.file): \(M.kind) \(M.name) runs as the ServiceAccount \(M.serviceAccount), and one whose name ends in \(ToolServerProxyAccount) is for the proxy of a tool server, which ToolHive runs; give it another ServiceAccount of the claim's own"
-					},
-				],
 				[
 					if M.serviceAccount != ""
 					for R in InNamespace

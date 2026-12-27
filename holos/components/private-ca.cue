@@ -99,22 +99,6 @@ PrivateCA: requesters: {
 		_rendered: Monitoring.logs.enabled
 		dnsNames: [Monitoring.logs.store.host]
 	}
-	// The Prometheus of the projects, on a cluster that names it
-	// (components/prometheus-projects).
-	(Monitoring.projects.namespace): (Monitoring.projects.certificate): {
-		_rendered: Monitoring.projects.enabled
-		dnsNames: [Monitoring.projects.host]
-	}
-	(Monitoring.projects.namespace): (Monitoring.projects.alerts.certificate): {
-		_rendered: Monitoring.projects.enabled
-		dnsNames: [Monitoring.projects.alerts.host]
-	}
-	// The API by which a project reads its telemetry, which the API server passes
-	// on to the reader (components/telemetry-reader).
-	(TelemetryReader.namespace): (TelemetryReader.certificate): {
-		_rendered: TelemetryReader.enabled
-		dnsNames:  TelemetryReader.dnsNames
-	}
 	// Kargo's webhook server, on a cluster that names it (components/kargo).
 	(KG.namespace): (KG.webhook.certificate): {
 		_rendered: Takes.kargo

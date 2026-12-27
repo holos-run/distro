@@ -5,12 +5,10 @@ import (
 	"strings"
 )
 
-// Temporals are the Temporal servers a cluster can run (the Temporal and
-// Temporal_And_Events planning projects), by instance, and Temporal the one of
-// the cluster's temporal component (#Cluster.temporal). Each is temporalio's
+// Temporal is the Temporal server of the cluster's temporal component
+// (#Cluster.temporal; the Temporal planning project): temporalio's
 // temporal chart and its own CloudNativePG cluster in its own namespace, with
-// Keycloak as the issuer of the tokens it accepts, but on the two instances for
-// projects (below). The temporal component renders it, with its web UI,
+// Keycloak as the issuer of the tokens it accepts. The temporal component renders it, with its web UI,
 // its two Keycloak clients and its two routes, and the Temporal namespace of
 // each claim that opts in (claims); the project component renders the rest of
 // a claim's opt-in from #Claim, and the later worker controller reads its
@@ -33,20 +31,11 @@ import (
 // on it, so its frontend refuses every call of a claim's people, and the web UI
 // shows them nothing.
 //
-// Two more stand beside it on a cluster that names their components,
-// temporal-test and temporal-production: one for the projects that are not
-// marked as production, and one for those that are. They are servers of their
-// own, so an upgrade or an overload of the one does not reach the other, and
-// each has a pin of its own. They accept tokens of more issuers than Keycloak
-// (authorization.issuers), and their databases are backed up (database.backup).
-// No project has a namespace on them yet.
-//
 // An instance's name, id, is in its namespace, its hosts, its clients, the
 // audience its tokens carry and the attribute its permissions are read from, so
 // a token for one is refused by the others.
 //
-// To bump one, set its pin, pins.temporal (pins.temporalTest and
-// pins.temporalProduction for the two), to the chart's version, its
+// To bump one, set its pin, pins.temporal, to the chart's version, its
 // appVersion, the UI's release that the chart's web.image.tag names, the
 // three images' index digests at their tags and the database's tag, re-read the chart's values.yaml and templates against the component's
 // values and patches, and re-render: holos pulls the chart by version into
@@ -59,31 +48,21 @@ import (
 // UI. images.server names it and tags it with the pin's server field,
 // <version>-holos.<n>, and its digest; the admin tools and the UI stay
 // upstream's, tagged with version and ui.
-Temporal: Temporals[Cluster.temporal.instance]
+Temporal: {
+	instance: "shared" | "system"
+	instance: Cluster.temporal.instance
 
-Temporals: {
-	(Cluster.temporal.instance): _
-	test:                        _
-	production:                  _
-}
-
-Temporals: [INSTANCE=string]: {
-	instance: "shared" | "system" | "test" | "production"
-	instance: INSTANCE
-
-	// system is whether this is the system instance, projects whether it is
-	// one of the two beside it, and id the instance's name, which the rest is
+	// system is whether this is the system instance, and id the instance's name, which the rest is
 	// named after. The system instance's is also what
 	// Temporal calls the namespace of its own workflows (systemNamespace),
 	// which no claim may be named, so its Kubernetes namespace is no claim's.
-	system:   instance == "system"
-	projects: instance == "test" || instance == "production"
+	system: instance == "system"
 	id: [if instance == "shared" {"temporal"}, "temporal-\(instance)"][0]
 
 	// component is the registry entry that renders the instance, and taken
 	// whether this cluster names it.
-	component: [if projects {id}, "temporal"][0]
-	taken: Takes[component]
+	component: "temporal"
+	taken:     Takes[component]
 
 	// version is the server's release, the chart's appVersion, which is the
 	// admin tools' tag too.
@@ -205,36 +184,10 @@ Temporals: [INSTANCE=string]: {
 	// and the advanced visibility store, a Database beside it. owner is the
 	// user Temporal connects as, whose password is the Secret named for the
 	// cluster.
-	//
-	// The database of an instance for projects has a number, its generation
-	// (#Cluster.temporal.databases), which a restore raises: the next one is a
-	// new cluster with a name of its own, and both databases in it, made from the
-	// backup of an older one. The password's Secret stays the same. backup is
-	// that backup, on a cluster that takes barman-cloud.
 	database: {
-		let D = [if projects {Cluster.temporal.databases[instance]}, {volumeSize: "10Gi", generation: 1, retentionDays: 1}][0]
-		let NAMED = {
-			generation: int
-			let Base = "\(release)-db"
-			out: [if generation > 1 {"\(Base)-\(generation)"}, Base][0]
-		}
-		cluster: (NAMED & {generation: D.generation}).out
-		secret:     "\(release)-db"
-		generation: D.generation
-		volumeSize: D.volumeSize
-		backup: {
-			enabled:       projects && Backups.enabled
-			bucket:        "\(id)-backups"
-			store:         "\(release)-db"
-			retentionDays: D.retentionDays
-			restore: *null | {cluster: string, moment?: string}
-			if D.restore != _|_ {
-				restore: {
-					cluster: (NAMED & {generation: D.restore.generation}).out
-					if D.restore.moment != _|_ {moment: D.restore.moment}
-				}
-			}
-		}
+		cluster:     "\(release)-db"
+		secret:      "\(release)-db"
+		volumeSize:  "10Gi"
 		host:        "\(cluster)-rw"
 		port:        5432
 		owner:       "temporal"
@@ -255,57 +208,6 @@ Temporals: [INSTANCE=string]: {
 		permissionsClaim: "permissions"
 		attribute:        "\(id)-permissions"
 		systemNamespace:  "temporal-system"
-
-		// issuers are the issuers whose tokens the frontend accepts, on an
-		// instance for projects, each with where its keys are, which the
-		// distro's server checks a token against by its iss
-		// (images/temporal-server/issuers.go). Elsewhere there are none, and
-		// the server takes every key at jwks for the realm's.
-		//
-		//   - permissions: Keycloak, for people, whose roles are in the
-		//     permissions claim, as on every instance.
-		//   - kubernetes: the API server, for workers: the ServiceAccount
-		//     temporal-worker of a namespace holds the worker and write roles
-		//     on the Temporal namespace of that name, and no other account
-		//     holds one. The API server gives its keys only to a caller that
-		//     is signed in, so the frontend's pod shows its own token.
-		//   - actor: Agent Substrate, for apps: an actor holds the write role
-		//     on the Temporal namespace named for its atespace. To the server,
-		//     write includes all that worker allows, so an app could also poll
-		//     its project's task queues.
-		//
-		// keysDir is where the component mounts that token and the roots. The
-		// realm names none: its certificate is a public one on some clusters
-		// and the private root's on others, and the server trusts both
-		// (SSL_CERT_DIR, components/temporal).
-		keysDir: "/var/run/holos/token-issuers"
-		issuers: [...{
-			issuer:     string
-			kind:       "permissions" | "kubernetes" | "actor"
-			"jwks":     string
-			tokenFile?: string
-			caFile?:    string
-		}]
-		issuers: [
-			if projects {
-				issuer: Keycloak.issuer
-				kind:   "permissions"
-				"jwks": jwks
-			},
-			if projects {
-				issuer:    Cluster.serviceAccountIssuer
-				kind:      "kubernetes"
-				"jwks":    "https://kubernetes.default.svc/openid/v1/jwks"
-				tokenFile: "\(keysDir)/kubernetes/token"
-				caFile:    "\(keysDir)/kubernetes/ca.crt"
-			},
-			if projects if Takes.substrate {
-				issuer: Substrate.issuer
-				kind:   "actor"
-				"jwks": "\(Substrate.issuer)/openid/v1/jwks"
-				caFile: "\(keysDir)/substrate/ca.pem"
-			},
-		]
 	}
 
 	// owners is the permission the platform's owners hold, Temporal's system
@@ -317,9 +219,8 @@ Temporals: [INSTANCE=string]: {
 	// which the namespace Job makes (components/temporal). claimTemporal
 	// (collections.cue) refuses a claim that opts in on a cluster without
 	// temporal, or with the system instance, so on such a cluster this list is
-	// read by nothing that renders, or empty. An instance for projects has
-	// none: a claim's opt-in is for the shared one.
-	claims: list.SortStrings([if !projects for NAME, C in clusterProjects[Cluster.name] if C.temporal {NAME}])
+	// read by nothing that renders, or empty.
+	claims: list.SortStrings([for NAME, C in clusterProjects[Cluster.name] if C.temporal {NAME}])
 
 	// platform are the Temporal namespaces of the platform's own workers,
 	// beside the claims': the render worker's (Promotion.worker), on a
@@ -328,7 +229,7 @@ Temporals: [INSTANCE=string]: {
 	// (Projects.reserved), so a platform namespace and a claim's never
 	// meet. Its identity is #WorkerIdentity's, as a claim's workers'.
 	platform: [
-		if !projects if Takes["render-worker"] {Promotion.worker.namespace},
+		if Takes["render-worker"] {Promotion.worker.namespace},
 		if system {previews.name},
 	]
 
@@ -428,50 +329,23 @@ Temporals: [INSTANCE=string]: {
 	}
 
 	// requests are what the server's pods, by service, and the database
-	// reserve. An instance for projects starts with what a test on marina
-	// needed (Temporal_And_Events/try-on-marina-what-nobody-has-run): reserved
-	// CPU, and not used CPU, is what runs out there. The limits are the same.
+	// reserve.
 	requests: {
-		server: [string]: {cpu: string, memory: string}
-		database: {cpu: string, memory: string}
-	}
-	requests: [
-		if projects {
-			server: {
-				for S in services {
-					(S): {cpu: "20m", memory: [if S == "history" {"192Mi"}, "64Mi"][0]}
+		server: {
+			for S in services {
+				(S): {
+					cpu: "100m"
+					memory: [if S == "history" {"512Mi"}, if S == "matching" {"256Mi"}, "128Mi"][0]
 				}
 			}
-			database: {cpu: "50m", memory: "256Mi"}
-		},
-		{
-			server: {
-				for S in services {
-					(S): {
-						cpu: "100m"
-						memory: [if S == "history" {"512Mi"}, if S == "matching" {"256Mi"}, "128Mi"][0]
-					}
-				}
-			}
-			database: {cpu: "100m", memory: "512Mi"}
-		},
-	][0]
-
-	// metrics is where each service serves its metrics, which the platform's
-	// Prometheus reads from an instance for projects.
-	metrics: {
-		enabled: projects && Monitoring.enabled
-		port:    9090
+		}
+		database: {cpu: "100m", memory: "512Mi"}
 	}
 
 	// The versions, from the instance's pin, which only a cluster that names
 	// its component sets (clusters.cue): elsewhere they are left open, and the
 	// component renders nothing.
-	let P = [
-		if instance == "test" {Cluster.pins.temporalTest},
-		if instance == "production" {Cluster.pins.temporalProduction},
-		Cluster.pins.temporal,
-	][0]
+	let P = Cluster.pins.temporal
 	pinned: P != _|_
 	if P != _|_ {
 		version: P.version

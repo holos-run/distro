@@ -424,22 +424,10 @@ moduleLevels: [
 		// artifact drops invalid resources silently, nor of secrets-manager,
 		// which comes too late.
 		{name: "management-namespaces", priority: "important"},
-		// provides-labels is the admission policies that label what a project
-		// makes with what it provides (Provides, components/provides.cue). It
-		// needs nothing before it: a policy of a kind that is not there yet waits
-		// for it. It comes ahead of every project, so that the first object of
-		// one gets its label.
-		{name: "provides-labels", priority: "optional"},
 		// outside-hosts is the admission policies that hold the hosts outside the
 		// cluster that a project's objects name to the lists in Git (OutsideHosts,
 		// components/outside-hosts.cue). It is here for the same reasons.
 		{name: "outside-hosts", priority: "optional"},
-		// restore-room is the admission policies that keep the room in each
-		// project's quota that is for one restore of a database
-		// (components/restore-room.cue). It needs nothing before it. A quota
-		// without the annotation that names the room has none, so neither the
-		// policies nor the quotas have to come first.
-		{name: "restore-room", priority: "optional"},
 	],
 	[
 		// ingress-gateway is the ingress Gateway, its wildcard certificate and
@@ -474,8 +462,7 @@ moduleLevels: [
 		// with its pin, takes it.
 		{name: "barman-cloud", priority: "optional"},
 		// perses-operator is the operator of Perses and its kinds
-		// (components/perses.cue). It needs the mesh alone, and its kinds are there
-		// long before a project's dashboards. Only a cluster that names it takes it.
+		// (components/perses.cue). It needs the mesh alone. Only a cluster that names it takes it.
 		{name: "perses-operator", priority: "optional"},
 		{name: "metrics-server", priority: "important"},
 	],
@@ -694,12 +681,6 @@ moduleLevels: [
 		// Temporal namespace of their own. Only a cluster that names it, with
 		// its pin, takes it.
 		{name: "temporal", priority: "optional"},
-		// temporal-test and temporal-production are the same component for the
-		// two instances for projects (Temporals): a server each, beside
-		// temporal's or without it. They need what temporal needs. Only a
-		// cluster that names one, with its pin, takes it.
-		{name: "temporal-test", component: "temporal", priority: "optional", parameters: temporalInstance: "test"},
-		{name: "temporal-production", component: "temporal", priority: "optional", parameters: temporalInstance: "production"},
 		// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
 		// from its own OCI chart, which Argo CD neither prunes nor deletes. It
 		// needs nothing, and comes before the controller and the
@@ -726,14 +707,6 @@ moduleLevels: [
 		// Secrets, the mesh, trust-manager's private-ca bundle and quay, whose
 		// images it fetches. Quay does not wait for it.
 		{name: "clair", priority: "optional", requires: registry: "quay"},
-		// holos-agent is the ResourceGraphDefinition of the namespaced kind
-		// HolosAgent (components/holos-agent), vendored from a release of
-		// holos-run/agent, which KRO expands into the Machine Room agent in the
-		// instance's namespace. KRO's roles for the kind and the guard of its
-		// children are the kro component's (components/holos-agent.cue). It needs
-		// kro, and comes before the claims, whose own manifests may hold a
-		// HolosAgent. A cluster names it where it names kro, with its pin.
-		{name: "holos-agent", priority: "optional"},
 		// console-project-root is the ResourceGraphDefinition of the cluster-scoped
 		// kind ProjectRoot, the root of a console project (components/console-project-root),
 		// which KRO expands into the project's namespace, its owner group and
@@ -868,49 +841,6 @@ moduleLevels: [
 			}]
 			syncOptions: ["RespectIgnoreDifferences=true"]
 		},
-		// maintenance-windows is the example of a capability that a platform
-		// team builds (components/maintenance-windows, docs/your-own-capability.md):
-		// the ResourceGraphDefinition of the namespaced kind MaintenanceWindow,
-		// KRO's role for it, the roles of a project's people, and its admission
-		// rule. It needs kro, and holos-api, whose Capability the rule reads, and
-		// comes before the claims, whose own manifests may hold such a kind. Only
-		// a cluster that names it takes it.
-		{name: "maintenance-windows", priority: "optional"},
-		// telemetry-reader is how a project reads its own logs, metrics and traces
-		// (components/telemetry-reader.cue): the API telemetry.holos.run, its
-		// certificate, its rights and the two ClusterRoles of the projects' people.
-		// It writes rights in the namespaces of holos-api and of
-		// opentelemetry-collector, and its image is in quay, so it comes after all
-		// three, and before the claims, whose RoleBindings name its ClusterRoles.
-		// Only a cluster that names it, with its pin, takes it.
-		{name: "telemetry-reader", priority: "optional"},
-		// prometheus-projects is the Prometheus of the projects
-		// (Monitoring.projects, components/monitoring.cue), and the rules of what a
-		// project may write in a ServiceMonitor, a PodMonitor and a PrometheusRule. With
-		// it come the projects' Alertmanager, the operator that runs that one, the
-		// alerts that every project has, and the rules of an AlertmanagerConfig.
-		// It needs kube-prometheus-stack, whose operator runs it and which has its
-		// namespace, private-ca and the volumes' class. The rules read a Capability,
-		// a kind of holos-api's. It comes before the claims, whose own manifests may
-		// hold these kinds. Only a cluster that names it takes it.
-		{name: "prometheus-projects", priority: "optional"},
-		// perses is the dashboards of the projects (components/perses.cue): the
-		// server that perses-operator runs, its sign-in and its route, and the
-		// dashboard of the platform, in kube-prometheus-stack's namespace. Its client
-		// needs the Instance from keycloak-realm. It asks telemetry-reader who a
-		// person is, and shows nothing until that answers. Only a cluster that
-		// names it takes it.
-		{name: "perses", priority: "optional"},
-		// caller-lookup says which app or agent is behind an actor's token
-		// (components/caller-lookup.cue), for the records of agentgateway. That one works without it, so it comes later, after quay,
-		// which has its image, and capabilities, whose Workloads it lists. Only a
-		// cluster that names it, with its pin, takes it.
-		{name: "caller-lookup", priority: "optional"},
-		// model-budgets counts what each project spends on models
-		// (components/modelbudgets.cue). agentgateway works without it, so it comes later,
-		// after quay, which has an image of it. Only a cluster that names it, with its
-		// pin, takes it.
-		{name: "model-budgets", priority: "optional"},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per
@@ -928,13 +858,6 @@ moduleLevels: [
 		// ClusterIssuer from private-ca and approver-policy to approve their own
 		// policies. So they come after all of them.
 		for R in #ProjectRegistrations {R},
-		// opentelemetry-gateway is the door by which the projects' apps and agents
-		// send their metrics and traces (Monitoring.gateway,
-		// components/monitoring.cue). It is in opentelemetry-collector's namespace,
-		// and its pods start once telemetry-reader has written the keys that it
-		// checks the tokens with, so it comes after both. Only a cluster that names
-		// it takes it.
-		{name: "opentelemetry-gateway", priority: "optional"},
 	],
 	[
 		// coder is upstream Coder's Community edition (components/coder): coderd,

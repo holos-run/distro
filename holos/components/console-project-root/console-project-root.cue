@@ -92,7 +92,7 @@ let Problems = [if R.sites.enabled && !PlatformController.atespaces.enabled {"th
 
 holos: spec: tasks: {
 	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
-	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources & _ProductionRules & _AppObjectRules}).tasks}
+	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources}).tasks}
 }
 
 _Resources: #Resources & {
@@ -130,40 +130,12 @@ _Resources: #Resources & {
 					// platform broker writes, and none on create. The
 					// Namespace carries it as an annotation.
 					(R.enabledCapabilities.field): #"[]string | maxItems=\#(R.enabledCapabilities.max) description="The IDs of the capabilities that the project's owners enabled on this cluster, sorted, each once: set by the platform broker alone, from the console.""#
-					// The hosts outside the cluster that the project's owners
-					// approved (ProjectRoot.approvedHosts), which only the
-					// platform broker writes, and none on create. The
-					// Namespace carries them as an annotation.
-					(R.approvedHosts.field): #"[]string | maxItems=\#(R.approvedHosts.max) description="The hosts outside the cluster that the project's owners approved, each for one app or agent as kind/name/host, sorted, each once: set by the platform broker alone, from the console.""#
-					// The paths of its apps that the project's owners opened to
-					// programs (ProjectRoot.approvedPaths), as the hosts are.
-					if R.approvedPaths.enabled {(R.approvedPaths.field): #"[]string | maxItems=\#(R.approvedPaths.max) description="The paths of its apps that the project's owners opened to programs, each as kind/name/path, a space, the way that a caller proves who it is, and what the way needs, sorted, each once: set by the platform broker alone, from the console.""#}
-
-					// The apps of other projects and the addresses that the
-					// project's owners let in (ProjectRoot.approvedAccess), as the
-					// hosts are.
-					if R.approvedAccess.enabled {(R.approvedAccess.field): #"[]string | maxItems=\#(R.approvedAccess.max) description="The apps of other projects and the blocks of addresses that the project's owners let in, each as App/project/ServiceAccount/service, when it was approved, the methods and the paths, or as Addresses/block, sorted, each once: set by the platform broker alone, from the console.""#}
-
 					// The limits that the project's owners raised
 					// (ProjectRoot.limits), which only the platform broker
 					// writes, and none on create.
 					(R.limits.field): #"map[string]integer | description="The limits that the project's owners raised above the platform's default, each a whole number by its name in the ResourceQuota: millicores of requests.cpu, MiB of memory and storage, and a count of the others. The platform's maximum always wins. Set by the platform broker alone, from the console.""#
-					// What is stopped in the project (Stops), which only the
-					// platform broker writes, and none on create. The
-					// Namespace carries it as an annotation.
-					if Stops.kept {(Stops.field): #"[]string | maxItems=\#(Stops.max) description="What an owner of the project or the platform team stopped in the console, each as a JSON object with the kind and the name of what is stopped, by whom, when and why, sorted, each once: set by the platform broker alone, from the console.""#}
-					if Stops.kept {(Stops.revisionField): #"integer | description="The console's counter of the change that the stops came from, which is ahead of ownersRevision when the cluster refused the rest of that change: set by the platform broker alone.""#}
-
-					// The shares of the project's model budget (ModelShares), which
-					// only the platform broker writes, and none on create. The
-					// Namespace carries them as an annotation.
-					if ModelShares.kept {(ModelShares.field): #"[]string | maxItems=\#(ModelShares.max) description="The shares of the project's daily model budget that its owners gave, each for one app or agent as kind/name/dollars, sorted by app, each app once: set by the platform broker alone, from the console.""#}
-
-					// Where a production project comes from (Production), which
-					// only the platform broker writes, once, and none on create.
-					// The cluster's productionProjects win over it. The Namespace
-					// carries it as an annotation.
-					if Production.enabled {(Production.field): #"string | pattern="\#(Production.pattern)" description="Makes the project production: the repository, the branch and the path that it syncs from, with a space between them. Set once by the platform broker alone. Only the platform's Git repository ends it.""#}
+					// The fields that nothing reads (ProjectRoot.unused).
+					for FIELD, F in R.unused {(FIELD): "\(F.type) | \(F.marker) description=\"Unused. It is here since KRO takes no field out of a definition.\""}
 
 					// The release fields (ProjectRoot.release), which only
 					// the platform broker writes, and none on create.
@@ -215,38 +187,6 @@ _Resources: #Resources & {
 								// What its owners enabled, for holos-api and
 								// the admission rules of the capabilities.
 								(R.enabledCapabilities.annotation): "${schema.spec.?\(R.enabledCapabilities.field).orValue([]).join(',')}"
-
-								// The hosts its owners approved, for the policy
-								// outside-hosts.
-								(R.approvedHosts.annotation): "${schema.spec.?\(R.approvedHosts.field).orValue([]).join(',')}"
-
-								// The paths its owners opened to programs, for
-								// the gate of the workloads.
-								if R.approvedPaths.enabled {(R.approvedPaths.annotation): "${schema.spec.?\(R.approvedPaths.field).orValue([]).join(',')}"}
-
-								// Who its owners let in, for capabilities-access.
-								if R.approvedAccess.enabled {(R.approvedAccess.annotation): "${schema.spec.?\(R.approvedAccess.field).orValue([]).join(',')}"}
-
-								// What is stopped in it, as one JSON array, for the
-								// controllers that run its apps and agents.
-								if Stops.kept {
-									let Stopped = "schema.spec.?\(Stops.field).orValue([])"
-									(Stops.annotation): "${size(\(Stopped)) == 0 ? '' : '[' + \(Stopped).join(',') + ']'}"
-								}
-
-								// The shares of its model budget, for
-								// capabilities-controller.
-								if ModelShares.kept {
-									(ModelShares.annotation): "${schema.spec.?\(ModelShares.field).orValue([]).join(',')}"
-								}
-
-								// What makes it production (Production): what Git
-								// says, or else the root. Empty for one that is not.
-								if Production.enabled {
-									let InGit = {for N, P in Cluster.productionProjects {(N): [if P.repository == _|_ {""}, (Production.#Request & {in: P}).out][0]}}
-									let Asked = "schema.spec.?\(Production.field).orValue('')"
-									(Production.annotation): [if len(InGit) == 0 {"${\(Asked)}"}, "${\(json.Marshal(InGit))[?schema.metadata.name].orValue(\(Asked))}"][0]
-								}
 
 								// Before the atespace on the way down: a
 								// deleted StaticSite holds the Namespace until
@@ -420,30 +360,6 @@ _Resources: #Resources & {
 						}]
 					}
 				},
-				// Their rights to read the project's telemetry (TelemetryReader),
-				// as a ProjectClaim's. While the root is not released.
-				if TelemetryReader.enabled for ROLE, B in TelemetryReader.bindings {
-					id: "\(ROLE)TelemetryBinding"
-					includeWhen: [Unreleased]
-					template: {
-						apiVersion: "rbac.authorization.k8s.io/v1"
-						kind:       "RoleBinding"
-						metadata: {
-							name: (Named & {in: B.name}).out
-							namespace: NS
-						}
-						roleRef: {
-							apiGroup: "rbac.authorization.k8s.io"
-							kind:     "ClusterRole"
-							name:     B.clusterRole
-						}
-						subjects: [{
-							apiGroup: "rbac.authorization.k8s.io"
-							kind:     "Group"
-							name: (PA.#Group & {claim: (#ProjectRoleGroupPath & {project: Name, role: ROLE}).claim}).out
-						}]
-					}
-				},
 				{
 					// The editors' access to the namespace, as a
 					// ProjectClaim's: the editor group bound to edit, which
@@ -533,12 +449,8 @@ _Resources: #Resources & {
 							name:      R.names.quota
 							namespace: NS
 							annotations: {
-								"holos.run/description":  "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to. The figures have room for one restore of a database on top, which nothing else may use (holos.run/restore-room).\(Capabilities.access.waypoint.roomSays)"
-								"holos.run/ask":          "An owner of the project raises a limit on the project's page in the Holos console, or with Claude, up to \(strings.Join([for FIGURE, MAX in Cluster.claimQuota.max {"\(FIGURE) \(MAX)"}], ", ")). For more, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
-								"holos.run/restore-room": R.quota.room
-								if Capabilities.access.waypoint.enabled {
-									(Capabilities.access.waypoint.roomAnnotation): R.quota.waypointRoom
-								}
+								"holos.run/description": "The quota of project \(Name) on cluster \(Cluster.name): the platform's default (claimQuota.default, clusters.cue), or what the project's owners raised it to."
+								"holos.run/ask":         "An owner of the project raises a limit on the project's page in the Holos console, or with Claude, up to \(strings.Join([for FIGURE, MAX in Cluster.claimQuota.max {"\(FIGURE) \(MAX)"}], ", ")). For more, ask the owners of site \(Cluster.site.name): \(strings.Join([for E, _ in Cluster.site.owners {E}], ", "))."
 
 								// After the LimitRange, so no pod is admitted
 								// under the quota without its defaults.
@@ -759,9 +671,8 @@ _Resources: #Resources & {
 				},
 				// On a cluster that names holos-broker, the RoleBinding of the
 				// broker's seeding role to the broker, in the namespace
-				// alone: the project agent's provisioning Secret, which the
-				// broker writes by server-side apply when it seeds the
-				// project (Platform_Broker_Agent interview Q6). KRO holds bind
+				// alone: the RoleBindings that the broker deletes at the
+				// project's release. KRO holds bind
 				// on the role by name (KRO.bindable).
 				if HolosBroker.enabled {
 					id: "seedBinding"
@@ -782,37 +693,6 @@ _Resources: #Resources & {
 							name:      HolosBroker.name
 							namespace: HolosBroker.namespace
 						}]
-					}
-				},
-				{
-					// The project in Argo CD (ProjectRoot.git), which an
-					// Application of the owners' in this namespace names: this
-					// namespace and the kinds marked for git. It has no
-					// sourceRepos, and so allows none: capabilities-repositories
-					// writes the addresses of the repositories that the project
-					// connected, and KRO leaves a field alone that it does not
-					// render. While the root is not released: without it Argo CD
-					// syncs nothing of theirs.
-					id: "appProject"
-					includeWhen: [Unreleased]
-					template: {
-						apiVersion: "argoproj.io/v1alpha1"
-						kind:       "AppProject"
-						metadata: {
-							name: (Named & {in: R.names.appProject}).out
-							namespace: ArgoCD.namespace
-							// After the Namespace, and removed before it.
-							annotations: "\(R.orderAnnotation)projectNamespace": NS
-						}
-						spec: {
-							description: "What the owners of the project \(Name) sync from its connected repositories"
-							sourceNamespaces: [NS]
-							destinations: [{
-								server:    "https://kubernetes.default.svc"
-								namespace: NS
-							}]
-							namespaceResourceWhitelist: R.git.whitelist
-						}
 					}
 				},
 				// On a cluster with static sites, what a site's actor needs
@@ -1105,12 +985,8 @@ _Resources: #Resources & {
 	//   - only the platform broker, as itself, changes its owners, editors,
 	//     viewers and ownersRevision, its name and description
 	//     (ProjectRoot.details), what its owners enabled
-	//     (ProjectRoot.enabledCapabilities), the hosts they approved
-	//     (ProjectRoot.approvedHosts), the paths they opened
-	//     (ProjectRoot.approvedPaths), who they let in
-	//     (ProjectRoot.approvedAccess), the limits they raised
-	//     (ProjectRoot.limits), what is stopped in it (Stops.field), the
-	//     shares of its model budget (ModelShares.field), what makes it production, once (Production.field), and its release fields
+	//     (ProjectRoot.enabledCapabilities), the limits they raised
+	//     (ProjectRoot.limits), and its release fields
 	//     (ProjectRoot.release), and nothing else of it; ownersRevision never
 	//     goes down, and goes up with every change of the three lists; an
 	//     email is in one of the lists, once; releasedAt and deleteAt are set
@@ -1122,8 +998,7 @@ _Resources: #Resources & {
 	//     namespace, and only they take its finalizers, owner references,
 	//     labels and annotations away, to recover one that is stuck;
 	//   - a root is created at ownersRevision 0, with no editor or viewer, no
-	//     name or description, no enabled capability, no approved host, path or caller, no
-	//     raised limit, no stop, no model share, no release field, no finalizer, no owner reference and none of KRO's
+	//     name or description, no enabled capability, no raised limit, no release field, no finalizer, no owner reference and none of KRO's
 	//     labels or
 	//     annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
@@ -1140,7 +1015,7 @@ _Resources: #Resources & {
 		// ProjectRoot.roles.
 		let All = "[" + strings.Join([for ROLE in R.roles {"object.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
 		let OldAll = "[" + strings.Join([for ROLE in R.roles {"oldObject.spec.?\(R.lists[ROLE]).orValue([])"}], ", ") + "]"
-		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.approvedHosts.field, if R.approvedPaths.enabled {R.approvedPaths.field}, if R.approvedAccess.enabled {R.approvedAccess.field}, R.limits.field, if Stops.kept {Stops.field}, if Stops.kept {Stops.revisionField}, if ModelShares.kept {ModelShares.field}, if Production.enabled {Production.field}]
+		let Others = [for ROLE in R.roles if ROLE != R.role {R.lists[ROLE]}, for DETAIL in R.details {DETAIL.field}, R.enabledCapabilities.field, R.limits.field, for FIELD, _ in R.unused {FIELD}]
 		let Rev = "object.spec.?ownersRevision.orValue(0)"
 		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
 		let RA = R.release.releasedAt
@@ -1251,7 +1126,7 @@ _Resources: #Resources & {
 			{
 				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
-				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, approved hosts, limits\([if Stops.kept {", stops"}, ""][0])\([if ModelShares.kept {", model shares"}, ""][0])\([if Production.enabled {", production source"}, ""][0]) and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners, editors, viewers, ownersRevision, name, description, enabled capabilities, limits and release fields of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
 			},
 			{
@@ -1275,65 +1150,12 @@ _Resources: #Resources & {
 				reason:            "Invalid"
 			},
 			{
-				let Approved = "object.spec.?\(R.approvedHosts.field).orValue([])"
-				expression:        "!variables.write || \(Approved).all(h, h.matches('\(R.approvedHosts.pattern)'))"
-				message:           "Each approved host of a \(R.kind) is a kind, a name and a host."
-				messageExpression: "'The approved host ' + \(Approved).filter(h, !h.matches('\(R.approvedHosts.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a host, with / between them.'"
-				reason:            "Invalid"
-			},
-			if R.approvedPaths.enabled {
-				let Opened = "object.spec.?\(R.approvedPaths.field).orValue([])"
-				expression:        "!variables.write || \(Opened).all(h, h.matches('\(R.approvedPaths.pattern)'))"
-				message:           "Each approved path of a \(R.kind) is an app, a path and a way."
-				messageExpression: "'The approved path ' + \(Opened).filter(h, !h.matches('\(R.approvedPaths.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and a path, with a way after them.'"
-				reason:            "Invalid"
-			},
-			if R.approvedAccess.enabled {
-				let Opened = "object.spec.?\(R.approvedAccess.field).orValue([])"
-				expression:        "!variables.write || \(Opened).all(h, h.matches('\(R.approvedAccess.pattern)'))"
-				message:           "Each caller that a \(R.kind) lets in is an app or a block of addresses."
-				messageExpression: "'The caller ' + \(Opened).filter(h, !h.matches('\(R.approvedAccess.pattern)'))[0] + ' of ' + variables.what + ' is not an app with a time and methods, and not a block of addresses.'"
-				reason:            "Invalid"
-			},
-			{
 				let Limits = "object.spec.?\(R.limits.field).orValue({})"
 				let Bad = "!k.matches('\(R.limits.pattern)') || object.spec.\(R.limits.field)[k] < 1"
 				expression:        "!variables.write || !\(Limits).exists(k, \(Bad))"
 				message:           "Each limit of a \(R.kind) is a number of 1 or more, by a name of the ResourceQuota."
 				messageExpression: "'The limit ' + \(Limits).filter(k, \(Bad))[0] + ' of ' + variables.what + ' is not a number of 1 or more, by a name of the ResourceQuota.'"
 				reason:            "Invalid"
-			},
-			// One that is not a JSON object would make the whole annotation
-			// unreadable.
-			if Stops.kept {
-				let Stopped = "object.spec.?\(Stops.field).orValue([])"
-				expression:        "!variables.write || \(Stopped).all(s, s.matches('\(Stops.pattern)'))"
-				message:           "Each stop of a \(R.kind) is a JSON object on one line, as the platform broker writes it."
-				messageExpression: "'A stop of ' + variables.what + ' is not a JSON object on one line that begins with its kind, its name and its authority.'"
-				reason:            "Invalid"
-			},
-			if ModelShares.kept {
-				let Shares = "object.spec.?\(ModelShares.field).orValue([])"
-				expression:        "!variables.write || \(Shares).all(s, s.matches('\(ModelShares.pattern)'))"
-				message:           "Each model share of a \(R.kind) is a kind, a name and dollars."
-				messageExpression: "'The model share ' + \(Shares).filter(s, !s.matches('\(ModelShares.pattern)'))[0] + ' of ' + variables.what + ' is not a kind, a name and dollars with two decimals, with / between them.'"
-				reason:            "Invalid"
-			},
-			// An older change would bring a stop back, or lift one.
-			if Stops.kept {
-				let New = "object.spec.?\(Stops.revisionField).orValue(0)"
-				let Old = "oldObject.spec.?\(Stops.revisionField).orValue(0)"
-				expression:        "request.operation != 'UPDATE' || variables.status || \(New) >= \(Old)"
-				message:           "The \(Stops.revisionField) of a \(R.kind) never goes down."
-				messageExpression: "'The \(Stops.revisionField) of ' + variables.what + ' is ' + string(\(Old)) + ', and may not go down to ' + string(\(New)) + '.'"
-				reason:            "Invalid"
-			},
-			if Production.enabled {
-				let F = Production.field
-				expression:        "request.operation != 'UPDATE' || variables.status || !('\(F)' in oldObject.spec) || object.spec.?\(F) == oldObject.spec.?\(F)"
-				message:           "The production source of a \(R.kind) is set once. Only the platform's Git repository ends it."
-				messageExpression: "variables.what + ' is production from ' + oldObject.spec.\(F) + ', which is set once: only the platform\\'s Git repository ends or changes it (productionProjects).'"
-				reason:            "Forbidden"
 			},
 			// Each list, then between the lists: one search of every member
 			// among all of them, at the most a root holds, is more than the
@@ -1554,8 +1376,8 @@ _Resources: #Resources & {
 		// carries the extras the writes Backend maps from a record's
 		// project, kind, name and request id is for that namespace, kind
 		// and name alone, or it is refused. A contract record names the
-		// kind, such as TemporalNamespace, and a form's its resource, such as
-		// temporalnamespaces, so either is taken. A request without them, a
+		// kind, such as PreviewRepository, and a form's its resource, such as
+		// previewrepositories, so either is taken. A request without them, a
 		// person's own kubectl, is not its concern. The record's API group
 		// is not among the extras, and the content of the write is not
 		// bound. A first write, of a ProjectRoot, carries them too: it is
@@ -1597,131 +1419,9 @@ _Resources: #Resources & {
 		}
 	}
 
-	// The owners' Applications (ProjectRoot.git). A project's owners hold
-	// admin in its namespace, a root's and a ProjectClaim's alike, and this
-	// aggregates into admin alone, so no editor or viewer writes one.
-	if R.git.enabled {
-		ClusterRole: (R.git.adminRole): {
-			metadata: labels: "rbac.authorization.k8s.io/aggregate-to-admin": "true"
-			rules: [{
-				apiGroups: ["argoproj.io"]
-				resources: ["applications"]
-				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-			}]
-		}
-	}
-
-	// project-root-applications holds every Application outside Argo CD's
-	// own namespace, whoever writes it, to the namespace of a project, claimed
-	// in the console or in git, and to that project's AppProject, which Argo CD
-	// holds it to again. It syncs
-	// plain manifests: directory.recurse is what makes Argo CD read a
-	// directory as it is, where it would otherwise run Kustomize or Helm on
-	// one that holds their files. It makes and labels no Namespace, which
-	// Argo CD would do past the AppProject, and it has no finalizer, which
-	// would hold the namespace of a deleted root once its AppProject is
-	// gone. The finalizers are the API server's own, of a delete by kubectl.
-	ValidatingAdmissionPolicy: (R.policies.applications): spec: {
-		let S = "object.spec"
-		failurePolicy: "Fail"
-		matchConstraints: resourceRules: [{
-			apiGroups: ["argoproj.io"]
-			apiVersions: ["*"]
-			operations: ["CREATE", "UPDATE"]
-			resources: ["applications"]
-		}]
-		matchConditions: [{
-			name:       "outside-argo-cd"
-			expression: "request.namespace != '\(ArgoCD.namespace)'"
-		}]
-		variables: [
-			{name: "what", expression: "'Application ' + request.namespace + '/' + request.name"},
-			{name: "project", expression: "'\(strings.Replace(R.names.appProject, "%s", "' + request.namespace", 1))"},
-			{name: "sources", expression: "(has(\(S).source) ? [\(S).source] : []) + \(S).?sources.orValue([])"},
-		]
-		validations: [
-			{
-				expression:        "namespaceObject.metadata.?labels[?'\(R.projectLabel)'].orValue('') == request.namespace"
-				messageExpression: "variables.what + ' is not in the namespace of a project: only there may an Application be outside \(ArgoCD.namespace).'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "\(S).project == variables.project"
-				messageExpression: "variables.what + ' must be in the AppProject ' + variables.project + ', not ' + \(S).project + '.'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "\(S).destination.?server.orValue('') == 'https://kubernetes.default.svc' && \(S).destination.?name.orValue('') == '' && \(S).destination.?namespace.orValue('') == request.namespace"
-				messageExpression: "variables.what + ' must have the destination server https://kubernetes.default.svc and namespace ' + request.namespace + '.'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.startsWith('https://') && !has(s.chart) && !has(s.helm) && !has(s.kustomize) && !has(s.plugin) && s.?directory.?recurse.orValue(false) && !has(s.directory.jsonnet)) && !has(\(S).sourceHydrator)"
-				messageExpression: "variables.what + ': every source must be a git repository at an https:// URL, of plain manifests, with directory.recurse true and no helm, kustomize, plugin, jsonnet, chart or source hydrator.'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "!has(object.operation) || size(object.operation.?sync.?manifests.orValue([])) == 0"
-				messageExpression: "variables.what + ': a sync operation may not carry manifests.'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "!has(\(S).syncPolicy) || (!has(\(S).syncPolicy.managedNamespaceMetadata) && !\(S).syncPolicy.?syncOptions.orValue([]).exists(o, o.startsWith('CreateNamespace')))"
-				messageExpression: "variables.what + ' may not create or label a Namespace: leave out CreateNamespace and managedNamespaceMetadata.'"
-				reason:            "Forbidden"
-			},
-			{
-				expression:        "object.metadata.?finalizers.orValue([]).all(f, f in ['foregroundDeletion', 'orphan'])"
-				messageExpression: "variables.what + ' may have no finalizer: it would hold the project\\'s namespace when the project is deleted.'"
-				reason:            "Forbidden"
-			},
-		]
-	}
-
-	// project-root-git-writes refuses Argo CD's create or update of a kind
-	// marked for git in the namespace of a released root. The release deletes
-	// the project's agent and cuts its people's access, and an Application
-	// that heals itself would make the agent again before KRO has taken the
-	// AppProject away. It reads the release from the root itself: the
-	// binding hands the policy every root, and all but the namespace's own
-	// pass. kro-argocd-namespace-guard says which kinds Argo CD may write.
-	//
-	// The API server looks for the roots before it reads the conditions, so whoever
-	// writes a matched kind waits for them, and is refused while the cluster has none.
-	// So it leaves out the core kinds, which Kubernetes, istiod and KRO write in
-	// each project too. project-app-objects holds those by the label of the namespace.
-	if len(R.git.kinds) > 0 {
-		ValidatingAdmissionPolicy: (R.policies.gitWrites): spec: {
-			failurePolicy: "Fail"
-			paramKind: {apiVersion: R.apiVersion, kind: R.kind}
-			matchConstraints: {
-				resourceRules: [for G in GitKinds if G.group != "" {
-					apiGroups: [G.group]
-					apiVersions: ["*"]
-					operations: ["CREATE", "UPDATE"]
-					resources: [G.resource]
-				}]
-				namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
-			}
-			matchConditions: [{
-				name:       "argocd"
-				expression: "request.userInfo.username == '\(U.argoCD)'"
-			}]
-			validations: [{
-				expression:        "params.metadata.name != request.namespace || params.spec.?\(R.release.releasedAt).orValue('') == ''"
-				messageExpression: "'Argo CD may not ' + request.operation.lowerAscii() + ' ' + request.kind.kind + ' ' + request.namespace + '/' + request.name + ': the project ' + request.namespace + ' is released.'"
-				reason:            "Forbidden"
-			}]
-		}
-		ValidatingAdmissionPolicyBinding: (R.policies.gitWrites): spec: paramRef: {
-			selector: {}
-			parameterNotFoundAction: "Deny"
-		}
-	}
-
 	// Each policy has its binding, in the wave before the definition, so the
 	// policies hold before KRO serves the kind.
-	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}, R.policies.applications, if len(R.git.kinds) > 0 {R.policies.gitWrites}] {
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
 		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: (P): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

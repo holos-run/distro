@@ -26,9 +26,6 @@ import "list"
 //     of each of the three groups to the Holos API's role of its rank in the
 //     namespace (apiBindings), as a ProjectClaim's, so a person uses the API
 //     and the cluster's connector on the project as soon as the root is made;
-//   - on a cluster whose projects read their telemetry (TelemetryReader), the
-//     RoleBinding of each of the three groups to the role that reads it, as a
-//     ProjectClaim's;
 //   - one GroupMembership for each group, which makes the people the root
 //     lists in the role members of it by email, and which never gates the
 //     root's readiness: a person with no Keycloak user does not hold the
@@ -56,8 +53,8 @@ import "list"
 //     owner group, the one group a record for the project carries;
 //   - on a cluster that names holos-broker, the RoleBinding of the
 //     broker's seeding role (HolosBroker.seed) to the broker in the
-//     namespace (names.seedBinding): the one Secret it writes there,
-//     the project agent's provisioning Secret;
+//     namespace (names.seedBinding): the RoleBindings that it deletes at a
+//     release;
 //   - the writes impersonator's identity grant for the project, a
 //     ClusterRole (identityRole) that aggregates into the writes account's
 //     identity role, and the RoleBinding of that account's action role in
@@ -76,7 +73,7 @@ import "list"
 // release-and-the-hold). While releasedAt is set the definition renders
 // none of the RoleBindings that give people access (cut), nor the writes
 // impersonator's identity grant; the broker deletes them itself at the
-// release, with the project agent, and KRO renders them again once a claim
+// release, and KRO renders them again once a claim
 // before deleteAt clears
 // the release. The definition also labels the namespace as released
 // (releasedLabel), where project-root-released refuses every write by a person
@@ -108,7 +105,7 @@ import "list"
 // admission of its CRD and kro-child-guard's hold on its children are the
 // kro component's (components/kro), where the cluster names
 // console-project-root. kro-argocd-namespace-guard refuses Argo CD's write
-// in a root's namespace, but for the kinds marked for git
+// in a root's namespace
 // (components/project/app_admission.cue).
 //
 // Cluster-scoped, against the practice of namespaced kinds
@@ -211,58 +208,6 @@ ProjectRoot: {
 		// The policy that closes the namespace to every other, named as a
 		// ProjectClaim's.
 		otherProjects: ProjectCallers.others.name
-		// The project's AppProject, in Argo CD's namespace, where a
-		// ProjectClaim's has the claim's own name: no claim and no root may
-		// be named with the prefix project-, so it is never another's.
-		appProject: "project-%s"
-	}
-
-	// git is how a project's owners keep its resources in git repositories of
-	// theirs (Platform_Broker_Agent,
-	// opening-the-argo-cd-guard-for-contract-kinds; From_Test_To_Production,
-	// argo-cd-syncs-a-projects-private-repository; docs/project-git.md): an
-	// Argo CD Application they write in the project's namespace, in the
-	// project's AppProject (names.appProject), which allows the project's own
-	// repositories, that namespace and the kinds marked for git (GitKinds)
-	// alone.
-	//
-	//   - enabled is whether the cluster names a repository
-	//     (Cluster.projectRepositories). A cluster that names none still
-	//     gives each root its AppProject, which allows no source, so the
-	//     definition's children do not change with the setting; Argo CD
-	//     reads no Application outside its own namespace, and no owner may
-	//     write one.
-	//   - repositories are what a project may connect. They reach no
-	//     AppProject: capabilities-repositories writes the exact address of
-	//     each repository that a project connected into that project's own
-	//     (Capabilities.repositories), and the definition leaves the list out.
-	//     An address that two projects may use is one that both connected,
-	//     since Argo CD gives a private repository's files from its cache to
-	//     every AppProject that allows the address.
-	//   - The AppProject of a root is the definition's. For a ProjectClaim
-	//     capabilities-repositories makes one of the same name and shape beside
-	//     the claim's own, once the claim connected a repository.
-	//   - adminRole is the ClusterRole that aggregates into admin and lets a
-	//     project's owners write Applications in their namespace;
-	//     project-root-applications refuses one in any namespace that is no
-	//     project's.
-	//   - kinds are the marked kinds, as <group>/<resource>, and whitelist as
-	//     an AppProject names them.
-	//   - platformNames are the objects that the platform or Kubernetes writes in
-	//     each project, by kind, which no repository of a project may write or
-	//     prune: those that a claim's own manifests may not name, and the
-	//     ServiceAccount that acts for the project on Substrate.
-	git: {
-		enabled:      ProjectRoot.enabled && len(repositories) > 0
-		repositories: Cluster.projectRepositories
-		adminRole:    "project-applications-admin"
-		kinds: [for KEY, _ in GitKinds {KEY}]
-		whitelist: [for K in GitKinds {group: K.group, kind: K.kind}]
-		platformNames: {
-			for KIND, NAMES in #ReservedManifestNames {
-				(KIND): list.SortStrings(list.Concat([[for N, _ in NAMES {N}], if KIND == "ServiceAccount" {[Substrate.client.serviceAccount]}]))
-			}
-		}
 	}
 
 	// apiBindings are the RoleBindings of the project's groups to the Holos
@@ -280,10 +225,17 @@ ProjectRoot: {
 	// cut are the names of the RoleBindings that give people access to the
 	// root's namespace. None renders while the root is released, and the
 	// platform broker, which knows them by these names, deletes each itself
-	// at the release (HolosBroker.release). The telemetry's it does not know by
-	// name yet: it finds them after, with each other binding that gives people
-	// access.
-	cut: [names.roleBinding, names.editorBinding, if ProjectViewer.enabled {names.viewerBinding}, for ROLE in roles {apiBindings[ROLE].name}, if TelemetryReader.enabled for ROLE in roles {TelemetryReader.bindings[ROLE].name}]
+	// at the release (HolosBroker.release).
+	cut: [names.roleBinding, names.editorBinding, if ProjectViewer.enabled {names.viewerBinding}, for ROLE in roles {apiBindings[ROLE].name}]
+
+	// retired are the names of the children that earlier definitions rendered and this
+	// one does not. KRO takes those of an older root away, so its guard lets it delete
+	// one, and write none. A root whose orphan KRO may not delete leaves ACTIVE, and is
+	// never deleted itself.
+	retired: {
+		bindings: [for ROLE in roles {"%s-\(ROLE)s-telemetry"}]
+		appProject: "project-%s"
+	}
 
 	// kubectl is how the root's owners and editors, and its viewers
 	// where ProjectViewer is on, reach their namespace
@@ -307,18 +259,10 @@ ProjectRoot: {
 	// for every claim and root on the cluster.
 	quota: {
 		figures: Cluster.claimQuota.default
-		// room is the room for one restore of a database, on top of each
-		// figure.
-		room: Rooms.room
-		// waypointRoom is the room for the project's waypoint, on top of both.
-		waypointRoom: Rooms.waypointRoom
-		let Rooms = #QuotaHard & {"figures": figures, restore: Cluster.claimQuota.restore, waypoint: Capabilities.access.waypoint.room}
 		hard: (#RaisedHard & {
 			"limits": "schema.spec.?\(limits.field)"
 			default:  figures
 			max:      Cluster.claimQuota.max
-			restore:  Cluster.claimQuota.restore
-			waypoint: Capabilities.access.waypoint.room
 		}).hard
 		containerDefaults: Cluster.claimQuota.containerDefaults
 	}
@@ -370,67 +314,25 @@ ProjectRoot: {
 		pattern:            "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
 	}
 
-	// approvedHosts are the hosts outside the cluster that the project's owners
-	// approved, each for one app or agent (the Tools_And_Outside_Services
-	// planning project, the-cluster-holds-an-owners-approval), which the
-	// platform broker writes as it writes enabledCapabilities, from the same
-	// record and under the same revision, and which the definition writes to the
-	// root's namespace as one annotation, joined with commas. Each is
-	// <kind>/<name>/<host>: the object that names the host, or Pod and the value
-	// of the pods' label app.kubernetes.io/name. The broker leaves out what the
-	// platform team denies (OutsideHosts.owners), and the policy outside-hosts
-	// reads the annotation after its own deny lists. HolosBroker.choicesGuard
-	// holds who writes it. max is the most a record lists, and pattern one of
-	// them: a comma in one would make two of it.
-	approvedHosts: {
-		field:      "approvedHosts"
-		annotation: "holos.run/approved-hosts"
-		max:        100
-		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9._]{1,253}/[-a-z0-9.]{1,253}$"
-	}
-
-	// approvedPaths are the paths of its apps that the project's owners opened to
-	// programs (the Temporal_And_Events planning project,
-	// an-owner-opens-an-app-to-programs), on a cluster that runs the capabilities
-	// (Capabilities.enabled). The platform broker writes them as it writes
-	// approvedHosts, and the annotation goes the same way. Each is
-	// <kind>/<name><path> <way>, and then <secret>/<key>, or <issuer> <subject>...,
-	// with a space between each two (PathApproval.String of holos-run/api's
-	// delegation package). The broker leaves out what the platform team denies
-	// (Capabilities.programPaths), and the gate of the workloads reads the annotation
-	// after its own lists. HolosBroker.choicesGuard holds who writes it.
-	approvedPaths: {
-		enabled:    Capabilities.enabled
-		field:      "approvedPaths"
-		annotation: "holos.run/approved-paths"
-		max:        100
-		pattern:    "^[A-Za-z0-9]{1,63}/[-A-Za-z0-9.]{1,253}/[-A-Za-z0-9._~/]{1,200} [a-z-]{1,32}( [-A-Za-z0-9._~:/@+=|*]+){0,11}$"
-	}
-
-	// approvedAccess are the apps of other projects and the blocks of addresses that the
-	// project's owners let in (the Project_Claim_Waypoints planning project,
-	// ask-and-approve-in-the-console-and-over-mcp), on a cluster that runs
-	// capabilities-access (Capabilities.access.enabled). The platform broker writes
-	// them as it writes approvedHosts, and the annotation goes the same way. Each is
-	// App/<project>/<ServiceAccount>/<service> <seconds> <methods>, and then the paths,
-	// with a space between each two, or Addresses/<block> (AccessApproval.String of
-	// holos-run/api's delegation package). The broker judges none of them:
-	// capabilities-access compares each with the lists of the platform team
-	// (Cluster.projectAccess) and writes the policies. HolosBroker.choicesGuard holds
-	// who writes it.
-	approvedAccess: {
-		enabled:    Capabilities.access.enabled
-		field:      "approvedAccess"
-		annotation: Capabilities.access.approvedAnnotation
-		max:        100
-		pattern:    "^(Addresses/[0-9a-f.:]{2,39}/[0-9]{1,3}|App/[a-z0-9-]{1,63}/[a-z0-9.-]{1,253}/[a-z0-9-]{1,63} [0-9]{1,12} ([A-Z]{3,7}([+][A-Z]{3,7}){0,6}|[*])( /[A-Za-z0-9._~:@+=/-]*[*]?){0,10})$"
+	// unused are fields of a root's spec that nothing reads or writes, by name. KRO
+	// refuses a definition that loses a field, so they stay with the type and the
+	// limits that they had.
+	unused: [string]: {type: string, marker: string}
+	unused: {
+		approvedHosts: {type: "[]string", marker: "maxItems=100"}
+		approvedPaths: {type: "[]string", marker: "maxItems=100"}
+		approvedAccess: {type: "[]string", marker: "maxItems=100"}
+		stops: {type: "[]string", marker: "maxItems=102"}
+		stopsRevision: {type: "integer", marker: ""}
+		modelShares: {type: "[]string", marker: "maxItems=50"}
+		production: {type: "string", marker: #"pattern="^https://github[.]com/[-A-Za-z0-9]+/[-A-Za-z0-9._]+ [-A-Za-z0-9._/]+ [-A-Za-z0-9._/]+$""#}
 	}
 
 	// limits are the limits that the project's owners raised (the
 	// Open_The_First_Set planning project, an-owner-raises-a-limit), a map from
 	// the figure, as the ResourceQuota names it, to a whole number:
 	// millicores, MiB or a count (#QuotaQuantity). The platform broker writes
-	// them as it writes approvedHosts, from the same record and under the same
+	// them as it writes enabledCapabilities, from the same record and under the same
 	// revision, and never above Cluster.claimQuota.max (HolosBroker.limits).
 	// The definition holds each to that maximum too, and sets it on the
 	// project's ResourceQuota. pattern is a figure's name.
@@ -553,13 +455,6 @@ ProjectRoot: {
 		// binding holds a delegated write to the one object its record
 		// names.
 		binding: "project-root-binding"
-		// applications holds an Application outside Argo CD's namespace to
-		// the AppProject of the project whose namespace it is in, and to plain
-		// manifests.
-		applications: "project-root-applications"
-		// gitWrites refuses Argo CD's write of a kind marked for git in the
-		// namespace of a released root.
-		gitWrites: "project-root-git-writes"
 	}
 }
 
@@ -705,13 +600,6 @@ DelegatedWrites: {
 // delegated: a ConfigMap, a Secret or a RoleBinding in a project's
 // namespace is not.
 //
-// git is the package's mark that Argo CD may write the kind in a project's
-// namespace, from a repository of the project's owners (ProjectRoot.git).
-// Argo CD writes as its own account, which holds every right, and not as a
-// person, so a package marks only a kind that lets its writer do nothing the
-// project's owners may not do themselves. A kind whose webhook asks what its
-// writer may do is not one.
-//
 // platforms says that the platform writes objects of the kind in a project too, as
 // KRO does with those that close a project's namespace from its start. The pairing
 // policy then passes a create while the namespace has no ConfigMap project, which
@@ -721,57 +609,5 @@ Contracts: [KIND=string]: {
 	group:     string
 	resource:  string
 	adminRole: string
-	git:       bool | *false
 	platforms: bool | *false
-}
-
-// GitKinds are the kinds that Argo CD may write in a project's namespace from
-// a repository of the project's owners (ProjectRoot.git), by
-// <group>/<resource>: the contract kinds their packages mark, and, where the
-// cluster names project repositories, what an app is made of. Argo CD holds
-// every right on the cluster, so each is one that the project's owners write
-// themselves, and whose writer gets nothing past that:
-//
-//   - A Deployment runs pods in the project's namespace, under the same Pod
-//     Security level, quota and admission as one the owners write with kubectl.
-//   - So does a CronJob, whose rules hold its pods and how often it starts.
-//   - The capabilities' kinds: the policies of their capability and its limits
-//     judge the object and the namespace it is in, whoever writes it, and their
-//     controller acts with its own account and in the project alone.
-//   - A Service, a ConfigMap and a ServiceAccount: the editors write them with
-//     kubectl. The policies project-app-objects and project-platform-accounts
-//     (components/console-project-root/app_objects.cue) hold Argo CD and the
-//     people alike: none of them writes an object of the platform's, opens a
-//     Service to the outside or gives a ServiceAccount rights by a name.
-//
-// A kind here is not a contract kind for that: the console writes only
-// Contracts, and only an owner may write those, where an editor writes these.
-GitKinds: [KEY=string]: {
-	group:    string
-	resource: string
-	kind:     string
-	_key:     KEY & "\(group)/\(resource)"
-}
-for C in Contracts if C.git {
-	GitKinds: "\(C.group)/\(C.resource)": {group: C.group, resource: C.resource, kind: C.kind}
-}
-if ProjectRoot.git.enabled {
-	GitKinds: "apps/deployments": {group: "apps", resource: "deployments", kind: "Deployment"}
-	GitKinds: "/services": {group: "", resource: "services", kind: "Service"}
-	GitKinds: "/configmaps": {group: "", resource: "configmaps", kind: "ConfigMap"}
-	GitKinds: "/serviceaccounts": {group: "", resource: "serviceaccounts", kind: "ServiceAccount"}
-	// Only where its rules are (components/provides-labels/scheduled-jobs.cue).
-	if Cluster.providers.holosAPI.capabilities["scheduled-jobs"] != _|_ {
-		GitKinds: "batch/cronjobs": {group: "batch", resource: "cronjobs", kind: "CronJob"}
-	}
-	if Capabilities.enabled for ID, K in {
-		workloads: {resource: "workloads", kind: "Workload"}
-		databases: {resource: "databases", kind: "Database"}
-		caches: {resource: "caches", kind: "Cache"}
-		buckets: {resource: "buckets", kind: "Bucket"}
-		"search-indexes": {resource: "searchindexes", kind: "SearchIndex"}
-		"model-access": {resource: "modelaccesses", kind: "ModelAccess"}
-	} if Cluster.capabilities.offered[ID] != _|_ {
-		GitKinds: "\(Capabilities.group)/\(K.resource)": K & {group: Capabilities.group}
-	}
 }

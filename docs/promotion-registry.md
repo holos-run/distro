@@ -214,11 +214,7 @@ check itself:
   Argo CD's server writes as its own ServiceAccount for every user, so the
   UI and the `argocd` CLI can sync a platform `Application` but not change
   it: not point `kyverno` at an older attested artifact whose policies only
-  warned, say. One exception, on a cluster that sets `projectRepositories`:
-  an `Application` in a project's own namespace, in its AppProject
-  `project-<project>`, syncs a git repository that the project connected,
-  unattested, and only the kinds marked for git
-  ([Keep a project's resources in git](project-git.md)).
+  warned, say.
 - **`trusted-artifacts-attested`**, a Kyverno `ImageValidatingPolicy`, in
   Kyverno's webhook, which the API server calls only when an `Application`
   is created or its `spec` changes, and not in a dry run, which persists

@@ -14,8 +14,7 @@ import (
 //
 // Prometheus reads a ServiceMonitor, a PodMonitor or a PrometheusRule in a
 // namespace of the platform's (namespaces) and in no other, so nothing that a
-// project's people write changes what is scraped or which alert fires. What they
-// write is for a second Prometheus, which looks at the projects alone (projects). A
+// project's people write changes what is scraped or which alert fires. A
 // component renders its own monitor beside what the monitor selects, under
 //
 //	if Monitoring.enabled {
@@ -50,7 +49,7 @@ Monitoring: {
 		name:        "prometheus-operator"
 		certificate: "prometheus-operator-webhook"
 		secret:      "prometheus-operator-webhook-tls"
-		instances: [namespace, if projects.enabled {projects.namespace}]
+		instances: [namespace]
 	}
 
 	// nodeExporter reads each node's own counters. Its pods use the node's
@@ -103,7 +102,7 @@ Monitoring: {
 		if Quay.enabled {Quay.namespace},
 		if Clair.enabled {Clair.namespace},
 		if Takes.substrate {Substrate.namespace},
-		for _, T in Temporals if T.taken {T.namespace},
+		if Temporal.taken {Temporal.namespace},
 		if Takes.coder {Coder.namespace},
 	]
 
@@ -148,7 +147,7 @@ Monitoring: {
 		if Takes.kyverno {"kyverno"},
 		if Takes.kargo for NS in [Kargo.namespace, Kargo.systemNamespace, Kargo.sharedNamespace] {NS},
 		if Promotion.enabled {Promotion.kargo.project},
-		for _, T in Temporals if T.taken {T.namespace},
+		if Temporal.taken {Temporal.namespace},
 		if Takes["temporal-worker-controller"] {TemporalWorkerController.namespace},
 		if Takes["temporal-worker-controller"] if Temporal.system {Temporal.previews.name},
 		if Takes["render-worker"] for NS in [RenderWorker.namespace, RenderWorker.hook.namespace] {NS},
@@ -156,18 +155,10 @@ Monitoring: {
 		if Takes["holos-api"] {HolosAPI.namespace},
 		if Takes.capabilities {Capabilities.controller.namespace},
 		if Capabilities.repositories.enabled {Capabilities.repositories.namespace},
-		if Capabilities.projects.enabled {Capabilities.projects.namespace},
-		if Capabilities.backups.enabled {Capabilities.backups.namespace},
-		if Capabilities.temporal.enabled {Capabilities.temporal.namespace},
-		if Capabilities.temporal.enabled {Capabilities.temporal.workers.namespace},
 		if Takes["holos-broker"] {HolosBroker.namespace},
 		if Takes.coder for NS in [Coder.namespace, Coder.agentNamespace] {NS},
 		if logs.enabled for NS in [logs.store.namespace, logs.collector.namespace] {NS},
-		if Takes["telemetry-reader"] {TelemetryReader.namespace},
-		if Takes["perses-operator"] {Perses.namespace},
-		if projects.enabled {projects.namespace},
-		if Takes["caller-lookup"] {CallerLookup.namespace},
-		if Takes["model-budgets"] {ModelBudgets.namespace},
+		if Takes["perses-operator"] {"perses"},
 	])
 
 	// selector selects those namespaces by name, and pattern is a PromQL regular
@@ -261,141 +252,8 @@ Monitoring: {
 		// workload-web, and cuts a long name and ends it in a hash
 		// (holos-run/capabilities, internal/workload, ActorName). In a record a
 		// Workload has its actor's name without workload-, but a cut one stays
-		// whole. The collector names it so. The model gateway does too, on a cluster
-		// without caller-lookup, and otherwise gives the whole name (CallerLookup).
+		// whole. The collector names it so, and the model gateway does too.
 		cutName: "^workload-.{30,}-[0-9a-f]{10}$"
-	}
-
-	// gateway is the door by which the projects' apps and agents send their own
-	// metrics and traces, on a cluster that names opentelemetry-gateway: the
-	// OpenTelemetry Collector once more, as a Deployment that no log passes
-	// through (components/opentelemetry-gateway). A sender needs a token that
-	// Kubernetes or Agent Substrate signed for host, and the project comes from it.
-	gateway: {
-		enabled: Takes["opentelemetry-gateway"]
-
-		name:      "opentelemetry-gateway"
-		namespace: logs.collector.namespace
-		labels: "app.kubernetes.io/name": name
-
-		// host is the name that a sender reaches it at, and the audience of the
-		// token.
-		host: "\(name).\(namespace).svc.\(Cluster.network.dnsDomain)"
-
-		// principal is who it is in the mesh.
-		principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(name)"
-
-		// ports are OTLP's, over gRPC and over HTTP, and those of its health, of
-		// its own metrics and of the records it counts for each project.
-		ports: {
-			grpc:    4317
-			http:    4318
-			health:  13133
-			metrics: 8888
-			counts:  8889
-		}
-
-		// agentName is service.name on what a kagent agent sends.
-		agentName: "unknown_agent"
-	}
-
-	// projects is the Prometheus of the projects, on a cluster that names
-	// prometheus-projects (components/prometheus-projects): it scrapes what the
-	// monitors in the projects' namespaces select, runs their rules, and keeps
-	// what their apps send to gateway and what the platform measures of them.
-	// Each series has its project in the label holos_project, which no project
-	// writes.
-	projects: {
-		enabled: Takes["prometheus-projects"]
-
-		// name is the Prometheus object's, and object that of all beside it. The
-		// operator names the pods' owner prometheus-<name>, which is object too.
-		name:      "projects"
-		object:    "prometheus-\(name)"
-		namespace: object
-
-		// labels are what the operator puts on its pods.
-		labels: {
-			"app.kubernetes.io/name": "prometheus"
-			prometheus:               name
-		}
-
-		certificate: object
-		secret:      "\(object)-tls"
-		port:        9090
-		host:        "\(object).\(namespace).svc"
-
-		// principal is who it is in the mesh, by which each project lets it in
-		// (ProjectCallers).
-		principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(object)"
-
-		// group and kinds are what a project writes, by kind and resource, and
-		// adminRole the ClusterRole by which an owner does.
-		group: "monitoring.coreos.com"
-		kinds: {
-			ServiceMonitor:     "servicemonitors"
-			PodMonitor:         "podmonitors"
-			PrometheusRule:     "prometheusrules"
-			AlertmanagerConfig: "alertmanagerconfigs"
-		}
-		adminRole: "capability-\(TelemetryReader.capability)-edit"
-
-		// label is the label of a series that holds its project. The reader puts
-		// it in each query (TelemetryReader).
-		label: "holos_project"
-
-		// retentionSize is as the platform's, below.
-		retentionSize: (#RetentionSize & {volume: Cluster.monitoring.projects.volumeSize}).out
-
-		// many is the number of series at which the platform team is told, well
-		// before they fill the memory. sent is that of the data points that one
-		// project sends in a minute, or that its targets give, and added that of
-		// the new series in a scrape of its targets.
-		many:  200000
-		sent:  50000
-		added: 5000
-
-		// alerts is the Alertmanager of the projects, beside their Prometheus and
-		// apart from the platform's. A project says with an AlertmanagerConfig who
-		// hears of its alerts, and an alert goes by its project alone, which the
-		// Prometheus writes. The operator that runs it is its own (operator).
-		alerts: {
-			object: "alertmanager-\(name)"
-			labels: {
-				"app.kubernetes.io/name": "alertmanager"
-				alertmanager:             name
-			}
-			certificate: object
-			secret:      "\(object)-tls"
-			port:        9093
-			host:        "\(object).\(namespace).svc"
-			principal:   "\(Istio.trustDomain)/ns/\(namespace)/sa/\(object)"
-
-			// operator is a second Prometheus Operator, of the same image, for this
-			// Alertmanager alone. It reads a Secret in each project, which the
-			// platform's operator has no right to, and what a project writes can
-			// stop it without stopping the platform's.
-			operator: {
-				name: "\(object)-operator"
-				labels: "app.kubernetes.io/name": name
-				port: 8080
-			}
-
-			// receiverSecret is the one Secret of a project's that the operator may
-			// read, by its name: it holds the keys of the project's receivers.
-			receiverSecret: "alert-receivers"
-
-			// receivers are where the alerts may go (#ProjectReceivers), outside the
-			// cluster, and inside to the Service of a project.
-			receivers: Cluster.monitoring.projects.alerts.receivers
-			outside: [for KIND, HOSTS in receivers for HOST, H in HOSTS if !strings.HasSuffix(HOST, ".svc") {host: HOST, port: H.port, tls: KIND != "email"}]
-			inside: [for HOST, H in [if receivers.webhook != _|_ {receivers.webhook}, {}][0] if strings.HasSuffix(HOST, ".svc") {
-				host:    HOST
-				port:    H.port
-				pods:    H.pods
-				project: strings.Split(HOST, ".")[1]
-			}]
-		}
 	}
 
 	// receiver is where the platform's alerts go (#Cluster.monitoring.alerts),
@@ -413,23 +271,6 @@ Monitoring: {
 		// Secrets that the Alertmanager names.
 		if settings != null {
 			file: "/etc/alertmanager/secrets/\(settings.secret)/\(settings.key)"
-		}
-	}
-}
-
-// A project's owners may keep its monitors, rules and receivers in Git too, whichever
-// way the project was claimed. Each names nothing outside the project but the hosts
-// that the platform team lists for alerts, and the rules of what
-// may be in one hold Argo CD as they hold a person (components/prometheus-projects).
-if Monitoring.projects.enabled {
-	Contracts: {
-		for KIND, RESOURCE in Monitoring.projects.kinds {
-			(KIND): {
-				group:     Monitoring.projects.group
-				resource:  RESOURCE
-				adminRole: Monitoring.projects.adminRole
-				git:       true
-			}
 		}
 	}
 }

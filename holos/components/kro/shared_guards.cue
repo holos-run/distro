@@ -23,8 +23,7 @@ import (
 //   - backendImpersonation: no Backend of holos-authenticator sets
 //     spec.impersonation.
 //   - argoCD: Argo CD writes no object of a KRO instance.
-//   - argoCDNamespace: in a console project's namespace Argo CD writes only
-//     the kinds marked for git (ProjectRoot.git).
+//   - argoCDNamespace: Argo CD writes nothing in a console project's namespace.
 //
 // The reconciler of an Atespace or a GroupGrant, holos-controller or
 // holos-authenticator, and the garbage collector change finalizers and
@@ -312,26 +311,15 @@ _Resources: {
 			}]
 			variables: [
 				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
-				// fromGit is a write Argo CD may make in a console project's
-				// namespace: of a kind marked for git (GitKinds,
-				// components/console-project-root.cue), and of the
-				// status and the operation of an owner's Application there,
-				// whose spec project-root-applications holds.
-				{
-					name:       "fromGit"
-					expression: "request.?subResource.orValue('') == '' && (request.resource.group + '/' + request.resource.resource in \(json.Marshal(PR.git.kinds)) || (request.operation == 'UPDATE' && request.resource.group == 'argoproj.io' && request.resource.resource == 'applications'))"
-				},
 			]
 			// KRO stamps the root's kind on its Namespace, and only a root's
 			// Namespace carries ProjectRoot.namespaceLabel (kro-child-guard).
 			// A CUE claim of the same name, which project-root-names refuses
-			// only while the claim is in the render, cannot write in it. The
-			// kinds marked for git pass, which the project's owners
-			// sync from a repository of theirs (ProjectRoot.git).
+			// only while the claim is in the render, cannot write in it.
 			validations: [{
-				expression:        "!(\(NS)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue()) || variables.fromGit"
+				expression:        "!(\(NS)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue())"
 				message:           "The object is in the Namespace of a console project, a \(PR.kind), which KRO manages; a CUE claim of the same name cannot write in it."
-				messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to \(PR.kind) ' + request.namespace + ', a console project, and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + request.operation.lowerAscii() + ' it. From git it may write the kinds \(strings.Join(PR.git.kinds, ", ")) alone there (docs/project-git.md). Rename the claim, or have the project released first.'"
+				messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to \(PR.kind) ' + request.namespace + ', a console project, and KRO manages; a CUE claim of the same name cannot write in it. Rename the claim, or have the project released first.'"
 				reason:            "Forbidden"
 			}]
 		}

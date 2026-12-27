@@ -196,54 +196,9 @@ claimQuotaFigures: {
 	}
 }
 
-// claimKagent checks each claim that opts in to kagent's agents
-// (#Project.kagent) against each cluster the claim lands on, as claimSandboxClasses
-// checks a sandbox class: the claim's name, and otherwise also a sentence naming the claim, the
-// cluster and what is wrong. It needs kagent on the cluster, with the
-// authorizer its pin carries (pins.kagent.authorizer), since without it every
-// user kagent admits may use every agent in every watched namespace. The project
-// component folds the entry into the claim's name (components/project).
-claimKagent: {
-	for CLUSTER, PROJECTS in clusterProjects {
-		(CLUSTER): {
-			for NAME, P in PROJECTS {
-				let C = clusters[CLUSTER]
-				let AUTHORIZER = [if C.pins.kagent.authorizer != _|_ {C.pins.kagent.authorizer}, false][0]
-				let PROBLEMS = [
-					if !list.Contains(C.components, "kagent") {"cluster \(CLUSTER) does not take kagent"},
-					if list.Contains(C.components, "kagent") && !AUTHORIZER {"cluster \(CLUSTER) pins no kagent with the authorizer"},
-				]
-				(NAME): NAME
-				if P.kagent && len(PROBLEMS) > 0 {
-					(NAME): "claim \(NAME) opts in to kagent, which needs kagent with its authorizer on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
-				}
-			}
-		}
-	}
-}
-
-// claimProduction checks each claim that is production (#Project.production)
-// against each cluster it lands on, as claimKagent checks kagent. The cluster must
-// have the program that sets the mark and the rules that follow it (Production,
-// components/production.cue). Without them the claim would say production and
-// anybody could change it.
-claimProduction: {
-	for CLUSTER, PROJECTS in clusterProjects {
-		(CLUSTER): {
-			for NAME, P in PROJECTS {
-				let C = clusters[CLUSTER]
-				(NAME): NAME
-				if P.production != _|_ if len(C.projectRepositories) == 0 || [if C.pins.capabilities != _|_ {C.pins.capabilities.projects == _|_}, true][0] {
-					(NAME): "claim \(NAME) is production, and cluster \(CLUSTER) marks no project: it needs projectRepositories and the pin capabilities.projects (clusters.cue, pins/)"
-				}
-			}
-		}
-	}
-}
-
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
-// claimKagent checks kagent: the claim's name where the cluster
+// claimSandboxClasses checks the class: the claim's name where the cluster
 // takes temporal and the name fits, and otherwise also a sentence naming the
 // claim, the cluster and what is wrong, which conflicts with the name and fails
 // cue vet. It needs:
