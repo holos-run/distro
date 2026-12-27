@@ -41,12 +41,6 @@ func TestClaimAppProjectKinds(t *testing.T) {
 		t.Fatal("no claim's AppProject in the committed tree")
 	}
 	for _, path := range paths {
-		want := projectKinds
-		// The site's cluster offers projects more kinds than the foundation does.
-		if isSite(filepath.Base(filepath.Join(path, "..", "..", ".."))) {
-			i := slices.Index(want, "apps/ReplicaSet")
-			want = slices.Insert(slices.Clone(want), i, site.projectKinds...)
-		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
 				continue
@@ -55,8 +49,8 @@ func TestClaimAppProjectKinds(t *testing.T) {
 			for _, k := range o.Spec.NamespaceResourceWhitelist {
 				got = append(got, k.Group+"/"+k.Kind)
 			}
-			if !slices.Equal(got, want) {
-				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, want)
+			if !slices.Equal(got, projectKinds) {
+				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, projectKinds)
 			}
 			if len(o.Spec.NamespaceResourceBlacklist) > 0 || len(o.Spec.ClusterResourceWhitelist) > 0 {
 				t.Errorf("%s: has a namespaceResourceBlacklist %v or a clusterResourceWhitelist %v, want neither",

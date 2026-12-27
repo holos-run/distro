@@ -10,16 +10,18 @@ package holos
 let T = ToolHive
 let NS = T.operator.namespace
 
-holos: spec: tasks: (#HelmTasks & {
-	namespace: NS
-	chart: {
-		name:    T.charts.operator.name
-		version: T.version
-		release: T.operator.release
-	}
-	values:    Values
-	resources: _Resources
-}).tasks
+holos: spec: tasks: {if Cluster.pins.toolhive != _|_ {
+	(#HelmTasks & {
+		namespace: NS
+		chart: {
+			name:    T.charts.operator.name
+			version: T.version
+			release: T.operator.release
+		}
+		values:    Values
+		resources: _Resources
+	}).tasks
+}}
 
 let Values = {
 	operator: {

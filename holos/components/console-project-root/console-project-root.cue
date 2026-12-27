@@ -1370,58 +1370,58 @@ _Resources: #Resources & {
 				reason:            "Forbidden"
 			}]
 		}
+	}
 
-		// project-root-binding holds a delegated write to the one object
-		// its record names (Delegated_Writes interview Q13): a request that
-		// carries the extras the writes Backend maps from a record's
-		// project, kind, name and request id is for that namespace, kind
-		// and name alone, or it is refused. A contract record names the
-		// kind, such as PreviewRepository, and a form's its resource, such as
-		// previewrepositories, so either is taken. A request without them, a
-		// person's own kubectl, is not its concern. The record's API group
-		// is not among the extras, and the content of the write is not
-		// bound. A first write, of a ProjectRoot, carries them too: it is
-		// for the root of the project's name alone.
-		ValidatingAdmissionPolicy: (R.policies.binding): spec: {
-			let X = D.claims
-			failurePolicy: "Fail"
-			matchConstraints: resourceRules: list.Concat([[for C in Contract {
-				apiGroups: [C.group]
-				apiVersions: ["*"]
-				operations: ["CREATE", "UPDATE", "DELETE"]
-				resources: [C.resource]
-			}], [{
-				apiGroups: [R.group]
-				apiVersions: ["*"]
-				operations: ["CREATE", "UPDATE", "DELETE"]
-				resources: [R.plural]
-			}]])
-			matchConditions: [{
-				name:       "delegated"
-				expression: "\(json.Marshal(D.extras)).exists(k, k in request.userInfo.?extra.orValue({}))"
-			}]
-			variables: [
-				{name: "extra", expression: "request.userInfo.extra"},
-				for XK, _ in X {
-					name:       strings.Replace(strings.Replace(strings.TrimPrefix(XK, "delegated.holos.run/"), "-", "", -1), "/", "", -1)
-					expression: "size(variables.extra[?'\(XK)'].orValue([])) == 1 ? variables.extra['\(XK)'][0] : ''"
-				},
-				// root is a first write, of the project's root, a
-				// cluster-scoped object of the project's name.
-				{name: "root", expression: "request.resource.group == '\(R.group)' && request.resource.resource == '\(R.plural)'"},
-			]
-			validations: [{
-				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind in [request.kind.kind, request.resource.resource] && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
-				message:           "A delegated write is for the one object its record names."
-				messageExpression: "'binding: the record of request ' + variables.requestid + ' is for ' + variables.kind + ' ' + (variables.root ? '' : variables.project + '/') + variables.name + ', not ' + request.kind.kind + ' ' + (request.?namespace.orValue('') != '' ? request.namespace + '/' : '') + request.name + '.'"
-				reason:            "Forbidden"
-			}]
-		}
+	// project-root-binding holds a delegated write to the one object
+	// its record names (Delegated_Writes interview Q13): a request that
+	// carries the extras the writes Backend maps from a record's
+	// project, kind, name and request id is for that namespace, kind
+	// and name alone, or it is refused. A contract record names the
+	// kind, such as PreviewRepository, and a form's its resource, such as
+	// previewrepositories, so either is taken. A request without them, a
+	// person's own kubectl, is not its concern. The record's API group
+	// is not among the extras, and the content of the write is not
+	// bound. A first write, of a ProjectRoot, carries them too: it is
+	// for the root of the project's name alone.
+	ValidatingAdmissionPolicy: (R.policies.binding): spec: {
+		let X = D.claims
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: list.Concat([[for C in Contracts {
+			apiGroups: [C.group]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: [C.resource]
+		}], [{
+			apiGroups: [R.group]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: [R.plural]
+		}]])
+		matchConditions: [{
+			name:       "delegated"
+			expression: "\(json.Marshal(D.extras)).exists(k, k in request.userInfo.?extra.orValue({}))"
+		}]
+		variables: [
+			{name: "extra", expression: "request.userInfo.extra"},
+			for XK, _ in X {
+				name:       strings.Replace(strings.Replace(strings.TrimPrefix(XK, "delegated.holos.run/"), "-", "", -1), "/", "", -1)
+				expression: "size(variables.extra[?'\(XK)'].orValue([])) == 1 ? variables.extra['\(XK)'][0] : ''"
+			},
+			// root is a first write, of the project's root, a
+			// cluster-scoped object of the project's name.
+			{name: "root", expression: "request.resource.group == '\(R.group)' && request.resource.resource == '\(R.plural)'"},
+		]
+		validations: [{
+			expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind in [request.kind.kind, request.resource.resource] && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
+			message:           "A delegated write is for the one object its record names."
+			messageExpression: "'binding: the record of request ' + variables.requestid + ' is for ' + variables.kind + ' ' + (variables.root ? '' : variables.project + '/') + variables.name + ', not ' + request.kind.kind + ' ' + (request.?namespace.orValue('') != '' ? request.namespace + '/' : '') + request.name + '.'"
+			reason:            "Forbidden"
+		}]
 	}
 
 	// Each policy has its binding, in the wave before the definition, so the
 	// policies hold before KRO serves the kind.
-	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap, R.policies.released, if len(Contracts) > 0 {R.policies.pairing}, R.policies.binding] {
 		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: (P): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

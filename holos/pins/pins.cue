@@ -215,7 +215,8 @@ import (
 	// are published under, and their digests, which components read as Kagent.
 	// The fork builds against Substrate e54c359a, the newest commit it builds
 	// against, so it does not move with substrate's commit (docs/forks.md).
-	kagent: {
+	// Optional: a cluster that names the component sets it (clusters.cue).
+	kagent?: {
 		commit:  #Commit
 		version: #Version
 		charts: {
@@ -433,7 +434,8 @@ import (
 
 	// toolhive is the release of the two charts and of three images, and the
 	// registry API and the MCP server everything, with versions of their own.
-	toolhive: {
+	// Optional: a cluster that names the component sets it (clusters.cue).
+	toolhive?: {
 		version: #Version
 		charts: {
 			crds:     #Digest

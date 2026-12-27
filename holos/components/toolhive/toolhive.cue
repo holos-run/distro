@@ -160,7 +160,9 @@ let ProxyArgs = [
 	"--skip-provider-button=true",
 ]
 
-holos: spec: tasks: (#ResourcesTasks & {resources: _Resources}).tasks
+holos: spec: tasks: {if Cluster.pins.toolhive != _|_ {
+	(#ResourcesTasks & {resources: _Resources}).tasks
+}}
 
 _Resources: #Resources & {
 	// The realm, by its ID tokens (ADR 0002): the proxy runner fetches the

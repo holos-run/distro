@@ -903,6 +903,16 @@ import (
 		_logs: "\(name) names opentelemetry-collector but sets no pins.openTelemetryCollector (pins/\(name).cue)"
 	}
 
+	_kagent: "names kagent with its pin"
+	if list.Contains(components, "kagent-crds") || list.Contains(components, "kagent") if pins.kagent == _|_ {
+		_kagent: "\(name) names kagent but sets no pins.kagent (pins/\(name).cue)"
+	}
+
+	_toolhive: "names toolhive with its pin"
+	if list.Contains(components, "toolhive-crds") || list.Contains(components, "toolhive-operator") || list.Contains(components, "toolhive") if pins.toolhive == _|_ {
+		_toolhive: "\(name) names toolhive but sets no pins.toolhive (pins/\(name).cue)"
+	}
+
 	_perses: "names perses-operator with its pin"
 	if list.Contains(components, "perses-operator") && pins.perses == _|_ {
 		_perses: "\(name) names perses-operator but sets no pins.perses (pins/\(name).cue)"

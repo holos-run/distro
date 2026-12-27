@@ -17,31 +17,35 @@ package holos
 ToolHive: {
 	// version is the release's, which is also its charts' version and,
 	// with a v, its images' tag.
-	version:  Cluster.pins.toolhive.version
+	if Cluster.pins.toolhive != _|_ {
+		version: Cluster.pins.toolhive.version
+	}
 	registry: "ghcr.io/stacklok/toolhive"
 
-	// charts are the release's two OCI charts. The digests are for the
-	// reader: holos pulls by version.
-	charts: {
-		crds: {
-			name:   "oci://\(registry)/toolhive-operator-crds"
-			digest: Cluster.pins.toolhive.charts.crds
+	if Cluster.pins.toolhive != _|_ {
+		// charts are the release's two OCI charts. The digests are for the
+		// reader: holos pulls by version.
+		charts: {
+			crds: {
+				name:   "oci://\(registry)/toolhive-operator-crds"
+				digest: Cluster.pins.toolhive.charts.crds
+			}
+			operator: {
+				name:   "oci://\(registry)/toolhive-operator"
+				digest: Cluster.pins.toolhive.charts.operator
+			}
 		}
-		operator: {
-			name:   "oci://\(registry)/toolhive-operator"
-			digest: Cluster.pins.toolhive.charts.operator
-		}
-	}
 
-	// images are the operator's, the proxy runner's it starts for each
-	// MCPServer, and the Virtual MCP server's and the registry API's, which
-	// nothing here runs but which the chart hands the operator, by index
-	// digest. The registry API has its own version, the chart's default.
-	images: {
-		operator:    "\(registry)/operator:v\(version)@\(Cluster.pins.toolhive.digests.operator)"
-		proxyrunner: "\(registry)/proxyrunner:v\(version)@\(Cluster.pins.toolhive.digests.proxyrunner)"
-		vmcp:        "\(registry)/vmcp:v\(version)@\(Cluster.pins.toolhive.digests.vmcp)"
-		registryAPI: "ghcr.io/stacklok/thv-registry-api:\(Cluster.pins.toolhive.registryAPI.version)@\(Cluster.pins.toolhive.registryAPI.digest)"
+		// images are the operator's, the proxy runner's it starts for each
+		// MCPServer, and the Virtual MCP server's and the registry API's, which
+		// nothing here runs but which the chart hands the operator, by index
+		// digest. The registry API has its own version, the chart's default.
+		images: {
+			operator:    "\(registry)/operator:v\(ToolHive.version)@\(Cluster.pins.toolhive.digests.operator)"
+			proxyrunner: "\(registry)/proxyrunner:v\(ToolHive.version)@\(Cluster.pins.toolhive.digests.proxyrunner)"
+			vmcp:        "\(registry)/vmcp:v\(ToolHive.version)@\(Cluster.pins.toolhive.digests.vmcp)"
+			registryAPI: "ghcr.io/stacklok/thv-registry-api:\(Cluster.pins.toolhive.registryAPI.version)@\(Cluster.pins.toolhive.registryAPI.digest)"
+		}
 	}
 
 	// operator is the operator's namespace and Helm release.
@@ -65,8 +69,10 @@ ToolHive: {
 		// /mcp on port, below, so the proxy reaches it over the network, which
 		// the NetworkPolicy can hold, rather than by attaching to its stdio
 		// through the API server.
-		image: "ghcr.io/stacklok/dockyard/npx/server-everything:\(Cluster.pins.toolhive.everything.version)@\(Cluster.pins.toolhive.everything.digest)"
-		port:  3001
+		if Cluster.pins.toolhive != _|_ {
+			image: "ghcr.io/stacklok/dockyard/npx/server-everything:\(Cluster.pins.toolhive.everything.version)@\(Cluster.pins.toolhive.everything.digest)"
+		}
+		port: 3001
 		// proxy is the proxy runner's port and Service, which the ingress
 		// Gateway routes to.
 		proxy: {

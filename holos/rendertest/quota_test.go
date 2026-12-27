@@ -19,19 +19,10 @@ import (
 // for figures.
 const claimQuotaName = "platform-quota-ask-site-owners"
 
-// quotaFigures are the figures of every claim's ResourceQuota. The site's cluster has
-// more (figuresOn).
+// quotaFigures are the figures of every claim's ResourceQuota.
 var quotaFigures = []string{
 	"count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/workloads.capabilities.holos.run",
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
-}
-
-// figuresOn are the figures of a claim's ResourceQuota on the cluster.
-func figuresOn(cluster string) []string {
-	if !isSite(cluster) {
-		return quotaFigures
-	}
-	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), site.quotaFigures...)))
 }
 
 // figures are what a pod, or a namespace's quota, counts of the four figures a
@@ -305,8 +296,8 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
 			keys := slices.Sorted(maps.Keys(spec.Hard))
-			if f.cpuMilli == 0 || !slices.Equal(keys, figuresOn(filepath.Base(tree))) {
-				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, figuresOn(filepath.Base(tree)))
+			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
+				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
 			}
 			hard[o.Metadata.Namespace] = f
 		case o.Kind == "LimitRange":

@@ -143,16 +143,18 @@ let Restricted = {
 	capabilities: drop: ["ALL"]
 }
 
-holos: spec: tasks: (#HelmTasks & {
-	namespace: NS
-	chart: {
-		name:    K.charts.kagent.name
-		version: K.version
-		release: K.release
-	}
-	values:    Values
-	resources: _Resources
-}).tasks
+holos: spec: tasks: {if Cluster.pins.kagent != _|_ {
+	(#HelmTasks & {
+		namespace: NS
+		chart: {
+			name:    K.charts.kagent.name
+			version: K.version
+			release: K.release
+		}
+		values:    Values
+		resources: _Resources
+	}).tasks
+}}
 
 // Values are the chart's. Every image is pinned by digest: the chart puts a
 // tag with an @digest after the colon as it is.

@@ -7236,8 +7236,8 @@ the providers break a rule of `apps.#Check`.
   `releasedAt`: no person writes, or connects to a pod, there, whatever
   RoleBinding they made by hand, nor does a ServiceAccount but the
   platform's own and the namespace's running workloads; the site's owners
-  pass, and a read is never refused. `project-root-pairing` lets a
-  person, a name with the `oidc:` prefix, write a contract kind in a
+  pass, and a read is never refused. `project-root-pairing`, which is there on
+  a cluster that has a contract kind (`Contracts`), lets a person, a name with the `oidc:` prefix, write a contract kind in a
   namespace labelled as a root's only as an owner its ConfigMap `project`
   lists, read by `paramRef` and refused when it is missing; it goes by the
   name alone, so an owner of two projects is refused in neither, and the
