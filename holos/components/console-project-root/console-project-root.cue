@@ -887,14 +887,14 @@ _Resources: #Resources & {
 						kind:       "HTTPRoute"
 						metadata: {
 							name:      S.route.name
-							namespace: HolosAPI.namespace
+							namespace: HolosAPI.staticSites.by.namespace
 							labels:    S.route.labels
 							annotations: "\(R.orderAnnotation)sitesListener": "${sitesListener.metadata.name}"
 						}
 						spec: {
 							parentRefs: [S.parentRef]
 							hostnames: [S.hostname]
-							rules: [{backendRefs: [{name: HolosAPI.gate.service, port: 80}]}]
+							rules: [{backendRefs: [{name: HolosAPI.staticSites.by.service, port: 80}]}]
 						}
 					}
 				},

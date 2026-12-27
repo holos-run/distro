@@ -197,7 +197,7 @@ HolosAPI: #HolosAPI
 	// says to their project of a capability. No role grants capabilities
 	// itself: the object holds the list of the projects it is limited to.
 	group: "api.holos.run"
-	let Sites = [if staticSites.installed {"staticsites"}]
+	let Sites = [if staticSites.builtIn {"staticsites"}]
 	resources: {
 		read: list.Concat([["organizations", "projects", "capabilities"], Sites])
 		// write are the resources an editor makes and deletes in a project.
@@ -228,7 +228,7 @@ HolosAPI: #HolosAPI
 	//   - login: the audience every token it accepts carries;
 	//   - substrate: its principal, editor of the atespace of each claim in
 	//     atespaces, and its pod certificate's SPIFFE ID on the router's
-	//     allowed list, where static sites are installed. Nothing else of
+	//     allowed list, where it serves the static sites itself. Nothing else of
 	//     holos-api reaches an actor.
 	//
 	// No gateway: the static sites' zone has a listener and a certificate for
@@ -242,7 +242,7 @@ HolosAPI: #HolosAPI
 	platform: {
 		namespace: Namespace
 		login: audience: Audience
-		if staticSites.installed {
+		if staticSites.builtIn {
 			substrate: {
 				principal: Principal
 				identity:  SpiffeID
@@ -335,7 +335,7 @@ HolosAPI: #HolosAPI
 	let Clients = clients
 	let Server = server
 	gate: {
-		enabled:  staticSites.installed
+		enabled:  staticSites.builtIn
 		port:     8081
 		service:  "\(server)-actors"
 		client:   Clients.gate
@@ -385,6 +385,13 @@ HolosAPI: #HolosAPI
 	//   - offered: whether the platform's owner registered the capability
 	//     (providers.holosAPI.capabilities, clusters.cue), the Capability
 	//     object holos-api needs to create or publish a site.
+	//   - installed: whether the cluster has static sites at all. builtIn is
+	//     whether holos-api serves them itself, as above, and by is who does:
+	//     holos-api, or a program that the site directory brings in its place
+	//     (providers.holosAPI.siteServer, clusters.cue; docs/sites.md, A site's
+	//     own server of static sites). The zone, each project's part of it and
+	//     each claim's atespace are then the same, and name that program.
+	//     image, key, pageData and the gate are holos-api's own.
 	let HAP = [if enabled {Cluster.pins.holosAPI}, {}][0]
 
 	// capabilities are the specs of the Capability objects of the namespace,
@@ -397,7 +404,7 @@ HolosAPI: #HolosAPI
 		if enabled {
 			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): (#CapabilitySpecOf & {in: C}).out}
 			if TelemetryReader.enabled {(TelemetryReader.capability): TelemetryReader.spec}
-			if staticSites.offered {
+			if staticSites.builtIn && staticSites.offered {
 				"static-sites": {
 					displayName: *"Static sites" | string
 					description: *"Publish a site at a private address that the project's people, and the people they add, can open." | string
@@ -435,7 +442,42 @@ HolosAPI: #HolosAPI
 	}
 
 	staticSites: {
-		installed:  HAP.staticSites != _|_
+		builtIn:   HAP.staticSites != _|_
+		installed: builtIn || OwnServer
+		let OwnServer = [if enabled {Cluster.providers.holosAPI.siteServer != _|_}, false][0]
+
+		// by is who serves the sites: its namespace, its ServiceAccount as
+		// Substrate knows it (principal, spiffeID above), the Service of its gate
+		// there, which answers every host of the zone on port 80, and the hosts
+		// of its actors on the shim, which the shim keeps out (shim, above).
+		by: {
+			namespace: string
+			principal: string
+			spiffeID:  string
+			service:   string
+			hosts: [...string]
+		}
+		if !OwnServer {
+			by: {
+				namespace: Namespace
+				principal: Principal
+				spiffeID:  SpiffeID
+				service:   gate.service
+				hosts:     shim.hosts
+			}
+		}
+		if OwnServer {
+			let Own = Cluster.providers.holosAPI.siteServer
+			by: {
+				namespace: Own.namespace
+				principal: "user:system:serviceaccount:\(Own.namespace):\(Own.serviceAccount)"
+				spiffeID:  "spiffe://\(Substrate.trustDomain)/ns/\(Own.namespace)/sa/\(Own.serviceAccount)"
+				service:   Own.service
+				hosts:     Own.actorHosts
+			}
+		}
+		let By = by
+
 		capability: "static-sites"
 		offered:    installed && Cluster.providers.holosAPI.capabilities[capability] != _|_
 
@@ -465,15 +507,15 @@ HolosAPI: #HolosAPI
 			name: string
 			listener: "name": "sites"
 			domain:    SitesDomain
-			namespace: Namespace
-			service:   gate.service
+			namespace: By.namespace
+			service:   By.service
 			route: labels: "api.holos.run/static-sites-project": name
 		}
 		let SitesDomain = zone.domain
 
-		// allowedRoutes admits HTTPRoutes of holos-api's namespace alone, so
+		// allowedRoutes admits HTTPRoutes of the server's namespace alone, so
 		// no claim takes a site's name.
-		allowedRoutes: (IngressGateway.#RoutesOf & {namespace: Namespace}).out
+		allowedRoutes: (IngressGateway.#RoutesOf & {namespace: By.namespace}).out
 
 		registry: {
 			repository: "static-site-server"
@@ -481,7 +523,7 @@ HolosAPI: #HolosAPI
 				image: "\(Quay.host)/\(registryOrg)/\(repository)"
 			}
 		}
-		if installed {
+		if builtIn {
 			version: HAP.staticSites.version
 			image:   "\(registry.image):\(version)@\(HAP.staticSites.digest)"
 		}
@@ -493,8 +535,9 @@ HolosAPI: #HolosAPI
 	}
 	let registryOrg = registry.org
 
-	// atespaces are the claims whose atespace holos-api edits, by name: every
-	// claim, where static sites are installed (staticSites.projects).
+	// atespaces are the claims whose atespace the server of the static sites
+	// edits (staticSites.by), by name: every claim, where static sites are
+	// installed (staticSites.projects).
 	atespaces: staticSites.projects
 
 	labels: {}

@@ -27,6 +27,10 @@ Installing and offering are two settings:
 
 Both can go in one commit. The render refuses an offer that nothing installs.
 
+A site directory can bring a server of its own in place of holos-api's
+([sites.md](sites.md#a-sites-own-server-of-static-sites)). This page is about
+holos-api's.
+
 ## What the cluster needs first
 
 - holos-api (`holosAPI.enabled`), which has the sign-in gate. Its component is in the private site directory

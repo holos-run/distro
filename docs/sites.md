@@ -410,6 +410,38 @@ on a cluster that the site owns ([A cluster the site
 owns](#a-cluster-the-site-owns)) or that does not deploy through promote, and
 a `siteOnly` entry on any other.
 
+### A site's own server of static sites
+
+holos-api serves the [static sites](static-sites.md) of a cluster that pins
+`holosAPI.staticSites`. A site directory can bring a program of its own in its
+place, and a kind of its own to publish with. The cluster then pins no
+`holosAPI.staticSites` and says who the program is
+([`holos/clusters.cue`](../holos/clusters.cue)):
+
+```cue
+providers: holosAPI: siteServer: {
+	namespace:      "pages"
+	serviceAccount: "pages"
+	service:        "pages-gate"
+	actorHosts: ["page-*"]
+}
+```
+
+The module then makes for that program what it makes for holos-api: the zone
+`*.<project>.sites.<domain>` of each project with its listener and its
+certificate, the route to `service` in `namespace`, the sign-in host, the
+right to edit each project's atespace, a place on the list of Substrate's
+router, and the listener of the upload name in `namespace`
+([public-names.md](public-names.md)). The shim lets nobody reach an actor whose
+name `actorHosts` has. The site directory holds the rest:
+
+- the component that installs the program, with its Keycloak client and a DENY
+  rule for `actorHosts` on the shim's Gateway;
+- the kind, KRO's leave to make it (`KRO: teamCRDs`), and to write what each of
+  its objects becomes (`KRO: teamChildren`, [`holos/components/kro.cue`](../holos/components/kro.cue));
+- the entry `static-sites` of `providers.holosAPI.capabilities`, with its
+  instructions and its resources, since the Holos API does not know the kind.
+
 ## A cluster the site owns
 
 A site can keep a whole cluster to itself: its CUE, its pins and its render

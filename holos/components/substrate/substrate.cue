@@ -275,7 +275,7 @@ let ConfigHashes = {
 // admins and Argo CD's application controller, that is, whatever merges to
 // main, hold it (substrate.cue, proxyClient). Without it the router refuses the client's
 // certificate, and kubectl ate proxy fails with "tls: unknown certificate".
-let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress, [if Capabilities.controller.enabled {Capabilities.controller.spiffeID}]])
+let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress, SiteServer, [if Capabilities.controller.enabled {Capabilities.controller.spiffeID}]])
 
 // ProviderIngress are the enabled deployment providers' identities on the
 // allowed list (#Platform.substrate.identity, providers/apps;
@@ -284,6 +284,11 @@ let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.p
 // refuses two providers that share one. A change to the list rolls the
 // router.
 let ProviderIngress = [for _, P in ProviderPlatforms if P.substrate.identity != _|_ {P.substrate.identity}]
+
+// SiteServer is the identity of a site directory's own server of static sites, which
+// carries the readers' requests to its actors (HolosAPI.staticSites.by). holos-api's
+// is a provider's.
+let SiteServer = [if HolosAPI.enabled if Cluster.providers.holosAPI.siteServer != _|_ {HolosAPI.staticSites.by.spiffeID}]
 
 AteGateway: spiffeID: "spiffe://\(S.trustDomain)/ns/\(AteGateway.namespace)/sa/\(AteGateway.serviceAccount)"
 
