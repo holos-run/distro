@@ -192,7 +192,11 @@ Projects: {
 		// exception, reserved only where a cluster takes them: this list is in the
 		// admission policies of a cluster's claims, and a cluster that names none
 		// of them keeps the policies it has.
-		for C in registry if !list.Contains(["temporal-test", "temporal-production", "data-store"], C.name) || list.Contains(Cluster.components, C.name) {(C.name): true}
+		//
+		// So are the components that a site's own registry adds (site.registry): a
+		// component of a site changes nothing on a cluster that does not take it.
+		let Taken = list.Concat([["temporal-test", "temporal-production", "data-store"], [for NAME, _ in site.registry {NAME}]])
+		for C in registry if !list.Contains(Taken, C.name) || list.Contains(Cluster.components, C.name) {(C.name): true}
 
 		// The platform's namespaces that are not a component's name, from
 		// their definitions where one names them, and the rest, which a

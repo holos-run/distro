@@ -122,7 +122,8 @@ KRO: {
 	//     one says who may reach a pod, so no other platform definition
 	//     writes one;
 	//   - there, on a cluster with static sites, the Atespace, Certificate,
-	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites).
+	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites);
+	//   - the children of the platform team's own kinds (teamChildren).
 	//
 	// kro-child-guard matches them whatever instance labels the object
 	// carries, and refuses one whose instance is of any other kind, or whose
@@ -180,7 +181,21 @@ KRO: {
 		{group: "gateway.networking.k8s.io", resources: ["listenersets", "httproutes"]},
 	] {
 		C & {instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}}
-	}]])
+	}], [for _, C in teamChildren {C}]])
+
+	// teamChildren are the kinds of children that KRO may write for the platform
+	// team's own kinds, beside genericChildren, by a name of the entry. The file
+	// that adds a kind's CRD to teamCRDs adds an entry here for each API group that
+	// its definition makes objects of, such as a StatefulSet's. An entry gives KRO
+	// the right to write its resources anywhere in the cluster; kro-child-guard then
+	// holds each write to a child of that one kind's instances, in the instance's own
+	// namespace.
+	teamChildren: [string]: {
+		group: string
+		resources: [string, ...string]
+		instance: {kind: string, group: string}
+		names: [...string] | *[]
+	}
 
 	// platformCRDs are the CRDs KRO generates for the platform's
 	// definitions, beside the providers' (providerCRDs): the Coder workspace's,
@@ -244,7 +259,7 @@ KRO: {
 		if ProjectRoot.sites.enabled {
 			(PlatformController.atespaces.namespace): ["atespaces"]
 			(IngressGateway.namespace): ["certificates", "listenersets"]
-			(HolosAPI.namespace): ["httproutes"]
+			(HolosAPI.staticSites.by.namespace): ["httproutes"]
 		}
 	}
 

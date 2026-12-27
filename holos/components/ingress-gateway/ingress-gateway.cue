@@ -459,7 +459,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 						for S, NS in {
 							keycloak:    Keycloak.namespace
 							"holos-api": HolosAPI.namespace
-							if PN.upload {"upload": HolosAPI.namespace}
+							if PN.upload {"upload": HolosAPI.staticSites.by.namespace}
 						} {
 							name:     S
 							hostname: PN.hosts[S]

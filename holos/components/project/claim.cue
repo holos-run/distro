@@ -118,7 +118,8 @@ import (
 	let S = Substrate
 	let AG = AteGateway
 
-	// HolosAPIEdits is whether holos-api edits the claim's atespace
+	// HolosAPIEdits is whether the server of the static sites, holos-api or a
+	// site directory's own (HolosAPI.staticSites.by), edits the claim's atespace
 	// (HolosAPI.atespaces).
 	let HolosAPIEdits = HolosAPI.atespaces[NAME] != _|_
 
@@ -129,7 +130,7 @@ import (
 	// GuardedActors are the names of the actors that are reached through a
 	// sign-in, or not at all, so the claim's rule on the shim leaves them out.
 	let GuardedActors = [
-		if HolosAPIEdits for H in HolosAPI.shim.hosts {H},
+		if HolosAPIEdits for H in HolosAPI.staticSites.by.hosts {H},
 		if WorkloadsEdit for H in Capabilities.shim.hosts {H},
 	]
 
@@ -896,7 +897,7 @@ import (
 						// too, where the claim may make workloads.
 						if HolosAPIEdits || WorkloadsEdit {
 							editors: [
-								if HolosAPIEdits {HolosAPI.principal},
+								if HolosAPIEdits {HolosAPI.staticSites.by.principal},
 								if WorkloadsEdit {Capabilities.controller.principal},
 							]
 						}
