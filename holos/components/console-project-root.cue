@@ -506,11 +506,16 @@ ProjectRoot: {
 	// names are HolosAPI.staticSites.#Project's, a ProjectClaim's: a root's
 	// name is no claim's (project-root-names).
 	//
-	// Turn static sites off a cluster only once it has no root: KRO's role
-	// and guard name these kinds only while they are on, so a root made
-	// before could not drop its children.
+	// leaving is a cluster that runs holos-api without static sites. A root
+	// made while it had them still has these children, and KRO takes them
+	// away once the definition no longer names them, so KRO's role and guard
+	// keep the kinds, to delete one and to write none. A root whose orphan KRO
+	// may not delete leaves ACTIVE, and is never deleted itself. owned is
+	// either: where KRO has a right to the children at all.
 	sites: {
 		enabled: ProjectRoot.enabled && HolosAPI.staticSites.installed
+		leaving: ProjectRoot.enabled && HolosAPI.pinned && !HolosAPI.staticSites.installed
+		owned:   enabled || leaving
 		// certificatePolicy names the one CertificateRequestPolicy that
 		// approves every root's wildcard, and nothing but such a wildcard. A
 		// ProjectClaim has a policy of its own, which Argo CD writes from

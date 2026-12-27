@@ -679,7 +679,8 @@ import (
 		// console (--console-issuer) and changes a static site as the person
 		// it names, through a Backend of the authenticator
 		// (PlatformAuthenticator.formChanges), which then renders. It needs
-		// impersonation. False or unset, no form changes a static site.
+		// impersonation. False or unset, no form changes a static site, and
+		// the forms of other kinds, which the broker writes, work as before.
 		forms?: bool
 		// deletes says the pinned image takes the record of a delete too
 		// (PlatformAuthenticator.formChanges.deletes). False or unset, nobody

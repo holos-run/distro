@@ -121,8 +121,9 @@ KRO: {
 	//     services in at its databases (ProjectCallers.databases):
 	//     one says who may reach a pod, so no other platform definition
 	//     writes one;
-	//   - there, on a cluster with static sites, the Atespace, Certificate,
-	//     ListenerSet and HTTPRoute of a ProjectRoot (ProjectRoot.sites).
+	//   - there, on a cluster with static sites, or one that turned them off,
+	//     the Atespace, Certificate, ListenerSet and HTTPRoute of a
+	//     ProjectRoot (ProjectRoot.sites).
 	//
 	// kro-child-guard matches them whatever instance labels the object
 	// carries, and refuses one whose instance is of any other kind, or whose
@@ -174,7 +175,7 @@ KRO: {
 		group: "security.istio.io"
 		resources: ["authorizationpolicies"]
 		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
-	}], [if ProjectRoot.sites.enabled for C in [
+	}], [if ProjectRoot.sites.owned for C in [
 		{group: "substrate.holos.run", resources: ["atespaces"]},
 		{group: "cert-manager.io", resources: ["certificates"]},
 		{group: "gateway.networking.k8s.io", resources: ["listenersets", "httproutes"]},
@@ -240,8 +241,8 @@ KRO: {
 		if ProjectRoot.enabled {(ArgoCD.namespace): ["appprojects"]}
 
 		// A ProjectRoot's atespace, and its part of the static sites' zone,
-		// where the cluster has them (ProjectRoot.sites).
-		if ProjectRoot.sites.enabled {
+		// where the cluster has them or had them (ProjectRoot.sites).
+		if ProjectRoot.sites.owned {
 			(PlatformController.atespaces.namespace): ["atespaces"]
 			(IngressGateway.namespace): ["certificates", "listenersets"]
 			(HolosAPI.namespace): ["httproutes"]

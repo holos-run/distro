@@ -99,14 +99,14 @@ let DWB = {
 			extra: list.Concat([Record, Purpose])
 			from: Broker
 		}
-		siteWrites: FC.sites & {
+		if FC.sites.enabled {siteWrites: FC.sites & {
 			groups: noneOf: list.SortStrings([Owners, DN.claimers])
 			extra: list.Concat([Record, Purpose, [{key: HAB.extra.key, valueClaim: "holos_purpose"}]])
 			from: {
 				namespace: HolosAPI.namespace
 				labels: "app.kubernetes.io/name": HolosAPI.server
 			}
-		}
+		}}
 	}
 }
 
@@ -874,15 +874,17 @@ holos: spec: tasks: (#FileTasks & {
 					verbs: ["impersonate-on:user-info:delete"]
 				}],
 			])
-			ClusterRole: (FC.sites.impersonator): rules: list.Concat([
-				(Identity & {extras: list.Concat([Extras, [HAB.extra.key]])}).out,
-				[{
-					apiGroups: [FC.site.group]
-					resources: [FC.site.resource]
-					verbs: ["impersonate-on:user-info:update", if FC.deletes.sites {"impersonate-on:user-info:delete"}]
-				}],
-			])
-			for A in [FC.writes.impersonator, FC.sites.impersonator] {
+			if FC.sites.enabled {
+				ClusterRole: (FC.sites.impersonator): rules: list.Concat([
+					(Identity & {extras: list.Concat([Extras, [HAB.extra.key]])}).out,
+					[{
+						apiGroups: [FC.site.group]
+						resources: [FC.site.resource]
+						verbs: ["impersonate-on:user-info:update", if FC.deletes.sites {"impersonate-on:user-info:delete"}]
+					}],
+				])
+			}
+			for A in [FC.writes.impersonator, if FC.sites.enabled {FC.sites.impersonator}] {
 				ClusterRoleBinding: (A): {
 					roleRef: {
 						apiGroup: "rbac.authorization.k8s.io"
@@ -909,7 +911,7 @@ holos: spec: tasks: (#FileTasks & {
 			// it. A record of delegatedWrites carries the same extras and can
 			// name none of these kinds.
 			let Kinds = [
-				{group: FC.site.group, resource: FC.site.resource},
+				if FC.sites.enabled {group: FC.site.group, resource: FC.site.resource},
 				for G in list.SortStrings([for G, _ in FC.kinds {G}]) for R in list.SortStrings([for R, _ in FC.kinds[G] {R}]) {
 					{group: G, resource: R}
 				},

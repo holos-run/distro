@@ -14,6 +14,20 @@ import (
 	proj "go.holos.run/distro/holos/projects"
 )
 
+// #OfferableKind is a kind that a capability may offer, by its API group, empty
+// for the core group, and its plural name: any namespaced one, such as a kind of
+// the platform team's own, of another project or of Kubernetes itself. The
+// Secret and the kinds of RBAC are refused, since they are how a project's
+// credentials and rights are kept, and the Holos API returns what it reads to an
+// agent. The definition of the Capability (holos-run/holos-api) refuses the same.
+#OfferableKind: {
+	group:    "" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & !="rbac.authorization.k8s.io"
+	resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
+	if group == "" {
+		resource: !="secrets"
+	}
+}
+
 // #Capability is something a cluster offers to its projects
 // (providers.holosAPI.capabilities), with the fields of the spec of
 // holos-api's Capability. The API server checks the same rules again.
@@ -26,8 +40,7 @@ import (
 //   - instructions are one SKILL.md, with its name and description in the
 //     header, that says how to use it with kubectl.
 //   - resources are the kinds it offers, which are what is limited and
-//     counted. They are custom resources in a project's namespace, or
-//     Kubernetes' own CronJob, and no other kind of Kubernetes.
+//     counted, each a namespaced kind (#OfferableKind).
 //   - lists and forms say how the Holos console shows what a project made with
 //     it, and how a person makes or changes such an object. Each names one of
 //     resources. A path is the names of the fields to one field, with a dot
@@ -53,13 +66,7 @@ import (
 	if _id != "static-sites" && _id != "telemetry" {
 		instructions!: _
 	}
-	resources?: [...{
-		group:    "batch" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$" & !~"(^|[.])k8s[.]io$"
-		resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
-		if group == "batch" {
-			resource: "cronjobs"
-		}
-	}]
+	resources?: [...#OfferableKind]
 	lists?: [...{
 		group!:    string
 		resource!: string
