@@ -406,7 +406,8 @@ func attestationKeyCount(t *testing.T) int {
 // with the shape and guard bindings at Deny and the attestation policy at
 // Deny with its webhook failing closed, one attestor for each committed key,
 // a Warehouse that ignores the tags below the cluster's floor, and a
-// ProjectConfig that promotes on its own (checkPromotionPolicies). A cluster
+// ProjectConfig that promotes on its own, unless the site says that the cluster
+// waits to be asked (checkPromotionPolicies). A cluster
 // with the policy but no Stage is an error too, since the Stage is how this
 // test finds a cluster that promotes. TestClusterByHand checks one that only
 // warns and promotes by hand.
@@ -433,7 +434,8 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 		}
 		promoting++
 		t.Run(name, func(t *testing.T) {
-			checkPromotionPolicies(t, name, comps, !slices.Contains(site.byHand, name))
+			refuses := !slices.Contains(site.byHand, name)
+			checkPromotionPolicies(t, name, comps, refuses, refuses && !slices.Contains(site.waits, name))
 		})
 	}
 	if promoting == 0 {
@@ -442,10 +444,10 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 }
 
 // checkPromotionPolicies checks the promotion of a cluster's render, its
-// components/ directory: enforced, its second check refuses and its Stage
-// promotes on its own; otherwise the check only warns and the Stage promotes
+// components/ directory: enforced, its second check refuses, and alone, its Stage
+// promotes on its own; otherwise the check only warns, and the Stage promotes
 // when someone asks (#Cluster.promotion, holos/clusters.cue).
-func checkPromotionPolicies(t *testing.T, name, comps string, enforced bool) {
+func checkPromotionPolicies(t *testing.T, name, comps string, enforced, alone bool) {
 	t.Helper()
 	docs := promotionDocs(t, filepath.Join(comps, "kyverno"))
 	one := func(file string) map[string]any {
@@ -476,8 +478,8 @@ func checkPromotionPolicies(t *testing.T, name, comps string, enforced bool) {
 	// by hand (#Cluster.promotion.autoPromote).
 	for _, pc := range kargo["projectconfig-seabank-promotion.yaml"] {
 		policies, _ := pfield(pc, "spec", "promotionPolicies").([]any)
-		if len(policies) != 1 || pfield(policies[0], "autoPromotionEnabled") != enforced {
-			t.Errorf("the ProjectConfig's autoPromotionEnabled is not %v: %v", enforced, policies)
+		if len(policies) != 1 || pfield(policies[0], "autoPromotionEnabled") != alone {
+			t.Errorf("the ProjectConfig's autoPromotionEnabled is not %v: %v", alone, policies)
 		}
 	}
 	if len(kargo["projectconfig-seabank-promotion.yaml"]) != 1 {

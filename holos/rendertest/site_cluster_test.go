@@ -31,6 +31,9 @@ type siteTests struct {
 	owns []string
 	// byHand are the clusters of the site that promote by hand and only warn.
 	byHand []string
+	// waits are the clusters of the site that refuse as the others do, and promote
+	// only when someone asks (#Cluster.promotion.autoPromote alone is false).
+	waits []string
 
 	// unwatched are the namespaces of the site's own components that the platform's
 	// Prometheus does not read (TestMonitoringNamespaces).
