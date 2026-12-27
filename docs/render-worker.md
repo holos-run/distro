@@ -375,7 +375,11 @@ last promotion's signed attestation names. If git holds the same objects for
 both, nothing is rendered or promoted, the attempt says `unchanged`, and the
 cluster keeps the artifact it runs, under its older tag. A site that doesn't own
 the cluster at both commits, or a last promotion that names no site commit, is a
-change. An answer that fails is no answer, and the cluster is rendered. A
+change. So is a commit that changes the site's source, `cue/` or `distro.commit`,
+and nothing in `deploy/`: its render may be forgotten, and the promotion then
+refuses it. A commit that renders some clusters again and forgets this one is not
+seen here, and the cluster stays at what it runs. The site's own check of its
+render has to stop that, on its pull requests and on its `main`. An answer that fails is no answer, and the cluster is rendered. A
 request that names a commit always renders, so a start by hand with both commits
 is the way to render an unchanged cluster again.
 

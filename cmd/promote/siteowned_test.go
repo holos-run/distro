@@ -255,10 +255,11 @@ func TestPromoteOwned(t *testing.T) {
 		m["cue/pins/other.cue"] = "package pins\n"
 		m["deploy/clusters/other/a.yaml"] = "a: b\n"
 	}))
+	f.siteCommitOf("source-alone", f.trusted, with(func(m map[string]string) { m["cue/more.cue"] = "package holos\n" }))
 	f.siteCommitOf("new-pins", f.trusted, with(func(m map[string]string) { m["cue/pins/estuary.cue"] += "// more\n" }))
 	f.siteCommitOf("new-render", f.trusted, with(func(m map[string]string) { m[service] += "# more\n" }))
 	f.siteCommitOf("new-file", f.trusted, with(func(m map[string]string) { m[siteDeployDir+"components/hello/more.yaml"] = "a: b\n" }))
-	for site, want := range map[string]bool{"owned": true, "elsewhere": true, "new-pins": false, "new-render": false, "new-file": false} {
+	for site, want := range map[string]bool{"owned": true, "elsewhere": true, "source-alone": false, "new-pins": false, "new-render": false, "new-file": false} {
 		if res, err := unchanged(site); err != nil || res.Unchanged != want || res.Last.SiteRevision != siteRev {
 			t.Errorf("%s: unchanged says %+v, %v, want %v", site, res, err, want)
 		}

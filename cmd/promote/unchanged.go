@@ -27,6 +27,12 @@ import (
 // same files under a new digest, and Argo CD would sync every Application for
 // nothing.
 //
+// A site commit that changes the site's source, cue/ or distro.commit, and no
+// file of deploy/ is a change for every cluster. Its render may be forgotten,
+// and the promotion refuses it then. One that renders some clusters and forgets
+// this one is beyond what this can see: the site's own check of its render has
+// to stop it.
+//
 // It promotes nothing, and nothing it says lets anything into trusted: a wrong
 // answer leaves the cluster at what it runs. Anything it cannot tell is an
 // error or a change, and the caller renders.
@@ -124,12 +130,21 @@ func (p *promoter) unchanged(ctx context.Context, cluster, siteRev string) (*unc
 	switch {
 	case before == nil || after == nil:
 		res.Detail = fmt.Sprintf("the site does not own %s at both %s, the last promoted's commit, and %s", cluster, short(last.SiteRevision), short(siteRev))
+		return res, nil
 	case *before != *after:
 		res.Detail = fmt.Sprintf("the render or the pins of %s differ between %s, the last promoted's commit, and %s", cluster, short(last.SiteRevision), short(siteRev))
-	default:
-		res.Unchanged = true
-		res.Detail = fmt.Sprintf("the render and the pins of %s are the same at %s, the last promoted's commit, and %s", cluster, short(last.SiteRevision), short(siteRev))
+		return res, nil
 	}
+	alone, err := p.sourceAlone(ctx, last.SiteRevision, siteRev)
+	if err != nil {
+		return nil, err
+	}
+	if alone {
+		res.Detail = fmt.Sprintf("the site's source differs between %s, the last promoted's commit, and %s, and nothing in deploy/ does", short(last.SiteRevision), short(siteRev))
+		return res, nil
+	}
+	res.Unchanged = true
+	res.Detail = fmt.Sprintf("the render and the pins of %s are the same at %s, the last promoted's commit, and %s", cluster, short(last.SiteRevision), short(siteRev))
 	return res, nil
 }
 
@@ -160,4 +175,22 @@ func (p *promoter) ownedObjects(ctx context.Context, rev, cluster string) (*obje
 		return nil, err
 	}
 	return &objects{render: render, pins: pins}, nil
+}
+
+// sourceAlone reports whether the site's source, cue/ or distro.commit, differs
+// between two commits whose deploy/ is the same.
+func (p *promoter) sourceAlone(ctx context.Context, before, after string) (bool, error) {
+	var differ [3]bool
+	for i, path := range []string{"deploy", "cue", sitePinFile} {
+		a, err := p.site.co.objectOf(ctx, before, path)
+		if err != nil {
+			return false, err
+		}
+		b, err := p.site.co.objectOf(ctx, after, path)
+		if err != nil {
+			return false, err
+		}
+		differ[i] = a != b
+	}
+	return !differ[0] && (differ[1] || differ[2]), nil
 }
