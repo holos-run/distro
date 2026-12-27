@@ -205,5 +205,5 @@ func TestClusterByHand(t *testing.T) {
 		t.Fatal("the root Application syncs on its own")
 	}
 	checkApplicationHealth(t, exampleCluster, components)
-	checkPromotionPolicies(t, exampleCluster, components, false)
+	checkPromotionPolicies(t, exampleCluster, components, false, false)
 }
