@@ -1,7 +1,6 @@
 package rendertest
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,8 +12,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// requestLog is the provider of the request log of the gateways and the
-// waypoints (RequestLog, components/istio.cue).
+// requestLog is the provider of the request log of the gateways
+// (RequestLog, components/istio.cue).
 const requestLog = "request-log"
 
 // requestLogFields returns the fields of a line of the log of a provider, from the
@@ -74,16 +73,6 @@ func TestRequestLogPath(t *testing.T) {
 			if fields == nil {
 				t.Fatalf("the mesh configuration has no provider %s", requestLog)
 			}
-			// A waypoint has a second one, whose source is not what a caller wrote.
-			if direct := requestLogFields(t, objs, requestLog+"-direct"); direct != nil {
-				if got := direct["source"]; got != "%FILTER_STATE(envoy.filters.listener.original_dst.remote_ip:FIELD:ip)%" {
-					t.Errorf("the log of a waypoint has the source %v, which a caller can write", got)
-				}
-				direct["source"] = fields["source"]
-				if !maps.Equal(direct, fields) {
-					t.Errorf("the log of a waypoint has the fields %v, want %v", direct, fields)
-				}
-			}
 			// Only these say anything that the client wrote. A sign-in callback has
 			// a code in its query, and a request can have a token or a session in
 			// Authorization or Cookie, so a new field is added here on purpose.
@@ -140,8 +129,6 @@ func TestGatewayRefusals(t *testing.T) {
 				kind := tstr(o["kind"])
 				refs, _ := tdig(o, "spec", "targetRefs").([]any)
 				for _, r := range refs {
-					// The waypoints of the projects have theirs by their class
-					// (TestWaypointRefusals).
 					if tdig(r, "kind") == "Gateway" {
 						targets[kind] = append(targets[kind], tstr(tdig(r, "name")))
 					}

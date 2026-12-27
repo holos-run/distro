@@ -61,26 +61,6 @@ import (
 	// that names agentgateway pins it (clusters.cue).
 	agentgateway?: #Image
 
-	// callerLookup is the image of caller-lookup, which says which app or agent is
-	// behind an actor's token, in the capabilities' organization of the cluster's
-	// own Quay (Capabilities.registry): its tag is the commit of
-	// holos-run/capabilities. Optional, as only a cluster that names the component
-	// pins it (clusters.cue).
-	callerLookup?: #Image
-
-	// modelBudgets are the images of model-budgets, which counts what each project
-	// spends on models (components/modelbudgets.cue): the program's own, in the
-	// capabilities' organization of the cluster's own Quay, whose tag is the commit of
-	// holos-run/capabilities, Envoy's rate limit service, which has no releases and whose tag is its
-	// commit, and Valkey. The cluster needs a capabilities.controller of 323a406 or later,
-	// which writes the budgets. Optional, as only a cluster that names the component pins it
-	// (clusters.cue).
-	modelBudgets?: {
-		#Image
-		ratelimit: #Image
-		valkey:    #Image
-	}
-
 	// approverPolicy is the chart's version and its image's.
 	approverPolicy: #Image
 
@@ -108,13 +88,8 @@ import (
 	// cilium is the chart's version, the agent's.
 	cilium: version: #Version
 
-	// cloudNativePG is the chart's version, which is not the operator's, and,
-	// on a cluster that offers the capability postgres, the tag of the server's
-	// image that a project's Cluster gets (Postgres, components/cloudnative-pg/postgres.cue).
-	cloudNativePG: {
-		chart:       #Version
-		postgresql?: #Version
-	}
+	// cloudNativePG is the chart's version, which is not the operator's.
+	cloudNativePG: chart: #Version
 
 	// coder is upstream Coder's Community edition, which the coder component
 	// runs (components/coder.cue) and Holos neither builds nor redistributes:
@@ -153,16 +128,6 @@ import (
 
 	// hello is the whoami image's.
 	hello: #Image
-
-	// holosAgent is the release of holos-run/agent, without its v, whose
-	// ResourceGraphDefinition of the HolosAgent kind the holos-agent
-	// component installs (components/holos-agent.cue), vendored from the
-	// release's holos-agent-rgd.yaml in
-	// components/holos-agent/vendor/<version>/. The definition pins the
-	// agent's image by digest, so the version is the whole pin. Optional, as
-	// only a cluster that names the component pins it, and cue vet refuses
-	// one that names it without this pin (clusters.cue).
-	holosAgent?: version: #Version
 
 	// holosBroker is the release of holos-run/agent, without its v, whose
 	// broker image the holos-broker component runs (components/holos-broker.cue),
@@ -250,7 +215,8 @@ import (
 	// are published under, and their digests, which components read as Kagent.
 	// The fork builds against Substrate e54c359a, the newest commit it builds
 	// against, so it does not move with substrate's commit (docs/forks.md).
-	kagent: {
+	// Optional: a cluster that names the component sets it (clusters.cue).
+	kagent?: {
 		commit:  #Commit
 		version: #Version
 		charts: {
@@ -281,22 +247,6 @@ import (
 		// the chart before it ignores the values, so the pin and the commit
 		// move together.
 		authorizer?: bool
-		// liveNamespaces says that the commit follows a list of namespaces that
-		// changes while the controller runs (--namespaces-file, docs/forks.md),
-		// from the fork's holos-2026-12-16 at 7eaadfd0. It lets an owner of a
-		// project turn agents on (Kagent.projects). It needs the authorizer.
-		liveNamespaces?: bool
-		// viewers says that the commit knows two lists of groups for each
-		// namespace, those that change its agents and those that only talk to
-		// them (docs/forks.md), so the policy and the list of projects name a
-		// project's viewers too (Kagent.viewerRoles). A commit before it refuses
-		// such a policy and does not start. It needs the authorizer.
-		viewers?: bool
-		// stops says that the commit obeys the stops of agents (docs/stops.md,
-		// docs/forks.md): it ends the work of a stopped agent and refuses more
-		// (Kagent.stops). A commit before it has no such flag, and lets a stopped
-		// agent run. A cluster without the broker has no list to obey.
-		stops?: bool
 	}
 
 	// keycloak is the operator's release and the server's, and postgresql the
@@ -392,15 +342,13 @@ import (
 	}
 
 	// dataStore is the RustFS of the data-store component: the version of its
-	// chart and server, which are one release, the version of rc, the client that
-	// its Job runs, and the index digests of both images and of the init
-	// container's busybox. 1.1.0 is the first release whose size limit on a bucket
+	// chart and server, which are one release, and the index digests of its image
+	// and of the init container's busybox. 1.1.0 is the first release whose size limit on a bucket
 	// works. Optional, as only a cluster that names the component pins it, and cue
 	// vet refuses one that names it without this pin (clusters.cue).
 	dataStore?: {
 		#Image
 		busybox: #Image
-		rc:      #Image
 	}
 
 	// headlamp is ghcr.io/headlamp-k8s/headlamp's, a release of
@@ -486,7 +434,8 @@ import (
 
 	// toolhive is the release of the two charts and of three images, and the
 	// registry API and the MCP server everything, with versions of their own.
-	toolhive: {
+	// Optional: a cluster that names the component sets it (clusters.cue).
+	toolhive?: {
 		version: #Version
 		charts: {
 			crds:     #Digest
@@ -512,14 +461,6 @@ import (
 	// only a cluster that names temporal pins it, and cue vet refuses one that
 	// names it without this pin (clusters.cue).
 	temporal?: #Temporal
-
-	// temporalTest and temporalProduction are the servers of the two instances
-	// for projects, which the temporal-test and temporal-production components
-	// run (Temporals), each with a pin of its own, so a release reaches the
-	// test one first. The server is 1.33.0-holos.1 or later, the first that
-	// knows more than one issuer of tokens (clusters.cue).
-	temporalTest?:       #Temporal
-	temporalProduction?: #Temporal
 
 	#Temporal: {
 		chart:   #Version
@@ -597,20 +538,10 @@ import (
 		postgresql: #Version
 	}
 
-	// telemetryReader is the image of telemetry-reader, by which a project reads its
-	// own telemetry, in the capabilities' organization of the cluster's own Quay
-	// (Capabilities.registry): its tag is the commit of holos-run/capabilities.
-	// Optional, as only a cluster that names the component pins it (clusters.cue).
-	telemetryReader?: #Image
-
-	// perses is persesdev/perses, the server of the dashboards, and operator
-	// persesdev/perses-operator (Perses, components/perses.cue), each a release
-	// without its v and the index digest of its image. The dashboards that the
-	// platform gives are checked against the schemas of one release
-	// (../dashboards/cue.mod/module.cue), so move that with it. Perses 0.56 reads
-	// traces through an API that VictoriaTraces does not have: before that release
-	// serves traces, their data source has to be Tempo's. Optional, as only a cluster
-	// that names the components pins it (clusters.cue).
+	// perses is persesdev/perses, the server of dashboards, and operator
+	// persesdev/perses-operator (components/perses-operator), each a release without its
+	// v and the index digest of its image. Optional, as only a cluster that names the
+	// component pins it (clusters.cue).
 	perses?: {
 		#Image
 		operator: #Image
@@ -710,40 +641,6 @@ import (
 		// same Quay. It is set exactly where the cluster sets
 		// capabilities.previews.connect (clusters.cue).
 		repositories?: #Image
-		// projects is the image of capabilities-projects, which puts in place what
-		// a capability needs in each project that uses it (Capabilities.projects),
-		// in the same Quay. Unset, an owner of a project cannot turn on a
-		// capability that needs something there.
-		projects?: #Image
-		// temporal is the image of capabilities-temporal, which makes the Temporal
-		// namespaces of projects (Capabilities.temporal), in the same Quay. It is set
-		// exactly where temporal is the provider of temporal (clusters.cue).
-		temporal?: #Image
-		// temporalWorkers is the image of capabilities-temporal-workers, which runs
-		// the Temporal workers of the projects (Capabilities.temporal.workers), in
-		// the same Quay. It is set exactly where temporal is.
-		temporalWorkers?: #Image
-		// hosts is the image of capabilities-hosts, which opens the hosts outside
-		// the cluster that a project may use for its pods (Capabilities.hosts), in
-		// the same Quay. Set, the cluster also closes every other way out for the
-		// pods of its projects, but for those in outsideHosts.watched
-		// (clusters.cue). Unset, the lists hold what an object says alone.
-		hosts?: #Image
-		// access is the image of capabilities-access, which turns the lists of
-		// callers and addresses into policies of the mesh (Capabilities.access), in
-		// the same Quay. A cluster with such a list sets it (projectAccess,
-		// clusters.cue).
-		access?: #Image
-		// signer is the image of capabilities-signer, which checks the images that a
-		// pull request brings to a production project and signs them
-		// (Capabilities.signer), in the same Quay. It needs worker and repositories
-		// of the same commit or later, and a key pair (docs/production-images.md).
-		// Unset, nothing checks them.
-		signer?: #Image
-		// backups is the image of capabilities-backups, which backs up the PostgreSQL
-		// servers of production projects (Capabilities.backups), in the same Quay. A
-		// cluster that marks projects as production and offers postgres sets it.
-		backups?: #Image
 		// postgresql and valkey are the images of the databases' and the caches'
 		// servers (Capabilities.data): the tag of
 		// ghcr.io/cloudnative-pg/postgresql, whose major version is the one that a

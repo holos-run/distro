@@ -38,7 +38,7 @@ var builtinNamespaces = []string{"default", "kube-system"}
 
 // siteNamespaces are those of components that only the site's private
 // repository renders (docs/sites.md).
-var siteNamespaces = []string{"holos-api", "capabilities", "capabilities-backups", "capabilities-repositories", "capabilities-projects", "capabilities-temporal", "capabilities-temporal-workers"}
+var siteNamespaces = []string{"holos-api", "capabilities", "capabilities-repositories"}
 
 // TestMonitoringNamespaces checks the committed render of each cluster. On one
 // with the monitoring, the namespaces that the platform's Prometheus reads
@@ -117,13 +117,8 @@ func TestMonitoringNamespaces(t *testing.T) {
 				}
 			}
 			for _, n := range slices.Sorted(maps.Keys(platform)) {
-				if !slices.Contains(read, n) && !(isSite(cluster) && slices.Contains(site.unwatched, n)) {
+				if !slices.Contains(read, n) {
 					t.Errorf("the platform's Prometheus does not read %s, the namespace of %s: add it to Monitoring.namespaces (components/monitoring.cue)", n, platform[n])
-				}
-			}
-			for _, n := range site.unwatched {
-				if _, ok := platform[n]; isSite(cluster) && (!ok || slices.Contains(read, n)) {
-					t.Errorf("%s needs no exception (site.unwatched): no component makes it, or the platform's Prometheus reads it", n)
 				}
 			}
 			for _, m := range slices.Sorted(maps.Keys(monitors)) {

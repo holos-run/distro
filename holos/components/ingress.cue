@@ -104,8 +104,7 @@ IngressGateway: {
 
 		// The Holos API (HolosAPI.host), where its pin enables it.
 		if HolosAPI.enabled {"holos-api": _}
-		// The dashboards (Perses, components/perses.cue).
-		if Takes.perses {perses: _}
+
 		if Quay.enabled {quay: _}
 		secrets: _
 		// The cluster's start page, a link to each of the others
@@ -113,7 +112,7 @@ IngressGateway: {
 		start: _
 		// Temporal's web UI and its frontend's gRPC, where the cluster
 		// names temporal, under the names of the instance it runs
-		// (Temporals, components/temporal.cue).
+		// (Temporal, components/temporal.cue).
 		if Takes.temporal {
 			if Cluster.temporal.instance == "shared" {
 				temporal:        _
@@ -123,14 +122,6 @@ IngressGateway: {
 				"temporal-system":      _
 				"temporal-system-grpc": _
 			}
-		}
-		if Takes["temporal-test"] {
-			"temporal-test":      _
-			"temporal-test-grpc": _
-		}
-		if Takes["temporal-production"] {
-			"temporal-production":      _
-			"temporal-production-grpc": _
 		}
 		toolhive: _
 		// The page where the owner of a project signs in to GitHub to connect a

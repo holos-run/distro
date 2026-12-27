@@ -65,10 +65,6 @@ pins: estuary: {
 			version: "1.37.0"
 			digest:  "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
 		}
-		rc: {
-			version: "v0.1.40"
-			digest:  "sha256:2efea3a709947d58b6d501aa62272dad09970de8225664875e7b3f733d558f43"
-		}
 	}
 
 	externalSecrets: version: "2.14.0"

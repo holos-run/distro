@@ -331,7 +331,7 @@ end for a newcomer.
   the guide's Change the brand shows what it renames.
 - **A claim's owner or editor runs Temporal workflows.** Only on shipyard:
   `temporal: true` in the claim, then `docs/temporal.md`, from signing in to
-  a worker, with the sample worker in `examples/temporal-hello-worker/`.
+  a worker.
 
 ## Rung 3, said plainly
 

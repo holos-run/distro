@@ -24,9 +24,6 @@ type siteTests struct {
 	// authenticator names them.
 	identities func(t *testing.T) (owner, person identity)
 
-	// projectKinds are the kinds, as <group>/<Kind>, that a claim there may have
-	// beside those of the foundation, and quotaFigures the figures of its quota.
-	projectKinds, quotaFigures []string
 	// owns are the clusters whose render in the tree is the site's.
 	owns []string
 	// byHand are the clusters of the site that promote by hand and only warn.
@@ -35,9 +32,6 @@ type siteTests struct {
 	// only when someone asks (#Cluster.promotion.autoPromote alone is false).
 	waits []string
 
-	// unwatched are the namespaces of the site's own components that the platform's
-	// Prometheus does not read (TestMonitoringNamespaces).
-	unwatched []string
 	// syncOrder are the orders that the site's own components break, as TestSyncLevels
 	// says them.
 	syncOrder []string
@@ -50,9 +44,6 @@ type siteTests struct {
 	// sharedGuards checks the guards that the cluster has beside those of the
 	// foundation (TestSharedGuards).
 	sharedGuards func(t *testing.T, r sharedGuardsRun)
-	// meshPods checks which pods there may leave the mesh
-	// (TestProjectPodsStayInTheMesh).
-	meshPods func(t *testing.T, r meshRun)
 	// logLines writes more pod logs, and logRecords are the records they give
 	// (TestLogCollectorRules).
 	logLines   func(write func(pod, container string, lines ...string))
@@ -99,14 +90,4 @@ type sharedGuardsRun struct {
 	atespace, grant map[string]any
 	check           func(policyWrite)
 	refusedBy       func(policy string, id identity, o map[string]any)
-}
-
-// meshRun is what TestProjectPodsStayInTheMesh gives the site's part.
-type meshRun struct {
-	s        *apiServer
-	asPerson identity
-	pod      func(field, key, value string) map[string]any
-	object   func(kind, ns, name string, pod map[string]any) map[string]any
-	write    func(what, method string, o map[string]any, id identity, want string)
-	refuse   string
 }

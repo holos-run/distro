@@ -93,10 +93,6 @@ import (
 	// CloudNativePG's Database, a database of a Cluster beside the one its
 	// initdb creates, such as Temporal's visibility store (components/temporal).
 	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
-	// Its ScheduledBackup, and the Barman Cloud plugin's ObjectStore, a bucket
-	// that a Cluster is backed up to (Backups, components/backups.cue).
-	ScheduledBackup?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
-	ObjectStore?: [_]: {apiVersion: "barmancloud.cnpg.io/v1", metadata: {...}, ...}
 	Keycloak?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 
@@ -108,16 +104,6 @@ import (
 	// server. Namespaced, so metadata is opened as for the kinds above.
 	PersistentVolumeClaim?: [_]: corev1.#PersistentVolumeClaim
 	HorizontalPodAutoscaler?: [_]: {apiVersion: =~"^autoscaling/", metadata: {...}, ...}
-
-	// The Machine Room agent's HolosAgent, which a claim's own manifests may
-	// hold (#ProjectKinds, manifests.cue) and KRO serves where its
-	// definition is (HolosAgent, components/holos-agent.cue). Namespaced.
-	HolosAgent?: [_]: {apiVersion: "console.holos.run/v1alpha1", metadata: {...}, ...}
-
-	// A project's TemporalNamespace, which a claim's own manifests may hold
-	// (#ProjectKinds, manifests.cue), where the cluster has the capability
-	// (Capabilities.temporal). Namespaced.
-	TemporalNamespace?: [_]: {apiVersion: "capabilities.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// The platform broker's ClaimPolicy (HolosBroker.claimPolicy,
 	// components/holos-broker.cue), whose CRD the holos-broker component
@@ -159,18 +145,6 @@ import (
 	WorkerDeployment?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
-	// The Prometheus Operator's Prometheus and ScrapeConfig, of the Prometheus of
-	// the projects (components/prometheus-projects). Namespaced too.
-	Prometheus?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
-	ScrapeConfig?: [_]: {apiVersion: "monitoring.coreos.com/v1alpha1", metadata: {...}, ...}
-	// Its Alertmanager and AlertmanagerConfig, of the Alertmanager of the projects.
-	Alertmanager?: [_]: {apiVersion: "monitoring.coreos.com/v1", metadata: {...}, ...}
-	AlertmanagerConfig?: [_]: {apiVersion: "monitoring.coreos.com/v1alpha1", metadata: {...}, ...}
-	// The Perses operator's Perses, the server of the dashboards, and its
-	// PersesDashboard and PersesDatasource (components/perses). Namespaced too.
-	Perses?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
-	PersesDashboard?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
-	PersesDatasource?: [_]: {apiVersion: "perses.dev/v1alpha2", metadata: {...}, ...}
 	// The Prometheus Operator's ServiceMonitor, PodMonitor and PrometheusRule,
 	// monitoring.coreos.com/v1 (components/prometheus-operator-crds), which a
 	// component renders beside what it scrapes on a cluster that takes
@@ -220,16 +194,6 @@ import (
 	// (components/substrate); gvisor-default comes from upstream's tree.
 	SandboxConfig?: [_]: {apiVersion: "ate.dev/v1", metadata: {...}, ...}
 
-	// kagent's Harness, AgentTemplate, Agent, ModelConfig, EgressPolicy and RemoteMCPServer,
-	// api.kagent.dev/v1alpha3, the one version the fork's CRDs serve
-	// (components/kagent-crds). Namespaced too.
-	Harness?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-	AgentTemplate?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-	Agent?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-	ModelConfig?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-	EgressPolicy?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-	RemoteMCPServer?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
-
 	// ToolHive's MCPServer, MCPOIDCConfig and MCPAuthzConfig,
 	// toolhive.stacklok.dev/v1beta1, the storage version of its CRDs since 0.63.0
 	// (components/toolhive). Namespaced too.
@@ -254,12 +218,6 @@ import (
 	// metadata is opened, as for the kinds above, for a sync wave.
 	ValidatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
-
-	// The admission policies that change what is written, of the
-	// provides-labels component, at the version Kubernetes 1.36 made GA.
-	// Cluster-scoped; no generated CUE schema here.
-	MutatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
-	MutatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 
 	// KRO's ResourceGraphDefinition, the version KRO 0.10 serves
 	// (components/kro). Cluster-scoped; metadata is opened for its labels.

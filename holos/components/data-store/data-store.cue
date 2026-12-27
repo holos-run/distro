@@ -3,8 +3,8 @@ package holos
 import server "go.holos.run/distro/holos/rustfs"
 
 // data-store is the object store of projects' data, on a cluster that names it: a
-// second RustFS, one pod and one volume, for the buckets of the projects and the
-// backups of databases (ObjectStorage, components/object-storage.cue). The rustfs
+// second RustFS, one pod and one volume, for the buckets of the projects
+// (ObjectStorage, components/object-storage.cue). The rustfs
 // component's store is apart from it, and keeps Quay's images and the saved apps of
 // Agent Substrate. So data that fills this store stops no push and no app, and
 // whoever holds this store's root user cannot open those.
@@ -23,10 +23,9 @@ import server "go.holos.run/distro/holos/rustfs"
 // key, and the root user's also calls RustFS's admin API, on the same port. The
 // web console is off.
 //
-// Every credential is generated in the cluster (#GeneratedSecret): data-store-root,
-// and bucket-<bucket> for each bucket of a backup of the platform's own databases
-// (Backups), which the Job data-store-register registers. The buckets of projects
-// are not in Git: a controller makes them.
+// Its root user's keys, data-store-root, are generated in the cluster
+// (#GeneratedSecret). The buckets of projects are not in Git: a controller makes
+// them.
 //
 // To bump it, set the version and the digests of the pin, re-read the chart's
 // values.yaml against the values here, and re-render.
@@ -35,9 +34,6 @@ let Own = ObjectStorage.own
 let S = Cluster.objectStorage
 let NS = Own.namespace
 let Root = "\(NS)-root"
-
-// Buckets are those that the Job registers.
-let Buckets = [if ObjectStorage.backups.inCluster for B in Backups.buckets {B}]
 
 // A cluster that names the component sets its pin (clusters.cue).
 holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
@@ -104,8 +100,7 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 		Namespace: (NS): metadata: labels: Istio.ambient
 
 		// The two alerts come long before the volume is full. A full store refuses
-		// every write, and then a database that cannot send its log keeps it on its
-		// own volume, and stops when that is full.
+		// every write.
 		if Monitoring.enabled {
 			PrometheusRule: (NS): {
 				metadata: namespace: NS
@@ -113,7 +108,7 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 					name: NS
 					let Volume = "{namespace=\"\(NS)\",persistentvolumeclaim=\"\(NS)-data\"}"
 					let Used = "max(kubelet_volume_stats_used_bytes\(Volume) / kubelet_volume_stats_capacity_bytes\(Volume))"
-					let What = "It holds projects' buckets and the backups of databases, and refuses every write when it is full. A database that cannot send its log then fills its own volume and stops. Find the bucket that keeps the most, or raise objectStorage.volumeSize (README.md, The store of projects' data)."
+					let What = "It holds projects' buckets, and refuses every write when it is full. Find the bucket that keeps the most, or raise objectStorage.volumeSize (README.md, The store of projects' data)."
 					rules: [{
 						alert: "DataStoreFilling"
 						expr:  "\(Used) > 0.7"
@@ -140,24 +135,12 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 						labels: {severity: "critical", namespace: NS}
 						annotations: {
 							summary:     "The store of projects' data is down."
-							description: "It has no pod that is ready, or nothing says how full its volume is. Buckets cannot be read or written, and no backup is taken. A database keeps its log on its own volume until the store is back."
+							description: "It has no pod that is ready, or nothing says how full its volume is. Buckets cannot be read or written."
 						}
 					}]
 				}]
 			}
 		}
-	}
-
-	if len(Buckets) > 0 {
-		resources: (server.#Register & {
-			name:      "\(NS)-register"
-			namespace: NS
-			endpoint:  "http://\(Own.service).\(NS).svc.\(Cluster.network.dnsDomain):\(Own.port)"
-			root:      Root
-			image:     "docker.io/rustfs/rc:\(P.rc.version)@\(P.rc.digest)"
-			consumers: Buckets
-			prefix: (ObjectStorage.#Secret & {bucket: ""}).out
-		}).resources
 	}
 
 	// The root user, under the names RustFS reads.
@@ -166,14 +149,5 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 		namespace: NS
 		generator: spec: secretKeys: server.RootKeys
 	}).resources
-
-	// The keys of each bucket's user.
-	for B in Buckets {
-		resources: (#GeneratedSecret & {
-			name: (ObjectStorage.#Secret & {bucket: B}).out
-			namespace: NS
-			generator: spec: secretKeys: ["access-key", "secret-key"]
-		}).resources
-	}
 }).tasks
 }}

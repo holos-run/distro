@@ -121,10 +121,6 @@ StartPage: {
 			description: "The Holos API's ConnectRPC and MCP endpoint, for holos api and MCP clients"
 			listed:      false
 		}
-		perses: {
-			title:       "Perses"
-			description: "Dashboards of what each project runs, for the project's people: its requests, CPU, memory, model cost and logs"
-		}
 		quay: {
 			title:       "Quay"
 			description: "The cluster's container registry"
@@ -143,14 +139,6 @@ StartPage: {
 			description: "The platform's own workflows, for the platform's owners"
 			component:   "temporal"
 		}
-		"temporal-test": {
-			title:       "Temporal (test)"
-			description: "The workflows of the projects that are not marked as production"
-		}
-		"temporal-production": {
-			title:       "Temporal (production)"
-			description: "The workflows of the projects that are marked as production"
-		}
 		toolhive: {
 			title:       "ToolHive"
 			description: "The MCP servers for agents, and the commands that connect a client to one"
@@ -167,18 +155,6 @@ StartPage: {
 			title:       "Temporal (system) gRPC"
 			description: "The system instance's frontend, for the platform's workers"
 			component:   "temporal"
-			listed:      false
-		}
-		"temporal-test-grpc": {
-			title:       "Temporal (test) gRPC"
-			description: "The test instance's frontend, for SDKs and the CLI"
-			component:   "temporal-test"
-			listed:      false
-		}
-		"temporal-production-grpc": {
-			title:       "Temporal (production) gRPC"
-			description: "The production instance's frontend, for SDKs and the CLI"
-			component:   "temporal-production"
 			listed:      false
 		}
 		"render-worker": {

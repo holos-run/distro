@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/yaml"
-	"list"
 	"strings"
 )
 
@@ -19,9 +18,6 @@ import (
 // and the two routes on the ingress gateway, the UI's HTTPRoute and the
 // frontend's GRPCRoute.
 //
-// The registry entries temporal-test and temporal-production render it too,
-// each for the instance its parameter names (Temporals).
-//
 // The chart bundles no database in 1.8.0: every store is the platform's.
 //
 // holos renders the chart with no hooks (#HelmTasks), so nothing here is a
@@ -33,8 +29,7 @@ import (
 // next wave. It has no health check for a CloudNativePG Cluster, so the Job
 // may start before the database answers: its init containers fail and are
 // restarted (restartPolicy OnFailure, backoffLimit 100) until it does.
-_Instance: *"" | "test" | "production" @tag(temporalInstance)
-let K = [if _Instance != "" {Temporals[_Instance]}, Temporal][0]
+let K = Temporal
 let NS = K.namespace
 let DB = K.database
 let SA = K.serviceAccounts
@@ -104,26 +99,10 @@ let MaxConns = 20
 // Wave is the annotation that puts an object in an Argo CD sync wave.
 let Wave = "argocd.argoproj.io/sync-wave"
 
-// KeepDatabase keeps Argo CD from pruning or deleting the database. On an
-// instance for projects a restore leaves the older cluster behind, until a
-// person deletes it, and it does not count against the Application meanwhile.
+// KeepDatabase keeps Argo CD from pruning or deleting the database.
 let KeepDatabase = {
 	"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 	(Wave):                            "-1"
-	if K.projects {
-		"argocd.argoproj.io/compare-options": "IgnoreExtraneous"
-	}
-}
-
-// Backup is what backs up the database (DB.backup), rendered where the cluster
-// takes barman-cloud.
-let Backup = #PostgresBackup & {
-	namespace:     NS
-	store:         DB.backup.store
-	bucket:        DB.backup.bucket
-	cluster:       DB.cluster
-	retentionDays: DB.backup.retentionDays
-	restore:       DB.backup.restore
 }
 
 let Values = {
@@ -141,10 +120,6 @@ let Values = {
 		additionalVolumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
 		additionalVolumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
 		additionalEnv: [{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(CAMount)"}]
-
-		if K.metrics.enabled {
-			metrics: serviceMonitor: enabled: true
-		}
 
 		config: {
 			logLevel: "info"
@@ -206,13 +181,6 @@ let Values = {
 		dynamicConfig: {
 			"system.enableDeploymentVersions": [{value: true}]
 			"frontend.workerVersioningWorkflowAPIs": [{value: true}]
-			// On an instance for projects, who started, signalled or ended a workflow
-			// is in its history, as the frontend knew them by their token: an app by
-			// its actor, and a worker by its ServiceAccount. No caller can set it.
-			// The server's log has each such call too (images/temporal-server/audit.go).
-			if K.projects {
-				"frontend.enablePrincipalPropagation": [{value: true}]
-			}
 		}
 
 		// Each service with its own ServiceAccount, the mesh identity the
@@ -397,31 +365,6 @@ let Principal = {
 	out: "\(Istio.trustDomain)/ns/\(NS)/sa/\(sa)"
 }
 
-// KeysVolume is what the frontend of an instance for projects fetches the
-// issuers' keys with (Auth.issuers), each source in a directory of its own
-// under Auth.keysDir: the pod's own token for the API server with the root of
-// that, and the live root of Agent Substrate's identity service. That root is
-// optional, so a cluster whose Substrate is not up yet still starts the
-// frontend, for people and workers. The kubelet renews each, and the server
-// reads them again at each fetch. The token holds no right of its own: every ServiceAccount may read
-// the API server's keys (system:service-account-issuer-discovery).
-let KeysVolume = {
-	name: "token-issuers"
-	projected: sources: [
-		{serviceAccountToken: {path: "kubernetes/token", expirationSeconds: 3600}},
-		{configMap: {
-			name: "kube-root-ca.crt"
-			items: [{key: "ca.crt", path: "kubernetes/ca.crt"}]
-		}},
-		if Takes.substrate {clusterTrustBundle: {
-			signerName: Substrate.signers.serviceDNS
-			labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
-			path:     "substrate/ca.pem"
-			optional: true
-		}},
-	]
-}
-
 // A cluster that names an instance sets its pin (clusters.cue); the component
 // renders only where it is set, so cue vet, which evaluates it for estuary,
 // passes on a cluster that does not take it.
@@ -457,18 +400,6 @@ holos: spec: tasks: {if K.pinned {(#HelmTasks & {
 			{op: "remove", path: "/spec/ttlSecondsAfterFinished"},
 			{op: "replace", path: "/spec/template/spec/serviceAccountName", value: SA.namespaces},
 			{op: "replace", path: "/metadata/annotations/\(strings.Replace(Wave, "/", "~1", -1))", value: "2"},
-		])
-	}, if len(Auth.issuers) > 0 {
-		// The frontend alone checks tokens, so it alone knows the issuers.
-		target: {
-			group: "apps"
-			kind:  "Deployment"
-			name:  K.frontend.service
-		}
-		patch: yaml.Marshal([
-			{op: "add", path: "/spec/template/spec/volumes/-", value: KeysVolume},
-			{op: "add", path: "/spec/template/spec/containers/0/volumeMounts/-", value: {name: KeysVolume.name, mountPath: Auth.keysDir, readOnly: true}},
-			{op: "add", path: "/spec/template/spec/containers/0/env/-", value: {name: "HOLOS_TOKEN_ISSUERS", value: json.Marshal(Auth.issuers)}},
 		])
 	}]
 }).tasks
@@ -514,32 +445,12 @@ _Resources: #Resources & {
 			// (2026-12-23). A volume can grow and not shrink, and ceph-rbd
 			// takes only what is written.
 			storage: size: DB.volumeSize
-			// A first database is made empty, and one that a restore made comes
-			// from the backup of another, up to the moment asked for. The two
-			// stores are in the one cluster, so they come back to one moment.
 			// CloudNativePG reads bootstrap when it makes the cluster, and never
 			// again.
-			if DB.backup.restore == null {
-				bootstrap: initdb: {
-					database: DB.default
-					owner:    DB.owner
-					secret: name: DB.secret
-				}
-			}
-			if DB.backup.restore != null {
-				bootstrap: recovery: {
-					source:   DB.backup.restore.cluster
-					database: DB.default
-					owner:    DB.owner
-					secret: name: DB.secret
-					if DB.backup.restore.moment != _|_ {
-						recoveryTarget: targetTime: DB.backup.restore.moment
-					}
-				}
-				externalClusters: Backup.externalClusters
-			}
-			if DB.backup.enabled {
-				plugins: Backup.plugins
+			bootstrap: initdb: {
+				database: DB.default
+				owner:    DB.owner
+				secret: name: DB.secret
 			}
 
 			// Above the pools' total (MaxConns). An idle backend holds a
@@ -559,10 +470,7 @@ _Resources: #Resources & {
 	// is missing: CloudNativePG creates it as the superuser, so the schema
 	// Job, as the owner, finds it. Retained if the Database is deleted (the
 	// default reclaim policy), and Argo CD does not prune it either.
-	//
-	// Its cluster cannot change, so each generation of the database has its own.
-	let Visibility = strings.Replace(DB.visibility, "_", "-", -1)
-	Database: ([if DB.generation > 1 {"\(Visibility)-\(DB.generation)"}, Visibility][0]): {
+	Database: (strings.Replace(DB.visibility, "_", "-", -1)): {
 		metadata: {
 			namespace:   NS
 			annotations: KeepDatabase
@@ -588,11 +496,7 @@ _Resources: #Resources & {
 	// through the gateway at the public name. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
-	// gRPC port, 7236, alone, and on the test instance the program that makes the
-	// projects' namespaces (Capabilities.temporal). On an instance for projects each
-	// service's admit on the metrics port, 9090, a caller that shows no identity: Prometheus is
-	// outside the mesh, and every project's pod is in it (ProjectCallers), so none
-	// reads the names of other projects there. Elsewhere nothing admits that port.
+	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090.
 	// The kubelet's probes do not pass through ztunnel.
 	//
 	// The system instance's frontend (K.system) admits the web UI and the
@@ -620,13 +524,8 @@ _Resources: #Resources & {
 					if S == "internal-frontend" {
 						from: [{source: principals: [
 							for X in [SA.namespaces, SA.admintools] {(Principal & {sa: X}).out},
-							if K.instance == "test" if Capabilities.temporal.enabled {Capabilities.temporal.principal},
 						]}]
 						to: [{operation: ports: ["\(K.internalFrontend.port)"]}]
-					},
-					if K.metrics.enabled {
-						from: [{source: notPrincipals: ["*"]}]
-						to: [{operation: ports: ["\(K.metrics.port)"]}]
 					},
 				]
 			}
@@ -798,63 +697,4 @@ _Resources: (#GeneratedSecret & {
 _Resources: {
 	ExternalSecret: (DB.secret): metadata: annotations: (Wave): "-2"
 	Password: (DB.secret): metadata: annotations: (Wave):       "-2"
-}
-
-if DB.backup.enabled {
-	_Resources: Backup.resources
-}
-
-// The alerts for the platform team, on an instance for projects. The default
-// rules of the platform's monitoring watch its pods and volumes too
-// (components/kube-prometheus-stack), and say less.
-if K.metrics.enabled {
-	let Pods = "namespace=\"\(NS)\""
-	let Calls = "\(Pods),service_name=~\"frontend|internal_frontend\",operation!~\"Poll.*\""
-	_Resources: PrometheusRule: (K.id): {
-		metadata: namespace: NS
-		spec: groups: [{
-			name: K.id
-			rules: list.Concat([[{
-				// Without one of these four the server takes no work, or takes it
-				// and does nothing with it.
-				alert: "TemporalDown"
-				expr:  "kube_deployment_status_replicas_available{\(Pods),deployment=~\"\(K.release)-(frontend|history|matching|worker)\"} < 1"
-				for:   "5m"
-				labels: severity: "critical"
-				annotations: {
-					summary:     "A service of \(K.id) is down."
-					description: "{{ $labels.deployment }} has no pod that is ready. Workflows of the projects that use \(K.id) do not run."
-				}
-			}, {
-				// service_errors is what failed for a fault of the server's, such as a
-				// database that does not answer, and never for a client's, such as a
-				// token it refuses. A limit that one Temporal namespace is over counts
-				// as a client's there, so it is added; a workflow that is busy with
-				// itself is no limit. Polls are left out: most calls are, and they wait
-				// through a fault, which would hide it.
-				alert: "TemporalRefusesWork"
-				expr:  """
-					(
-					  (sum(rate(service_errors{\(Calls)}[5m])) or vector(0))
-					  + (sum(rate(service_errors_resource_exhausted{\(Calls),resource_exhausted_scope="Namespace",resource_exhausted_cause!="BusyWorkflow"}[5m])) or vector(0))
-					) / sum(rate(service_requests{\(Calls)}[5m])) > 0.1
-					"""
-				for:   "10m"
-				labels: severity: "critical"
-				annotations: {
-					summary:     "\(K.id) refuses work."
-					description: "{{ $value | humanizePercentage }} of the calls to \(K.id) failed for 10 minutes, and not for a mistake of the caller's: they were over a limit, or its database or another of its services did not answer."
-				}
-			}, {
-				alert: "TemporalDatabaseNearlyFull"
-				expr:  "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{\(Pods)} / kubelet_volume_stats_capacity_bytes{\(Pods)}) > 0.8"
-				for:   "15m"
-				labels: severity: "critical"
-				annotations: {
-					summary:     "The database of \(K.id) is nearly full."
-					description: "The volume {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full. The database stops when it is full. Make the volume larger, or find the project that keeps the most."
-				}
-			}], if DB.backup.enabled {Backup.alerts}])
-		}]
-	}
 }

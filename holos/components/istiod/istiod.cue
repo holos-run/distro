@@ -5,8 +5,6 @@ package holos
 // self-signed CA, and deploys a gateway for every Gateway of class istio
 // (ingress-gateway). Istio's names are in Istio (istio.cue).
 
-let Waypoint = Capabilities.access.waypoint
-
 holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
 	chart: {
@@ -38,23 +36,14 @@ holos: spec: tasks: (#HelmTasks & {
 					timeout: "2s"
 				}
 			}, {
-				// The request log of the gateways and the waypoints: a provider
+				// The request log of the gateways: a provider
 				// logs nothing until a Telemetry names it.
 				name: RequestLog.name
 				envoyFileAccessLog: {
 					path: "/dev/stdout"
 					logFormat: labels: RequestLog.fields
 				}
-			},
-				// The same for what calls a waypoint from inside the cluster.
-				if Waypoint.enabled {
-					name: RequestLog.direct
-					envoyFileAccessLog: {
-						path: "/dev/stdout"
-						logFormat: labels: RequestLog.directFields
-					}
-				},
-			]
+			}]
 		}
 
 		// One replica, as the chart's default, without the chart's
@@ -80,36 +69,8 @@ holos: spec: tasks: (#HelmTasks & {
 			// A Gateway sends a request for a Service labeled
 			// istio.io/ingress-use-waypoint through the Service's waypoint.
 			// On by default in 1.31; stated, so that a Service given a
-			// waypoint behind the ingress Gateway gets its policy. The
-			// projects' waypoints rely on it (Capabilities.access).
+			// waypoint behind the ingress Gateway gets its policy.
 			ENABLE_INGRESS_WAYPOINT_ROUTING: "true"
-		}
-
-		// The waypoint of a project (Capabilities.access.waypoint). These are for the
-		// class, and not in the project, where an owner could change them. A rollout
-		// takes one pod away before it makes the next, so that it needs no more of the
-		// project's quota than the pods that run, and with one pod it needs two.
-		if Waypoint.enabled {
-			gatewayClasses: "istio-waypoint": {
-				deployment: spec: {
-					replicas: Waypoint.replicas
-					strategy: rollingUpdate: {
-						maxSurge: [if Waypoint.replicas > 1 {0}, 1][0]
-						maxUnavailable: [if Waypoint.replicas > 1 {1}, 0][0]
-					}
-					template: spec: {
-						topologySpreadConstraints: [{
-							maxSkew:           1
-							topologyKey:       "kubernetes.io/hostname"
-							whenUnsatisfiable: "ScheduleAnyway"
-							labelSelector: matchLabels: "gateway.networking.k8s.io/gateway-class-name": "istio-waypoint"
-							matchLabelKeys: ["pod-template-hash"]
-						}]
-						containers: [{name: "istio-proxy", resources: Waypoint.resources}]
-					}
-				}
-				podDisruptionBudget: spec: maxUnavailable: 1
-			}
 		}
 
 		// istiod trusts the private CA's root, besides the system pool, when

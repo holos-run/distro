@@ -11,8 +11,7 @@ polls its task queue, with what each role may do and what to check when a
 call is refused. [`holos/README.md`](../holos/README.md) is the reference:
 its sections Temporal, Temporal's worker controller, A claim opts in to
 Temporal, and Editors and viewers say how each part is built, and this guide
-names the section beside each statement it takes from them. The sample
-worker is [`examples/temporal-hello-worker/`](../examples/temporal-hello-worker/).
+names the section beside each statement it takes from them.
 
 Only shipyard runs a Temporal for claims (`holos/README.md`, Temporal). marina's
 is the platform's own and refuses a claim (The system instance, in the same
@@ -398,9 +397,9 @@ the Go SDK panics at registration on a workflow type that has no versioning
 behavior, its own or the worker's default (`RegisterWorkflowWithOptions` in
 the SDK's `internal/internal_worker.go`, v1.52.0).
 
-This is the core of the sample worker, with its error checks. It runs under
+This is the core of a worker, with its error checks. It runs under
 the controller and in a plain Deployment. `TEMPORAL_TOKEN_FILE` and
-`TEMPORAL_CA_FILE` are the sample's own names, for a plain Deployment, not
+`TEMPORAL_CA_FILE` are this worker's own names, for a plain Deployment, not
 Temporal's:
 
 ```go
@@ -478,11 +477,7 @@ func run() error {
 }
 ```
 
-The sample itself defaults the token file only when
-`TEMPORAL_DEPLOYMENT_NAME` is set, and checks each setting with a message.
-It also registers `SlowHello`, which sleeps for the duration it is given,
-such as `{"name": "ramp", "sleep": "10m"}`, so a run stays open across a
-rollout.
+Set `TEMPORAL_TOKEN_FILE` and `TEMPORAL_CA_FILE` in a plain Deployment, below.
 
 `VersioningBehaviorPinned` keeps a run on the version it started on until it
 closes, so a rollout never replays it on other code. The controller keeps the
@@ -492,19 +487,16 @@ next task; it suits a workflow whose code stays compatible. Without
 versioning the SDK does not send the behavior, so the same registration works
 in a plain Deployment.
 
-The same sample ran for hours as a plain Deployment in the claim
-`temporal-smoke`, reading the token file this way, past many token refreshes.
-
 ### The image
 
 Build the worker into an image for the cluster's nodes, `linux/amd64`, and
 push it to the claim's Quay organization, `quay.$domain/<claim>/<image>`
-(`holos/README.md`, Adding a project, on a garage cluster). The sample's
-`Dockerfile` builds a static binary into a distroless image that runs as a
-non-root user, with both images pinned by digest:
+(`holos/README.md`, Adding a project, on a garage cluster). Build a static
+binary into a distroless image that runs as a non-root user, with both images
+pinned by digest:
 
 ```sh
-docker build --platform linux/amd64 -t quay.$domain/$claim/hello-worker:v1 examples/temporal-hello-worker
+docker build --platform linux/amd64 -t quay.$domain/$claim/hello-worker:v1 .
 ```
 
 Docker must trust the root to push. Put it in
@@ -555,9 +547,7 @@ credential. Either:
 - Make the repository public, in its Settings in Quay's UI. A repository's
   admins may: the owners, as the organization's admins, and an editor who
   created it (`holos/README.md`, Editors and viewers). Quay allows an
-  anonymous pull of a public repository (`FEATURE_ANONYMOUS_ACCESS`). The
-  sample worker's repository, `temporal-smoke/hello-worker`, is public, and
-  its pods pull with no pull secret.
+  anonymous pull of a public repository (`FEATURE_ANONYMOUS_ACCESS`).
 - Or have an owner give a robot read on the repository, and make a
   `kubernetes.io/dockerconfigjson` Secret of it in the namespace with
   `kubectl create secret docker-registry`. Name it in the pod template's
@@ -718,9 +708,8 @@ temporal task-queue describe --task-queue hello --legacy-mode --api-key "$(tok)"
 
 There is no controller and no versioning here. You mount the token Secret and
 the root yourself, and read the address and namespace from the ConfigMap. The
-worker reads the token file again for every call, as above. This is the
-Deployment the sample worker ran as in `temporal-smoke`, with the claim's
-names:
+worker reads the token file again for every call, as above. This is such
+a Deployment, with the claim's names:
 
 ```yaml
 apiVersion: apps/v1

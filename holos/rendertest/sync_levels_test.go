@@ -98,7 +98,7 @@ var syncChains = [][]string{
 	// Storage before every component that claims a volume.
 	{"ceph-csi-rbd", "rustfs", "keycloak", "seabank-controller", "keycloak-realm", "seabank-authenticator", "headlamp"},
 	{"local-path", "rustfs"},
-	{"ceph-csi-rbd", "data-store", "temporal-test"},
+	{"ceph-csi-rbd", "data-store"},
 	{"external-secrets", "data-store"},
 	{"ingress-gateway", "hello"},
 	{"ingress-gateway", "start"},
@@ -114,11 +114,8 @@ var syncChains = [][]string{
 	{"cloudnative-pg", "quay", "clair"},
 	// KRO and the definitions, before the claims.
 	{"kro", "console-project-root", "holos-broker"},
-	{"kro", "holos-agent"},
 	{"keycloak-realm", "temporal", "temporal-worker-controller"},
 	{"temporal", "render-worker"},
-	{"cloudnative-pg", "keycloak-realm", "temporal-test"},
-	{"cloudnative-pg", "keycloak-realm", "temporal-production"},
 	{"temporal-worker-controller-crds", "temporal-worker-controller"},
 	{"kagent-crds", "kagent"},
 	// The monitoring's kinds before the components that render a monitor, and
@@ -131,16 +128,6 @@ var syncChains = [][]string{
 	{"private-ca", "victoria-logs"},
 	{"ceph-csi-rbd", "victoria-logs"},
 	{"private-ca-bundle", "opentelemetry-collector"},
-	// The door after the program that writes the keys it checks tokens with.
-	{"opentelemetry-collector", "telemetry-reader", "opentelemetry-gateway"},
-	// The Prometheus of the projects after its operator and its certificate's issuer.
-	{"kube-prometheus-stack", "prometheus-projects"},
-	{"private-ca", "prometheus-projects"},
-	// The dashboards after the operator that runs them, their client's Instance, and
-	// the namespace of the platform's own.
-	{"perses-operator", "perses"},
-	{"keycloak-realm", "perses"},
-	{"kube-prometheus-stack", "perses"},
 	// The key of the alerts' receiver is made in the Secrets Manager.
 	{"secrets-manager", "kube-prometheus-stack"},
 }
@@ -148,7 +135,7 @@ var syncChains = [][]string{
 // beforeClaims and afterClaims are the components on each side of every
 // claim's.
 var (
-	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "holos-agent", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo", "prometheus-projects"}
+	beforeClaims = []string{"quay", "seabank-authenticator", "substrate-shim", "console-project-root", "holos-broker", "temporal-worker-controller", "kyverno", "kargo"}
 	afterClaims  = []string{"coder", "kagent"}
 )
 

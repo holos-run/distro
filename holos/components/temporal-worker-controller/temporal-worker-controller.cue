@@ -129,10 +129,6 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 	}
 
 	resources: {
-		// What a project may write in a WorkerDeployment, where it has the
-		// capability temporal (projects.cue).
-		if Capabilities.temporal.enabled {WorkerRules.objects}
-
 		Namespace: (NS): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
 
 		// The webhook's serving certificate, from the private CA, for the

@@ -1,14 +1,13 @@
 package holos
 
-// ObjectStorage is where the buckets of projects' data and the backups of
-// databases are (#Cluster.objectStorage, clusters.cue; the Open_The_First_Set
-// planning project). On a cluster that names data-store each of the two is there,
+// ObjectStorage is where the buckets of projects' data are
+// (#Cluster.objectStorage, clusters.cue; the Open_The_First_Set
+// planning project). On a cluster that names data-store they are there,
 // in a RustFS of its own, unless the cluster names an endpoint somewhere else for
-// it. That RustFS is apart from the rustfs component's, which holds Quay's images
+// them. That RustFS is apart from the rustfs component's, which holds Quay's images
 // and the saved apps of Agent Substrate: data that fills it stops neither.
 //
-// A reader takes the endpoint from buckets or from backups, and never from the
-// component, since the two may be apart.
+// A reader takes the endpoint from buckets, and never from the component.
 ObjectStorage: {
 	// own is the cluster's own store (components/data-store).
 	own: {
@@ -29,9 +28,8 @@ ObjectStorage: {
 	}
 
 	buckets: #Store & {in: Cluster.objectStorage.buckets}
-	backups: #Store & {in: Cluster.objectStorage.backups}
 
-	// #Store is one of the two, as the cluster says it (in).
+	// #Store is the store, as the cluster says it (in).
 	#Store: {
 		in: _
 		// inCluster is whether it is the cluster's own store.

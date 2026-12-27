@@ -1,7 +1,6 @@
 package rendertest
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -20,54 +19,10 @@ import (
 // for figures.
 const claimQuotaName = "platform-quota-ask-site-owners"
 
-// quotaFigures are the figures of every claim's ResourceQuota. The site's cluster has
-// more (figuresOn).
+// quotaFigures are the figures of every claim's ResourceQuota.
 var quotaFigures = []string{
-	"count/agents.api.kagent.dev", "count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/podmonitors.monitoring.coreos.com",
-	"count/prometheusrules.monitoring.coreos.com", "count/servicemonitors.monitoring.coreos.com", "count/workloads.capabilities.holos.run",
+	"count/bucketclaims.objectstorage.k8s.io", "count/clusters.postgresql.cnpg.io", "count/workloads.capabilities.holos.run",
 	"limits.memory", "pods", "requests.cpu", "requests.memory", "requests.storage",
-}
-
-// figuresOn are the figures of a claim's ResourceQuota on the cluster.
-func figuresOn(cluster string) []string {
-	if !isSite(cluster) {
-		return quotaFigures
-	}
-	return slices.Sorted(slices.Values(append(slices.Clone(quotaFigures), site.quotaFigures...)))
-}
-
-// restoreRoom reads the annotation holos.run/restore-room of a ResourceQuota: the
-// part of its figures that is for one restore of a database.
-func restoreRoom(s string) (figures, error) {
-	if !strings.Contains(s, "count/clusters.postgresql.cnpg.io=1") || !strings.Contains(s, "requests.storage=") {
-		return figures{}, fmt.Errorf("%q has no room for a Cluster and its volume", s)
-	}
-	return quotaRoom(s)
-}
-
-// quotaRoom reads a part of a quota's figures, <figure>=<quantity>,...
-func quotaRoom(s string) (figures, error) {
-	var f figures
-	room := map[string]string{}
-	for _, part := range strings.Split(s, ",") {
-		k, v, ok := strings.Cut(part, "=")
-		if !ok || !slices.Contains(quotaFigures, k) {
-			return f, fmt.Errorf("%q is no figure of the quota", part)
-		}
-		room[k] = v
-	}
-	var err error
-	if f.cpuMilli, err = millicores(room["requests.cpu"]); err != nil {
-		return f, err
-	}
-	if f.memMiB, err = mebibytes(room["requests.memory"]); err != nil {
-		return f, err
-	}
-	if f.limitMiB, err = mebibytes(room["limits.memory"]); err != nil {
-		return f, err
-	}
-	f.pods, err = strconv.Atoi(room["pods"])
-	return f, err
 }
 
 // figures are what a pod, or a namespace's quota, counts of the four figures a
@@ -234,70 +189,6 @@ func maxFigures(a, b figures) figures {
 	return figures{max(a.cpuMilli, b.cpuMilli), max(a.memMiB, b.memMiB), max(a.limitMiB, b.limitMiB), max(a.pods, b.pods)}
 }
 
-// waypointParameters reads a waypoint Gateway's parameters ConfigMap, whose
-// keys istiod merges into what it generates: the deployment's replicas, and
-// the istio-proxy container's resources over istiod's waypoint resources,
-// key by key. Anything else that changes the pods' count or size, such as
-// another container, an init container or an autoscaler, is a problem the
-// test cannot count, and so is refused.
-func waypointParameters(data map[string]string, base quotaPodSpec) (int, quotaPodSpec, []string) {
-	var problems []string
-	for k := range data {
-		if k != "deployment" && k != "service" && k != "serviceAccount" {
-			problems = append(problems, fmt.Sprintf("key %q", k))
-		}
-	}
-	var deployment struct {
-		Spec struct {
-			Replicas *int `yaml:"replicas"`
-			Template struct {
-				Spec struct {
-					Containers []struct {
-						Name      string     `yaml:"name"`
-						Resources *resources `yaml:"resources"`
-					} `yaml:"containers"`
-					InitContainers []any `yaml:"initContainers"`
-				} `yaml:"spec"`
-			} `yaml:"template"`
-		} `yaml:"spec"`
-	}
-	if err := yaml.Unmarshal([]byte(data["deployment"]), &deployment); err != nil {
-		return 0, base, append(problems, fmt.Sprintf("deployment: %v", err))
-	}
-	n := 1
-	if deployment.Spec.Replicas != nil {
-		n = *deployment.Spec.Replicas
-	}
-	if len(deployment.Spec.Template.Spec.InitContainers) > 0 {
-		problems = append(problems, "init containers")
-	}
-	pod := quotaPodSpec{Containers: slices.Clone(base.Containers)}
-	for _, c := range deployment.Spec.Template.Spec.Containers {
-		if c.Name != "istio-proxy" {
-			problems = append(problems, fmt.Sprintf("container %q", c.Name))
-			continue
-		}
-		if c.Resources == nil {
-			continue
-		}
-		merged := resources{Requests: map[string]string{}, Limits: map[string]string{}}
-		for k, v := range base.Containers[0].Resources.Requests {
-			merged.Requests[k] = v
-		}
-		for k, v := range base.Containers[0].Resources.Limits {
-			merged.Limits[k] = v
-		}
-		for k, v := range c.Resources.Requests {
-			merged.Requests[k] = v
-		}
-		for k, v := range c.Resources.Limits {
-			merged.Limits[k] = v
-		}
-		pod.Containers[0].Resources = merged
-	}
-	return n, pod, problems
-}
-
 // claimLoad is one workload in a claim's namespace.
 type claimLoad struct {
 	name   string
@@ -306,13 +197,6 @@ type claimLoad struct {
 	rolls  bool
 	source string
 }
-
-// databaseSidecar is the container that sends a PostgreSQL server's backups, as
-// Backups.spec states it (components/backups.cue).
-var databaseSidecar = quotaContainer{Name: "plugin-barman-cloud", Resources: resources{
-	Requests: map[string]string{"cpu": "10m", "memory": "64Mi"},
-	Limits:   map[string]string{"memory": "512Mi"},
-}}
 
 // claimNamespaceKinds are the kinds the render puts in a claim's namespace
 // that make no pods there, by group/kind, beyond noPods. kagent's run every
@@ -382,23 +266,10 @@ func checkClaimQuotas(t *testing.T, tree string) {
 
 	hard := map[string]figures{}
 	ranges := map[string]limitRange{}
-	waypointPod := quotaPodSpec{}
 	byKey := map[string]object{}
 	for _, o := range objects {
 		byKey[o.Kind+" "+o.Metadata.Namespace+"/"+o.Metadata.Name] = o
 		switch {
-		case o.Kind == "ConfigMap" && o.Metadata.Namespace == "istio-system" && o.Metadata.Name == "values":
-			var merged struct {
-				Global struct {
-					Waypoint struct {
-						Resources resources `json:"resources"`
-					} `json:"waypoint"`
-				} `json:"global"`
-			}
-			if err := json.Unmarshal([]byte(o.Data["merged-values"]), &merged); err != nil {
-				t.Fatalf("%s: merged-values: %v", o.path, err)
-			}
-			waypointPod.Containers = []quotaContainer{{Name: "istio-proxy", Resources: merged.Global.Waypoint.Resources}}
 		case !claims[o.Metadata.Namespace]:
 		case o.Kind == "ResourceQuota":
 			if o.Metadata.Name != claimQuotaName {
@@ -425,22 +296,8 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				t.Fatalf("%s: spec.hard pods: %v", o.path, err)
 			}
 			keys := slices.Sorted(maps.Keys(spec.Hard))
-			if f.cpuMilli == 0 || !slices.Equal(keys, figuresOn(filepath.Base(tree))) {
-				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, figuresOn(filepath.Base(tree)))
-			}
-			// What the render runs has to fit without the rooms for a restore and for
-			// the project's waypoint.
-			room, err := restoreRoom(o.Metadata.Annotations["holos.run/restore-room"])
-			if err != nil {
-				t.Errorf("%s: holos.run/restore-room: %v", o.path, err)
-			}
-			f = f.add(room, -1)
-			if v := o.Metadata.Annotations["holos.run/waypoint-room"]; v != "" {
-				room, err := quotaRoom(v)
-				if err != nil || room.pods == 0 || room.limitMiB == 0 {
-					t.Errorf("%s: holos.run/waypoint-room %q has no room for a waypoint: %v", o.path, v, err)
-				}
-				f = f.add(room, -1)
+			if f.cpuMilli == 0 || !slices.Equal(keys, quotaFigures) {
+				t.Errorf("%s: spec.hard has %v, want %v", o.path, keys, quotaFigures)
 			}
 			hard[o.Metadata.Namespace] = f
 		case o.Kind == "LimitRange":
@@ -563,47 +420,13 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				add(n, quotaPodSpec{Containers: []quotaContainer{{Name: "worker", Resources: r}}}, true)
 			}
 		case o.Kind == "Cluster" && group == "postgresql.cnpg.io":
-			// A pod for each instance. One starts again in its place, with no surge. In a
-			// production project each also has the container that sends the backups, of
-			// the size of databaseSidecar.
+			// A pod for each instance. One starts again in its place, with no surge.
 			var spec struct {
 				Instances int       `yaml:"instances"`
 				Resources resources `yaml:"resources"`
 			}
 			decode(&spec)
-			add(spec.Instances, quotaPodSpec{Containers: []quotaContainer{{Name: "postgres", Resources: spec.Resources}, databaseSidecar}}, false)
-		case o.Kind == "Gateway" && group == "gateway.networking.k8s.io":
-			var spec struct {
-				GatewayClassName string `yaml:"gatewayClassName"`
-				Infrastructure   struct {
-					ParametersRef struct {
-						Kind string `yaml:"kind"`
-						Name string `yaml:"name"`
-					} `yaml:"parametersRef"`
-				} `yaml:"infrastructure"`
-			}
-			decode(&spec)
-			if spec.GatewayClassName != "istio-waypoint" {
-				t.Errorf("%s: %s in claim %s is of class %q, whose pods the test does not know", o.path, name, ns, spec.GatewayClassName)
-				continue
-			}
-			if len(waypointPod.Containers) == 0 {
-				t.Fatalf("%s renders no ConfigMap istio-system/values, istiod's, for the waypoint's resources", tree)
-			}
-			n, pod := 1, waypointPod
-			if ref := spec.Infrastructure.ParametersRef; ref.Name != "" {
-				cm, ok := byKey[ref.Kind+" "+ns+"/"+ref.Name]
-				if !ok {
-					t.Fatalf("%s: %s's parameters, %s %s, are not rendered", o.path, name, ref.Kind, ref.Name)
-				}
-				var problems []string
-				n, pod, problems = waypointParameters(cm.Data, waypointPod)
-				if len(problems) > 0 {
-					t.Errorf("%s: %s's parameters change its pods in ways the test cannot count: %s", cm.path, name, strings.Join(problems, "; "))
-					continue
-				}
-			}
-			add(n, pod, true)
+			add(spec.Instances, quotaPodSpec{Containers: []quotaContainer{{Name: "postgres", Resources: spec.Resources}}}, false)
 		case noPods[group+"/"+o.Kind] || claimNamespaceKinds[group+"/"+o.Kind]:
 		default:
 			unknown = append(unknown, fmt.Sprintf("%s (%s, %s)", group+"/"+o.Kind, o.APIVersion, o.path))
@@ -693,10 +516,10 @@ func TestClaimQuota(t *testing.T) {
 			message: `claim quota-test's quota on cluster tidepool would allow requests.memory 256Mi, above its limits.memory 200Mi`},
 		{name: "at the cap on estuary", cluster: "estuary", quota: `quota: {"requests.cpu": "4000m", "limits.memory": "16384Mi"}`,
 			describe: "The quota claim quota-test asks for on cluster estuary (quota, projects/quota-test.cue)",
-			hard:     map[string]string{"requests.cpu": "4500m", "requests.memory": "6Gi", "limits.memory": "18Gi", "pods": "22", "requests.storage": "80Gi", "count/clusters.postgresql.cnpg.io": "4"}},
+			hard:     map[string]string{"requests.cpu": "4", "requests.memory": "4Gi", "limits.memory": "16Gi", "pods": "20", "requests.storage": "60Gi", "count/clusters.postgresql.cnpg.io": "3"}},
 		{name: "none on tidepool", cluster: "tidepool",
 			describe: "The platform's default quota for claim quota-test on cluster tidepool",
-			hard:     map[string]string{"requests.cpu": "1100m", "requests.memory": "384Mi", "limits.memory": "1536Mi", "pods": "12", "requests.storage": "15Gi", "count/clusters.postgresql.cnpg.io": "2"}},
+			hard:     map[string]string{"requests.cpu": "1", "requests.memory": "256Mi", "limits.memory": "1Gi", "pods": "10", "requests.storage": "10Gi", "count/clusters.postgresql.cnpg.io": "1"}},
 		{name: "above the cap of Clusters on estuary", cluster: "estuary", quota: `quota: {"count/clusters.postgresql.cnpg.io": 11, "requests.storage": "300Gi"}`,
 			message: `claim quota-test asks for count/clusters.postgresql.cnpg.io 11, above the 10, and requests.storage 300Gi, above the 200Gi cluster estuary allows a claim`},
 	} {

@@ -23,11 +23,10 @@ import (
 // Talos sets them.
 const controlPlaneRole = "node-role.kubernetes.io/control-plane"
 
-// claimPodsMiB is the allowance for the pods of a newcomer's first claim beside
-// its waypoint, whose request the test reads from istiod's values: its
+// claimPodsMiB is the allowance for the pods of a newcomer's first claim: its
 // atespace-setup Job, 32Mi (components/ate-api-job.cue), and room for an
 // oauth2-proxy or a small workload behind sign-in, which the gVisor spike put
-// at about 38 MiB with the waypoint.
+// at about 38 MiB.
 const claimPodsMiB = 128
 
 // workload is one entry of the breakdown: what makes the pods, how many, and
@@ -56,10 +55,9 @@ type workload struct {
 //     Cluster's and a Keycloak's instances at their resources, a
 //     KeycloakRealmImport's Job at its Keycloak's, which it inherits, each
 //     WorkerPool's workers at their template's, and each Gateway of class
-//     istio or istio-waypoint at the replicas its parameters ConfigMap gives
-//     istiod, each pod at istiod's proxy or waypoint request;
-//   - an allowance for what no render holds: one claim's waypoint, at istiod's
-//     waypoint request, and its other pods (claimPodsMiB).
+//     istio at the replicas its parameters ConfigMap gives
+//     istiod, each pod at istiod's proxy request;
+//   - an allowance for what no render holds: one claim's pods (claimPodsMiB).
 //
 // A pod's request is the larger of its containers' with its native sidecars
 // (init containers that always restart) and its largest init container's with
@@ -67,7 +65,7 @@ type workload struct {
 // tolerates the control plane's taint and selects control plane nodes is not
 // on the worker and is left out. The mesh is ambient, so no pod gets an
 // injected sidecar. A Keycloak, the realm import's fallback to it, and
-// istiod's proxy and waypoint requests must each state a memory request, and
+// istiod's proxy must each state a memory request, and
 // a kind that is neither counted nor listed in noPods fails the test, so a
 // hole in the render or a new operator's resource is not counted as nothing.
 //
@@ -219,7 +217,7 @@ func workerMemoryRequests(t *testing.T, tree string) []workload {
 		byKey[key(o.Kind, o.Metadata.Namespace, o.Metadata.Name)] = o
 	}
 
-	// istiod's requests for the gateway and waypoint Deployments it makes.
+	// istiod's requests for the gateway Deployments it makes.
 	values, ok := byKey[key("ConfigMap", "istio-system", "values")]
 	if !ok {
 		t.Fatalf("%s has no ConfigMap istio-system/values, istiod's", tree)
@@ -231,20 +229,14 @@ func workerMemoryRequests(t *testing.T, tree string) []workload {
 					Requests map[string]string `json:"requests"`
 				} `json:"resources"`
 			} `json:"proxy"`
-			Waypoint struct {
-				Resources struct {
-					Requests map[string]string `json:"requests"`
-				} `json:"resources"`
-			} `json:"waypoint"`
 		} `json:"global"`
 	}
 	if err := json.Unmarshal([]byte(values.Data["merged-values"]), &merged); err != nil {
 		t.Fatalf("%s: merged-values: %v", values.path, err)
 	}
-	// Both are required: a bump that moved them would otherwise count every
-	// Gateway's pods, and the waypoint allowance, as nothing.
+	// It is required: a bump that moved it would otherwise count every
+	// Gateway's pods as nothing.
 	proxyMiB := requiredMebibytes(t, values.path, "global.proxy.resources.requests.memory", merged.Global.Proxy.Resources.Requests["memory"])
-	waypointMiB := requiredMebibytes(t, values.path, "global.waypoint.resources.requests.memory", merged.Global.Waypoint.Resources.Requests["memory"])
 
 	var loads []workload
 	add := func(o object, pods, podMiB int) {
@@ -401,8 +393,6 @@ func workerMemoryRequests(t *testing.T, tree string) []workload {
 			switch spec.GatewayClassName {
 			case "istio":
 				mib = proxyMiB
-			case "istio-waypoint":
-				mib = waypointMiB
 			default:
 				t.Fatalf("%s: Gateway %s/%s of class %q, which the test does not know the pods of", o.path, o.Metadata.Namespace, o.Metadata.Name, spec.GatewayClassName)
 			}
@@ -437,8 +427,7 @@ func workerMemoryRequests(t *testing.T, tree string) []workload {
 	}
 
 	loads = append(loads,
-		workload{name: "allowance: a claim's waypoint, istiod's waypoint request", pods: 1, podMiB: waypointMiB, totalMiB: waypointMiB},
-		workload{name: "allowance: a claim's other pods, its atespace-setup Job and a workload", pods: 1, podMiB: claimPodsMiB, totalMiB: claimPodsMiB},
+		workload{name: "allowance: a claim's pods, its atespace-setup Job and a workload", pods: 1, podMiB: claimPodsMiB, totalMiB: claimPodsMiB},
 	)
 	slices.SortStableFunc(loads, func(a, b workload) int {
 		if a.totalMiB != b.totalMiB {

@@ -1,9 +1,6 @@
 package holos
 
-import (
-	"encoding/yaml"
-	"list"
-)
+import "encoding/yaml"
 
 // cloudnative-pg is the CloudNativePG operator, its CRDs and its webhooks. It
 // runs no PostgreSQL itself: every consumer writes its own Cluster in its
@@ -53,12 +50,6 @@ holos: spec: tasks: (#HelmTasks & {
 		// it is an environment variable, not config.data.
 		additionalEnv: [{name: "WEBHOOK_CERT_DIR", value: webhookCertDir}]
 
-		// The image of a Cluster that names none, where projects write their
-		// own (Postgres), so that the operator and the rules read one pin.
-		if Postgres.enabled {
-			config: data: POSTGRES_IMAGE_NAME: Postgres.image
-		}
-
 		// The operator's own metrics, on a cluster with a Prometheus
 		// (Monitoring). The databases' are PodMonitor platform-databases,
 		// below.
@@ -69,13 +60,6 @@ holos: spec: tasks: (#HelmTasks & {
 
 	resources: {
 		Namespace: (Webhook.namespace): _
-
-		// Who may write the kinds in a project, and what, where the cluster
-		// offers them (Postgres, postgres.cue).
-		if Postgres.enabled {Postgres.objects}
-
-			// The backups of the servers of production projects (project-backups.cue).
-			_ProjectBackups.resources
 
 		// The metrics of the platform's own databases, which each instance
 		// serves on 9187, on a cluster with a Prometheus. One monitor for all,
@@ -135,12 +119,9 @@ holos: spec: tasks: (#HelmTasks & {
 		})
 	}
 
-	// The kinds that provide something carry its label (Provides,
-	// components/provides.cue).
-	//
 	// Both webhook configurations are served by the one webhook Service, and
 	// cainjector fills their caBundle from the cnpg-webhook Certificate.
-	patches: list.Concat([(#ProvidesPatches & {component: "cloudnative-pg"}).out, [
+	patches: [
 		InjectCA & {target: {kind: "MutatingWebhookConfiguration", name: "cnpg-mutating-webhook-configuration"}},
 		InjectCA & {target: {kind: "ValidatingWebhookConfiguration", name: "cnpg-validating-webhook-configuration"}},
 		// Argo CD neither prunes nor deletes the CRDs. Deleting one deletes
@@ -191,5 +172,5 @@ holos: spec: tasks: (#HelmTasks & {
 				}]
 			})
 		},
-	]])
+	]
 }).tasks

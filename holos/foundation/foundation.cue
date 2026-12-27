@@ -85,7 +85,7 @@ part: secrets: {
 part: "zero-trust-network": {
 	name:    "Zero-trust network"
 	group:   "contain"
-	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at waypoints and gateways, for a defense in depth security posture that can evolve rapidly to keep pace with the innovation across the industry today and in the coming years."
+	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at each node and at the gateways, for a defense in depth security posture that can evolve rapidly to keep pace with the innovation across the industry today and in the coming years."
 	components: [
 		"cilium",
 		"cilium-resources",
@@ -191,11 +191,7 @@ part: monitoring: {
 		"kube-prometheus-stack",
 		"victoria-logs",
 		"opentelemetry-collector",
-		"telemetry-reader",
-		"opentelemetry-gateway",
-		"prometheus-projects",
 		"perses-operator",
-		"perses",
 	]
 	projects: [
 		{name: "Prometheus", url: "https://prometheus.io/"},

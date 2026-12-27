@@ -1,9 +1,6 @@
 package holos
 
-import (
-	"encoding/yaml"
-	"list"
-)
+import "encoding/yaml"
 
 // temporal-worker-controller-crds is temporal-worker-controller's CRDs,
 // temporal.io, from the release's temporal-worker-controller-crds chart
@@ -23,7 +20,7 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 	// object of its kind, so removing or renaming this component would
 	// otherwise delete every claim's WorkerDeployments, and with their owner
 	// references the Deployments of every worker version.
-	patches: list.Concat([[{
+	patches: [{
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"
@@ -36,6 +33,6 @@ holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTask
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}], (#ProvidesPatches & {component: "temporal-worker-controller-crds"}).out])
+	}]
 }).tasks
 }}

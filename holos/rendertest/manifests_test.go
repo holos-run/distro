@@ -24,8 +24,6 @@ var projectKinds = []string{
 	"/PersistentVolumeClaim",
 	"autoscaling/HorizontalPodAutoscaler",
 	"networking.k8s.io/NetworkPolicy",
-	"console.holos.run/HolosAgent",
-	"capabilities.holos.run/TemporalNamespace",
 	"apps/ReplicaSet",
 	"/Pod",
 }
@@ -33,7 +31,7 @@ var projectKinds = []string{
 // TestClaimAppProjectKinds checks the committed tree's AppProject of every
 // claim on every cluster: its namespaceResourceWhitelist is projectKinds, with
 // no blacklist and no cluster-scoped kind. So no claim may sync a Secret, a
-// Gateway API kind, one of Istio's but AuthorizationPolicy, or a Role.
+// Gateway API kind, one of Istio's, or a Role.
 func TestClaimAppProjectKinds(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*", "appproject-*.yaml"))
 	if err != nil {
@@ -43,12 +41,6 @@ func TestClaimAppProjectKinds(t *testing.T) {
 		t.Fatal("no claim's AppProject in the committed tree")
 	}
 	for _, path := range paths {
-		want := projectKinds
-		// The site's cluster offers projects more kinds than the foundation does.
-		if isSite(filepath.Base(filepath.Join(path, "..", "..", ".."))) {
-			i := slices.Index(want, "apps/ReplicaSet")
-			want = slices.Insert(slices.Clone(want), i, site.projectKinds...)
-		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
 				continue
@@ -57,8 +49,8 @@ func TestClaimAppProjectKinds(t *testing.T) {
 			for _, k := range o.Spec.NamespaceResourceWhitelist {
 				got = append(got, k.Group+"/"+k.Kind)
 			}
-			if !slices.Equal(got, want) {
-				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, want)
+			if !slices.Equal(got, projectKinds) {
+				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, projectKinds)
 			}
 			if len(o.Spec.NamespaceResourceBlacklist) > 0 || len(o.Spec.ClusterResourceWhitelist) > 0 {
 				t.Errorf("%s: has a namespaceResourceBlacklist %v or a clusterResourceWhitelist %v, want neither",
@@ -237,16 +229,6 @@ func TestClaimManifests(t *testing.T) {
 			want:  prefix + "rs.yaml: ReplicaSet (apps/v1) is not a kind a claim may sync, since the claim's Deployments make them",
 		},
 		{
-			name:    "holos agent",
-			files:   map[string]string{"agent.yaml": doc("console.holos.run/v1alpha1", "HolosAgent", "holos-agent", "spec: {deliveryMode: OverTheAir}\n")},
-			renders: []string{"configmap-project.yaml", "holosagent-holos-agent.yaml"},
-		},
-		{
-			name:  "holos agent, another group",
-			files: map[string]string{"agent.yaml": doc("example.com/v1", "HolosAgent", "holos-agent", "")},
-			want:  prefix + "agent.yaml: HolosAgent (example.com/v1) is not a kind a claim may sync",
-		},
-		{
 			name:  "same kind, another group",
 			files: map[string]string{"knative.yaml": doc("serving.knative.dev/v1", "Service", "web", "")},
 			want:  prefix + "knative.yaml: Service (serving.knative.dev/v1) is not a kind a claim may sync",
@@ -356,12 +338,6 @@ func TestClaimManifests(t *testing.T) {
 			files: map[string]string{"job.yaml": doc("batch/v1", "CronJob", "nightly",
 				"spec:\n  schedule: '0 0 * * *'\n  jobTemplate:\n    spec:\n      template:\n        metadata:\n          labels: {istio.io/rev: canary}\n        spec:\n          restartPolicy: Never\n          containers: [{name: a, image: x}]\n")},
 			want: prefix + "job.yaml: CronJob nightly's pods carry the label istio.io/rev",
-		},
-		{
-			name:       "account of a tool server's proxy",
-			files:      map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      containers:", "      serviceAccountName: acme-proxy-runner\n      containers:", 1)},
-			want:       prefix + "deployment.yaml: Deployment web runs as the ServiceAccount acme-proxy-runner, and one whose name ends in -proxy-runner is for the proxy of a tool server",
-			renderOnly: true,
 		},
 		{
 			name:  "not yaml",

@@ -4,8 +4,6 @@ package holos
 
 import (
 	"encoding/yaml"
-	"list"
-	"strings"
 )
 
 // kagent is kagent on Agent Substrate (interview Q26), from the holos-run
@@ -20,8 +18,7 @@ import (
 // Substrate actor in the atespace of the agent's namespace: the kagent
 // atespace, on the platform's gVisor pool, which it selects by the pool's two
 // kagent.dev labels, through a placeholder pool of the same name here; and
-// each claim's that opts in (Kagent.claims), on a pool of its own (Kagent.pools,
-// below). It dials the API
+// no other. It dials the API
 // server and the router over mutual TLS with its pod identity certificate,
 // whose SPIFFE ID the substrate component already trusts (Kagent.controller).
 //
@@ -38,23 +35,13 @@ import (
 //     cookie secret and the Secret oauth2-proxy reads;
 //   - the Anthropic key's copy from the platform secret anthropic-api-key,
 //     and the credential provider's grant to read it;
-//   - the NetworkPolicies and the route;
-//   - each claim's worker pool in ate-workers and its placeholder in the
-//     claim's namespace (Kagent.pools);
-//   - each claim's Harnesses, one for each entry of the platform's list it may
-//     use (Kagent.harnesses), and the admission policy that keeps them the
-//     platform's (harness_guard.cue).
+//   - the NetworkPolicies and the route.
 //
 // The controller decodes bearer tokens without verifying them and has no
 // authorizer for users, so oauth2-proxy is the only way in and the network
 // keeps everyone else out (Isolation, below). Where the cluster's pin carries
 // the fork's authorizer (Kagent.authorization), the controller verifies the
-// token too and grants each claim's groups that claim's namespace alone; the
-// network stays as it is.
-//
-// Where kagent runs a claim's agent the namespace is closed to the claim's
-// users (Closed, below): no default ModelConfig, no tool server, no
-// kagent-api RemoteMCPServer, no Anthropic key, and no management Role.
+// token too and admits the platform's owners alone; the network stays as it is.
 //
 // Every kind's CRD comes from an earlier component: ModelConfig and
 // RemoteMCPServer from kagent-crds, WorkerPool from substrate, Client and the security.holos.run
@@ -104,26 +91,6 @@ let Secrets = {
 	// hand through the Secrets Manager.
 	platform: "anthropic-api-key"
 }
-
-// Closed is true where kagent runs a claim's agent (Kagent.claims): the
-// claim's users log in, and without the authorizer (Kagent.authorization)
-// kagent has none, so what its UI offers them in this namespace its API does
-// for them. With it the namespace is the platform's owners' alone, and this
-// stays as a second fence. The platform runs no agent
-// here, so the namespace offers nothing to use or change: the chart's
-// default ModelConfig, the tool server, whose ClusterRole reads pods, logs,
-// ConfigMaps, Services, events and namespaces across the cluster, and the
-// kagent-api RemoteMCPServer are left out, and so is the Anthropic key, the
-// store that copies it and the credential provider's grant on it, so a
-// ModelConfig made here would have no key to name. The controller cannot
-// write kagent's objects, Secrets or ConfigMaps here either: its management
-// Role, which only the API's writes for a user need, is left out in this
-// namespace and kept in the claims'. The controller still watches and reads
-// here: the chart refuses an rbac.namespaces without its own namespace, and
-// the API lists ModelProviderConfigs here (model discovery). Its own state
-// here is its leader election Lease, under a Role of its own, which stays.
-// On a cluster with no such claim nothing changes.
-let Closed = len(K.claims) > 0
 
 // modelKeys are the Secrets here the credential provider may read, the model
 // keys agents' egress may carry: kagent-anthropic alone.
@@ -176,50 +143,18 @@ let Restricted = {
 	capabilities: drop: ["ALL"]
 }
 
-holos: spec: tasks: (#HelmTasks & {
-	namespace: NS
-	chart: {
-		name:    K.charts.kagent.name
-		version: K.version
-		release: K.release
-	}
-	values:    Values
-	resources: _Resources
-	patches: list.Concat([ClosedPatches, AlonePatches])
-}).tasks
-
-// ClosedPatches drop what the chart renders in this namespace and no value
-// turns off, where it is closed (Closed): the kagent-api RemoteMCPServer,
-// which toolserver-api.yaml renders unconditionally, and the management Role
-// and its binding here, which rbac.namespaces renders in every namespace it
-// lists. The Role and binding of the same names in a claim's namespace stay,
-// so the targets name the namespace.
-let ClosedPatches = [if Closed for P in [
-	{group: "api.kagent.dev", version: "v1alpha3", kind: "RemoteMCPServer", name: "\(K.release)-api"},
-	{group: "rbac.authorization.k8s.io", version: "v1", kind: "Role", name: "\(K.release)-management-role"},
-	{group: "rbac.authorization.k8s.io", version: "v1", kind: "RoleBinding", name: "\(K.release)-management-rolebinding"},
-] {
-	target: P & {namespace: NS}
-	patch: yaml.Marshal({
-		apiVersion: "\(P.group)/\(P.version)"
-		kind:       P.kind
-		metadata: {name: P.name, namespace: NS}
-		"$patch": "delete"
-	})
-}]
-
-// AlonePatches stop the old controller before the new one starts, where no
-// leader election keeps the two apart (config.kubernetes.leaderElection, below).
-// It is not Recreate: a server-side apply, as Argo CD's, cannot take the default
-// rollingUpdate away, which the API server refuses beside Recreate.
-let AlonePatches = [if K.projects.enabled {
-	target: {group: "apps", version: "v1", kind: "Deployment", name: "\(K.release)-controller"}
-	patch: yaml.Marshal([{
-		op:   "add"
-		path: "/spec/strategy"
-		value: {type: "RollingUpdate", rollingUpdate: {maxSurge: 0, maxUnavailable: 1}}
-	}])
-}]
+holos: spec: tasks: {if Cluster.pins.kagent != _|_ {
+	(#HelmTasks & {
+		namespace: NS
+		chart: {
+			name:    K.charts.kagent.name
+			version: K.version
+			release: K.release
+		}
+		values:    Values
+		resources: _Resources
+	}).tasks
+}}
 
 // Values are the chart's. Every image is pinned by digest: the chart puts a
 // tag with an @digest after the colon as it is.
@@ -256,18 +191,6 @@ let Values = {
 			}
 		}
 
-		// The projects whose owners turned agents on (Kagent.projects): a
-		// ConfigMap that capabilities-projects writes and the controller reads
-		// again when it changes. It is not in Git, and the controller starts
-		// without it. It adds to rbac.namespaces, below, and to the policy.
-		if K.projects.enabled {
-			namespacesConfigMap: K.projects.listConfigMap
-		}
-
-		// The stops of agents (Kagent.stops), which the controller obeys.
-		if K.stops.enabled {
-			stopsConfigMap: "\(Stops.list.namespace)/\(Stops.list.name)"
-		}
 	}
 
 	ui: {
@@ -313,13 +236,6 @@ let Values = {
 			vectorEnabled: false
 		}
 
-		// One controller runs, so it needs no lease. A lease that it could not
-		// renew in time, on a slow API server, would restart it, and cut the
-		// answers of every project's agents.
-		if K.projects.enabled {
-			kubernetes: leaderElection: false
-		}
-
 		// Substrate by its Services' names. The router is mutual TLS on
 		// 443; the chart's default is plain HTTP on 80, which the router
 		// does not serve. The actor JWT issuer is the IdP's.
@@ -330,19 +246,14 @@ let Values = {
 		}
 	}
 
-	// The controller's RBAC and its watch, in this namespace and the
-	// namespaces of the claims it runs agents for (Kagent.claims), sorted:
-	// Roles in each in place of ClusterRoles. It verifies no token and takes
-	// the namespace from the request, so cluster-wide its reads and writes of
-	// Secrets and ConfigMaps would be anyone's with a login. A claim's
-	// Agents, Harness, ModelConfig and EgressPolicies are in the claim's
-	// namespace, with its placeholder pool (below), and the
-	// controller has to watch them and the Secrets they name there; a claim
-	// that does not opt in is not watched.
+	// The controller's RBAC and its watch, in this namespace alone: Roles here
+	// in place of ClusterRoles. It verifies no token and takes the namespace from
+	// the request, so cluster-wide its reads and writes of Secrets and ConfigMaps
+	// would be anyone's with a login.
 	// rbac.namespaces, not global.watchNamespaces, which the tool server's
 	// subchart would read too and scope its cluster-wide read to these
 	// namespaces.
-	rbac: namespaces: list.SortStrings(list.Concat([[NS], K.claims]))
+	rbac: namespaces: [NS]
 
 	// The platform's gVisor pool, not the chart's: the agents' Harness
 	// names it, gvisor, and the actors land on its workers in ate-workers
@@ -352,31 +263,19 @@ let Values = {
 
 	// Anthropic, with the chart's model, through Secret kagent-anthropic,
 	// which the ExternalSecret below copies. apiKey stays unset, so the
-	// chart renders no Secret of its own. Where the namespace is closed,
-	// null, which drops the chart's default providers, so it renders no
-	// ModelConfig.
-	if !Closed {
-		providers: {
-			default: "anthropic"
-			anthropic: {
-				apiKeySecretRef: Secrets.anthropic
-				apiKeySecretKey: Secrets.anthropicKey
-			}
+	// chart renders no Secret of its own.
+	providers: {
+		default: "anthropic"
+		anthropic: {
+			apiKeySecretRef: Secrets.anthropic
+			apiKeySecretKey: Secrets.anthropicKey
 		}
-	}
-	if Closed {
-		providers: null
 	}
 
 	// The tool server reads the cluster and changes nothing: readOnly
 	// binds a ClusterRole of get, list and watch, without Secrets, in
-	// place of cluster-admin. Where the namespace is closed it is off:
-	// the subchart, its ClusterRole and the kagent-tool-server
-	// RemoteMCPServer are not rendered.
+	// place of cluster-admin.
 	"kagent-tools": {
-		if Closed {
-			enabled: false
-		}
 		tools: {
 			image: tag: K.toolsTag
 			// The server's own read-only mode, which leaves out every tool
@@ -433,35 +332,10 @@ let Values = {
 		// session is a minute old. The refresh token is the SSO session's,
 		// so a login lasts as long as the realm's session.
 		//
-		// allowed-group, only where kagent runs a claim's agent: the
-		// platform's owners and those claims' owner and editor groups
-		// (Kagent.allowedGroups), and their viewer groups where viewers talk to
-		// agents (Kagent.viewerRoles), so a user of the realm in none of them is
-		// refused at the login. oauth2-proxy
-		// v7.15.6 reads a session's groups from the ID token's groups claim,
-		// oidc-groups-claim's default (providers/provider_data.go,
-		// buildSessionFromClaims), for its own login, on every refresh and for
-		// a bearer token skip-jwt-bearer-tokens admits (providers/oidc.go,
-		// CreateSessionFromToken), and checks them against these on the
-		// callback and on every request with a session (oauthproxy.go,
-		// Authorize in OAuthCallback and getAuthenticatedSession). The realm
-		// writes full paths there, so these are full paths. The chart writes
-		// each key of extraArgs as one --key=value, so the groups are one
-		// value joined by commas, which the flag, a pflag StringSlice read
-		// through viper, splits again. On a cluster with no such claim the
-		// flag is not set and any user of the realm may log in, as before.
-		//
-		// Nor is it set where an owner of a project turns agents on
-		// (Kagent.projects): the flag is read once, so each new project would
-		// restart the proxy and end the open streams of all. The controller's
-		// authorizer decides then, and refuses a person in no group of its
-		// policy or of its list everything but their own name.
-		extraArgs: {
-			"cookie-refresh": "1m"
-			if len(K.claims) > 0 if !K.projects.enabled {
-				"allowed-group": strings.Join(K.allowedGroups, ",")
-			}
-		}
+		// allowed-group is not set, so any user of the realm may log in. The
+		// controller's authorizer decides then, and refuses everyone but the platform's
+		// owners.
+		extraArgs: "cookie-refresh": "1m"
 		resources: {
 			requests: {cpu: "10m", memory: "32Mi"}
 			limits: memory: "128Mi"
@@ -506,126 +380,6 @@ _Resources: #Resources & {
 			workerImage: S.images["ateworker-gvisor"]
 			sandboxClasses: [{name: S.workerPool.sandboxClass}]
 		}
-	}
-
-	// Each claim's pools (Kagent.pools, components/kagent.cue): the
-	// placeholder in the claim's namespace, which a Harness names, with the
-	// claim's class and no workers, and the claim's workers in ate-workers,
-	// the spec of its class's pool. Under microvm the placeholder takes the
-	// test pool's node selector, the class's admin label, which
-	// holos/rendertest holds every pool of the class to, a placeholder too;
-	// on gvisor it has none.
-	for C, P in K.pools {
-		WorkerPool: "\(K.placeholderName)-\(C)": {
-			metadata: {
-				name:      K.placeholderName
-				namespace: C
-				labels: "holos.run/project": C
-			}
-			spec: {
-				replicas:       0
-				workerImage:    P.source.spec.workerImage
-				sandboxClasses: P.source.spec.sandboxClasses
-				if P.class == S.microvm.sandboxClass {
-					template: nodeSelector: P.source.spec.template.nodeSelector
-				}
-			}
-		}
-		WorkerPool: (P.worker.name): {
-			metadata: {
-				namespace: P.worker.namespace
-				labels: P.worker.labels & {"holos.run/project": C}
-			}
-			// The spec of the class's pool, its worker image, node selector
-			// and resources (the microVM test pool sets none, so a claim's
-			// microVM worker takes its node as the test pool's do), with one
-			// worker: a claim's agents are few, and each worker reports its
-			// whole node as its capacity, so more would overcommit the class's
-			// nodes further.
-			spec: {
-				for F, V in P.source.spec if F != "replicas" {(F): V}
-				replicas: 1
-			}
-			// Where sizing.gvisorWorkerMemory gives each platform worker more
-			// than half a node, as on marina, the copy's workers would find no
-			// node with room and stay Pending, so the render refuses a gVisor
-			// claim there, with this field's conflict, until the copy is sized
-			// of its own: such a claim takes runtime microvm.
-			if P.class == S.workerPool.sandboxClass && Cluster.sizing.gvisorWorkerMemory != _|_ {
-				spec: gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
-			}
-		}
-	}
-
-	// Each claim's Harnesses (Kagent.harnesses), which name its placeholder
-	// pool above. An Agent of the claim's names one of them.
-	for C, HS in K.harnesses for N, H in HS {
-		Harness: "\(C)/\(N)": H
-	}
-
-	// By which each claim's agents send their metrics and traces.
-	if K.telemetry.enabled {
-		for C in K.claims {
-			EgressPolicy: "\(C)/\(K.telemetry.policy)": (K.telemetry.#Policy & {project: C}).out
-		}
-	}
-
-	// What the controller may do in a project whose owners turned agents on
-	// (Kagent.projects), by a RoleBinding in each that capabilities-projects
-	// makes. It is not bound here, and never for the whole cluster. The first
-	// rules are the chart's reconciliation Role (rendertest holds them to it), and
-	// the last lets kagent's page write the kinds of the capability.
-	if K.projects.enabled {
-		let P = K.projects
-		let Group = P.kinds.group
-		ClusterRole: (P.role): rules: [{
-			apiGroups: [Group]
-			resources: ["harnesses", "agents", "egresspolicies", "sandboxtemplates", "agenttemplates", "modelconfigs", "modelproviderconfigs", "remotemcpservers"]
-			verbs: ["get", "list", "watch"]
-		}, {
-			apiGroups: [Group]
-			resources: ["harnesses/finalizers", "agents/finalizers", "sandboxtemplates/finalizers", "modelconfigs/finalizers", "modelproviderconfigs/finalizers", "remotemcpservers/finalizers"]
-			verbs: ["update"]
-		}, {
-			apiGroups: [Group]
-			resources: ["agents/status", "modelconfigs/status", "modelproviderconfigs/status", "remotemcpservers/status"]
-			verbs: ["get", "patch", "update"]
-		}, {
-			apiGroups: [Group]
-			resources: ["sandboxtemplates/status"]
-			verbs: ["update", "patch"]
-		}, {
-			apiGroups: [Group]
-			resources: ["sandboxtemplates"]
-			verbs: ["update"]
-		}, {
-			apiGroups: [""]
-			resources: ["secrets", "configmaps", "services"]
-			verbs: ["get", "list", "watch"]
-		}, {
-			apiGroups: ["ate.dev"]
-			resources: ["workerpools"]
-			verbs: ["get", "list", "watch"]
-		}, {
-			apiGroups: [Group]
-			resources: P.kinds.resources
-			verbs: ["create", "update", "patch", "delete"]
-		}]
-
-		// A project's people read its egress policies, whose names an Agent takes. A
-		// policy has the name of a Secret at most. The kinds that they may write are in
-		// the roles of the capability (agents.cue).
-		ClusterRole: "\(K.release)-egresspolicies-view": {
-			metadata: labels: {for A in ["admin", "edit", "view"] {"rbac.authorization.k8s.io/aggregate-to-\(A)": "true"}}
-			rules: [{
-				apiGroups: [Group]
-				resources: ["egresspolicies"]
-				verbs: ["get", "list", "watch"]
-			}]
-		}
-
-		// The program's right to the list, which it alone writes.
-		(#KitListRights & {list: Capabilities.projects.kits[P.capability].list}).out
 	}
 
 	// The route: every path of the host to oauth2-proxy, which forwards a
@@ -703,62 +457,58 @@ _Resources: #Resources & {
 		}
 	}
 
-	// Where the namespace is closed (Closed) none of the model key's
-	// objects are made: no copy, and no grant to the credential provider.
-	if !Closed {
-		// The model key, from the platform secret anthropic-api-key, key
-		// ANTHROPIC_API_KEY, which is written by hand through the Secrets
-		// Manager (README.md, kagent). Until it is, this reports an error, and
-		// it and the kagent Application are Degraded; an agent cannot resolve
-		// its model, and the root Application's own sync waits too, since kagent
-		// is the last component before it (registry.cue). Owner, as
-		// ceph-csi-rbd's key: the platform secret is the truth.
-		ExternalSecret: (Secrets.anthropic): {
-			metadata: namespace: NS
-			spec: {
-				refreshInterval: "1h"
-				secretStoreRef: {kind: "SecretStore", name: "platform"}
-				target: creationPolicy: "Owner"
-				data: [{
-					secretKey: Secrets.anthropicKey
-					remoteRef: {key: Secrets.platform, property: Secrets.anthropicKey}
-				}]
-			}
+	// The model key, from the platform secret anthropic-api-key, key
+	// ANTHROPIC_API_KEY, which is written by hand through the Secrets
+	// Manager (README.md, kagent). Until it is, this reports an error, and
+	// it and the kagent Application are Degraded; an agent cannot resolve
+	// its model, and the root Application's own sync waits too, since kagent
+	// is the last component before it (registry.cue). Owner, as
+	// ceph-csi-rbd's key: the platform secret is the truth.
+	ExternalSecret: (Secrets.anthropic): {
+		metadata: namespace: NS
+		spec: {
+			refreshInterval: "1h"
+			secretStoreRef: {kind: "SecretStore", name: "platform"}
+			target: creationPolicy: "Owner"
+			data: [{
+				secretKey: Secrets.anthropicKey
+				remoteRef: {key: Secrets.platform, property: Secrets.anthropicKey}
+			}]
 		}
+	}
 
-		// The credential provider resolves ate-secret:// references for the
-		// kagent atespace in this namespace alone (the substrate component's
-		// namespace policy), so the egress gateway can put the model key on a
-		// sandbox's requests to Anthropic. The substrate component dropped
-		// upstream's cluster-wide binding. Here it may get the model keys by
-		// name and nothing else: a ModelConfig names its key Secret, so with
-		// the whole namespace an agent's author could point one at the OIDC
-		// client or cookie secret, or a connection string, with a base URL of
-		// their own, and have the egress gateway send it there. A model key
-		// added another way, such as through the UI, must be added to
-		// modelKeys. get is the provider's one call (kubeprovider.go).
-		Role: "k8s-credential-provider-model-keys": {
-			metadata: namespace: NS
-			rules: [{
-				apiGroups: [""]
-				resources: ["secrets"]
-				resourceNames: modelKeys
-				verbs: ["get"]
-			}]
+	// The credential provider resolves ate-secret:// references for the
+	// kagent atespace in this namespace alone (the substrate component's
+	// namespace policy), so the egress gateway can put the model key on a
+	// sandbox's requests to Anthropic. The substrate component dropped
+	// upstream's cluster-wide binding. Here it may get the model keys by
+	// name and nothing else: a ModelConfig names its key Secret, so with
+	// the whole namespace an agent's author could point one at the OIDC
+	// client or cookie secret, or a connection string, with a base URL of
+	// their own, and have the egress gateway send it there. A model key
+	// added another way, such as through the UI, must be added to
+	// modelKeys. get is the provider's one call (kubeprovider.go).
+	Role: "k8s-credential-provider-model-keys": {
+		metadata: namespace: NS
+		rules: [{
+			apiGroups: [""]
+			resources: ["secrets"]
+			resourceNames: modelKeys
+			verbs: ["get"]
+		}]
+	}
+	RoleBinding: "k8s-credential-provider-model-keys": {
+		metadata: namespace: NS
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "Role"
+			name:     "k8s-credential-provider-model-keys"
 		}
-		RoleBinding: "k8s-credential-provider-model-keys": {
-			metadata: namespace: NS
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "Role"
-				name:     "k8s-credential-provider-model-keys"
-			}
-			subjects: [{
-				kind:      "ServiceAccount"
-				name:      "k8s-credential-provider"
-				namespace: S.namespace
-			}]
-		}
+		subjects: [{
+			kind:      "ServiceAccount"
+			name:      "k8s-credential-provider"
+			namespace: S.namespace
+		}]
 	}
 
 	// The connection strings, from the generated passwords in Substrate's
@@ -893,8 +643,7 @@ _Resources: #Resources & {
 	// Substrate's egress gateway, through which sandboxed agents call the
 	// control plane back with actor tokens: the controlPlaneUrl, the A2A
 	// gateway and the kagent-api MCP server are all this port. oauth2-proxy
-	// forwards to the UI, and the tool server never calls it. And
-	// caller-lookup, which asks whose session a token is of, with that token.
+	// forwards to the UI, and the tool server never calls it.
 	NetworkPolicy: "\(K.release)-controller": {
 		metadata: namespace: NS
 		spec: {
@@ -906,10 +655,6 @@ _Resources: #Resources & {
 					{
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": S.namespace
 						podSelector: matchLabels: app:                                 "atenet-egress"
-					},
-					if CallerLookup.enabled {
-						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": CallerLookup.namespace
-						podSelector: matchLabels: CallerLookup.labels
 					},
 				]
 				ports: [{protocol: "TCP", port: K.controller.port}]
@@ -943,27 +688,24 @@ _Resources: #Resources & {
 			}]
 		}
 	}
-	if !Closed {
-		// The tool server, which reads every namespace: the controller, which
-		// lists its tools, and the egress gateway, through which agents call
-		// it. Without this any pod in the cluster could read through it. None
-		// where the namespace is closed, which has no tool server.
-		NetworkPolicy: "\(K.release)-tools": {
-			metadata: namespace: NS
-			spec: {
-				podSelector: matchLabels: Pods.tools
-				policyTypes: ["Ingress"]
-				ingress: [{
-					from: [
-						{podSelector: matchLabels: Pods.controller},
-						{
-							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": S.namespace
-							podSelector: matchLabels: app:                                 "atenet-egress"
-						},
-					]
-					ports: [{protocol: "TCP", port: 8084}]
-				}]
-			}
+	// The tool server, which reads every namespace: the controller, which
+	// lists its tools, and the egress gateway, through which agents call
+	// it. Without this any pod in the cluster could read through it.
+	NetworkPolicy: "\(K.release)-tools": {
+		metadata: namespace: NS
+		spec: {
+			podSelector: matchLabels: Pods.tools
+			policyTypes: ["Ingress"]
+			ingress: [{
+				from: [
+					{podSelector: matchLabels: Pods.controller},
+					{
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": S.namespace
+						podSelector: matchLabels: app:                                 "atenet-egress"
+					},
+				]
+				ports: [{protocol: "TCP", port: 8084}]
+			}]
 		}
 	}
 
@@ -1007,8 +749,7 @@ _Resources: (#GeneratedSecret & {
 // The stores: users, here, that may get the passwords in Substrate's
 // namespace, for the connection strings; oidc, here, that may get the
 // Client's secret and the cookie secret in this namespace; and platform,
-// that may get the Anthropic key in seabank-prj-platform, except where the
-// namespace is closed (Closed), which copies no key.
+// that may get the Anthropic key in seabank-prj-platform.
 _Resources: (#ScopedSecretStore & {
 	name:      Secrets.users
 	namespace: NS
@@ -1021,10 +762,8 @@ _Resources: (#ScopedSecretStore & {
 	source:    NS
 	secrets: [K.oidcSecret.name, Secrets.cookie]
 }).resources
-if !Closed {
-	_Resources: (#ScopedSecretStore & {
-		name:      "platform"
-		namespace: NS
-		secrets: [Secrets.platform]
-	}).resources
-}
+_Resources: (#ScopedSecretStore & {
+	name:      "platform"
+	namespace: NS
+	secrets: [Secrets.platform]
+}).resources

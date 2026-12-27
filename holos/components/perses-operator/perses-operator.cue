@@ -4,7 +4,8 @@ import "encoding/yaml"
 
 // perses-operator is the operator of Perses (Perses, components/perses.cue): its
 // kinds, group perses.dev, and the program that runs a Perses server and writes the
-// dashboards and data sources of each project into it.
+// dashboards and data sources into it. The platform makes no server: whoever
+// takes this component writes a Perses object in its namespace.
 //
 //   - The definitions are the release's files (vendor/), each without the version
 //     v1alpha1, which only a webhook could convert. So v1alpha2 is the one version,
@@ -15,9 +16,9 @@ import "encoding/yaml"
 //   - It lists the Secrets of the whole cluster, since it wants to know of those
 //     that carry a label of its own, and Kubernetes cannot hold a right to a label.
 //     It keeps no Secret without the label, and no data of one. No person and no
-//     project can make it read another: a data source is the platform's to write.
+//     project can make it read another.
 //   - It has two tokens: one for the API server, by the kubeconfig, and one for
-//     Perses, which the reader checks (TelemetryReader) and the API server refuses.
+//     Perses, which the API server refuses.
 //     The program takes the second from the path of a pod's own token.
 let P = Perses
 let O = P.operator
@@ -147,7 +148,7 @@ holos: spec: tasks: {if Cluster.pins.perses != _|_ {(#FileTasks & {
 			spec: {
 				// One, and never two at once, so it needs no lease.
 				replicas: 1
-				strategy: type: "Recreate"
+				strategy: type:        "Recreate"
 				selector: matchLabels: O.labels
 				template: {
 					metadata: labels: O.labels

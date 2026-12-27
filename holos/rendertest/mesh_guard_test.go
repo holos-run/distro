@@ -159,8 +159,4 @@ func projectPodsStayInTheMesh(t *testing.T, assets, cluster, policy string) {
 	upd := s.get(old)
 	meta(upd)["labels"].(map[string]any)["team"] = "web"
 	write("a person labels a pod that was out of the mesh before", "PUT", upd, asPerson, "")
-
-	if isSite(cluster) {
-		site.meshPods(t, meshRun{s: s, asPerson: asPerson, pod: pod, object: object, write: write, refuse: refuse})
-	}
 }

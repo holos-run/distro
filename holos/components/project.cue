@@ -188,14 +188,14 @@ Projects: {
 		// registry, not a cluster's list (clusterRegistry), so a name is
 		// reserved whether or not a cluster takes it.
 		//
-		// The Temporal instances for projects and the store of their data are the
-		// exception, reserved only where a cluster takes them: this list is in the
-		// admission policies of a cluster's claims, and a cluster that names none
-		// of them keeps the policies it has.
+		// The store of projects' data is the
+		// exception, reserved only where a cluster takes it: this list is in the
+		// admission policies of a cluster's claims, and a cluster that does not
+		// name it keeps the policies it has.
 		//
 		// So are the components that a site's own registry adds (site.registry): a
 		// component of a site changes nothing on a cluster that does not take it.
-		let Taken = list.Concat([["temporal-test", "temporal-production", "data-store"], [for NAME, _ in site.registry {NAME}]])
+		let Taken = list.Concat([["data-store"], [for NAME, _ in site.registry {NAME}]])
 		for C in registry if !list.Contains(Taken, C.name) || list.Contains(Cluster.components, C.name) {(C.name): true}
 
 		// The platform's namespaces that are not a component's name, from
@@ -218,20 +218,12 @@ Projects: {
 			Kagent.namespace,
 			Coder.agentNamespace,
 			Capabilities.repositories.namespace,
-			Capabilities.hosts.namespace,
-			Capabilities.projects.namespace,
-			Capabilities.temporal.namespace,
-			Capabilities.temporal.workers.namespace,
-			Capabilities.access.namespace,
-			Capabilities.backups.namespace,
 			ToolHive.operator.namespace,
 			Kargo.systemNamespace,
 			Kargo.sharedNamespace,
 			Monitoring.namespace,
 			Monitoring.nodeExporter.namespace,
 			Monitoring.logs.store.namespace,
-			TelemetryReader.namespace,
-			Perses.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

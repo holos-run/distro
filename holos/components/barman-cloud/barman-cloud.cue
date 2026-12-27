@@ -1,15 +1,11 @@
 package holos
 
-import (
-	"encoding/yaml"
-	"list"
-)
+import "encoding/yaml"
 
 // barman-cloud is CloudNativePG's plugin for backups, Barman Cloud: its
 // ObjectStore kind, and the program that puts a sidecar beside each instance of
 // a Cluster that names the plugin. The sidecar sends the Cluster's log and its
-// full copies to a bucket, and reads them back for a restore (Backups,
-// components/backups.cue). The plugin backs up nothing by itself.
+// full copies to a bucket, and reads them back for a restore. The plugin backs up nothing by itself.
 //
 // The operator finds it by its Service, in the operator's own namespace, and
 // each proves itself to the other with a certificate from the private CA. While
@@ -107,7 +103,7 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 		}
 	}
 
-	patches: list.Concat([[
+	patches: [
 		// The operator checks the certificate for the Service's short name unless
 		// told, and the private CA signs no short name.
 		{
@@ -138,6 +134,6 @@ holos: spec: tasks: {if P != _|_ {(#HelmTasks & {
 				}
 			})
 		},
-	], (#ProvidesPatches & {component: "barman-cloud"}).out])
+	]
 }).tasks
 }}

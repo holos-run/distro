@@ -300,11 +300,6 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 					"\(KIND)SelectorNilUsesHelmValues": false
 					"\(KIND)NamespaceSelector":         M.selector
 				}
-
-				// Those of the Prometheus of the projects have its label.
-				if M.projects.enabled for KIND in ["scrapeConfig", "rule"] {
-					"\(KIND)Selector": matchExpressions: [{key: "prometheus", operator: "NotIn", values: [M.projects.name]}]
-				}
 			}
 		}
 
@@ -402,43 +397,6 @@ holos: spec: tasks: {if Cluster.pins.kubePrometheusStack != _|_ {(#HelmTasks & {
 					rotationPolicy: "Always"
 				}
 				issuerRef: PrivateCA.issuerRef
-			}
-		}
-
-		if M.projects.enabled {
-			Namespace: (M.projects.namespace): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
-			NetworkPolicy: (M.projects.object): {
-				metadata: namespace: NS
-				spec: {
-					podSelector: matchLabels: "app.kubernetes.io/name": "prometheus"
-					policyTypes: ["Ingress"]
-					ingress: [{
-						from: [{
-							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": M.projects.namespace
-							podSelector: matchLabels: M.projects.labels
-						}]
-						ports: [{protocol: "TCP", port: 9090}]
-					}]
-				}
-			}
-		}
-
-		// The dashboard of the platform reads it through the reader, which asks
-		// first who the person is (Perses.platform, components/perses.cue).
-		if Perses.enabled {
-			NetworkPolicy: (TelemetryReader.name): {
-				metadata: namespace: NS
-				spec: {
-					podSelector: matchLabels: "app.kubernetes.io/name": "prometheus"
-					policyTypes: ["Ingress"]
-					ingress: [{
-						from: [{
-							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": TelemetryReader.namespace
-							podSelector: matchLabels: TelemetryReader.labels
-						}]
-						ports: [{protocol: "TCP", port: 9090}]
-					}]
-				}
 			}
 		}
 

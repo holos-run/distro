@@ -239,9 +239,8 @@ The kagent fork carries twelve commits on top of upstream's v1.0.2 on
   `harnesses.holos.run/approval` on the Harness, for each type. Without
   `"true"` there, an Agent with such a tool, or with a subagent that has one, is
   not ready, with the reason `UndeclaredByHarness`, and starts no new session,
-  not on its last good revision either. The platform's list of harnesses writes
-  the annotation, and admission keeps others from it
-  ([holos/README.md](../holos/README.md), The list of harnesses).
+  not on its last good revision either. Nothing in the distro writes the
+  annotation.
   `holos-2026-12-23` carries the same change
   ([holos-run/kagent#4](https://github.com/holos-run/kagent/pull/4)). The fork
   carries it until upstream has a field of its own.
@@ -270,9 +269,8 @@ The kagent fork carries twelve commits on top of upstream's v1.0.2 on
   namespaces again every few seconds, each with the groups that may act there.
   A namespace that it may not read holds up only itself. One that leaves the
   list stays while it has Agents, since the controller takes an Agent that it no
-  longer sees for one that was deleted. A cluster turns it on with
-  `agents.workers`, and its pin says that the commit can, `liveNamespaces`
-  ([Agents in a project](project-agents.md)).
+  longer sees for one that was deleted. The distro does not
+  turn it on.
   `holos-2026-12-23` carries the same change
   ([holos-run/kagent#6](https://github.com/holos-run/kagent/pull/6)). The fork
   carries it until upstream can add a namespace while it runs.
@@ -283,16 +281,15 @@ The kagent fork carries twelve commits on top of upstream's v1.0.2 on
   conversations of one's own; each other action is refused, also one that kagent
   gains later. Share links, callbacks and schedules are checked again with the
   agent's namespace. A plain list keeps its meaning, and an older kagent refuses a
-  file with two lists, so a cluster's pin says that its commit knows them, `viewers`
-  ([Agents in a project](project-agents.md)). `holos-2026-12-23` carries the same
+  file with two lists, and the distro uses no list of its
+  own. `holos-2026-12-23` carries the same
   change ([holos-run/kagent#12](https://github.com/holos-run/kagent/pull/12)). It is
   worth offering upstream, together with the authorizer.
-- **Agents obey a stop.** `edc0f397` and `4def6ea7`. A person can stop an agent ([Stops](stops.md)), and
-  upstream has no such thing: a cancel ends one turn, if the harness obeys, and the next
+- **Agents obey a stop.** `edc0f397` and `4def6ea7`. Upstream has no way to stop an agent: a cancel ends one turn, if the harness obeys, and the next
   message wakes the agent. With `--stops-configmap`, which the chart passes for
-  `controller.stopsConfigMap`, the controller reads the cluster's list of stops. It ends the
-  work of a stopped agent, suspends its sandboxes and refuses more, for every harness. A
-  cluster's pin says that its commit does, `stops`. `holos-2026-12-23` carries the same
+  `controller.stopsConfigMap`, the controller reads a list of stops. It ends the
+  work of a stopped agent, suspends its sandboxes and refuses more, for every harness. The distro
+  has no such list. `holos-2026-12-23` carries the same
   change ([holos-run/kagent#14](https://github.com/holos-run/kagent/pull/14) and
   [#16](https://github.com/holos-run/kagent/pull/16)). The fork carries it until upstream
   can pause an agent.

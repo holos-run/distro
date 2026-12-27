@@ -14,8 +14,7 @@ const dataStore = "data-store"
 // TestDataStore checks the committed render of each cluster with a store of projects'
 // data: that it is apart from the store of Quay and Agent Substrate, that a sync
 // never takes its volume away, that its web console is off and no route leads to it,
-// that its alerts come before the volume is full, and that each database's backup
-// goes to it, with keys that open its own bucket.
+// and that its alerts come before the volume is full.
 func TestDataStore(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", dataStore))
 	if err != nil {
@@ -24,7 +23,6 @@ func TestDataStore(t *testing.T) {
 	if len(dirs) == 0 {
 		t.Fatal("no cluster renders data-store")
 	}
-	backedUp := false
 	for _, dir := range dirs {
 		components := filepath.Dir(dir)
 		t.Run(filepath.Base(filepath.Dir(components)), func(t *testing.T) {
@@ -60,51 +58,12 @@ func TestDataStore(t *testing.T) {
 			if got := strings.Join(alerts, " "); got != "DataStoreFilling DataStoreNearlyFull DataStoreDown" {
 				t.Errorf("the alerts are %q", got)
 			}
-
-			// Each database that is backed up, on a cluster that has one.
-			service := tstr(meta(ofKind(objects, "Service")[0])["name"])
-			all, err := filepath.Glob(filepath.Join(components, "*", "objectstore-*.yaml"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			script := ""
-			if len(all) > 0 {
-				backedUp = true
-				script = tstr(tdig(findKind(t, objects, "ConfigMap", dataStore+"-register"), "data", "register.sh"))
-			}
-			for _, file := range all {
-				beside := decodeAll(t, filepath.Dir(file))
-				for _, store := range ofKind(beside, "ObjectStore") {
-					bucket := strings.Trim(strings.TrimPrefix(tstr(tdig(store, "spec", "configuration", "destinationPath")), "s3:"), "/")
-					if e := tstr(tdig(store, "spec", "configuration", "endpointURL")); e != "http://"+service+"."+dataStore+".svc.cluster.local:9000" {
-						t.Errorf("%s is at %q, want the store of projects' data", file, e)
-					}
-					keys := tstr(tdig(store, "spec", "configuration", "s3Credentials", "secretAccessKey", "name"))
-					if keys != "bucket-"+bucket {
-						t.Errorf("%s has the keys %q for the bucket %q", file, keys, bucket)
-					}
-					findKind(t, objects, "ExternalSecret", keys)
-					if !strings.Contains(script, "\nregister "+bucket+" ") {
-						t.Errorf("the Job does not register the bucket %q", bucket)
-					}
-				}
-			}
-
-			// The platform's own store holds no backup.
-			for _, o := range decodeAll(t, filepath.Join(components, "rustfs")) {
-				if strings.Contains(tstr(meta(o)["name"]), "backup") {
-					t.Errorf("rustfs has %s", objectKey(o))
-				}
-			}
 		})
-	}
-	if site.cluster != "" && !backedUp {
-		t.Error("no cluster backs up a database")
 	}
 }
 
 // TestObjectStorageSettings checks, in a copy of the module, what cue vet refuses
-// of a cluster's object storage, and of which the render warns.
+// of a cluster's object storage.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestObjectStorageSettings(t *testing.T) {
@@ -113,7 +72,6 @@ func TestObjectStorageSettings(t *testing.T) {
 	}
 	requireTools(t)
 	t.Parallel()
-	const outside = `objectStorage: backups: {endpoint: "https://s3.us-west-2.amazonaws.com", region: "us-west-2"}`
 	set := func(cluster, settings string) map[string]string {
 		return map[string]string{"object_storage.cue": "package holos\n\nclusters: " + cluster + ": {" + settings + "}\n"}
 	}
@@ -121,9 +79,8 @@ func TestObjectStorageSettings(t *testing.T) {
 		name, want string
 		files      map[string]string
 	}{
-		{"production in its own store", "is a production cluster and keeps its backups in its own data-store", set(exampleCluster, "production: true")},
-		{"production, by plain HTTP", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "http://s3.example.com", region: "x"}`)},
-		{"production, in the cluster by another name", "endpoint", set(exampleCluster, `production: true, objectStorage: backups: {endpoint: "https://data-store-svc.data-store.svc:9000", region: "x"}`)},
+		{"by plain HTTP", "endpoint", set(exampleCluster, `objectStorage: buckets: {endpoint: "http://s3.example.com", region: "x"}`)},
+		{"in the cluster by another name", "endpoint", set(exampleCluster, `objectStorage: buckets: {endpoint: "https://data-store-svc.data-store.svc:9000", region: "x"}`)},
 		{"no pin", "sets no pins.dataStore", withoutPin(t, exampleCluster, "dataStore")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -137,28 +94,4 @@ func TestObjectStorageSettings(t *testing.T) {
 			}
 		})
 	}
-	const warning = exampleCluster + " keeps its backups in the cluster itself"
-	warnings := func(t *testing.T, dir string) string {
-		out, err := run(dir, "cue", "export", ".", "--out", "text", "-e", `strings.Join(Warnings, "\n")`)
-		if err != nil {
-			t.Fatalf("%v\n%s", err, out)
-		}
-		return out
-	}
-	t.Run("a development cluster", func(t *testing.T) {
-		t.Parallel()
-		if out := warnings(t, module(t, nil)); !strings.Contains(out, warning) {
-			t.Errorf("the render warns %q, want %q", out, warning)
-		}
-	})
-	t.Run("production with a store outside", func(t *testing.T) {
-		t.Parallel()
-		dir := module(t, set(exampleCluster, "production: true, "+outside))
-		if out, err := run(dir, "cue", "vet", "."); err != nil {
-			t.Fatalf("%v\n%s", err, out)
-		}
-		if out := warnings(t, dir); strings.Contains(out, warning) {
-			t.Errorf("the render warns %q", out)
-		}
-	})
 }

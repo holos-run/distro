@@ -7,7 +7,7 @@ import (
 
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
-// model, a Temporal namespace, or a preview of a pull request (the Capabilities_And_Controls planning
+// model, or a preview of a pull request (the Capabilities_And_Controls planning
 // project, docs/project-capabilities.md). The kinds are of the group
 // capabilities.holos.run, from the private holos-run/capabilities.
 //
@@ -31,25 +31,9 @@ Capabilities: {
 	// to the management project, for whoever pushes. pull reads, and is the
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
-	// the system instance, the controller's, that of the program that connects
-	// repositories, the telemetry reader's (TelemetryReader), that of the
-	// program that sets up a project (capability-kits.cue), that of the
-	// program that names an actor's app or agent (CallerLookup), that of
-	// the program that makes Temporal namespaces (capabilities-temporal.cue),
-	// that of the program that runs the projects' workers (the same file),
-	// that of the one that opens the hosts outside the cluster
-	// (outside-hosts-network.cue), that of the one that holds the callers
-	// of projects (project-access.cue), that of the one that signs the images
-	// of production (image-signer.cue), that of the one that says why a budget
-	// refuses (ModelBudgets), and that of the one that backs up the PostgreSQL
-	// servers of production projects (project-backups.cue).
+	// the system instance, the controller's, and that of the program that connects
+	// repositories.
 	let Connect = repositories
-	let Kits = Capabilities.projects
-	let Namespaces = Capabilities.temporal
-	let Hosts = Capabilities.hosts
-	let Access = Capabilities.access
-	let Signer = Capabilities.signer
-	let Saved = Capabilities.backups
 	registry: {
 		rendered: enabled && Quay.enabled
 		org:      "capabilities"
@@ -57,35 +41,6 @@ Capabilities: {
 			worker:       "capabilities-worker"
 			controller:   "capabilities-controller"
 			repositories: "capabilities-repositories"
-			reader:       "telemetry-reader"
-			// The program that puts in place what a capability needs in each
-			// project that uses it (capability-kits.cue).
-			projects: "capabilities-projects"
-			// The program that says which app or agent is behind an actor's token.
-			callers: "caller-lookup"
-			// The program that makes the Temporal namespace of a project
-			// (capabilities-temporal.cue).
-			temporal: "capabilities-temporal"
-			// The program that runs the Temporal workers of the projects.
-			temporalWorkers: "capabilities-temporal-workers"
-			// The program that opens the hosts that a project may use for its pods
-			// (outside-hosts-network.cue).
-			hosts: "capabilities-hosts"
-			// The program that writes the platform team's rules on who may call a project.
-			// Nothing runs it yet.
-			access: "capabilities-access"
-			// The program that stands before the count of the projects' daily budgets for
-			// models, and gives the words of a refusal.
-			budgets: "model-budgets"
-			// The program that holds who may call a project, and from where
-			// (project-access.cue).
-			access: "capabilities-access"
-			// The program that checks the images of production and signs them
-			// (image-signer.cue).
-			signer: "capabilities-signer"
-			// The program that backs up the servers of production projects
-			// (project-backups.cue).
-			backups: "capabilities-backups"
 		}
 		pushSecret: "\(org)-push"
 		pullSecret: "\(org)-pull"
@@ -98,34 +53,6 @@ Capabilities: {
 			}
 			if rendered && Connect.enabled {
 				"repositories": Connect.namespace
-			}
-			if rendered && TelemetryReader.enabled {
-				reader: TelemetryReader.namespace
-			}
-			if rendered && Kits.enabled {
-				"projects": Kits.namespace
-			}
-			if rendered && CallerLookup.enabled {
-				callers: CallerLookup.namespace
-			}
-			if rendered && ModelBudgets.enabled {
-				budgets: ModelBudgets.namespace
-			}
-			if rendered && Namespaces.enabled {
-				temporal:        Namespaces.namespace
-				temporalWorkers: Namespaces.workers.namespace
-			}
-			if rendered && Access.enabled {
-				"access": Access.namespace
-			}
-			if rendered && Saved.enabled {
-				backups: Saved.namespace
-			}
-			if rendered && Hosts.enabled {
-				"hosts": Hosts.namespace
-			}
-			if rendered && Signer.enabled {
-				"signer": Signer.namespace
 			}
 		}
 	}
@@ -157,10 +84,6 @@ Capabilities: {
 	//     Each claim in atespaces names principal as an editor of its atespace
 	//     (components/project), and the router's allowed list has spiffeID
 	//     (components/substrate).
-	//   - It reads how a workload connects to the kinds of others, such as
-	//     CloudNativePG's Cluster, from the entries of the platform's map that say
-	//     it (Provides, components/provides.cue), as a file that the component
-	//     makes, with the right to get those kinds.
 	//   - logs: the workloads' logs, an API of the cluster that the API server
 	//     passes on (an APIService), so a member reads them with their own
 	//     rights in the project, and the certificate it serves
@@ -290,15 +213,6 @@ Capabilities: {
 	//   - settings are the limits, from clusters.cue (previews: connect). projects are
 	//     those that have the URLs a preview needs: they may use previews and
 	//     workloads, and are claims (atespaces).
-	//   - sync gives Argo CD the repositories that a project connected
-	//     (ProjectRoot.git), on a cluster with console projects. The program writes
-	//     their exact addresses into the project's AppProject, and for each a Secret
-	//     with a token that reads that repository alone and lives for an hour, which
-	//     Argo CD uses for that AppProject alone. A cluster that names no project
-	//     repository still has it, with an empty list, so that what was there goes
-	//     away. claims are the projects whose AppProject the program makes itself.
-	//     sync.guard is the policy that holds it to those objects: it may write
-	//     Secrets in Argo CD's namespace, and read none.
 	repositories: {
 		enabled: [if Enabled if previews.enabled {Cluster.pins.capabilities.repositories != _|_}, false][0]
 
@@ -318,14 +232,6 @@ Capabilities: {
 			name: "\(repositories.name)-session-keys"
 			keys: ["current", "previous"]
 			dir: "/var/run/capabilities/session-keys"
-		}
-		sync: {
-			enabled:      repositories.enabled && ProjectRoot.enabled
-			namespace:    ArgoCD.namespace
-			guard:        "\(name)-sync"
-			role:         "\(name)-sync"
-			secretPrefix: "project-repository-"
-			claims: list.SortStrings([for NAME, _ in clusterProjects[Cluster.name] {NAME}])
 		}
 		tokens: {
 			name:      "capabilities-repository-tokens"
@@ -352,13 +258,6 @@ Capabilities: {
 			settings: {
 				for K, V in Cluster.capabilities.previews.connect if K != "clientID" {(K): V}
 				"projects": [for NAME, _ in atespaces if _mayPreview[NAME] != _|_ {NAME}]
-				if sync.enabled {
-					"sync": {
-						"repositories": ProjectRoot.git.repositories
-						claims:         repositories.sync.claims
-						kinds:          ProjectRoot.git.whitelist
-					}
-				}
 			}
 			_mayPreview: {
 				let O = Cluster.capabilities.offered["pull-request-previews"]
@@ -613,20 +512,8 @@ Capabilities: {
 				}
 			}
 		}
-		limits:         Cluster.capabilities.limits
-		models:         Cluster.capabilities.models
-
-		// programPaths is what the gate and the platform broker read of the paths that
-		// programs call (#ProgramPaths): the broker what no owner can approve, and the
-		// gate all of it. The two read the same text.
-		programPaths: {
-			let P = Cluster.capabilities.programPaths
-			kinds: ["Workload"]
-			issuers: [for URL in P.issuers {url: URL}]
-			allow:     P.allow
-			deny:      P.deny
-			addresses: P.addresses
-		}
+		limits: Cluster.capabilities.limits
+		models: Cluster.capabilities.models
 	}
 
 	// forms are the plural names of the kinds that a person can make or change
@@ -646,7 +533,6 @@ Capabilities: {
 				buckets:          "buckets"
 				"search-indexes": "searchindexes"
 				"model-access":   "modelaccesses"
-				temporal:         "temporalnamespaces"
 			}
 			for ID, K in Kinds if Cluster.capabilities.offered[ID] != _|_ {(ID): K}
 			if repositories.enabled {"pull-request-previews": "previewrepositories"}
@@ -669,14 +555,10 @@ Capabilities: {
 				buckets: buckets:                false
 				"search-indexes": searchindexes: false
 				"model-access": modelaccesses:   false
-				temporal: temporalnamespaces:    true
 				"pull-request-previews": {previews: false, previewrepositories: true}
 			}
 			for ID, KS in Kinds if Cluster.capabilities.offered[ID] != _|_ {
-				(ID): list.Concat([
-					[for R, O in KS {"group": group, resource: R, ownerOnly: O}],
-					[if Capabilities.handover[ID] != _|_ for H in Capabilities.handover[ID] {group: H.group, resource: H.resource, ownerOnly: false}],
-				])
+				(ID): [for R, O in KS {"group": group, resource: R, ownerOnly: O}]
 			}
 		}
 	}

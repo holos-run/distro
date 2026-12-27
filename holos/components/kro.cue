@@ -95,8 +95,7 @@ KRO: {
 	]
 
 	// ownedGroups are the resources of ownedChildren by API group, each
-	// once, though two kinds of instance may own one, as an OnyxWorkspace
-	// and a HolosAgent both own a NetworkPolicy.
+	// once, though two kinds of instance may own one.
 	ownedGroups: {for C in ownedChildren for R in C.resources {(C.group): (R): true}}
 
 	// ownedChildren are kinds of children that KRO may write for the
@@ -106,16 +105,13 @@ KRO: {
 	//   - on a cluster that names coder, a Coder workspace's pod, home volume
 	//     and NetworkPolicy, for an OnyxWorkspace (Coder.workspace,
 	//     components/coder.cue);
-	//   - on a cluster that runs KRO, the Machine Room agent's
-	//     ServiceAccount, StatefulSet and NetworkPolicy, for a HolosAgent, by
-	//     the agent's fixed name (HolosAgent, components/holos-agent.cue);
 	//   - on a cluster that names console-project-root, the owner group's
 	//     GroupMembership, for a ProjectRoot (ProjectRoot,
 	//     components/console-project-root.cue): a membership makes a person a member
 	//     of a Keycloak group, so no other platform definition writes one;
 	//   - there, the AppProject of a ProjectRoot, in Argo CD's namespace
-	//     (ProjectRoot.git): an AppProject says what an Application may
-	//     sync, so no other platform definition writes one;
+	//     which KRO only deletes (ProjectRoot.retired): an AppProject says what an
+	//     Application may sync, so no platform definition writes one;
 	//   - there, the AuthorizationPolicies of a ProjectRoot, which close it to
 	//     every other namespace (ProjectCallers.others) and let the platform's
 	//     services in at its databases (ProjectCallers.databases):
@@ -155,15 +151,6 @@ KRO: {
 		{group: "networking.k8s.io", resources: ["networkpolicies"]},
 	] {
 		C & {instance: {kind: Coder.workspace.kind, group: Coder.workspace.group}}
-	}], [if HolosAgent.enabled for C in [
-		{group: "", resources: ["serviceaccounts"]},
-		{group: "apps", resources: ["statefulsets"]},
-		{group: "networking.k8s.io", resources: ["networkpolicies"]},
-	] {
-		C & {
-			instance: {kind: HolosAgent.kind, group: HolosAgent.group}
-			names: [HolosAgent.names.agent]
-		}
 	}], [if ProjectRoot.enabled {
 		group: "keycloak.holos.run"
 		resources: ["groupmemberships"]
@@ -200,20 +187,17 @@ KRO: {
 
 	// platformCRDs are the CRDs KRO generates for the platform's
 	// definitions, beside the providers' (providerCRDs): the Coder workspace's,
-	// on a cluster that names coder, the HolosAgent's, on a cluster that names
-	// holos-agent, the ProjectRoot's, on a cluster that names console-project-root, and
+	// on a cluster that names coder, the ProjectRoot's, on a cluster that names console-project-root, and
 	// the platform team's own (teamCRDs).
 	// kro-crd-guard admits them with providerCRDs.
 	platformCRDs: list.Concat([
-		[if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}, if ProjectRoot.enabled {ProjectRoot.crd}],
+		[if Coder.enabled {Coder.workspace.crd}, if ProjectRoot.enabled {ProjectRoot.crd}],
 		[for CRD, _ in teamCRDs {CRD}],
 	])
 
 	// teamCRDs are the CRDs KRO generates for the definitions of the platform
-	// team's own capabilities, <plural>.<group>, which platformCRDs adds
-	// (docs/your-own-capability.md). The file that names a capability's kind
-	// adds its CRD here where the cluster takes the component, as
-	// components/maintenance-windows.cue does. Without it KRO cannot make the
+	// team's own capabilities, <plural>.<group>, which platformCRDs adds. The file that names a capability's kind
+	// adds its CRD here where the cluster takes the component. Without it KRO cannot make the
 	// kind, and the definition says that it is refused.
 	teamCRDs: [=~"^[a-z][a-z0-9]*([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"]: true
 
@@ -228,11 +212,10 @@ KRO: {
 	// (HolosBroker.seed), which a ProjectRoot binds in its own namespace to
 	// the broker alone; and, where the cluster runs holos-api, the Holos
 	// API's roles, which a ProjectRoot binds in its own namespace to its own
-	// groups (ProjectRoot.apiBindings); and, where projects read their
-	// telemetry, its two roles, in the same way (TelemetryReader). A RoleBinding to
+	// groups (ProjectRoot.apiBindings). A RoleBinding to
 	// any other role is refused unless KRO already holds every permission
 	// the role grants.
-	bindable: ["admin", if ProjectRoot.enabled {ProjectRoot.editorRole}, if ProjectRoot.enabled && ProjectViewer.enabled {ProjectViewer.role}, if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}, if ProjectRoot.enabled && HolosAPI.enabled for _, B in ProjectRoot.apiBindings {B.clusterRole}, if ProjectRoot.enabled && TelemetryReader.enabled for _, ROLE in TelemetryReader.roles {ROLE.name}]
+	bindable: ["admin", if ProjectRoot.enabled {ProjectRoot.editorRole}, if ProjectRoot.enabled && ProjectViewer.enabled {ProjectViewer.role}, if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}, if ProjectRoot.enabled && HolosBroker.enabled {HolosBroker.seed.role}, if ProjectRoot.enabled && HolosAPI.enabled for _, B in ProjectRoot.apiBindings {B.clusterRole}]
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be
@@ -252,7 +235,7 @@ KRO: {
 		// forward the root's owner group.
 		if ProjectRoot.enabled {(PlatformAuthenticator.namespace): ["groupgrants"]}
 
-		// A ProjectRoot's AppProject, project-<name> (ProjectRoot.git).
+		// A ProjectRoot's AppProject, project-<name> (ProjectRoot.retired).
 		if ProjectRoot.enabled {(ArgoCD.namespace): ["appprojects"]}
 
 		// A ProjectRoot's atespace, and its part of the static sites' zone,
