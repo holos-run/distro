@@ -38,9 +38,9 @@ SharedGuards: {
 
 	names: [atespaces, groupGrants, backendImpersonation, argoCD, if ProjectRoot.enabled {argoCDNamespace}]
 
-	// holosAPIClaims are the CUE claims on the cluster whose atespace
-	// holos-api edits (HolosAPI.atespaces), sorted: every claim, where static
-	// sites are installed.
+	// holosAPIClaims are the CUE claims on the cluster whose atespace the server
+	// of the static sites edits (HolosAPI.atespaces, HolosAPI.staticSites.by),
+	// sorted: every claim, where static sites are installed.
 	holosAPIClaims: list.SortStrings([for NAME, _ in HolosAPI.atespaces {NAME}])
 
 	#article: {
@@ -107,11 +107,11 @@ _Resources: {
 			let CC = Capabilities.controller
 			let WED = [if CC.enabled {" || (p == '\(CC.principal)' && object.metadata.name in variables.workloads)"}, ""][0]
 			let WMSG = [if CC.enabled {" + (object.metadata.name in variables.workloads ? ' and \(CC.principal)' : '')"}, ""][0]
-			let ED = "((p == '\(HolosAPI.principal)' && \(EDITED))\(WED) || \(OWN))"
+			let ED = "((p == '\(HolosAPI.staticSites.by.principal)' && \(EDITED))\(WED) || \(OWN))"
 			content: {
 				expression:        "object.spec.?owners.orValue([]).all(p, \(OWN)) && object.spec.?editors.orValue([]).all(p, \(ED))"
 				message:           "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the servers of the platform that edit the project's atespace."
-				messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those' + (\(EDITED) ? ' and \(HolosAPI.principal)' : '')\(WMSG) + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
+				messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those' + (\(EDITED) ? ' and \(HolosAPI.staticSites.by.principal)' : '')\(WMSG) + '; ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
 			}
 			// KRO writes a console project's Atespace, which never adopts one
 			// it did not make; only a claim's,

@@ -521,7 +521,7 @@ ProjectRoot: {
 		// %s: Substrate requires an owner, and the project's ate-client is
 		// a ProjectClaim's, which a root's namespace does not have.
 		owners: ["user:system:serviceaccount:%s:ate-client"]
-		editors: [HolosAPI.principal]
+		editors: [HolosAPI.staticSites.by.principal]
 	}
 
 	// orderAnnotation is the prefix of the annotations that order a child

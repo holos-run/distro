@@ -43,6 +43,7 @@ for it.
 |---|---|---|
 | 1. The kind, and what is behind it | the `ResourceGraphDefinition` in [`components/maintenance-windows`](../holos/components/maintenance-windows/maintenance-windows.cue) | The capability is not ready: `ResourceNotServed`. |
 | 2. KRO's leave to make the kind | `KRO: teamCRDs` in [`components/maintenance-windows.cue`](../holos/components/maintenance-windows.cue) | `kro-crd-guard` refuses the kind's CRD, and the definition does not become `Active`. |
+| | `KRO: teamChildren`, for a kind whose definition makes objects of an API group that KRO does not write yet | KRO is refused with `forbidden`, and the instance stays `IN_PROGRESS`. |
 | 3. KRO's right to the kind | the ClusterRole `kro:maintenance-windows` | KRO sees no object, and nothing is made. |
 | 4. The rights of a project's people | the ClusterRoles `maintenance-windows-edit` and `maintenance-windows-view` | Owners and editors are refused with `forbidden`, with `kubectl` and with a form. |
 | 5. The admission rule | `#CapabilityAdmission` in the same component | **The limit holds nobody.** The console warns that the cluster does not enforce it, and `Enforced` is `False`. |
