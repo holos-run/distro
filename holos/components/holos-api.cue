@@ -112,10 +112,13 @@ HolosAPI: #HolosAPI
 
 	// capabilities are the specs of the Capability objects of the namespace,
 	// by name: what the platform's owner offers on the cluster
-	// (providers.holosAPI.capabilities, clusters.cue).
+	// (providers.holosAPI.capabilities, clusters.cue), less one of a package that the
+	// site turned off (PackageOff).
 	capabilities: {
 		if enabled {
-			for ID, C in Cluster.providers.holosAPI.capabilities {(ID): (#CapabilitySpecOf & {in: C}).out}
+			for ID, C in Cluster.providers.holosAPI.capabilities
+			let Off = [if PackageOff[ID] != _|_ {PackageOff[ID]}, false][0]
+			if !Off {(ID): (#CapabilitySpecOf & {in: C}).out}
 		}
 	}
 

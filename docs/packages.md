@@ -127,7 +127,7 @@ Each component then takes its own TaskSet, such as `actors` in
 `components/actors/actors.cue`:
 
 ```cue
-if HolosAPI.staticSites.installed {
+if Takes.actors {
 	holos: spec: tasks: _Artifacts.taskSets.actors.spec.tasks
 }
 ```
@@ -140,6 +140,45 @@ A package can also come alone, as above, with the same values. Pin the modules t
 `artifacts` names too, since `holos.sum` needs a line for each. When something else in
 your site needs a newer version of one, `holos module check` warns that `artifacts` did
 not test it, and the render goes on.
+
+The distro reads which packages are on from the name `_Artifacts`, so keep that name.
+
+## Turn one package off
+
+A cluster with static sites can run without the package `static-sites`, for example. Set
+one field in the call:
+
+```cue
+_Artifacts: {
+	if HolosAPI.enabled {
+		artifacts.#MetaPackage & {config: Packages.artifacts & {
+			packages: "static-sites": enabled: false
+		}}
+	}
+}
+```
+
+The call is for every cluster of the site. To turn the package off on one cluster, put
+the field in `if Cluster.name == "<cluster>" {...}`.
+
+The render then leaves out the component, its Application, and the Capability of the
+same name. You can leave the names in `components` and in `capabilities` of the cluster,
+so to turn the package on again you remove the field. No other Application changes.
+KRO's right to make the kind goes too, when `if Takes["static-sites"]` gives it
+([Turn them on](static-sites.md#turn-them-on)).
+
+- **`static-sites`** can go alone. `actors` stays, and still admits the image of the
+  static sites. Set `packages: actors: config: imagePrefixes` for other images.
+- **`actors`** can go only with `static-sites`. Else the render stops, and says that
+  `static-sites` needs `actors`. When both go, take `siteServer` and the capability
+  out of the cluster too, or the distro keeps the routes to a program that is not there.
+- **`api`** has no such field, since the others need it. The pin of the cluster,
+  `holosAPI: enabled`, turns it off.
+
+Before you turn a package off on a cluster that runs it, decide what becomes of the
+objects that exist, such as the sites that people published. We tested the render, and
+not what happens to them on a live cluster. For static sites, read
+[Turn them off](static-sites.md#turn-them-off) first.
 
 ## Use a copy of the image
 

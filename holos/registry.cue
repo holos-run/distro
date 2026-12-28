@@ -301,8 +301,9 @@ clusterRegistry: {
 // clusterWaves is the sync wave of each entry a cluster takes, by cluster and
 // entry name: the place of the entry's level among the levels the cluster takes
 // an entry of, from 0. So the waves have no gap, but for a siteOnly entry's
-// where no site renders it, and a level the cluster takes nothing of does not
-// move them. components/argocd-apps writes them. last is the last wave.
+// where no site renders it, or that of a component whose package the site turned
+// off (PackageOff, components/packages.cue), and a level the cluster takes nothing
+// of does not move them. components/argocd-apps writes them. last is the last wave.
 clusterWaves: {
 	for NAME, TAKEN in clusterRegistry {
 		let Names = {for C in TAKEN {(C.name): true}}

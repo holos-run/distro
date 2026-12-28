@@ -1,0 +1,161 @@
+package rendertest
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// metaPackageExample is a copy of the module in which the example cluster takes the
+// Holos API, actors and static sites from one call of the metapackage, as
+// docs/packages.md and docs/static-sites.md say it. packages is CUE for the field
+// packages of the call, or empty.
+func metaPackageExample(t *testing.T, packages string) string {
+	t.Helper()
+	files := map[string]string{
+		filepath.Join("cue.mod", "module.cue"): `module: "go.holos.run/distro/holos"
+language: version: "v0.11.1"
+deps: {
+	"packages.holos.run/actors@v0": v:       "v0.1.0"
+	"packages.holos.run/api@v0": v:          "v0.1.0"
+	"packages.holos.run/artifacts@v0": v:    "v0.1.0"
+	"packages.holos.run/static-sites@v0": v: "v0.1.0"
+}
+`,
+		"metapackage-test.cue": `package holos
+
+import "packages.holos.run/artifacts"
+
+site: components: ["holos-api"]
+site: registry: actors: {priority: "optional", after: "holos-api"}
+site: registry: "static-sites": {priority: "optional", after: "actors"}
+
+clusters: ` + exampleCluster + `: providers: holosAPI: {
+	siteServer: artifacts.#MetaPackage.components.actors.platform.siteServer
+	capabilities: "static-sites": (artifacts.#MetaPackage & {
+		config: {
+			clusterID: "` + exampleCluster + `"
+			packages: actors: config: routes: uploads: hostnames: ["upload.` + exampleDomain + `"]
+		}
+	}).components."static-sites".platform.capabilities["static-sites"]
+}
+`,
+		filepath.Join("components", "metapackage-test.cue"): `package holos
+
+import "packages.holos.run/artifacts"
+
+_Artifacts: {
+	if HolosAPI.enabled {
+		artifacts.#MetaPackage & {config: Packages.artifacts & {packages: {` + packages + `}}}
+	}
+}
+
+if Takes["static-sites"] {
+	KRO: artifacts.#MetaPackage.components."static-sites".platform.kro
+}
+`,
+	}
+	for component, pkg := range map[string]string{"holos-api": "api", "actors": "actors", "static-sites": "static-sites"} {
+		dir := filepath.Join("components", component)
+		files[filepath.Join(dir, "typemeta.yaml")] = "apiVersion: v1beta1\nkind: TaskSet\n"
+		files[filepath.Join(dir, "typemeta.cue")] = "@extern(embed)\npackage holos\n\n_TypeMeta: _ @embed(file=typemeta.yaml)\nComponentAPIVersion: _TypeMeta.apiVersion\n"
+		files[filepath.Join(dir, "component.cue")] = "package holos\n\nif Takes[\"" + component + "\"] {\n\tholos: spec: tasks: _Artifacts.taskSets.\"" + pkg + "\".spec.tasks\n}\n"
+	}
+	for name, edit := range map[string][2]string{
+		"clusters.cue": {"\nclusters: " + exampleCluster + ": {\n\tsite: sites.coast\n\tcomponents: [\n", "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n"},
+		filepath.Join("pins", exampleCluster+".cue"): {"\npins: " + exampleCluster + ": {\n", "\tholosAPI: enabled: true\n"},
+	} {
+		data, err := os.ReadFile(filepath.Join("..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, after, found := strings.Cut(string(data), edit[0])
+		if !found {
+			t.Fatalf("%s has no %q", name, edit[0])
+		}
+		files[name] = before + edit[0] + edit[1] + after
+	}
+	return module(t, files)
+}
+
+// TestPackageOff checks that one field in the call of the metapackage turns the
+// package static-sites off: its component, Application, Capability and KRO's rights for
+// it leave the render, with the cluster's lists as they were, and the other objects of
+// these components stay as they are (docs/packages.md, Turn one package off).
+//
+// It gets the packages from their registry. A site's own tests run in a tree that has
+// its own cue.mod/, so they skip it.
+func TestPackageOff(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
+	}
+	if site.cluster != "" {
+		t.Skip("the site pins its own modules")
+	}
+	requireTools(t)
+	if os.Getenv("CUE_REGISTRY") == "" {
+		t.Setenv("CUE_REGISTRY", packageRegistry)
+	}
+	component := func(dir, name, out string) (string, error) {
+		return run(dir, "holos", "render", "component", "./components/"+name,
+			"-t", "clusterName="+exampleCluster, "-t", "holos_component_name="+name, "--write-to", out)
+	}
+	// render is every object of the components that name the package, by key.
+	render := func(t *testing.T, packages string) map[string]string {
+		t.Helper()
+		dir, out := metaPackageExample(t, packages), t.TempDir()
+		for _, name := range []string{"holos-api", "actors", "static-sites", "kro", "argocd-apps"} {
+			if o, err := component(dir, name, out); err != nil {
+				t.Fatalf("holos render component %s: %v:\n%s", name, err, o)
+			}
+		}
+		objects := map[string]string{}
+		for _, o := range decodeAll(t, out) {
+			objects[objectKey(o)] = mustJSON(t, o)
+		}
+		return objects
+	}
+
+	t.Run("static-sites", func(t *testing.T) {
+		on, off := render(t, ""), render(t, `"static-sites": enabled: false`)
+		var gone, changed []string
+		for key, o := range on {
+			switch got, ok := off[key]; {
+			case !ok:
+				gone = append(gone, key)
+			case got != o:
+				changed = append(changed, key)
+			}
+		}
+		for key := range off {
+			if _, ok := on[key]; !ok {
+				t.Errorf("%s is new", key)
+			}
+		}
+		slices.Sort(gone)
+		slices.Sort(changed)
+		if len(gone) != 11 {
+			t.Errorf("%d objects go, want 11: %s", len(gone), strings.Join(gone, ", "))
+		}
+		for _, key := range []string{"Application/static-sites", "Capability/static-sites", "ResourceGraphDefinition/static-sites"} {
+			if !slices.Contains(gone, key) {
+				t.Errorf("%s does not go: %s", key, strings.Join(gone, ", "))
+			}
+		}
+		want := []string{"ClusterRole/kro:children", "ValidatingAdmissionPolicy/kro-child-guard", "ValidatingAdmissionPolicy/kro-crd-guard"}
+		if !slices.Equal(changed, want) {
+			t.Errorf("changed: %s, want %s", strings.Join(changed, ", "), strings.Join(want, ", "))
+		}
+	})
+
+	t.Run("actors alone", func(t *testing.T) {
+		out, err := component(metaPackageExample(t, "actors: enabled: false"), "static-sites", t.TempDir())
+		// The packages artifacts and static-sites both refuse it, each in its words.
+		if err == nil || !regexp.MustCompile(`static-sites needs (actors|the package packages\.holos\.run/actors)`).MatchString(out) {
+			t.Errorf("the render with actors off and static-sites on: %v, want a refusal:\n%s", err, out)
+		}
+	})
+}

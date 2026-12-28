@@ -72,7 +72,16 @@ says.
    Add who may use it, and a `contact`.
 
 6. Let KRO make the kind, with `platform.kro` of the package `static-sites`
-   (`KRO`, [`holos/components/kro.cue`](../holos/components/kro.cue)).
+   (`KRO`, [`holos/components/kro.cue`](../holos/components/kro.cue)). Write it below
+   `components/`, beside the call, so that it follows the package when you
+   [turn it off](packages.md#turn-one-package-off):
+
+   ```cue
+   if Takes["static-sites"] {
+   	KRO: artifacts.#MetaPackage.components."static-sites".platform.kro
+   }
+   ```
+
 7. Render, commit and push.
 
 The distro then makes this for the program:
@@ -142,6 +151,10 @@ open and delete them. A publish is refused, and the refusal names the reason, th
 
 Set `access: "Withdrawn"` on the capability to stop new sites and publishes, and keep
 the entry. Remove the entry when no project has a site.
+
+One field in the call of the metapackage leaves the package `static-sites` out of the
+render ([Turn one package off](packages.md#turn-one-package-off)). It is for a cluster
+with no site. What happens to sites that exist is not tested.
 
 Before you remove `siteServer` and the two components, delete the sites. Without them
 the sites' addresses, and the program's right to their actors, are gone, and nothing

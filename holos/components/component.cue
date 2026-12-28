@@ -24,10 +24,11 @@ Cluster: clusters[clusterName]
 // conditional on it, so a cluster that does not name the entry renders nothing
 // for it. The object stays in its component, so the Application that owns it
 // does not change. A claim is not here: a claim selects its clusters, and no
-// cluster names one.
+// cluster names one. A component whose package the site turned off is not taken
+// (PackageOff, components/packages.cue).
 Takes: {
 	for NAME in #OptionalComponents {
-		(NAME): list.Contains(Cluster.components, NAME)
+		(NAME): list.Contains(Cluster.components, NAME) && !PackageOff[NAME]
 	}
 }
 
