@@ -92,9 +92,11 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// A render of the cluster's artifacts holds no root Application,
 		// this component's own (Sync.root): bootstrap applies it. A site's
 		// own component has one only where the site adds it (Rendered,
-		// registry.cue), at the wave it holds either way.
+		// registry.cue), at the wave it holds either way. One whose package the site
+		// turned off has none, and leaves its wave unused (PackageOff,
+		// components/packages.cue).
 		for C in clusterRegistry[Cluster.name]
-		if Rendered[C.name]
+		if Rendered[C.name] && !PackageOff[C.name]
 		if Source.root || C.component != "argocd-apps" {
 			// The broker's Application leaves an emergency image alone, unless
 			// the platform opts out of the emergency update

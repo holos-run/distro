@@ -155,12 +155,7 @@ Packages: {
 			trustBundle:     Trust
 			namespaceLabels: IngressGateway.routes
 			packages: {
-				let Sites = HolosAPI.staticSites.installed
-				for Package, P in {
-					api:            {component: "holos-api", enabled: true}
-					actors:         {component: "actors", enabled: Sites}
-					"static-sites": {component: "static-sites", enabled: Sites}
-				} {
+				for Package, P in _MetaPackages {
 					(Package): {
 						enabled: P.enabled
 						if P.enabled {
@@ -171,8 +166,51 @@ Packages: {
 						}
 					}
 				}
+
+				// static-sites says which images actors may run. Without it this does,
+				// since actors takes no empty list, and the sites that are there
+				// keep their image.
+				if HolosAPI.staticSites.installed && !packages["static-sites"].enabled {
+					actors: config: imagePrefixes: *["ghcr.io/holos-run/static-site-server:"] | [...string]
+				}
 			}
 		}
+	}
+}
+
+// _MetaPackages are the packages of the metapackage, by name: component is the one
+// that takes the TaskSet of the package, and enabled is whether the cluster has the
+// package. A default of true is one that a site can turn off in its call of the
+// metapackage. The Holos API is on wherever there is a call, and the cluster's pin
+// turns it off.
+_MetaPackages: {
+	let Sites = HolosAPI.staticSites.installed
+	api:            {component: "holos-api", enabled: true}
+	actors:         {component: "actors", enabled: *Sites | false}
+	"static-sites": {component: "static-sites", enabled: *Sites | false}
+}
+
+// _Artifacts is the call of the metapackage, which a site adds (docs/packages.md). The
+// module reads from it only which packages are on.
+_Artifacts: {
+	config: packages: {
+		actors: enabled:         bool | *true
+		"static-sites": enabled: bool | *true
+	}
+	...
+}
+
+// PackageOff says, for each entry of the registry, whether the site turned off its
+// package in _Artifacts. The cluster then takes no such component (Takes), and offers
+// no capability of its name (HolosAPI.capabilities). Every entry has a value, and that
+// of holos-api reads no call: whether there is a call depends on holos-api.
+//
+// The platform (platform/platform.cue) cannot read this, so it still renders the
+// component, which then has no task and writes no file.
+PackageOff: {
+	for C in registry {(C.name): bool | *false}
+	for Package, P in _MetaPackages if Package != "api" {
+		(P.component): P.enabled && !_Artifacts.config.packages[Package].enabled
 	}
 }
 
