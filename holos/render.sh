@@ -52,6 +52,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 "$here/tools.sh" check || die "nothing was rendered"
 PATH=$("$here/tools.sh" bin):$PATH
 
+# Where the packages that a fork adds are (docs/packages.md), as vet.sh has it.
+export CUE_REGISTRY=${CUE_REGISTRY:-packages.holos.run=quay.io/holos-run}
+
 cd "$here"
 log "cue vet of each package (vet.sh)"
 "$here/vet.sh" || die "cue vet failed; nothing was rendered"

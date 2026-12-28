@@ -249,12 +249,8 @@ The ingress Gateway has a log of the same form, with the requests that a policy
 refused and no other.
 
 `status` is the answer. `reason` starts with `rbac_access_denied` when `sources`
-refused the request. `requestID` is also on the Holos API's own line of the
-upload, which names the site and the person:
-
-```bash
-kubectl -n holos-api logs deploy/holos-api | grep 'static site upload used'
-```
+refused the request. `requestID` is also in the log of the program that serves the
+sites ([static-sites.md](static-sites.md)).
 
 The answer to a refused request has the same ID in the header `X-Request-Id` and in
 its text, so a person can quote it. The log has the path of a request without its

@@ -626,14 +626,13 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// so a grant never reaches a Secret the platform did not name. Wave
 		// -1, so it is there before the Organization asks for it. Not the
 		// ones into Kargo's Project's namespace, or its shared one, and
-		// Kyverno's, which the kargo and kyverno components render, nor holos-api's pull Secret's, which
-		// the holos-api component renders, nor those of the programs that pull
+		// Kyverno's, which the kargo and kyverno components render, nor those of the programs that pull
 		// an image of the capabilities (Capabilities.registry.pulls), which the component that
 		// makes each one's namespace does: a grant here would fail this sync
 		// until that component, later in the stack, made the namespace, and
 		// the root waits for this one before it gets there.
 		let Later = list.Concat([
-			[Promotion.kargo.project, Kyverno.namespace, HolosAPI.namespace],
+			[Promotion.kargo.project, Kyverno.namespace],
 			[for _, N in Capabilities.registry.pulls {N}],
 		])
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets if !list.Contains(Later, S.namespace) {
@@ -651,40 +650,6 @@ holos: spec: tasks: (#ResourcesTasks & {
 					name:            "echo"
 					visibility:      "public"
 					description:     "The demo actor's image, public so atelet can pull it anonymously."
-					deletionPolicy:  "Orphan"
-					credentialsSecretRef: name: Q.credentials.controller
-				}
-			}
-		}
-
-		// holos-api's repository, private (HolosAPI.registry): a robot
-		// cannot make one by pushing. Orphan, as the others are.
-		if HolosAPI.registry.rendered {
-			Repository: "\(HolosAPI.registry.org)-\(HolosAPI.registry.repository)": {
-				metadata: namespace: NS
-				spec: {
-					organizationRef: HolosAPI.registry.org
-					name:            HolosAPI.registry.repository
-					visibility:      "private"
-					description:     "The Holos API server's image, private (HolosAPI.registry, components/holos-api.cue)."
-					deletionPolicy:  "Orphan"
-					credentialsSecretRef: name: Q.credentials.controller
-				}
-			}
-		}
-
-		// The static site server's repository, public, beside holos-api's
-		// (HolosAPI.staticSites.registry): Substrate's workers pull an actor's
-		// image with no pull secret, as demo's.
-		if HolosAPI.registry.rendered {
-			let SR = HolosAPI.staticSites.registry
-			Repository: "\(HolosAPI.registry.org)-\(SR.repository)": {
-				metadata: namespace: NS
-				spec: {
-					organizationRef: HolosAPI.registry.org
-					name:            SR.repository
-					visibility:      "public"
-					description:     "The static site server's image, public so atelet can pull it anonymously (HolosAPI.staticSites, components/holos-api.cue)."
 					deletionPolicy:  "Orphan"
 					credentialsSecretRef: name: Q.credentials.controller
 				}

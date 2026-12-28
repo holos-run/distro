@@ -45,12 +45,7 @@ func ownSiteServer(t *testing.T) string {
 		actorHosts: ["page-*"]
 	}
 `)
-	insert(filepath.Join("pins", exampleCluster+".cue"), "\npins: "+exampleCluster+": {\n", `	holosAPI: {
-		enabled: true
-		config:  "`+strings.Repeat("a", 40)+`"
-		version: "aaaaaaa"
-		digest:  "sha256:`+strings.Repeat("a", 64)+`"
-	}
+	insert(filepath.Join("pins", exampleCluster+".cue"), "\npins: "+exampleCluster+": {\n", `	holosAPI: enabled: true
 `)
 	return module(t, files)
 }
@@ -155,7 +150,7 @@ func TestOwnSiteServerProjectRoot(t *testing.T) {
 		}
 	}
 
-	// holos-api serves no site here, so nothing goes to it.
+	// holos-api serves no site, so nothing goes to it.
 	if code, msg := write(to("holos-api-actors")); code != 403 || !strings.Contains(msg, refusal) {
 		t.Errorf("KRO sends a root's sites to holos-api: %d %s", code, msg)
 	}

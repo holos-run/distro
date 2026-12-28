@@ -494,14 +494,9 @@ import (
 	// api.holos.run in holos-api's namespace (#Capability, below). {} offers
 	// one to every project, on by default. Registering one installs nothing.
 	//
-	// static-sites lets a project's owners and editors publish static sites.
-	// It needs the pin that installs them (holosAPI.staticSites,
-	// pins/<cluster>.cue), and has a name, a description, a category and its
-	// resource already (HolosAPI.capabilities, components/holos-api.cue). With a
-	// server of the site directory's own (siteServer, below) it has none of
-	// them, and needs instructions as any other.
-	// Any other ID is the platform team's own, which people use with kubectl,
-	// so it needs instructions.
+	// Each needs instructions, which say how a person or an agent uses it.
+	// static-sites also needs the program that serves the sites (siteServer,
+	// below).
 	//
 	// To take one away, set access to "Withdrawn" and keep the entry: what
 	// projects made stays, and can be read and deleted, and nobody makes or
@@ -520,19 +515,11 @@ import (
 	// components/outside-hosts.cue).
 	outsideHosts: #OutsideHosts
 
-	// providers.holosAPI.sitePageData are the projects, claimed in Git or in
-	// the console, whose static sites' pages may keep data in the browser of
-	// the person who reads them, or "*" alone for every project
-	// (docs/static-sites.md, Let pages keep data). The pages of every other
-	// project keep none.
-	providers: holosAPI: sitePageData: *[] | ["*"] | [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
-
-	// providers.holosAPI.siteServer is a program of the site directory's own that
-	// serves the static sites in place of holos-api (HolosAPI.staticSites.by;
-	// docs/sites.md, A site's own server of static sites). The cluster then pins
-	// no holosAPI.staticSites. A component of the site directory installs the
-	// program, and one makes the kind that a project publishes with, which the
-	// entry static-sites of capabilities, above, names.
+	// providers.holosAPI.siteServer is the program that serves the static sites
+	// of the cluster (HolosAPI.staticSites.by; docs/static-sites.md). A component
+	// of the site directory installs the program, and one makes the kind that a
+	// project publishes with, which the entry static-sites of capabilities,
+	// above, names. Without it the cluster has no static sites.
 	providers: holosAPI: siteServer?: {
 		let Label = strings.MaxRunes(63) & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 
@@ -1011,11 +998,11 @@ import (
 
 	// A cluster names holos-api exactly where its pin enables it
 	// (HolosAPI, components/holos-api.cue), so the pin is the one switch,
-	// and then the pin names the image, the cluster runs Quay, which holds
-	// the image, and holos-controller 0.29.0 or later, whose Client adds an audience
-	// (spec.audiences), as the API's clients need.
+	// and then runs holos-controller 0.29.0 or later, whose Client adds an
+	// audience (spec.audiences), as the API's clients need. The image is the
+	// package's (docs/packages.md), so it needs no registry of the cluster's own.
 	let HAP = [if pins.holosAPI != _|_ {pins.holosAPI.enabled}, false][0]
-	_holosAPI: "names holos-api exactly where its pin enables it, with its image, Quay and a holos-controller that adds an audience"
+	_holosAPI: "names holos-api exactly where its pin enables it, with a holos-controller that adds an audience"
 	if list.Contains(components, "holos-api") != HAP {
 		_holosAPI: "\(name) names holos-api, or its pin holosAPI.enabled is true, but not both: name it exactly where the pin enables it (clusters.cue, pins/\(name).cue)"
 	}
@@ -1101,56 +1088,30 @@ import (
 		}
 	}
 
-	// Each check below is under if HAP alone, not HAP && ...: CUE does not
-	// short-circuit &&, so on a cluster that has not chosen a registry arm a
-	// test of variant.registry would add an error to the cluster's own.
 	if HAP {
-		if pins.holosAPI.version == _|_ || pins.holosAPI.digest == _|_ {
-			_holosAPI: "\(name) enables holos-api but its pin names no image: set holosAPI.version and holosAPI.digest (pins/\(name).cue)"
-		}
-		if variant.registry != "quay" {
-			_holosAPI: "\(name) enables holos-api, which needs Quay, where its private image is (clusters.cue)"
-		}
 		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
 			_holosAPI: "\(name) enables holos-api but runs holos-controller \(pins.holosController.version), whose Client has no audiences: pin 0.29.0 or later (pins/\(name).cue)"
 		}
 	}
 
 	// What static sites need of the cluster (HolosAPI.staticSites): holos-api
-	// itself, an atespace for each claim, made by Atespace records
-	// alone, since only the record names holos-api as editor, and, to offer
-	// them, their image.
-	let SITES = [if pins.holosAPI != _|_ {pins.holosAPI.staticSites != _|_}, false][0]
+	// itself, and an atespace for each claim, made by Atespace records alone,
+	// since only the record names an editor.
+	let SITES = providers.holosAPI.siteServer != _|_
 	if SITES {
 		let ONLY = [if pins.holosController.atespacesOnly != _|_ {pins.holosController.atespacesOnly}, false][0]
-		if !HAP || !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
-			_holosAPI: "\(name) pins holosAPI.staticSites, which needs holosAPI.enabled, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
-		}
-	}
-
-	// A site directory's own server of static sites needs the same, but for the
-	// image, and takes the place of holos-api's.
-	let OWNSITES = providers.holosAPI.siteServer != _|_
-	if OWNSITES {
-		let ONLY = [if pins.holosController.atespacesOnly != _|_ {pins.holosController.atespacesOnly}, false][0]
-		if SITES {
-			_holosAPI: "\(name) sets providers.holosAPI.siteServer and pins holosAPI.staticSites: one program serves the static sites, so set one (clusters.cue, pins/\(name).cue)"
-		}
 		if !HAP || !ONLY || !list.Contains(components, "substrate") || !list.Contains(components, "substrate-shim") {
 			_holosAPI: "\(name) sets providers.holosAPI.siteServer, which needs holosAPI.enabled, holosController.atespacesOnly, substrate and substrate-shim (clusters.cue, pins/\(name).cue)"
 		}
 		if providers.holosAPI.capabilities["static-sites"] != _|_ if providers.holosAPI.capabilities["static-sites"].instructions == _|_ {
-			_holosAPI: "\(name) offers static-sites with a server of its own (providers.holosAPI.siteServer), whose kind the Holos API does not know: give the capability its instructions and its resources (clusters.cue)"
+			_holosAPI: "\(name) offers static-sites, whose kind the Holos API does not know: give the capability its instructions and its resources (clusters.cue)"
 		}
 	}
 	if !HAP && len(providers.holosAPI.capabilities) > 0 {
 		_holosAPI: "\(name) offers capabilities (providers.holosAPI.capabilities), but does not run holos-api, which holds them: enable it (pins/\(name).cue)"
 	}
-	if HAP && !SITES && !OWNSITES && providers.holosAPI.capabilities["static-sites"] != _|_ {
-		_holosAPI: "\(name) offers static-sites (providers.holosAPI.capabilities), but nothing installs them: set holosAPI.staticSites (pins/\(name).cue), or providers.holosAPI.siteServer (clusters.cue)"
-	}
-	if !SITES && len(providers.holosAPI.sitePageData) > 0 {
-		_holosAPI: "\(name) lets the pages of static sites keep data (providers.holosAPI.sitePageData), but nothing installs static sites: set holosAPI.staticSites (pins/\(name).cue)"
+	if HAP && !SITES && providers.holosAPI.capabilities["static-sites"] != _|_ {
+		_holosAPI: "\(name) offers static-sites (providers.holosAPI.capabilities), but nothing serves them: set providers.holosAPI.siteServer (clusters.cue)"
 	}
 
 	// ingressDomain is the zone the cluster's hostnames are in: every

@@ -631,7 +631,7 @@ import (
 		// object has, so a viewer gains nothing on the namespace itself: only
 		// holos-api's access reviews read them. The subject is the group as
 		// holos-authenticator forwards it (Groups), which the server's
-		// review names in the same spelling (HolosAPI.oidc).
+		// review names in the same spelling (Packages.api.oidc).
 		if HolosAPI.enabled {
 			let APIRole = HolosAPI.#RoleOf & {ownerAccess: P.ownerAccess}
 			for ROLE in #ProjectRoles {
@@ -981,9 +981,9 @@ import (
 						name:  AG.name
 					}]
 					action: "ALLOW"
-					// A claim whose atespace holos-api edits admits none of
-					// holos-api's actors (HolosAPI.shim): a static site is
-					// reached through the gate alone. Nor any of
+					// A claim with static sites admits none of their actors
+					// (HolosAPI.staticSites.by.hosts): a static site is
+					// reached through its own gate alone. Nor any of
 					// capabilities-controller's (Capabilities.shim).
 					let R = ShimAtespace.rule
 					rules: [

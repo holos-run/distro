@@ -118,7 +118,8 @@ registryLevels: [
 	// siteOnly says the component's directory is a site's, not the
 	// module's: its CUE, and every other file of it, are in the site
 	// directory's cue/components/<component>/, which cmd/render --site-dir
-	// adds to the module (docs/sites.md, A site's own component). Its entry
+	// adds to the module (docs/sites.md, A site's own component), or a fork's
+	// own, which adds the same files to its module (docs/packages.md). Its entry
 	// stays here, alone at its level, so a cluster names it and its sync wave
 	// holds its place,
 	// and what other components render for it reads only the module's
@@ -781,21 +782,19 @@ moduleLevels: [
 		},
 	],
 	[
-		// holos-api is the Holos API server (the site's components/holos-api): its
-		// namespace, Deployment, Service, ServiceAccount and route, the
+		// holos-api is the Holos API server, which the package
+		// packages.holos.run/api renders: its namespace, server and routes, the
 		// api.holos.run CRDs and their writers' admission policy, its RBAC and
-		// the API's viewer, editor and admin ClusterRoles, its Keycloak clients
-		// and the pull robot's ReferenceGrant. It needs holos-controller's
-		// Client and the Instance from keycloak-realm, quay, whose Organization
-		// delivers its pull credential, trust-manager's private-ca bundle, the
-		// ingress gateway, and it comes before the claims,
-		// whose RoleBindings name its ClusterRoles and whose atespaces may make
-		// it an editor. Only a cluster whose pin enables it names it
+		// the API's viewer, editor and admin ClusterRoles, and its Keycloak
+		// clients. It needs holos-controller's Client and the Instance from
+		// keycloak-realm, trust-manager's private-ca bundle and the ingress
+		// gateway, and it comes before the claims, whose RoleBindings name its
+		// ClusterRoles. Only a cluster whose pin enables it names it
 		// (clusters.cue). It is alone at its level, as a siteOnly entry must be
-		// (_siteOnlyLevels). Its directory is the garage site's, private
-		// (siteOnly): the module keeps only the provider's shape, HolosAPI
-		// (components/holos-api.cue), which the other components read, so the
-		// committed render holds no file of it, and the site's render adds them.
+		// (_siteOnlyLevels). The module has no directory of it (siteOnly), only
+		// the provider's shape, HolosAPI (components/holos-api.cue), which the
+		// other components read: a fork or a site directory adds the call of the
+		// package (docs/packages.md).
 		{name: "holos-api", priority: "optional", siteOnly: true},
 	],
 	[

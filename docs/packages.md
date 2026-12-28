@@ -1,0 +1,146 @@
+# Packages: a component as a signed module
+
+A package is a component that is not in the distro. It is a signed CUE module below
+`packages.holos.run`, such as the Holos API, `packages.holos.run/api`. You pin a
+version, and your render gets the module from its registry. The package names its own
+image, so your cluster needs no registry of its own.
+
+The packages have a commercial license, `LicenseRef-Holos-Commercial`. Each one has
+its text in the file `LICENSE`. The distro itself uses none of them, and its Apache
+License does not cover them.
+
+## Where the files go
+
+You add the same four kinds of file in both cases:
+
+| You have | Put the files in | Render with |
+| --- | --- | --- |
+| a fork alone | `holos/` of the fork | `holos/render.sh` |
+| a fork and a [site directory](sites.md) | `cue/` of the site directory | `cmd/render --site-dir` |
+
+Use one place and not both. With a site directory, everything of a package is there,
+and the fork stays as it is.
+
+| File | What it holds |
+| --- | --- |
+| `cue.mod/module.cue`, `cue.mod/holos.keys`, `cue.mod/holos.sum` | the version, the key that you trust, and the hashes of what was verified ([The CUE modules a site pins](sites.md#the-cue-modules-a-site-pins)) |
+| `components/<name>/` | the call of the package |
+| a file with `site: components` | the names of the components that you added |
+| the cluster and its pins | `<name>` in the cluster's `components`, and what turns it on |
+
+## Add the Holos API to a fork
+
+[`examples/holos-api/`](../examples/holos-api/) has the files of the first three rows.
+You need a cluster with the ingress Gateway and Keycloak, which every cluster of the
+distro has. It needs no Quay.
+
+1. Copy the files, from the root of your fork:
+
+   ```sh
+   cp -R examples/holos-api/holos/. holos/
+   ```
+
+   The copy replaces `holos/cue.mod/module.cue`. If your fork pins other modules
+   already, copy the other files only, and add this one to your own as
+   [Pin a module](sites.md#pin-a-module) says.
+
+2. In the entry of your cluster in `holos/clusters.cue`, add `"holos-api"` to the list
+   `components`.
+
+3. In `holos/pins/<cluster>.cue`, turn it on:
+
+   ```cue
+   holosAPI: {enabled: true, impersonation: true}
+   ```
+
+   With `impersonation`, the server writes a record as the person who asked, through
+   holos-authenticator. Without it, the server writes as itself.
+
+4. Verify the signature of the module, and render:
+
+   ```sh
+   holos/tools.sh
+   export PATH="$(holos/tools.sh bin):$PATH"
+   (cd holos && CUE_REGISTRY=packages.holos.run=quay.io/holos-run holos module check)
+   holos/render.sh
+   ```
+
+   The check must print `verified packages.holos.run/api@v0`. It also renders the
+   platform, into a temporary directory, to see that no two components make one
+   object.
+
+5. Commit the files and the render, and push. Argo CD then syncs the Application
+   `holos-api`. The API answers at `https://holos-api.<ingress domain>`.
+
+To see that it works:
+
+```sh
+curl -sS https://holos-api.<ingress domain>/healthz
+```
+
+## What you write, and what the distro knows
+
+The distro has one struct, `Packages` ([`holos/components/packages.cue`](../holos/components/packages.cue)),
+with what it knows of the cluster for each package: the names of the hosts, the
+Gateway, the issuer of the tokens, the groups, the user of Argo CD and the bundle of
+CAs. So a call is short:
+
+```cue
+if HolosAPI.enabled {
+	_api: api.#Component & {config: Packages.api}
+	holos: spec: tasks: _api.taskSet.spec.tasks
+}
+```
+
+Add only what the distro cannot know. A name that the package does not have stops the
+render with `field not allowed`, and so does a value of the wrong form.
+
+| `Packages` field | Package | What you add |
+| --- | --- | --- |
+| `api` | `packages.holos.run/api` | nothing |
+| `actors` | `packages.holos.run/actors` | `imagePrefixes`, the images that it may run |
+| `"static-sites"` | `packages.holos.run/static-sites` | `actors`, which is `platform` of the package `actors` |
+
+The last two are there on a cluster with [static sites](static-sites.md).
+
+## Use a copy of the image
+
+Each package takes the name of a repository of your own, for a cluster that cannot
+reach `ghcr.io` or must not. Copy the image by its digest, and name the repository
+in the component's directory:
+
+```cue
+_api: config: image: {
+	repository: "registry.example.com/holos-api"
+	pullSecret: "registry-example"
+}
+```
+
+The tag and the digest still come from the package, so the copy must be the same
+image. Leave `pullSecret` out for a repository that needs no login. The Secret is
+yours to make, in the namespace of the component. The distro makes no repository and
+no Secret for it, in the cluster's own Quay either.
+
+A copy of the modules is a value of `CUE_REGISTRY`
+([What a render checks](sites.md#what-a-render-checks)).
+
+## Raise a version
+
+```sh
+cd holos
+export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
+holos module outdated
+cue mod get packages.holos.run/api@<version>
+holos module check
+./render.sh
+```
+
+The check writes the new line of `holos.sum`. Read the diff of the render, and the
+file `CHANGELOG.md` of the package, and commit both files of `cue.mod/` with the
+render. A render refuses a module whose version or content is not in `holos.sum`.
+
+## Remove it
+
+Take the component out of the cluster's `components` and its pin, render and push.
+Argo CD deletes what the package made, but for the definitions of its kinds. Those
+stay, since every object of a kind goes with its definition.

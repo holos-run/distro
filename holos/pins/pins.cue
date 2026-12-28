@@ -578,33 +578,17 @@ import (
 		digest:  #Digest
 	}
 
-	// holosAPI is the Holos API server (components/holos-api.cue), from the
-	// private holos-run/holos-api. config is the commit whose config/, the
-	// api.holos.run CRDs, the writers' admission policy and the server's
-	// RBAC, the component vendors in vendor/<config>/ (vendor.sh there).
-	// enabled turns the component on: the cluster then names holos-api
-	// (clusters.cue), and needs version and digest, the image's tag and its
-	// index digest in the cluster's own Quay, holos-api/holos-api, which is
-	// private and which the pin's presence alone makes (HolosAPI.registry).
-	// So a pin with enabled false makes the organization to push the first
-	// image to, and nothing else. Optional, as only a cluster that runs it
-	// pins it.
+	// holosAPI is the Holos API server (components/holos-api.cue). enabled turns
+	// the component on: the cluster then names holos-api (clusters.cue). The
+	// version is not here: the module packages.holos.run/api that the CUE module
+	// pins names the image (docs/packages.md). Optional, as only a cluster that
+	// runs it pins it.
 	holosAPI?: {
-		config:   #Commit
-		enabled:  bool
-		version?: #Version
-		digest?:  #Digest
-		// staticSites is the static site server's image, tag and index
-		// digest, in the cluster's own Quay (HolosAPI.staticSites). Setting
-		// it installs what static sites need on the cluster, the
-		// sign-in gate among it, and the pinned holos-api must serve them.
-		staticSites?: #Image
-		// impersonation says the pinned image writes a request's records
-		// as the request's caller (--kubernetes-backend-url), through the
-		// authenticator's Backend of the Holos API
-		// (PlatformAuthenticator.holosAPI), which then renders, and that
-		// the vendored config's writers' policy admits such a write.
-		// False or unset writes them as the server's ServiceAccount.
+		enabled: bool
+		// impersonation says the server writes a request's records as the
+		// request's caller, through the authenticator's Backend of the Holos
+		// API (PlatformAuthenticator.holosAPI), which then renders. False or
+		// unset writes them as the server's ServiceAccount.
 		impersonation?: bool
 		// forms says the pinned image takes the record of a form of the
 		// console (--console-issuer) and changes a static site as the person

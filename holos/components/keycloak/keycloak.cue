@@ -357,7 +357,7 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// What the second Gateway serves of Keycloak (PublicNames.paths), and
 		// nothing else: not the sign-in page, the admin console, the admin
 		// API or the master realm. Client registration has a route of its
-		// own, to the Holos API (HolosAPI.registration).
+		// own, to the Holos API (Packages.api.routes.registration).
 		if PublicNames.open {
 			HTTPRoute: "\(KC.name)-public": {
 				metadata: namespace: Namespace
