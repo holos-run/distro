@@ -13,7 +13,8 @@ import (
 // file to its path under the site's cue/, and any other to its path in the
 // checkout's holos/. cue and holos name a file by its absolute path or by its
 // path from the module's root, the directory they run in, with or without a
-// leading ./.
+// leading ./. A file of a module that the site pins loses the path of CUE's cache,
+// so its path starts with the module's.
 type pathMap struct {
 	abs  []string        // old, new pairs for absolute paths, longest first
 	site map[string]bool // the site's files, relative to the module's root
@@ -29,15 +30,17 @@ func newPathMap(mod, holos string, s *site) *pathMap {
 	type pair struct{ old, new string }
 	var pairs []pair
 	for _, root := range roots {
-		for _, f := range s.files {
+		for _, f := range s.added() {
 			pairs = append(pairs, pair{filepath.Join(root, filepath.FromSlash(f)), filepath.Join(s.dir, filepath.FromSlash(f))})
 		}
-		pairs = append(pairs, pair{root, holos})
+		extract := filepath.Join(filepath.Dir(root), cacheDir, "mod", "extract") + string(filepath.Separator)
+		pairs = append(pairs, pair{root, holos}, pair{extract, ""})
 	}
-	for _, f := range s.files {
+	for _, f := range s.added() {
 		m.site[f] = true
 	}
 	sort.SliceStable(pairs, func(i, j int) bool { return len(pairs[i].old) > len(pairs[j].old) })
+	pairs = append(pairs, pair{filepath.Join("..", cacheDir, "mod", "extract") + string(filepath.Separator), ""})
 	for _, p := range pairs {
 		m.abs = append(m.abs, p.old, p.new)
 	}

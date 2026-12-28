@@ -64,7 +64,12 @@ func TestPromoteOwned(t *testing.T) {
 
 	// The site's files once it owns estuary: its render is the distro's with
 	// the site's values in place of the examples.
-	owned := map[string]string{"cue/site.cue": ownedCUE, "cue/pins/estuary.cue": ownedPins, "cue/pins/README.md": "The pins.\n"}
+	owned := map[string]string{"cue/site.cue": ownedCUE, "cue/pins/estuary.cue": ownedPins, "cue/pins/README.md": "The pins.\n",
+		// The CUE modules that the site pins, which promote has no use for.
+		"cue/cue.mod/module.cue": "module: \"example.com/holos\"\ndeps: \"packages.example.com/note@v0\": v: \"v0.1.0\"\n",
+		"cue/cue.mod/holos.sum":  "packages.example.com/note@v0 v0.1.0\n",
+		"cue/cue.mod/holos.keys": "packages.example.com/... key\n",
+	}
 	for _, p := range strings.Fields(f.git("ls-tree", "-r", "--name-only", "HEAD", "--", deployDir)) {
 		owned[strings.TrimPrefix(p, "holos/")] = f.git("show", "HEAD:"+p) + "\n"
 	}

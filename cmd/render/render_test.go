@@ -791,7 +791,7 @@ func TestReadSite(t *testing.T) {
 		{name: "replaces a file", dir: testSite(t, map[string]string{"clusters.cue": ""}), err: "the module has clusters.cue already"},
 		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},
-		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "not to its cue.mod/"},
+		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "of cue.mod/ a site has only"},
 		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "empty", dir: testSite(t, map[string]string{}), err: "no CUE file in its cue/"},
 		{name: "no CUE file", dir: testSite(t, map[string]string{"README.md": ""}), err: "no CUE file in its cue/"},
@@ -897,6 +897,8 @@ func TestPathMap(t *testing.T) {
 		{in: `    ./pins/laptop.cue:4:1`, want: `    /sites/laptop/cue/pins/laptop.cue:4:1`},
 		{in: `    /tmp/holos-render-1/holos/clusters.cue:115:2`, want: `    /src/distro/holos/clusters.cue:115:2`},
 		{in: `could not run: "/tmp/holos-render-1/holos/components/x"`, want: `could not run: "/src/distro/holos/components/x"`},
+		{in: `    ../cue-cache/mod/extract/packages.example.com/note@v0.1.0/note.cue:3:1`, want: `    packages.example.com/note@v0.1.0/note.cue:3:1`},
+		{in: `/tmp/holos-render-1/cue-cache/mod/extract/packages.example.com/note@v0.1.0 has h1:x`, want: `packages.example.com/note@v0.1.0 has h1:x`},
 		{in: `    ./mysite.cue:1:1`, want: `    ./mysite.cue:1:1`},
 	} {
 		if got := m.rewrite(filepath.FromSlash(tc.in)); got != filepath.FromSlash(tc.want) {

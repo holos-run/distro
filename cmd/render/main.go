@@ -33,6 +33,7 @@
 //
 //	<dir>/cue/*.cue          files of package holos, at the module's root
 //	<dir>/cue/pins/<c>.cue   a file of package pins, the pins of cluster <c>
+//	<dir>/cue/cue.mod/<file> module.cue, holos.sum and holos.keys, the CUE modules the site pins
 //	<dir>/cue/<d>/.../<file> any other file, in the module's directory <d>
 //
 // Every regular file under cue/ is taken, at any depth, at the same path below
@@ -64,10 +65,19 @@
 // render of its own components, which promote checks every file of them
 // against (cmd/promote, A site's own components). A file adds to the module
 // and never replaces one of its files: a site file whose path the module
-// already has is refused, and so is anything under deploy/ or cue.mod/. A site
+// already has is refused, and so is anything under deploy/. A site
 // with no CUE file is refused. A site directory in the git checkout, or whose
 // cue/ is, links resolved, is refused: a site's values are never in a
 // checkout.
+//
+// A site that pins CUE modules has three files in cue/cue.mod/, all or none, and
+// anything else there is refused: module.cue, which takes the place of the
+// module's own and differs from it only in deps, holos.keys and holos.sum. Such
+// a render first runs holos module check on them, in the registry that
+// CUE_REGISTRY names, or packages.holos.run=quay.io/holos-run without it, and
+// refuses a holos.sum that is not what the check writes. CUE's cache is a new one
+// in the temporary directory, and holos compares each module that it renders with
+// holos.sum (modules.go; docs/sites.md, The CUE modules a site pins).
 //
 // A site lists the clusters whose values it sets, in a file of package
 // holos, as a list of names:
@@ -150,7 +160,7 @@
 // directory must be in a git checkout, held to the same rules, with its
 // cue/ for --holos. Neither may be a shallow clone, whose commit count is not
 // known (the tag, below). The render needs the tools, as above, and no
-// network but the push.
+// network but the push and the registry of the modules a site pins.
 //
 //  1. The tools check and vet.sh, as above.
 //  2. Pass one: holos render platform --selector cluster=<cluster> into a

@@ -265,7 +265,7 @@ type siteModule struct {
 	clusters []string // the clusters the site sets the values of
 }
 
-func (m *siteModule) close() error { return os.RemoveAll(m.tmp) }
+func (m *siteModule) close() error { return removeAll(m.tmp) }
 
 // renderSite renders the clusters the site in siteDir lists, with its files,
 // in a temporary copy of the module, into out, and checks that no
@@ -299,7 +299,8 @@ func (r *renderer) renderSite(ctx context.Context, siteDir, out string) error {
 }
 
 // prepareSite copies the module and the site's files to a temporary
-// directory, vets it, and reads the site's clusters.
+// directory, verifies the modules that the site pins, if it pins any, vets the
+// copy, and reads the site's clusters.
 func (r *renderer) prepareSite(ctx context.Context, s *site) (_ *siteModule, err error) {
 	tmp, err := os.MkdirTemp("", "holos-render-")
 	if err != nil {
@@ -318,6 +319,11 @@ func (r *renderer) prepareSite(ctx context.Context, s *site) (_ *siteModule, err
 		return nil, err
 	}
 	m.paths = newPathMap(m.dir, r.holos, s)
+	if len(s.modules) > 0 {
+		if err := r.useModules(ctx, s, m); err != nil {
+			return nil, err
+		}
+	}
 	if err := r.vet(ctx, m.dir, m.paths); err != nil {
 		return nil, err
 	}

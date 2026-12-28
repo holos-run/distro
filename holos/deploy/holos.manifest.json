@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "514cd3ff18ecd97d4189a057be4c9ec363a68acee74f54e503f068b3b46d15f6",
+  "tree": "23c46f8b755de0a968eff371f2f33c88d3d7c304eb3e24adc05bb48ce9ead7b7",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -7782,7 +7782,7 @@
     {
       "path": "clusters/estuary/components/render-worker/ciliumnetworkpolicy-render-worker-render-egress.yaml",
       "digest": {
-        "sha256": "71b0c09d8ce5288cabb304e0d7bd8d63ee3cc107049f2868de15aeb41e989cc3"
+        "sha256": "a4da984e1c37cd0915d4200b06e9635461057123f2be546a1043513bc06b13ea"
       },
       "component": "estuary:render-worker",
       "task": "estuary:render-worker:slice"
