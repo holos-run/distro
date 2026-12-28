@@ -1,6 +1,9 @@
 package holos
 
-import "strings"
+import (
+	"list"
+	"strings"
+)
 
 // Packages are the values that the platform gives each package it knows how to
 // call, by the package's name: a signed CUE module below packages.holos.run
@@ -170,7 +173,7 @@ Packages: {
 				// static-sites says which images actors may run. Without it this does,
 				// since actors takes no empty list, and the sites that are there
 				// keep their image.
-				if HolosAPI.staticSites.installed && !packages["static-sites"].enabled {
+				if packages.actors.enabled && !packages["static-sites"].enabled {
 					actors: config: imagePrefixes: *["ghcr.io/holos-run/static-site-server:"] | [...string]
 				}
 			}
@@ -182,12 +185,18 @@ Packages: {
 // that takes the TaskSet of the package, and enabled is whether the cluster has the
 // package. A default of true is one that a site can turn off in its call of the
 // metapackage. The Holos API is on wherever there is a call, and the cluster's pin
-// turns it off.
+// turns it off. The others are on where the cluster has static sites and names the
+// component: one with a server of its own (siteServer, clusters.cue) can name neither.
+// This reads the names themselves, since Takes reads what is on.
 _MetaPackages: {
 	let Sites = HolosAPI.staticSites.installed
-	api:            {component: "holos-api", enabled: true}
-	actors:         {component: "actors", enabled: *Sites | false}
-	"static-sites": {component: "static-sites", enabled: *Sites | false}
+	api: {component: "holos-api", enabled: true}
+	for Package in ["actors", "static-sites"] {
+		(Package): {
+			component: Package
+			enabled:   *(Sites && list.Contains(Cluster.components, Package)) | false
+		}
+	}
 }
 
 // _Artifacts is the call of the metapackage, which a site adds (docs/packages.md). The
