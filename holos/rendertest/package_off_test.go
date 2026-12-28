@@ -12,8 +12,9 @@ import (
 // metaPackageExample is a copy of the module in which the example cluster takes the
 // Holos API, actors and static sites from one call of the metapackage, as
 // docs/packages.md and docs/static-sites.md say it. packages is CUE for the field
-// packages of the call, or empty.
-func metaPackageExample(t *testing.T, packages string) string {
+// packages of the call, or empty. With ownServer the cluster serves static sites with a
+// program of its own: it names neither actors nor static-sites, and offers no capability.
+func metaPackageExample(t *testing.T, packages string, ownServer bool) string {
 	t.Helper()
 	files := map[string]string{
 		filepath.Join("cue.mod", "module.cue"): `module: "go.holos.run/distro/holos"
@@ -58,6 +59,23 @@ if Takes["static-sites"] {
 }
 `,
 	}
+	names := "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n"
+	if ownServer {
+		names = "\t\t\"holos-api\",\n"
+		files["metapackage-test.cue"] = `package holos
+
+site: components: ["holos-api"]
+site: registry: actors: {priority: "optional", after: "holos-api"}
+site: registry: "static-sites": {priority: "optional", after: "actors"}
+
+clusters: ` + exampleCluster + `: providers: holosAPI: siteServer: {
+	namespace:      "pages"
+	serviceAccount: "pages-server"
+	service:        "pages-gate"
+	actorHosts: ["page-*"]
+}
+`
+	}
 	for component, pkg := range map[string]string{"holos-api": "api", "actors": "actors", "static-sites": "static-sites"} {
 		dir := filepath.Join("components", component)
 		files[filepath.Join(dir, "typemeta.yaml")] = "apiVersion: v1beta1\nkind: TaskSet\n"
@@ -65,7 +83,7 @@ if Takes["static-sites"] {
 		files[filepath.Join(dir, "component.cue")] = "package holos\n\nif Takes[\"" + component + "\"] {\n\tholos: spec: tasks: _Artifacts.taskSets.\"" + pkg + "\".spec.tasks\n}\n"
 	}
 	for name, edit := range map[string][2]string{
-		"clusters.cue": {"\nclusters: " + exampleCluster + ": {\n\tsite: sites.coast\n\tcomponents: [\n", "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n"},
+		"clusters.cue": {"\nclusters: " + exampleCluster + ": {\n\tsite: sites.coast\n\tcomponents: [\n", names},
 		filepath.Join("pins", exampleCluster+".cue"): {"\npins: " + exampleCluster + ": {\n", "\tholosAPI: enabled: true\n"},
 	} {
 		data, err := os.ReadFile(filepath.Join("..", name))
@@ -106,7 +124,7 @@ func TestPackageOff(t *testing.T) {
 	// render is every object of the components that name the package, by key.
 	render := func(t *testing.T, packages string) map[string]string {
 		t.Helper()
-		dir, out := metaPackageExample(t, packages), t.TempDir()
+		dir, out := metaPackageExample(t, packages, false), t.TempDir()
 		for _, name := range []string{"holos-api", "actors", "static-sites", "kro", "argocd-apps"} {
 			if o, err := component(dir, name, out); err != nil {
 				t.Fatalf("holos render component %s: %v:\n%s", name, err, o)
@@ -151,8 +169,18 @@ func TestPackageOff(t *testing.T) {
 		}
 	})
 
+	// A cluster with a server of its own takes only the Holos API from the call.
+	t.Run("own server", func(t *testing.T) {
+		dir, out := metaPackageExample(t, "", true), t.TempDir()
+		for _, name := range []string{"holos-api", "kro", "argocd-apps"} {
+			if o, err := component(dir, name, out); err != nil {
+				t.Errorf("holos render component %s: %v:\n%s", name, err, o)
+			}
+		}
+	})
+
 	t.Run("actors alone", func(t *testing.T) {
-		out, err := component(metaPackageExample(t, "actors: enabled: false"), "static-sites", t.TempDir())
+		out, err := component(metaPackageExample(t, "actors: enabled: false", false), "static-sites", t.TempDir())
 		// The packages artifacts and static-sites both refuse it, each in its words.
 		if err == nil || !regexp.MustCompile(`static-sites needs (actors|the package packages\.holos\.run/actors)`).MatchString(out) {
 			t.Errorf("the render with actors off and static-sites on: %v, want a refusal:\n%s", err, out)
