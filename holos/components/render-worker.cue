@@ -293,12 +293,19 @@ RenderWorker: {
 	// API, ghcr.io and the attestation store verify-pins reads and the
 	// Sigstore TUF roots gh verifies with; for a render, Go's module proxy,
 	// the Cloud Storage host it redirects some module zips to, and the
-	// checksum database. Temporal's frontend, the ingress gateway, and
+	// checksum database. With a site, a render also reaches Quay.io, for the
+	// CUE modules the site pins (moduleNames). Temporal's frontend, the ingress gateway, and
 	// the Kubernetes API are reached by identity, not by name. With a site,
 	// both reach GitHub on 22 too, for git over ssh with the deploy key:
 	// sshNames.
 	egress: {
 		sshNames: [if len(renderSites) > 0 {"github.com"}]
+		// moduleNames are Quay.io, where cmd/render gets the CUE modules that
+		// a site pins (docs/sites.md, The CUE modules a site pins), and the
+		// hosts it redirects a download to, cdn01 to cdn06, any of which it
+		// may choose. Nothing trusts what they serve: cmd/render checks each
+		// module's signature first.
+		moduleNames: [if len(renderSites) > 0 for H in ["", "cdn01.", "cdn02.", "cdn03.", "cdn04.", "cdn05.", "cdn06."] {"\(H)quay.io"}]
 		let Quays = [for T in targets {registries[T]}]
 		promote: list.Concat([Quays, [
 			"github.com",
@@ -314,7 +321,7 @@ RenderWorker: {
 			"proxy.golang.org",
 			"storage.googleapis.com",
 			"sum.golang.org",
-		]])
+		], moduleNames])
 	}
 }
 

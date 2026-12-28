@@ -288,7 +288,13 @@ would still have kept a workspace between renders.
   connection to the gateway's load balancer address from inside the cluster
   to the gateway's pods, which a rule on a name does not match
   (`promotion-registry.md`, Reaching shipyard's own Quay, names the gap
-  this leaves). `storage.googleapis.com` serves every
+  this leaves). With a site, a render Job also reaches `quay.io` and the hosts
+  it sends a download on to, `cdn01.quay.io` to `cdn06.quay.io`, for the CUE
+  modules that a site pins ([The CUE modules a site
+  pins](sites.md#the-cue-modules-a-site-pins)). Quay.io itself, and not a mirror
+  of our own, since `cmd/render` verifies the signature of each module: a mirror
+  would add a copy to keep and no safety. When Quay.io is down, a cluster of a
+  site with pins is not rendered, and keeps what it runs. `storage.googleapis.com` serves every
   Cloud Storage bucket, so it widens what a render could fetch, and a lying
   render could send data out through a signed upload URL. A render holds no
   credential worth sending: the candidates robot can only push candidates,
@@ -645,12 +651,36 @@ names the error. The render Job's pod log has the rest while the Job lasts:
 `kubectl -n seabank-render logs job/<name>`. For a tool bump, publish the image with the new tools and
 move `pins.renderWorker` first.
 
+### A module that a site pins is refused
+
+A render Job that stops at `holos module check` names the problem in its error,
+such as `packages.example.com/note@v0.2.0: no signature`. Nothing was rendered,
+and the cluster keeps what it runs.
+
+| The error says | What to do |
+| --- | --- |
+| `holos.sum is not what holos module check writes` | The site changed a version and not `holos.sum`. Run `holos module check` in the site's `cue/`, render again and commit both. |
+| `the registry has the digest ...`, or `the content ...` | The module changed under the same version. Do not write `holos.sum` again: ask who releases the module first. |
+| `no signature`, `does not trust` | The release is not signed, or by a key that the site's `holos.keys` does not have. |
+| `two major versions` | Two pins, or a pin and what a module asks for, are of one package. Keep one. |
+| `could not get it` | The registry did not answer. The workflow tries three times. Then start it by hand. |
+
 ## Upgrading the worker
 
 Bump `images/render-worker/VERSION`, merge, dispatch Publish images with
 `render_worker_version`, and set `pins.renderWorker` in
 `cue/pins/shipyard.cue` of the garage's site directory to the version and the
-digest the run's summary lists. That merge deploys the new worker. A workflow that runs during the rollout replays on the new worker; a
+digest the run's summary lists. That merge deploys the new worker.
+
+A new version of a tool in `holos/tools.sh` goes in this order, since an image
+renders only the distro commits with its own tools: merge the tool's change here,
+publish the image from that merge, pin the image in the site with the distro
+commit as it was, wait until the new worker runs, and then move the site's
+`distro.commit`. Between the last two steps a render of the older distro commit
+fails, and each cluster keeps what it runs. 0.7.0 is the first image with a `holos`
+that has `holos module check`, which a site that pins modules needs.
+
+A workflow that runs during the rollout replays on the new worker; a
 change to the workflow's code that is not deterministic for a run in flight
 needs the run to finish first.
 

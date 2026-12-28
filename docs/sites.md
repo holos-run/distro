@@ -21,6 +21,7 @@ A site directory is laid out as the garage's is:
 ```
 <site directory>/
   cue/                         CUE files, and what they embed, which cmd/render adds to holos/
+    cue.mod/                   the CUE modules the site pins, if any: module.cue, holos.sum, holos.keys
     site.cue                   site: clusters: [...], and the site's values
     <cluster>.cue              a cluster's own values
     pins/<cluster>.cue         the pins of a cluster the module does not have
@@ -44,7 +45,9 @@ A site directory is laid out as the garage's is:
   stops the render and is named, so no file is missing from a render without
   a word. A site's file adds to the module and never replaces one of its
   files: a path the module already has is refused, and so is anything under
-  `deploy/` or `cue.mod/` (`cmd/render/main.go`, A site directory).
+  `deploy/` (`cmd/render/main.go`, A site directory). The one exception is
+  `cue.mod/`, which holds three files and nothing else ([The CUE modules a site
+  pins](#the-cue-modules-a-site-pins)).
 - **`site: clusters`** names the clusters whose values the site sets, in a
   file of package holos. Each must be a cluster of the platform, defined in
   the module or in the site's own files, and a site that names none is
@@ -268,6 +271,91 @@ change, revert it on the distro's `main` and pin the revert.
 
 `cmd/render --site-dir` itself does not read the pin: it renders with the
 checkout it runs in, so that a draft can be rendered with a branch.
+
+## The CUE modules a site pins
+
+A site can take a package, such as the Holos API, as a signed CUE module. It
+pins the version, and nothing of the package goes into Git. Three files in the
+site's `cue/cue.mod/` say which modules it takes:
+
+| File | What it holds | Who writes it |
+| --- | --- | --- |
+| `module.cue` | the module file of `holos/`, with the site's `deps` added | `cue mod get` |
+| `holos.keys` | the public key that the site trusts for each module path | you, once for each key |
+| `holos.sum` | the digest and the content hash of each module | `holos module check` |
+
+A site has all three or none. `cmd/render` refuses any other file below the
+site's `cue.mod/`, such as `local-module.cue` or a copy in `pkg/`, since nothing
+checks those.
+
+### Pin a module
+
+Do this with the tools of the distro commit that the site pins, which
+`holos/tools.sh` installs in `.tools/bin`. This example takes
+`packages.holos.run/api`, whose public key is in the file `<public key>`:
+
+```sh
+cd <site directory>/cue
+mkdir -p cue.mod
+cp <fork checkout>/holos/cue.mod/module.cue cue.mod/
+echo "packages.holos.run/api $(grep -v -e '---' <public key> | tr -d '\n')" >> cue.mod/holos.keys
+export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
+cue mod get packages.holos.run/api@v0.1.0
+holos module check
+```
+
+A key's line holds the base64 lines of its PEM file, joined into one. A path that
+ends in `/...` covers every module below it, and the longest path wins.
+
+Then import the package in the site's CUE, render, and commit `cue.mod/` with the
+rest. Don't run `cue mod tidy` in the site's `cue/`. It holds only a part of the
+module, so tidy doesn't see every import.
+
+`module.cue` takes the place of the one in `holos/`. It may differ from that one
+only in `deps`, and has each dep that `holos/` has, at the same version.
+`cmd/render` refuses it otherwise. So after a distro change of
+`holos/cue.mod/module.cue`, make the same change in the site.
+
+### Raise a version
+
+```sh
+cd <site directory>/cue
+export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
+holos module outdated
+cue mod get packages.holos.run/api@v0.2.0
+holos module check
+```
+
+Then render again. The pull request shows the new version in `module.cue`, the new
+digest and hash in `holos.sum`, and, for a site that commits its render, each
+object that changes.
+
+### What a render checks
+
+For a site with pins, `cmd/render` does this before it loads any CUE of the site
+(`cmd/render/modules.go`):
+
+1. It gives CUE a new, empty cache in its temporary directory. So it never reads a
+   module from the cache of the user.
+2. It runs `holos module check`, which gets each module from the registry and
+   verifies its signature. An unsigned module, a signature for another version, a
+   module whose content is not what `holos.sum` says, and two major versions of
+   one package each stop the render.
+3. It compares `holos.sum` with what the check writes. A file that is not current
+   stops the render, so a new version without its new line never renders.
+
+`cue vet` then loads every package, which fills the cache, and the render runs with
+the registry off (`CUE_REGISTRY=none`). `holos` compares the content of each module
+that it renders with `holos.sum` again. A site with no pins has none of these
+steps.
+
+A render of such a site needs the registry: `quay.io`, which sends each download on
+to `cdn01.quay.io` to `cdn06.quay.io`. Set `CUE_REGISTRY` to use a mirror instead,
+such as one that `cue mod mirror` made. A mirror needs the signatures too, which
+are OCI 1.1 referrers. It needs no trust, since the check verifies what it serves.
+
+`promote` needs no module and no registry. It renders nothing, and compares a
+render with the one that Git holds.
 
 ## A site's own component
 

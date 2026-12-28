@@ -390,3 +390,15 @@ func TestPromoteCancelledLeavesQueue(t *testing.T) {
 		t.Fatalf("the next promote got %+v, %v", r, err)
 	}
 }
+
+func TestSummarizeGoRun(t *testing.T) {
+	for _, tc := range []struct{ out, want string }{
+		{"render: vetting\nrender: no signature\nexit status 1\n", "render: no signature"},
+		{"exit status 1\n", "exit status 1"},
+		{"", ""},
+	} {
+		if got := summarize(tc.out); got != tc.want {
+			t.Errorf("summarize(%q) = %q, want %q", tc.out, got, tc.want)
+		}
+	}
+}

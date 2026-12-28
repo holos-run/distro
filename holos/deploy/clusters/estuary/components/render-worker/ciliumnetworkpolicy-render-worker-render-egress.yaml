@@ -26,6 +26,13 @@ spec:
             - matchName: proxy.golang.org
             - matchName: storage.googleapis.com
             - matchName: sum.golang.org
+            - matchName: quay.io
+            - matchName: cdn01.quay.io
+            - matchName: cdn02.quay.io
+            - matchName: cdn03.quay.io
+            - matchName: cdn04.quay.io
+            - matchName: cdn05.quay.io
+            - matchName: cdn06.quay.io
           toPorts:
             - ports:
                 - port: "443"

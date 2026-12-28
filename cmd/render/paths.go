@@ -29,12 +29,12 @@ func newPathMap(mod, holos string, s *site) *pathMap {
 	type pair struct{ old, new string }
 	var pairs []pair
 	for _, root := range roots {
-		for _, f := range s.files {
+		for _, f := range s.added() {
 			pairs = append(pairs, pair{filepath.Join(root, filepath.FromSlash(f)), filepath.Join(s.dir, filepath.FromSlash(f))})
 		}
 		pairs = append(pairs, pair{root, holos})
 	}
-	for _, f := range s.files {
+	for _, f := range s.added() {
 		m.site[f] = true
 	}
 	sort.SliceStable(pairs, func(i, j int) bool { return len(pairs[i].old) > len(pairs[j].old) })

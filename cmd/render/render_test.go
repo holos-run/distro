@@ -791,7 +791,7 @@ func TestReadSite(t *testing.T) {
 		{name: "replaces a file", dir: testSite(t, map[string]string{"clusters.cue": ""}), err: "the module has clusters.cue already"},
 		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},
-		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "not to its cue.mod/"},
+		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "of cue.mod/ a site has only"},
 		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/estuary.cue": ""}), err: "the module has pins/estuary.cue already"},
 		{name: "empty", dir: testSite(t, map[string]string{}), err: "no CUE file in its cue/"},
 		{name: "no CUE file", dir: testSite(t, map[string]string{"README.md": ""}), err: "no CUE file in its cue/"},

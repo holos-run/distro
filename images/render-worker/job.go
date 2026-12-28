@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -375,10 +376,17 @@ func (k *kubeJobs) render(ctx context.Context, req Request, site string, beat fu
 // maxSummary bounds what of a failure goes into the workflow's history.
 const maxSummary = 512
 
+// goRunExit is the line that go run adds after the error of the program it ran.
+var goRunExit = regexp.MustCompile(`^exit status \d+$`)
+
 // summarize is the last line of out that is not empty, cut to maxSummary
-// bytes: a program's final error, not the files it was rendering.
+// bytes: a program's final error, not the files it was rendering. The line that
+// go run adds is not that error, unless it is all there is.
 func summarize(out string) string {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if n := len(lines); n > 1 && goRunExit.MatchString(lines[n-1]) {
+		lines = strings.Split(strings.TrimSpace(strings.Join(lines[:n-1], "\n")), "\n")
+	}
 	last := strings.TrimSpace(lines[len(lines)-1])
 	if len(last) > maxSummary {
 		last = last[:maxSummary] + "..."

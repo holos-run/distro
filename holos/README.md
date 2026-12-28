@@ -6,7 +6,7 @@ token, are in the [glossary](../docs/glossary.md).
 This directory is the distro's platform, Bank of the Salish Sea: CUE that
 renders every component's Kubernetes manifests into `deploy/`, as a v1beta1
 platform of the holos tool, as released in holos v0.108.0 and rendered with
-the v0.108.1 that `tools.sh` pins. Every one of its components is a
+the v0.109.0 that `tools.sh` pins. Every one of its components is a
 v1beta1 TaskSet, as the `typemeta.yaml` in each component's directory says.
 Bank of the Salish Sea is the brand,
 `Brand` in `brand.cue`, which every name the distribution chooses for
@@ -9827,7 +9827,7 @@ then `git checkout --ours deploy/holos.manifest.json
 deploy/holos.manifest.json.sha256` and `./render.sh`, then the same with
 `--theirs` and `./render.sh` again, then `git add deploy/` and finish the
 merge. holos's
-[upgrade guide](https://github.com/holos-run/holos/blob/v0.108.1/doc/hugo/v1beta1/upgrade.md),
+[upgrade guide](https://github.com/holos-run/holos/blob/v0.109.0/doc/hugo/v1beta1/upgrade.md),
 Merge conflicts, says the same.
 
 Then check the render against ADR 0003's Service contract, as CI's Render

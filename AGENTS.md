@@ -52,9 +52,12 @@ since late 2024 and early 2025, which is also the maintainer's statement.
 ### The `holos` CLI release the distro pins
 
 The first thing a render installs is the `holos` CLI. The distro pins its
-v0.108.1 release, published on 2026-12-06
-(`gh release view v0.108.1 -R holos-run/holos`): `HOLOS_VERSION` in
-`holos/tools.sh`, with its SHA-256 for each platform. It adds a short error
+v0.109.0 release, published on 2026-12-28
+(`gh release view v0.109.0 -R holos-run/holos`): `HOLOS_VERSION` in
+`holos/tools.sh`, with its SHA-256 for each platform. It adds
+`holos module check`, which verifies the signed CUE modules that a site pins
+(`docs/sites.md`, The CUE modules a site pins). v0.108.1, published on
+2026-12-06, added a short error
 for a platform whose `typemeta.yaml` says v1alpha6 over a keyed
 `spec.components`, in place of a 97 KB decode error. v0.108.0, published on
 2026-12-05, released the v1beta1 platform the distro renders as; v0.107.0,
@@ -62,7 +65,7 @@ published the same day, made the platform a v1beta1 platform; v0.106.0,
 published on 2025-11-24, rendered the distro until then.
 
 The platform is a v1beta1 platform, as released in v0.108.0 and rendered
-by v0.108.1 (`holos/platform/typemeta.yaml`; `holos/README.md`, second
+by v0.109.0 (`holos/platform/typemeta.yaml`; `holos/README.md`, second
 paragraph): it renders in one `holos` process, as one graph of tasks, and
 records the files it wrote in `holos/deploy/holos.manifest.json`, so the
 next render prunes a file the CUE no longer renders. Every one of its

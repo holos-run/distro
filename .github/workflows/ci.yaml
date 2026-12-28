@@ -627,12 +627,16 @@ jobs:
       # directory an adopter copies, and checks that its render fails the
       # example check on the site's own values alone, each of which reaches
       # the render, so the example stays in step with the public CUE.
+      #
+      # TestSiteModules renders a site that pins a signed CUE module, from a
+      # registry of its own on the runner, and TestSiteModulesRefused checks
+      # each reason to refuse one.
       # A render takes up to about 2 GiB, and each test here runs several
       # programs, so two run at a time, not four, on a runner of 16 GiB.
       - name: site render
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -parallel 2 -run 'TestSiteRender|TestExampleSite' ./cmd/render
+        run: go test -count=1 -v -parallel 2 -run 'TestSiteRender|TestExampleSite|TestSiteModules' ./cmd/render
 
   artifact-render:
     name: Artifact render

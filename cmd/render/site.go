@@ -30,7 +30,14 @@ type site struct {
 	// cue/components/<name>/ whose components/<name> the module does not
 	// have.
 	components []string
+	// modules are the files that pin CUE modules, all of moduleFiles or none.
+	// module.cue takes the place of the module's own.
+	modules []string
 }
+
+// added is every file that the site adds to the module, or puts in the place of
+// one of its files.
+func (s *site) added() []string { return slices.Concat(s.files, s.modules) }
 
 // siteComponent is the name of the site's own component that rel, a path
 // under the site's cue/, is in, or empty: rel is components/<name>/..., and
@@ -56,7 +63,8 @@ func siteComponent(rel, holos string) string {
 // a directory cue/components/<name>/ the module does not have, is taken whole.
 // It refuses a site directory in the checkout whose root is top, a file that is
 // not regular, such as a link, a file that would replace a file of the module
-// in holos, and anything under deploy/ or cue.mod/.
+// in holos, and anything under deploy/. Of cue.mod/ it takes moduleFiles, which
+// it lists in modules, and refuses anything else.
 func readSite(dir, holos, top string) (*site, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -87,8 +95,18 @@ func readSite(dir, holos, top string) (*site, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		top, _, _ := strings.Cut(rel, "/")
-		if top == "deploy" || top == "cue.mod" {
+		if top == "deploy" {
 			return fmt.Errorf("site file %s: a site adds files to the module, not to its %s/", path, top)
+		}
+		if top == "cue.mod" && rel != top {
+			if !slices.Contains(moduleFiles, rel) {
+				return fmt.Errorf("site file %s: of cue.mod/ a site has only %s", path, strings.Join(moduleFiles, ", "))
+			}
+			if !d.Type().IsRegular() {
+				return fmt.Errorf("site file %s: not a regular file", path)
+			}
+			s.modules = append(s.modules, rel)
+			return nil
 		}
 		if d.IsDir() {
 			return nil
@@ -115,6 +133,9 @@ func readSite(dir, holos, top string) (*site, error) {
 	}
 	if !slices.ContainsFunc(s.files, func(f string) bool { return filepath.Ext(f) == ".cue" }) {
 		return nil, fmt.Errorf("site directory %s: no CUE file in its %s/", dir, siteCUE)
+	}
+	if err := checkModuleFiles(cue, s.modules); err != nil {
+		return nil, err
 	}
 	sort.Strings(s.files)
 	sort.Strings(s.readmes)
@@ -162,7 +183,8 @@ func checkSiteComponents(listed []string, registered map[string]string, own []st
 }
 
 // module makes dir a copy of the module in holos, every directory and regular
-// file of it but deploy/, with the site's files added. Nothing in dir is a
+// file of it but deploy/, with the site's files added, and its module file in
+// place of the module's when it pins modules. Nothing in dir is a
 // link into holos, so nothing a render writes there, such as a chart holos
 // pulls into a component's vendor/ for a version a site pins, reaches the
 // checkout. A relative link within the module is copied as the same link,
@@ -192,6 +214,8 @@ func (s *site) module(holos, dir string) error {
 				return fmt.Errorf("%s: a link out of the module or by an absolute path, which a write in its copy could follow into the checkout", path)
 			}
 			return os.Symlink(target, dst)
+		case slices.Contains(s.modules, filepath.ToSlash(rel)):
+			return nil // the site's own comes below
 		case d.Type().IsRegular():
 			return copyFile(path, dst)
 		}
@@ -200,7 +224,7 @@ func (s *site) module(holos, dir string) error {
 	if err != nil {
 		return err
 	}
-	for _, f := range s.files {
+	for _, f := range s.added() {
 		dst := filepath.Join(dir, filepath.FromSlash(f))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
