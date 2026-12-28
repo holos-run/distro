@@ -44,11 +44,8 @@ distro has. It needs no Quay.
    already, copy the other files only, and add this one to your own as
    [Pin a module](sites.md#pin-a-module) says.
 
-2. In the entry of your cluster in `holos/clusters.cue`, add the component:
-
-   ```cue
-   components: ["holos-api"]
-   ```
+2. In the entry of your cluster in `holos/clusters.cue`, add `"holos-api"` to the list
+   `components`.
 
 3. In `holos/pins/<cluster>.cue`, turn it on:
 
@@ -62,6 +59,7 @@ distro has. It needs no Quay.
 4. Verify the signature of the module, and render:
 
    ```sh
+   holos/tools.sh
    export PATH="$(holos/tools.sh bin):$PATH"
    (cd holos && CUE_REGISTRY=packages.holos.run=quay.io/holos-run holos module check)
    holos/render.sh
