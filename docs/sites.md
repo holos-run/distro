@@ -274,8 +274,8 @@ checkout it runs in, so that a draft can be rendered with a branch.
 
 ## The CUE modules a site pins
 
-A site can take a package, such as the Holos API, as a signed CUE module. It
-pins the version, and nothing of the package goes into Git. Three files in the
+A site can take a [package](packages.md), such as the Holos API, as a signed CUE
+module. It pins the version, and nothing of the package goes into Git. Three files in the
 site's `cue/cue.mod/` say which modules it takes:
 
 | File | What it holds | Who writes it |
@@ -365,7 +365,9 @@ render with the one that Git holds.
 
 A component may be private to a site: its CUE, and the files it vendors,
 are in the site directory, and neither its source nor its render is in the
-fork. The garage's holos-api is one. The module keeps what its other
+fork. The garage's call of the package of the Holos API, `holos-api`, is one. A
+fork with no site directory adds such a component to its own `holos/`
+([Packages](packages.md)). The module keeps what its other
 components read of it and nothing more:
 
 - **Its registry entry**, unless the site keeps that too ([A component the fork
@@ -504,35 +506,11 @@ a `siteOnly` entry on any other.
 
 ### A site's own server of static sites
 
-holos-api serves the [static sites](static-sites.md) of a cluster that pins
-`holosAPI.staticSites`. A site directory can bring a program of its own in its
-place, and a kind of its own to publish with. The cluster then pins no
-`holosAPI.staticSites` and says who the program is
-([`holos/clusters.cue`](../holos/clusters.cue)):
-
-```cue
-providers: holosAPI: siteServer: {
-	namespace:      "pages"
-	serviceAccount: "pages"
-	service:        "pages-gate"
-	actorHosts: ["page-*"]
-}
-```
-
-The module then makes for that program what it makes for holos-api: the zone
-`*.<project>.sites.<domain>` of each project with its listener and its
-certificate, the route to `service` in `namespace`, the sign-in host, the
-right to edit each project's atespace, a place on the list of Substrate's
-router, and the listener of the upload name in `namespace`
-([public-names.md](public-names.md)). The shim lets nobody reach an actor whose
-name `actorHosts` has. The site directory holds the rest:
-
-- the component that installs the program, with its Keycloak client and a DENY
-  rule for `actorHosts` on the shim's Gateway;
-- the kind, KRO's leave to make it (`KRO: teamCRDs`), and to write what each of
-  its objects becomes (`KRO: teamChildren`, [`holos/components/kro.cue`](../holos/components/kro.cue));
-- the entry `static-sites` of `providers.holosAPI.capabilities`, with its
-  instructions and its resources, since the Holos API does not know the kind.
+The distro has no program that serves [static sites](static-sites.md). A site
+directory, or a fork, brings one as a component of its own, and says who it is in
+`providers: holosAPI: siteServer` ([`holos/clusters.cue`](../holos/clusters.cue)).
+[Static sites](static-sites.md#turn-them-on) has the steps, and what the distro makes
+for the program.
 
 ## A cluster the site owns
 

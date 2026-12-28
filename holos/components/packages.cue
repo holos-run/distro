@@ -1,0 +1,152 @@
+package holos
+
+import "strings"
+
+// Packages are the values that the platform gives each package it knows how to
+// call, by the package's name: a signed CUE module below packages.holos.run
+// (docs/packages.md). The module imports none of them. A component that does passes
+// its values on, and adds what only a site can say:
+//
+//	_api: api.#Component & {config: Packages.api}
+//	holos: spec: tasks: _api.taskSet.spec.tasks
+//
+// Each is there on a cluster that can use it alone, so a component asks first
+// whether the cluster takes it. The package checks every name and value here.
+Packages: {
+	// The fields that are the same in more than one package.
+	let Name = OutputDir
+	let Trust = {
+		configMap: PrivateCA.bundle
+		key:       PrivateCA.bundleKey
+	}
+	let Realm = {
+		namespace: PlatformController.instance.namespace
+		instance:  PlatformController.instance.name
+	}
+
+	if HolosAPI.enabled {
+		api: {
+			name:      Name
+			clusterID: Cluster.name
+			url:       HolosAPI.url
+			owners:    Keycloak.groups.owners.path
+			// A person has the name that the API server gives them through
+			// holos-authenticator, so a RoleBinding matches.
+			oidc: {
+				issuer:         Keycloak.issuer
+				usernameClaim:  PlatformAuthenticator.usernameClaim
+				usernamePrefix: PlatformAuthenticator.usernamePrefix
+				groupsClaim:    Keycloak.groupsClaim
+				groupsPrefix:   PlatformAuthenticator.oidcNames.group
+			}
+			keycloak: Realm
+			// Claude's hosted apps reach the API through the second Gateway alone.
+			mcpRedirectURIs: [
+				"http://127.0.0.1/*",
+				"http://localhost/*",
+				if PublicNames.open {"https://claude.ai/api/mcp/auth_callback"},
+			]
+			routes: {
+				let Refs = [
+					(#PackageParentRef & {in: IngressGateway.parentRef}).out,
+					if PublicNames.enabled {(#PackageParentRef & {in: PublicNames.parentRef}).out},
+				]
+				api: {
+					parentRefs: Refs
+					hostnames:  [HolosAPI.host, if PublicNames.enabled {PublicNames.hosts["holos-api"]}]
+				}
+				registration: {
+					parentRefs: Refs
+					hostnames:  [IngressGateway.hosts.keycloak, if PublicNames.enabled {PublicNames.hosts.keycloak}]
+				}
+			}
+			if PublicNames.open {
+				publicRoutes: {
+					api: {
+						parentRefs: [(#PackageParentRef & {in: PublicNames.gateway.#ParentRef & {sectionName: "holos-api"}}).out]
+						hostnames:  [PublicNames.hosts["holos-api"]]
+					}
+					registration: {
+						parentRefs: [(#PackageParentRef & {in: PublicNames.gateway.#ParentRef & {sectionName: "keycloak"}}).out]
+						hostnames:  [PublicNames.hosts.keycloak]
+					}
+				}
+			}
+			trustBundle: Trust
+			if PlatformAuthenticator.holosAPI.enabled {
+				backend: PlatformAuthenticator.holosAPI.url
+			}
+			argoCDUser: ArgoCD.applicationController.user
+			namespaceLabels: IngressGateway.routes & {
+				if HolosAPI.staticSites.installed {Substrate.api.access}
+			}
+			capabilities: HolosAPI.capabilities
+		}
+	}
+
+	// actors is the program that serves the static sites
+	// (providers.holosAPI.siteServer, clusters.cue). The component adds
+	// imagePrefixes, the images that it may run.
+	if HolosAPI.staticSites.installed {
+		actors: {
+			name:      Name
+			clusterID: Cluster.name
+			domain:    HolosAPI.staticSites.zone.domain
+			oidc: issuer: Keycloak.issuer
+			keycloak: Realm
+			routes: {
+				signIn: parentRefs: [{
+					namespace:   IngressGateway.namespace
+					name:        IngressGateway.name
+					sectionName: HolosAPI.staticSites.signin.listener
+				}]
+				uploads: {
+					if PublicNames.upload {
+						parentRefs: [(#PackageParentRef & {in: PublicNames.parentRef}).out]
+						hostnames:  [PublicNames.hosts.upload]
+					}
+					if !PublicNames.upload {
+						parentRefs: [(#PackageParentRef & {in: IngressGateway.parentRef}).out]
+						hostnames:  ["upload.\(IngressGateway.domain)"]
+					}
+				}
+			}
+			if PublicNames.upload && PublicNames.open {
+				publicRoutes: uploads: {
+					parentRefs: [(#PackageParentRef & {in: PublicNames.gateway.#ParentRef & {sectionName: "upload"}}).out]
+					hostnames:  [PublicNames.hosts.upload]
+				}
+			}
+			trustBundle:     Trust
+			namespaceLabels: IngressGateway.routes
+			substrate: {
+				namespace: Substrate.namespace
+				// The distro has the label and its value as one string.
+				let Worker = strings.SplitN(Substrate.holosAPIPool.workerSelector, "=", 2)
+				workerSelector: (Worker[0]): Worker[1]
+			}
+			if AteGateway.servesClaims {
+				otherGateway: {
+					namespace: AteGateway.namespace
+					name:      AteGateway.name
+				}
+			}
+			makers: [KRO.username]
+		}
+
+		// static-sites is the kind that a project publishes with. The component
+		// adds actors, the platform of the package actors.
+		"static-sites": {
+			name:      Name
+			clusterID: Cluster.name
+			broker:    HolosBroker.enabled
+		}
+	}
+}
+
+// #PackageParentRef is the parentRef in as a package takes it: the package writes
+// the group itself.
+#PackageParentRef: {
+	in:  {...}
+	out: {for K, V in in if K != "group" {(K): V}}
+}

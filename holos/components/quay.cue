@@ -107,29 +107,6 @@ Quay: {
 			}
 		}
 
-		// holos-api's private organization (HolosAPI.registry), where the
-		// cluster pins holos-api: push writes the image, with its
-		// credential in the management project, and pull reads it, with
-		// its credential in holos-api's namespace as the server's
-		// imagePullSecret, once the pin enables the component, whose
-		// namespace that is and which renders the Secret's ReferenceGrant.
-		let HR = HolosAPI.registry
-		organizations: (HR.org): {
-			rendered: HR.rendered
-			robots: push: {
-				name: "push"
-				role: "write"
-				secrets: [{namespace: Promotion.tokens.namespace, name: HR.pushSecret, format: "DockerConfigJSON"}]
-			}
-			if HolosAPI.enabled {
-				robots: pull: {
-					name: "pull"
-					role: "read"
-					secrets: [{namespace: HolosAPI.namespace, name: HR.pullSecret, format: "DockerConfigJSON"}]
-				}
-			}
-		}
-
 		// The private organization of the capabilities' images
 		// (Capabilities.registry), in the same shape: push for whoever
 		// pushes, and pull for the worker and the controller, where the

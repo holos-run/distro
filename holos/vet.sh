@@ -28,6 +28,10 @@
 # temporary directory, which it removes.
 set -euo pipefail
 
+# Where the packages that a fork adds are (docs/packages.md), unless CUE_REGISTRY
+# names another registry, such as a mirror. The distro itself uses none.
+export CUE_REGISTRY=${CUE_REGISTRY:-packages.holos.run=quay.io/holos-run}
+
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 list() {

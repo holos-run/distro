@@ -26,9 +26,8 @@ Capabilities: {
 	group: "capabilities.holos.run"
 
 	// registry is the private Quay organization of the images of
-	// holos-run/capabilities (Quay.organizations, components/quay.cue), as
-	// holos-api's is (HolosAPI.registry). push writes, and its credential goes
-	// to the management project, for whoever pushes. pull reads, and is the
+	// holos-run/capabilities (Quay.organizations, components/quay.cue). push
+	// writes, and its credential goes to the management project, for whoever pushes. pull reads, and is the
 	// imagePullSecret pullSecret in each namespace that runs an image (pulls):
 	// the worker's, which the temporal-worker-controller component renders on
 	// the system instance, the controller's, and that of the program that connects
@@ -423,9 +422,9 @@ Capabilities: {
 	// urls are the URLs of the workloads, https://<workload>.<project>.<zone>,
 	// which only a member of the project can open, after they sign in
 	// (a-url-behind-sign-in-for-a-workload). The controller's gate answers every
-	// host of the zone. It is a copy of holos-api's, which is for the static
-	// sites (HolosAPI.gate), and shares nothing with it, so a sign-in at one is no
-	// sign-in at the other:
+	// host of the zone. It shares nothing with the program that serves the static
+	// sites (HolosAPI.staticSites), so a sign-in at one is no sign-in at the
+	// other:
 	//
 	//   - zone: a zone of its own, whose label is reserved on every cluster
 	//     (Projects.reserved).
@@ -444,8 +443,8 @@ Capabilities: {
 	//
 	// Only one gate may wake and suspend an actor, or one would suspend what the
 	// other's person uses. So the zones and the actors of the two are disjoint:
-	// this gate reaches the actors in shim.hosts alone, and holos-api's those in
-	// HolosAPI.shim.hosts.
+	// this gate reaches the actors in shim.hosts alone, and the static sites'
+	// those in HolosAPI.staticSites.by.hosts.
 	urls: {
 		enabled: controller.enabled
 
@@ -486,7 +485,7 @@ Capabilities: {
 	}
 
 	// shim is what keeps Substrate's shim off the controller's actors, as
-	// HolosAPI.shim does for holos-api's: a workload trusts the identity
+	// HolosAPI.staticSites.by.hosts does for a static site's: a workload trusts the identity
 	// headers that its sign-in sets, and the shim would carry any that a caller
 	// wrote. Every actor that the controller makes has one of the prefixes: a
 	// workload's own, or that of a store of the platform's (buckets, search).

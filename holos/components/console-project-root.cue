@@ -93,7 +93,7 @@ import "list"
 //     project acts on its atespace; and the atespace's ListenerSet,
 //     HTTPRoute and certificate on the shim, with the AuthorizationPolicy
 //     there that admits its hosts. A ProjectClaim's rule on the shim leaves
-//     a site's actor out (HolosAPI.shim.hosts). A root has no listener, no
+//     a site's actor out (HolosAPI.staticSites.by.hosts). A root has no listener, no
 //     route and no rule there, so the shim admits none of its actors, and a
 //     site is reached through the gate alone;
 //   - every object of holos-api, but for each group's API role

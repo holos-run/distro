@@ -3854,7 +3854,7 @@ takes this path:
   in-cluster host, `k8s-holos-api.seabank-authenticator.svc`, on port 8446,
   with its `Certificate`, `Service`, listener, `NetworkPolicy` and `DENY`
   `AuthorizationPolicy`, as the Secrets Manager's. The Holos API writes the
-  records a request names, an Organization or a StaticSite, through it as the request's caller
+  record a request names, an Organization, through it as the request's caller
   (`--kubernetes-backend-url`): it presents the caller's own access token,
   whose `aud` is `holos-api`, and the Backend names the person as kubectl's
   does, `oidc:<email>` and `oidc:<group>`, with `requirePrefix`. It stamps
@@ -6874,98 +6874,58 @@ that no release promises: the first fields of each line of an export, and the ta
 
 ### holos-api
 
-holos-api (the private holos-run/holos-api) is the Holos API server: ConnectRPC,
-gRPC, gRPC-Web and MCP at `https://holos-api.<ingress domain>` (the Holos_API
-planning project). It is a deployment provider of its own, `holosAPI`
-(`components/providers.cue`), with its own namespace `holos-api`,
-its SPIFFE ID on the Substrate router's allowed list, its login audience
-`holos-api` and its own Keycloak clients. `HolosAPI`
-(`components/holos-api.cue`) holds the names; the `holos-api` component, which
-is the garage site's own and private (`siteOnly` in `registry.cue`;
-`docs/sites.md`, A site's own component), renders the server, the `api.holos.run` CRDs, the writers' admission policy
-and the server's RBAC, vendored from holos-api's `config/` by
-`cue/components/holos-api/vendor.sh` of the site directory, the API's viewer, editor and admin
-ClusterRoles, and the clients `holos-api-login` (device grant) and
-`holos-api-mcp` (authorization code to a loopback redirect, or to Claude's
-callback on a cluster with open public names), each adding the
-audience `holos-api` to its tokens. An MCP client gets `holos-api-mcp` by
-registering itself: routes of the component send Keycloak's registration
-endpoint to the server, which gives everyone that one client (`HolosAPI.registration`). Where it runs, every claim's owners,
-editors and viewers get the API role of the same rank in the claim's
-namespace, capped at the claim's ownerAccess.
+holos-api is the Holos API server: ConnectRPC, gRPC, gRPC-Web and MCP at
+`https://holos-api.<ingress domain>`. The distro does not have it. It comes from the
+signed module `packages.holos.run/api`, which a fork or a site directory calls in a
+component of its own ([docs/packages.md](../docs/packages.md) has the steps, and
+`examples/holos-api/` the files). The package has the image, the `api.holos.run` CRDs,
+the writers' admission policy, the server's RBAC, the API's viewer, editor and admin
+ClusterRoles, and the Keycloak clients `holos-api-login` (device grant) and
+`holos-api-mcp` (authorization code to a loopback redirect, or to Claude's callback on
+a cluster with open public names). An MCP client gets `holos-api-mcp` by registering
+itself: routes of the package send Keycloak's registration endpoint to the server,
+which gives everyone that one client.
+
+The image is public, so a cluster needs no Quay. A cluster that keeps a copy says so
+in the package's `image.repository` (docs/packages.md, Use a copy of the image).
+
+The distro has the rest. `Packages.api` (`components/packages.cue`) are the values that
+it gives the package. `HolosAPI` (`components/holos-api.cue`) holds the names that the
+other components read: it is a deployment provider of its own, `holosAPI`
+(`components/providers.cue`), with its namespace `holos-api` and its login audience
+`holos-api`. Where it runs, every claim's owners, editors and viewers get the API role
+of the same rank in the claim's namespace, capped at the claim's ownerAccess.
+
+It is behind the cluster's pin, `holosAPI.enabled` (`pins/<cluster>.cue`), and the
+cluster names `holos-api` exactly where the pin enables it (`clusters.cue`).
 
 A project gets a database, a bucket, a workload or a preview with an object of its
 own ([docs/project-capabilities.md](../docs/project-capabilities.md)), which the
-connector's tools make too. holos-api runs nothing for those. It runs the static
-sites alone.
+connector's tools make too. holos-api runs nothing for those.
 
-It is behind the cluster's pin, `holosAPI` (`pins/<cluster>.cue`). A pin with
-`enabled: false` renders only the private Quay organization `holos-api`,
-its repository and its push robot, whose credential is the Secret
-`holos-api-push` in the management project. To turn it on:
-
-1. Push the image from a clean checkout of holos-run/holos-api with the push
-   robot's credential: `REGISTRY=<quay host>/holos-api make image-push`,
-   which prints the tag and the index digest. The Docker daemon must trust
-   the cluster's private root.
-2. If holos-api's `config/` changed, vendor the commit:
-   `cue/components/holos-api/vendor.sh <holos-api clone> <commit>` in the
-   garage's site directory, and set
-   `holosAPI.config` to it.
-3. Set `holosAPI.version` and `holosAPI.digest` to the push's tag and
-   digest, and `enabled: true`, and render. The cluster then names
-   `holos-api` (`clusters.cue`), and Quay's Organization adds the pull
-   robot, whose Secret `holos-api-pull` in `holos-api` is the server's
-   imagePullSecret. The Organization reports not Ready until the
-   `holos-api` Application has synced the grant for it.
-
-Static sites (`HolosAPI.staticSites`) are on where the cluster runs Substrate and
-the pin sets `holosAPI.staticSites`, the site server's image
-([docs/static-sites.md](../docs/static-sites.md) turns them on and checks
-them). The server makes a Substrate actor for each site, `site-<site>`, in the
-project's atespace, through Substrate's Control API, with a projected token of the
-API's audience, and reaches it through Substrate's router, with its pod certificate:
+Static sites (`HolosAPI.staticSites`) are on where the cluster names the program that
+serves them, `providers.holosAPI.siteServer`
+([docs/static-sites.md](../docs/static-sites.md) turns them on and checks them). The
+distro makes for that program:
 
 - **The zone.** `sites.<ingress domain>`, with the sign-in host
   `signin.sites.<ingress domain>` on the ingress Gateway's listener `sites`.
   Each claim's own Application renders the claim's part,
   `*.<claim>.sites.<ingress domain>`: a ListenerSet, a wildcard certificate
-  with its approval, and a route to the gate.
+  with its approval, and a route to the program.
   A console project's root makes the same for it, with its atespace
   (`ProjectRoot.sites`).
-- **The gate** (`HolosAPI.gate`) answers every host of the zone on the server's
-  second port, 8081, behind the Service `holos-api-actors`. It is the only way from
-  outside Substrate to a site.
-- **Sign-in.** A confidential Keycloak client of its own, `holos-api-gate`,
-  which holos-controller makes, with the authorization code flow (and
-  PKCE, which the server sends), full scope off and its own ID as its
-  tokens' audience, so a gate token is no credential for the API. Its one
-  redirect URI is `https://signin.sites.<ingress domain>/oauth2/callback`,
-  since Keycloak takes no wildcard in a redirect URI's host. holos-controller
-  writes the client's secret into the Secret `holos-api-gate-client`, which the
-  pod mounts read-only and optional, so the pod starts first; the server
-  answers sign-ins 503 until the key is there. Its session cookies are
-  sealed with keys of their own, `current` and `previous` in the Secret
-  `holos-api-gate-session-keys`, which the platform generates once
-  (External Secrets); a rotation writes the old `current` as `previous`.
-- **Who gets in.** A person with a verified email who has a role in the site's
-  project, `get` on `staticsites/api`, or a place on the site's list. A refused
-  request wakes nothing.
-- **Sleep and wake.** `--idle-timeout=5m`: a site with no request for five
-  minutes is suspended. `--wake-timeout=2m`: a request to a sleeping site is held
-  while it wakes.
 - **The shim.** Substrate's per-actor names,
-  `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
-  the shim's Gateway, `holos-api-actors-deny`, refuses every `site-*` host there,
-  and the rule of each claim whose atespace holos-api edits names them as
-  `notHosts`. The workloads of `capabilities-controller`, `workload-*`, have a
-  DENY of their own, `capabilities-actors-deny`
+  `<actor>.<project>.ate.<ingress domain>`, would pass the program's sign-in. The
+  rule of each claim names its actors as `notHosts` (`siteServer.actorHosts`). The
+  program brings a DENY on the shim's Gateway for them. The workloads of
+  `capabilities-controller`, `workload-*`, have a DENY of their own,
+  `capabilities-actors-deny`
   ([docs/project-capabilities.md](../docs/project-capabilities.md)), and a
   gate, a zone and a client of their own (`Capabilities.urls`).
-- **The rights.** The API's viewer role reads `staticsites`, and its editor
-  role writes them. holos-api edits every claim's atespace
-  (`HolosAPI.atespaces`).
-- **The offer.** `providers: holosAPI: capabilities: "static-sites": {}` in
+- **The rights.** The program edits every claim's atespace
+  (`HolosAPI.atespaces`), and is on the allowed list of Substrate's router.
+- **The offer.** The entry `static-sites` of `providers: holosAPI: capabilities` in
   `clusters.cue` renders the Capability `static-sites` in `holos-api`, whose
   Ready condition says whether static sites would work.
 
@@ -7197,9 +7157,9 @@ the providers break a rule of `apps.#Check`.
   `AuthorizationPolicy` of a claim is the atespace's, on the shim's
   Gateway), and what a claim gets by its `holosAPI` opt-in. On a cluster with
   static sites (`ProjectRoot.sites`), a root also makes the `Atespace` of its
-  name, which holos-api edits, and the project's part of the sites' zone: the
+  name, which their program edits, and the project's part of the sites' zone: the
   `Certificate` and `ListenerSet` `sites-project-<name>` in `istio-ingress`
-  and the `HTTPRoute` `sites-<name>` in `holos-api`
+  and the `HTTPRoute` `sites-<name>` in the program's namespace
   ([docs/static-sites.md](../docs/static-sites.md)). The Namespace comes
   after the atespace, and so is deleted before it. The spec also
   carries the release fields `releasedAt`, `releasedBy` and `deleteAt`,
