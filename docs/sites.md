@@ -304,6 +304,10 @@ cue mod get packages.holos.run/api@v0.1.0
 holos module check
 ```
 
+`cue mod get` adds the module that it names and not the modules that one imports.
+When the render stops with `cannot find package`, run `cue mod get` for the module
+of that package too, and then `holos module check`.
+
 A key's line holds the base64 lines of its PEM file, joined into one. A path that
 ends in `/...` covers every module below it, and the longest path wins.
 
@@ -344,12 +348,12 @@ For a site with pins, `cmd/render` does this before it loads any CUE of the site
 3. It compares `holos.sum` with what the check writes. A file that is not current
    stops the render, so a new version without its new line never renders.
 
-`cue vet` then loads every package, which fills the cache, and the render runs with
-the registry off (`CUE_REGISTRY=none`). `holos` compares the content of each module
-that it renders with `holos.sum` again. A site with no pins has none of these
-steps.
+`cue vet` and the render then get the modules from the same registry, into that
+cache. `holos` compares the content of each module that it loads with `holos.sum`
+again, so a registry that changes after the check stops the render. A site with no
+pins has none of these steps.
 
-A render of such a site needs the registry: `quay.io`, which sends each download on
+A render of such a site needs the registry until it ends: `quay.io`, which sends each download on
 to `cdn01.quay.io` to `cdn06.quay.io`. Set `CUE_REGISTRY` to use a mirror instead,
 such as one that `cue mod mirror` made. A mirror needs the signatures too, which
 are OCI 1.1 referrers. It needs no trust, since the check verifies what it serves.
@@ -589,7 +593,9 @@ fork holds. A site runs the same tests for its own cluster in a check of its own
 repository. The check makes a temporary tree from the fork at the pinned commit,
 and copies onto it:
 
-- the site's `cue/`, over `holos/`;
+- the site's `cue/`, over `holos/`. For a site that pins CUE modules, its
+  `cue.mod/module.cue` replaces the fork's, and the tests need `CUE_REGISTRY`
+  ([The CUE modules a site pins](#the-cue-modules-a-site-pins));
 - the site's `deploy/clusters/<cluster>/`, over
   `holos/deploy/clusters/<cluster>/`, for each cluster that it owns;
 - the site's own test files, into `holos/rendertest/`.

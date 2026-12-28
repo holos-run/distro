@@ -660,9 +660,10 @@ and the cluster keeps what it runs.
 | The error says | What to do |
 | --- | --- |
 | `holos.sum is not what holos module check writes` | The site changed a version and not `holos.sum`. Run `holos module check` in the site's `cue/`, render again and commit both. |
-| `the registry has the digest ...`, or `the content ...` | The module changed under the same version. Do not write `holos.sum` again: ask who releases the module first. |
+| `the registry has the digest ...`, `the content ...` or, in the pod log, `has changed content` | The module changed under the same version. Do not write `holos.sum` again: ask who releases the module first. |
 | `no signature`, `does not trust` | The release is not signed, or by a key that the site's `holos.keys` does not have. |
 | `two major versions` | Two pins, or a pin and what a module asks for, are of one package. Keep one. |
+| `cue vet failed`, and the pod log has `cannot find package` | A module that the site pins imports another that it does not pin. Run `cue mod get` for that one, then `holos module check`. |
 | `could not get it` | The registry did not answer. The workflow tries three times. Then start it by hand. |
 
 ## Upgrading the worker

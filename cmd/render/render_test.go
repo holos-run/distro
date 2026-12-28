@@ -897,6 +897,8 @@ func TestPathMap(t *testing.T) {
 		{in: `    ./pins/laptop.cue:4:1`, want: `    /sites/laptop/cue/pins/laptop.cue:4:1`},
 		{in: `    /tmp/holos-render-1/holos/clusters.cue:115:2`, want: `    /src/distro/holos/clusters.cue:115:2`},
 		{in: `could not run: "/tmp/holos-render-1/holos/components/x"`, want: `could not run: "/src/distro/holos/components/x"`},
+		{in: `    ../cue-cache/mod/extract/packages.example.com/note@v0.1.0/note.cue:3:1`, want: `    packages.example.com/note@v0.1.0/note.cue:3:1`},
+		{in: `/tmp/holos-render-1/cue-cache/mod/extract/packages.example.com/note@v0.1.0 has h1:x`, want: `packages.example.com/note@v0.1.0 has h1:x`},
 		{in: `    ./mysite.cue:1:1`, want: `    ./mysite.cue:1:1`},
 	} {
 		if got := m.rewrite(filepath.FromSlash(tc.in)); got != filepath.FromSlash(tc.want) {

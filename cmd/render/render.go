@@ -320,15 +320,12 @@ func (r *renderer) prepareSite(ctx context.Context, s *site) (_ *siteModule, err
 	}
 	m.paths = newPathMap(m.dir, r.holos, s)
 	if len(s.modules) > 0 {
-		if err := r.useModules(ctx, s, tmp); err != nil {
+		if err := r.useModules(ctx, s, m); err != nil {
 			return nil, err
 		}
 	}
 	if err := r.vet(ctx, m.dir, m.paths); err != nil {
 		return nil, err
-	}
-	if len(s.modules) > 0 {
-		r.closeRegistry()
 	}
 	if m.clusters, err = r.siteClusters(ctx, m.dir, m.paths, s.components); err != nil {
 		return nil, err

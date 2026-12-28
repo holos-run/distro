@@ -374,6 +374,27 @@ func TestSiteModulesRefused(t *testing.T) {
 			},
 			err: "may differ from it only in deps",
 		},
+		{
+			// CUE refuses it below language v0.17.0. A module with a later one
+			// needs a check of its own in checkModuleFile.
+			name: "a dep that names a replacement",
+			spoil: func(t *testing.T, _ *moduleHost, _ *renderer, cue string) {
+				writeFile(t, filepath.Join(cue, moduleFile), moduleCUE(t, [2]string{notePackage, "v0.1.0"})+
+					fmt.Sprintf("deps: %q: replaceWith: \"./elsewhere\"\n", notePackage))
+			},
+			err: "cue.mod/module.cue: exit status 1",
+		},
+		{
+			name: "a local-module.cue in the checkout",
+			spoil: func(t *testing.T, _ *moduleHost, r *renderer, _ string) {
+				holos := t.TempDir()
+				for _, f := range []string{moduleFile, "cue.mod/local-module.cue"} {
+					writeFile(t, filepath.Join(holos, f), moduleCUE(t))
+				}
+				r.holos = holos
+			},
+			err: "local-module.cue can replace a module",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -388,21 +409,23 @@ func TestSiteModulesRefused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			tmp := t.TempDir()
-			err = r.useModules(context.Background(), s, tmp)
+			_, err = r.prepareSite(context.Background(), s)
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
 				t.Errorf("err = %v, want %q:\n%s", err, tc.err, stderr.String())
 			}
-			if strings.Contains(stderr.String(), tmp) {
-				t.Errorf("names the temporary directory:\n%s", stderr.String())
+			if strings.Contains(stderr.String(), "cue vet") {
+				t.Errorf("loaded the site's CUE before the check:\n%s", stderr.String())
+			}
+			if out := fmt.Sprint(stderr, err); strings.Contains(out, "holos-render-") {
+				t.Errorf("names the temporary directory:\n%s", out)
 			}
 		})
 	}
 }
 
 // TestSiteModules renders a site that pins a module and has a component made of
-// it, from an empty cache, and checks that the user's cache and the site's
-// files are as they were.
+// it, and pins one that nothing imports, from an empty cache. It checks that the
+// user's cache and the site's files are as they were.
 func TestSiteModules(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
 		t.Skipf("set %s=1 to run it, with the tools holos/tools.sh installs", toolsVar)
@@ -411,8 +434,10 @@ func TestSiteModules(t *testing.T) {
 	h := newModuleHost(t)
 	r, stderr, cache := moduleRenderer(t, h)
 	h.release(notePackage, "v0.1.0", noteFiles("from the package"))
+	const unused = "packages.example.com/unused@v0"
+	h.release(unused, "v0.1.0", map[string]string{"unused.cue": "package unused\n"})
 	site := siteDir(t, "", "")
-	h.pin(r, site, moduleCUE(t, [2]string{notePackage, "v0.1.0"}))
+	h.pin(r, site, moduleCUE(t, [2]string{notePackage, "v0.1.0"}, [2]string{unused, "v0.1.0"}))
 	writeFile(t, filepath.Join(site, siteCUE, "components", "site-note", "site-note.cue"), `package holos
 
 import "packages.example.com/note"
@@ -437,9 +462,6 @@ holos: spec: tasks: (#ResourcesTasks & {resources: ConfigMap: "site-note": {
 	}
 	if !strings.Contains(string(cm), "note: from the package") {
 		t.Errorf("the ConfigMap is not the package's:\n%s", cm)
-	}
-	if got := getenv(r.env, "CUE_REGISTRY"); got != "none" {
-		t.Errorf("the render ran with CUE_REGISTRY=%s, want none", got)
 	}
 	if _, err := os.Stat(cache); !os.IsNotExist(err) {
 		t.Errorf("%s: %v, want the user's cache left alone", cache, err)

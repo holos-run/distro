@@ -32,6 +32,10 @@ var moduleFiles = []string{sumFile, keysFile, moduleFile}
 // another registry, such as a mirror.
 const moduleRegistry = "packages.holos.run=quay.io/holos-run"
 
+// cacheDir is CUE's cache in the temporary directory of a render, beside the
+// copy of the module.
+const cacheDir = "cue-cache"
+
 // checkModuleFiles checks that a site with any of moduleFiles has them all.
 func checkModuleFiles(dir string, files []string) error {
 	if len(files) == 0 {
@@ -46,24 +50,30 @@ func checkModuleFiles(dir string, files []string) error {
 	return nil
 }
 
-// useModules makes the commands after it take the modules that s pins. It
-// verifies them in the registry with holos module check, before anything loads
-// them, and points CUE at a new, empty cache in tmp. So a render never reads a
-// module that another program left in the user's cache.
+// useModules makes the commands after it take the modules that s pins, whose
+// files are in m, the copy that renders. It verifies them in the registry with
+// holos module check, before anything loads them, and points CUE at a new, empty
+// cache. So a render never reads a module that another program left in the user's
+// cache.
 //
-// The vet that comes next loads every package, and so fills the cache.
-// closeRegistry then turns the registry off for the render. holos compares each
-// module that it loads from the cache with holos.sum.
-func (r *renderer) useModules(ctx context.Context, s *site, tmp string) error {
+// The registry stays on for the render. CUE gets a module only when it needs it,
+// and holos needs every pin, also one that no package imports. holos compares
+// each module that it loads with holos.sum.
+func (r *renderer) useModules(ctx context.Context, s *site, m *siteModule) error {
+	const local = "cue.mod/local-module.cue"
+	if _, err := os.Lstat(filepath.Join(m.dir, filepath.FromSlash(local))); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s can replace a module that the site pins with one that nothing checks: remove it",
+			filepath.Join(r.holos, filepath.FromSlash(local)))
+	}
 	// The check renders a platform that it finds beside cue.mod/, to compare
 	// its objects. holos render platform compares them too, so the check gets a
 	// directory with cue.mod/ alone.
-	dir := filepath.Join(tmp, "modules")
+	dir := filepath.Join(m.tmp, "modules")
 	if err := os.MkdirAll(filepath.Join(dir, "cue.mod"), 0o755); err != nil {
 		return err
 	}
 	for _, f := range s.modules {
-		if err := copyFile(filepath.Join(s.dir, filepath.FromSlash(f)), filepath.Join(dir, filepath.FromSlash(f))); err != nil {
+		if err := copyFile(filepath.Join(m.dir, filepath.FromSlash(f)), filepath.Join(dir, filepath.FromSlash(f))); err != nil {
 			return err
 		}
 	}
@@ -77,7 +87,7 @@ func (r *renderer) useModules(ctx context.Context, s *site, tmp string) error {
 		registry = moduleRegistry
 	}
 	r.env = setenv(r.env, "CUE_REGISTRY", registry)
-	r.env = setenv(r.env, "CUE_CACHE_DIR", filepath.Join(tmp, "cue-cache"))
+	r.env = setenv(r.env, "CUE_CACHE_DIR", filepath.Join(m.tmp, cacheDir))
 
 	r.log("holos module check, with CUE_REGISTRY=%s", registry)
 	var out bytes.Buffer
@@ -92,7 +102,7 @@ func (r *renderer) useModules(ctx context.Context, s *site, tmp string) error {
 	if err != nil {
 		return fmt.Errorf("holos module check failed; nothing was rendered%s", problems(out.String()))
 	}
-	was, err := os.ReadFile(filepath.Join(s.dir, filepath.FromSlash(sumFile)))
+	was, err := os.ReadFile(filepath.Join(m.dir, filepath.FromSlash(sumFile)))
 	if err != nil {
 		return err
 	}
@@ -105,11 +115,6 @@ func (r *renderer) useModules(ctx context.Context, s *site, tmp string) error {
 			filepath.Join(s.dir, filepath.FromSlash(sumFile)), moduleFile, s.dir)
 	}
 	return nil
-}
-
-// closeRegistry makes CUE take modules from its cache alone.
-func (r *renderer) closeRegistry() {
-	r.env = setenv(r.env, "CUE_REGISTRY", "none")
 }
 
 // problems is the lines of holos module check that name a problem, for an
@@ -158,6 +163,9 @@ func (r *renderer) readModuleFile(ctx context.Context, root string, paths *pathM
 	name := filepath.Join(root, filepath.FromSlash(moduleFile))
 	c := r.command(ctx, root, paths, "cue", "export", name, "--out", "json")
 	c.Stdout = &stdout
+	if paths != nil {
+		name = paths.rewrite(name)
+	}
 	if err := r.runCommand(c); err != nil {
 		return nil, fmt.Errorf("reading %s: %w", name, err)
 	}

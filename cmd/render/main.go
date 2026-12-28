@@ -76,8 +76,8 @@
 // a render first runs holos module check on them, in the registry that
 // CUE_REGISTRY names, or packages.holos.run=quay.io/holos-run without it, and
 // refuses a holos.sum that is not what the check writes. CUE's cache is a new one
-// in the temporary directory, which cue vet fills, and the render then runs with
-// CUE_REGISTRY=none (modules.go; docs/sites.md, The CUE modules a site pins).
+// in the temporary directory, and holos compares each module that it renders with
+// holos.sum (modules.go; docs/sites.md, The CUE modules a site pins).
 //
 // A site lists the clusters whose values it sets, in a file of package
 // holos, as a list of names:
