@@ -375,8 +375,8 @@ func TestSiteModulesRefused(t *testing.T) {
 			err: "may differ from it only in deps",
 		},
 		{
-			// CUE refuses it below language v0.17.0. A module with a later one
-			// needs a check of its own in checkModuleFile.
+			// CUE refuses a replacement in module.cue. Only local-module.cue may
+			// have one.
 			name: "a dep that names a replacement",
 			spoil: func(t *testing.T, _ *moduleHost, _ *renderer, cue string) {
 				writeFile(t, filepath.Join(cue, moduleFile), moduleCUE(t, [2]string{notePackage, "v0.1.0"})+
