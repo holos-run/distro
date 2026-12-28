@@ -43,9 +43,9 @@ names what is missing. It needs no Quay: the packages name public images.
 The components are your own, so they go where [Packages](packages.md#where-the-files-go)
 says.
 
-1. Pin `packages.holos.run/actors` and `packages.holos.run/static-sites`, and add a
-   component for each. `Packages.actors` and `Packages."static-sites"` have what the
-   distro knows of the cluster.
+1. Pin `packages.holos.run/artifacts` and the packages that it names, and call it once.
+   Add the components `actors` and `static-sites`, which each take their TaskSet of it
+   ([Take several packages at once](packages.md#take-several-packages-at-once)).
 2. Give the two components a place in the registry, in a file of package holos:
 
    ```cue
