@@ -142,6 +142,38 @@ Packages: {
 			broker:    HolosBroker.enabled
 		}
 	}
+
+	// artifacts configures the packages above once, for a cluster that takes them
+	// from packages.holos.run/artifacts, and connects them itself. So the component
+	// adds no imagePrefixes and no actors. Each package has the directory of its own
+	// component, since one call has them all.
+	if HolosAPI.enabled {
+		artifacts: {
+			clusterID: Cluster.name
+			oidc: issuer: Keycloak.issuer
+			keycloak:        Realm
+			trustBundle:     Trust
+			namespaceLabels: IngressGateway.routes
+			packages: {
+				let Sites = HolosAPI.staticSites.installed
+				for Package, P in {
+					api:            {component: "holos-api", enabled: true}
+					actors:         {component: "actors", enabled: Sites}
+					"static-sites": {component: "static-sites", enabled: Sites}
+				} {
+					(Package): {
+						enabled: P.enabled
+						if P.enabled {
+							config: {
+								for K, V in Packages[Package] if K != "name" {(K): V}
+								name: "clusters/\(clusterName)/components/\(P.component)"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 // #PackageParentRef is the parentRef in as a package takes it: the package writes

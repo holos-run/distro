@@ -100,8 +100,46 @@ render with `field not allowed`, and so does a value of the wrong form.
 | `api` | `packages.holos.run/api` | nothing |
 | `actors` | `packages.holos.run/actors` | `imagePrefixes`, the images that it may run |
 | `"static-sites"` | `packages.holos.run/static-sites` | `actors`, which is `platform` of the package `actors` |
+| `artifacts` | `packages.holos.run/artifacts` | nothing |
 
-The last two are there on a cluster with [static sites](static-sites.md).
+`actors` and `"static-sites"` are there on a cluster with [static sites](static-sites.md).
+
+## Take several packages at once
+
+The metapackage `packages.holos.run/artifacts` installs nothing of its own. It takes the
+values that the packages share once, connects the packages, and names the versions that
+were tested together. So a cluster with static sites needs one call, in a file that all
+components see, such as `components/artifacts.cue`:
+
+```cue
+package holos
+
+import "packages.holos.run/artifacts"
+
+_Artifacts: {
+	if HolosAPI.enabled {
+		artifacts.#MetaPackage & {config: Packages.artifacts}
+	}
+}
+```
+
+Each component then takes its own TaskSet, such as `actors` in
+`components/actors/actors.cue`:
+
+```cue
+if HolosAPI.staticSites.installed {
+	holos: spec: tasks: _Artifacts.taskSets.actors.spec.tasks
+}
+```
+
+The TaskSets are `api`, `actors` and `"static-sites"`, and their components have the
+names `holos-api`, `actors` and `static-sites`. On a cluster without static sites, the
+last two are off, and the Holos API renders alone.
+
+A package can also come alone, as above, with the same values. Pin the modules that
+`artifacts` names too, since `holos.sum` needs a line for each. When something else in
+your site needs a newer version of one, `holos module check` warns that `artifacts` did
+not test it, and the render goes on.
 
 ## Use a copy of the image
 
