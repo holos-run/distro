@@ -99,10 +99,57 @@ clusters: ` + exampleCluster + `: providers: holosAPI: siteServer: {
 	return module(t, files)
 }
 
+// artifactsExample is a copy of the module with the files of examples/artifacts and the
+// two changes that docs/install-packages.md has a fork make by hand for tidepool-large.
+// With broker it has the files of the guide's step for the broker too.
+func artifactsExample(t *testing.T, broker bool) string {
+	t.Helper()
+	files := exampleOverlay(t, "artifacts")
+	names, pins := "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n", "\tholosAPI: {enabled: true, impersonation: true}\n"
+	if broker {
+		names += "\t\t\"holos-broker\",\n"
+		pins += "\tholosBroker: {\n\t\tversion: \"0.38.0\"\n\t\tdigest:  \"sha256:44d649edf1a8fe24910db5f8e812046ba1f695ce736c15c86546b41d15bafae7\"\n\t}\n"
+		files["packages-broker.cue"] = `package holos
+
+clusters: "tidepool-large": {
+	delegatedWrites: {
+		enabled:  true
+		issuer:   "https://console.holos.build"
+		audience: "organizations/example-bank/clusters/tidepool-large"
+	}
+	broker: claimPolicy: {
+		allowedDomains: ["example.com"]
+		maxProjectsPerPerson: 3
+		maxProjects:          10
+	}
+}
+`
+	}
+	last := "\t\t\"console-project-root\",\n"
+	for name, edit := range map[string][3]string{
+		"clusters.cue": {"\nclusters: \"tidepool-large\": {\n", last, last + names},
+		filepath.Join("pins", "tidepool-large.cue"): {"\npins: \"tidepool-large\": {\n", "", pins},
+	} {
+		data, err := os.ReadFile(filepath.Join("..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, after, found := strings.Cut(string(data), edit[0])
+		if !found || !strings.Contains(after, edit[1]) {
+			t.Fatalf("%s has no %q with %q", name, edit[0], edit[1])
+		}
+		files[name] = before + edit[0] + strings.Replace(after, edit[1], edit[2], 1)
+	}
+	return module(t, files)
+}
+
 // TestPackageOff checks that one field in the call of the metapackage turns the
 // package static-sites off: its component, Application, Capability and KRO's rights for
 // it leave the render, with the cluster's lists as they were, and the other objects of
 // these components stay as they are (docs/packages.md, Turn one package off).
+//
+// It checks too that the files of examples/artifacts render tidepool-large with the
+// packages, as docs/install-packages.md says.
 //
 // It gets the packages from their registry. A site's own tests run in a tree that has
 // its own cue.mod/, so they skip it.
@@ -136,6 +183,54 @@ func TestPackageOff(t *testing.T) {
 		}
 		return objects
 	}
+
+	// The files that docs/install-packages.md gives a reader render as they are.
+	t.Run("the install guide", func(t *testing.T) {
+		for _, broker := range []bool{false, true} {
+			dir := artifactsExample(t, broker)
+			for _, args := range [][]string{
+				{"cue", "vet", "-c", "."},
+				{"holos", "render", "platform", "--selector", "cluster=tidepool-large"},
+			} {
+				if o, err := run(dir, args...); err != nil {
+					t.Fatalf("broker %t: %s: %v:\n%s", broker, strings.Join(args, " "), err, o)
+				}
+			}
+			tree := filepath.Join(dir, "deploy", "clusters", "tidepool-large", "components")
+			for name, want := range map[string]bool{"holos-api": true, "actors": true, "static-sites": true, "holos-broker": broker} {
+				application := fileExists(filepath.Join(tree, "argocd-apps", "application-"+name+".yaml"))
+				if component := fileExists(filepath.Join(tree, name)); component != want || application != want {
+					t.Errorf("broker %t: the render has the component %s: %t, and its Application: %t, want %t", broker, name, component, application, want)
+				}
+			}
+		}
+	})
+
+	// An upgrade of the package that forgets the pin stops, with what to set.
+	t.Run("the install guide, broker with another pin", func(t *testing.T) {
+		dir := artifactsExample(t, true)
+		pins := filepath.Join(dir, "pins", "tidepool-large.cue")
+		data, err := os.ReadFile(pins)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range [][2]string{
+			{`version: "0.38.0"`, `version: "0.37.0"`},
+			{"sha256:44d649", "sha256:55d649"},
+		} {
+			if !strings.Contains(string(data), change[0]) {
+				t.Fatalf("no %s in %s", change[0], pins)
+			}
+			if err := os.WriteFile(pins, []byte(strings.Replace(string(data), change[0], change[1], 1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			o, err := run(dir, "holos", "render", "component", "./components/holos-broker",
+				"-t", "clusterName=tidepool-large", "-t", "holos_component_name=holos-broker", "--write-to", t.TempDir())
+			if err == nil || !strings.Contains(o, "and the package installs v0.38.0") {
+				t.Errorf("the render with %s: %v, want a refusal:\n%s", change[1], err, o)
+			}
+		}
+	})
 
 	t.Run("static-sites", func(t *testing.T) {
 		on, off := render(t, ""), render(t, `"static-sites": enabled: false`)

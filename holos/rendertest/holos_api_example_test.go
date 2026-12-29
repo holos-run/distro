@@ -12,12 +12,12 @@ import (
 // packageRegistry is where the packages of the examples are, as render.sh says it.
 const packageRegistry = "packages.holos.run=quay.io/holos-run"
 
-// holosAPIOverlay is the files of examples/holos-api, which a fork copies over
+// exampleOverlay is the files of examples/<name>/holos, which a fork copies over
 // holos/, by their names there.
-func holosAPIOverlay(t *testing.T) map[string]string {
+func exampleOverlay(t *testing.T, name string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
-	overlay := filepath.Join("..", "..", "examples", "holos-api", "holos")
+	overlay := filepath.Join("..", "..", "examples", name, "holos")
 	err := filepath.WalkDir(overlay, func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
@@ -36,13 +36,13 @@ func holosAPIOverlay(t *testing.T) map[string]string {
 	return files
 }
 
-// holosAPIExample is a copy of the module with holosAPIOverlay and a change of the
+// holosAPIExample is a copy of the module with the files of examples/holos-api and a change of the
 // example cluster: it takes the Holos API, and has a plain registry in place of
 // Quay, so none of the components that need Quay. extra is more CUE of the
 // component, or empty.
 func holosAPIExample(t *testing.T, extra string) string {
 	t.Helper()
-	files := holosAPIOverlay(t)
+	files := exampleOverlay(t, "holos-api")
 	if extra != "" {
 		files[filepath.Join("components", "holos-api", "extra-test.cue")] = "package holos\n\n" + extra + "\n"
 	}
@@ -118,7 +118,7 @@ func TestHolosAPIExample(t *testing.T) {
 
 	// As render.sh runs it, while no cluster takes the component yet.
 	t.Run("vets", func(t *testing.T) {
-		dir := module(t, holosAPIOverlay(t))
+		dir := module(t, exampleOverlay(t, "holos-api"))
 		if out, err := run(dir, append(vetEverything(t), "./components/holos-api")...); err != nil {
 			t.Fatalf("vet.sh: %v:\n%s", err, out)
 		}
