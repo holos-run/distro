@@ -411,7 +411,8 @@ builds `ate-setup` and `kubectl ate` from (`holos/substrate/` in the user's
 cache directory: `$XDG_CACHE_HOME`, else `~/.cache`, on Linux), Docker, and its state directory, `~/.config/holos/talos/tidepool`.
 
 The first run takes two and a half to three minutes, most of it Go fetching its
-toolchain and building the programs `up` runs. It writes `holos/fork.cue`,
+toolchain and building the programs `up` runs. With 6 CPUs it took a little more than four.
+It writes `holos/fork.cue`,
 which points tidepool at your fork's branch, renders, and stops with exit
 status 2, printing a `git add`, a `git commit` and a `git push`. Run them: the
 render Argo CD syncs is the one in your fork. Then run it again, and leave

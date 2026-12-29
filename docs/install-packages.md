@@ -244,7 +244,7 @@ holos/tools.sh talosctl
 ```
 
 The second `up` waits until every Application is `Synced` and `Healthy`. The first time took
-us 42 minutes on a slow disk. It ends with three `export` lines, the step that makes your
+us 40 to 42 minutes on a slow disk. It ends with three `export` lines, the step that makes your
 machine trust the cluster, and the command that prints the password of the user `admin`. Do
 all three: the commands below need them. [One command](getting-started.md#one-command) says
 more.
@@ -255,6 +255,35 @@ Argo CD syncs the commit. Wait until these three are `Synced` and `Healthy`:
 
 ```sh
 kubectl -n argocd get applications.argoproj.io holos-api actors static-sites
+```
+
+### When a sync does not end
+
+Argo CD makes a new Application only when the ones before it are `Healthy`. This names the
+ones that are not:
+
+```sh
+kubectl -n argocd get applications.argoproj.io | grep -v 'Synced *Healthy'
+```
+
+**A render slows down a laptop cluster on the same machine.** It uses all CPUs. In our test
+with 6 CPUs, the check and the render took 6 minutes in place of 2, and 22 containers
+restarted. All but one recovered by themselves in a few minutes.
+
+**The router of Substrate does not always recover.** When `substrate` stays `Progressing`,
+look at its pod:
+
+```sh
+kubectl -n ate-system get pods -l app=atenet-router
+```
+
+When it stays at `1/2` with a restart, it has
+[a fault of Substrate](https://github.com/agent-substrate/substrate/issues/3601): one of its
+two containers restarted, and the other waits for an end that does not come. By that report,
+no traffic reaches a static site until you restart both:
+
+```sh
+kubectl -n ate-system rollout restart deployment/atenet-router
 ```
 
 ### See that it works
@@ -297,6 +326,12 @@ kubectl -n sample delete staticsite install-check
 
 People and their agents publish through the Holos API and not with `kubectl`.
 [Check that they work](static-sites.md#check-that-they-work) has the steps.
+
+**To share a site** with a person who has no role in its project, ask your agent to share it
+with their email address. On a cluster with the broker, the project's page in the console has
+the form **Share a site** too. The person needs
+[a sign-in on the cluster](getting-started.md#4-give-the-product-engineer-a-sign-in-on-the-cluster)
+with that address. Nobody tells them, so send them the site's address.
 
 ## 7. Connect the cluster with the broker
 
@@ -359,6 +394,8 @@ before you install it.
    kubectl -n argocd get applications.argoproj.io
    ```
 
+   `holos-broker` comes last, when all others are `Healthy`. That took us 3 minutes. When it
+   does not come, see [When a sync does not end](#when-a-sync-does-not-end). Then
    `holos-broker` is `Synced` and `Healthy`, and the broker waits for its token, for as long
    as it takes.
 
@@ -390,8 +427,11 @@ before you install it.
    `holos-broker-provisioning` is empty again, as it should be: the broker deletes the token
    that it used.
 
-8. **Claim a project** in the console, as a person whom your policy allows. Its state reaches
-   **Ready**. [The signal that it works](platform-broker.md#the-signal-that-it-works) and
+8. **Claim a project** in the console, as a person whom your policy allows. To use the
+   project, that person also needs
+   [a sign-in on the cluster](getting-started.md#4-give-the-product-engineer-a-sign-in-on-the-cluster)
+   with the same email address. The project's state reaches **Ready**.
+   [The signal that it works](platform-broker.md#the-signal-that-it-works) and
    [Troubleshooting](platform-broker.md#troubleshooting) help when it does not.
 
 The broker keeps its identity on a volume of 1 GiB of the default StorageClass. When the
