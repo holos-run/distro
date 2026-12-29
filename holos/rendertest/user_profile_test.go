@@ -160,14 +160,14 @@ func checkProfileScript(t *testing.T, cluster, script string) {
 			t.Errorf("Job realm-user-profile: a curl takes the token in its arguments:\n%s", line)
 		}
 	}
-	// A cluster with public names has one more, the function its other calls go
-	// through (PublicRealmScript, components/keycloak-realm).
-	want := 2
-	if strings.Contains(script, "bruteForceProtected") {
-		want = 3
+	// The third is the function that the calls of OfflineScopeScript go through,
+	// and PublicRealmScript's with public names (components/keycloak-realm).
+	if curls != 3 {
+		t.Errorf("Job realm-user-profile: %d curls, want 3, the token, the PUT and the function of the other calls", curls)
 	}
-	if curls != want {
-		t.Errorf("Job realm-user-profile: %d curls, want %d, the token and the PUT, and with public names the function of the other calls", curls, want)
+	// Without the role, Keycloak refuses the sign-in of a Claude connector.
+	if !strings.Contains(script, "/client-scopes/$id/scope-mappings/realm") || !strings.Contains(script, "/roles/offline_access") {
+		t.Errorf("Job realm-user-profile: the script does not give the client scope offline_access its role:\n%s", script)
 	}
 }
 
