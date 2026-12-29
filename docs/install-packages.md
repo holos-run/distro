@@ -598,7 +598,13 @@ From the root of your clone:
 
 It asks for no confirmation. It removes the containers, volumes and network of the cluster,
 its image registry, its logins for `kubectl`, and its state directory with its secrets. Then
-it prints the commands that need `sudo`, for the root certificate that your machine trusts,
-the line in `/etc/hosts` and the kernel parameters. Run those that it prints.
+it prints the commands that take back what the cluster changed on your machine: the root
+certificate that it trusts, the line in `/etc/hosts` and the kernel parameters. Run each one
+as it is printed. Most need `sudo`, but the one for the browser's certificate store must run
+as yourself.
+
+Two Docker images stay, `ghcr.io/siderolabs/talos` and `registry`, about 370 MB. If no other
+cluster uses them, find their IDs with `docker image ls` and remove each with
+`docker image rm <image ID>`.
 
 Your fork stays as it is. Delete it, and any deploy key that you made for it, on GitHub.
