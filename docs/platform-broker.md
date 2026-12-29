@@ -47,7 +47,8 @@ Two more things the render does not check:
 
 ### 2. Register the cluster in the console
 
-Open **Clusters** in the console and choose **Register a cluster**. The new
+Open **Clusters** in the console and choose **Register a cluster**. As its ID, use
+the cluster's name in `holos/clusters.cue`: the render refuses another one. The new
 cluster is unmanaged: a name, and nothing more. Its page shows two values you
 need next:
 
@@ -88,7 +89,7 @@ broker: claimPolicy: {
 | `allowedEmails` | These addresses may claim too | none |
 | `maxProjectsPerPerson` | How many projects one person may hold on the cluster; 0 is no cap | 0 |
 | `maxProjects` | How many projects the cluster may hold; 0 is no cap | 0 |
-| `hold` | How long a released project is kept; at least `1h` | `720h`, 30 days |
+| `hold` | How long a released project is kept; at least `1h`, with the hours first, such as `1h30m` | `720h`, 30 days |
 
 With no domain and no address, nobody may claim. Always change the policy in
 git: Argo CD puts back a change made with kubectl.

@@ -119,7 +119,13 @@ import "packages.holos.run/broker"
 
 if Takes["holos-broker"] {
 	_broker: broker.#Component & {config: Packages.broker}
-	holos: spec: tasks: _broker.taskSet.spec.tasks
+	holos: spec: tasks: {
+		_broker.taskSet.spec.tasks
+		// The distro reads from the cluster's pin what the broker can do.
+		if "v\(Cluster.pins.holosBroker.version)" != _broker.platform.version {
+			pin: "pins.holosBroker" & "set it to \(_broker.platform.version)"
+		}
+	}
 }
 ```
 
@@ -127,6 +133,9 @@ Put this in `components/holos-broker/holos-broker.cue`, copy `typemeta.cue` and
 `typemeta.yaml` of [`examples/holos-api/`](../examples/holos-api/) beside it, and add
 `"holos-broker"` to `site: components`. [Set the site's
 values](platform-broker.md#3-set-the-sites-values) has the values of the cluster.
+
+A site directory has to [own the cluster](sites.md#a-cluster-the-site-owns), or the cluster
+must not deploy through promote, which refuses the Application's rule for the Secret.
 
 Argo CD must leave the Secret of the enrollment token alone, or a sync empties it. The
 distro sets that on the Application `holos-broker`. When you install the package without
@@ -163,7 +172,9 @@ if Takes.actors {
 The TaskSets are `api`, `actors`, `"static-sites"` and `broker`, and their components have
 the names `holos-api`, `actors`, `static-sites` and `holos-broker`. On a cluster without
 static sites, `actors` and `"static-sites"` are off. The broker is off on each cluster that
-does not name `holos-broker`. It needs `artifacts` v0.2.0 or later.
+does not name `holos-broker`. A cluster with a broker needs `artifacts` v0.2.0
+or later, also when the broker comes alone. Without the Holos API there is no call of
+`artifacts`, so there the broker comes alone.
 
 A package can also come alone, as above, with the same values. Pin the modules that
 `artifacts` names too, since `holos.sum` needs a line for each. When something else in
@@ -203,7 +214,7 @@ KRO's right to make the kind goes too, when `if Takes["static-sites"]` gives it
   out of the cluster too, or the distro keeps the routes to a program that is not there.
 - **`holos-broker`** goes when you take its name out of the cluster's `components`. Read
   [Uninstall](platform-broker.md#uninstall) first.
-- **`api`** has no such field, since the others need it. The pin of the cluster,
+- **`api`** has no such field, since `actors` and `static-sites` need it. The pin of the cluster,
   `holosAPI: enabled`, turns it off.
 
 Before you turn a package off on a cluster that runs it, decide what becomes of the
@@ -228,6 +239,9 @@ The tag and the digest still come from the package, so the copy must be the same
 image. Leave `pullSecret` out for a repository that needs no login. The Secret is
 yours to make, in the namespace of the component. The distro makes no repository and
 no Secret for it, in the cluster's own Quay either.
+
+An emergency update of the broker names its image at `ghcr.io`. When the nodes cannot
+pull from there, set `broker: emergencyUpdate: false` in the cluster's entry too.
 
 A copy of the modules is a value of `CUE_REGISTRY`
 ([What a render checks](sites.md#what-a-render-checks)).

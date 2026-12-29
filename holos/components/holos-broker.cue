@@ -23,6 +23,13 @@ package holos
 HolosBroker: {
 	enabled: Takes["holos-broker"]
 
+	// The module has no component of it, so without this a site that takes the broker
+	// and adds none would lose it, Application and all, and no render would say so.
+	added: "a site adds the component holos-broker"
+	if enabled && !Rendered["holos-broker"] {
+		added: "\(Cluster.name) names holos-broker, which no site adds: add the package packages.holos.run/broker and name its component in site: components (docs/packages.md)"
+	}
+
 	// namespace and name are the ones the authenticator's Backends and the
 	// root's policies name the broker by (DelegatedWrites.broker,
 	// components/console-project-root.cue).

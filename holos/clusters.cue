@@ -731,6 +731,9 @@ import (
 	if list.Contains(components, "holos-broker") && !delegatedWrites.enabled {
 		_holosBroker: "\(name) names holos-broker but does not set delegatedWrites.enabled: the broker writes as the person through the authenticator's Backends of delegated writes (components/holos-broker.cue)"
 	}
+	if list.Contains(components, "holos-broker") && !strings.HasSuffix(delegatedWrites.audience, "/clusters/\(name)") {
+		_holosBroker: "\(name) names holos-broker but is \(delegatedWrites.audience) in the console: register it there with the ID \(name), which the broker's package takes as the cluster's (components/packages.cue)"
+	}
 
 	// A broker before 0.16.0 does not read broker.publishRule, and would send
 	// what the platform meant to deny.
