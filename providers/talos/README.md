@@ -713,6 +713,8 @@ the site's, in `network.json`. The example's address is RFC 5737's.
   10.213.17.0/24, which `holos/clusters.cue` records too, and the worker
   publishing the ingress gateway's node ports on the host's loopback, 443 to
   30443 and 80 to 30080. `cores` is a CPU limit on Docker.
+  [`clusters/tidepool-large/talosvm.json`](clusters/tidepool-large/talosvm.json) is the
+  same with 5 GiB and 9 GiB, on the network `tidepool-large`, 10.213.18.0/24.
 - A pool takes `taints`, `labels` and `adminLabels` for its nodes, all optional
   ([A pool for one kind of workload](#a-pool-for-one-kind-of-workload)).
   The cluster steps check them as `create` and `resize` do, and refuse a
@@ -849,9 +851,9 @@ webhooks, below).
 | [`patches/all.yaml`](patches/all.yaml) | every node | KubePrism on `127.0.0.1:7445`; sysctls for sandbox density and user namespaces |
 | [`patches/controlplane.yaml`](patches/controlplane.yaml) | control plane | Flannel deleted, kube-proxy disabled, Talos's CoreDNS disabled; API server `runtime-config=certificates.k8s.io/v1beta1=true` and `enable-aggregator-routing=true` |
 | [`patches/worker.yaml`](patches/worker.yaml) | workers | the user volume `local-path-provisioner`: the directory `/var/mnt/local-path-provisioner`, which the kubelet sees and local-path keeps its volumes in |
-| `clusters/<cluster>/all.yaml` (optional, committed; tidepool's alone) | every node of the cluster | whatever that one cluster needs on every node; tidepool's, the registry mirror for its plain registry |
-| `clusters/<cluster>/controlplane.yaml` (optional, committed; tidepool's alone) | the cluster's control plane | whatever that one cluster needs; tidepool's, its kubelet reservations |
-| `clusters/<cluster>/worker.yaml` (optional, committed; tidepool's alone) | the cluster's workers | the same for the workers; tidepool's, its kubelet reservations |
+| `clusters/<cluster>/all.yaml` (optional, committed; the laptop clusters' alone) | every node of the cluster | whatever that one cluster needs on every node; a laptop cluster's, the registry mirror for its plain registry |
+| `clusters/<cluster>/controlplane.yaml` (optional, committed; the laptop clusters' alone) | the cluster's control plane | whatever that one cluster needs; a laptop cluster's, its kubelet reservations |
+| `clusters/<cluster>/worker.yaml` (optional, committed; the laptop clusters' alone) | the cluster's workers | the same for the workers; a laptop cluster's, its kubelet reservations |
 | `nodes/<vm>.patch.yaml` (generated) | one node | `topology.kubernetes.io/region` and `zone`, and on workers `holos.run/nodepool` and the pool's `labels` and `taints`; on a shared kernel, the node's hard eviction threshold |
 
 The sysctls:
@@ -891,7 +893,8 @@ host: on one reading 15.0 GiB, 9472Mi evicts below the worker's expected
 working set and the node never leaves MemoryPressure, and on a larger one it
 evicts above the limit, after the OOM killer. `holos/rendertest`'s
 `TestTidepoolWorkerMemoryRequests` reads the worker's margin from
-`talosvm.json`.
+`talosvm.json`. tidepool-large's margins and reservations are the same, so its
+allocatable is 7538 MiB on the worker and 3954 MiB on the control plane.
 
 tidepool's nodes are Talos containers, whose network namespace has no
 neighbor table files, so Talos fails on the three `gc_thresh` sysctls in a

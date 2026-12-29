@@ -13,7 +13,7 @@ import (
 )
 
 // TestTidepoolNames checks that the pieces by which a browser, kubectl and a
-// pod reach tidepool by name agree, though each is written in its own place
+// pod reach a laptop cluster by name agree, though each is written in its own place
 // (README.md, tidepool, "Names and trust"):
 //
 //   - the private root, which may sign names only under the cluster's
@@ -31,7 +31,13 @@ import (
 //     istio-cni, which leaves ambient pods' DNS to CoreDNS rather than to
 //     ztunnel, whose DNS proxy answers .localhost with the loopback.
 func TestTidepoolNames(t *testing.T) {
-	tree := filepath.Join("..", "deploy", "clusters", "tidepool", "components")
+	for _, cluster := range laptopClusters {
+		t.Run(cluster, func(t *testing.T) { checkLaptopNames(t, cluster) })
+	}
+}
+
+func checkLaptopNames(t *testing.T, cluster string) {
+	tree := filepath.Join("..", "deploy", "clusters", cluster, "components")
 	read := func(rel string, v any) {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(tree, rel))
@@ -65,10 +71,10 @@ func TestTidepoolNames(t *testing.T) {
 		t.Fatalf("the root's permitted domains are %q, critical %v: want one ingress domain beside the Service names, critically", root.Spec.NameConstraints.Permitted.DNSDomains, root.Spec.NameConstraints.Critical)
 	}
 	domain := domains[0]
-	if domain != "tidepool.localhost" {
-		t.Fatalf("tidepool's domain is %s, want tidepool.localhost", domain)
+	if want := cluster + ".localhost"; domain != want {
+		t.Fatalf("%s's domain is %s, want %s", cluster, domain, want)
 	}
-	line := talos.HostLine("tidepool", domain)
+	line := talos.HostLine(cluster, domain)
 	if line == "" {
 		t.Fatalf("talosvm root writes no /etc/hosts line for %s", domain)
 	}
@@ -155,7 +161,7 @@ func TestTidepoolNames(t *testing.T) {
 	for _, p := range svc.Spec.Ports {
 		nodePort[p.Port] = p.NodePort
 	}
-	data, err := os.ReadFile(filepath.Join("..", "..", "providers", "talos", "clusters", "tidepool", "talosvm.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "providers", "talos", "clusters", cluster, "talosvm.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1903,8 +1903,8 @@ sites: laptop: {
 // TestTidepoolWorkerMemoryRequests holds it to.
 clusters: tidepool: {
 	site: sites.laptop
-	// A claim selects it by holos.run/cluster-name: tidepool, as every
-	// sample does, or any laptop cluster by its tier.
+	// A claim selects it by holos.run/cluster-name: tidepool, or any laptop
+	// cluster by its tier, as the sample does.
 	metadata: labels: "holos.run/tier": "laptop"
 	components: [
 		"outside-hosts",
@@ -2030,6 +2030,44 @@ clusters: tidepool: {
 			limit: memory: "256Mi"
 		}
 	}
+}
+
+// tidepool-large is the laptop cluster with room for the packages of
+// packages.holos.run (docs/packages.md): the Holos API, the static sites and the
+// broker. It is tidepool, on a larger control plane and worker, with what those
+// packages need of the platform. It installs none of them: a fork adds its own calls.
+//
+// The two clusters publish the same ports of the host's loopback, 443, 80 and 5001,
+// so one of them runs at a time. Each has a Docker network, a state directory and
+// a root of its own.
+clusters: "tidepool-large": {
+	let Small = clusters.tidepool
+	site:              Small.site
+	metadata: labels: "holos.run/tier": Small.metadata.labels["holos.run/tier"]
+	kubernetesVersion: Small.kubernetesVersion
+	source:            Small.source
+	components: [
+		"outside-hosts",
+		"substrate",
+		"substrate-shim",
+		// The kind StaticSite is made by KRO, and so is the project that a person
+		// claims in the Holos console.
+		"kro",
+		"console-project-root",
+	]
+	storage: localPath: {}
+	registry: plain: {
+		host:    Small.registry.plain.host
+		address: "10.213.18.5"
+	}
+	ingress: hostPort: {}
+	serviceAccountIssuer: "https://10.213.18.10:6443"
+	apiServer: address: "10.213.18.10"
+	// The static sites run in the one gVisor worker. Its memory is set aside, so that
+	// it books no actor into what the platform's pods use: 1 GiB, less the 64 MiB it
+	// keeps, is five sites of 192 MiB awake at once, or three beside the two demo actors.
+	sizing: Small.sizing & {gvisorWorkerMemory: "1Gi"}
+	claimQuota: Small.claimQuota
 }
 
 // coast is the site of estuary, the example cluster. Nobody runs it: its zone is

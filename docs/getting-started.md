@@ -614,6 +614,12 @@ While your machine still trusts the old root, the ending prints the
 and the commands it prints, then run `./tidepool.sh up` again: it finds the
 cluster up, and its ending prints the trust step.
 
+**A larger one.** tidepool has no room for the [packages](packages.md), such as the Holos
+API. `tidepool-large` does, on a machine with 24 GB of memory. Use it in place of
+tidepool: tear tidepool down first, and give each command its name, such as
+`./tidepool.sh up -cluster tidepool-large`. The names on it are
+`<service>.tidepool-large.localhost`. [On a laptop](packages.md#on-a-laptop) says more.
+
 ## The limits
 
 - **Linux only.** A render runs on macOS too, but the cluster does not: the

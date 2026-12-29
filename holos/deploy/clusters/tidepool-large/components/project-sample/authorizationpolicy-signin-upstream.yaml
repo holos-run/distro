@@ -1,0 +1,17 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: sample
+    name: signin-upstream
+    namespace: sample
+spec:
+    action: DENY
+    rules:
+        - from:
+            - source:
+                notPrincipals:
+                    - cluster.local/ns/sample/sa/signin
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: sample

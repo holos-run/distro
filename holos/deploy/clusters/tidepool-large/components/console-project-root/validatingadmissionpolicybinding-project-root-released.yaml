@@ -1,0 +1,14 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-released
+spec:
+    matchResources:
+        namespaceSelector:
+            matchLabels:
+                console.holos.run/released: "true"
+    policyName: project-root-released
+    validationActions:
+        - Deny

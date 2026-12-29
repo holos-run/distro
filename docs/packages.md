@@ -183,6 +183,47 @@ not test it, and the render goes on.
 
 The distro reads which packages are on from the name `_Artifacts`, so keep that name.
 
+## On a laptop
+
+`tidepool`, the laptop cluster of the [getting-started guide](getting-started.md), has no
+room for the packages. `tidepool-large` has. It is the same cluster on a larger control
+plane and worker, and it has the parts of the platform that the packages need: KRO, the
+kind `ProjectRoot` for the projects that people claim in the Holos console, and claims'
+atespaces made from Atespace records alone.
+
+It installs no package. In your fork, add the files above, and put what turns them on in
+the cluster `tidepool-large` and in `holos/pins/tidepool-large.cue`. Then:
+
+```sh
+./tidepool.sh up -cluster tidepool-large
+```
+
+It renders with your packages, stops for a commit and a push as tidepool does, and goes on
+when you run it again.
+
+| The machine | tidepool | tidepool-large |
+| --- | --- | --- |
+| Memory | 16 GB | 24 GB |
+| CPUs | 6 | 6 |
+| Memory limit of the control plane | 3.5 GiB | 5 GiB |
+| Memory limit of the worker | 7 GiB | 9 GiB |
+
+The two nodes may use 14 GiB, so a machine with 16 GB has little left for a desktop. We
+measured the cluster on 2026-12-29 in a Debian 13 VM, with the API, the static sites, the
+broker without its token, and one site that a person had just opened. The control plane
+used 3.4 GiB and the worker 6.2 GiB, page cache that the kernel can take back not counted.
+The cluster's volumes held 12 GB. The first `up` took 42 minutes on a spinning disk. Your
+own workloads come on top of this.
+
+- The two clusters use the same ports of your machine, so run one at a time.
+- Your fork's first claim, `sample`, is on both.
+- Leave `holos-broker` out until you register the cluster in the Holos console, with the
+  ID `tidepool-large`. The render refuses the broker without `delegatedWrites`, which
+  needs the audience that the console gives you. Set the two together
+  ([The platform broker](platform-broker.md)). The broker then waits for its token.
+- The static sites run in one gVisor worker of 1 GiB. It has room for five sites awake at
+  once, or for three while the two demo actors that `up` makes are awake too.
+
 ## Turn one package off
 
 A cluster with static sites can run without the package `static-sites`, for example. Set

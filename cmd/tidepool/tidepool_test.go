@@ -205,7 +205,7 @@ func TestFork(t *testing.T) {
 	exitErr := codeErr(1)
 	const alice = "https://github.com/alice/distro.git"
 	for _, tc := range []struct {
-		name              string
+		name, cluster     string
 		origin, branch    string
 		revision          string
 		status            string
@@ -217,6 +217,10 @@ func TestFork(t *testing.T) {
 	}{
 		{name: "render changed", origin: "git@github.com:alice/distro.git", branch: "main", status: "?? holos/fork.cue\n M holos/deploy/clusters/tidepool/components/argocd-apps/application-hello.yaml",
 			wantErr: errPush, wantFork: `"` + alice + `"`, wantSays: []string{"so commit the render and push it:", `git commit -m "Sync tidepool from my fork"`, "git push origin HEAD:main"}},
+		{name: "render of the larger cluster changed", cluster: "tidepool-large", origin: alice, branch: "main", status: "?? holos/fork.cue",
+			wantErr: errPush, wantSays: []string{`git commit -m "Sync tidepool-large from my fork"`, "tidepool.sh up -cluster tidepool-large again"}},
+		{name: "larger cluster behind", cluster: "tidepool-large", origin: alice, branch: "main", diffErr: exitErr, behind: true,
+			wantErr: errPush, wantSays: []string{"tidepool.sh up -cluster tidepool-large again"}},
 		{name: "pushed", origin: alice, branch: "main", wantFork: `"` + alice + `"`, wantSays: []string{"holds this render of tidepool"}},
 		{name: "no branch on the fork", origin: alice, branch: "try", lsErr: codeErr(2), wantErr: errPush, wantFork: `targetRevision: "try"`, wantSays: []string{"has no branch try yet", "git push origin HEAD:try"}},
 		{name: "unreachable anonymously", origin: "https://alice:ghp_secret@github.com/alice/distro.git", branch: "main", lsErr: codeErr(128), wantErr: errors.New("Is the fork public"), notSays: []string{"ghp_secret"}},
@@ -274,6 +278,9 @@ func TestFork(t *testing.T) {
 				return nil, nil
 			}}
 			u, out := testUp(t, root, x)
+			if tc.cluster != "" {
+				u.cluster = tc.cluster
+			}
 			u.revision = tc.revision
 			err := u.fork(context.Background())
 			switch {
@@ -476,6 +483,37 @@ func TestCommittedTidepool(t *testing.T) {
 	}
 	if !strings.Contains(actorTemplate("echo", "localhost:5001/demo/echo@"+demoDigest), "image: localhost:5001/demo/echo@sha256:c4717a8d") {
 		t.Error("the demo template does not name the image by digest")
+	}
+}
+
+// TestCommittedClusters checks that up reads the pin and the domain of each
+// laptop cluster, the hyphen in tidepool-large's name included, which CUE
+// takes for a minus sign outside quotes, and that both run the same Talos, the
+// one tools.sh fetches talosctl for.
+func TestCommittedClusters(t *testing.T) {
+	root := repo(t)
+	small, _ := testUp(t, root, &fakeExec{})
+	for _, name := range []string{"tidepool", "tidepool-large"} {
+		var out bytes.Buffer
+		u, err := newUp(root, name, func(k string) string {
+			if k == "HOLOS_TALOS_DIR" {
+				return t.TempDir()
+			}
+			return ""
+		}, &out, &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := u.clusterPath("ingressDomain"), `clusters."`+name+`".ingressDomain`; got != want {
+			t.Errorf("clusterPath = %s, want %s", got, want)
+		}
+		if u.cfg.TalosVersion != small.cfg.TalosVersion {
+			t.Errorf("%s runs Talos %s, tidepool %s", name, u.cfg.TalosVersion, small.cfg.TalosVersion)
+		}
+		mirror, err := mirrorName(filepath.Join(root, "providers", "talos", "clusters", name, "all.yaml"))
+		if err != nil || mirror != "localhost:5001" {
+			t.Errorf("%s: mirrorName = %q, %v; want localhost:5001", name, mirror, err)
+		}
 	}
 }
 

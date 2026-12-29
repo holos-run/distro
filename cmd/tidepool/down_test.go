@@ -896,6 +896,13 @@ func TestReadRenderReaders(t *testing.T) {
 	if len(r.authenticators) != 1 || !slices.Equal(r.authenticators["seabank-authenticator"], []string{"seabank-authenticator"}) {
 		t.Errorf("authenticators = %v", r.authenticators)
 	}
+
+	// A cluster with delegated writes has Backends of the console's issuer too,
+	// which its gateway does not serve.
+	r.backendIssuers = append(r.backendIssuers, "https://console.example.com")
+	if got := r.issuers(); !slices.Equal(got, []string{iss}) {
+		t.Errorf("issuers with a console's = %v, want %s alone", got, iss)
+	}
 }
 
 // The ingress address is the port published on the host's 443, at its host

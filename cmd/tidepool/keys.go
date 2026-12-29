@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"go.holos.run/distro/providers/talos"
 )
 
 // backendGrace is how long after the authenticator's restart the wait
@@ -61,10 +64,14 @@ type readersInRender struct {
 	authenticators             map[string][]string
 }
 
+// issuers are the ones that the cluster's own gateway serves. The issuer of
+// delegated writes is the Holos console's, on the internet, and says nothing of
+// Keycloak.
 func (r readersInRender) issuers() []string {
-	out := slices.Clone(r.jwtIssuers)
-	for _, iss := range r.backendIssuers {
-		if !slices.Contains(out, iss) {
+	var out []string
+	for _, iss := range slices.Concat(r.jwtIssuers, r.backendIssuers) {
+		u, err := url.Parse(iss)
+		if err == nil && talos.UnderLocalhost(u.Hostname()) && !slices.Contains(out, iss) {
 			out = append(out, iss)
 		}
 	}

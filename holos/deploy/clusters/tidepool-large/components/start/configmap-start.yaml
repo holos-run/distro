@@ -1,0 +1,56 @@
+apiVersion: v1
+data:
+    start.yaml: |
+        cluster: tidepool-large
+        domain: tidepool-large.localhost
+        groups:
+          - Apps
+          - Platform
+        links:
+          - title: Argo CD
+            url: https://argocd.tidepool-large.localhost/
+            description: The platform's Applications and their sync status
+            group: Platform
+          - title: Headlamp
+            url: https://headlamp.tidepool-large.localhost/
+            description: The cluster's workloads and resources, as the RBAC of the person signed in allows
+            group: Platform
+          - title: Hello
+            url: https://hello.tidepool-large.localhost/
+            description: An echo service, to check the path through the ingress gateway
+            group: Platform
+          - title: 'Keycloak: Bank of the Salish Sea'
+            url: https://keycloak.tidepool-large.localhost/realms/default/account/
+            description: 'Your own account in the platform''s realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself'
+            group: Platform
+          - title: 'Keycloak: master realm'
+            url: https://keycloak.tidepool-large.localhost/admin/master/console/
+            description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
+            group: Platform
+          - title: Secrets Manager
+            url: https://secrets.tidepool-large.localhost/
+            description: The platform's secrets and who may read them
+            group: Platform
+        commands:
+          - title: Get admin's password
+            description: The password admin signs in to Keycloak with on tidepool-large
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/tidepool-large/kubeconfig \
+                --namespace keycloak get secret seabank-user-admin -o json \
+                | decode \
+                | jq .password -r
+          - title: Get the Keycloak admin password
+            description: 'The password admin signs in to Keycloak: master realm with, linked above'
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/tidepool-large/kubeconfig \
+                --namespace keycloak get secret keycloak-admin -o json \
+                | decode \
+                | jq .password -r
+        certificate:
+          title: tidepool-large root CA
+          description: The root certificate the cluster's sites chain to. Trust it to open them without a warning.
+          file: /etc/private-ca/ca.crt
+kind: ConfigMap
+metadata:
+    name: start
+    namespace: start

@@ -1,0 +1,14 @@
+# tidepool-large's worker, a Talos container with a memory limit of 9 GiB (memoryMiB in
+# talosvm.json). The reservations are those of tidepool's, and ../tidepool/worker.yaml
+# says why the file holds no eviction threshold. Allocatable is limit - margin -
+# reservations = 9216 - 654 - 1024 = 7538 MiB on any host.
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: 50m
+    memory: 512Mi
+    ephemeral-storage: 256Mi
+    pid: "100"
+  kubeReserved:
+    memory: 512Mi

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,13 +35,24 @@ func clusterDomain(cluster string) string {
 	return cluster + "." + site.domain
 }
 
+// clusterOpening is how cluster's entry starts in the CUE of data, or "" when data has
+// none. A name with a dash is quoted.
+func clusterOpening(data, cluster string) string {
+	for _, name := range []string{cluster, strconv.Quote(cluster)} {
+		if s := "\nclusters: " + name + ": {\n"; strings.Contains(data, s) {
+			return s
+		}
+	}
+	return ""
+}
+
 // clusterFile is the file of the module that has cluster's entry, by its name in
 // holos/: clusters.cue, or the site's own <cluster>.cue.
 func clusterFile(t *testing.T, cluster string) string {
 	t.Helper()
 	for _, name := range []string{"clusters.cue", cluster + ".cue"} {
 		data, err := os.ReadFile(filepath.Join("..", name))
-		if err == nil && strings.Contains(string(data), "\nclusters: "+cluster+": {\n") {
+		if err == nil && clusterOpening(string(data), cluster) != "" {
 			return name
 		}
 	}
@@ -57,12 +69,13 @@ func withoutSetting(t *testing.T, cluster, re string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, rest, found := strings.Cut(string(data), "\nclusters: "+cluster+": {\n")
+	opening := clusterOpening(string(data), cluster)
+	before, rest, found := strings.Cut(string(data), opening)
 	settings, after, ended := strings.Cut(rest, "\n}\n")
 	if !found || !ended {
 		t.Fatalf("%s has no settings of %s", file, cluster)
 	}
-	settings = "\nclusters: " + cluster + ": {\n" + settings + "\n}\n"
+	settings = opening + settings + "\n}\n"
 	return map[string]string{file: before + without(t, settings, re) + after}
 }
 

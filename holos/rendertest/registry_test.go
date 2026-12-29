@@ -12,7 +12,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TestTidepoolPlainRegistry checks that tidepool's plain registry is one name
+// TestTidepoolPlainRegistry checks that a laptop cluster's plain registry is one name
 // at one address in the places that are written apart, so an image pushed
 // from the host as localhost:<port>/<repository> pulls on a node and as an
 // actor under the same name (README.md, "The plain registry"):
@@ -22,16 +22,22 @@ import (
 //     (components/substrate), which CI's Render job holds to
 //     holos/clusters.cue;
 //   - the nodes' Talos registry mirror,
-//     providers/talos/clusters/tidepool/all.yaml, whose name is the image's
+//     providers/talos/clusters/<cluster>/all.yaml, whose name is the image's
 //     registry, localhost and the port, and whose endpoint is
 //     http://<address>:<port>, with no fallback; plain-registry reads it for
 //     where to run the registry;
-//   - tidepool's Docker network in its talosvm.json, which the address must be
+//   - the cluster's Docker network in its talosvm.json, which the address must be
 //     a container's address on, clear of the gateway and of the machines'
 //     addresses.
 func TestTidepoolPlainRegistry(t *testing.T) {
+	for _, cluster := range laptopClusters {
+		t.Run(cluster, func(t *testing.T) { checkPlainRegistry(t, cluster) })
+	}
+}
+
+func checkPlainRegistry(t *testing.T, cluster string) {
 	// The mirror: localhost:<port> to http://<address>:<port>.
-	patch := filepath.Join("..", "..", "providers", "talos", "clusters", "tidepool", "all.yaml")
+	patch := filepath.Join("..", "..", "providers", "talos", "clusters", cluster, "all.yaml")
 	data, err := os.ReadFile(patch)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +72,7 @@ func TestTidepoolPlainRegistry(t *testing.T) {
 	}
 
 	// atelet: the same name rewritten to the same address and port.
-	file := filepath.Join("..", "deploy", "clusters", "tidepool", "components", "substrate", "daemonset-atelet.yaml")
+	file := filepath.Join("..", "deploy", "clusters", cluster, "components", "substrate", "daemonset-atelet.yaml")
 	data, err = os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -98,9 +104,9 @@ func TestTidepoolPlainRegistry(t *testing.T) {
 		t.Errorf("%s: atelet's --localhost-registry-replacement %q, want one, %s, where the mirror sends %s", file, replacements, want, mirror.Name)
 	}
 
-	// The network: the address is a container's on tidepool's subnet, not
+	// The network: the address is a container's on the cluster's subnet, not
 	// the gateway's and not a machine's.
-	data, err = os.ReadFile(filepath.Join("..", "..", "providers", "talos", "clusters", "tidepool", "talosvm.json"))
+	data, err = os.ReadFile(filepath.Join("..", "..", "providers", "talos", "clusters", cluster, "talosvm.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +128,7 @@ func TestTidepoolPlainRegistry(t *testing.T) {
 		t.Fatalf("talosvm.json: subnet %q: %v", vm.Subnet, err)
 	}
 	if !subnet.Contains(addr) || addr == subnet.Addr() || addr == subnet.Addr().Next() {
-		t.Errorf("registry address %s is not a container's address on tidepool's network %s", addr, subnet)
+		t.Errorf("registry address %s is not a container's address on %s's network %s", addr, cluster, subnet)
 	}
 	machines := vm.ControlPlane.Count
 	for _, p := range vm.Pools {

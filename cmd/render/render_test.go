@@ -283,10 +283,10 @@ items:
 }
 
 // TestCommittedRenderHasNoExample scans the committed render of every cluster
-// but tidepool, which no site sets and none of whose values is an example: a
+// but the laptop's, which no site sets and none of whose values is an example: a
 // pattern that matches upstream content, as example.com in a CRD's
 // description or atenet's .invalid sentinel would, fails here first.
-// tidepool's sample admin is admin@example.com (sites.laptop, clusters.cue),
+// The laptop's sample admin is admin@example.com (sites.laptop, clusters.cue),
 // a value a site would set.
 //
 // A cluster the render worker renders with a site directory
@@ -314,7 +314,7 @@ func TestCommittedRenderHasNoExample(t *testing.T) {
 	}
 	n := 0
 	for _, c := range clusters {
-		if c.Name() == "tidepool" {
+		if c.Name() == "tidepool" || c.Name() == "tidepool-large" {
 			continue
 		}
 		n++
@@ -461,7 +461,7 @@ func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open := regexp.MustCompile(`^clusters: ([a-z0-9-]+): \{$`)
+	open := regexp.MustCompile(`^clusters: "?([a-z0-9-]+)"?: \{$`)
 	openSite := regexp.MustCompile(`^sites: ([a-z0-9-]+): \{$`)
 	siteOf := regexp.MustCompile(`^\tsite: +sites\.([a-z0-9-]+)$`)
 	def := regexp.MustCompile(`\*"([^"]+)"`)

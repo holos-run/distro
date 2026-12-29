@@ -582,14 +582,14 @@ func (c *Compute) subnetFree(ctx context.Context, subnet netip.Prefix) error {
 	return errors.Join(errs...)
 }
 
-// portsFree refuses a port a new container publishes that another
+// portsFree refuses a port that a container to make or to start publishes and another
 // container publishes, or a socket of the host is bound to.
 func (c *Compute) portsFree(p *createPlan, all []containerSummary) error {
 	var want []struct {
 		machine string
 		infra.PublishedPort
 	}
-	for _, i := range p.create {
+	for _, i := range slices.Concat(p.create, p.start) {
 		for _, q := range p.ports[i] {
 			want = append(want, struct {
 				machine string

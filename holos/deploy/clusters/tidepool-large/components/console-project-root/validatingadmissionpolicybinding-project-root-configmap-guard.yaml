@@ -1,0 +1,15 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-configmap-guard
+spec:
+    matchResources:
+        namespaceSelector:
+            matchExpressions:
+                - key: console.holos.run/project-root
+                  operator: Exists
+    policyName: project-root-configmap-guard
+    validationActions:
+        - Deny

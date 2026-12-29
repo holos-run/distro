@@ -1,0 +1,14 @@
+# tidepool-large's control plane, a Talos container with a memory limit of 5 GiB (memoryMiB in
+# talosvm.json). The reservations are those of tidepool's, and ../tidepool/controlplane.yaml
+# says why the file holds no eviction threshold. Allocatable is limit - margin -
+# reservations = 5120 - 398 - 768 = 3954 MiB on any host.
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: 50m
+    memory: 512Mi
+    ephemeral-storage: 256Mi
+    pid: "100"
+  kubeReserved:
+    memory: 256Mi

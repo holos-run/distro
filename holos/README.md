@@ -361,7 +361,7 @@ the control plane, so a second one fits only on a control plane Talos has not
 labelled yet, at bootstrap, and its kubelet refuses it when the node next
 starts, which leaves the operator one short and `cilium` never `Healthy`
 after a restart; `TestTidepoolOneToANode` holds every such Deployment on
-tidepool to one replica. It lowers the requests of the pods that ask for far more than they
+a laptop cluster to one replica. It lowers the requests of the pods that ask for far more than they
 use, to the working sets the spike read on marina with headroom:
 
 | Container | Request | tidepool | Working set on marina |
@@ -378,6 +378,18 @@ import's Job inherits the same request on the first boot. `holos/rendertest`'s
 `TestTidepoolWorkerMemoryRequests` adds up what the worker's pods request and
 fails when it is more than the worker's allocatable on a 16 GiB host (Render,
 below).
+
+`tidepool-large` is tidepool with room for the packages of `packages.holos.run`
+([On a laptop](../docs/packages.md#on-a-laptop)): 5 GiB for the control plane and
+9 GiB for the worker, on a machine with 24 GB. It takes `kro` and
+`console-project-root` besides, its controller makes claims' atespaces from Atespace
+records alone, and its gVisor worker asks for the 1 GiB that it uses, so that it books
+no static site into the memory of the platform's pods. It names no package, since the
+distro installs none: a fork adds its own. Its names are
+`<service>.tidepool-large.localhost`, its Docker network is 10.213.18.0/24, and the
+rest is tidepool's, read from its entry in `clusters.cue`. The two publish the same
+ports of the host, so one runs at a time, and every command below takes
+`-cluster tidepool-large`.
 
 The Docker provider builds tidepool's machines and the Talos layer
 configures them ([tidepool, on Docker](../providers/talos/README.md#tidepool-on-docker)),
@@ -444,7 +456,7 @@ harmless:
    The fork commits `fork.cue` and the render made from it, since that render
    is what Argo CD syncs (Argo CD, below). Only holos-run/distro itself
    refuses them: its CI fails on a tracked `fork.cue`, and on a committed
-   tidepool that syncs anything but holos-run/distro `main` with both signing
+   laptop cluster that syncs anything but holos-run/distro `main` with both signing
    keys (the `no fork.cue upstream` step, `.github/workflows/ci.yaml`, which
    runs on holos-run/distro alone, so a fork's own CI passes). A pull request
    from the fork back to holos-run/distro removes `fork.cue`, with `git rm
@@ -8382,7 +8394,7 @@ files beside the claim rather than in a component's directory, and the
 render reads them as data it can check, naming the file.
 
 The sample, `projects/sample.cue` and `projects/sample/`, is a claim on
-tidepool whose directory holds a `Deployment` and a `Service`: Traefik's
+the laptop clusters whose directory holds a `Deployment` and a `Service`: Traefik's
 `whoami` on port 80, from the copy `tidepool.sh up` puts in the plain
 registry for the demo atespace, by digest. For a workload of your own, copy
 it and change the image and the port, as in Adding a project, above. Its
@@ -9870,26 +9882,27 @@ job's check of `deploy/` holds to.
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest
 ```
 
-`TestTidepoolWorkerMemoryRequests` reads tidepool's committed tree and adds
-up the memory requests of every pod on its worker: each workload at its
+`TestTidepoolWorkerMemoryRequests` reads the committed tree of tidepool and of
+tidepool-large and adds up the memory requests of every pod on its worker: each workload at its
 replicas, a DaemonSet once, native sidecars and init containers as the
 scheduler counts them; the pods operators make from the render, the
 CloudNativePG and Keycloak instances, the realm import's Job, the gVisor
 workers and each Gateway's proxies at istiod's request; and an allowance for
-a claim's pods. A pod pinned to the control plane is left out.
+a claim's pods, and on tidepool-large for the packages too. A pod pinned to the control plane is left out.
 It fails when the total is above the worker's allocatable, its `talosvm.json`
 memory less the kubelet reservations in its `worker.yaml` and the eviction
-margin in [Patches](../providers/talos/README.md#patches), 5490 MiB. On a
+margin in [Patches](../providers/talos/README.md#patches), 5490 MiB on tidepool and 7538 MiB on
+tidepool-large. On a
 failure, and with `-v`, it logs every workload, largest first. Lower the
 largest with tidepool's `sizing` when it fails. It also fails when a Keycloak
 or istiod's gateway requests state no memory, and on a kind it
 has not classified as making pods or not.
 
-`TestTidepoolPlainRegistry` reads tidepool's committed atelet, its registry
+`TestTidepoolPlainRegistry` reads each laptop cluster's committed atelet, its registry
 mirror and its `talosvm.json`, and fails unless the mirror's name is
 `localhost:<port>`, its one endpoint `http://<address>:<port>` with no
 fallback, atelet's rewrite that same address and port, and the address a
-container's on tidepool's subnet, not the gateway's or a machine's (The plain
+container's on the cluster's subnet, not the gateway's or a machine's (The plain
 registry, above).
 
 ## Bootstrap Argo CD
