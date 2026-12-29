@@ -447,8 +447,10 @@ git diff --stat
 git diff holos/deploy
 ```
 
-The diff has each object that changes on the cluster, and nothing else changes there. Commit
-the files and the render in one commit, and push. Argo CD syncs it.
+The diff has each object that changes on the cluster, and nothing else changes there. When
+the notes say that nothing on the cluster changes, `git diff holos/deploy` prints nothing,
+and only `module.cue` and `holos.sum` in `holos/cue.mod/` differ. Commit the files and the
+render in one commit, and push. Argo CD syncs it.
 
 ### Go back
 
