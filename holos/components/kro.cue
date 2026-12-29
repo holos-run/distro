@@ -208,7 +208,7 @@ KRO: {
 	// view, which it binds its viewer group to (ProjectViewer), the writes
 	// impersonator's action role, which a ProjectRoot binds in its own
 	// namespace to that account alone (kro-child-guard), and, where the
-	// cluster names holos-broker too, the broker's seeding role
+	// cluster names holos-broker too, the broker's release role
 	// (HolosBroker.seed), which a ProjectRoot binds in its own namespace to
 	// the broker alone; and, where the cluster runs holos-api, the Holos
 	// API's roles, which a ProjectRoot binds in its own namespace to its own

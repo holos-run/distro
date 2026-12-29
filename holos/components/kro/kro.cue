@@ -339,7 +339,7 @@ _Resources: #Resources & {
 			//     RoleBinding of the writes
 			//     impersonator's action role to that account alone; on a
 			//     cluster that names holos-broker, the RoleBinding of the
-			//     broker's seeding role to the broker alone; on a cluster
+			//     broker's release role to the broker alone; on a cluster
 			//     that runs holos-api, the RoleBinding of the Holos API's
 			//     role of each project role in ProjectRoot.apiBindings to
 			//     that role's group alone; and the ConfigMap project;
@@ -500,7 +500,7 @@ _Resources: #Resources & {
 			// owners and owner group, the label that aggregates it into the
 			// kubectl impersonator's; and only a
 			// ProjectRoot's RoleBinding of its own name binds that
-			// account's action role, or the platform broker's seeding role
+			// account's action role, or the platform broker's release role
 			// (HolosBroker.seed), or one of the Holos API's roles, by the
 			// rule above; and only a ProjectRoot writes a
 			// GroupGrant, its own <name>.delegated-writes. Any other instance could otherwise let

@@ -670,7 +670,7 @@ _Resources: #Resources & {
 					}
 				},
 				// On a cluster that names holos-broker, the RoleBinding of the
-				// broker's seeding role to the broker, in the namespace
+				// broker's release role to the broker, in the namespace
 				// alone: the RoleBindings that the broker deletes at the
 				// project's release. KRO holds bind
 				// on the role by name (KRO.bindable).
