@@ -31,10 +31,10 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
-Substrate has two rows. The laptop clusters, tidepool and tidepool-large, pin
-`682b19fa`, whose one commit more restarts an Envoy that an earlier drain left
-behind (below). Every other cluster pins its parent, `b3b36852`, and each moves by a pull
-request of its own. estuary, which nobody runs, stays on it on purpose: a cluster
+Substrate has two rows. The laptop clusters, tidepool and tidepool-large, and the
+garage's clusters pin `682b19fa`, whose one commit more restarts an Envoy that an
+earlier drain left behind (below). estuary pins its parent, `b3b36852`. Nobody runs
+estuary, and it stays on that commit on purpose: a cluster
 that another repository defines renders from the tree here, and `go generate ./...`
 removes the tree of a commit that no cluster of this repository pins. So estuary moves last.
 
