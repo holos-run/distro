@@ -81,8 +81,9 @@ projects](static-sites.md#limit-them-to-some-projects) has the other choices.
 ### 4. Give the product engineer a sign-in on the cluster
 
 A person who claims a project needs a user in the cluster's Keycloak with the same email
-address as in the console. Without one, the project waits for them. Add a file for each
-person, such as `holos/people/rosa.cue`:
+address as in the console. Without one, the project still becomes **Ready**, but the
+person cannot sign in to the cluster, and the project's page says under **Members** that
+they have no account there. Add a file for each person, such as `holos/people/rosa.cue`:
 
 ```cue
 package people
@@ -94,8 +95,8 @@ people: "rosa@example.com": {
 }
 ```
 
-Render, commit and push. The password is in a Secret on the cluster, named for the local
-part of the address:
+Render, commit and push. Argo CD makes the user within a few minutes. The password is in
+a Secret on the cluster, named for the local part of the address:
 
 ```sh
 kubectl -n keycloak get secret seabank-user-rosa -o jsonpath='{.data.password}' | base64 -d; echo
@@ -109,7 +110,7 @@ cluster that your platform team gave you. You install nothing on the cluster.
 ### 1. Claim a project
 
 1. In the console, open **Projects** and choose **Claim a project**.
-2. Give it an ID, and choose the cluster.
+2. Give it an ID, and choose the billing account and the cluster.
 3. Wait on the project's page until its state on the cluster is **Ready**. The broker has
    then made the project's namespace, with the same name, and you are its owner.
 
@@ -118,18 +119,21 @@ When the claim policy does not allow you, the page says so. Ask your platform te
 ### 2. Turn on what you need
 
 The project's page lists what the project can use, under **Capabilities**. Where a
-capability is off, choose **Enable**. You need no pull request for it.
+capability says **Not enabled**, choose **Enable**. You need no pull request for it.
 
 ### 3. Use it
 
-Connect your coding agent to the cluster. For Claude Code:
+Connect your coding agent to the cluster. The project's page shows the command under
+**Connect Claude to a cluster**. For Claude Code, on the machine that runs the cluster:
 
 ```sh
 claude mcp add --transport http holos https://holos-api.tidepool-large.localhost/mcp
 ```
 
-Run `/mcp` in Claude Code, sign in as yourself, and ask for a page to be published in your
-project. [Check that they work](static-sites.md#check-that-they-work) says how to see it.
+Run Claude Code in the same folder, and run `/mcp` to sign in. Use the email address and
+the password of the cluster, not your account of the console. Then ask for a page to be
+published in your project. [Check that they
+work](static-sites.md#check-that-they-work) says how to see it.
 
 When you no longer need the project, release it on its page. [What a release
 does](platform-broker.md#what-a-release-does) says what happens then.
