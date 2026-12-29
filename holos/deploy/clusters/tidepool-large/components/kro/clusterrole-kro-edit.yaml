@@ -1,0 +1,29 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  annotations:
+    kubernetes.io/description: |
+      This ClusterRole grants read/write access to kro resources by aggregating into the admin and edit ClusterRoles.
+  labels:
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/instance: kro
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kro
+    app.kubernetes.io/part-of: kro
+    app.kubernetes.io/version: v0.10.0
+    helm.sh/chart: kro-v0.10.0
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+  name: kro-edit
+rules:
+- apiGroups:
+  - kro.run
+  resources:
+  - resourcegraphdefinitions
+  - resourcegraphdefinitions/status
+  verbs:
+  - create
+  - delete
+  - deletecollection
+  - patch
+  - update

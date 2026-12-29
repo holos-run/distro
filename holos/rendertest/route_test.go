@@ -217,13 +217,14 @@ func TestSharedListenerProblemsFindsAnUnlabelledRoute(t *testing.T) {
 }
 
 // routeClaims are the committed tree's claims with a route, by cluster: the
-// sample on tidepool and tides on the example cluster, each with its hostname, its
+// sample on the laptop clusters and tides on the example cluster, each with its hostname, its
 // Service and port, and its owner's group.
 var routeClaims = []struct {
 	cluster, claim, host, service string
 	port                          int
 }{
 	{"tidepool", "sample", "web.sample.tidepool.localhost", "sample", 80},
+	{"tidepool-large", "sample", "web.sample.tidepool-large.localhost", "sample", 80},
 	{exampleCluster, "tides", "web.tides." + exampleDomain, "web", 80},
 }
 

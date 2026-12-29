@@ -453,6 +453,27 @@ type diskOption struct{}
 
 func (diskOption) Capability() infra.Capability { return infra.CapDisks }
 
+// Plan refuses to start a stopped container whose host port another container
+// has taken since, as one laptop cluster does of the other after a reboot.
+func TestPlanRefusesStartOnTakenPort(t *testing.T) {
+	f := dockerfake.New()
+	c, _ := newCompute(t, f)
+	specs := tidepool(c)
+	create(t, c, specs)
+	for _, k := range f.Containers {
+		k.State = "exited"
+	}
+	if _, err := c.Plan(context.Background(), "tidepool", specs, nil); err != nil {
+		t.Fatalf("Plan with the ports free = %v", err)
+	}
+	f.Containers = append(f.Containers, &dockerfake.Container{ID: strings.Repeat("b", 64), Name: "web", State: "running",
+		Ports: []dockerfake.Port{{HostIP: "127.0.0.1", HostPort: 443, Port: 8443, Protocol: "tcp"}}})
+	want := "container tidepool-general-1: host port 127.0.0.1:443/tcp is published by container web"
+	if _, err := c.Plan(context.Background(), "tidepool", specs, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("Plan = %v, want %q", err, want)
+	}
+}
+
 // Plan refuses to move a container that exists, and an address another
 // container on the network holds.
 func TestPlanRefusesExisting(t *testing.T) {

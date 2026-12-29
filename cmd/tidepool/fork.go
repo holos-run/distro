@@ -24,7 +24,7 @@ const (
 const forkFile = "holos/fork.cue"
 
 // errPush stops a run that needs a commit or a push from the newcomer.
-var errPush = errors.New("commit and push the render, then run tidepool.sh up again")
+var errPush = errors.New("commit and push the render, then run the same command again")
 
 var (
 	// scpLike is git's scp-like syntax, user@host:path.
@@ -153,9 +153,9 @@ WARNING:   git remote set-url origin https://github.com/<you>/distro.git`, revis
 	// the commit of the render, and says why the push is left out.
 	push := func(lines ...string) string {
 		if !upstream {
-			return "\n  " + strings.Join(lines, "\n  ") + "\n\nthen run tidepool.sh up again."
+			return "\n  " + strings.Join(lines, "\n  ") + "\n\nthen run " + u.upCommand() + " again."
 		}
-		never := "origin is holos-run/distro, which this command never tells you to push to: fork it on GitHub, set origin to the fork with git remote set-url origin https://github.com/<you>/distro.git, and run tidepool.sh up again. A maintainer who means holos-run/distro's branch " + revision + " to carry the render pushes that branch by hand, never main."
+		never := "origin is holos-run/distro, which this command never tells you to push to: fork it on GitHub, set origin to the fork with git remote set-url origin https://github.com/<you>/distro.git, and run " + u.upCommand() + " again. A maintainer who means holos-run/distro's branch " + revision + " to carry the render pushes that branch by hand, never main."
 		var local []string
 		for _, l := range lines {
 			if !strings.HasPrefix(l, "git push") {
@@ -224,9 +224,9 @@ such as https://github.com/<you>/distro.git`, repoURL, err, redact(origin))
 	}
 	switch {
 	case ancestor("HEAD", "FETCH_HEAD"):
-		u.logf(`%s at %s is ahead of this clone, and its render of %s differs from this one: bring the clone up to date, then run tidepool.sh up again:
+		u.logf(`%s at %s is ahead of this clone, and its render of %s differs from this one: bring the clone up to date, then run %s again:
 
-  git pull --ff-only origin %s`, repoURL, revision, u.cluster, revision)
+  git pull --ff-only origin %s`, repoURL, revision, u.cluster, u.upCommand(), revision)
 	case ancestor("FETCH_HEAD", "HEAD"):
 		u.logf("%s at %s does not hold this clone's render of %s, which Argo CD would sync; push it:\n%s", repoURL, revision, u.cluster, push("git push origin HEAD:"+revision))
 	default:

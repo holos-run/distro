@@ -1,0 +1,15 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+    name: ingress
+    namespace: istio-ingress
+spec:
+    accessLogging:
+        - filter:
+            expression: response.code_details.startsWith('rbac_access_denied') || response.code_details.startsWith('jwt_authn') || response.code_details.startsWith('ext_authz')
+          providers:
+            - name: request-log
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ingress

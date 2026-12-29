@@ -29,7 +29,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   ([Variants](../holos/README.md#variants)).
 
 **laptop**
-: The site of the laptop cluster, tidepool, `sites.laptop` in `holos/clusters.cue`. Its zone is
+: The site of the laptop clusters, tidepool and tidepool-large, `sites.laptop` in `holos/clusters.cue`. Its zone is
   `localhost`, which browsers and curl resolve to the loopback themselves, and its email domain
   `example.com`, both reserved names, so the committed render serves every newcomer unchanged. It
   has no resolver, so CoreDNS answers its names in the cluster (`dns: rewrite`), no Ceph, and one
@@ -83,6 +83,12 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   `talosvm` builds it with the Docker provider (`providers/docker`), on a host whose kernel runs
   Talos v1.14 as a container. `./tidepool.sh up` brings it up from a clone, and its names are
   `<service>.tidepool.localhost` ([the getting-started guide](getting-started.md), Rung 2).
+
+**tidepool-large**
+: tidepool on a larger control plane and worker, with room for the packages, and with what they
+  need of the platform. It installs no package itself. `./tidepool.sh up -cluster tidepool-large`
+  brings it up in place of tidepool, on a machine with 24 GB of memory
+  ([Packages](packages.md#on-a-laptop)).
 
 **plain registry**
 : An image registry beside a laptop cluster, which the platform does not run: tidepool's is a

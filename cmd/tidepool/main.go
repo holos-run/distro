@@ -3,8 +3,8 @@
 // brings the same cluster back with the same command after a reboot or a
 // restart of Docker, and tears it down:
 //
-//	./tidepool.sh up [-revision branch] [-timeout 2h]
-//	./tidepool.sh down
+//	./tidepool.sh up [-cluster tidepool-large] [-revision branch] [-timeout 2h]
+//	./tidepool.sh down [-cluster tidepool-large]
 //
 // tidepool.sh, at the repository's root, checks the Go toolchain, then builds
 // this program into .tools/bin and runs it. Every step checks whether it is done before it does
@@ -114,6 +114,9 @@ commands:
         or bring it back after a reboot or a restart of Docker
   down  tear tidepool down: every container, volume and network of it, its
         state and logins; print the commands that remove its root and hosts line
+
+With -cluster tidepool-large, the same for the larger laptop cluster, which has
+room for the packages (docs/packages.md). One of the two runs at a time.
 
 Run tidepool.sh <command> -h for the flags of one command.
 `

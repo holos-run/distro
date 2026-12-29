@@ -2,8 +2,8 @@
 # tidepool.sh brings tidepool, the laptop cluster, up on this machine, back
 # after a reboot or a restart of Docker, and down:
 #
-#   ./tidepool.sh up [-revision branch] [-timeout 2h]
-#   ./tidepool.sh down
+#   ./tidepool.sh up [-cluster tidepool-large] [-revision branch] [-timeout 2h]
+#   ./tidepool.sh down [-cluster tidepool-large]
 #
 # It checks the Go toolchain, then builds and runs cmd/tidepool, which does
 # the rest and says what it does (cmd/tidepool/main.go, and holos/README.md,

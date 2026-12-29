@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+    name: delegated-first-write
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: delegated-first-write
+subjects:
+    - kind: ServiceAccount
+      name: delegated-first-write
+      namespace: seabank-authenticator

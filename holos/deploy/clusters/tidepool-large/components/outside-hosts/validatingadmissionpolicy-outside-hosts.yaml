@@ -1,0 +1,66 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: outside-hosts
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.operation == 'CREATE' || !(dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k])) && dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object)) || has(dyn(oldObject).metadata.deletionTimestamp) && size(dyn(object).metadata.?finalizers.orValue([])) == 0)
+          name: is-new
+    matchConstraints:
+        matchPolicy: Equivalent
+        namespaceSelector:
+            matchExpressions:
+                - key: holos.run/project
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - capabilities.holos.run
+              apiVersions:
+                - v1alpha1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - workloads
+              scope: Namespaced
+            - apiGroups:
+                - cert-manager.io
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - issuers
+              scope: Namespaced
+            - apiGroups:
+                - ""
+              apiVersions:
+                - v1
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - services
+              scope: Namespaced
+    validations:
+        - expression: size(variables.problems) == 0
+          message: The object names a host outside the cluster that the project may not use. Ask your platform team.
+          messageExpression: '(''The '' + request.kind.kind + '' '' + dyn(object).metadata.?name.orValue('''') + '' of the project '' + request.namespace + '' may not use the host '' + variables.problems[0] + ''.'' + (size(variables.problems) > 1 ? '' It names '' + string(size(variables.problems) - 1) + '' more that it may not use.'' : '''')).replace(''\n'', '' '')'
+          reason: Forbidden
+    variables:
+        - expression: dyn(object)[?'spec'].orValue({})
+          name: spec
+        - expression: 'request.resource.resource + (request.resource.group == '''' ? '''' : ''.'' + request.resource.group)'
+          name: kind
+        - expression: 'variables.kind == ''workloads.capabilities.holos.run'' ? ((variables.spec[?''egress''].orValue([]).map(e, e[?''host''].orValue(''''))).filter(h, h != '''')) : variables.kind == ''issuers.cert-manager.io'' ? (([variables.spec[?''acme''][?''server''].orValue('''')] + variables.spec[?''acme''][?''solvers''].orValue([]).map(e, e[?''dns01''][?''acmeDNS''][?''host''].orValue('''')) + variables.spec[?''acme''][?''solvers''].orValue([]).map(e, e[?''dns01''][?''rfc2136''][?''nameserver''].orValue('''')) + [variables.spec[?''vault''][?''server''].orValue('''')] + [variables.spec[?''venafi''][?''cloud''][?''url''].orValue('''')] + [variables.spec[?''venafi''][?''ngts''][?''tokenEndpoint''].orValue('''')] + [variables.spec[?''venafi''][?''ngts''][?''url''].orValue('''')] + [variables.spec[?''venafi''][?''tpp''][?''url''].orValue('''')]).filter(h, h != '''')) : variables.kind == ''services'' ? (variables.spec[?''type''].orValue('''') == ''ExternalName'' ? [variables.spec[?''externalName''].orValue('''')] : []) : ['''']'
+          name: named
+        - expression: '{}[?namespaceObject.metadata.?labels[?''holos.run/project''].orValue('''') == request.namespace ? request.namespace : ''''].orValue({"allow":"^()$","deny":"^()$","uses":"^()$"})'
+          name: lists
+        - expression: '!(variables.kind in ["workloads.capabilities.holos.run"])'
+          name: services
+        - expression: 'variables.named.map(t, string(t)).map(t, [t, !t.matches(''^(https?://)?[-_A-Za-z0-9.*]+(:[0-9]{1,5})?([/?].*)?$'') ? '''' : t.find(''^(https?://)?[-_A-Za-z0-9.*]+'').find(''[-_A-Za-z0-9.*]+$'').find(''^.*[^.]'').lowerAscii()])'
+          name: hosts
+        - expression: 'variables.hosts.map(h, h[1] == '''' ? ''"'' + (size(h[0]) > 100 ? h[0].substring(0, 100) + '' ...'' : h[0]) + ''", which the rule cannot read. Write the name of the host, or a URL that begins with http:// or https://, in this object'' : h[1].contains(''*'') ? h[1] + '', since only the platform team may use a wildcard, in Git. Name each host'' : !h[1].matches(''(^|[.])[a-z_][^.]*$'') ? h[1] + '', since it is an address. Name the host'' : h[1].matches(variables.lists.uses) ? '''' : h[1].matches("^(api[.]anthropic[.]com|[-*a-z0-9_.]*api[.]openai[.]com|[-*a-z0-9_.]*api[.]mistral[.]ai|api[.]cohere[.]com|api[.]cohere[.]ai|api[.]groq[.]com|api[.]together[.]xyz|api[.]together[.]ai|api[.]fireworks[.]ai|openrouter[.]ai|api[.]deepseek[.]com|[-*a-z0-9_.]*api[.]x[.]ai|generativelanguage[.]googleapis[.]com|[-*a-z0-9_.]*aiplatform[.]googleapis[.]com|aiplatform[.][-*a-z0-9_.]*[.]rep[.]googleapis[.]com|[-*a-z0-9_.]*[.]openai[.]azure[.]com|[-*a-z0-9_.]*[.]cognitiveservices[.]azure[.]com|[-*a-z0-9_.]*[.]services[.]ai[.]azure[.]com|bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|[-*a-z0-9_.]*[.]bedrock[-*a-z0-9_.]*[.]amazonaws[.]com|bedrock[-*a-z0-9_.]*[.]api[.]aws|router[.]huggingface[.]co|api-inference[.]huggingface[.]co|[-*a-z0-9_.]*[.]endpoints[.]huggingface[.]cloud|ollama[.]com|[-*a-z0-9_.]*[.]ollama[.]com)$") ? h[1] + '', the host of a model provider. A project uses a model through the model gateway of the cluster. Ask your platform team for the use of a model'' : h[1].matches("^()$") || h[1].matches(variables.lists.deny) ? h[1] + '', which the platform team denies'' : !h[1].contains(''.'') && !h[0].matches(''^(https?://)?[^.:/?]+[.]'') || h[1].endsWith(''.svc'') || h[1].endsWith(''.svc.cluster.local'') ? (variables.services ? '''' : h[1] + '', which is in the cluster. egress is for hosts outside it, and connections for what is in it'') : h[1].matches("^()$") || h[1].matches(variables.lists.allow) ? '''' : h[1] + '', which is on no list of the cluster. Ask your platform team to allow it for the project'').filter(p, p != '''')'
+          name: problems

@@ -1,0 +1,13 @@
+apiVersion: v1
+data:
+    name: sample
+    ownerAccess: admin
+    ownerGroup: /projects/sample/roles/owner
+    owners: admin@example.com
+    registry: localhost:5001
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: sample
+    name: project
+    namespace: sample

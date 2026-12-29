@@ -13,17 +13,23 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TestTidepoolOneToANode checks that no Deployment on tidepool asks for more
+// TestTidepoolOneToANode checks that no Deployment on a laptop cluster asks for more
 // replicas than it has nodes to run on, where it may run one to a node (a
 // required pod anti-affinity on kubernetes.io/hostname) and keeps off the
 // control plane (a required node affinity that the control plane's label
-// fails): tidepool has one worker. A second replica could run only on the
+// fails): it has one worker. A second replica could run only on the
 // control plane before Talos labels it, at bootstrap, and its kubelet refuses
 // it the next time the node starts, so after a restart the Deployment is one
 // short for good and its Application never Healthy (tidepool.sh up, the
 // restart). Cilium's operator was one.
 func TestTidepoolOneToANode(t *testing.T) {
-	dir := filepath.Join("..", "deploy", "clusters", "tidepool")
+	for _, cluster := range laptopClusters {
+		t.Run(cluster, func(t *testing.T) { checkOneToANode(t, cluster) })
+	}
+}
+
+func checkOneToANode(t *testing.T, cluster string) {
+	dir := filepath.Join("..", "deploy", "clusters", cluster)
 	checked := 0
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".yaml") {
@@ -96,7 +102,7 @@ func TestTidepoolOneToANode(t *testing.T) {
 				replicas = *o.Spec.Replicas
 			}
 			if replicas > 1 {
-				t.Errorf("%s/%s (%s) asks for %d replicas, one to a node and off the control plane, on tidepool's one worker: set its count to 1 in clusters.cue's tidepool sizing", o.Metadata.Namespace, o.Metadata.Name, path, replicas)
+				t.Errorf("%s/%s (%s) asks for %d replicas, one to a node and off the control plane, on %s's one worker: set its count to 1 in clusters.cue's %s sizing", o.Metadata.Namespace, o.Metadata.Name, path, replicas, cluster, cluster)
 			}
 		}
 		return nil
@@ -105,6 +111,6 @@ func TestTidepoolOneToANode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if checked == 0 {
-		t.Fatal("no Deployment on tidepool runs one to a node off the control plane; Cilium's operator does")
+		t.Fatalf("no Deployment on %s runs one to a node off the control plane; Cilium's operator does", cluster)
 	}
 }

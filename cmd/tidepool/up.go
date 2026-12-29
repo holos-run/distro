@@ -181,10 +181,17 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	if err := os.Setenv("PATH", path); err != nil {
 		return nil, err
 	}
+	// Where the packages a fork adds are, as holos/render.sh has it: cue export
+	// reads their modules too.
+	registry := getenv("CUE_REGISTRY")
+	if registry == "" {
+		registry = "packages.holos.run=quay.io/holos-run"
+	}
 	u.x = osExec{dir: repo, out: stdout, err: stderr, env: []string{
 		"PATH=" + path,
 		"KUBECONFIG=" + u.kubeconfig(),
 		"TALOSCONFIG=" + u.talosconfig(),
+		"CUE_REGISTRY=" + registry,
 	}}
 	u.docker = func() (dockerHost, error) {
 		socket, err := docker.SocketHost(getenv("DOCKER_HOST"))
@@ -194,6 +201,12 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 		return docker.New(socket), nil
 	}
 	return u, nil
+}
+
+// clusterPath is the CUE path of field in the cluster's entry of clusters.cue. The
+// name is quoted, since a cluster's name may have a dash.
+func (u *up) clusterPath(field string) string {
+	return fmt.Sprintf("clusters.%q.%s", u.cluster, field)
 }
 
 func (u *up) kubeconfig() string  { return filepath.Join(u.stateDir, "kubeconfig") }
@@ -385,7 +398,7 @@ func (u *up) build(ctx context.Context, substrate bool) error {
 		{u.repo, u.plainRegistry, "./providers/plainregistry/cmd/plain-registry"},
 	}
 	if substrate {
-		commit, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", "clusters." + u.cluster + ".pins.substrate.commit", "--out", "text"}})
+		commit, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", u.clusterPath("pins.substrate.commit"), "--out", "text"}})
 		if err != nil {
 			return fmt.Errorf("the cluster's Substrate pin: %w", err)
 		}
@@ -1504,7 +1517,7 @@ func (u *up) tidepoolCommand(verb string) string {
 // ending prints where everything is, who to sign in as, and the trust step,
 // which is the newcomer's to run.
 func (u *up) ending(ctx context.Context) error {
-	domain, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", "clusters." + u.cluster + ".ingressDomain", "--out", "text"}})
+	domain, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", u.clusterPath("ingressDomain"), "--out", "text"}})
 	if err != nil {
 		return err
 	}

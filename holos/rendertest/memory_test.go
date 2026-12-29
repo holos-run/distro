@@ -29,6 +29,15 @@ const controlPlaneRole = "node-role.kubernetes.io/control-plane"
 // at about 38 MiB.
 const claimPodsMiB = 128
 
+// packagePodsMiB is the allowance on tidepool-large for the packages a fork
+// adds, which no render here holds (docs/packages.md): 64 MiB each for the API,
+// the program that serves the static sites and the broker. The sites themselves
+// run in the gVisor worker, whose own request has them.
+const packagePodsMiB = 3 * 64
+
+// laptopClusters are the clusters cmd/tidepool brings up on one machine.
+var laptopClusters = []string{"tidepool", "tidepool-large"}
+
 // workload is one entry of the breakdown: what makes the pods, how many, and
 // the memory each requests.
 type workload struct {
@@ -39,13 +48,13 @@ type workload struct {
 }
 
 // TestTidepoolWorkerMemoryRequests checks that the memory requests of every
-// pod the scheduler places on tidepool's one worker fit the worker's
-// allocatable on a 16 GiB host. tidepool's control plane keeps its NoSchedule
+// pod the scheduler places on a laptop cluster's one worker fit the worker's
+// allocatable. The control plane keeps its NoSchedule
 // taint, so every pod but those pinned to it lands on the worker, and the
 // scheduler places by requests, not use: a total above allocatable leaves pods
 // Pending with "Insufficient memory" on the first boot.
 //
-// It reads the committed render, holos/deploy/clusters/tidepool, which CI's
+// It reads the committed render, holos/deploy/clusters/<cluster>, which CI's
 // Render job holds to the CUE, and counts:
 //
 //   - each Deployment, StatefulSet and ReplicaSet at its replicas, each Job at
@@ -57,7 +66,8 @@ type workload struct {
 //     WorkerPool's workers at their template's, and each Gateway of class
 //     istio at the replicas its parameters ConfigMap gives
 //     istiod, each pod at istiod's proxy request;
-//   - an allowance for what no render holds: one claim's pods (claimPodsMiB).
+//   - an allowance for what no render holds: one claim's pods (claimPodsMiB)
+//     and, on tidepool-large, the packages a fork adds (packagePodsMiB).
 //
 // A pod's request is the larger of its containers' with its native sidecars
 // (init containers that always restart) and its largest init container's with
@@ -70,37 +80,46 @@ type workload struct {
 // hole in the render or a new operator's resource is not counted as nothing.
 //
 // Allocatable is the worker's memory limit, memoryMiB of its pool in
-// providers/talos/clusters/tidepool/talosvm.json, less the pool's
+// providers/talos/clusters/<cluster>/talosvm.json, less the pool's
 // evictionMarginMiB there, from which talosvm gen sets the kubelet's
 // memory.available threshold to the host's memory less (limit - margin), and
 // less the kubelet's systemReserved and kubeReserved memory in worker.yaml
 // beside it. It logs the breakdown, largest first, with -v and
 // whenever the total does not fit.
 func TestTidepoolWorkerMemoryRequests(t *testing.T) {
-	allocatable := tidepoolWorkerAllocatable(t)
-	loads := workerMemoryRequests(t, filepath.Join("..", "deploy", "clusters", "tidepool"))
+	for _, cluster := range laptopClusters {
+		t.Run(cluster, func(t *testing.T) { checkWorkerMemoryRequests(t, cluster) })
+	}
+}
+
+func checkWorkerMemoryRequests(t *testing.T, cluster string) {
+	allocatable := workerAllocatable(t, cluster)
+	loads := workerMemoryRequests(t, filepath.Join("..", "deploy", "clusters", cluster))
+	if cluster == "tidepool-large" {
+		loads = append(loads, workload{name: "allowance: the packages a fork adds", pods: 1, podMiB: packagePodsMiB, totalMiB: packagePodsMiB})
+	}
 
 	total := 0
 	for _, w := range loads {
 		total += w.totalMiB
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "tidepool's worker: %d MiB of memory requested, %d MiB allocatable, %d MiB to spare\n", total, allocatable, allocatable-total)
+	fmt.Fprintf(&b, "%s's worker: %d MiB of memory requested, %d MiB allocatable, %d MiB to spare\n", cluster, total, allocatable, allocatable-total)
 	for _, w := range loads {
 		fmt.Fprintf(&b, "  %6d MiB  %d x %4d MiB  %s\n", w.totalMiB, w.pods, w.podMiB, w.name)
 	}
 	if total > allocatable {
-		t.Errorf("the pods on tidepool's worker request %d MiB of memory, above its allocatable %d MiB: lower the largest in clusters.cue's tidepool sizing\n%s", total, allocatable, b.String())
+		t.Errorf("the pods on %s's worker request %d MiB of memory, above its allocatable %d MiB: lower the largest in clusters.cue's %s sizing\n%s", cluster, total, allocatable, cluster, b.String())
 		return
 	}
 	t.Log(b.String())
 }
 
-// tidepoolWorkerAllocatable is the worker's allocatable memory in MiB, from
+// workerAllocatable is the worker's allocatable memory in MiB, from
 // talosvm.json and worker.yaml, by the formula in providers/talos/README.md.
-func tidepoolWorkerAllocatable(t *testing.T) int {
+func workerAllocatable(t *testing.T, cluster string) int {
 	t.Helper()
-	dir := filepath.Join("..", "..", "providers", "talos", "clusters", "tidepool")
+	dir := filepath.Join("..", "..", "providers", "talos", "clusters", cluster)
 
 	data, err := os.ReadFile(filepath.Join(dir, "talosvm.json"))
 	if err != nil {
@@ -555,6 +574,7 @@ func init() {
 		"gateway.networking.k8s.io":      {"HTTPRoute", "ListenerSet", "ReferenceGrant", "TLSRoute"},
 		"generators.external-secrets.io": {"Password"},
 		"keycloak.holos.run":             {"Client", "Group", "GroupMembership", "Instance", "User"},
+		"kro.run":                        {"ResourceGraphDefinition"},
 		"networking.istio.io":            {"DestinationRule", "EnvoyFilter"},
 		"networking.k8s.io":              {"NetworkPolicy"},
 		"policy":                         {"PodDisruptionBudget"},

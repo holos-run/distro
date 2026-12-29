@@ -1,0 +1,8 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    name: outside-hosts
+spec:
+    policyName: outside-hosts
+    validationActions:
+        - Deny

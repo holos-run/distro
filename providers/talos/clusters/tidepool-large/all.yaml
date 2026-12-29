@@ -1,0 +1,10 @@
+# tidepool-large's plain registry, for containerd on every node, as ../tidepool/all.yaml
+# says of tidepool's: localhost:5001 is the registry:2 container on this cluster's own
+# Docker network, at 10.213.18.5. holos/clusters.cue names it (registry.plain), and
+# holos/rendertest's TestTidepoolPlainRegistry holds the two to each other.
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: localhost:5001
+endpoints:
+  - url: http://10.213.18.5:5001
+skipFallback: true

@@ -60,17 +60,23 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	}
 }
 
-// sampleClaim is the sample claim on tidepool with its own manifests
+// sampleClaim is the sample claim on the laptop clusters with its own manifests
 // (projects/sample.cue and projects/sample/).
 const sampleClaim = "sample"
 
-// TestSampleClaimManifests checks that the committed render of tidepool puts
+// TestSampleClaimManifests checks that the committed render of a laptop cluster puts
 // the sample claim's own manifests, a Deployment and a Service, in the claim's
 // directory, in its namespace, beside its ConfigMap project, and that the
 // claim's Application, in the claim's AppProject, syncs that directory. The
 // Deployment's image is pulled by digest, as the plain registry needs.
 func TestSampleClaimManifests(t *testing.T) {
-	dir := filepath.Join("..", "deploy", "clusters", "tidepool", "projects", sampleClaim)
+	for _, cluster := range laptopClusters {
+		t.Run(cluster, func(t *testing.T) { checkSampleClaimManifests(t, cluster) })
+	}
+}
+
+func checkSampleClaimManifests(t *testing.T, cluster string) {
+	dir := filepath.Join("..", "deploy", "clusters", cluster, "projects", sampleClaim)
 	got := map[string]bool{}
 	for _, o := range readRenderedObjects(t, dir) {
 		got[o.Kind+"/"+o.Metadata.Name] = true
@@ -92,9 +98,9 @@ func TestSampleClaimManifests(t *testing.T) {
 	}
 
 	var synced bool
-	for _, o := range readRenderedObjects(t, filepath.Join("..", "deploy", "clusters", "tidepool", "components", "project-"+sampleClaim)) {
+	for _, o := range readRenderedObjects(t, filepath.Join("..", "deploy", "clusters", cluster, "components", "project-"+sampleClaim)) {
 		if o.Kind == "Application" && o.Metadata.Name == sampleClaim {
-			synced = o.Spec.Project == sampleClaim && o.Spec.Source.Path == "holos/deploy/clusters/tidepool/projects/"+sampleClaim
+			synced = o.Spec.Project == sampleClaim && o.Spec.Source.Path == "holos/deploy/clusters/"+cluster+"/projects/"+sampleClaim
 			if !synced {
 				t.Errorf("Application %s is in project %q and syncs %q", sampleClaim, o.Spec.Project, o.Spec.Source.Path)
 			}
