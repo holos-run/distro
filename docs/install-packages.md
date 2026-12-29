@@ -270,8 +270,9 @@ kubectl -n argocd get applications.argoproj.io | grep -v 'Synced *Healthy'
 with 6 CPUs, the check and the render took 6 minutes in place of 2, and 22 containers
 restarted. All but one recovered by themselves in a few minutes.
 
-**The router of Substrate does not always recover.** When `substrate` stays `Progressing`,
-look at its pod:
+**In an older fork, the router of Substrate does not always recover.** The laptop clusters
+have the fix since 2026-12-29. In a fork from before that, when `substrate` stays
+`Progressing`, look at its pod:
 
 ```sh
 kubectl -n ate-system get pods -l app=atenet-router
@@ -279,12 +280,14 @@ kubectl -n ate-system get pods -l app=atenet-router
 
 When it stays at `1/2` with a restart, it has
 [a fault of Substrate](https://github.com/agent-substrate/substrate/issues/3601): one of its
-two containers restarted, and the other waits for an end that does not come. By that report,
-no traffic reaches a static site until you restart both:
+two containers restarted, and the other waits for an end that does not come. Static sites
+answer 502 until you restart both:
 
 ```sh
 kubectl -n ate-system rollout restart deployment/atenet-router
 ```
+
+To get the fix, take the distro's newest `main` into your fork.
 
 ### See that it works
 

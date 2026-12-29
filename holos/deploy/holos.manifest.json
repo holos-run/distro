@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "da00278b4c98627b16f55dcca1da31bed7f45e5bbcf47e90a9cae2ae672d8234",
+  "tree": "5c27678a9832b5e27dfe0e41f40ebf40ad894b1f42f070eeb438f200c54514a8",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -16606,7 +16606,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "86679facf694c0bcce77f9b8cc01cc06c7b82848c0de62a892e9b143633163ee"
+        "sha256": "dcb015c62f184888852e4bc94aeec63888238c34b197e4dc85b60a437b1f1bc9"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16614,7 +16614,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "1ea2b3285ab4dd93083d1fd46797b2d1b49cee69564132cfdd71c415d93b0eb7"
+        "sha256": "1fbd55d75902372ce67bb4bb870bfa92080a977390efbc8c99ce7ec8f6a05993"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16622,7 +16622,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
+        "sha256": "cf429943fa4819c20e606864d72fb058ca9406b97de20cf00d49c3530753b271"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16630,7 +16630,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "7324ddc0af8d0b018e470a988514c390d30d839b79051e60dcd0f37c86d9d15d"
+        "sha256": "05236846606c3b6b6834ca09657e7368d78c48cebf6665d11cfd386a729e52d0"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16638,7 +16638,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "bb294c7a96e88c11f0a5fae0f87ce1f3883ce50b7f98797e491941886f24f8a2"
+        "sha256": "414f08418dfce0c3c189ab09b820ee0fc9f193dddc50ffcedce1d9788b9de633"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16646,7 +16646,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "e4edd0d48b979a1df1215c7bf6841872ae864e6c1e2841aaafd87d6850883c1e"
+        "sha256": "b6afc2299e4202e66e9721f4ddb037ca744e46f50e003990a8378f17a3ef40f2"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16654,7 +16654,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
+        "sha256": "c95f1c1b5d6dc2ec695bd71500514cd6d42fce0f2bd61974e97062d172be55d5"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -16662,7 +16662,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
+        "sha256": "a459bcb5d6ff9905a8980b81f58e97badc49bc9c9e2223301ab05d1d81c07737"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -17158,7 +17158,7 @@
     {
       "path": "clusters/tidepool-large/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "123b7650b29906b1eff032dc7fe0b3cb9ae28742def08813d4008db58ef35838"
+        "sha256": "c8a571b8093cd5664c70dc3d978fd61e084d941e6ce0575252aa93d1125a3b18"
       },
       "component": "tidepool-large:substrate",
       "task": "tidepool-large:substrate:slice"
@@ -22254,7 +22254,7 @@
     {
       "path": "clusters/tidepool/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "9a907a1bc7dcbbe23615dd638ef6002254dde649fd73cfc56c01715a1226e8ae"
+        "sha256": "5a901cee165706cee9ccd699e6173768145a17a544f62360a32f643b1a3afe86"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22262,7 +22262,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "74b0154a4cf827ee263800441b36502c06d2354d23bd603f10233388c81cf1de"
+        "sha256": "d1549f0e02821868c4f138441a23ff982f16b00633f46a41442aedfeea0b1ef5"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22270,7 +22270,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
+        "sha256": "cf429943fa4819c20e606864d72fb058ca9406b97de20cf00d49c3530753b271"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22278,7 +22278,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "7324ddc0af8d0b018e470a988514c390d30d839b79051e60dcd0f37c86d9d15d"
+        "sha256": "05236846606c3b6b6834ca09657e7368d78c48cebf6665d11cfd386a729e52d0"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22286,7 +22286,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "bb294c7a96e88c11f0a5fae0f87ce1f3883ce50b7f98797e491941886f24f8a2"
+        "sha256": "414f08418dfce0c3c189ab09b820ee0fc9f193dddc50ffcedce1d9788b9de633"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22294,7 +22294,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "e4edd0d48b979a1df1215c7bf6841872ae864e6c1e2841aaafd87d6850883c1e"
+        "sha256": "b6afc2299e4202e66e9721f4ddb037ca744e46f50e003990a8378f17a3ef40f2"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22302,7 +22302,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
+        "sha256": "c95f1c1b5d6dc2ec695bd71500514cd6d42fce0f2bd61974e97062d172be55d5"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22310,7 +22310,7 @@
     {
       "path": "clusters/tidepool/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
+        "sha256": "a459bcb5d6ff9905a8980b81f58e97badc49bc9c9e2223301ab05d1d81c07737"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
@@ -22806,7 +22806,7 @@
     {
       "path": "clusters/tidepool/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "5c20bf53ea051275032326d3415983b622f8fc1b5181407b43b6c420624e5c13"
+        "sha256": "13dd3747658644259e14e98af8b13af30a8a7e24715c94601b4442af97f9a7fe"
       },
       "component": "tidepool:substrate",
       "task": "tidepool:substrate:slice"
