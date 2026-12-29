@@ -442,6 +442,13 @@ volume is lost, issue a new token.
 A version with another first number, such as v1 after v0, needs changes in your files. Any
 other keeps the meaning of your values.
 
+**On a laptop cluster, sites can stop while you check and render.** `holos module check` and
+`holos/render.sh` use all CPUs of the machine that they run on. When the cluster runs on it
+too, its sites can fail to open until both end. With 6 CPUs, a site was down for about 3
+minutes during the check. It came back by itself, and stayed up through the sync. The check
+and the render need no cluster, so you can run them in a clone on another machine, and push
+from there.
+
 See what is new, and take the new `artifacts`. That raises the packages that it names too.
 Put the version that you want in the second command:
 
