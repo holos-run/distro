@@ -72,7 +72,7 @@ go.holos.run/distro/holos@v0: import failed: cannot find package "argoproj.io/ap
 And `holos module check` says for each package:
 
 ```text
-problem: packages.holos.run/api@v0.1.0: could not get it from registry.cue.works/packages.holos.run/api: 404 Not Found: name unknown: ...
+problem: packages.holos.run/api@v0.1.1: could not get it from registry.cue.works/packages.holos.run/api: 404 Not Found: name unknown: ...
 ```
 
 Set `CUE_REGISTRY` and run the command again.
@@ -108,8 +108,8 @@ grep -F "$(grep -v -e '---' holos-commercial.pub | tr -d '\n')" examples/artifac
 
 ```sh
 cosign verify --key holos-commercial.pub --rekor-threshold=0 \
-  -a module=packages.holos.run/artifacts@v0 -a version=v0.2.0 \
-  quay.io/holos-run/packages.holos.run/artifacts:v0.2.0
+  -a module=packages.holos.run/artifacts@v0 -a version=v0.2.2 \
+  quay.io/holos-run/packages.holos.run/artifacts:v0.2.2
 ```
 
 **An image,** by its digest. The file `CHANGELOG.md` of each package names its image and the
@@ -132,8 +132,8 @@ ours, and that signature is in the public log. The version is in the identity:
 ```sh
 cosign verify \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/holos-run/agent/.github/workflows/release.yaml@refs/tags/v0.38.0 \
-  ghcr.io/holos-run/holos-broker@sha256:44d649edf1a8fe24910db5f8e812046ba1f695ce736c15c86546b41d15bafae7
+  --certificate-identity https://github.com/holos-run/agent/.github/workflows/release.yaml@refs/tags/v0.38.1 \
+  ghcr.io/holos-run/holos-broker@sha256:ed1f22faef989e0c683ccdb7400b0cfc9fe851d02f0c0fdd8aaea9eef6b9b36d
 ```
 
 ## 4. Choose all the packages, or one
@@ -167,7 +167,7 @@ cp -R examples/artifacts/holos/. holos/
 
 The copy replaces `holos/cue.mod/module.cue`. If your fork pins other modules already, keep
 your three files of `cue.mod/`, add the line of `holos.keys`, and run
-`cue mod get packages.holos.run/artifacts@v0.2.0` in `holos/`.
+`cue mod get packages.holos.run/artifacts@v0.2.2` in `holos/`.
 
 For another cluster than `tidepool-large`, change its name and its ingress domain in
 `packages.cue`.
@@ -205,7 +205,7 @@ package does not have stops the render. The error has the file and the line of y
 
 ```text
 _Artifacts._components.api._args: error in call to list.Concat: invalid interpolation: field not allowed:
-    .../packages.holos.run/api@v0.1.0/api.cue:96:9
+    .../packages.holos.run/api@v0.1.1/api.cue:96:9
     .../holos/components/artifacts.cue:11:82
 ```
 
@@ -385,8 +385,8 @@ before you install it.
 
    ```cue
    	holosBroker: {
-   		version: "0.38.0"
-   		digest:  "sha256:44d649edf1a8fe24910db5f8e812046ba1f695ce736c15c86546b41d15bafae7"
+   		version: "0.38.1"
+   		digest:  "sha256:ed1f22faef989e0c683ccdb7400b0cfc9fe851d02f0c0fdd8aaea9eef6b9b36d"
    	}
    ```
 
@@ -458,12 +458,12 @@ Put the version that you want in the second command:
 ```sh
 cd holos
 holos module outdated
-cue mod get packages.holos.run/artifacts@v0.2.0
+cue mod get packages.holos.run/artifacts@v0.2.2
 holos module check
 cd ..
 ```
 
-`v0.2.0` is the version that you have after step 5, so with it nothing changes. The check
+`v0.2.2` is the version that you have after step 5, so with it nothing changes. The check
 gets the new modules, verifies them, and writes their lines in `holos.sum`.
 
 **One package alone.** When you have no `artifacts`, name the package in its place, such as
@@ -479,7 +479,7 @@ check verified. They are not on GitHub. After `holos module check`, read them in
 
 ```sh
 ls "$CUE_CACHE_DIR/mod/extract/packages.holos.run/"
-cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.2.0/CHANGELOG.md"
+cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.2.2/CHANGELOG.md"
 ```
 
 Read those of each package that changes, from the version that you have to the new one. They
