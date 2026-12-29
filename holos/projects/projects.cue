@@ -221,8 +221,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// words: the platform writes them to the project's namespace as the
 	// annotations holos.run/display-name and holos.run/description, as KRO
 	// does for a project claimed in the console, and the platform broker
-	// reports them to the console (HolosBroker.gitProjects,
-	// components/holos-broker.cue). One line each, no longer than the console
+	// reports them to the console (Packages.broker,
+	// components/packages.cue). One line each, no longer than the console
 	// takes.
 	displayName?: #Text & strings.MaxRunes(63)
 	description?: #Text & strings.MaxRunes(500)

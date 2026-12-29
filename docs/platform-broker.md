@@ -57,6 +57,9 @@ need next:
 
 ### 3. Set the site's values
 
+The broker is the signed module `packages.holos.run/broker`. Add it to your fork or
+your site directory first, as [Add the broker](packages.md#add-the-broker) says.
+
 In the cluster's entry in `holos/clusters.cue`, or in your site directory
 ([A site of your own](sites.md)), add `holos-broker` to `components` and set
 these. Use your own values for the audience and the policy:
@@ -104,13 +107,13 @@ broker: connector: {
 ```
 
 In `holos/pins/<cluster>.cue`, set the version and the digest of the broker's
-image. Each [release of holos-run/agent](https://github.com/holos-run/agent/releases)
-names the digest in its notes:
+image that the package installs. The file `CHANGELOG.md` of the package names both
+for each of its versions. Raise the pin together with the package:
 
 ```cue
 holosBroker: {
-	version: "0.20.0"
-	digest:  "sha256:7e182f217333689b2bd331a37388a94ca53dee12d17c3f469a9b4a73a6d4ab94"
+	version: "0.38.0"
+	digest:  "sha256:44d649edf1a8fe24910db5f8e812046ba1f695ce736c15c86546b41d15bafae7"
 }
 ```
 

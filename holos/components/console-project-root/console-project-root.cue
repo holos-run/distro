@@ -37,7 +37,7 @@ let Named = {
 // renders neither the RoleBindings that give people access (ProjectRoot.cut)
 // nor the writes impersonator's identity grant of the project, which the
 // platform broker deletes itself
-// at the release (HolosBroker.release), and renders them again once a claim
+// at the release (Packages.broker), and renders them again once a claim
 // before deleteAt clears releasedAt.
 let Unreleased = "${\(IsUnreleased)}"
 let IsUnreleased = "schema.spec.?\(R.release.releasedAt).orValue('') == ''"

@@ -100,9 +100,37 @@ render with `field not allowed`, and so does a value of the wrong form.
 | `api` | `packages.holos.run/api` | nothing |
 | `actors` | `packages.holos.run/actors` | `imagePrefixes`, the images that it may run |
 | `"static-sites"` | `packages.holos.run/static-sites` | `actors`, which is `platform` of the package `actors` |
+| `broker` | `packages.holos.run/broker` | nothing |
 | `artifacts` | `packages.holos.run/artifacts` | nothing |
 
-`actors` and `"static-sites"` are there on a cluster with [static sites](static-sites.md).
+`actors` and `"static-sites"` are there on a cluster with [static sites](static-sites.md),
+and `broker` on one that names `holos-broker`.
+
+## Add the broker
+
+The [platform broker](platform-broker.md) makes the projects that people claim in the
+Holos console. Its component has the name `holos-broker`, as its entry in
+`holos/registry.cue` has. A cluster can run it without the Holos API:
+
+```cue
+package holos
+
+import "packages.holos.run/broker"
+
+if Takes["holos-broker"] {
+	_broker: broker.#Component & {config: Packages.broker}
+	holos: spec: tasks: _broker.taskSet.spec.tasks
+}
+```
+
+Put this in `components/holos-broker/holos-broker.cue`, copy `typemeta.cue` and
+`typemeta.yaml` of [`examples/holos-api/`](../examples/holos-api/) beside it, and add
+`"holos-broker"` to `site: components`. [Set the site's
+values](platform-broker.md#3-set-the-sites-values) has the values of the cluster.
+
+Argo CD must leave the Secret of the enrollment token alone, or a sync empties it. The
+distro sets that on the Application `holos-broker`. When you install the package without
+the distro, set it from `argoCD` of `broker.#Component`.
 
 ## Take several packages at once
 
@@ -132,9 +160,10 @@ if Takes.actors {
 }
 ```
 
-The TaskSets are `api`, `actors` and `"static-sites"`, and their components have the
-names `holos-api`, `actors` and `static-sites`. On a cluster without static sites, the
-last two are off, and the Holos API renders alone.
+The TaskSets are `api`, `actors`, `"static-sites"` and `broker`, and their components have
+the names `holos-api`, `actors`, `static-sites` and `holos-broker`. On a cluster without
+static sites, `actors` and `"static-sites"` are off. The broker is off on each cluster that
+does not name `holos-broker`. It needs `artifacts` v0.2.0 or later.
 
 A package can also come alone, as above, with the same values. Pin the modules that
 `artifacts` names too, since `holos.sum` needs a line for each. When something else in
@@ -172,6 +201,8 @@ KRO's right to make the kind goes too, when `if Takes["static-sites"]` gives it
 - **`actors`** can go only with `static-sites`. Else the render stops, and says that
   `static-sites` needs `actors`. When both go, take `siteServer` and the capability
   out of the cluster too, or the distro keeps the routes to a program that is not there.
+- **`holos-broker`** goes when you take its name out of the cluster's `components`. Read
+  [Uninstall](platform-broker.md#uninstall) first.
 - **`api`** has no such field, since the others need it. The pin of the cluster,
   `holosAPI: enabled`, turns it off.
 

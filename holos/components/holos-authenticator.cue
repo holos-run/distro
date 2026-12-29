@@ -429,7 +429,7 @@ PlatformAuthenticator: {
 				}
 			}
 			// all are kinds and the static site, as the broker's file has them
-			// (HolosBroker.deletes).
+			// (Packages.broker).
 			all: list.Sort([
 				for G, RS in kinds for R, K in RS {group: G, resource: R, ownerOnly: K.ownerOnly},
 				if sites {{group: site.group, resource: site.resource, ownerOnly: false}},

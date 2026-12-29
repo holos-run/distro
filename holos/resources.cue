@@ -105,13 +105,7 @@ import (
 	PersistentVolumeClaim?: [_]: corev1.#PersistentVolumeClaim
 	HorizontalPodAutoscaler?: [_]: {apiVersion: =~"^autoscaling/", metadata: {...}, ...}
 
-	// The platform broker's ClaimPolicy (HolosBroker.claimPolicy,
-	// components/holos-broker.cue), whose CRD the holos-broker component
-	// renders beside it. Namespaced.
-	ClaimPolicy?: [_]: {apiVersion: "console.holos.run/v1alpha1", metadata: {...}, ...}
-
-	// A CustomResourceDefinition the platform writes in CUE, not vendored,
-	// such as the ClaimPolicy's. No generated CUE schema here. Cluster-scoped;
+	// A CustomResourceDefinition the platform writes in CUE, not vendored. No generated CUE schema here. Cluster-scoped;
 	// metadata is opened for its annotations.
 	CustomResourceDefinition?: [_]: {apiVersion: "apiextensions.k8s.io/v1", metadata: {...}, ...}
 
