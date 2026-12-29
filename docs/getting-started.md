@@ -75,8 +75,10 @@ themselves. In `holos/packages.cue`, add `enabledByDefault` beside `contact`:
 		enabledByDefault: false
 ```
 
-Then render, commit and push, as in step 6 of the install guide. [Limit them to some
-projects](static-sites.md#limit-them-to-some-projects) has the other choices.
+Then render, commit and push, as in step 6 of the install guide. This turns the
+capability off for the projects that you have already, such as `sample`, until an owner
+turns it on. [Limit them to some projects](static-sites.md#limit-them-to-some-projects)
+has the other choices.
 
 ### 4. Give the product engineer a sign-in on the cluster
 
