@@ -211,8 +211,9 @@ when you run it again.
 The two nodes may use 14 GiB, so a machine with 16 GB has little left for a desktop. We
 measured the cluster on 2026-12-29 in a Debian 13 VM, with the API, the static sites, the
 broker without its token, and one site that a person had just opened. The control plane
-used 3.3 GiB and the worker 5.8 GiB, page cache that the kernel can take back not counted.
-The disk held 12 GiB of the cluster's volumes. Your own workloads come on top of this.
+used 3.4 GiB and the worker 6.2 GiB, page cache that the kernel can take back not counted.
+The cluster's volumes held 12 GB. The first `up` took 42 minutes on a spinning disk. Your
+own workloads come on top of this.
 
 - The two clusters use the same ports of your machine, so run one at a time.
 - Your fork's first claim, `sample`, is on both.
