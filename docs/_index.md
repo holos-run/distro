@@ -36,6 +36,8 @@ Climb it one rung at a time:
   what the distro is for and which projects it brings together.
 - [Foundation](foundation/) lists what the distro does for a platform, and
   what capabilities and controls stand on.
+- [Install and upgrade the Holos packages](install-packages.md) adds the Holos API, static
+  sites and the broker to a cluster. They are commercial.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.
 - [Glossary](glossary.md) defines the distro's own words.

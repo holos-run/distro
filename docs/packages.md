@@ -9,6 +9,9 @@ The packages have a commercial license, `LicenseRef-Holos-Commercial`. Each one 
 its text in the file `LICENSE`. The distro itself uses none of them, and its Apache
 License does not cover them.
 
+To install all of them, or to upgrade one, follow [Install and upgrade the Holos
+packages](install-packages.md). This page has the details.
+
 ## Where the files go
 
 You add the same four kinds of file in both cases:
@@ -129,10 +132,28 @@ if Takes["holos-broker"] {
 }
 ```
 
+The check compares the version alone, so take the digest from the notes of the same version.
+
 Put this in `components/holos-broker/holos-broker.cue`, copy `typemeta.cue` and
 `typemeta.yaml` of [`examples/holos-api/`](../examples/holos-api/) beside it, and add
-`"holos-broker"` to `site: components`. [Set the site's
-values](platform-broker.md#3-set-the-sites-values) has the values of the cluster.
+`"holos-broker"` to `site: components`, such as in a file `packages.cue`:
+
+```cue
+package holos
+
+site: components: ["holos-broker"]
+```
+
+Then trust the key and pin the module. In a fork, from its root:
+
+```sh
+grep -qF packages.holos.run/... holos/cue.mod/holos.keys 2>/dev/null || cat examples/artifacts/holos/cue.mod/holos.keys >> holos/cue.mod/holos.keys
+export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
+(cd holos && cue mod get packages.holos.run/broker@v0.1.0 && holos module check)
+```
+
+[Set the site's values](platform-broker.md#3-set-the-sites-values) has the values of the
+cluster.
 
 A site directory has to [own the cluster](sites.md#a-cluster-the-site-owns), or the cluster
 must not deploy through promote, which refuses the Application's rule for the Secret.

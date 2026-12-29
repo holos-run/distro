@@ -154,7 +154,10 @@ Secret empty.
    kubectl apply -n holos-broker --server-side=true -f <the one-time URL>
    ```
 
-   The first two change nothing here, since the package made the namespace.
+   The first two change nothing here, since the package made the namespace. The last one
+   keeps its URL in the history of your shell.
+   [Install the packages](install-packages.md#7-connect-the-cluster-with-the-broker), under
+   **Enroll it**, has one that does not.
 
 The URL's Secret is `holos-broker-provisioning`. Git holds it empty, and Argo
 CD ignores its data, so the token never enters git. The broker sees the token
@@ -262,9 +265,7 @@ that denies by default. The rules name each field, so a field they do not name
 does not leave the cluster. The text of a message is always one sentence of a fixed list, but for the words you wrote to
 describe a capability or a project claimed in Git, and the values of
 [what a project made](#what-a-project-made). An error of the Kubernetes API or of KRO stays in the broker's
-log on the cluster. [The broker's
-document](https://github.com/holos-run/agent/blob/main/docs/broker.md#what-the-broker-sends)
-quotes the rules and the list, and says what the allowlist does not cover.
+log on the cluster. The rules are compiled into the image, so the image's signature covers them.
 
 The state of a project names, by email address, each person on the project
 who has no account on the cluster yet. Your claim policy includes

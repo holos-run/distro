@@ -304,9 +304,8 @@ cue mod get packages.holos.run/api@v0.1.0
 holos module check
 ```
 
-`cue mod get` adds the module that it names and not the modules that one imports.
-When the render stops with `cannot find package`, run `cue mod get` for the module
-of that package too, and then `holos module check`.
+`cue mod get` also adds the modules that this one needs, and raises those that you pin at an
+older version than it needs.
 
 A key's line holds the base64 lines of its PEM file, joined into one. A path that
 ends in `/...` covers every module below it, and the longest path wins.
