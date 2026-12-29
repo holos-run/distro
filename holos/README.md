@@ -7187,8 +7187,9 @@ the providers break a rule of `apps.#Check`.
   (`project-root-broker-owners`), to apply the console's owner-change
   records, the root's `ownersRevision` being the record's generation, to
   release a root and to delete it once its hold ended; on a cluster that
-  names `holos-broker`, each root also binds the broker's seeding role
-  `holos-broker-seed` in its namespace (`<name>-holos-broker-seed`); `project-root-names` refuses a name a claim may not take;
+  names `holos-broker`, each root also binds the broker's release role
+  `holos-broker-seed` in its namespace (`<name>-holos-broker-seed`), with which the
+  broker takes away people's RoleBindings at a release; `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
   `project` in a namespace labelled as a root's. `project-root-released`
   holds where KRO labelled a root's namespace

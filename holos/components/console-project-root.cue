@@ -52,7 +52,7 @@ import "list"
 //     namespace, which lets the delegated writes' Backend forward the
 //     owner group, the one group a record for the project carries;
 //   - on a cluster that names holos-broker, the RoleBinding of the
-//     broker's seeding role (HolosBroker.seed) to the broker in the
+//     broker's release role (HolosBroker.seed) to the broker in the
 //     namespace (names.seedBinding): the RoleBindings that it deletes at a
 //     release;
 //   - the writes impersonator's identity grant for the project, a
@@ -184,7 +184,7 @@ ProjectRoot: {
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
-		// The RoleBinding of the platform broker's seeding role
+		// The RoleBinding of the platform broker's release role
 		// (HolosBroker.seed) to the broker, on a cluster that names
 		// holos-broker.
 		seedBinding: "%s-holos-broker-seed"

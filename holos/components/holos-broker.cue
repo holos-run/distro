@@ -14,7 +14,7 @@ package holos
 //
 // Two of its rights are the root's, since they are on roots or in a root's
 // namespace: the console-project-root component renders the broker's role on roots
-// (DelegatedWrites.roles.brokerOwners), and each root binds the seeding role
+// (DelegatedWrites.roles.brokerOwners), and each root binds the release role
 // (seed) in its own namespace (ProjectRoot.names.seedBinding).
 //
 // The broker never impersonates (Delegated_Writes interview Q7): a write
@@ -84,7 +84,9 @@ HolosBroker: {
 	// seed is the ClusterRole of what the broker may do in a root's namespace:
 	// list and delete its RoleBindings, at a release. Each root binds it
 	// to the broker in its own namespace (ProjectRoot.names.seedBinding),
-	// and KRO holds bind on it by name (KRO.bindable).
+	// and KRO holds bind on it by name (KRO.bindable). Its name is from
+	// when the broker also seeded an agent in each project, which it no
+	// longer does. The broker and its package know the role by that name.
 	seed: role: "holos-broker-seed"
 
 	// adoptLabel marks a namespace made by hand that a root may take over

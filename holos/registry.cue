@@ -820,7 +820,7 @@ moduleLevels: [
 		// packages.holos.run/broker, which a site calls (docs/packages.md), so the
 		// module has no directory of it. It needs kro, the root's definition,
 		// console-project-root, whose roots it changes and whose children bind its
-		// seeding role, and the authenticator's Backends of delegated writes, which
+		// release role, and the authenticator's Backends of delegated writes, which
 		// the cluster's check holds it to (clusters.cue), so it comes after them.
 		//
 		// The entry stays on one line, as those of holos-api and capabilities do. So
