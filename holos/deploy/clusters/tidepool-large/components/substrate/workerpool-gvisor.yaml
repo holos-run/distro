@@ -18,4 +18,4 @@ spec:
         memory: 1Gi
       requests:
         memory: 1Gi
-  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261217.b3b3685@sha256:af3a9726bc6ed13e69ce196a98b8a206a91785ebc18bd651889b253aced004fb
+  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261229.682b19f@sha256:d3006960ff4f82440aa45634ff64bb87ba37bc5fc287290a3bea20489da4a259

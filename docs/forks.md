@@ -24,11 +24,19 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
+| holos-run/substrate | `holos-2026-12-29` | `682b19fa0891321fce6f02d5d3761537d5cf7648` |
 | holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
 | holos-run/kagent | `holos-2026-12-16` | `05d85879bbc03ac85dcc0fd9bf0a305f9fddc137` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
+
+Substrate has two rows. The laptop clusters, tidepool and tidepool-large, pin
+`682b19fa`, whose one commit more restarts an Envoy that an earlier drain left
+behind (below). Every other cluster pins its parent, `b3b36852`, and each moves by a pull
+request of its own. estuary, which nobody runs, stays on it on purpose: a cluster
+that another repository defines renders from the tree here, and `go generate ./...`
+removes the tree of a commit that no cluster of this repository pins. So estuary moves last.
 
 kagent has three rows because a kagent bump moves one cluster at a time:
 marina pins `05d85879`, every other cluster its ancestor `92142503`, both on
@@ -40,7 +48,7 @@ No cluster pins a commit of onyx-foss. The onyx-foss row names the branch its
 images are built from, as What each fork carries says.
 
 The Substrate pin is upstream's release v1.1.0, `16a64bfc`, of 2026-12-15, on
-its `release-1.1` branch, with the three commits below. v1.1.0 is release
+its `release-1.1` branch, with the commits below. v1.1.0 is release
 candidate 2 and gVisor 20261207.3, whose security fixes disable the older gVisor
 versions. The last pin's base was upstream's v1.1.0-rc.2, `0442f697`, the one
 before it v1.1.0-rc.1, `9b84e8b4`, and the one before that upstream `main` at
@@ -92,8 +100,8 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries three commits on top of upstream's v1.1.0-rc.2, on
-`holos-2026-12-10`. It is the place for a patch Substrate needs, such as a
+The Substrate fork carries four commits on top of upstream's v1.1.0, on
+`holos-2026-12-29`, and the first three of them on `holos-2026-12-17`. It is the place for a patch Substrate needs, such as a
 `certificates.k8s.io/v1beta1` fallback or an optional credential provider
 mount, and the branch a pull request to upstream starts from.
 
@@ -178,6 +186,16 @@ mount, and the branch a pull request to upstream starts from.
   connection goes back to one millisecond. Nothing else changes, and nothing
   else in the platform depends on it. The fork drops the commit once
   upstream takes it.
+
+- **The router restarts an Envoy that an earlier drain left behind.** `682b19fa`.
+  On a stop signal the router drains Envoy, as at the end of the pod. When the kubelet
+  restarts the router's container alone, for a failed liveness probe, Envoy keeps
+  running with its listeners closed. The pod stays at 1/2 and takes no traffic until
+  a person replaces it. Now the router asks Envoy for its state when it starts, and
+  tells one that is draining to quit, so that the kubelet starts a fresh one. The
+  egress gateway's Envoy refuses that call, but its router has no liveness probe.
+  Upstream has the fault too, as its issue 3601. The fork drops the commit once
+  upstream has a fix.
 
 The kagent fork carries twelve commits on top of upstream's v1.0.2 on
 `holos-2026-12-16`: `92788cfa`, `a575bf7d`, `b5cc6d46`, merged in
@@ -614,7 +632,7 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261217.b3b3685` for Substrate, and
+`v0.0.0-holos.20261229.682b19f` and `v0.0.0-holos.20261217.b3b3685` for Substrate, and
 `0.0.0-holos.20261226.05d8587`, `0.0.0-holos.20261217.9214250` and
 `0.0.0-holos.20261125.c1dbae1` for kagent.
 
@@ -648,7 +666,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=b3b3685255cd5e21a1fb66bddf92d342d2fa40e0 \
+  -f substrate_sha=682b19fa0891321fce6f02d5d3761537d5cf7648 \
   -f kagent_sha=05d85879bbc03ac85dcc0fd9bf0a305f9fddc137
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
