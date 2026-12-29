@@ -74,6 +74,18 @@ each component's directory says. CI's Render job
 (`.github/workflows/ci.yaml`) renders every pull request with the pinned
 release and fails if `holos/deploy/` differs from what is committed.
 
+## Where a person starts
+
+Ask whether the person has an account in the Holos console.
+
+- **With an account**, start with the platform engineer:
+  `docs/getting-started.md`, The platform engineer, from no cluster to a project that a
+  product engineer claimed. It installs commercial packages, the platform broker among
+  them, which lets a platform team answer the many requests of product engineers
+  without doing each one by hand. It takes a machine with 24 GB of memory. The stops
+  below hold for it too, and stop 7 is for it.
+- **With no account**, climb the ladder below. All of it is open source.
+
 ## The ladder
 
 Climb one rung at a time. Each is a choice to go further, and each stops
@@ -217,6 +229,10 @@ reboot stays the person's even after a yes to the install block (stop 2).
    (`docs/getting-started.md`, Your own workload). If they have no image, use
    the guide's example image, step 3, which serves a page on port 8080 with
    a sign-out link.
+7. **The Holos console.** Registering the cluster, issuing the broker's token and
+   claiming a project change the person's organization in a hosted service, and the
+   packages have a commercial license. The person signs in, and says yes to each
+   (`docs/install-packages.md`, Connect the cluster with the broker).
 
 ## What tidepool does to the machine
 
