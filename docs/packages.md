@@ -149,7 +149,7 @@ Then trust the key and pin the module. In a fork, from its root:
 ```sh
 grep -qF packages.holos.run/... holos/cue.mod/holos.keys 2>/dev/null || cat examples/artifacts/holos/cue.mod/holos.keys >> holos/cue.mod/holos.keys
 export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
-(cd holos && cue mod get packages.holos.run/broker@v0.1.0 && holos module check)
+(cd holos && cue mod get packages.holos.run/broker@v0.1.2 && holos module check)
 ```
 
 [Set the site's values](platform-broker.md#3-set-the-sites-values) has the values of the
