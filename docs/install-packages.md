@@ -518,7 +518,8 @@ version that you leave.
 ### Turn one off
 
 [Turn one package off](packages.md#turn-one-package-off) says how, and what to do first.
-[Uninstall](platform-broker.md#uninstall) is for the broker.
+[Uninstall](platform-broker.md#uninstall) is for the broker. To delete a whole
+laptop cluster, see [Take it all away](#10-take-it-all-away).
 
 ## 9. Without a network, or from your own mirror
 
@@ -560,3 +561,44 @@ broker only when the cluster runs it:
 The tag and the digest still come from the package. [Use a copy of the
 image](packages.md#use-a-copy-of-the-image) has the login, and what a mirror means for the
 broker's emergency update.
+
+## 10. Take it all away
+
+This deletes a laptop cluster and all that is on it, and takes it out of the console. To
+keep a cluster and remove only the broker, follow
+[Uninstall](platform-broker.md#uninstall).
+
+### In the console
+
+Do this first, while the cluster runs, since the broker has to answer the release. Leave it
+out when you skipped step 7.
+
+1. **Release each project.** On the project's page, under **Clusters**, choose **Release**,
+   and type the ID of the cluster. An owner of the project or of the organization can. Wait
+   until the state goes from **Releasing** to **Released**.
+2. **Delete the project**, if you do not need it on another cluster. The button is at the end
+   of the project's page. The ID stays taken.
+3. **Return the cluster to unmanaged.** On the cluster's page, under **Broker**, choose
+   **Return to unmanaged**, and type the ID of the cluster. A Cluster Admin or an Owner can.
+4. **Delete the cluster.** In the list under **Clusters**, choose the bin at the end of its
+   row. The person who registered the cluster can, and an Owner. You can register the same
+   ID again later.
+
+**When the cluster is already gone**, a release stays at **Releasing**, because no broker
+answers it, and the console refuses to delete the project and the cluster. Do step 3 first.
+It needs no broker, and it finishes each release that waits. Then do the others.
+
+### On your machine
+
+From the root of your clone:
+
+```sh
+./tidepool.sh down -cluster tidepool-large
+```
+
+It asks for no confirmation. It removes the containers, volumes and network of the cluster,
+its image registry, its logins for `kubectl`, and its state directory with its secrets. Then
+it prints the commands that need `sudo`, for the root certificate that your machine trusts,
+the line in `/etc/hosts` and the kernel parameters. Run those that it prints.
+
+Your fork stays as it is. Delete it, and any deploy key that you made for it, on GitHub.
