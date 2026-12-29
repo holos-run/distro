@@ -225,7 +225,7 @@ ProjectRoot: {
 	// cut are the names of the RoleBindings that give people access to the
 	// root's namespace. None renders while the root is released, and the
 	// platform broker, which knows them by these names, deletes each itself
-	// at the release (HolosBroker.release).
+	// at the release (Packages.broker).
 	cut: [names.roleBinding, names.editorBinding, if ProjectViewer.enabled {names.viewerBinding}, for ROLE in roles {apiBindings[ROLE].name}]
 
 	// retired are the names of the children that earlier definitions rendered and this
@@ -304,7 +304,7 @@ ProjectRoot: {
 	// which projects may use it. holos-api and #CapabilityAdmission read the
 	// annotation. A project claimed in Git has no root: the broker writes the
 	// annotation on its namespace itself, with the revision it came from
-	// beside it. HolosBroker.choicesGuard holds who writes the two. max is the
+	// beside it. The broker's package holds who writes the two. max is the
 	// most a record lists, and pattern the ID of a capability.
 	enabledCapabilities: {
 		field:              "enabledCapabilities"
@@ -333,7 +333,7 @@ ProjectRoot: {
 	// the figure, as the ResourceQuota names it, to a whole number:
 	// millicores, MiB or a count (#QuotaQuantity). The platform broker writes
 	// them as it writes enabledCapabilities, from the same record and under the same
-	// revision, and never above Cluster.claimQuota.max (HolosBroker.limits).
+	// revision, and never above Cluster.claimQuota.max (Packages.broker).
 	// The definition holds each to that maximum too, and sets it on the
 	// project's ResourceQuota. pattern is a figure's name.
 	limits: {

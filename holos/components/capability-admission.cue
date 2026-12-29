@@ -134,8 +134,7 @@ import (
 					{name: "access", expression: "params.?spec.?access.orValue('')"},
 					{name: "available", expression: "variables.access == 'Open' || (variables.access == 'Limited' && variables.project in params.spec.?projects.orValue([]))"},
 					// The annotation counts only where the platform broker runs,
-					// whose admission policy holds who may write it
-					// (HolosBroker.choicesGuard).
+					// whose package has the admission policy of who may write it.
 					{name: "enabled", expression: strings.Join([
 						"params.?spec.?enabledByDefault.orValue(true)",
 						"variables.project in params.spec.?enabledProjects.orValue([])",

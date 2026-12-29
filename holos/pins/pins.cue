@@ -129,10 +129,10 @@ import (
 	// hello is the whoami image's.
 	hello: #Image
 
-	// holosBroker is the release of holos-run/agent, without its v, whose
-	// broker image the holos-broker component runs (components/holos-broker.cue),
-	// and that image's digest, as the release's holos-broker.yaml and its notes
-	// give it. Optional, as only a cluster that names the component pins it,
+	// holosBroker is the platform broker's image that the package
+	// packages.holos.run/broker runs (components/holos-broker.cue): its version,
+	// without its v, and its digest, as the package's CHANGELOG.md gives them.
+	// Optional, as only a cluster that names the component pins it,
 	// and cue vet refuses one that names it without this pin (clusters.cue).
 	holosBroker?: #Image
 

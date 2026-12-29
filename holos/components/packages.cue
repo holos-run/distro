@@ -146,6 +146,131 @@ Packages: {
 		}
 	}
 
+	// broker is the platform broker, which acts on the projects that people claim in
+	// the Holos console (HolosBroker).
+	if HolosBroker.enabled {
+		broker: {
+			name:            Name
+			clusterID:       Cluster.name
+			endpoints:       Cluster.broker.endpoints
+			trustBundle:     Trust
+			emergencyUpdate: Cluster.broker.emergencyUpdate
+			if Cluster.broker.releaseKey != _|_ {
+				releaseKey: Cluster.broker.releaseKey
+			}
+			if Cluster.broker.publishRule != _|_ {
+				publishRule: Cluster.broker.publishRule
+			}
+			claims: {
+				let PA = PlatformAuthenticator
+				cluster:                  Cluster.delegatedWrites.audience
+				issuer:                   Cluster.delegatedWrites.issuer
+				policy:                   Cluster.broker.claimPolicy
+				constrainedImpersonation: Cluster.constrainedImpersonation
+				backends: {
+					gateway: {
+						namespace: PA.namespace
+						name:      PA.gateway.name
+					}
+					writes: {
+						url:  PA.delegatedWrites.writes.url
+						port: PA.delegatedWrites.writes.port
+					}
+					firstWrite: {
+						url:  PA.delegatedWrites.firstWrite.url
+						port: PA.delegatedWrites.firstWrite.port
+					}
+				}
+				projects: {
+					roleBindings:          ProjectRoot.cut
+					reservedNames:         ProjectRoot.reserved
+					reservedPrefixes:      ProjectRoot.prefixes
+					reservedLabels:        KRO.namespaceLabels
+					reservedLabelPrefixes: KRO.namespaceLabelPrefixes
+				}
+				kroUser: KRO.username
+
+				// The projects claimed in git on the cluster (clusterProjects,
+				// collections.cue), with their members. A claim made as an App object
+				// is not in git's collection, so not here.
+				gitProjects: {
+					if !Cluster.broker.reportGitProjects {withheld: true}
+					if Cluster.broker.reportGitProjects {
+						let P = clusterProjects[Cluster.name]
+						projects: [for NAME in list.SortStrings([for NAME, _ in P {NAME}]) {
+							id: NAME
+							if P[NAME].displayName != _|_ {displayName: P[NAME].displayName}
+							if P[NAME].description != _|_ {description: P[NAME].description}
+							owners: list.SortStrings([for EMAIL, _ in P[NAME].owners {EMAIL}])
+							editors: list.SortStrings([for EMAIL, _ in P[NAME].editors {EMAIL}])
+							viewers: list.SortStrings([for EMAIL, _ in P[NAME].viewers {EMAIL}])
+						}]
+					}
+				}
+				limits: {
+					quota: ProjectRoot.names.quota
+					figures: {
+						for K, D in Cluster.claimQuota.default {
+							(K): {
+								default: (#QuotaQuantity & {figure: K, in: D}).canonical
+								maximum: (#QuotaQuantity & {figure: K, in: Cluster.claimQuota.max[K]}).canonical
+							}
+						}
+					}
+				}
+
+				// Where a root has a part of the sites' zone. The Secrets of the
+				// projects claimed in git have the same form of name, and cert-manager
+				// keeps them too on a cluster that turned static sites off.
+				if ProjectRoot.sites.owned {
+					let Certificate = {
+						name:   string
+						secret: (HolosAPI.staticSites.#Project & {"name": name}).certificate.secretName
+					}
+					sites: {
+						namespace: IngressGateway.namespace
+						secret:    (Certificate & {name: "%s"}).secret
+						keep: list.SortStrings([for NAME, _ in clusterProjects[Cluster.name] {(Certificate & {name: NAME}).secret}])
+					}
+				}
+
+				if HolosAPI.enabled {
+					holosAPI: {
+						url: HolosAPI.url
+						if Cluster.broker.connector.url != _|_ {
+							connector: Cluster.broker.connector.url
+						}
+						cloudReachable: Cluster.broker.connector.cloudReachable
+						for FIELD, KINDS in {lists: HolosBroker.projectObjects.kinds, counts: HolosBroker.usage.kinds} if len(KINDS) > 0 {
+							(FIELD): {for GROUP, R in KINDS {(GROUP): [for RESOURCE, _ in R {RESOURCE}]}}
+						}
+						if PA.formChanges.enabled {
+							forms: {
+								gateway: {
+									namespace: IngressGateway.namespace
+									name:      IngressGateway.name
+								}
+								backend: {
+									url:  PA.formChanges.writes.url
+									port: PA.formChanges.writes.port
+								}
+
+								// The kinds are those of the rights of the authenticator's Backend, so
+								// the two agree.
+								if PA.formChanges.deletes.enabled {
+									deletes: {
+										kinds:           PA.formChanges.deletes.all
+										argoCDNamespace: ArgoCD.namespace
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	// artifacts configures the packages above once, for a cluster that takes them
 	// from packages.holos.run/artifacts, and connects them itself. So the component
 	// adds no imagePrefixes and no actors. Each package has the directory of its own
@@ -188,6 +313,10 @@ Packages: {
 // turns it off. The others are on where the cluster has static sites and names the
 // component: one with a server of its own (siteServer, clusters.cue) can name neither.
 // This reads the names themselves, since Takes reads what is on.
+//
+// The broker is here only where the cluster names it, so that a cluster without one
+// can call a release of the metapackage from before it. The cluster's components turn
+// it off.
 _MetaPackages: {
 	let Sites = HolosAPI.staticSites.installed
 	api: {component: "holos-api", enabled: true}
@@ -196,6 +325,9 @@ _MetaPackages: {
 			component: Package
 			enabled:   *(Sites && list.Contains(Cluster.components, Package)) | false
 		}
+	}
+	if list.Contains(Cluster.components, "holos-broker") {
+		broker: {component: "holos-broker", enabled: true}
 	}
 }
 
@@ -218,7 +350,7 @@ _Artifacts: {
 // component, which then has no task and writes no file.
 PackageOff: {
 	for C in registry {(C.name): bool | *false}
-	for Package, P in _MetaPackages if Package != "api" {
+	for Package, P in _MetaPackages if Package != "api" && Package != "broker" {
 		(P.component): P.enabled && !_Artifacts.config.packages[Package].enabled
 	}
 }

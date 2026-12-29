@@ -816,31 +816,18 @@ moduleLevels: [
 	],
 	[
 		// holos-broker is the platform broker, the platform team's agent on the
-		// cluster (components/holos-broker): its namespace, StatefulSet,
-		// ServiceAccount, its rights, its egress policy, the ClaimPolicy kind and
-		// the cluster's claim policy, and the empty Secret its enrollment token
-		// is applied to by hand. Argo CD owns that Secret and ignores its data,
-		// so the token a Cluster Admin applies is neither shown as a difference
-		// nor emptied by a sync (Platform_Broker_Agent interview Q19). It needs
-		// kro, the root's definition, console-project-root, whose roots it
-		// changes and whose children bind its seeding role, the authenticator's
-		// Backends of delegated writes and app-definition, which the cluster's
-		// check holds it to (clusters.cue), so it comes after them. Its
-		// Application also ignores what the broker's emergency update owns of its
-		// StatefulSet, the image, unless the cluster opts out
-		// (HolosBroker.emergencyUpdate, components/argocd-apps).
-		{
-			name:     "holos-broker"
-			priority: "optional"
-			ignoreDifferences: [{
-				group:     ""
-				kind:      "Secret"
-				name:      "holos-broker-provisioning"
-				namespace: "holos-broker"
-				jsonPointers: ["/data", "/stringData"]
-			}]
-			syncOptions: ["RespectIgnoreDifferences=true"]
-		},
+		// cluster (HolosBroker, components/holos-broker.cue). It is the package
+		// packages.holos.run/broker, which a site calls (docs/packages.md), so the
+		// module has no directory of it. It needs kro, the root's definition,
+		// console-project-root, whose roots it changes and whose children bind its
+		// seeding role, and the authenticator's Backends of delegated writes, which
+		// the cluster's check holds it to (clusters.cue), so it comes after them.
+		//
+		// The entry stays on one line, as those of holos-api and capabilities do. So
+		// what its Application ignores is HolosBroker.ignoreDifferences, which
+		// components/argocd-apps adds: the data of the Secret that its enrollment
+		// token is applied to by hand, and the image of an emergency update.
+		{name: "holos-broker", priority: "optional", siteOnly: true, syncOptions: ["RespectIgnoreDifferences=true"]},
 	],
 	[
 		// The ProjectClaim collection's components, project-<name>, one per

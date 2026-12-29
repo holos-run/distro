@@ -674,14 +674,14 @@ import (
 	//     try it with "holos-broker check-rule" (docs/platform-broker.md).
 	//   - connector is the cluster's own connector, the MCP endpoint of its
 	//     Holos API, which the broker names to the console with what the
-	//     cluster offers its projects (HolosBroker.capabilities): url, the
+	//     cluster offers its projects (Packages.broker): url, the
 	//     Holos API's own address unless the platform sets another, and
 	//     cloudReachable, whether Claude's cloud can reach it. The console
 	//     tells people to use Claude Code where it cannot.
 	//   - reportGitProjects is whether the broker tells the console of the
 	//     projects claimed in git on the cluster (holos/projects): their
 	//     names, their descriptions and their members' email addresses,
-	//     from the broker's 0.22.0 (HolosBroker.gitProjects), and how many
+	//     from the broker's 0.22.0 (Packages.broker), and how many
 	//     objects each made, from its 0.27.0 (HolosBroker.usage). On unless
 	//     the platform turns it off, and the console then drops the ones it had.
 	broker: {
@@ -730,6 +730,9 @@ import (
 	}
 	if list.Contains(components, "holos-broker") && !delegatedWrites.enabled {
 		_holosBroker: "\(name) names holos-broker but does not set delegatedWrites.enabled: the broker writes as the person through the authenticator's Backends of delegated writes (components/holos-broker.cue)"
+	}
+	if list.Contains(components, "holos-broker") && !strings.HasSuffix(delegatedWrites.audience, "/clusters/\(name)") {
+		_holosBroker: "\(name) names holos-broker but is \(delegatedWrites.audience) in the console: register it there with the ID \(name), which the broker's package takes as the cluster's (components/packages.cue)"
 	}
 
 	// A broker before 0.16.0 does not read broker.publishRule, and would send
