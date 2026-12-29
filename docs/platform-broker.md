@@ -192,6 +192,7 @@ kubectl -n holos-broker get configmap holos-broker-status -o jsonpath='{.data.st
 | `ImagePinned` | `Pinned` | The broker runs the image git pins. `EmergencyUpdateOff` is healthy too, where you opted out. |
 | `Publishing` | `Allowed` | The allowlist denied no message since the broker started. |
 | `CapabilitiesReported` | `Reported` | The console has what the cluster offers its projects. `NoHolosAPI` is healthy too: the cluster runs no Holos API, and the console knows. |
+| `GitProjectsReported` | `Reported` | The console has [the projects claimed in Git](#the-projects-claimed-in-git). `Withheld` is healthy too: you keep them from the console. So is `NotGiven`: the broker's package names none. |
 | `ProjectObjectsReported` | `Reported` | The console has what the projects made with the capabilities. `ObjectsUnreadable` names a kind that the broker has no right to read, or that the cluster does not serve. |
 | `UsageReported` | `Reported` | The console has the counts of what the projects made. `KindsNotCounted` names a kind that the broker has no right to list, or that the cluster does not serve. |
 
@@ -832,6 +833,8 @@ Install, step 5.
 | `Publishing` | `PublishRuleInvalid` | Your `publishRule` does not compile, so nothing is sent. Correct it in git. |
 | `CapabilitiesReported` | `CapabilitiesUnreadable` | Check the Role and the RoleBinding `holos-broker-capabilities` in the namespace `holos-api`. |
 | `CapabilitiesReported` | `CapabilitiesNotSent` | Look at `UplinkConnected` and `Publishing` first. The broker sends them once the uplink is back. |
+| `GitProjectsReported` | `GitProjectsUnreadable` | The ConfigMap `holos-broker-git-projects` is missing or changed. Render, commit and sync again. |
+| `GitProjectsReported` | `GitProjectsNotSent` | Look at `UplinkConnected` and `Publishing` first. The broker sends them once the uplink is back. |
 
 What the cluster's page says when the console refused the broker:
 
