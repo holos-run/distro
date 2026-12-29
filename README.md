@@ -12,7 +12,15 @@ The maintainer's statement, which the repository cannot show:
 
 > Holos is used in production. A neocloud's platform team has used Holos since 2025 to spin up clusters and resources for its customers. A large enterprise has deployed Holos to integrate vendor software and acquired businesses into its platform efficiently and smoothly, and has decided to integrate future acquisitions, both vendor software and other assets, using Holos. This repository, the Holos distro, packages that approach as a distribution.
 
-Climb it one rung at a time:
+Holos starts with a platform engineer. They install the platform broker once on
+each cluster, say who may claim a project there, and offer capabilities. Product
+engineers then claim projects and use what is offered, so the platform team does
+not do each request by hand.
+[Getting started](docs/getting-started.md#the-platform-engineer) has the steps, from
+no cluster to a claimed project. The broker is commercial, and needs an account in the
+Holos console.
+
+With no account, climb the open source distro one rung at a time:
 
 1. **Look.** Clone, render and read the manifests, on Linux or macOS, with no
    cluster.
@@ -23,8 +31,8 @@ Climb it one rung at a time:
 
 [`AGENTS.md`](AGENTS.md) says, for you or your coding agent, how far each of
 those claims can be checked, what each rung takes, and where to stop and ask.
-[`docs/getting-started.md`](docs/getting-started.md) has the commands, from a
-clone to your own workload on tidepool.
+[`docs/getting-started.md`](docs/getting-started.md) has the commands of the first two
+rungs, from a clone to your own workload on tidepool.
 
 ## About
 

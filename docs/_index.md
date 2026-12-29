@@ -18,7 +18,15 @@ latest release. The source is
 
 ## Where to start
 
-Climb it one rung at a time:
+Holos starts with a platform engineer. They install the platform broker once on
+each cluster, say who may claim a project there, and offer capabilities. Product
+engineers then claim projects and use what is offered, so the platform team does
+not do each request by hand.
+[Getting started](getting-started.md#the-platform-engineer) has the steps, from no
+cluster to a claimed project. The broker is commercial, and needs an account in the
+Holos console.
+
+With no account, climb the open source distro one rung at a time:
 
 1. **Look.** Clone, render and read the manifests, on Linux or macOS, with no
    cluster.
@@ -27,8 +35,8 @@ Climb it one rung at a time:
 3. **Run it for real.** Talos on Proxmox as the maintainer's clusters run it,
    then a cloud, which it has not run on yet.
 
-- [Getting started](getting-started.md) has the commands, from a clone to
-  your own workload on tidepool.
+- [Getting started](getting-started.md) has the steps of the platform engineer and the
+  product engineer, and the commands of the first two rungs.
 - [`AGENTS.md`](../AGENTS.md) says,
   for you or your coding agent, how far each claim can be checked, what each
   rung takes, and where to stop and ask.

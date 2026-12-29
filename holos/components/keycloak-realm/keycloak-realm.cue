@@ -810,16 +810,10 @@ let UserProfileScript = #"""
 // guessed password: it turns on the realm's lockout after repeated failures,
 // and takes the password grant from the built-in client admin-cli, which
 // Keycloak gives it in every realm. It is part of the user profile's Job, so
-// it holds again at every sync, and it fails the sync where it cannot. Empty
-// on a cluster without public names. It writes only the fields it names:
-// Keycloak leaves out of an update what the request does not have.
-//
-// It also gives the client scope offline_access the realm role of its name,
-// as Keycloak does in a realm it makes itself and the import does not. A
-// Claude connector asks for the scope because the issuer's metadata lists it,
-// and a client without fullScopeAllowed, as the MCP client is, gets the role
-// only through the scope. Without it the token endpoint refuses the whole
-// sign-in: "Offline tokens not allowed for the user or client".
+// it holds again at every sync, and it fails the sync where it cannot. On a
+// cluster without public names it has only OfflineScopeScript. It writes only
+// the fields it names: Keycloak leaves out of an update what the request does
+// not have.
 let PublicRealmScript = [
 	if PublicNames.enabled {
 		#"""
@@ -831,15 +825,30 @@ let PublicRealmScript = [
 		[ -n "$id" ] || { echo 'admin-cli: not found in the realm' >&2; exit 1; }
 		code=$(api -X PUT -d '{"clientId":"admin-cli","directAccessGrantsEnabled":false}' -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/clients/$id") || code=000
 		case $code in 2??) echo 'lockout on, and no password grant for admin-cli' ;; *) echo "admin-cli: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
-		id=$(api -f "$base/admin/realms/\#(KC.realm)/client-scopes" | sed -n 's/.*{"id" *: *"\([0-9a-f-]*\)", *"name" *: *"offline_access".*/\1/p')
-		[ -n "$id" ] || { echo 'offline_access: no such client scope in the realm' >&2; exit 1; }
-		role=$(api -f "$base/admin/realms/\#(KC.realm)/roles/offline_access") || { echo 'offline_access: no such role in the realm' >&2; exit 1; }
-		code=$(api -X POST -d "[$role]" -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/client-scopes/$id/scope-mappings/realm") || code=000
-		case $code in 2??) echo 'offline_access gives its role' ;; *) echo "offline_access: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+		\#(OfflineScopeScript)
 		"""#
 	},
-	"",
+	#"""
+
+	api() { curl -sS --cacert "$ca" --resolve "$host:443:$ip" -H @/tmp/auth -H 'Content-Type: application/json' "$@"; }
+	\#(OfflineScopeScript)
+	"""#,
 ][0]
+
+// OfflineScopeScript gives the client scope offline_access the realm role of
+// its name, as Keycloak does in a realm it makes itself and the import does
+// not. It runs on every cluster, with or without public names. A Claude
+// connector asks for the scope because the issuer's metadata lists it, and a
+// client without fullScopeAllowed, as the MCP client is, gets the role only
+// through the scope. Without it the token endpoint refuses the whole sign-in:
+// "Offline tokens not allowed for the user or client".
+let OfflineScopeScript = #"""
+	id=$(api -f "$base/admin/realms/\#(KC.realm)/client-scopes" | sed -n 's/.*{"id" *: *"\([0-9a-f-]*\)", *"name" *: *"offline_access".*/\1/p')
+	[ -n "$id" ] || { echo 'offline_access: no such client scope in the realm' >&2; exit 1; }
+	role=$(api -f "$base/admin/realms/\#(KC.realm)/roles/offline_access") || { echo 'offline_access: no such role in the realm' >&2; exit 1; }
+	code=$(api -X POST -d "[$role]" -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/client-scopes/$id/scope-mappings/realm") || code=000
+	case $code in 2??) echo 'offline_access gives its role' ;; *) echo "offline_access: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;; esac
+	"""#
 
 // KeycloakHost is Keycloak's host name, the Instance's URL without its scheme.
 let KeycloakHost = strings.TrimPrefix(KC.url, "https://")

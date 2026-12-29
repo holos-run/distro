@@ -1,10 +1,17 @@
 # The platform broker: install, operate and uninstall
 
 This guide is for a platform engineer who installs the platform broker on a
-cluster and did not build it. The broker connects one cluster to the Holos
+cluster and did not build it. The broker lets a platform team answer the many
+requests of product engineers without doing each one by hand. You set the
+rules once, in git: who may claim a project, how many, and what a project can
+use. Product engineers then serve themselves within them.
+
+The broker connects one cluster to the Holos
 Console. When a person claims a project in the console, the broker makes the
 project's namespace on the cluster. When a person releases a project, the
-broker cuts access, and deletes the namespace after a hold.
+broker cuts access, and deletes the namespace after a hold. It is the only
+part of Holos that you install to connect a cluster. Nothing of it runs in a
+project's namespace.
 
 You need a kubeconfig that is a cluster admin of the cluster, a checkout of
 the repository that Argo CD syncs, and the Cluster Admin role in your
@@ -236,6 +243,11 @@ Admission policies hold five of these to less than RBAC can say:
 | Delete Secrets in `istio-ingress` | `sites-project-<project>-tls`, the certificate of the static sites of a project claimed through the console. Not one of a project claimed in git, and not the platform's own |
 | Patch Namespaces | the label `console.holos.run/adopt`; and, on the namespace of a project claimed in Git, the annotations `holos.run/enabled-capabilities` and `console.holos.run/enabled-capabilities-revision` |
 | Patch the StatefulSet | the image of its own container, by digest |
+
+The first line comes from the ClusterRole `holos-broker-seed`. KRO binds it in
+the namespace of each root, to the broker alone, and the broker uses it to take
+people's access away when a project is released. Do not remove it while the
+broker is installed: a release then cannot finish.
 
 The `deny-all` line is a right of every account on the cluster, and approves
 nothing. A line
