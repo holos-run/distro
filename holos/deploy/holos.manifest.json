@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "eafb8239b92a73f8a11e95de216c6d47649958e552e450509f3a231612fbfd19",
+  "tree": "da00278b4c98627b16f55dcca1da31bed7f45e5bbcf47e90a9cae2ae672d8234",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -4942,7 +4942,7 @@
     {
       "path": "clusters/estuary/components/keycloak-realm/job-realm-user-profile.yaml",
       "digest": {
-        "sha256": "23bed634a987559dd6397017902c57cde148c277f82e9112fa3f23a774b43cc3"
+        "sha256": "7e657081501f63653bbc7203bb30f6589c88f3200d260ede2ca6686cc6b4ebe3"
       },
       "component": "estuary:keycloak-realm",
       "task": "estuary:keycloak-realm:slice"
@@ -14230,7 +14230,7 @@
     {
       "path": "clusters/tidepool-large/components/keycloak-realm/job-realm-user-profile.yaml",
       "digest": {
-        "sha256": "aecd4d463c27e06e7bf8f81a987b1af3f667c69507b7115aeb4f617043826c08"
+        "sha256": "8b1f68e631ee0ebbbfe5ba713f0ab95ea0e9b55a59eb65df8177c35a7b5bad57"
       },
       "component": "tidepool-large:keycloak-realm",
       "task": "tidepool-large:keycloak-realm:slice"
@@ -20150,7 +20150,7 @@
     {
       "path": "clusters/tidepool/components/keycloak-realm/job-realm-user-profile.yaml",
       "digest": {
-        "sha256": "276a94526d1278b7c4dd8227f00a292ff109329bff6f87e1cc9387b90bdae469"
+        "sha256": "b5e08b1ff12e3e647882d821a31d8cf573be8de089f7fcc43871f5d70430e817"
       },
       "component": "tidepool:keycloak-realm",
       "task": "tidepool:keycloak-realm:slice"
