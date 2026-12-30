@@ -28,7 +28,7 @@ so. The distro itself has the Apache License 2.0.
 
 ### Before you start
 
-- **A fork of the distro, on its branch `main`.** The release v0.5.0 is older than the
+- **A fork of the distro, on its branch `main`.** The releases before v0.6.0 are older than the
   packages. To fork and clone it, follow
   [Fork and clone](getting-started.md#fork-and-clone). Work in the root of that clone.
 - **A cluster.** `tidepool-large` has all that the packages need. It takes a Linux machine
