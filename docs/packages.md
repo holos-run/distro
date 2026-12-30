@@ -149,7 +149,7 @@ Then trust the key and pin the module. In a fork, from its root:
 ```sh
 grep -qF packages.holos.run/... holos/cue.mod/holos.keys 2>/dev/null || cat examples/artifacts/holos/cue.mod/holos.keys >> holos/cue.mod/holos.keys
 export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
-(cd holos && cue mod get packages.holos.run/broker@v0.1.2 && holos module check)
+(cd holos && cue mod get packages.holos.run/broker@v0.2.0 && holos module check)
 ```
 
 [Set the site's values](platform-broker.md#3-set-the-sites-values) has the values of the
@@ -161,6 +161,37 @@ must not deploy through promote, which refuses the Application's rule for the Se
 Argo CD must leave the Secret of the enrollment token alone, or a sync empties it. The
 distro sets that on the Application `holos-broker`. When you install the package without
 the distro, set it from `argoCD` of `broker.#Component`.
+
+### On a cluster with no volume, or on GKE
+
+The broker keeps its identity on a volume, and a CiliumNetworkPolicy holds it to the hosts
+that it may reach. Two values of its `config` change that, each on its own:
+
+```cue
+state: "Secret"
+egress: {
+	policy: "FQDNNetworkPolicy"
+	apiServer: ["192.0.2.2/32"]
+}
+```
+
+- **`state: "Secret"`** keeps the identity in the Secret `holos-broker-state`, so the broker
+  can move to any node. Whoever can read this Secret can connect as the broker, so give
+  nobody more rights on it than on the enrollment token. `kubectl drain` needs
+  `--delete-emptydir-data`, and up to an hour of usage counts is lost when the pod stops.
+  The condition `StateKept` of the broker says how the Secret stands.
+- **`egress: policy: "FQDNNetworkPolicy"`** is for GKE with Dataplane V2, on a cluster made
+  with `--enable-fqdn-network-policy`. `apiServer` has the addresses of the API server.
+  `kubectl get endpointslices kubernetes` shows them. They change when you make the cluster
+  again, and with a wrong one the broker cannot start.
+
+Choose `state` before you enroll the broker. The identity does not move from one to the
+other: a later change needs the StatefulSet deleted first, and then a new token from the
+console.
+
+Do not add an ignored difference for `holos-broker-state` to the Application. With
+`RespectIgnoreDifferences=true` Argo CD then writes the data that it read, which can be an
+older identity.
 
 ## Take several packages at once
 
