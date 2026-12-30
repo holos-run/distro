@@ -226,7 +226,7 @@ Projects: {
 			Monitoring.logs.store.namespace,
 			// The namespace of the platform broker, on every cluster, whether or not
 			// it runs one.
-			"holos-system",
+			DelegatedWrites.broker.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "953a1259844e045fa6d82754611ee65eca5952eab583d0cd90bc9e0eaa88f5ef",
+  "tree": "7a72a827b12eceba99e7bea769a0f551ca1e1c463874bbcf062c662a04cd2282",
   "entries": [
     {
       "path": "clusters/estuary/README.md",
@@ -12894,7 +12894,7 @@
     {
       "path": "clusters/tidepool-large/components/console-project-root/clusterrolebinding-project-root-broker-owners.yaml",
       "digest": {
-        "sha256": "1f7c1ed1333e99010530b6876d2a089a702d5e96f8487aa0215e50f5f71b6492"
+        "sha256": "a63210e7e170855bb85a6ad85c5e388be3d14e2bf27a76effd6d4478748fb546"
       },
       "component": "tidepool-large:console-project-root",
       "task": "tidepool-large:console-project-root:slice"
@@ -12958,7 +12958,7 @@
     {
       "path": "clusters/tidepool-large/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "99bc191974e96648c6cd76e82f0e50461eb42d12905f1eb9905c3e6054311e10"
+        "sha256": "1fd752b12f3854942e4f48a70baa056a56ea287b91e5b0152624498564ffa102"
       },
       "component": "tidepool-large:console-project-root",
       "task": "tidepool-large:console-project-root:slice"

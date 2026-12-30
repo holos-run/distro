@@ -144,12 +144,14 @@ package holos
 site: components: ["holos-broker"]
 ```
 
-Then trust the key and pin the module. In a fork, from its root:
+Then trust the keys and pin the module. The second command adds the lines that your file does not
+have yet. In a fork, from its root:
 
 ```sh
-grep -qF packages.holos.run/... holos/cue.mod/holos.keys 2>/dev/null || cat examples/artifacts/holos/cue.mod/holos.keys >> holos/cue.mod/holos.keys
+touch holos/cue.mod/holos.keys
+grep -vxFf holos/cue.mod/holos.keys examples/artifacts/holos/cue.mod/holos.keys >> holos/cue.mod/holos.keys
 export CUE_REGISTRY=packages.holos.run=quay.io/holos-run
-(cd holos && cue mod get packages.holos.run/broker@v0.2.0 && holos module check)
+(cd holos && cue mod get packages.holos.run/broker@v0.4.0 && holos module check)
 ```
 
 [Set the site's values](platform-broker.md#3-set-the-sites-values) has the values of the
@@ -224,8 +226,9 @@ if Takes.actors {
 The TaskSets are `api`, `actors`, `"static-sites"` and `broker`, and their components have
 the names `holos-api`, `actors`, `static-sites` and `holos-broker`. On a cluster without
 static sites, `actors` and `"static-sites"` are off. The broker is off on each cluster that
-does not name `holos-broker`. A cluster with a broker needs `artifacts` v0.2.0
-or later, also when the broker comes alone. Without the Holos API there is no call of
+does not name `holos-broker`. A cluster with a broker needs `artifacts` v0.6.0
+or later, or `broker` v0.4.0 or later when the broker comes alone, since the distro's rules name
+the broker's namespace, `holos-system`. Without the Holos API there is no call of
 `artifacts`, so there the broker comes alone.
 
 A package can also come alone, as above, with the same values. Pin the modules that

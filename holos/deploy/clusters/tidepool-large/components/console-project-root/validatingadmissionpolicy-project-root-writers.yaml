@@ -93,7 +93,7 @@ spec:
           name: status
         - expression: '''ProjectRoot '' + request.name'
           name: what
-        - expression: variables.user == 'system:serviceaccount:holos-broker:holos-broker'
+        - expression: variables.user == 'system:serviceaccount:holos-system:holos-broker'
           name: broker
         - expression: 'request.operation == ''DELETE'' ? [] : object.spec.?owners.orValue([]) + object.spec.?editors.orValue([]) + object.spec.?viewers.orValue([])'
           name: members

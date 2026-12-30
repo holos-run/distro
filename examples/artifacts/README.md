@@ -17,7 +17,7 @@ artifacts/
       holos-broker/
     cue.mod/
       module.cue            holos/cue.mod/module.cue, with the versions of the packages
-      holos.keys            the public key that signs the packages
+      holos.keys            the public keys that sign the packages
       holos.sum             what holos module check verified
 ```
 

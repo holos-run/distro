@@ -165,7 +165,7 @@ the cluster's identifier, with the console's staff command
 `console delegation sign`. The record is a bearer token for that one object
 for 10 minutes, so treat it as a secret until it expires.
 
-Present it from a pod in the broker's namespace, `holos-broker`, labelled
+Present it from a pod in the broker's namespace, `holos-system`, labelled
 `app.kubernetes.io/name: holos-broker`. The Backends' NetworkPolicies
 admit no other pod. Use holos-authenticator's `present-record`:
 
