@@ -224,6 +224,9 @@ Projects: {
 			Monitoring.namespace,
 			Monitoring.nodeExporter.namespace,
 			Monitoring.logs.store.namespace,
+			// The namespace of the platform broker, on every cluster, whether or not
+			// it runs one.
+			"holos-system",
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

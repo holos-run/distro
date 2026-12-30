@@ -26,8 +26,9 @@ projects: "` + name + `": {
 // k8s, the platform authenticator's host, and api, the
 // label of the example cluster's named API endpoint, api.estuary.example.internal, fail the
 // render of the claim's component with the name in the message, as does a
-// name reserved before, keycloak, and Temporal's system namespace,
-// temporal-system. A name nothing else has renders.
+// name reserved before, keycloak, and the namespaces of Temporal,
+// temporal-system, and of the platform broker, holos-system. A name nothing
+// else has renders.
 //
 // The render is holos's, not cue vet's: Projects.#Unreserved is folded into
 // the project component's name, so only a render of the claim's component
@@ -55,6 +56,7 @@ func TestClaimReservedNames(t *testing.T) {
 		{name: "api", cluster: "tidepool", fails: true},
 		{name: "keycloak", fails: true},
 		{name: "temporal-system", fails: true},
+		{name: "holos-system", fails: true},
 		{name: "reserved-name-test"},
 	} {
 		cluster := cmp.Or(tc.cluster, exampleCluster)
