@@ -120,8 +120,8 @@ for each of its versions. Raise the pin together with the package:
 
 ```cue
 holosBroker: {
-	version: "0.38.1"
-	digest:  "sha256:ed1f22faef989e0c683ccdb7400b0cfc9fe851d02f0c0fdd8aaea9eef6b9b36d"
+	version: "0.39.1"
+	digest:  "sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89"
 }
 ```
 
@@ -719,6 +719,9 @@ Stop the broker. Its volume, with its identity, goes with it:
 ```bash
 kubectl -n holos-broker delete statefulset holos-broker
 ```
+
+With `state: "Secret"` its identity stays in the Secret `holos-broker-state` until you delete
+the namespace below.
 
 Check that each root is `ACTIVE`, and that no binding of the broker's is left
 in a project's namespace:

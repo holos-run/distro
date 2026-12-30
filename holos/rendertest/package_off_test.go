@@ -108,7 +108,7 @@ func artifactsExample(t *testing.T, broker bool) string {
 	names, pins := "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n", "\tholosAPI: {enabled: true, impersonation: true}\n"
 	if broker {
 		names += "\t\t\"holos-broker\",\n"
-		pins += "\tholosBroker: {\n\t\tversion: \"0.38.1\"\n\t\tdigest:  \"sha256:ed1f22faef989e0c683ccdb7400b0cfc9fe851d02f0c0fdd8aaea9eef6b9b36d\"\n\t}\n"
+		pins += "\tholosBroker: {\n\t\tversion: \"0.39.1\"\n\t\tdigest:  \"sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89\"\n\t}\n"
 		files["packages-broker.cue"] = `package holos
 
 clusters: "tidepool-large": {
@@ -215,8 +215,8 @@ func TestPackageOff(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, change := range [][2]string{
-			{`version: "0.38.1"`, `version: "0.37.0"`},
-			{"sha256:ed1f22", "sha256:55d649"},
+			{`version: "0.39.1"`, `version: "0.37.0"`},
+			{"sha256:73e2dc", "sha256:55d649"},
 		} {
 			if !strings.Contains(string(data), change[0]) {
 				t.Fatalf("no %s in %s", change[0], pins)
@@ -226,7 +226,7 @@ func TestPackageOff(t *testing.T) {
 			}
 			o, err := run(dir, "holos", "render", "component", "./components/holos-broker",
 				"-t", "clusterName=tidepool-large", "-t", "holos_component_name=holos-broker", "--write-to", t.TempDir())
-			if err == nil || !strings.Contains(o, "and the package installs v0.38.1") {
+			if err == nil || !strings.Contains(o, "and the package installs v0.39.1") {
 				t.Errorf("the render with %s: %v, want a refusal:\n%s", change[1], err, o)
 			}
 		}
