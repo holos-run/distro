@@ -429,7 +429,7 @@ const (
 // ResourceGraphDefinition, without which KRO serves no finalizer of its
 // instances.
 func TestKeptObjects(t *testing.T) {
-	namespaces := 0
+	found := map[string]int{}
 	clusters := filepath.Join("..", "deploy", "clusters", "*", "components")
 	for _, c := range []struct{ pattern, kind string }{
 		{filepath.Join(clusters, "project-*"), "Namespace"},
@@ -440,15 +440,14 @@ func TestKeptObjects(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, dir := range dirs {
-			files, err := filepath.Glob(filepath.Join(dir, strings.ToLower(c.kind)+"-*.yaml"))
+			// A package names its files in its own way, so this reads every file.
+			files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, file := range files {
 				for _, object := range ofKind(decodeAll(t, file), c.kind) {
-					if c.kind == "Namespace" {
-						namespaces++
-					}
+					found[c.kind]++
 					if got := field(object, "metadata", "annotations", syncOptions); got != keep {
 						t.Errorf("%s: the %s has the sync options %v, want %s", file, c.kind, got, keep)
 					}
@@ -456,7 +455,9 @@ func TestKeptObjects(t *testing.T) {
 			}
 		}
 	}
-	if namespaces == 0 {
-		t.Error("no committed render has a project's namespace to check")
+	for _, kind := range []string{"Namespace", "ResourceGraphDefinition"} {
+		if found[kind] == 0 {
+			t.Errorf("no committed render has a %s to check", kind)
+		}
 	}
 }

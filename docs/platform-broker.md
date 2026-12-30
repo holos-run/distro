@@ -153,7 +153,8 @@ Secret empty.
 3. Make sure that kubectl points at the cluster you enroll. The first broker
    to enroll fixes which cluster this is, by the UID of `kube-system`.
 4. Copy the commands from the console and run them in order, as they are.
-   The namespace is always `holos-system`:
+   The namespace is `holos-system`. If the console's commands say `holos-broker`, they are for a
+   broker before v0.4.0 of its package: use only the URL, with the last command below.
 
    ```
    kubectl create namespace holos-system --dry-run=client -o yaml | kubectl apply --server-side=true -f -
