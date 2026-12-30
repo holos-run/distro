@@ -403,21 +403,13 @@ before you install it.
    as it takes.
 
 6. **Enroll it.** On the page of the cluster in the console, under **Enroll a broker**, choose
-   **Issue token**. The console shows three commands. The last one has a URL that works once.
-   Do not open it in a browser. Look that `kubectl` points at this cluster, since the first
-   broker to enroll decides which cluster it is.
+   **Issue token**. The console shows three commands. Look that `kubectl` points at this
+   cluster, since the first broker to enroll decides which cluster it is. Then run the
+   commands as they are shown. The last one has a URL that works once, so do not open it in a
+   browser. It prints:
 
-   Use the commands below in place of the console's, so that the URL does not stay in the
-   history of your shell. Run the first line alone, paste the URL alone, and press Enter.
-   Nothing shows:
-
-   ```sh
-   read -rs HOLOS_URL
-   ```
-
-   ```sh
-   printf 'url = "%s"\n' "$HOLOS_URL" | curl -fsS --proto '=https' --config - | kubectl -n holos-system apply --server-side=true -f -
-   unset HOLOS_URL
+   ```text
+   secret/holos-broker-provisioning serverside-applied
    ```
 
 7. **Look at the broker.** Each condition has to be `True`:
