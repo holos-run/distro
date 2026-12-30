@@ -153,12 +153,12 @@ Secret empty.
 3. Make sure that kubectl points at the cluster you enroll. The first broker
    to enroll fixes which cluster this is, by the UID of `kube-system`.
 4. Copy the commands from the console and run them in order, as they are.
-   The namespace is always `holos-broker`:
+   The namespace is always `holos-system`:
 
    ```
-   kubectl create namespace holos-broker --dry-run=client -o yaml | kubectl apply --server-side=true -f -
-   kubectl wait --for=jsonpath='{.status.phase}'=Active namespace/holos-broker --timeout=60s
-   kubectl apply -n holos-broker --server-side=true -f <the one-time URL>
+   kubectl create namespace holos-system --dry-run=client -o yaml | kubectl apply --server-side=true -f -
+   kubectl wait --for=jsonpath='{.status.phase}'=Active namespace/holos-system --timeout=60s
+   kubectl apply -n holos-system --server-side=true -f <the one-time URL>
    ```
 
    The first two change nothing here, since the package made the namespace. The last one
@@ -180,7 +180,7 @@ Check these three, in this order.
 **1. The broker's conditions.** Each must be `True`:
 
 ```bash
-kubectl -n holos-broker get configmap holos-broker-status -o jsonpath='{.data.status\.json}' | jq -r '.conditions[] | [.type, .status, .reason, .message] | @tsv'
+kubectl -n holos-system get configmap holos-broker-status -o jsonpath='{.data.status\.json}' | jq -r '.conditions[] | [.type, .status, .reason, .message] | @tsv'
 ```
 
 | Condition | Healthy reason | It says |
@@ -227,11 +227,11 @@ cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use
 cluster: rbac.authorization.k8s.io/clusterroles delete
 cluster: resourcequotas [platform-quota-ask-site-owners] get,list,watch
 holos-api: api.holos.run/capabilities get,list,watch
-holos-broker: apps/statefulsets [holos-broker] get,patch
-holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch
-holos-broker: console.holos.run/claimpolicies get,list,watch
-holos-broker: events create
-holos-broker: secrets [holos-broker-provisioning] delete,get
+holos-system: apps/statefulsets [holos-broker] get,patch
+holos-system: configmaps [holos-broker-status,holos-broker-placements] get,patch
+holos-system: console.holos.run/claimpolicies get,list,watch
+holos-system: events create
+holos-system: secrets [holos-broker-provisioning] delete,get
 istio-ingress: secrets delete
 ```
 
@@ -441,7 +441,7 @@ broker: publishRule: #"!("pending_members" in fields)"#
 each message and connects to nothing:
 
 ```bash
-kubectl -n holos-broker exec statefulset/holos-broker -- /holos-broker check-rule '!("pending_members" in fields)'
+kubectl -n holos-system exec statefulset/holos-broker -- /holos-broker check-rule '!("pending_members" in fields)'
 ```
 
 A rule denies a whole message and not one field of it, and the broker does
@@ -490,14 +490,14 @@ broker: emergencyUpdate: false
 - An event on the StatefulSet, which Kubernetes keeps for a short time:
 
   ```bash
-  kubectl -n holos-broker get events --field-selector involvedObject.name=holos-broker
+  kubectl -n holos-system get events --field-selector involvedObject.name=holos-broker
   ```
 
 **If the emergency image does not start**, the broker cannot move itself
 back. Set the image to git's pin:
 
 ```bash
-kubectl -n holos-broker set image statefulset/holos-broker "broker=$(kubectl -n holos-broker get statefulset holos-broker -o jsonpath='{.metadata.annotations.console\.holos\.run/broker-image}')"
+kubectl -n holos-system set image statefulset/holos-broker "broker=$(kubectl -n holos-system get statefulset holos-broker -o jsonpath='{.metadata.annotations.console\.holos\.run/broker-image}')"
 ```
 
 ## Owners, editors and viewers
@@ -609,7 +609,7 @@ console: its limits are the `quota` of its claim, and a pull request changes the
 The broker's log has a line for each limit that is raised, lowered or refused:
 
 ```bash
-kubectl -n holos-broker logs statefulset/holos-broker | grep project_limit
+kubectl -n holos-system logs statefulset/holos-broker | grep project_limit
 ```
 
 | Field | What it has |
@@ -645,7 +645,7 @@ namespace, also one that names a workload beside them. Give a workload a
 RoleBinding of its own. The broker's log says what each one held:
 
 ```bash
-kubectl -n holos-broker logs statefulset/holos-broker | grep 'made by hand'
+kubectl -n holos-system logs statefulset/holos-broker | grep 'made by hand'
 ```
 
 **Not cut at a release:** the namespace's own ServiceAccounts, since the
@@ -660,6 +660,30 @@ delete time it has:
 ```bash
 kubectl get projectroots -o custom-columns=NAME:.metadata.name,RELEASED:.spec.releasedAt,DELETE:.spec.deleteAt
 ```
+
+## Move a broker to holos-system
+
+`broker` v0.4.0, which `artifacts` v0.6.0 brings, runs the broker in the namespace `holos-system`. Before
+that the namespace was `holos-broker`. Nothing else has another name. A cluster with no broker yet
+needs none of this.
+
+The new broker has no identity, so it has to enroll again, with a new token from the console. The
+projects on the cluster run on, and stay claimed by the same people. A change that somebody makes in the console waits
+until the new broker is connected.
+
+Take the package and the distro commit that names `holos-system` in one sync. With one and not the
+other, the broker cannot do its work, since the policies of the distro name its account.
+
+The notes of `broker` v0.4.0, in its `CHANGELOG.md`, have each step with its commands, and two ways
+back. [Read the notes](install-packages.md#read-the-notes) says where that file is. In short:
+
+1. Before you sync, annotate the old StatefulSet and the ConfigMap `holos-broker-placements`, so that
+   Argo CD keeps them. The ConfigMap is the record of who claimed which project.
+2. Sync, and stop the old broker.
+3. Copy the record to `holos-system`, before the new broker has its token.
+4. Issue a token and apply it, as in [Enroll the broker](#5-enroll-the-broker).
+5. When each condition is `True` and the console says **Connected**, delete the namespace
+   `holos-broker`.
 
 ## Uninstall
 
@@ -717,7 +741,7 @@ object it made.
 Stop the broker. Its volume, with its identity, goes with it:
 
 ```bash
-kubectl -n holos-broker delete statefulset holos-broker
+kubectl -n holos-system delete statefulset holos-broker
 ```
 
 With `state: "Secret"` its identity stays in the Secret `holos-broker-state` until you delete
@@ -728,14 +752,14 @@ in a project's namespace:
 
 ```bash
 kubectl get projectroots
-kubectl get rolebindings -A --field-selector metadata.namespace!=holos-broker | grep holos-broker-seed
+kubectl get rolebindings -A --field-selector metadata.namespace!=holos-system | grep holos-broker-seed
 ```
 
 The second command must print nothing. KRO takes the bindings away within a
 few minutes of the sync. Then delete the namespace:
 
 ```bash
-kubectl delete namespace holos-broker
+kubectl delete namespace holos-system
 ```
 
 Delete the broker's rights and its admission policies:
@@ -804,7 +828,7 @@ Start with the broker's conditions, in The signal that it works. Each message
 ends with what to do. If it is not enough, read the log:
 
 ```bash
-kubectl -n holos-broker logs statefulset/holos-broker --tail=100
+kubectl -n holos-system logs statefulset/holos-broker --tail=100
 ```
 
 A new token means: issue one on the cluster's page and run its command, as in

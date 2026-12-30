@@ -9,4 +9,4 @@ roleRef:
 subjects:
     - kind: ServiceAccount
       name: holos-broker
-      namespace: holos-broker
+      namespace: holos-system

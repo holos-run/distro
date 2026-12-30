@@ -509,7 +509,7 @@ DelegatedWrites: {
 	// root's owners and ownersRevision, as itself
 	// (owners-kept-in-step-by-signed-changes).
 	broker: {
-		namespace: "holos-broker"
+		namespace: "holos-system"
 		name:      "holos-broker"
 		username:  "system:serviceaccount:\(namespace):\(name)"
 		// labels select the broker's pods, the only pods the two Backends'
