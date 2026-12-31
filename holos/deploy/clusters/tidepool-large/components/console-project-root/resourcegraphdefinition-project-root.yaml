@@ -16,6 +16,7 @@ spec:
                     holos.run/description: ${schema.spec.?description.orValue('')}
                     holos.run/display-name: ${schema.spec.?displayName.orValue('')}
                     holos.run/enabled-capabilities: ${schema.spec.?enabledCapabilities.orValue([]).join(',')}
+                    holos.run/icon: ${schema.spec.?icon.orValue('')}
                 labels:
                     console.holos.run/project-root: ${schema.metadata.name}
                     console.holos.run/released: '${schema.spec.?releasedAt.orValue('''') == '''' ? ''false'' : ''true''}'
@@ -405,6 +406,7 @@ spec:
             displayName: 'string | maxLength=63 description="The project''s name for people, one line: set by the platform broker alone, from the console."'
             editors: '[]string | maxItems=200 description="The project''s editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone."'
             enabledCapabilities: '[]string | maxItems=200 description="The IDs of the capabilities that the project''s owners enabled on this cluster, sorted, each once: set by the platform broker alone, from the console."'
+            icon: 'string | pattern="^([a-z][a-z0-9-]*)?$" maxLength=63 description="The name of the project''s icon in the console''s list: set by the platform broker alone, from the console."'
             limits: 'map[string]integer | description="The limits that the project''s owners raised above the platform''s default, each a whole number by its name in the ResourceQuota: millicores of requests.cpu, MiB of memory and storage, and a count of the others. The platform''s maximum always wins. Set by the platform broker alone, from the console."'
             modelShares: '[]string | maxItems=50 description="Unused. It is here since KRO takes no field out of a definition."'
             owners: '[]string | required=true minItems=1 maxItems=64 description="The project''s owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them."'

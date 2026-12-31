@@ -201,6 +201,7 @@ Packages: {
 							id: NAME
 							if P[NAME].displayName != _|_ {displayName: P[NAME].displayName}
 							if P[NAME].description != _|_ {description: P[NAME].description}
+							if P[NAME].icon != _|_ {icon: P[NAME].icon}
 							owners: list.SortStrings([for EMAIL, _ in P[NAME].owners {EMAIL}])
 							editors: list.SortStrings([for EMAIL, _ in P[NAME].editors {EMAIL}])
 							viewers: list.SortStrings([for EMAIL, _ in P[NAME].viewers {EMAIL}])

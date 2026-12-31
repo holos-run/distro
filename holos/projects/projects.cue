@@ -227,6 +227,12 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	displayName?: #Text & strings.MaxRunes(63)
 	description?: #Text & strings.MaxRunes(500)
 
+	// icon is the name of the project's icon in the console's list, such as
+	// rocket. The platform writes it as the annotation holos.run/icon and
+	// reports it, as it does the two above. The console shows no icon for a
+	// name that its list does not have.
+	icon?: =~"^[a-z][a-z0-9-]*$" & strings.MaxRunes(63)
+
 	// metadata.labels are the claim's labels, under Kubernetes' rules for a
 	// label, for what comes to select claims. holos.run/project-name is set from
 	// name, as #Cluster sets holos.run/cluster-name, so any claim can be named
