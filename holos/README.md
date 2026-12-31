@@ -7194,8 +7194,8 @@ the providers break a rule of `apps.#Check`.
   `constrainedImpersonation: false` the platform broker may also create a
   root as itself, for the person that annotation names (the first write's
   fallback, which the audit log records as the broker's); only the platform broker change its
-  owners, editors and viewers, with a higher `ownersRevision`, and its name and
-  description; and only the broker and the
+  owners, editors and viewers, with a higher `ownersRevision`, and its name,
+  description and icon; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
   holds `get`, `list`, `watch`, `patch` and `delete` on roots
   (`project-root-broker-owners`), to apply the console's owner-change
@@ -7932,7 +7932,7 @@ Q66), and on any other cluster it renders nothing:
   `platform-callers-databases` in it, which lets the platform's services in at
   the project's databases by name (The platform's callers, below).
 - **The console**, on a cluster with the platform broker: the claim's ID, name,
-  description and members, in the ConfigMap `holos-broker-git-projects`, which
+  description, icon and members, in the ConfigMap `holos-broker-git-projects`, which
   the broker reports unless the cluster sets `broker.reportGitProjects: false`
   (`docs/platform-broker.md`, The projects claimed in Git).
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and

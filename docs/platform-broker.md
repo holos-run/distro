@@ -386,7 +386,9 @@ and nothing else. To count nothing of a kind, give the broker no such role.
 The projects your team claims in Git (`holos/projects/`) are not claimed
 through the console. The broker reports the ones of its cluster, so that the
 console shows them too, marked **From Git**. This needs holos-broker 0.22.0 or
-later, and 0.40.0 for the icon and the created date.
+later, and 0.40.0 for the icon and the created date. Set `icon` in a claim only
+when your site takes `packages.holos.run/broker` v0.6.0 or later: the render
+stops at the field with an older one.
 
 - **What it sends.** The project's ID, its `displayName`, `description` and
   `icon`, when its namespace was made, and the email addresses of its owners,

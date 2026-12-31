@@ -14,8 +14,8 @@ import "list"
 //   - the Namespace, labelled with namespaceLabel, which admission policies
 //     select the namespaces that carry a root by, in the mesh as a
 //     ProjectClaim's (Istio.ambient), labelled holos.run/project with
-//     the root's name, and annotated with the project's name and description
-//     (details) and the capabilities its owners enabled
+//     the root's name, and annotated with the project's name, description
+//     and icon (details) and the capabilities its owners enabled
 //     (enabledCapabilities);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole

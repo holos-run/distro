@@ -985,7 +985,7 @@ _Resources: #Resources & {
 	//     first-write Backend, creates one, and names themselves its first
 	//     owner;
 	//   - only the platform broker, as itself, changes its owners, editors,
-	//     viewers and ownersRevision, its name and description
+	//     viewers and ownersRevision, its name, description and icon
 	//     (ProjectRoot.details), what its owners enabled
 	//     (ProjectRoot.enabledCapabilities), the limits they raised
 	//     (ProjectRoot.limits), and its release fields
