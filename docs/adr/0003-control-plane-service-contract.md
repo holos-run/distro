@@ -2,7 +2,9 @@
 
 Status: accepted, 2026-10-31; amended 2026-11-01 (no admission policy in
 the cluster); amended 2026-11-01 (treasury joins Cilium in place); amended
-2026-11-01 (the Gateway webhook path is retired)
+2026-11-01 (the Gateway webhook path is retired); amended 2026-11-02 (the
+bootstrap is tried); amended 2026-12-31 (a URL for a control plane that
+cannot reach the pods)
 
 ## Context
 
@@ -449,3 +451,51 @@ the root applied, approver-policy approved `private-ca-root-1` by policy
 `private-ca-root` on its first request, and all 22 webhooks answered `Fail`
 and refused the README's bad requests. `contract-check` still reports 0
 violations and 0 exceptions.
+
+## Amendment, 2026-12-31: a URL for a control plane that cannot reach the pods
+
+A Service reference stays the default, and the only form that the distro
+renders. This amendment allows one more form, for a cluster whose control
+plane cannot reach the pods and where nobody can change that. Amazon EKS
+with Cilium's overlay is the case at hand. There, a webhook may have a
+`url:` in place of the `service:`.
+
+It changes the EKS part of Providers. That part asks for a controller that
+discovers every webhook Service and gives it endpoints on the nodes. No such
+controller is built. The way in is an internal load balancer to the Istio
+ingress gateway, which passes TLS through to the webhook's pod by its server
+name. `hostNetwork` for the webhook pods was proposed too and refused, so
+rule 3 stands.
+
+The settings are in the signed packages of
+[holos-run/foundation](https://github.com/holos-run/foundation), and not in
+this repository. `cert-manager`, `external-secrets`, `trust-manager`,
+`istiod` and `istio-base` each have two, and each package has its own, since
+a customer installs packages one by one:
+
+- `config: webhooks: url` replaces the Service in `clientConfig`. The path
+  and the CA injection stay the chart's. The host of the URL goes into the
+  serving certificate as one more DNS name.
+- `config: webhooks: optional` sets `failurePolicy` to `Ignore`. A new
+  cluster has no gateway yet, so no webhook answers, and without the setting
+  the cluster could not make the objects that the gateway needs. A person
+  takes the setting away when each webhook answers.
+
+Both are off by default, and then a package renders what the chart does. So
+"The base does not rewrite `failurePolicy`" holds for every cluster that
+does not ask for it.
+
+istiod changes its two validators from `Ignore` to `Fail` itself, once one
+refuses its test object. So Argo CD ignores `failurePolicy` on these two
+while the setting is on, and on nothing else.
+
+What this brings back from the path that was retired on 2026-11-01 is the
+extra name in each certificate, the URL and the two steps. What it does not
+bring back is one registry of all webhooks, the host entries in a machine
+config, and a change for the clusters of this repository.
+
+`contract-check` does not change. It reads the render of this repository,
+where a `url:` is still a violation without the
+`holos.run/contract-exception` annotation. A CRD conversion webhook has no
+`failurePolicy` and gets no URL from the packages. None of the five has one,
+and the converter that makes them refuses a chart that brings one.
