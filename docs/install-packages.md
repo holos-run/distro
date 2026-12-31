@@ -108,8 +108,8 @@ grep -F "$(grep -v -e '---' holos-commercial.pub | tr -d '\n')" examples/artifac
 
 ```sh
 cosign verify --key holos-commercial.pub --rekor-threshold=0 \
-  -a module=packages.holos.run/artifacts@v0 -a version=v0.6.0 \
-  quay.io/holos-run/packages.holos.run/artifacts:v0.6.0
+  -a module=packages.holos.run/artifacts@v0 -a version=v0.9.0 \
+  quay.io/holos-run/packages.holos.run/artifacts:v0.9.0
 ```
 
 **An image,** by its digest. The file `CHANGELOG.md` of each package names its image and the
@@ -162,12 +162,12 @@ cp -R examples/artifacts/holos/. holos/
 | [`components/artifacts.cue`](../examples/artifacts/holos/components/artifacts.cue) | the one call of the packages, `_Artifacts` |
 | `components/holos-api/`, `actors/`, `static-sites/`, `holos-broker/` | one component for each package, which takes its part of the call |
 | [`cue.mod/module.cue`](../examples/artifacts/holos/cue.mod/module.cue) | the versions |
-| [`cue.mod/holos.keys`](../examples/artifacts/holos/cue.mod/holos.keys) | the public keys that the site trusts, one in each line: that of step 3, and that of the Holos foundation, which signs `packages.holos.run/package`, the shared interface of the packages |
+| [`cue.mod/holos.keys`](../examples/artifacts/holos/cue.mod/holos.keys) | the public keys that the site trusts, one in each line: that of step 3, and that of the Holos foundation, which signs `packages.holos.run/shape`, the shared interface of the packages |
 | [`cue.mod/holos.sum`](../examples/artifacts/holos/cue.mod/holos.sum) | the digest and the content hash of each module |
 
 The copy replaces `holos/cue.mod/module.cue`. If your fork pins other modules already, keep
 your three files of `cue.mod/`, add the two lines of `holos.keys`, and run
-`cue mod get packages.holos.run/artifacts@v0.6.0` in `holos/`.
+`cue mod get packages.holos.run/artifacts@v0.9.0` in `holos/`.
 
 For another cluster than `tidepool-large`, change its name and its ingress domain in
 `packages.cue`.
@@ -221,7 +221,7 @@ Check the modules, and render:
 holos/render.sh
 ```
 
-The check prints a line that starts with `verified` for each of the five modules, and then
+The check prints a line that starts with `verified` for each of the six modules, and then
 renders into a temporary directory. When it stops, nothing was written.
 
 Look at what the packages add, and commit the files together with the render:
@@ -444,6 +444,17 @@ broker from an earlier version needs a new token from the console, so read
 [Move a broker to holos-system](platform-broker.md#move-a-broker-to-holos-system) before you
 take it.
 
+**`artifacts` v0.9.0 has the shared interface of the packages under a new name,**
+`packages.holos.run/shape` in place of `packages.holos.run/package`. When you come from an older one:
+
+1. In `holos/cue.mod/holos.keys`, change the path `packages.holos.run/package` to
+   `packages.holos.run/shape`. The key is the same.
+2. Raise all packages in one change, those of the Holos foundation too, if you have any.
+3. After the `cue mod get` below, run `cue mod tidy` in `holos/`. It takes `packages.holos.run/package`
+   out of `module.cue`. In a site directory, delete that line by hand instead.
+
+Its notes, and those of v0.7.0, name two forms that a site with patches has to change.
+
 **On a laptop cluster, sites can stop while you check and render.** `holos module check` and
 `holos/render.sh` use all CPUs of the machine that they run on. When the cluster runs on it
 too, its sites can fail to open until both end. With 6 CPUs, a site was down for about 3
@@ -457,12 +468,12 @@ Put the version that you want in the second command:
 ```sh
 cd holos
 holos module outdated
-cue mod get packages.holos.run/artifacts@v0.6.0
+cue mod get packages.holos.run/artifacts@v0.9.0
 holos module check
 cd ..
 ```
 
-`v0.6.0` is the version that you have after step 5, so with it nothing changes. The check
+`v0.9.0` is the version that you have after step 5, so with it nothing changes. The check
 gets the new modules, verifies them, and writes their lines in `holos.sum`.
 
 **One package alone.** When you have no `artifacts`, name the package in its place, such as
@@ -478,7 +489,7 @@ check verified. They are not on GitHub. After `holos module check`, read them in
 
 ```sh
 ls "$CUE_CACHE_DIR/mod/extract/packages.holos.run/"
-cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.6.0/CHANGELOG.md"
+cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.9.0/CHANGELOG.md"
 ```
 
 Read those of each package that changes, from the version that you have to the new one. They
