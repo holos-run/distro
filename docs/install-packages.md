@@ -521,6 +521,34 @@ the notes say that nothing on the cluster changes, `git diff holos/deploy` print
 and only `module.cue` and `holos.sum` in `holos/cue.mod/` differ. Commit the files and the
 render in one commit, and push. Argo CD syncs it.
 
+### When holos-api stays on the old version
+
+A version of `api` can add a field to the kind `Capability`, and a version of `static-sites`
+can set it, as v0.4.0 of both do with `details`. When one commit brings both, Argo CD compares the
+new `Capability` with the definition that the cluster still has, which refuses the new field. The
+Application `holos-api` then shows `Synced` and keeps the old version.
+
+So look at the image that runs, not at `Synced`. It is the one that the render names:
+
+```sh
+kubectl -n holos-api get deployment holos-api \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+```
+
+If it is the old one, sync the definition alone. Then make Argo CD compare again:
+
+```sh
+kubectl -n argocd patch applications.argoproj.io holos-api --type merge -p '{"operation":
+  {"sync":{"syncOptions":["ServerSideApply=true"],"resources":[{"group":"apiextensions.k8s.io",
+  "kind":"CustomResourceDefinition","name":"capabilities.api.holos.run"}]}}}'
+kubectl wait crd/capabilities.api.holos.run --for=condition=Established
+sleep 15
+kubectl -n argocd annotate applications.argoproj.io holos-api \
+  argocd.argoproj.io/refresh=hard --overwrite
+```
+
+Argo CD syncs the rest within a minute.
+
 ### Go back
 
 Revert that commit, and push:
