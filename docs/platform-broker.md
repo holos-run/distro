@@ -105,7 +105,9 @@ Where the cluster runs the Holos API, the broker also tells the console [what
 the cluster offers its projects](#what-the-cluster-offers), and where the
 cluster's connector is. The address is the Holos API's own unless you set
 another. Say whether Claude's cloud can reach it. It cannot reach a name that
-only your network resolves, and the console then sends people to Claude Code:
+only your network resolves. Where the console then says what a project can use,
+it sends people to Claude Code. The steps on the cluster's page under
+**Connectors** are the same either way:
 
 ```cue
 broker: connector: {
