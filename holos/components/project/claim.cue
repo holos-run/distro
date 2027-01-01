@@ -323,6 +323,7 @@ import (
 				"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 				if P.displayName != _|_ {"holos.run/display-name": P.displayName}
 				if P.description != _|_ {"holos.run/description": P.description}
+				if P.icon != _|_ {"holos.run/icon": P.icon}
 			}
 		}
 

@@ -120,8 +120,8 @@ for each of its versions. Raise the pin together with the package:
 
 ```cue
 holosBroker: {
-	version: "0.39.1"
-	digest:  "sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89"
+	version: "0.40.0"
+	digest:  "sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8"
 }
 ```
 
@@ -386,11 +386,14 @@ and nothing else. To count nothing of a kind, give the broker no such role.
 The projects your team claims in Git (`holos/projects/`) are not claimed
 through the console. The broker reports the ones of its cluster, so that the
 console shows them too, marked **From Git**. This needs holos-broker 0.22.0 or
-later.
+later, and 0.40.0 for the icon and the created date. Set `icon` in a claim only
+when your site takes `packages.holos.run/broker` v0.6.0 or later: the render
+stops at the field with an older one.
 
-- **What it sends.** The project's ID, its `displayName` and `description`, and
-  the email addresses of its owners, editors and viewers. It sends all of them
-  within about two minutes of a sync that changes one, and once an hour.
+- **What it sends.** The project's ID, its `displayName`, `description` and
+  `icon`, when its namespace was made, and the email addresses of its owners,
+  editors and viewers. It sends all of them within about two minutes of a sync
+  that changes one, and once an hour.
 - **Who sees it.** Each member of the console's organization sees the project
   and its owners. Only the project's owners, the organization's owners and the
   staff of Holos see the editors and viewers.
@@ -414,7 +417,8 @@ then sends [no count](#how-many-objects-each-project-made) of them either:
 broker: reportGitProjects: false
 ```
 
-To say what a project is for, set both fields in its claim. They also go on its
+To say what a project is for, and to give it an icon, set these fields in its
+claim. `icon` is the name of an icon in the console's list. They also go on its
 namespace, as [the annotations of a project claimed in the
 console](#the-projects-name-and-description) do:
 
@@ -422,6 +426,7 @@ console](#the-projects-name-and-description) do:
 projects: "tax-assistant": {
 	displayName: "Tax assistant"
 	description: "Answers questions about taxes."
+	icon:        "calculator"
 	owners: "dana@example.com": _
 }
 ```
@@ -530,20 +535,21 @@ the group until it expires.
 
 ## The project's name and description
 
-An owner names and describes the project on its page in the console. The
-broker writes both to the root, and KRO writes them to the project's namespace
-as the annotations `holos.run/display-name` and `holos.run/description`, so
-people and agents on the cluster can see what the project is for. To read the
-description of a project named `demo`:
+An owner names and describes the project, and picks its icon, in the console. The
+broker writes them to the root, and KRO writes them to the project's namespace as
+the annotations `holos.run/display-name`, `holos.run/description` and
+`holos.run/icon`, so people and agents on the cluster can see what the project is
+for. To read the description of a project named `demo`:
 
 ```bash
 kubectl get namespace demo -o jsonpath='{.metadata.annotations.holos\.run/description}'
 ```
 
 On a cluster that runs the Holos API, its projects and their MCP tools carry
-both too. Change them in the console: KRO puts back a change made on the
-namespace. They need holos-broker 0.17.0 or later. The
-broker's messages to the console never hold either.
+the name and the description too. Change all three in the console: KRO puts back a
+change made on the namespace. The name and the description need holos-broker 0.17.0
+or later, and the icon 0.40.0. The broker's messages to the console never hold any
+of them.
 
 ## What the project's owners enabled
 

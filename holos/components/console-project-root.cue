@@ -14,8 +14,8 @@ import "list"
 //   - the Namespace, labelled with namespaceLabel, which admission policies
 //     select the namespaces that carry a root by, in the mesh as a
 //     ProjectClaim's (Istio.ambient), labelled holos.run/project with
-//     the root's name, and annotated with the project's name and description
-//     (details) and the capabilities its owners enabled
+//     the root's name, and annotated with the project's name, description
+//     and icon (details) and the capabilities its owners enabled
 //     (enabledCapabilities);
 //   - the owner, editor and viewer groups, their Keycloak Groups, and the
 //     RoleBindings in the namespace of the owner group to the ClusterRole
@@ -281,18 +281,20 @@ ProjectRoot: {
 		timePattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
 	}
 
-	// details are the project's name and description, which the platform
+	// details are the project's name, description and icon, which the platform
 	// broker writes from the console's owner-change record, with the
 	// members and under their ownersRevision, and which the definition
 	// writes to the root's namespace as annotations: what the project is
 	// for, where the people and the agents on the cluster read it. holos-api
 	// reads the same annotations. max is the most characters of each, the
-	// limits of holos-run/api's delegation package. A change of them alone
+	// limits of holos-run/api's delegation package. icon is the name of an icon
+	// in the console's list, and pattern its form, which allows none. A change of them alone
 	// may leave ownersRevision as it is: the broker fills them in on a root
 	// whose definition had no such fields when the change applied.
 	details: {
 		displayName: {field: "displayName", annotation: "holos.run/display-name", max: 63}
 		description: {field: "description", annotation: "holos.run/description", max: 500}
+		icon: {field: "icon", annotation: "holos.run/icon", max: 63, pattern: "^([a-z][a-z0-9-]*)?$"}
 	}
 
 	// enabledCapabilities are the capabilities that the project's owners

@@ -120,11 +120,13 @@ _Resources: #Resources & {
 					(R.lists.editor): #"[]string | maxItems=\#(R.maxMembers) description="The project's editors, by email in lower case, each once, and none of them an owner or a viewer: set by the platform broker alone.""#
 					(R.lists.viewer): #"[]string | maxItems=\#(R.maxMembers) description="The project's viewers, by email in lower case, each once, and none of them an owner or an editor: set by the platform broker alone.""#
 					ownersRevision:   #"integer | default=0 minimum=0 description="The revision of owners, editors and viewers together, which only grows: the platform broker raises it with each change of any of them, and refuses a change of a lower one.""#
-					// The project's name and description (ProjectRoot.details),
-					// which only the platform broker writes, and none on
-					// create. The Namespace carries both as annotations.
+					// The project's name, description and icon
+					// (ProjectRoot.details), which only the platform broker
+					// writes, and none on create. The Namespace carries each
+					// as an annotation.
 					(R.details.displayName.field): #"string | maxLength=\#(R.details.displayName.max) description="The project's name for people, one line: set by the platform broker alone, from the console.""#
 					(R.details.description.field): #"string | maxLength=\#(R.details.description.max) description="What the project is for, in its owners' words: set by the platform broker alone, from the console.""#
+					(R.details.icon.field):        #"string | pattern="\#(R.details.icon.pattern)" maxLength=\#(R.details.icon.max) description="The name of the project's icon in the console's list: set by the platform broker alone, from the console.""#
 					// What the project's owners enabled
 					// (ProjectRoot.enabledCapabilities), which only the
 					// platform broker writes, and none on create. The
@@ -179,7 +181,7 @@ _Resources: #Resources & {
 								(R.releasedLabel): "${\(IsUnreleased) ? 'false' : 'true'}"
 							}
 							annotations: {
-								// The project's name and description, for the
+								// The project's name, description and icon, for the
 								// people and the agents that read the cluster,
 								// and empty where the console holds none.
 								for DETAIL in R.details {(DETAIL.annotation): "${schema.spec.?\(DETAIL.field).orValue('')}"}
@@ -983,7 +985,7 @@ _Resources: #Resources & {
 	//     first-write Backend, creates one, and names themselves its first
 	//     owner;
 	//   - only the platform broker, as itself, changes its owners, editors,
-	//     viewers and ownersRevision, its name and description
+	//     viewers and ownersRevision, its name, description and icon
 	//     (ProjectRoot.details), what its owners enabled
 	//     (ProjectRoot.enabledCapabilities), the limits they raised
 	//     (ProjectRoot.limits), and its release fields

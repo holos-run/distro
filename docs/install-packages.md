@@ -108,8 +108,8 @@ grep -F "$(grep -v -e '---' holos-commercial.pub | tr -d '\n')" examples/artifac
 
 ```sh
 cosign verify --key holos-commercial.pub --rekor-threshold=0 \
-  -a module=packages.holos.run/artifacts@v0 -a version=v0.9.0 \
-  quay.io/holos-run/packages.holos.run/artifacts:v0.9.0
+  -a module=packages.holos.run/artifacts@v0 -a version=v0.10.0 \
+  quay.io/holos-run/packages.holos.run/artifacts:v0.10.0
 ```
 
 **An image,** by its digest. The file `CHANGELOG.md` of each package names its image and the
@@ -132,8 +132,8 @@ ours, and that signature is in the public log. The version is in the identity:
 ```sh
 cosign verify \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/holos-run/agent/.github/workflows/release.yaml@refs/tags/v0.39.1 \
-  ghcr.io/holos-run/holos-broker@sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89
+  --certificate-identity https://github.com/holos-run/agent/.github/workflows/release.yaml@refs/tags/v0.40.0 \
+  ghcr.io/holos-run/holos-broker@sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8
 ```
 
 ## 4. Choose all the packages, or one
@@ -167,7 +167,7 @@ cp -R examples/artifacts/holos/. holos/
 
 The copy replaces `holos/cue.mod/module.cue`. If your fork pins other modules already, keep
 your three files of `cue.mod/`, add the two lines of `holos.keys`, and run
-`cue mod get packages.holos.run/artifacts@v0.9.0` in `holos/`.
+`cue mod get packages.holos.run/artifacts@v0.10.0` in `holos/`.
 
 For another cluster than `tidepool-large`, change its name and its ingress domain in
 `packages.cue`.
@@ -385,8 +385,8 @@ before you install it.
 
    ```cue
    	holosBroker: {
-   		version: "0.39.1"
-   		digest:  "sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89"
+   		version: "0.40.0"
+   		digest:  "sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8"
    	}
    ```
 
@@ -468,12 +468,12 @@ Put the version that you want in the second command:
 ```sh
 cd holos
 holos module outdated
-cue mod get packages.holos.run/artifacts@v0.9.0
+cue mod get packages.holos.run/artifacts@v0.10.0
 holos module check
 cd ..
 ```
 
-`v0.9.0` is the version that you have after step 5, so with it nothing changes. The check
+`v0.10.0` is the version that you have after step 5, so with it nothing changes. The check
 gets the new modules, verifies them, and writes their lines in `holos.sum`.
 
 **One package alone.** When you have no `artifacts`, name the package in its place, such as
@@ -489,7 +489,7 @@ check verified. They are not on GitHub. After `holos module check`, read them in
 
 ```sh
 ls "$CUE_CACHE_DIR/mod/extract/packages.holos.run/"
-cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.9.0/CHANGELOG.md"
+cat "$CUE_CACHE_DIR/mod/extract/packages.holos.run/artifacts@v0.10.0/CHANGELOG.md"
 ```
 
 Read those of each package that changes, from the version that you have to the new one. They

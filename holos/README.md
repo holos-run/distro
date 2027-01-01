@@ -7116,16 +7116,18 @@ the providers break a rule of `apps.#Check`.
   `owners`, emails, the first the person who created it, `editors` and
   `viewers`, emails too, at most 200 of each and none in two lists, and
   `ownersRevision`, the one revision of the three lists, which only goes
-  up, and `displayName` and `description`, the project's name of at most 63
-  characters and its description of at most 500, and `enabledCapabilities`,
-  the capabilities its owners enabled in the console, and `limits`, the limits
-  that they raised, which the console's owner-change records carry and no root
+  up, and `displayName`, `description` and `icon`, the project's name of at
+  most 63 characters, its description of at most 500 and the name of its icon,
+  and `enabledCapabilities`, the capabilities its owners enabled in the
+  console, and `limits`, the limits that they raised, which the console's
+  owner-change records carry and no root
   is created with. The fields `approvedHosts`, `approvedPaths`, `approvedAccess`,
   `stops`, `stopsRevision`, `modelShares` and `production` are unused: KRO refuses
   a definition that loses a field, and no root is created with one. KRO expands a root named for the
   project into the Namespace of that name, labelled
-  `console.holos.run/project-root` and annotated `holos.run/display-name` and
-  `holos.run/description` with the two, and `holos.run/enabled-capabilities`
+  `console.holos.run/project-root` and annotated `holos.run/display-name`,
+  `holos.run/description` and `holos.run/icon` with the three, and
+  `holos.run/enabled-capabilities`
   with what the owners enabled, joined with commas, empty where the console
   holds none; the Keycloak `Group` of each of the
   roles owner, editor and viewer and one `GroupMembership` of everyone in
@@ -7192,8 +7194,8 @@ the providers break a rule of `apps.#Check`.
   `constrainedImpersonation: false` the platform broker may also create a
   root as itself, for the person that annotation names (the first write's
   fallback, which the audit log records as the broker's); only the platform broker change its
-  owners, editors and viewers, with a higher `ownersRevision`, and its name and
-  description; and only the broker and the
+  owners, editors and viewers, with a higher `ownersRevision`, and its name,
+  description and icon; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
   holds `get`, `list`, `watch`, `patch` and `delete` on roots
   (`project-root-broker-owners`), to apply the console's owner-change
@@ -7920,8 +7922,9 @@ Q66), and on any other cluster it renders nothing:
 - **The namespace** `<name>`, in ambient, labeled `holos.run/project: <name>`,
   with the platform's `ResourceQuota` and `LimitRange` in it, from the
   cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
-  Where the claim has a `displayName` or a `description`, the namespace has it
-  as the annotation `holos.run/display-name` or `holos.run/description`.
+  Where the claim has a `displayName`, a `description` or an `icon`, the namespace
+  has it as the annotation `holos.run/display-name`, `holos.run/description` or
+  `holos.run/icon`.
 - **Who may call it**: the `AuthorizationPolicy` `refuse-other-projects`, which
   closes it to every other namespace (A project is closed to the others,
   below), unless the cluster still watches it (`watchedProjects`).
@@ -7929,7 +7932,7 @@ Q66), and on any other cluster it renders nothing:
   `platform-callers-databases` in it, which lets the platform's services in at
   the project's databases by name (The platform's callers, below).
 - **The console**, on a cluster with the platform broker: the claim's ID, name,
-  description and members, in the ConfigMap `holos-broker-git-projects`, which
+  description, icon and members, in the ConfigMap `holos-broker-git-projects`, which
   the broker reports unless the cluster sets `broker.reportGitProjects: false`
   (`docs/platform-broker.md`, The projects claimed in Git).
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and
