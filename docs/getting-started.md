@@ -126,7 +126,7 @@ capability says **Not enabled**, choose **Enable**. You need no pull request for
 ### 3. Use it
 
 Connect your coding agent to the cluster. On the project's page, under **Clusters**, the
-link **Connect Claude to** your cluster opens the page with the command. The console lists
+link **Connect agents to** your cluster opens the page with the command. The console lists
 every cluster's connector under **Connectors** too. For Claude Code, on the machine that
 runs the cluster:
 
