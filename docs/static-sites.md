@@ -13,6 +13,13 @@ images, at `https://<site>.<project>.sites.<ingress domain>`. A person signs in 
 open one. The project's owners and editors publish, its members open every site, and
 a site can name more people by email.
 
+A policy that you add to the gateway can also limit the source addresses that sites
+open from. The gateway checks the address before the sign-in, so a person at any other
+address gets a 403 with a request ID and no login page, also when the site is shared
+with them. So does Claude in a cloud whose addresses are not on your list. [Read the
+request log](public-names.md#5-read-the-request-log) says how to find the address and
+its BGP prefix from the ID.
+
 The distro has no program that serves sites. It makes the network and the rights
 around one, and the program is a component that you add:
 
