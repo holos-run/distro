@@ -610,7 +610,7 @@ let Patches = [
 	// then the snapshot is on the node alone, and Substrate stores none of an
 	// actor that crashed. So capabilities-controller wakes a store of data only
 	// once its last snapshot is stored, and a request waits for this delay
-	// (docs/project-capabilities.md). The actors that sleep there do so once in
+	// (Capabilities.controller). The actors that sleep there do so once in
 	// 5 minutes at most, so the uploads are hardly more.
 	if list.Contains(Cluster.components, "capabilities") {
 		(#AppendArgs & {

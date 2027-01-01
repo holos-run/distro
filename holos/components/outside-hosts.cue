@@ -284,3 +284,14 @@ OutsideHosts: {
 		}
 	}
 }
+
+// #ServiceAccountUser is the user name of a ServiceAccount.
+#ServiceAccountUser: =~"^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+
+// _sameButMetadata is the CEL of whether an update leaves all but the metadata
+// and the status as it was: every field at the top, since a kind need not have
+// a spec.
+_sameButMetadata: strings.Join([
+	"dyn(object).all(k, k in ['metadata', 'status'] || (k in dyn(oldObject) && dyn(object)[k] == dyn(oldObject)[k]))",
+	"dyn(oldObject).all(k, k in ['metadata', 'status'] || k in dyn(object))",
+], " && ")

@@ -29,8 +29,9 @@ around one, and the program is a component that you add:
 | The kind `StaticSite`, the web server and the instructions for people and agents | the package `packages.holos.run/static-sites` |
 | The zone, the certificates, the routes and the rights in each project | the distro (`HolosAPI.staticSites`, [`holos/components/holos-api.cue`](../holos/components/holos-api.cue)) |
 
-You can bring another program and another kind. The distro asks only for the names in
-`siteServer`, below.
+The distro asks only for the names in `siteServer`, below. Static sites is the free
+capability. Any other needs a subscription
+([What is free](install-packages.md#what-is-free)).
 
 ## What the cluster needs first
 

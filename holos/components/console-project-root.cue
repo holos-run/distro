@@ -303,7 +303,7 @@ ProjectRoot: {
 	// from the console's owner-change record, as the details, and which the
 	// definition writes to the root's namespace as one annotation, joined with
 	// commas. Neither makes a capability available: the Capability still says
-	// which projects may use it. holos-api and #CapabilityAdmission read the
+	// which projects may use it. holos-api and the admission rule of a capability read the
 	// annotation. A project claimed in Git has no root: the broker writes the
 	// annotation on its namespace itself, with the revision it came from
 	// beside it. The broker's package holds who writes the two. max is the

@@ -26,6 +26,15 @@ them. Your use of them is governed by your agreement with Holos Distributes, Inc
 without an agreement you have no right to use them. The file `LICENSE` of each package says
 so. The distro itself has the Apache License 2.0.
 
+### What is free
+
+| What | What it takes |
+| --- | --- |
+| The open source components: the distro and the [Holos foundation](https://github.com/holos-run/foundation) | nothing. One release channel, the regular one. Security fixes come in the latest version, the only one supported |
+| Static sites, with the Holos API and the broker that it needs | an account in the Holos console |
+| Every other capability, and the right to design and deliver your own | a subscription |
+| A stable release channel, with security fixes for older versions | a subscription |
+
 ### Before you start
 
 - **A fork of the distro, on its branch `main`.** The releases before v0.6.0 are older than the

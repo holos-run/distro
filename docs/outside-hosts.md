@@ -45,8 +45,8 @@ outsideHosts: {
   that is in it.
 
 Every cluster denies the hosts of the model providers (`ModelProviderHosts`,
-`holos/components/outside-hosts.cue`). A project uses a model through the model gateway
-([Models through a gateway](project-capabilities.md#models-through-a-gateway)). Add a provider there, and not to a cluster.
+`holos/components/outside-hosts.cue`). A project uses a model through the model gateway,
+the component `agentgateway`. Add a provider there, and not to a cluster.
 
 ## What the lists hold
 

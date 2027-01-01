@@ -8,15 +8,15 @@ import (
 // Capabilities are what a project asks the cluster for with an object of its
 // own: a workload, a database, a cache, a bucket, a search index, the use of a
 // model, or a preview of a pull request (the Capabilities_And_Controls planning
-// project, docs/project-capabilities.md). The kinds are of the group
+// project). The kinds are of the group
 // capabilities.holos.run, from the private holos-run/capabilities.
 //
 // This file is the shape. The component, components/capabilities/, with the
 // config/ of holos-run/capabilities that it vendors, is the garage site's own
 // and private (docs/sites.md, A site's own component): its directory is the
 // site directory's cue/components/capabilities/. What a cluster offers, to
-// whom, and its limits are here in public, in clusters.cue
-// (#ProjectCapabilities).
+// whom, and its limits are the site's too, with their schema. The distro leaves
+// capabilities of a cluster open (clusters.cue).
 Capabilities: {
 	// enabled is whether the cluster's pin turns the component on. The cluster
 	// then names capabilities, and has an offer and limits (clusters.cue).

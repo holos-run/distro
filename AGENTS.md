@@ -20,6 +20,14 @@ of each page of the foundation in `docs/foundation/` is generated from
 page (`.github/workflows/ci.yaml`). The website itself is in
 holos-run/holos.run.
 
+## Replaced by the foundation
+
+The distro is being replaced by the Holos foundation, open source components as signed
+packages, in [holos-run/foundation](https://github.com/holos-run/foundation). For
+something new, look there first. The foundation does not have every component of the
+distro yet. Capabilities are commercial and not in this repository: `README.md`, What is
+open source, and what needs a subscription.
+
 ## What this is, and how mature
 
 This repository is the Holos distro: a Kubernetes platform written in CUE in

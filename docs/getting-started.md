@@ -65,7 +65,9 @@ A capability is something that a project can use. The files of the first step of
 kubectl -n holos-api get capabilities
 ```
 
-The page of the cluster in the console lists it too, under **Capabilities**.
+The page of the cluster in the console lists it too, under **Capabilities**. Static
+sites is free with your account. More capabilities, and ones that you design yourself,
+need a subscription ([What is free](install-packages.md#what-is-free)).
 
 You decide who has it, in Git. For example, let the owners of each project turn it on
 themselves. In `holos/packages.cue`, add `enabledByDefault` beside `contact`:

@@ -12,7 +12,7 @@ provisioner may do, how to push the template, and how a developer opens a
 workspace, starts Onyx, pushes a branch and opens a pull request. It is part
 of the AI_Native_Lifecycle_With_Coder planning project: priya.raman, an
 editor of the claim `tax-assistant`, changes Onyx in a workspace, and each
-pull request on the fork gets a preview ([Write a recipe](pull-request-previews.md)).
+pull request on the fork gets a preview.
 
 ## Coder is Coder's
 
@@ -321,8 +321,7 @@ gh pr create --base holos --fill
 ```
 
 The pull request gets a preview in `tax-assistant`, which its product owner
-reviews behind the platform's sign-in. A comment on the pull request has the link
-([What the pull request says](pull-request-previews.md#what-the-pull-request-says)).
+reviews behind the platform's sign-in. A comment on the pull request has the link.
 
 Stop the workspace in Coder when you are done: the pod goes away and the
 home volume stays. Deleting the workspace deletes the volume too.

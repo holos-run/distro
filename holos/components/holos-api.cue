@@ -1,6 +1,10 @@
 package holos
 
-import providerapps "go.holos.run/distro/holos/providers/apps"
+import (
+	"list"
+
+	providerapps "go.holos.run/distro/holos/providers/apps"
+)
 
 // HolosAPI names holos-api, the Holos API server: one binary that serves the
 // holos.api.v1 services of holos-run/api over ConnectRPC, gRPC and gRPC-Web,
@@ -222,4 +226,23 @@ HolosAPI: #HolosAPI
 	atespaces: staticSites.projects
 
 	labels: {}
+}
+
+// #CapabilitySpecOf is what a cluster says of a capability (in) as the spec of
+// its Capability (out): the same, without a list of projects, of lists or of
+// forms that is empty.
+//
+// An apply that writes an empty list leaves it on the object with no owner, so
+// no later apply takes it away. The Holos API's definition refuses a list that
+// is not read, so once such a capability becomes Open, or on by default, each
+// apply is refused. Argo CD then shows the Application as Synced and changes
+// nothing (found on marina on 2026-12-23). No list means the same as an empty
+// one, since access and enabledByDefault are always written.
+#CapabilitySpecOf: {
+	in: {...}
+	let Lists = ["projects", "enabledProjects", "lists", "forms"]
+	out: {
+		for K, V in in if !list.Contains(Lists, K) {(K): V}
+		for K in Lists if in[K] != _|_ if len(in[K]) > 0 {(K): in[K]}
+	}
 }

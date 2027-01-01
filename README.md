@@ -1,5 +1,24 @@
 # Holos Base Distribution
 
+> **This repository is being replaced by the Holos foundation.** The foundation is
+> the open source components of Holos as signed packages, in
+> [holos-run/foundation](https://github.com/holos-run/foundation). Start there for
+> something new. It does not have every component of the distro yet, so the distro
+> stays until it does.
+
+## What is open source, and what needs a subscription
+
+- **The foundation is open source**, under the Apache License 2.0. It has one release
+  channel, the regular one. Security fixes come in its latest version, which is the
+  only one supported.
+- **Static sites is free** with an account in the Holos console, so that you can see
+  what a capability is.
+- **A subscription** to Holos Distributes, Inc. adds the other capabilities, the right
+  to design and deliver capabilities of your own, and a stable release channel with
+  security fixes for older versions.
+
+This repository has no capability in it, and no schema or guide for making one.
+
 ## Get started
 
 This is the Holos distro: a Kubernetes platform written in CUE, rendered into
