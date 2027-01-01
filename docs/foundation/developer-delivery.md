@@ -31,8 +31,8 @@ A project is one record. The platform makes its namespace, its groups and its
 rights from that record, and removes them with it.
 
 The Holos API is a server on each cluster. It is not in this distribution: a
-site adds it as a component of its own. The platform team offers each
-capability in CUE, such as static sites, and says which projects may use it. A
+site adds it as a component of its own. The platform team says in CUE which
+projects may use each capability, such as static sites. A
 developer asks the API which capabilities their project can use, and the API
 gives the reason when it refuses one.
 

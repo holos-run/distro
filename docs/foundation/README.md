@@ -13,16 +13,16 @@ projects and vendors of each part, is on the website at
 
 Three words, each with one meaning:
 
-- The **foundation** is what the other two stand on. Nearly all of the
-  distribution is foundation today.
+- The **foundation** is what the other two stand on. It is open source, and it
+  is what the distribution holds.
 - A **capability** is something a platform team offers to product teams who
-  claim projects that host the capability, such as static sites.
+  claim projects that host the capability, such as static sites. Capabilities
+  are commercial and not in the distribution.
 - A **control** is something that is true of the whole platform, such as
   deploying only signed changes. The platform team turns it on, and it holds
   for everyone.
 
-The distribution is the foundation together with the capability definitions
-that ship in it, which are added on top over time.
+[What is free](../install-packages.md#what-is-free) says what needs a subscription.
 [holos.run/capabilities](https://holos.run/capabilities/) says more about
 capabilities and controls.
 

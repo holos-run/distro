@@ -344,9 +344,7 @@ cluster.
 The broker reads the kinds through the ClusterRole
 `holos-broker-project-objects`, which aggregates each ClusterRole with the
 label `console.holos.run/aggregate-to-holos-broker-project-objects: "true"`. The
-package has one for the kinds that `providers.holosAPI.capabilities` lists. If
-you bring a `Capability` with a list in another way, bring such a role with it,
-with `get`, `list` and `watch` on the kind and nothing else.
+package has one for the kinds that `providers.holosAPI.capabilities` lists.
 
 ### How many objects each project made
 
@@ -379,9 +377,7 @@ let no such field leave the cluster in a count.
 The broker lists the kinds through the ClusterRole `holos-broker-usage`, which
 aggregates each ClusterRole with the label
 `console.holos.run/aggregate-to-holos-broker-usage: "true"`. The package has one
-for the kinds that `providers.holosAPI.capabilities` offers. If you bring a
-`Capability` in another way, bring such a role with it, with `list` on the kind
-and nothing else. To count nothing of a kind, give the broker no such role.
+for the kinds that `providers.holosAPI.capabilities` offers. To count nothing of a kind, give the broker no such role.
 
 ### The projects claimed in Git
 

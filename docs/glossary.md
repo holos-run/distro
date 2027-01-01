@@ -195,8 +195,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **foundation**
 : What capabilities and controls stand on, such as identity or a zero-trust network, built from
   components. Its parts are listed in `holos/foundation/`, and no object in a cluster holds that
-  list ([Foundation](foundation/README.md)). The distribution is the foundation together with the
-  capability definitions that ship in it.
+  list ([Foundation](foundation/README.md)). The distribution is the foundation, and has no
+  capability in it.
 
 **control**
 : Something that is true of the whole platform, such as deploying only signed changes. The platform
@@ -205,11 +205,10 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **capability**
 : Something a platform team offers to product teams who claim projects that host the capability, such
   as static sites. What the distribution itself does is the foundation, and never a capability. The
-  platform team registers one in Git, `providers: holosAPI: capabilities` in `holos/clusters.cue`,
-  or `capabilities: offered` for one that a project uses with an object of its own
-  ([Capabilities that a project uses with an object](project-capabilities.md)),
-  which renders a `Capability` object of `api.holos.run/v1alpha1`. The object says which projects
-  it is available to and whether it is on by default, and the cluster enforces that.
+  distribution has none. Static sites comes with commercial packages and is free with an account in
+  the Holos console. Every other capability, and one that you design yourself, needs a subscription
+  ([What is free](install-packages.md#what-is-free)). The platform team says in Git which projects
+  one is available to and whether it is on by default, and the cluster enforces that.
 
 **person**, **people collection**
 : A CUE collection in `holos/people/`, keyed by email, each person with a required `clusterSelector`.

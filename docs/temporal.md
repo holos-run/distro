@@ -559,7 +559,7 @@ credential. Either:
 
 Owners and editors write it with `kubectl`. A claim's own manifests can hold
 one only on a cluster that offers the capability `temporal`, where workers are
-set up in another way ([Workers](project-capabilities.md#workers)).
+set up in another way.
 
 This section ran end to end on shipyard on 2026-12-02, in the claim
 `temporal-smoke`, applied by an editor who followed this guide alone. The

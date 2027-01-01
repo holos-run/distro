@@ -11,6 +11,11 @@ brand is the fictional Bank of the Salish Sea, set in one place,
 [`holos/brand.cue`](../holos/brand.cue), so a vendor's distribution sets its
 own brand there and the names follow.
 
+**The distro is being replaced by the Holos foundation**, the same kind of open
+source components as signed packages, in
+[holos-run/foundation](https://github.com/holos-run/foundation). Start there for
+something new. The foundation does not have every component of the distro yet.
+
 The distro is young. It has one maintainer, releases tagged `v*`, and
 contracts that still change between releases. These pages are the docs of its
 latest release. The source is
@@ -45,7 +50,8 @@ With no account, climb the open source distro one rung at a time:
 - [Foundation](foundation/) lists what the distro does for a platform, and
   what capabilities and controls stand on.
 - [Install and upgrade the Holos packages](install-packages.md) adds the Holos API, static
-  sites and the broker to a cluster. They are commercial.
+  sites and the broker to a cluster. They are commercial, and static sites is free with an
+  account.
 - [The platform broker](platform-broker.md) connects a cluster to the Holos
   Console: how to install it, tell that it works and uninstall it.
 - [Glossary](glossary.md) defines the distro's own words.

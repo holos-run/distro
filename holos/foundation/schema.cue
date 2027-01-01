@@ -3,7 +3,7 @@
 // is something the distribution does for a platform, with the distro components
 // that deliver it, and the upstream projects and the vendors who build it.
 // It is no Capability, which a platform team offers its projects
-// (#Capability, clusters.cue).
+// (providers.holosAPI.capabilities, clusters.cue).
 //
 // pages, in pages.cue, is the front matter of each docs/foundation/<slug>.md,
 // which go generate ./... writes (cmd/foundation-pages) and holos.run publishes at
