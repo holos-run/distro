@@ -168,6 +168,9 @@ func TestOwnSiteServerProjectRoot(t *testing.T) {
 // policy lists that one bucket and reads no object, and which a cluster with no
 // site server does not have.
 func TestOwnSiteServerLister(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
+	}
 	requireTools(t)
 	dir := ownSiteServer(t)
 	out := t.TempDir()
