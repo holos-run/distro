@@ -1917,6 +1917,7 @@ was approved by policy `private-ca-root`.
 | --- | --- | --- | --- | --- |
 | `private-ca-root` | `Issuer` `private-ca-bootstrap` | `cert-manager` | the root's common name and subject, a CA | cert-manager's controller |
 | `trust-manager-webhook` | `Issuer` `trust-manager` | `cert-manager` | trust-manager's webhook's DNS name and common name | cert-manager's controller |
+| `actors-storage` | `Issuer` `actors-storage` | `actors` | the DNS name and the common name of the API that says what a static site keeps, on a cluster that takes the package `actors` | cert-manager's controller |
 | `private-ca-<namespace>` | `ClusterIssuer` `private-ca` | that namespace | exactly the DNS names, usages and common name its `Certificate`s list, no CA | cert-manager's controller |
 | `project-<name>` | `ClusterIssuer` `private-ca` | `substrate-shim` | exactly the claim's `*.<name>.ate.treasury.bank.internal`, no CA | cert-manager's controller |
 | `ingress-project-<name>` | `ClusterIssuer` `private-ca` | `istio-ingress` | exactly the claim's zone, `*.<name>.treasury.bank.internal`, no CA, for every claim | cert-manager's controller |

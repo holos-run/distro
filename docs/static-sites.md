@@ -82,7 +82,20 @@ says.
    }
    ```
 
-7. Render, commit and push.
+7. Let the program read the sizes of the saved sites, so that the console can show them.
+   Its component copies the key, which lists Substrate's bucket and reads no object:
+
+   ```cue
+   if Takes.actors {
+   	holos: spec: tasks: {
+   		_Artifacts.taskSets.actors.spec.tasks
+   		(#SnapshotsKeyTasks & {namespace: "actors"}).tasks
+   	}
+   }
+   ```
+
+   Without it, the sites work, and the console says that it cannot read the size.
+8. Render, commit and push.
 
 The distro then makes this for the program:
 
