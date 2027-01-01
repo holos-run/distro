@@ -120,8 +120,8 @@ for each of its versions. Raise the pin together with the package:
 
 ```cue
 holosBroker: {
-	version: "0.39.1"
-	digest:  "sha256:73e2dc2ffa5dc5f1a80e572cf0bd3cefe4ee8a0052e470cce33925828afd9c89"
+	version: "0.40.0"
+	digest:  "sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8"
 }
 ```
 
