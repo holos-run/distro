@@ -32,8 +32,9 @@ so. The distro itself has the Apache License 2.0.
 | --- | --- |
 | The open source components: the distro and the [Holos foundation](https://github.com/holos-run/foundation) | nothing. One release channel, the regular one. Security fixes come in the latest version, the only one supported |
 | Static sites, with the Holos API and the broker that it needs | an account in the Holos console |
-| Every other capability, and the right to design and deliver your own | a subscription |
-| A stable release channel, with security fixes for older versions | a subscription |
+| Every other capability | a subscription |
+| The Capability Studio, to design, sign and deliver capabilities of your own. It is planned, and not available yet | a subscription |
+| A stable release channel, with security fixes for older versions. It is planned too | a subscription |
 
 ### Before you start
 

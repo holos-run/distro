@@ -13,9 +13,13 @@
   only one supported.
 - **Static sites is free** with an account in the Holos console, so that you can see
   what a capability is.
-- **A subscription** to Holos Distributes, Inc. adds the other capabilities, the right
-  to design and deliver capabilities of your own, and a stable release channel with
-  security fixes for older versions.
+- **A subscription** to Holos Distributes, Inc. adds the other capabilities, the
+  Capability Studio, and a stable release channel with security fixes for older
+  versions.
+
+The Capability Studio is how a platform team designs, signs and delivers capabilities of
+its own, and decides which publishers its clusters trust. The Studio and the stable
+channel are planned, and not available yet.
 
 This repository has no capability in it, and no schema or guide for making one.
 
