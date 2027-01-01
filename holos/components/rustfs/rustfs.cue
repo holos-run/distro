@@ -1,6 +1,10 @@
 package holos
 
-import server "go.holos.run/distro/holos/rustfs"
+import (
+	"list"
+
+	server "go.holos.run/distro/holos/rustfs"
+)
 
 // rustfs is RustFS standalone, one pod and one volume, the S3 store of the
 // platform itself (interview Q12): Substrate's snapshots and Quay's blobs. Its S3 endpoint is the ClusterIP Service
@@ -54,6 +58,13 @@ let Consumers = [
 // atelet fetches them with it.
 let ReadGrants = {
 	if MicroVM.enabled {(MicroVM.assets.bucket): ["substrate"]}
+}
+
+// Listers are, for a bucket, the users that may list it and no more. The program
+// of the static sites tells how much room a site takes in Substrate's bucket
+// (Packages.actors, components/packages.cue).
+let Listers = {
+	if Takes.substrate && HolosAPI.staticSites.installed {(Substrate.snapshots.bucket): [Substrate.snapshots.lister]}
 }
 
 holos: spec: tasks: (#HelmTasks & {
@@ -151,6 +162,7 @@ holos: spec: tasks: (#HelmTasks & {
 		consumers:  Consumers
 		prefix:     "rustfs-"
 		readGrants: ReadGrants
+		listers:    Listers
 	}).resources
 
 	// The root user, under the names RustFS reads.
@@ -160,9 +172,9 @@ holos: spec: tasks: (#HelmTasks & {
 		generator: spec: secretKeys: server.RootKeys
 	}).resources
 
-	// Each consumer's access key and secret key. Both are 32 letters and
-	// digits; the access key is the user's name in RustFS.
-	for C in Consumers {
+	// Each consumer's and each lister's access key and secret key. Both are 32
+	// letters and digits; the access key is the user's name in RustFS.
+	for C in list.Concat([Consumers, [for _, L in Listers for U in L {U}]]) {
 		resources: (#GeneratedSecret & {
 			name:      "rustfs-\(C)"
 			namespace: Name

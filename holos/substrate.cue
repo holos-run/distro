@@ -195,6 +195,9 @@ Substrate: {
 	snapshots: {
 		bucket:   "substrate"
 		location: "s3://\(bucket)/"
+		// lister is the user of RustFS that may list the bucket, for the sizes of
+		// what is in it, and read nothing. Its keys are in the Secret rustfs-<lister>.
+		lister: "\(bucket)-list"
 	}
 
 	// trustDomain is the pod identity signer's SPIFFE trust domain, fixed

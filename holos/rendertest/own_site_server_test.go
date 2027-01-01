@@ -3,6 +3,7 @@ package rendertest
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -160,4 +161,59 @@ func TestOwnSiteServerProjectRoot(t *testing.T) {
 	if code, msg := write(open); code != 403 || !strings.Contains(msg, refusal) {
 		t.Errorf("KRO writes a listener that admits another program's routes: %d %s", code, msg)
 	}
+}
+
+// TestOwnSiteServerLister checks the key that tells how much room a site takes in
+// the bucket of the saved apps: a user of its own, in a Secret of its own, whose
+// policy lists that one bucket and reads no object, and which a cluster with no
+// site server does not have.
+func TestOwnSiteServerLister(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
+	}
+	requireTools(t)
+	dir := ownSiteServer(t)
+	out := t.TempDir()
+	if o, err := run(dir, "holos", "render", "component", "./components/rustfs",
+		"-t", "clusterName="+exampleCluster, "-t", "holos_component_name=rustfs", "--write-to", out); err != nil {
+		t.Fatalf("holos render component rustfs: %v:\n%s", err, o)
+	}
+	objects := decodeAll(t, out)
+	findKind(t, objects, "ExternalSecret", "rustfs-substrate-list")
+	script := registerScript(t, objects)
+	for _, want := range []string{
+		"allow_list substrate\n",
+		`add_lister substrate "$SUBSTRATE_LIST_ACCESS_KEY" "$SUBSTRATE_LIST_SECRET_KEY"` + "\n",
+		`drop_listers substrate "$SUBSTRATE_LIST_ACCESS_KEY"` + "\n",
+		`"Action": ["s3:ListBucket"],` + "\n",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("the register script has no %q", want)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "register.sh")
+	if err := os.WriteFile(file, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := exec.Command("sh", "-n", file).CombinedOutput(); err != nil {
+		t.Errorf("sh -n: %v:\n%s", err, o)
+	}
+
+	committed := committedOn(t, exampleCluster, "rustfs")
+	if strings.Contains(registerScript(t, committed), "lister") || findObject(committed, "ExternalSecret", "rustfs-substrate-list") != nil {
+		t.Error("a cluster with no site server has the lister")
+	}
+}
+
+// registerScript is the script of RustFS's register Job among objects.
+func registerScript(t *testing.T, objects []map[string]any) string {
+	t.Helper()
+	data, _ := field(findKind(t, objects, "ConfigMap", "rustfs-register"), "data").(map[string]any)
+	for name, v := range data {
+		if strings.HasSuffix(name, ".sh") {
+			return tstr(v)
+		}
+	}
+	t.Fatal("the ConfigMap rustfs-register has no script")
+	return ""
 }

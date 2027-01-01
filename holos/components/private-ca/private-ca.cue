@@ -22,6 +22,8 @@ import (
 //     subject and a CA, and nothing else.
 //   - trust-manager-webhook: trust-manager's self-signed Issuer signs its
 //     webhook's serving certificate, its names and common name.
+//   - actors-storage: the package actors' self-signed Issuer signs its API's
+//     serving certificate, on a cluster that takes the package.
 //   - private-ca-<namespace>: the ClusterIssuer signs, for one namespace in
 //     PrivateCA.requesters (components/private-ca.cue), exactly the names,
 //     usages and common name its Certificates list, and no CA.
@@ -57,6 +59,15 @@ let RootSubject = {
 // self-signed Issuer and the Certificate the chart issues from it, both
 // named after the release (components/trust-manager).
 let TrustManager = {name: "trust-manager", namespace: PrivateCA.namespace}
+
+// Actors is the storage API of the package actors, by the name of its Service and
+// Issuer, on a cluster that takes the package.
+let Actors = {
+	if HolosAPI.staticSites.installed && list.Contains(Cluster.components, "actors") {
+		name:      "actors-storage"
+		namespace: HolosAPI.staticSites.by.namespace
+	}
+}
 
 holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
@@ -196,6 +207,32 @@ holos: spec: tasks: (#ResourcesTasks & {
 					name:  TrustManager.name
 				}
 				namespace: matchNames: [TrustManager.namespace]
+			}
+		}
+
+		// The certificate of the API that says what a static site keeps
+		// (packages.holos.run/actors v0.5.0), from the package's own self-signed
+		// Issuer, in its namespace: the Service's cluster name, twice. Without it
+		// the program does not start, and no site answers.
+		if Actors.name != _|_ {
+			CertificateRequestPolicy: (Actors.name): spec: {
+				let SVC = "\(Actors.name).\(Actors.namespace).svc"
+				allowed: {
+					commonName: {
+						required: true
+						value:    SVC
+					}
+					dnsNames: (#Exactly & {names: [SVC]}).out
+					isCA: false
+				}
+				selector: {
+					issuerRef: {
+						group: "cert-manager.io"
+						kind:  "Issuer"
+						name:  Actors.name
+					}
+					namespace: matchNames: [Actors.namespace]
+				}
 			}
 		}
 

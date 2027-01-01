@@ -127,6 +127,14 @@ Packages: {
 				// The distro has the label and its value as one string.
 				let Worker = strings.SplitN(Substrate.holosAPIPool.workerSelector, "=", 2)
 				workerSelector: (Worker[0]): Worker[1]
+				// The sizes of the saved sites. The component copies the Secret into the
+				// program's namespace (#SnapshotsKeyTasks). Without it the sites work, and
+				// the console says that it cannot read the size.
+				storage: s3: {
+					bucket:   Substrate.snapshots.bucket
+					endpoint: "http://rustfs-svc.rustfs.svc:9000"
+					secret:   "rustfs-\(Substrate.snapshots.lister)"
+				}
 			}
 			if AteGateway.servesClaims {
 				otherGateway: {

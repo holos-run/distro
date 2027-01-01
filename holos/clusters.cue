@@ -76,6 +76,9 @@ import (
 			// whose number of entries is shown.
 			format: *"Text" | "Time" | "Count"
 		}]
+		// Files lets the console show the files that an object keeps and their
+		// sizes, for a kind whose objects each have an Actor of their own name.
+		details?: "Files"
 	}]
 	forms?: [...{
 		name!:     ID
