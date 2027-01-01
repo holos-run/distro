@@ -20,10 +20,10 @@ func metaPackageExample(t *testing.T, packages string, ownServer bool) string {
 		filepath.Join("cue.mod", "module.cue"): `module: "go.holos.run/distro/holos"
 language: version: "v0.11.1"
 deps: {
-	"packages.holos.run/actors@v0": v:       "v0.1.0"
-	"packages.holos.run/api@v0": v:          "v0.1.0"
-	"packages.holos.run/artifacts@v0": v:    "v0.1.0"
-	"packages.holos.run/static-sites@v0": v: "v0.1.0"
+	"packages.holos.run/actors@v0": v:       "v0.5.0"
+	"packages.holos.run/api@v0": v:          "v0.4.0"
+	"packages.holos.run/artifacts@v0": v:    "v0.11.0"
+	"packages.holos.run/static-sites@v0": v: "v0.4.0"
 }
 `,
 		"metapackage-test.cue": `package holos
@@ -108,7 +108,7 @@ func artifactsExample(t *testing.T, broker bool) string {
 	names, pins := "\t\t\"holos-api\",\n\t\t\"actors\",\n\t\t\"static-sites\",\n", "\tholosAPI: {enabled: true, impersonation: true}\n"
 	if broker {
 		names += "\t\t\"holos-broker\",\n"
-		pins += "\tholosBroker: {\n\t\tversion: \"0.40.0\"\n\t\tdigest:  \"sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8\"\n\t}\n"
+		pins += "\tholosBroker: {\n\t\tversion: \"0.42.0\"\n\t\tdigest:  \"sha256:6a56e585be2d03caa890939773621577776f1712c75494a97a04c949a741e211\"\n\t}\n"
 		files["packages-broker.cue"] = `package holos
 
 clusters: "tidepool-large": {
@@ -203,6 +203,36 @@ func TestPackageOff(t *testing.T) {
 					t.Errorf("broker %t: the render has the component %s: %t, and its Application: %t, want %t", broker, name, component, application, want)
 				}
 			}
+
+			// cert-manager signs nothing that no policy allows, and the program
+			// does not start without its certificate.
+			objects := decodeAll(t, tree)
+			certificate := findKind(t, objects, "Certificate", "actors-storage-tls")
+			policy := findKind(t, objects, "CertificateRequestPolicy", "actors-storage")
+			if got, want := mustJSON(t, field(policy, "spec", "allowed")), mustJSON(t, map[string]any{
+				"commonName": map[string]any{"required": true, "value": field(certificate, "spec", "commonName")},
+				"dnsNames":   map[string]any{"required": true, "values": field(certificate, "spec", "dnsNames")},
+				"isCA":       false,
+			}); got != want {
+				t.Errorf("broker %t: the policy of the certificate actors-storage-tls allows %s, want %s", broker, got, want)
+			}
+			if got, want := mustJSON(t, field(policy, "spec", "selector")), mustJSON(t, map[string]any{
+				"issuerRef": field(certificate, "spec", "issuerRef"),
+				"namespace": map[string]any{"matchNames": []any{meta(certificate)["namespace"]}},
+			}); got != want {
+				t.Errorf("broker %t: the policy of the certificate actors-storage-tls selects %s, want %s", broker, got, want)
+			}
+			// The program reads the key that lists the bucket under the name that it has
+			// in RustFS's namespace.
+			keys := map[string]bool{}
+			for _, o := range ofKind(objects, "ExternalSecret") {
+				if meta(o)["name"] == "rustfs-substrate-list" {
+					keys[tstr(meta(o)["namespace"])] = true
+				}
+			}
+			if !keys["rustfs"] || !keys["actors"] {
+				t.Errorf("broker %t: the key that lists the bucket is in %v, want rustfs and actors", broker, keys)
+			}
 		}
 	})
 
@@ -215,8 +245,8 @@ func TestPackageOff(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, change := range [][2]string{
-			{`version: "0.40.0"`, `version: "0.37.0"`},
-			{"sha256:3bbad5", "sha256:55d649"},
+			{`version: "0.42.0"`, `version: "0.37.0"`},
+			{"sha256:6a56e5", "sha256:55d649"},
 		} {
 			if !strings.Contains(string(data), change[0]) {
 				t.Fatalf("no %s in %s", change[0], pins)
@@ -226,7 +256,7 @@ func TestPackageOff(t *testing.T) {
 			}
 			o, err := run(dir, "holos", "render", "component", "./components/holos-broker",
 				"-t", "clusterName=tidepool-large", "-t", "holos_component_name=holos-broker", "--write-to", t.TempDir())
-			if err == nil || !strings.Contains(o, "and the package installs v0.40.0") {
+			if err == nil || !strings.Contains(o, "and the package installs v0.42.0") {
 				t.Errorf("the render with %s: %v, want a refusal:\n%s", change[1], err, o)
 			}
 		}

@@ -122,8 +122,8 @@ for each of its versions. Raise the pin together with the package:
 
 ```cue
 holosBroker: {
-	version: "0.40.0"
-	digest:  "sha256:3bbad5f3ad2bb02fc9c082165ad33c205a9f5162a3395ac0a30157d64d678ad8"
+	version: "0.42.0"
+	digest:  "sha256:6a56e585be2d03caa890939773621577776f1712c75494a97a04c949a741e211"
 }
 ```
 
@@ -345,6 +345,26 @@ The broker reads the kinds through the ClusterRole
 `holos-broker-project-objects`, which aggregates each ClusterRole with the
 label `console.holos.run/aggregate-to-holos-broker-project-objects: "true"`. The
 package has one for the kinds that `providers.holosAPI.capabilities` lists.
+
+### The details of an object
+
+A person who may see a project's static sites can open **Details** on one in the
+console. The console asks the broker while the person looks, and the broker reads
+the answer from the cluster. Neither the hub nor the console stores it. This needs
+holos-broker 0.42.0 or later, and `packages.holos.run/actors` v0.5.0 or later.
+
+| Leaves the cluster, while a person looks | Stays on the cluster |
+|---|---|
+| The path and the size of each file of the site | What is in the files |
+| The version, when it was published, and the size and the time of its saved snapshot | Everything else in the bucket |
+
+- **Who can ask.** An owner, an editor or a viewer of the project. The broker checks
+  the person's role on the cluster for each request.
+- **A site that sleeps** is started to list its files, and goes back to sleep by
+  itself. The size of its snapshot needs no start.
+- **To offer none,** take `details` out of the list of the capability `static-sites`.
+- **A broker that was enrolled before** gets the right to answer when it next renews its
+  login. Until then the console says that the broker does not answer for this yet.
 
 ### How many objects each project made
 

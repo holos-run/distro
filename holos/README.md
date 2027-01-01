@@ -1917,6 +1917,7 @@ was approved by policy `private-ca-root`.
 | --- | --- | --- | --- | --- |
 | `private-ca-root` | `Issuer` `private-ca-bootstrap` | `cert-manager` | the root's common name and subject, a CA | cert-manager's controller |
 | `trust-manager-webhook` | `Issuer` `trust-manager` | `cert-manager` | trust-manager's webhook's DNS name and common name | cert-manager's controller |
+| `actors-storage` | `Issuer` `actors-storage` | `actors` | the DNS name and the common name of the API that says what a static site keeps, on a cluster that takes the package `actors` | cert-manager's controller |
 | `private-ca-<namespace>` | `ClusterIssuer` `private-ca` | that namespace | exactly the DNS names, usages and common name its `Certificate`s list, no CA | cert-manager's controller |
 | `project-<name>` | `ClusterIssuer` `private-ca` | `substrate-shim` | exactly the claim's `*.<name>.ate.treasury.bank.internal`, no CA | cert-manager's controller |
 | `ingress-project-<name>` | `ClusterIssuer` `private-ca` | `istio-ingress` | exactly the claim's zone, `*.<name>.treasury.bank.internal`, no CA, for every claim | cert-manager's controller |
@@ -2991,6 +2992,10 @@ letters and digits each:
   consumer of the bucket `substrate-assets`, whose key only the operator
   uses, to stage the class's files from outside the cluster. Nothing in the
   cluster copies it.
+- `rustfs-substrate-list`, the same two keys, on a cluster that serves static
+  sites: a user that may list the bucket `substrate`, and neither read nor
+  write an object, for the program that tells how much room a site takes
+  there.
 
 Job `rustfs-register` registers them with RustFS's own client, `rc`
 (`rustfs/rc`), whose `admin` commands speak RustFS's IAM API. For each
@@ -3009,7 +3014,9 @@ bucket and its location and reading its objects, attached to group
 group because `rc admin policy attach` replaces a user's policies with the
 ones it names, so the user's own registration would drop it; a rotated key's
 user leaves the group when it is removed, and the Job removes any other
-member. The Job mints nothing,
+member. On a cluster that serves static sites, it last adds the user of
+`rustfs-substrate-list`, whose one policy `substrate-list` allows listing the
+bucket `substrate`. The Job mints nothing,
 and every step converges. It is an Argo CD `PostSync` hook, so every sync
 of `rustfs` creates it once RustFS is `Healthy`; on a rebuilt cluster,
 whose keys are new, it makes users that match. Its delete policy is

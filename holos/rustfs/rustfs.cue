@@ -30,6 +30,11 @@ import (
 	// readGrants are, for a bucket, the consumers whose users may list and read
 	// it too, and not write it.
 	readGrants: [string]: [...string]
+	// listers are, for a bucket, users that may list it, and neither read nor
+	// write an object, such as a program that tells how much room something
+	// takes. A lister has no bucket of its own, and its keys are in a Secret as a
+	// consumer's are.
+	listers: [string]: [...string]
 
 	let Name = name
 	let Namespace = namespace
@@ -39,6 +44,7 @@ import (
 	let Consumers = consumers
 	let Prefix = prefix
 	let ReadGrants = readGrants
+	let Listers = listers
 
 	resources: {
 		// The Job's script, mounted rather than inlined, so a change to it
@@ -101,7 +107,7 @@ import (
 								value: strings.Replace(Endpoint, "://", "://$(RUSTFS_ACCESS_KEY):$(RUSTFS_SECRET_KEY)@", 1)
 							},
 							{name: "RC_CONFIG_DIR", value: "/tmp/rc"},
-							for C in Consumers for K in ["access-key", "secret-key"] {
+							for C in list.Concat([Consumers, [for _, L in Listers for U in L {U}]]) for K in ["access-key", "secret-key"] {
 								name: (#Env & {consumer: C, key: K}).out
 								valueFrom: secretKeyRef: {name: "\(Prefix)\(C)", key: K}
 							},
@@ -138,8 +144,9 @@ import (
 	// readers' users the group's members and no others. A read grant goes on a
 	// group, not on the user: rc's attach replaces a user's policies with the
 	// ones it names, so the consumer's own registration would drop it. A rotated
-	// key's user leaves the group when register removes it. Its consumers come
-	// from the environment the Job sets.
+	// key's user leaves the group when register removes it. Last, each bucket in
+	// Listers gets the policy <bucket>-list, which its listers' users hold and no
+	// other user. Its consumers come from the environment the Job sets.
 	let RegisterScript = """
 		#!/bin/sh
 		# Registers each consumer's bucket, user and policy with RustFS. Every
@@ -189,7 +196,7 @@ import (
 		let SK = (#Env & {consumer: C, key: "secret-key"}).out
 		"register \(C) \"$\(AK)\" \"$\(SK)\""
 	}], "\n"))
-		\(GrantScript)
+		\(GrantScript)\(ListScript)
 		"""
 
 	// GrantScript is the part of RegisterScript that grants ReadGrants, empty on
@@ -233,6 +240,68 @@ import (
 		}], "\n"))
 
 			"""
+		}
+	}.out
+
+	// ListScript is the part of RegisterScript that makes Listers, empty on a
+	// cluster with none.
+	let ListScript = {
+		if len(Listers) == 0 {out: ""}
+		if len(Listers) > 0 {out: """
+
+				# allow_list makes the policy $1-list, which lists bucket $1 and neither
+				# reads nor writes an object.
+				allow_list() {
+				  bucket=$1
+				  cat >"/tmp/$bucket-list.json" <<EOF
+				{
+				  "Version": "2012-10-17",
+				  "Statement": [{
+				    "Effect": "Allow",
+				    "Action": ["s3:ListBucket"],
+				    "Resource": ["arn:aws:s3:::$bucket"]
+				  }]
+				}
+				EOF
+				  rc admin policy create rustfs "$bucket-list" "/tmp/$bucket-list.json"
+				}
+
+				# add_lister gives the user $2 the policy $1-list and no other.
+				add_lister() {
+				  bucket=$1 access_key=$2 secret_key=$3
+				  rc admin user add rustfs "$access_key" "$secret_key"
+				  rc admin policy attach rustfs "$bucket-list" --user "$access_key"
+				  echo "added a lister of $bucket"
+				}
+
+				# drop_listers removes each other user that holds the policy $1-list: one
+				# whose key was rotated away.
+				drop_listers() {
+				  bucket=$1
+				  shift
+				  holders=$(rc admin policy entities rustfs --policy "$bucket-list" --json |
+				    jq -er --arg p "$bucket-list" '.data.policy_mappings[] | select(.policy == $p) | .users[]')
+				  for user in $holders; do
+				    case " $* " in
+				      *" $user "*) ;;
+				      *) rc admin user remove rustfs "$user" ;;
+				    esac
+				  done
+				}
+
+				\(strings.Join([for B, USERS in Listers {
+					strings.Join(list.Concat([
+						["allow_list \(B)"],
+						[for U in USERS {
+							let AK = (#Env & {consumer: U, key: "access-key"}).out
+							let SK = (#Env & {consumer: U, key: "secret-key"}).out
+							"add_lister \(B) \"$\(AK)\" \"$\(SK)\""
+						}],
+						[strings.Join(list.Concat([["drop_listers \(B)"], [for U in USERS {"\"$\((#Env & {consumer: U, key: "access-key"}).out)\""}]]), " ")],
+					]), "\n")
+				}], "\n"))
+
+				"""
 		}
 	}.out
 }

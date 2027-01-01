@@ -13,6 +13,13 @@ images, at `https://<site>.<project>.sites.<ingress domain>`. A person signs in 
 open one. The project's owners and editors publish, its members open every site, and
 a site can name more people by email.
 
+A policy that you add to the gateway can also limit the source addresses that sites
+open from. The gateway checks the address before the sign-in, so a person at any other
+address gets a 403 with a request ID and no login page, also when the site is shared
+with them. So does Claude in a cloud whose addresses are not on your list. [Read the
+request log](public-names.md#5-read-the-request-log) says how to find the address and
+its BGP prefix from the ID.
+
 The distro has no program that serves sites. It makes the network and the rights
 around one, and the program is a component that you add:
 
@@ -83,7 +90,20 @@ says.
    }
    ```
 
-7. Render, commit and push.
+7. Let the program read the sizes of the saved sites, so that the console can show them.
+   Its component copies the key, which lists Substrate's bucket and reads no object:
+
+   ```cue
+   if Takes.actors {
+   	holos: spec: tasks: {
+   		_Artifacts.taskSets.actors.spec.tasks
+   		(#SnapshotsKeyTasks & {namespace: "actors"}).tasks
+   	}
+   }
+   ```
+
+   Without it, the sites work, and the console says that it cannot read the size.
+8. Render, commit and push.
 
 The distro then makes this for the program:
 

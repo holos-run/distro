@@ -571,7 +571,8 @@ jobs:
       # TestPeople check a claim's quota, name, editors and people;
       # TestClairSettings, TestObjectStorageSettings, TestIngressClientAddress
       # and TestTemporalWorkerControllerGate what cue vet or the render refuses
-      # of a cluster's settings; and TestStartPage the start page.
+      # of a cluster's settings; TestOwnSiteServerLister the key that lists the
+      # bucket of the saved apps; and TestStartPage the start page.
       - name: the collector's image digest
         id: otelcol
         run: |
@@ -587,7 +588,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterByHand|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPublicNames|TestPublicUploadName|TestSyncLevelHoles|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestExampleCluster|TestClaimQuota|TestClaimNamedAfterPerson|TestClaimEditorFixture|TestPeople$|TestClairSettings|TestObjectStorageSettings|TestIngressClientAddress|TestTemporalWorkerControllerGate|TestStartPage' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestVetCoversEveryPackage|TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterByHand|TestClusterSource|TestClaimReservedNames|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestProviderInterface|TestKROProviderGuard|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPublicNames|TestPublicUploadName|TestSyncLevelHoles|TestMonitoringRender|TestLogsRefused|TestLogCollector|TestExampleCluster|TestClaimQuota|TestClaimNamedAfterPerson|TestClaimEditorFixture|TestPeople$|TestClairSettings|TestObjectStorageSettings|TestIngressClientAddress|TestTemporalWorkerControllerGate|TestOwnSiteServerLister|TestStartPage' ./holos/rendertest
 
   site-render:
     name: Site render
