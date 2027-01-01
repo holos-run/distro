@@ -56,7 +56,7 @@ guide, up to the broker's conditions. In it you:
 The claim policy is in Git, so a change of it is a pull request. [Set the site's
 values](platform-broker.md#3-set-the-sites-values) has each of its fields.
 
-### 3. Offer a capability
+### 3. Offer static sites
 
 A capability is something that a project can use. The files of the first step offer
 `static-sites` to every project on the cluster. See it on the cluster:
